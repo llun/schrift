@@ -7,9 +7,8 @@
 > [`architecture.md`](architecture.md) for the overall architecture and
 > [`AGENTS.md`](../AGENTS.md) for the operational conventions.
 
-> **Native typing activation:** with the `schrift.nativeEditor` switch on (on by
-> default), eligible Docs 6 documents type into a durable replica and save
-> through the coordinator; see "Native typing activation" below. Old
+> **Native typing activation:** eligible Docs 6 documents type into a durable
+> replica and save through the coordinator; see "Native typing activation" below. Old
 > Markdown-draft migration, local-create key migration and a total shadow for
 > rich documents are not done. The checkpoints below record how the components
 > were built.
@@ -269,8 +268,8 @@ authoring and reports `.failed`; the journal bytes stay durable.
 
 **Reconnect and accounts.** Coming back online integrates the fetched state again.
 A5's `isLiveReplicaHeld` rules are unchanged, and a native session never uses the
-current editor's live write path. With the Live collaboration preference on, a native
-document also joins its room (PR09a): remote updates are journaled into the same replica
+current editor's live write path. A native document also joins its room when the
+server advertises one (PR09a): remote updates are journaled into the same replica
 before they show, and local updates go out only after they are journaled. HTTP saving is
 unchanged and still the durable path. A dropped socket dials again with backoff, the
 background closes it and the foreground dials at once, and every handshake offers what was
@@ -374,7 +373,7 @@ stays classic and syncs through the classic replay.
   reopens via `nativeOpen.reopen(...)` so fresh server Yjs state is fetched and seeded cleanly.
 - **Offline local-create seeding & `migrateNativeCreatedDocument`.** `ServerConfigEndpoints`
   persists per-origin Docs 6 capabilities (`usesCollaborationYDocServer`, `collaborationOrg`).
-  When `NativeEditorPreference.isEnabled()` is true and Docs 6 org is known,
+  When the Docs 6 org is known,
   `createLocalDocument` seeds an empty native replica under `localScope` (`documentID: record.localID`)
   alongside a `PendingDraft` carrying `ReplicaDraftReference`. `NativeEditorOpen.canOpen` admits
   local documents and `hasPendingNewDocumentEntry` opens online new documents/subpages in Editing
@@ -384,13 +383,13 @@ stays classic and syncs through the classic replay.
   in `ReplicaStore` (preserving generation, revision, checkpoint, journal, outbox, and provisional
   entries), marks `serverScope` ownership, writes the `serverID` `PendingDraft` before removing
   the `localID` draft and `localScope` replica, re-keys child `PendingDocumentCreate.parentID` and
-  `PendingAttachment.documentID`, and then enqueues or holds on conflict. With the switch on but
-  no cached Docs 6 config there is no org to seed, so the create affordances mint nothing:
+  `PendingAttachment.documentID`, and then enqueues or holds on conflict. With no cached
+  Docs 6 config there is no org to seed, so the create affordances mint nothing:
   offline or under an unsent parent they show `create.needs_online`, and a failed POST keeps its own
   error (`reviveAsLocalDocument` is exempt: it
   must never drop content).
-- **Offline Docs-6 Markdown-cache guard & stale-cache checks.** When `NativeEditorPreference.isEnabled()`
-  is true, the cached server config is Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`,
+- **Offline Docs-6 Markdown-cache guard & stale-cache checks.** When the cached server config is
+  Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`,
   `EditorViewModel.canStartEditing` stays `false` while offline (`isNativeLimitedOfflineRead`
   banner explains the read-only state until online raw Yjs fetch succeeds; existing classic
   `PendingDraft`s remain editable/replayable on classic). Delayed `formattedContent` revalidations
@@ -603,8 +602,7 @@ amendment above; when this was written, editing offline was still blocked.)
 - No live cursors. Saves remain full-overwrite / last-write-wins **when the classic
   path is what's active** — see "Cache stays consistent on save" (§3) below for the
   live-snapshot save path that now runs alongside it. **Live *reading* and, as of
-  C2c, live *writing* now exist** behind
-  the `schrift.liveCollaboration` switch (on by default; Profile → Preferences turns it off) (Milestones C1/C2a/C2b/C2c): when
+  C2c, live *writing* now exist** (Milestones C1/C2a/C2b/C2c): when
   the editor is clean and joined to the Hocuspocus room, inbound Yjs updates are
   applied to the open editor caret-preservingly by the `LiveEditingBridge` (see
   `docs/architecture.md`), and — once the replica is fully modeled — an outbound
@@ -622,10 +620,8 @@ amendment above; when this was written, editing offline was still blocked.)
   suppressed by `isApplyingLiveContent`), and abandoning it on the first forwarded
   keystroke runs the same conflict detection the classic branch runs — a diverged
   stash records a conflict (which then blocks re-entering live-write), a non-diverged
-  one drops silently. This is **opt-in** in production: the flag defaults off, and the
-  C3 Profile toggle (Profile → Preferences → "Live collaboration") is its only writer —
-  a user who enables it makes the live-write branch reachable, so changes to the sync
-  machinery must account for it.
+  one drops silently. The live-write branch is always reachable, so changes to the
+  sync machinery must account for it.
 - Revalidation runs **on open and on explicit pull-to-refresh only** — no
   periodic or background-timer revalidation.
 - No caching of the subpage list (deferred; see "Subpages" below).

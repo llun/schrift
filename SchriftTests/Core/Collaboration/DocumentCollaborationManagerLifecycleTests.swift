@@ -4,32 +4,9 @@ import XCTest
 
 @MainActor
 final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationManagerTestCase {
-    /// C3: the Profile toggle writes `LiveCollaborationPreference.key` and nothing else —
-    /// the manager must observe the flip mid-session because `featureEnabled` is a live
-    /// closure evaluated on every `availability` read, not a captured value. If someone
-    /// "optimizes" it into a stored Bool, this fails and the toggle silently stops working
-    /// until the next app launch.
-    func testAvailabilityTracksTheLivePreferenceFlagMidSession() {
-        let suiteName = "DocumentCollaborationManagerTests.pref.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let spy = ManagerSocketFactorySpy()
-        let manager = DocumentCollaborationManager(
-            serverBaseURL: baseURL,
-            cookieProvider: { [] },
-            featureEnabled: { LiveCollaborationPreference.isEnabled(defaults) },
-            isOffline: { false },
-            serverConfigProvider: { nil },
-            socketFactory: spy.factory)
-        manager.serverSupportsLiveCollaboration = true
-
-        XCTAssertEqual(manager.availability, .available, "unset flag ⇒ on (the default)")
-        defaults.set(false, forKey: LiveCollaborationPreference.key)
-        XCTAssertEqual(manager.availability, .featureDisabled, "the flip is visible with no manager rebuild")
-        defaults.set(true, forKey: LiveCollaborationPreference.key)
-        XCTAssertEqual(manager.availability, .available, "and turning it back on is too")
-    }
-
+    /// C3: `featureEnabled` is a live closure evaluated on every `availability` read, not a
+    /// captured value. If someone "optimizes" it into a stored Bool, a mid-session change
+    /// silently stops taking effect until the next app launch.
     func testRefreshServerSupportReadsCollaborationWsUrl() async {
         let spy = ManagerSocketFactorySpy()
         let manager = makeManager(
@@ -44,14 +21,6 @@ final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationMan
         let manager = makeManager(server: true, config: nil, spy: spy)
         await manager.refreshServerSupport()
         XCTAssertFalse(manager.serverSupportsLiveCollaboration)
-    }
-
-    func testNoSessionWhenFeatureDisabled() {
-        let spy = ManagerSocketFactorySpy()
-        let manager = makeManager(feature: false, spy: spy)
-        XCTAssertNil(manager.session(for: docID))
-        XCTAssertEqual(manager.availability, .featureDisabled)
-        XCTAssertTrue(spy.sockets.isEmpty)
     }
 
     func testNoSessionWhenOffline() {
@@ -298,16 +267,6 @@ final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationMan
     }
 
     /// The switch is the off switch for a redial too: with it off, no native socket is built.
-    func testNativeTransportRefusesWhileTheSwitchIsOff() {
-        let spy = ManagerSocketFactorySpy()
-        let manager = makeManager(feature: false, spy: spy)
-
-        XCTAssertNil(
-            manager.nativeTransport(
-                for: docID, config: ServerConfig(collaborationWsUrl: "wss://docs.example.org/collaboration/ws/")))
-        XCTAssertTrue(spy.sockets.isEmpty)
-    }
-
     /// A reconnect after the account became unknown (a re-login's handover) closes the
     /// previous account's socket and replica instead of redialing them.
     func testReconnectWithNoKnownAccountClosesTheSession() async throws {

@@ -6,16 +6,15 @@ sign-off log for the Phase 2 native BlockNote/Yjs editor (`NativeEditorView` / `
 
 ## 1. Rollout status & scope invariants
 
-- **Default state:** `NativeEditorPreference.key` (`"schrift.nativeEditor"`, persisted in `UserDefaults`,
-  toggled in **Profile → Native editor (experimental)**) **is `true` (ON) by default**; only an explicit off keeps
-  the classic editor.
-- **Scope:** When the switch is on, eligible Docs 6 documents (`usesCollaborationYDocServer == true`)
+- **Default state:** the native editor is **always on**; there is no user switch. Only the UI-test
+  host forces the classic editor, through the injected `nativeEditorEnabled` flag.
+- **Scope:** Eligible Docs 6 documents (`usesCollaborationYDocServer == true`)
   open through `NativeDocumentShellView` and `NativeEditorSession`. Pre-Docs 6 servers are refused
   at sign-in and launch (see `docs/architecture.md`, "Docs 6 is required"), so the app never reaches
   an editor on one; unmigrated classic `PendingDraft`s remain on `ClassicEditorView`
   (`ClassicEditorView`, `BlockEditorView`, `BlockTextView`, `MarkdownBlockView`, and
   `BlockNoteYjs.applyEdit` are all retained).
-- **Failure states:** With the switch on, a failed config or raw-state fetch, an unreadable fetched
+- **Failure states:** A failed config or raw-state fetch, an unreadable fetched
   state and a failed replica seed show the native error state with Retry; an offline or unreachable
   open with no replica and no cached copy shows "Go online to open this page". These never mount
   `ClassicEditorView`.
@@ -32,14 +31,11 @@ durations are emitted.
 
 ### A. In-app sanitized JSON (TestFlight & Debug)
 
-1. Open **Profile**, check **Native editor (experimental)** (`profile.nativeEditor`) is on, and then
-   enable **Collect native editor diagnostics** (`profile.nativeEditor.collectDiagnostics`, default
-   `false`, shown only while the native editor switch is on). In-memory collection in
-   `NativeEditorDiagnosticsStore.shared` (bounded ring: 256 recent stage samples, 32 session
-   summaries; reset on sign-out, account change, `signInGeneration` bump, and process termination;
-   never written to disk, backups, or network) activates only when
-   `NativeEditorDiagnosticsPreference.isEnabled()` is true (or `setForcedCollection(true)` in the
-   UI-test host).
+1. In a Debug build, in-memory collection in `NativeEditorDiagnosticsStore.shared` (bounded ring:
+   256 recent stage samples, 32 session summaries; reset on sign-out, account change,
+   `signInGeneration` bump, and process termination; never written to disk, backups, or network)
+   is on by default (or `setForcedCollection(true)` in the UI-test host). Release builds
+   (TestFlight, App Store) never collect.
 2. Open, read, edit, scroll, and close target documents.
 3. Return to **Profile** and tap **Copy native editor diagnostics** (`profile.nativeEditor.diagnostics`)
    to copy the sanitized JSON (`NativeEditorDiagnosticsSnapshot`, `schemaVersion: 1`) to the
@@ -115,7 +111,7 @@ Recorded in `.review/fix1.log` (`11` tests executed, `0` failures, `6.454 s` tot
 |---|---|---|---|
 | `testBoundedWorkCountersOnLargeProseAndS2MixedFixtures` | Single insert / checkbox toggle on 5,000-block & S2 5,000/200 fixtures: `textPatchCount == 1` / `blockPatchCount == 1`, `fullStorageRebuildCount == 0`, viewport-bounded realised views (`> 0` and `<= 32`) | Passed | 1.146 |
 | `testClassicEditorAndBlockNoteApplyEditNonRegression` | Explicit-off classic open, edit, `BlockNotePreservation` (`applyEdit`) save, checklist filter, conflict resolution | Passed | 0.067 |
-| `testDiagnosticsStoreBoundedRingPercentilesZeroPIIAndOffModeEarlyReturn` | 256-sample / 32-session ring caps, percentile accuracy, zero PII/IDs/hosts, separate `NativeEditorDiagnosticsPreference` opt-in & `minSessionSeq` floor, mid-session toggle-off interval/session closing & `activeSessions` eviction, mailbox FIFO alignment | Passed | 0.010 |
+| `testDiagnosticsStoreBoundedRingPercentilesZeroPIIAndOffModeEarlyReturn` | 256-sample / 32-session ring caps, percentile accuracy, zero PII/IDs/hosts, `minSessionSeq` floor, mid-session toggle-off interval/session closing & `activeSessions` eviction, mailbox FIFO alignment | Passed | 0.010 |
 | `testNewDocumentSubpageAndOfflineLocalCreateMigration` | Online new doc & subpage + title-only `batch == nil` save; offline local create (`localScope` replica, child create, queued image upload) → online `migrateNativeCreatedDocument` to `serverID` | Passed | 0.243 |
 | `testReadingEditingModeHandoffAndAllHiddenChecklistSettling` | Reading starts non-editable; `Hide completed` zero-Yjs-write hiding of checked items & descendants; 450 ms settle into all-hidden state; "Show completed"; mode round-trip anchor | Passed | 0.479 |
 | `testRealStateBinCaptureProjectsAndMatchesHeadlessSurfaceIfPresent` | Real server `state.bin` fixture projection & headless parity | Passed | 0.020 |
@@ -162,10 +158,7 @@ Recorded in `.review/fix1.log` (`11` tests executed, `0` failures, `6.454 s` tot
 Execute on physical devices (including an iPad mini 6 4 GB memory floor device and a ProMotion
 iPhone/iPad) using a Release/TestFlight build before considering any rollout change:
 
-1. **Enable switch & inspect `72ebe1bb` contract:**
-   - Confirm **Native editor (experimental)** starts **ON** (`true`) on fresh/upgraded install.
-   - Turn the switch OFF and open an existing document to confirm `ClassicEditorView` remains unchanged.
-   - Turn **Native editor (experimental)** back on in Profile.
+1. **Inspect `72ebe1bb` contract:**
    - Open the `72ebe1bb` read/render fixture (or designated test doc) and an authorized write
      document: verify first visible content feels instantaneous, all rich families render
      (headings, lists, checklists, toggles, quotes, callouts, code blocks, dividers, page breaks,
@@ -232,12 +225,10 @@ iPhone/iPad) using a Release/TestFlight build before considering any rollout cha
      replica and restores offline read-only), an unmigrated Docs 6 cached document while
      offline (must stay read-only), and sign-out / account switch (clean replicas purged, unsynced
      dirty work preserved).
-7. **Rollback check & diagnostics capture:**
-   - Turn on **Profile → Collect native editor diagnostics** before the run, then copy diagnostics via **Profile → Copy native editor diagnostics** and record Instruments
-     `NativeEditor` signpost timings (`p50`/`p95`/`max`) and peak `phys_footprint`.
-   - Disable **Native editor (experimental)** in Profile: verify any un-synced rich draft still
-     replays via raw Yjs and opens preserved read-only, while untouched documents return to
-     `ClassicEditorView`.
+7. **Diagnostics capture:**
+   - Copy diagnostics via **Profile → Copy native editor diagnostics** (Debug builds only) and
+     record Instruments `NativeEditor` signpost timings (`p50`/`p95`/`max`) and peak
+     `phys_footprint`.
 
 ## 6. Known limitations & accepted risks
 

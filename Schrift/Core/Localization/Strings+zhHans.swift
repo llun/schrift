@@ -472,13 +472,8 @@ enum Strings_zhHans {
         .native_editor_block_insert_above: "在上方插入块",
         .native_editor_block_insert_below: "在下方插入块",
         .native_editor_paste_unavailable: "无法在此处粘贴复制的内容。未做任何更改。",
-        .profile_native_editor: "原生编辑器（实验性）",
-        .profile_native_editor_footer:
-            "下次打开文档时生效。支持文本、格式、标题、列表、清单、引用、代码块、折叠块、提示框、表格、分栏、媒体、数学公式、图表、页面链接与提及，以及离线编辑和实时协作。包含原生编辑器尚无法编辑的块的文档将以只读模式打开。",
         .native_editor_preserved_title: "文档已保留",
         .native_editor_preserved_body: "原生阅读器暂时无法显示此文档的结构，原始内容仍然保留。",
-        .profile_live_collaboration: "实时协作",
-        .profile_live_collaboration_footer: "实时协作会在服务器支持时，将您的编辑与其他人实时同步。",
         .profile_server: "服务器",
         .profile_server_footer: "该应用会使用您现有的网页会话连接到任意 Schrift 服务器。",
         .profile_connected: "已连接",
@@ -533,7 +528,6 @@ enum Strings_zhHans {
         .profile_recover_drafts_set_aside_message:
             "此设备上的部分文档副本无法读取，因此这里无法编辑任何文档。移开后，这些副本会被移到此设备上的一个单独文件夹中。其文件会保留，但不再打开，其中从未同步的更改也不会发送。之后即可再次编辑其他文档。",
         .profile_recover_drafts_set_aside_success: "已移开无法读取的副本。现在可再次编辑其他文档。",
-        .profile_native_editor_diagnostics_collect: "收集原生编辑器诊断信息",
         .profile_recover_drafts_failure: "无法恢复草稿。它们仍保存在此设备上。",
         .native_editor_read_only_unfamiliar_block: "只读：此文档包含原生编辑器尚不能编辑的块（%@）",
         .native_editor_unfamiliar_detail_format: "%@：%@",

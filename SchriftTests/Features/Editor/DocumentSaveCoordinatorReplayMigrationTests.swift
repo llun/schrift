@@ -1426,7 +1426,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         open.registry = registry
         await open.open(viewModel: viewModel, isOffline: true, canUpdate: true)
         guard case .native(let session) = open.route else {
@@ -1741,7 +1741,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let localOpen = NativeEditorOpen(preference: { true })
+        let localOpen = NativeEditorOpen()
         localOpen.registry = registry
         await localOpen.open(viewModel: localModel, isOffline: true, canUpdate: true)
         guard case .native(let localSession) = localOpen.route else {
@@ -1823,7 +1823,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let serverOpen = NativeEditorOpen(preference: { true })
+        let serverOpen = NativeEditorOpen()
         serverOpen.registry = registry
         await serverOpen.open(viewModel: serverModel, isOffline: false, canUpdate: true)
 
@@ -1927,7 +1927,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let localOpen = NativeEditorOpen(preference: { true })
+        let localOpen = NativeEditorOpen()
         localOpen.registry = registry
         await localOpen.open(viewModel: localModel, isOffline: true, canUpdate: true)
         guard case .native(let localSession) = localOpen.route else {
@@ -2028,7 +2028,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let serverOpen = NativeEditorOpen(preference: { true })
+        let serverOpen = NativeEditorOpen()
         serverOpen.registry = registry
         await serverOpen.open(viewModel: serverModel, isOffline: false, canUpdate: true)
 
@@ -2294,7 +2294,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
             availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
             nativeEditorEnabled: { true })
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: serverModel, isOffline: false, canUpdate: true)
         guard case .native = open.route else {

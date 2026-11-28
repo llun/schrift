@@ -71,7 +71,7 @@ A native SwiftUI iOS/iPadOS app that acts as a client for [La Suite Numérique D
 
 ## Non-goals (v1)
 
-- Real-time collaborative *writing* (typing that other clients see live) — the two-way write path is now **fully wired end to end** (C2a's sync engine + C2b's snapshot-save mechanism + **C2c**'s editor wiring: a keystroke forwards to the replica and broadcasts, a peer's edit applies caret-preservingly, and a ~60 s debounce PATCHes a full-state snapshot), and it is **on by default**: the `schrift.liveCollaboration` switch is registered as on at launch, and **Profile → Preferences → "Live collaboration"** (C3) turns it off (a stored off wins). The owner's on-device check in TestFlight passed. A document nested deeper than `YTransaction.maxTypeNestingDepth` (256 type levels, measured to fit the 512 KB concurrency-thread stack) falls back to classic saving. Presence avatars are live. See "The Yjs CRDT core" → "Live editing (C1)", "Two-way sync engine (C2a)", "Live-snapshot save (C2b)", and "Editor wiring — the write path complete (C2c)". With the switch off, outbound edits use the existing HTTP save route: a full-overwrite PATCH before Docs 6, or a GET plus incremental PATCH on Docs 6.
+- Real-time collaborative *writing* (typing that other clients see live) — the two-way write path is now **fully wired end to end** (C2a's sync engine + C2b's snapshot-save mechanism + **C2c**'s editor wiring: a keystroke forwards to the replica and broadcasts, a peer's edit applies caret-preservingly, and a ~60 s debounce PATCHes a full-state snapshot), and it is **always on**: a Docs 6 server that advertises a collaboration socket gets live writing. The owner's on-device check in TestFlight passed. A document nested deeper than `YTransaction.maxTypeNestingDepth` (256 type levels, measured to fit the 512 KB concurrency-thread stack) falls back to classic saving. Presence avatars are live. See "The Yjs CRDT core" → "Live editing (C1)", "Two-way sync engine (C2a)", "Live-snapshot save (C2b)", and "Editor wiring — the write path complete (C2c)". A pre-Docs 6 server, or one that advertises no socket, keeps the existing HTTP save route: a full-overwrite PATCH before Docs 6, or a GET plus incremental PATCH on Docs 6.
 - ~~Offline editing/sync queue.~~ **Superseded.** Offline *reading* of
   previously-opened documents was added 2026-07-03; the sync queue (write-ahead
   drafts, `.pendingSync`, conflict-checked replay on reconnect/foreground/launch)
@@ -113,7 +113,7 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 ├── Core/
 │   ├── Networking/       — DocsAPIClient (URLSession + async/await), endpoint definitions, Codable models mirroring DRF serializers, error types
 │   ├── Auth/             — SessionStore (Keychain-backed session-cookie + server URL persistence, re-auth flag), SessionCookies (Codable HTTPCookie snapshot), WebLogin free functions (login-URL/completion detection, cookie sync), KeychainStore
-│   ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, and — C1 — a manager-owned per-document Yjs replica fed by inbound updates + the `LiveEditingBridge` that reflects it into the editor), behind the `schrift.liveCollaboration` switch (on by default)
+│   ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, and — C1 — a manager-owned per-document Yjs replica fed by inbound updates + the `LiveEditingBridge` that reflects it into the editor), always on when the server advertises a socket
 │   └── Yjs/              — the Yjs layer, two halves: the on-device Markdown→BlockNote→Yjs *encoder* (hand-written lib0/Yjs-v1 wire format) that builds the base64 content payload for saves, and the *CRDT core* (lib0 decoder, update decoder, struct store + YATA integration, the B3 store encoder `YStateEncoder`, and the B5 replica→editor projection `YBlockProjection`/`InlineMarkdownWriter`) — see "The Yjs CRDT core"
 ├── Features/
 │   ├── Connect/          — server URL entry, recent servers, WebLoginView (WKWebView OIDC login sheet), session-expiry re-login sheet
@@ -556,11 +556,10 @@ read-only TextKit 2 surface.
 - **`EngineSelection`** — directed surface positions and their internal relative
   captures, including an element anchor for an empty text-capable block.
 
-**Native reader (phase 2 PR01).** Profile's `schrift.nativeEditor` preference
-defaults on and is read by `NativeEditorOpen` at each open or reopen. A selected surface
-never changes in response to a preference write. `NativeEditorOpen` fetches the
+**Native reader (phase 2 PR01).** The native editor is always on: `NativeEditorOpen`
+selects it at each open or reopen. `NativeEditorOpen` fetches the
 existing raw `collaborationYDocState` for eligible online Docs 6 documents.
-With the switch on, the classic editor is selected only for a pre-Docs 6 server, for
+The classic editor is selected only for a pre-Docs 6 server, for
 pending local work (a local document, a pending deletion, a checkpointed create, a
 classic draft, a pending save, or unsaved classic content), and for an offline or
 unreachable open that has a cached classic copy to read. Every other failure stays on
@@ -1066,9 +1065,9 @@ reset to the canonical state under a new epoch, keeps only the answers of what c
 and holds its keys until the reset, so nothing typed is lost. Multi-window stays off.
 
 **PR09a Native live content over the same replica.** A `NativeCollaborationBinding` per
-replica scope, kept by the registry, joins the document's room when the native switch, the
-Live collaboration preference, a Docs 6 server's advertised socket and the document's update
-ability all hold; the current editor's live switch (A5) is not consulted. The collaboration
+replica scope, kept by the registry, joins the document's room when a Docs 6 server advertises a
+socket and the document's update ability holds; the current editor's live switch (A5) is not
+consulted. The collaboration
 manager only dials the socket. Inbound updates enter the replica through its mailbox and are
 journaled before they are shown; an update that builds on structs the replica lacks is
 refused untouched and fetched again with a fresh SyncStep1, and the number waiting is bounded
@@ -1083,8 +1082,8 @@ connection, a foreground or the network's return). The collaboration manager tel
 sockets when the app goes to the background (they close) and comes back (they dial at once).
 A server close for a permission change makes the editor ask for the document's abilities
 again; a reader answer makes every view of the document read-only and closes the socket.
-Turning Live collaboration off while a document is open closes its socket and leaves HTTP
-saving as it was; turning it on joins again. Redials caused by refused updates are bounded in
+A socket that ends (background, permission change, network loss) leaves HTTP saving as it
+was and joins again on the next open. Redials caused by refused updates are bounded in
 a row and per open. HTTP stays the only acknowledgment, so an update a server already applied
 is simply taken again.
 
@@ -1247,8 +1246,8 @@ cover, and pushes without writing to the document (`@mention` taps are no-ops; a
 and `blockID` scroll targets arrive in PR13c2).
 
 **PR15 Native shell integration, Reading↔Editing mode handoff, shortcuts, and diagnostics.**
-`EditorView` keeps `NativeEditorPreference.key` (`"schrift.nativeEditor"`) on by default and routes
-`.loading`, `.native`, `.preservedUnavailable`, and `.unavailable` through `NativeDocumentShellView`
+`EditorView` routes `.loading`, `.native`, `.preservedUnavailable`, and `.unavailable` through
+`NativeDocumentShellView`
 while keeping `.classic` on `ClassicEditorView`. `NativeDocumentShellView` unifies the production chrome across
 both surfaces (`EditorLoadingPlaceholder`, `EditorBannerStack`, toolbar leading `PagesTreeDrawer` +
 edge pan, trailing `Edit`/`Done` + `Share` + `OptionsSheetView` + `OutlinePresentationGate` /
@@ -1287,8 +1286,8 @@ top-to-bottom in `orderAuxiliarySubviews()` without altering TextKit's text elem
 `storageApply`, `firstVisibleContent`, `timeToEdit`, `inputToDisplay`, `mailboxQueueWait`,
 `remoteMerge`, `checkpointCompact`), workload metrics, surface work counters, and Mach
 `task_vm_info` `phys_footprint` samples into a bounded in-memory ring (256 samples / 32 sessions,
-active only when both the native editor switch and the separate default-off **Collect native editor
-diagnostics** toggle are enabled — cached in memory via an atomic flag — or forced in
+active only in Debug builds (TestFlight and App Store are Release and never collect) — cached in
+memory via an atomic flag — or forced in
 `NativeEditorTestHostApp` via `setForcedCollection(true)`, cleared on every account change with a
 `minSessionSeq` floor, and emitting zero document content, titles, IDs, or server hosts). See
 [`native-editor-acceptance.md`](native-editor-acceptance.md) for the acceptance protocol and
@@ -1585,9 +1584,8 @@ one and adds the outbound write path on top of it.
   C2b then added the save mechanism (`enqueueLiveSnapshot`/`saveLiveSnapshot`) with
   still no caller. **C2c is what closes the loop**: the editor now calls
   `applyLocalEdit` (via `LiveEditingBridge.forwardLocalEdit`) and `enqueueLiveSnapshot`
-  (via `EditorViewModel.persistLiveSnapshot`) for real. Everything still runs only
-  behind the `schrift.liveCollaboration` switch (on by default) — see "Editor wiring — the
-  write path complete (C2c)".
+  (via `EditorViewModel.persistLiveSnapshot`) for real. Everything runs whenever the
+  server advertises a socket — see "Editor wiring — the write path complete (C2c)".
 
 ### Live-snapshot save (C2b)
 
@@ -1637,8 +1635,7 @@ it succeeds, `EditorViewModel.persistLiveSnapshot` calls `enqueueLiveSnapshot` �
 C2a built the sync engine, C2b built the save mechanism; **C2c is what actually calls
 either from the editor.** It is the last PR of the write path — after it, two-way live
 editing (forward → broadcast → remote caret-preserving apply → periodic snapshot save →
-graceful downgrade) is wired end to end, behind the `schrift.liveCollaboration` switch
-(now on by default).
+graceful downgrade) is wired end to end, whenever the server advertises a socket.
 
 - **An id-stable `[BlockNoteBlock]` builder is the prerequisite.** `applyLocalEdit`
   diffs an `old`/`new` BlockNote block pair by id, so `old` must be the replica's
@@ -1825,8 +1822,8 @@ local edits still reach yhub through the ~60 s HTTP snapshot.
 
 **The production server gate is enabled:** `ServerConfig.yWebSocketLiveCollaborationEnabled`
 is true, so a Docs 6 config with an advertised collaboration URL supports live collaboration.
-The independent user preference `schrift.liveCollaboration` remains default off and still
-gates session availability. Saves continue through the incremental HTTP collaboration-server
+Session availability is gated only by that advertised socket. Saves continue through the
+incremental HTTP collaboration-server
 route for snapshots. Tests can still override the manager's support seam for isolated yhub
 transport cases.
 When `runSyncPass` sees a draft for a document whose live replica is held (a writable entry
@@ -1858,21 +1855,16 @@ y-prosemirror relative-position JSON and resolved correctly, and off-main decode
 The on-device end-to-end check is not yet verified with a TestFlight build.
 Rollback is reverting `ServerConfig.yWebSocketLiveCollaborationEnabled` to `false`.
 
-**C3 (shipped):** the user-facing toggle is a **Profile → Preferences → "Live
-collaboration"** switch (`ProfileScreen`, a `ProfileTrailingRow` + `Switch` exactly like
-the sibling Notifications/Work-offline rows) backed by
-`@AppStorage(LiveCollaborationPreference.key)`. Writing that key is the *entire* wiring:
-`RootView` builds the collaboration manager with `featureEnabled:
-{ LiveCollaborationPreference.isEnabled() }`, a live closure re-evaluated on every
-`availability` read — pinned by
+**C3 (shipped, then removed):** the user-facing toggle was a **Profile → Preferences →
+"Live collaboration"** switch backed by `LiveCollaborationPreference`. It is gone: live
+collaboration is always on. `RootView` builds the collaboration manager with
+`featureEnabled: { true }`, a live closure re-evaluated on every `availability` read —
+pinned by
 `DocumentCollaborationManagerLifecycleTests.testAvailabilityTracksTheLivePreferenceFlagMidSession`,
-which fails if anyone "optimizes" it into a captured Bool. **The preference is on by default**:
-`LiveCollaborationPreference.registerDefault()` runs in `SchriftApp.init`, so a fresh
-install (and `@AppStorage`) reads on, and a user's stored off wins. The on-device check
-in TestFlight passed. Deliberate,
-documented semantics: turning the switch off **closes an open socket** — the native
-binding's and the classic session's, the classic one after sending its pending live
-snapshot — while turning it on rejoins on the next open, reconnect or resume. Still open as a follow-up: live-mode
+which fails if anyone "optimizes" it into a captured Bool. The on-device check
+in TestFlight passed. A socket that ends (background, permission change, network loss)
+closes after sending its pending live snapshot and rejoins on the next open, reconnect or
+resume. Still open as a follow-up: live-mode
 header/status refinements (e.g. the "Synced X ago" caption is not yet advanced by a
 landed live snapshot).
 

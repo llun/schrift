@@ -21,12 +21,10 @@ Schrift/
 │   │                    CollaborationEvents), the session state machine
 │   │                    (DocumentCollaborationSession) with availability gating
 │   │                    (LiveCollaborationAvailability +
-│   │                    LiveCollaborationPreference +
 │   │                    ServerConfig.collaborationWsUrl), and the app-scoped
 │   │                    DocumentCollaborationManager (keyed sessions,
 │   │                    refcount/linger, scenePhase suspend/resume, reconnect on
-│   │                    the ConnectivityMonitor edge) wired in RootView, dormant
-│   │                    behind the live-collaboration switch. C1 makes the session deliver
+│   │                    the ConnectivityMonitor edge) wired in RootView. C1 makes the session deliver
 │   │                    inbound update bytes (onSyncUpdate), gives the manager a
 │   │                    per-document YDoc replica (applyUpdate → replicaVersion +
 │   │                    projectedReplica, failSafe, destroy on teardown), and adds

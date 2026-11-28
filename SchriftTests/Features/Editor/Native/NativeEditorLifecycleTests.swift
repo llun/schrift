@@ -4,48 +4,6 @@ import XCTest
 
 @MainActor
 final class NativeEditorLifecycleTests: DocumentEngineTestCase {
-    func testPreferenceIsReadAtEachOpenWithoutSwitchingAnActiveEditor() async {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        var reads = 0
-        // The switch is on by default now; this test drives the classic route explicitly.
-        fixture.defaults.set(false, forKey: NativeEditorPreference.key)
-        let open = NativeEditorOpen(preference: {
-            reads += 1
-            return NativeEditorPreference.isEnabled(fixture.defaults)
-        })
-        defer { open.close() }
-        XCTAssertEqual(reads, 1, "construction only chooses the initial renderer")
-        XCTAssertFalse(NativeEditorPreference.isEnabled(fixture.defaults))
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("an explicit off must keep classic") }
-        XCTAssertEqual(reads, 2, "the first open must reread the source")
-        fixture.defaults.set(true, forKey: NativeEditorPreference.key)
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("an active editor must not swap live") }
-        XCTAssertEqual(reads, 2)
-
-        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
-        open.close()
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .native(let session) = open.route else { return XCTFail("reopen must read the enabled preference") }
-        XCTAssertEqual(reads, 3)
-        fixture.defaults.set(false, forKey: NativeEditorPreference.key)
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .native = open.route else { return XCTFail("an active reader must not swap live") }
-        XCTAssertEqual(reads, 3)
-        open.close()
-        XCTAssertTrue(session.isClosed)
-        MockURLProtocol.reset()
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("reopen must read the disabled preference") }
-        XCTAssertEqual(reads, 4)
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
     func testCloseDestroysReplicaAndDetachesEngineBeforeReopen() async throws {
         let state = BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID)
         let session = try await NativeEditorSession.seed(state: state, clientID: 123)
@@ -114,25 +72,13 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertTrue(unsupported.hasUnsupportedRoot)
     }
 
-    func testSwitchOffKeepsClassicWithoutFetching() async {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        let off = NativeEditorOpen(preference: { false })
-        await off.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = off.route else { return XCTFail("off route changed") }
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
     func testOfflineNeverOpenedShowsGoOnlineAndRetriesOnReconnect() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: true)
         guard case .unavailable(.offlineNeverOpened) = open.route else {
@@ -156,7 +102,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             CachedDocumentContent(
                 documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
                 syncedAt: Date()))
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: fixture.model, isOffline: true)
         guard case .classic = open.route else {
             return XCTFail("a cached classic copy keeps the classic reader")
@@ -172,7 +118,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
         XCTAssertTrue(fixture.model.isDocumentPendingDelete)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .classic = open.route else { return XCTFail("a tombstoned document must stay on classic") }
         XCTAssertNil(MockURLProtocol.lastRequest, "a tombstone must prevent even the config prefetch")
@@ -188,7 +134,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         stub(
             version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: response
         )
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
         fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
@@ -209,7 +155,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         connectivity.report(.unreachable)
         await waitUntil { connectivity.serverUnreachable }
         XCTAssertFalse(fixture.model.availability.isOffline, "this is transport evidence on a satisfied path")
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .unavailable(.offlineNeverOpened) = open.route else {
@@ -226,7 +172,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         let gate = MockURLProtocol.ResponseGate()
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: gate)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
@@ -246,7 +192,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             MockURLProtocol.reset()
         }
         stub(version: "5.0.0", state: Data())
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .classic = open.route else { return XCTFail("a legacy server has no native path") }
     }
@@ -261,7 +207,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 MockURLProtocol.reset()
             }
             stub(version: "6.0.0", state: body, status: status, configStatus: configStatus)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
             let expected: NativeOpenUnavailable =
@@ -287,7 +233,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             MockURLProtocol.reset()
         }
         stub(version: "6.0.0", state: Data(), status: 500)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .unavailable(.openFailed) = open.route else { return XCTFail("expected the error state") }
@@ -313,7 +259,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
         let gate = MockURLProtocol.ResponseGate()
         stub(version: "6.0.0", state: Data(), status: 500, gate: gate)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
@@ -337,7 +283,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         stub(
             version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
             formattedStatus: 500)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .native = open.route else {
@@ -353,7 +299,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         let gate = MockURLProtocol.ResponseGate()
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: gate)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
@@ -386,7 +332,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             stub(
                 version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: gate
             )
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
             fixture.defaults.set(true, forKey: "schrift.workOffline")
@@ -411,7 +357,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         stub(
             version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
             recorder: recorder)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .native(let session) = open.route else { return XCTFail("expected native session") }
         XCTAssertEqual(session.surface.blocks.count, 3)
@@ -449,7 +395,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             stub(
                 version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
                 markdown: "Fresh server-exported offline text", recorder: recorder)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             await open.open(viewModel: fixture.model, isOffline: false)
             guard case .native = open.route else { return XCTFail("expected native reader") }
             await waitUntil {
@@ -492,7 +438,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
             onGatedCompletion: { _ = settled.next() },
             markdown: "New server body that must not replace the cache", formattedGate: response)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             response.open()
             open.close()
@@ -530,7 +476,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             fixture.clean()
             MockURLProtocol.reset()
         }
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         stub(version: "5.0.0", state: Data())
         await open.open(viewModel: fixture.model, isOffline: false)
@@ -549,7 +495,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .classic = open.route else { return XCTFail("classic reopen changed route") }
     }
 
-    func testPendingCreationIntentOpensNativelyOnDocs6AndFallsBackToClassicWhenDisabled() async {
+    func testPendingCreationIntentOpensNativelyOnDocs6() async {
         let intent = NewDocumentEntryIntent()
         let fixture = makeFixture(entryIntent: intent)
         defer {
@@ -558,29 +504,17 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), markdown: "")
 
-        // With native disabled, the creation intent still falls back to editable classic without native fetches.
-        let disabledOpen = NativeEditorOpen(preference: { false })
-        defer { disabledOpen.close() }
-        await disabledOpen.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = disabledOpen.route else { return XCTFail("disabled native must keep classic") }
-        XCTAssertNil(MockURLProtocol.lastRequest)
-        XCTAssertTrue(intent.isPending)
-
-        // With native enabled on Docs 6, the new server document opens natively rather than falling back to classic.
-        let nativeIntent = NewDocumentEntryIntent()
-        let nativeFixture = makeFixture(entryIntent: nativeIntent, nativeEditorEnabled: { true })
-        defer { nativeFixture.clean() }
-        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), markdown: "")
-        let enabledOpen = NativeEditorOpen(preference: { true })
-        defer { enabledOpen.close() }
-        await enabledOpen.open(viewModel: nativeFixture.model, isOffline: false)
-        guard case .native = enabledOpen.route else {
+        // On Docs 6, the new server document opens natively rather than falling back to classic.
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .native = open.route else {
             return XCTFail("creation intent on Docs 6 must open natively instead of falling back to classic")
         }
-        XCTAssertTrue(nativeFixture.model.isNativeRouteActive)
+        XCTAssertTrue(fixture.model.isNativeRouteActive)
     }
 
-    func testPendingLocalDraftRoutesToWaitingClassicWhenSwitchOnAndClassicWhenOff() async {
+    func testPendingLocalDraftRoutesToWaitingClassic() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
@@ -589,20 +523,11 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
         PendingDraftStore(userDefaults: fixture.defaults).save(
             PendingDraft(documentID: fixture.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
-        let openOn = NativeEditorOpen(preference: { true })
-        defer { openOn.close() }
-        await openOn.open(viewModel: fixture.model, isOffline: true)
-        guard case .waitingClassicEdits = openOn.route else {
-            return XCTFail("waiting classic draft must open on .waitingClassicEdits with switch on")
-        }
-        XCTAssertNil(MockURLProtocol.lastRequest)
-        openOn.close()
-
-        let openOff = NativeEditorOpen(preference: { false })
-        defer { openOff.close() }
-        await openOff.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = openOff.route else {
-            return XCTFail("switch off must keep classic route for pending local draft")
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: true)
+        guard case .waitingClassicEdits = open.route else {
+            return XCTFail("waiting classic draft must open on .waitingClassicEdits")
         }
         XCTAssertNil(MockURLProtocol.lastRequest)
     }
@@ -615,7 +540,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         let gate = MockURLProtocol.ResponseGate()
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: gate)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
         open.close()
@@ -634,7 +559,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
         let gate = MockURLProtocol.ResponseGate()
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), gate: gate)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
@@ -650,47 +575,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
-    func testOwnedDocumentWithSwitchOffRestoresReadOnlyWithoutNetwork() async throws {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        try seedReplica(fixture)
-        let open = NativeEditorOpen(preference: { false })
-        defer { open.close() }
-        await open.open(viewModel: fixture.model, isOffline: false, canUpdate: true)
-        guard case .native(let session) = open.route else {
-            return XCTFail("an owned document must restore natively even with the switch off")
-        }
-        XCTAssertEqual(open.editUnavailableReason, .nativeSwitchOff)
-        XCTAssertFalse(session.textView.isEditable)
-        XCTAssertNil(session.input, "the switch is off, so the replica stays read-only")
-        XCTAssertEqual(session.surface.blocks.count, 3)
-        XCTAssertNil(MockURLProtocol.lastRequest, "restore must not fetch")
-    }
-
-    func testOwnedDocumentWithMissingReplicaShowsPreservedUnavailable() async throws {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        let scope = try seedReplica(fixture)
-        try fixture.replicaStore.remove(for: scope)
-        // A marker without a replica is the crash-safe direction: read-only
-        // while the switch is off (with it on, slice B re-seeds it; see
-        // NativeEditorActivationTests).
-        XCTAssertTrue(fixture.ownership.mark(scope))
-        let open = NativeEditorOpen(preference: { false })
-        defer { open.close() }
-        await open.open(viewModel: fixture.model, isOffline: false, canUpdate: true)
-        guard case .preservedUnavailable = open.route else {
-            return XCTFail("a missing replica must stay read-only, never classic")
-        }
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
     func testCorruptMarkerShowsPreservedUnavailableForEveryDocument() async {
         let fixture = makeFixture()
         defer {
@@ -698,37 +582,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             MockURLProtocol.reset()
         }
         fixture.defaults.set(Data([0xff]), forKey: "dev.llun.Schrift.replicaOwnership")
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .preservedUnavailable = open.route else {
             return XCTFail("unknown ownership must stay read-only, never classic")
         }
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
-    func testReenablingTheSwitchRestoresTheSameReplica() async throws {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        try seedReplica(fixture)
-        let off = NativeEditorOpen(preference: { false })
-        await off.open(viewModel: fixture.model, isOffline: false)
-        guard case .native(let first) = off.route else { return XCTFail("owned doc must restore") }
-        let blocks = first.surface.blocks
-        off.close()
-        let on = NativeEditorOpen(preference: { true })
-        defer { on.close() }
-        // Offline: with the switch on an online open also integrates the server state.
-        await on.open(viewModel: fixture.model, isOffline: true)
-        guard case .native(let second) = on.route else {
-            return XCTFail("re-enabling the switch must restore the same replica")
-        }
-        XCTAssertEqual(second.surface.blocks, blocks)
-        XCTAssertNotEqual(
-            on.editUnavailableReason, .nativeSwitchOff, "the turn-it-on notice is only true with the switch off")
         XCTAssertNil(MockURLProtocol.lastRequest)
     }
 
@@ -740,7 +599,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         try seedReplica(fixture)
         SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .preservedUnavailable = open.route else {
@@ -795,7 +654,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
             recorder: recorder)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: baseURL,
             cookieProvider: { [] },
@@ -840,7 +699,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             })
 
         // 1. Docs 6 cached + native enabled + unmigrated cached Markdown only -> read-only guard.
-        let guarded = makeFixture(connectivity: offlineConnectivity, nativeEditorEnabled: { true })
+        let guarded = makeFixture(connectivity: offlineConnectivity)
         defer {
             guarded.clean()
             MockURLProtocol.reset()
@@ -859,7 +718,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertFalse(guarded.model.canStartEditing, "unmigrated Markdown cache cannot enter classic editing offline")
 
         // 2. Classic PendingDraft on disk stays editable offline.
-        let drafted = makeFixture(connectivity: offlineConnectivity, nativeEditorEnabled: { true })
+        let drafted = makeFixture(connectivity: offlineConnectivity)
         defer { drafted.clean() }
         await waitUntil { drafted.model.availability.isOffline }
         ServerConfigStore(userDefaults: drafted.defaults).remember(
@@ -874,27 +733,10 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         await drafted.model.load()
         XCTAssertFalse(drafted.model.isNativeLimitedOfflineRead)
         XCTAssertTrue(drafted.model.canStartEditing, "classic PendingDraft must remain editable offline")
-
-        // 3. Default-off native preference leaves classic offline editing unchanged.
-        let defaultOff = makeFixture(connectivity: offlineConnectivity, nativeEditorEnabled: { false })
-        defer { defaultOff.clean() }
-        await waitUntil { defaultOff.model.availability.isOffline }
-        ServerConfigStore(userDefaults: defaultOff.defaults).remember(
-            ServerConfig(releaseVersion: "6.0.0", collaborationWsUrl: nil),
-            forServerOrigin: defaultOff.model.client.serverOrigin)
-        // A page is editable only for a known account.
-        SignedInUserStore(userDefaults: defaultOff.defaults).remember(UUID())
-        DocumentContentCacheStore(directory: defaultOff.directory).save(
-            CachedDocumentContent(
-                documentID: defaultOff.model.documentID, title: "DefaultOff", markdown: "Editable classic",
-                syncedAt: Date(), serverUpdatedAt: Date()))
-        await defaultOff.model.load()
-        XCTAssertFalse(defaultOff.model.isNativeLimitedOfflineRead)
-        XCTAssertTrue(defaultOff.model.canStartEditing)
     }
 
     func testStaleFormattedContentLoadRefreshAndApplyAreGuardedWhileNativeActiveOrOwned() async throws {
-        let fixture = makeFixture(nativeEditorEnabled: { true })
+        let fixture = makeFixture()
         defer {
             fixture.clean()
             MockURLProtocol.reset()
@@ -906,7 +748,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             markdown: "Initial server body"
         )
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
         XCTAssertTrue(fixture.model.isNativeRouteActive)
@@ -993,8 +835,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
 
     private func makeFixture(
         connectivity: ConnectivityMonitor? = nil,
-        entryIntent: NewDocumentEntryIntent? = nil,
-        nativeEditorEnabled: (@Sendable () -> Bool)? = nil
+        entryIntent: NewDocumentEntryIntent? = nil
     ) -> Fixture {
         MockURLProtocol.reset()
         let suite = "NativeEditorLifecycleTests.\(UUID())"
@@ -1017,14 +858,13 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children, backgroundTasks: .noop,
             sleep: neverSleep)
-        coordinator.nativeEditorEnabled = nativeEditorEnabled ?? { false }
+        coordinator.nativeEditorEnabled = { true }
         let model = EditorViewModel(
             client: client, documentID: UUID(), title: "Fixture", saveCoordinator: coordinator,
             entryIntent: entryIntent,
             signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content, childrenCache: children,
             listCache: DocumentCacheStore(userDefaults: defaults),
-            availability: OnlineAvailability(connectivity: connectivity, userDefaults: defaults),
-            nativeEditorEnabled: nativeEditorEnabled)
+            availability: OnlineAvailability(connectivity: connectivity, userDefaults: defaults))
         return Fixture(
             model: model, defaults: defaults, suite: suite, directory: directory,
             ownership: ownership, replicaStore: replicaStore)

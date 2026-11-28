@@ -495,15 +495,9 @@ enum Strings_sl {
         .native_editor_block_insert_above: "Vstavi blok zgoraj",
         .native_editor_block_insert_below: "Vstavi blok spodaj",
         .native_editor_paste_unavailable: "Te kopirane vsebine tukaj ni mogoče prilepiti. Nič ni bilo spremenjeno.",
-        .profile_native_editor: "Izvorni urejevalnik (poskusno)",
-        .profile_native_editor_footer:
-            "Velja ob naslednjem odprtju dokumenta. Podpira besedilo, oblikovanje, naslove, sezname, kontrolne sezname, citate, bloke kode, preklopne razdelke, oblačke, tabele, stolpce, predstavnost, matematiko, diagrame, povezave do strani in omembe ter delo brez povezave in sodelovanje v živo. Dokument z blokom, ki ga izvorni urejevalnik še ne more urejati, se odpre samo za branje.",
         .native_editor_preserved_title: "Ohranjen dokument",
         .native_editor_preserved_body:
             "Izvorni bralnik še ne more prikazati strukture tega dokumenta. Izvirna vsebina je ohranjena.",
-        .profile_live_collaboration: "Sodelovanje v živo",
-        .profile_live_collaboration_footer:
-            "Sodelovanje v živo sproti usklajuje vaše urejanje z drugimi, kadar strežnik to podpira.",
         .profile_server: "Strežnik",
         .profile_server_footer: "Aplikacija se poveže s katerim koli strežnikom Schrift z vašo obstoječo spletno sejo.",
         .profile_connected: "Povezano",
@@ -564,7 +558,6 @@ enum Strings_sl {
             "Nekaterih kopij dokumentov v tej napravi ni mogoče prebrati, zato tukaj ni mogoče urejati nobenega dokumenta. Z odložitvijo se te kopije premaknejo v ločeno mapo v tej napravi. Njihove datoteke se ohranijo, vendar se ne odpirajo več, spremembe v njih, ki niso bile nikoli sinhronizirane, pa ne bodo poslane. Druge dokumente boste nato lahko spet urejali.",
         .profile_recover_drafts_set_aside_success:
             "Neberljive kopije so odložene. Druge dokumente je spet mogoče urejati.",
-        .profile_native_editor_diagnostics_collect: "Zbiraj diagnostiko izvornega urejevalnika",
         .profile_recover_drafts_failure: "Osnutkov ni bilo mogoče obnoviti. Še vedno so shranjeni v tej napravi.",
         .native_editor_read_only_unfamiliar_block:
             "Samo za branje: ta dokument vsebuje blok, ki ga izvorni urejevalnik še ne more urejati (%@)",

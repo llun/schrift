@@ -210,7 +210,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
 
         // 1. Server answers abilities.mention = true (overrides false pinRow).
         stubEditorOpen(state: state, canUpdate: true, canMention: true)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true, canMention: false)
         XCTAssertTrue(open.canMention)
         open.close()
@@ -220,7 +220,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let env2 = makeEnv(userID: owner)
         defer { env2.clean() }
         stubEditorOpen(state: state, canUpdate: true, canMention: false)
-        let open2 = NativeEditorOpen(preference: { true })
+        let open2 = NativeEditorOpen()
         await open2.open(viewModel: env2.model, isOffline: false, canUpdate: true, canMention: true)
         XCTAssertFalse(open2.canMention)
         open2.close()
@@ -229,7 +229,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let env3 = makeEnv(userID: owner)
         defer { env3.clean() }
         stubEditorOpen(state: state, detailStatus: 503)
-        let open3 = NativeEditorOpen(preference: { true })
+        let open3 = NativeEditorOpen()
         await open3.open(viewModel: env3.model, isOffline: false, canUpdate: true, canMention: true)
         XCTAssertTrue(open3.canMention)
         open3.close()
@@ -238,7 +238,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let env4 = makeEnv(userID: owner)
         defer { env4.clean() }
         stubEditorOpen(state: state, detailStatus: 403)
-        let open4 = NativeEditorOpen(preference: { true })
+        let open4 = NativeEditorOpen()
         await open4.open(viewModel: env4.model, isOffline: false, canUpdate: true, canMention: true)
         XCTAssertFalse(open4.canMention)
         open4.close()
@@ -253,7 +253,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         _ = try env.replicaStore.create(for: scope, checkpoint: seedState())
 
         stubEditorOpen(state: seedState(), canUpdate: true, canMention: false)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true, canMention: true)
         XCTAssertFalse(open.canMention, "server abilities.mention = false overrides stale pinRow")
@@ -441,10 +441,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
             state: seedState(), canUpdate: true, canMention: true,
             accessesStatus: 403, accessesJSON: "{}", recorder: recorder)
 
-        let defaults = env.defaults
-        defaults.set(true, forKey: NativeEditorPreference.key)
-
-        let open = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(defaults) })
+        let open = NativeEditorOpen()
         addTeardownBlock { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true, canMention: true)
         guard case .native(let session) = open.route else { return XCTFail("expected native session") }
@@ -517,16 +514,6 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let adaID = UUID(uuidString: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")!
         let graceID = UUID(uuidString: "cccccccc-cccc-4ccc-8ccc-cccccccccccc")!
         let recorder = RequestRecorder()
-
-        let previousNativePref = UserDefaults.standard.object(forKey: NativeEditorPreference.key)
-        UserDefaults.standard.set(true, forKey: NativeEditorPreference.key)
-        addTeardownBlock {
-            if let previousNativePref {
-                UserDefaults.standard.set(previousNativePref, forKey: NativeEditorPreference.key)
-            } else {
-                UserDefaults.standard.removeObject(forKey: NativeEditorPreference.key)
-            }
-        }
 
         let adaJSON = """
             [{"id":"99999999-0000-4000-8000-000000000001","user":{"id":"\(adaID.uuidString.lowercased())","email":"ada@example.org","full_name":"Ada Lovelace","short_name":"Ada"},"team":null,"role":"editor","abilities":{}}]

@@ -13,7 +13,7 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
     /// `abilities.update` is false, a remembered denial holds, or the live/server
     /// check downgraded this session via `becomeReader`.
     case noEditAccess
-    /// Native-owned replica opened while the user has turned the native editor switch off.
+    /// Native-owned replica opened while the native editor is disabled for this screen.
     case nativeSwitchOff
     /// A newly created server document still has a checkpointed create pending sync.
     case pendingSync
@@ -1058,7 +1058,7 @@ final class NativeEditorSession {
 }
 
 /// Why the native surface has no document to show. The native route owns the
-/// screen for these: there is no classic fallback once the switch is on.
+/// screen for these: there is no classic fallback once the native editor is on.
 enum NativeOpenUnavailable: Equatable, Sendable {
     /// The config or raw-state fetch failed: a network error, a 4xx/5xx, or a
     /// throw anywhere in the fetch task.
@@ -1071,16 +1071,16 @@ enum NativeOpenUnavailable: Equatable, Sendable {
     case offlineNeverOpened
 }
 
-/// Reads the flag at each open. With the switch off, and on a pre-Docs 6
-/// server, the classic editor is the surface; a selected route never changes in
-/// response to a preference write.
+/// Reads the native-editor flag at each open. When it is off, and on a pre-Docs 6
+/// server, the classic editor is the surface; a selected route never changes
+/// while the document is open.
 ///
 /// A document named by the durable owner marker is different: it is restored
-/// from its replica regardless of the switch or connectivity, and it never
+/// from its replica regardless of the flag or connectivity, and it never
 /// falls back to the classic editor. Missing or corrupt marker data is
 /// read-only too, because ownership is unknown rather than absent.
 ///
-/// With the switch on, a signed-in Docs 6 user with `abilities.update` types
+/// With the native editor on, a signed-in Docs 6 user with `abilities.update` types
 /// into a durable replica: an owned one is restored offline-first and the
 /// fetched server state is integrated into it; an unowned, fully projectable
 /// document with no local classic work is seeded into a new replica (which
@@ -1088,7 +1088,7 @@ enum NativeOpenUnavailable: Equatable, Sendable {
 ///
 /// A failed fetch, an unreadable fetched state or a failed seed shows
 /// `.unavailable` with Retry on the native surface; it never mounts the classic
-/// editor. Only the switch-off, legacy-server and pending-local-work gates
+/// editor. Only the disabled, legacy-server and pending-local-work gates
 /// still select `.classic`.
 @MainActor @Observable
 final class NativeEditorOpen {
@@ -1096,7 +1096,7 @@ final class NativeEditorOpen {
         case loading, classic
         case native(NativeEditorSession)
         /// A server document with waiting classic edits (classic draft, queued classic save,
-        /// or checkpointed create) opened while the native switch is on. Rendered read-only
+        /// or checkpointed create) opened while the native editor is on. Rendered read-only
         /// inside the native shell until the edits sync or are resolved/discarded.
         case waitingClassicEdits
         /// The marker says native owns this document, but its replica is
@@ -1130,9 +1130,6 @@ final class NativeEditorOpen {
     private(set) var editUnavailableReason: NativeEditUnavailableReason?
     private var isOpen = false
     private var lastIsOffline = false
-    private let preference: @MainActor () -> Bool
-    /// The Live collaboration preference, one input of the native live gate (PR09a).
-    private let livePreference: @MainActor () -> Bool
     /// The open's `abilities.update`, another input of that gate.
     private var canUpdate = false
     /// The row's `abilities.update` passed to `open`, used to recompute unavailable reasons on refresh.
@@ -1170,9 +1167,9 @@ final class NativeEditorOpen {
     }
     private enum OpenResult: Sendable {
         /// A pre-Docs 6 server, or non-waiting classic-only work (local create, pending delete,
-        /// switch off) that arrived mid-fetch.
+        /// native editor disabled) that arrived mid-fetch.
         case classic
-        /// Waiting classic edits arrived mid-fetch while the native switch is on.
+        /// Waiting classic edits arrived mid-fetch while the native editor is on.
         case waitingClassicEdits
         case unavailable(NativeOpenUnavailable)
         /// `ability`: the server's `abilities.update` and `abilities.mention` (nil: not asked, or no answer).
@@ -1202,19 +1199,9 @@ final class NativeEditorOpen {
     @ObservationIgnored private weak var activeViewModel: EditorViewModel?
     @ObservationIgnored private var pendingOpenStartNs: UInt64?
 
-    init(
-        preference: @escaping @MainActor () -> Bool = { NativeEditorPreference.isEnabled() },
-        livePreference: @escaping @MainActor () -> Bool = { LiveCollaborationPreference.isEnabled() },
-        replicaHooks: DocumentReplicaSession.Hooks = .init()
-    ) {
-        self.preference = preference
-        self.livePreference = livePreference
+    init(replicaHooks: DocumentReplicaSession.Hooks = .init()) {
         self.replicaHooks = replicaHooks
-        // Switch off: the classic renderer shows immediately. This initial
-        // value only chooses the initial view; every safe open rereads the key.
-        let initialPreference = preference()
-        self.enabled = initialPreference
-        self.route = initialPreference ? .loading : .classic
+        self.route = .loading
     }
 
     /// `canUpdate` is the document's `abilities.update`; missing metadata
@@ -1231,7 +1218,7 @@ final class NativeEditorOpen {
         isOpen = true
         lastIsOffline = isOffline
         activeViewModel = viewModel
-        enabled = preference()
+        enabled = viewModel.nativeEditorEnabled()
         self.canUpdate = false
         self.rowCanUpdate = canUpdate
         self.canMention = false
@@ -1266,12 +1253,12 @@ final class NativeEditorOpen {
         // generation: a sign-out or account switch while a fetch is pending must
         // never seed, show or integrate into another account's replica.
         let account = viewModel.signedInUser.userID
-        // Ownership is checked before any network and regardless of the switch.
+        // Ownership is checked before any network and regardless of the flag.
         // A native-owned document is restored from its durable replica, or
         // shown read-only when that replica cannot be read. The coordinator's
         // store is the one its classic/live refusal reads.
         let coordinator = viewModel.saveCoordinator
-        // A page created on this device before the switch was on is still a classic draft.
+        // A page created on this device before the native editor was on is still a classic draft.
         // Converting it here, synchronously, is what makes an immediate offline open land on
         // the native route below rather than the classic editor. Never under a classic editor
         // holding text the draft does not have yet (`isDirty`): converting the stored draft would
@@ -1342,7 +1329,7 @@ final class NativeEditorOpen {
                 return
             }
             // A marker with no replica: a crash between marking and the first
-            // manifest. With the switch on, clear it when nothing unsynced exists
+            // manifest. With the native editor on, clear it when nothing unsynced exists
             // anywhere and take the unowned route, which re-seeds from the server
             // when typing is possible. Otherwise it stays read-only.
             guard enabled, coordinator.clearNativeOwnership(scope: scope) else {
@@ -2076,7 +2063,7 @@ final class NativeEditorOpen {
     ) {
         guard !viewModel.isLocalDocument, session.input != nil, !session.isClosed,
             nativeLiveCollaborationEligible(
-                nativeEnabled: enabled, liveEnabled: livePreference(),
+                nativeEnabled: enabled, liveEnabled: true,
                 serverSupports: config.supportsNativeLiveCollaboration && config.collaborationOrg == scope.org,
                 // Only a positive writer answer dials: an unanswered ability is not a licence to
                 // write live (the row's `abilities.update` may be another account's).
@@ -2197,18 +2184,6 @@ final class NativeEditorOpen {
                 reason: session.hasUnsupportedRoot ? "unsupported root" : "unsupported markdown")
         }
         return nil
-    }
-
-    /// The Live collaboration preference changed while open (PR09b): off
-    /// closes the socket and leaves HTTP saving; on joins again through the
-    /// reconnect refresh, which rechecks the whole gate.
-    func liveSettingChanged(viewModel: EditorViewModel, isOffline: Bool) {
-        guard isOpen, case .native(let session) = route, let scope = session.scope else { return }
-        if livePreference() {
-            refreshInBackground(viewModel: viewModel, isOffline: isOffline)
-        } else {
-            registry.liveBinding(for: scope, create: false)?.disconnect()
-        }
     }
 
     /// Typing also needs no live owner (a native session never takes the live
@@ -2427,7 +2402,7 @@ final class NativeEditorOpen {
     }
 
     /// Offline or unreachable, with no replica and no cached copy (or post-Discard, where a
-    /// cached classic copy must not reopen the classic editor while the native switch is on).
+    /// cached classic copy must not reopen the classic editor while the native editor is on).
     private func offlineNeverOpened(
         _ viewModel: EditorViewModel, isOffline: Bool, allowCachedClassicFallback: Bool = true
     ) -> Bool {

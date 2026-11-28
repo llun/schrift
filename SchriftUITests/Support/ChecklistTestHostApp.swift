@@ -8,7 +8,6 @@ struct ChecklistTestHostApp: App {
     init() {
         // This fixture exercises the classic checklist rows, so it opts out of the
         // now-default-on native editor explicitly.
-        UserDefaults.standard.set(false, forKey: NativeEditorPreference.key)
         let suite = "SchriftChecklistTestHost"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
@@ -30,11 +29,13 @@ struct ChecklistTestHostApp: App {
             attachmentStore: PendingAttachmentStore(userDefaults: defaults, directory: directory),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop)
+        coordinator.nativeEditorEnabled = { false }
         let vm = EditorViewModel(
             client: client, documentID: UUID(), title: "Checklist",
             saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: content, childrenCache: children,
-            availability: OnlineAvailability(userDefaults: defaults))
+            availability: OnlineAvailability(userDefaults: defaults),
+            nativeEditorEnabled: { false })
         // No document is loaded or saved: this fixture only toggles local rows.
         vm.blocks = (0..<6).map { EditorBlock(kind: .checklistItem(checked: false), text: "Task \($0 + 1)") }
         vm.mode = .blocks

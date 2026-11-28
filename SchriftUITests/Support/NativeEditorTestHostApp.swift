@@ -221,8 +221,6 @@ private struct NativeOpenFixture: View {
             defaults.removePersistentDomain(forName: suiteName)
             try? FileManager.default.removeItem(at: directory)
         }
-        // The host's own sandbox; the shipping app never reads this switch here.
-        UserDefaults.standard.set(true, forKey: NativeEditorPreference.key)
         SignedInUserStore(userDefaults: defaults).remember(ownerID)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses =

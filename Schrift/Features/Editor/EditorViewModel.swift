@@ -266,7 +266,8 @@ final class EditorViewModel {
     /// The same log the shared client records into — the screen that pushed this one hands
     /// it over. nil in previews and tests, which simply means no detail is offered.
     let diagnostics: APIDiagnosticsLog?
-    private let nativeEditorEnabled: @MainActor () -> Bool
+    /// Whether the native editor is on for this screen; the classic UI-test host injects `false`.
+    let nativeEditorEnabled: @MainActor () -> Bool
 
     private(set) var isDirty = false
     /// Editing is only allowed once content has loaded — otherwise autosave

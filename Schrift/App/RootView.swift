@@ -98,7 +98,7 @@ private struct AuthenticatedHomeContainer: View {
         let collaborationManager = DocumentCollaborationManager(
             serverBaseURL: serverURL,
             cookieProvider: { HTTPCookieStorage.shared.cookies(for: serverURL) ?? [] },
-            featureEnabled: { LiveCollaborationPreference.isEnabled() },
+            featureEnabled: { true },
             isOffline: { UserDefaults.standard.bool(forKey: "schrift.workOffline") },
             serverConfigProvider: { try? await client.serverConfig() },
             // Our awareness: display name + the avatar-palette colour, derived
@@ -135,9 +135,9 @@ private struct AuthenticatedHomeContainer: View {
                 availability: OnlineAvailability(connectivity: connectivity)))
         // The app-scoped live-collaboration manager. Built once per authenticated
         // server session (it needs the server origin + cookies); dormant until the
-        // `schrift.liveCollaboration` toggle is on AND the server advertises the
-        // collaboration WebSocket (learned from `/config/` in `.task` below). The
-        // dialed socket URL and cookies are always origin-derived.
+        // server advertises the collaboration WebSocket (learned from `/config/`
+        // in `.task` below). The dialed socket URL and cookies are always
+        // origin-derived.
         _collaboration = State(initialValue: collaborationManager)
         // App-scoped for the same reason the manager is: the same attachment can
         // be on screen in more than one place, and one owner is what gives

@@ -1861,8 +1861,9 @@ final class DocumentSaveCoordinator {
     /// The headless commit's retry budget while the block is busy (tests shorten it).
     var nativeCommitAttempts = 50
     var nativeCommitInterval: Duration = .milliseconds(100)
-    /// The native editor switch, one input of the headless typing gate (review X2; tests set it).
-    var nativeEditorEnabled: @MainActor () -> Bool = { NativeEditorPreference.isEnabled() }
+    /// Whether the native editor is on for this screen, one input of the headless typing gate
+    /// (review X2; tests and the classic UI-test host set it).
+    var nativeEditorEnabled: @MainActor () -> Bool = { true }
     /// The largest replayed file (review X4): the picker's own limit, so bytes on disk are never
     /// read past what a pick could have stored (tests shorten it).
     var nativeAttachmentByteLimit = attachmentImportByteLimit

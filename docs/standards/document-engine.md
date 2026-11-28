@@ -1,14 +1,13 @@
 # The document engine (`Features/Editor/Engine`, B6a/B6b)
 
-The layer the native reader sits on. The native editor is the default;
-`schrift.nativeEditor` is a Profile preference that only an explicit off turns back
-to the classic editor.
+The layer the native reader sits on. The native editor is always on; only the
+UI-test host forces the classic editor, through the injected `nativeEditorEnabled` flag.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
-  `NativeEditorOpen` reads the preference before starting classic tasks or the live bridge;
-  a reappearing mounted classic route keeps running its tasks during the reread. For an online
+  `NativeEditorOpen` starts classic tasks or the live bridge; a reappearing mounted classic
+  route keeps running its tasks during the reread. For an online
   Docs 6 document with no pending local content, `NativeEditorOpen` fetches
-  `collaborationYDocState`. With the switch on, the classic editor is selected only for a
+  `collaborationYDocState`. The classic editor is selected only for a
   pre-Docs 6 server, for pending local work (local document, pending deletion, checkpointed
   create, classic draft, pending save, unsaved classic content), and for an offline or
   unreachable open that has a cached classic copy. A failed config or raw-state fetch, an
@@ -1063,10 +1062,9 @@ to the classic editor.
   always hands the binding its dialer, so a same-document push (a second editor opening
   before the first closes) takes over `isCurrent` and live never sticks on a closed
   surface's. A state vector the full mailbox could not read backs off and is tried again.
-  **The Live preference** is followed while open (`EditorView`'s
-  `@AppStorage(LiveCollaborationPreference.key)` → `NativeEditorOpen.liveSettingChanged`):
-  off `disconnect`s (no socket, nothing dials, typing and HTTP saving unchanged), on runs the
-  reconnect refresh, which rechecks the whole gate. **Budget:** refused-frame redials also
+  **Live is always on** while the server advertises a socket; a socket that ends
+  `disconnect`s (nothing dials until the next open, reconnect or resume, typing and HTTP
+  saving unchanged), and the reconnect refresh rechecks the whole gate. **Budget:** refused-frame redials also
   back off and stop live past `redialLimit` (3) in a row or `recoveryBudget` (10) in one open,
   so a peer that keeps sending refused updates cannot drive reconnects forever. **401:** a
   socket refused for an expired session drops like any other and backs off; the re-login
@@ -1872,7 +1870,7 @@ to the classic editor.
   nil when nothing answered), the session's `canType` required, then the journal (`installJournal`,
   shared with `installTyping`) installed only when this is the scope's only surface **and**
   `mayWrite` holds — the coordinator's async `nativeMayWrite`, the editor open's typing gate: the
-  native switch (`nativeEditorEnabled`), no pending create or delete, no live owner, no classic
+  injected `nativeEditorEnabled` flag, no pending create or delete, no live owner, no classic
   draft, and `abilities.update` asked of the server once (`documents/{id}/`, under the run's
   sign-in generation, so a document opened from a folder or a deep link commits too); a reader
   answer, or an editor's (`becomeReader` → `noteNativeReader`), is remembered per scope
@@ -2122,8 +2120,7 @@ to the classic editor.
   (21 tests), and `DocumentEngineBoundaryTests.testCoreYjsAndNativeSourceFilesRespectLayerBoundaries`
   (4 tests total in `DocumentEngineBoundaryTests`).
 - **PR15 Native shell integration, Reading↔Editing mode handoff, local-create migration, diagnostics, and acceptance suite (PR15a + PR15b).**
-  **Shell & Mode Handoff (PR15a):** `NativeEditorPreference.key` (`"schrift.nativeEditor"`) stays `false`
-  by default. `EditorView` routes `.loading`, `.native`, and `.preservedUnavailable` through
+  **Shell & Mode Handoff (PR15a):** `EditorView` routes `.loading`, `.native`, and `.preservedUnavailable` through
   `NativeDocumentShellView`, sharing `EditorLoadingPlaceholder`, `EditorBannerStack`, `EditorDocumentHeader`,
   `PagesTreeDrawer` + edge pan, `Share`, `OptionsSheetView`, `OutlinePresentationGate` /
   `OutlineHeldNavigation`, `ConflictSheetView`, `pendingDeleteNotice`, `subpagesSection`, and
@@ -2169,14 +2166,13 @@ to the classic editor.
   is `true` while clean and `false` before local appends/provisionals).
   **Diagnostics & Acceptance Suite (PR15b):** `NativeEditorDiagnosticsStore` (`Logger(subsystem: "dev.llun.Schrift", category: "NativeEditor")`
   + `OSSignposter`) records 13 pipeline stages, `ReplicaWorkloadMetrics`, `SurfaceWorkCounters`, and Mach
-  `phys_footprint` in a bounded 256-sample / 32-session in-memory ring (active only when both
-  `NativeEditorPreference` and the separate default-off `NativeEditorDiagnosticsPreference`
-  ("Collect native editor diagnostics" in Profile, shown only when the native editor is on) are enabled,
-  cached in memory via an atomic flag, or forced in `NativeEditorTestHostApp` via `setForcedCollection(true)`;
+  `phys_footprint` in a bounded 256-sample / 32-session in-memory ring (active only in Debug
+  builds — TestFlight and App Store are Release and never collect — cached in memory via an
+  atomic flag, or forced in `NativeEditorTestHostApp` via `setForcedCollection(true)`;
   strictly zero PII, document text, titles, IDs, or hosts; cleared on every account change / `signInGeneration`
-  with a `minSessionSeq` floor; copyable as sanitized JSON from Profile when native mode is enabled).
-  **Tests & Docs:** `NativeEditorAcceptanceTests` (11 tests: whole-family `72ebe1bb` round-trip, real `state.bin`
-  capture, switch-off rollback/retained drafts, classic non-regression, new-doc/subpage & offline local-create
+  with a `minSessionSeq` floor; copyable as sanitized JSON from Profile in Debug builds).
+  **Tests & Docs:** `NativeEditorAcceptanceTests` (whole-family `72ebe1bb` round-trip, real `state.bin`
+  capture, classic non-regression, new-doc/subpage & offline local-create
   migration, stale-cache/Docs-6 guard, Reading↔Editing & all-hidden checklist settling, 10-cycle memory
   reclamation & clean-replica sign-out, bounded work counters on 5,000-block & S2 mixed fixtures,
   diagnostics zero-PII/bounded-ring/opt-in/floor invariants, and `timeToEdit` first-responder gating),

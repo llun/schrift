@@ -472,13 +472,8 @@ enum Strings_zhHant {
         .native_editor_block_insert_above: "在上方插入區塊",
         .native_editor_block_insert_below: "在下方插入區塊",
         .native_editor_paste_unavailable: "無法在此處貼上拷貝的內容。未做任何變更。",
-        .profile_native_editor: "原生編輯器（實驗性）",
-        .profile_native_editor_footer:
-            "下次開啟文件時生效。支援文字、格式、標題、清單、核取清單、引文、程式碼區塊、摺疊區塊、提示框、表格、欄位、媒體、數學公式、圖表、頁面連結與提及，以及離線編輯和即時協作。包含原生編輯器尚無法編輯的區塊的文件將以唯讀模式開啟。",
         .native_editor_preserved_title: "文件已保留",
         .native_editor_preserved_body: "原生閱讀器暫時無法顯示此文件的結構，原始內容仍然保留。",
-        .profile_live_collaboration: "即時協作",
-        .profile_live_collaboration_footer: "即時協作會在伺服器支援時，將您的編輯與其他人即時同步。",
         .profile_server: "伺服器",
         .profile_server_footer: "該應用程式會使用您現有的網頁工作階段連線至任何 Schrift 伺服器。",
         .profile_connected: "已連線",
@@ -533,7 +528,6 @@ enum Strings_zhHant {
         .profile_recover_drafts_set_aside_message:
             "此裝置上的部分文件副本無法讀取，因此這裡無法編輯任何文件。移開後，這些副本會被移到此裝置上的一個單獨資料夾中。其檔案會保留，但不再開啟，其中從未同步的變更也不會傳送。之後即可再次編輯其他文件。",
         .profile_recover_drafts_set_aside_success: "已移開無法讀取的副本。現在可再次編輯其他文件。",
-        .profile_native_editor_diagnostics_collect: "收集原生編輯器診斷資訊",
         .profile_recover_drafts_failure: "無法復原草稿。它們仍儲存在此裝置上。",
         .native_editor_read_only_unfamiliar_block: "唯讀：此文件包含原生編輯器尚無法編輯的區塊（%@）",
         .native_editor_unfamiliar_detail_format: "%@：%@",

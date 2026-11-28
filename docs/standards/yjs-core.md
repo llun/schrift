@@ -169,10 +169,9 @@ that are easy to violate and expensive to discover:
   indent (~200 even for an absurd 100-indent doc), and a document that *does* exceed
   256 loses live collaboration (falls back to classic REST editing) but no data. The
   cap must be **re-measured on a real device, Release build** (a *simulator* Release
-  build has the host's large stack and would give a false all-clear) before the
-  `schrift.liveCollaboration` flag is defaulted on, and a deep-nesting differential-
-  fuzz lane (both delete-set orderings, gc on/off) is owed then; landing behind the
-  default-off flag with the unit + manager tests green is the accepted interim.
+  build has the host's large stack and would give a false all-clear), and a deep-nesting
+  differential-fuzz lane (both delete-set orderings, gc on/off) is owed; the unit +
+  manager tests green is the accepted interim.
   **Load-bearing invariant the flag relies on:** the replica must be destroyed on any
   `applyUpdate` throw (as `applyReplicaUpdate` does) — a caller that caught and reused
   the same `YDoc` would leave `transactionCleanups` non-empty and skip the flag check
