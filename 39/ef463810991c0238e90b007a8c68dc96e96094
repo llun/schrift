@@ -1,0 +1,74 @@
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_4fb28ab57323fe::t_7a7ddf552118e8 1075-1076
+  s_4fb28ab57323fe::t_07b52636ae7384 16,1061,1074,1079,1083,1091,1099,1170,1172,1202,1204,1221,1256,1261,1332,2066,2405
+Schrift/Features/Editor/Native/NativeEditorDiagnostics.swift
+  s_f193227df3df34::t_bf09885f66c974 107-108,110,115-122,145,158,162,403
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_f193227df3df34::t_8c22ee1a764751 7-9
+SchriftTests/Features/Editor/Native/NativeEditUnavailableReasonTests.swift
+  s_f193227df3df34::t_da720fe0f16f90 249,271,280,285,293,298,451,482,508,579,623,673,804
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_f193227df3df34::t_9245d4d62b362b 18,44,54-55,59,82,113,136,163,199,262,297,343,408,457,505,582,661,672-673,690,724,755,772,793,827,844,863,874,891,899,906-910,920,936,961,977,985,997,1024,1041,1063,1094,1111,1135,1168,1193,1212,1231,1246,1256-1269,1417,1458,1502,1515-1517,1519-1521,1530,1581,1617,1640,1664,1690,1721,1741,1768,1783,1787,1809,1828-1829,1856,1878,1894,1917,1957,1994,2041,2081,2139,2244,2266
+SchriftTests/Features/Editor/Native/NativeEditorInlinePickerViewTests.swift
+  s_f193227df3df34::t_999985fc604155 213,223,232,241,256,444
+SchriftTests/Features/Editor/Native/NativeEditorWaitingClassicTests.swift
+  s_f193227df3df34::t_d4ab988265080f 13,23-27,47,58,62,76,87,95,118,150,189,229,268,304,348,399,432,472,509,533,579,629,675,734,745,787,852,971,1017,1071,1192
+docs/architecture.md
+  s_f193227df3df34::t_9d658b2c22a139 74,116,559-560,562,1068-1070,1085-1086,1249-1250,1289-1290,1587-1588,1638,1825-1826,1858-1862,1864-1867
+docs/native-editor-acceptance.md
+  s_f193227df3df34::t_cba56f6a43477d 9-11,17,34-38,114,161,228-231
+docs/offline-and-sync.md
+  s_f193227df3df34::t_8d32d49221b6c4 10-11,271-272,376,386-387,391-392,605,623-624
+docs/repository-layout.md
+  s_f193227df3df34::t_caf1a92fb05514 27
+docs/standards/document-engine.md
+  s_f193227df3df34::t_403cccc0e0b507 3-4,7-8,10,1065-1067,1873,2123,2169-2171,2173-2175
+docs/standards/editor-save.md
+  s_f193227df3df34::t_83aac23a08fd2f 1646-1648,1651-1652,1686-1687
+docs/standards/yjs-core.md
+  s_f193227df3df34::t_6d4977027083a4 172-174
+Schrift/App/RootView.swift
+  s_f193227df3df34::t_8514693fadd7c6 101,138-140
+Schrift/Core/Networking/ServerConfigEndpoints.swift
+  s_f193227df3df34::t_d20a119c9154b4 25
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_f193227df3df34::t_a30ee52ff789a7 1864-1866
+Schrift/Features/Editor/EditorViewModel.swift
+  s_f193227df3df34::t_0d94b7e4e30fc1 269-270
+Schrift/Features/Editor/Native/NativeCollaborationBinding.swift
+  s_f193227df3df34::t_963d81ab0c02bf 9-12
+Schrift/Features/Profile/ProfileScreen.swift
+  s_f193227df3df34::t_71fb484d933177 235,271-278,280-282
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayMigrationTests.swift
+  s_f193227df3df34::t_b1adce5681cb82 1429,1744,1826,1930,2031,2297
+SchriftTests/Features/Editor/Native/NativeEditorAcceptanceTests.swift
+  s_f193227df3df34::t_e6e0d9bce28b4d 219-220,255,258,290,338,433,1244-1245,1274,1284
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  s_f193227df3df34::t_f23df294d99b83 81,105,121,137,158,175,195,210,236,262,286,302,335,360,398,441,479,498,507-511,514,517,526-530,543,562,585,602,657,702,721,739,751,838,861,867
+SchriftUITests/Support/ChecklistTestHostApp.swift
+  s_f193227df3df34::t_2d56c048e69ee0 32,37-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39ef463810991c0238e90b007a8c68dc96e96094",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
