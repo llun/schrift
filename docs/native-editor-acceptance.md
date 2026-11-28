@@ -39,7 +39,7 @@ durations are emitted.
    to copy the sanitized JSON (`NativeEditorDiagnosticsSnapshot`, `schemaVersion: 1`) to the
    clipboard (`"Diagnostics copied"`).
 
-### B. Instruments / `OSSignposter` (Release & TestFlight)
+### B. Instruments / `OSSignposter` (Debug)
 
 `NativeEditorDiagnosticsStore.signposter` uses `Logger(subsystem: "dev.llun.Schrift", category: "NativeEditor")`.
 Attach Instruments (**Logging** / **os_signpost**) or stream `os_signpost` events for subsystem
@@ -103,7 +103,7 @@ read process arguments for diagnostics or test switches:
 
 ### A. Unit & integration acceptance suite (`SchriftTests/NativeEditorAcceptanceTests`)
 
-Recorded in `.review/fix1.log` (`10` tests executed, `0` failures, `6.454 s` total):
+Recorded in `.review/fix1.log` (`11` tests executed, `0` failures, `6.454 s` total):
 
 | Test | Scope verified | Result | Duration (s) |
 |---|---|---|---|
@@ -223,9 +223,9 @@ iPhone/iPad) using a Release/TestFlight build before considering any rollout cha
      offline (must stay read-only), and sign-out / account switch (clean replicas purged, unsynced
      dirty work preserved).
 7. **Diagnostics capture:**
-   - In a Debug build, copy diagnostics via **Profile → Copy native editor diagnostics**; on
-     TestFlight, record Instruments `NativeEditor` signpost timings (`p50`/`p95`/`max`) and peak
-     `phys_footprint`.
+   - On a Debug build of the same commit, copy diagnostics via **Profile → Copy native editor
+     diagnostics** and record Instruments `NativeEditor` signpost timings (`p50`/`p95`/`max`) and
+     peak `phys_footprint`; Release builds emit neither.
 
 ## 6. Known limitations & accepted risks
 
