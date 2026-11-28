@@ -517,7 +517,6 @@ enum Strings_zhHans {
         .account_language_footer: "您的服务器用于电子邮件和共享内容的语言。应用自身的语言在偏好设置中。",
         // Toast
         .toast_link_copied: "链接已复制",
-        .native_editor_owned_read_only_body: "此文档以原生编辑器格式保存。原生编辑器关闭时无法编辑；请在个人资料中开启后继续。",
         .native_editor_owned_unavailable_title: "原生文档不可用",
         .native_editor_owned_unavailable_body: "此文档属于原生编辑器，但无法读取其已保存的副本。它将保持只读，以免经典编辑器覆盖它。",
         .profile_recover_drafts: "恢复无法读取的草稿",

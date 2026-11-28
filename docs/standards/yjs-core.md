@@ -172,7 +172,7 @@ that are easy to violate and expensive to discover:
   build has the host's large stack and would give a false all-clear), and a deep-nesting
   differential-fuzz lane (both delete-set orderings, gc on/off) is owed; the unit +
   manager tests green is the accepted interim.
-  **Load-bearing invariant the flag relies on:** the replica must be destroyed on any
+  **Load-bearing invariant the live path relies on:** the replica must be destroyed on any
   `applyUpdate` throw (as `applyReplicaUpdate` does) — a caller that caught and reused
   the same `YDoc` would leave `transactionCleanups` non-empty and skip the flag check
   on the next transaction. The

@@ -269,16 +269,16 @@ struct ProfileScreen: View {
                         }))
             }
             #if DEBUG
-            ListRow(
-                icon: .content_copy,
-                title: loc[.profile_native_editor_diagnostics],
-                value: diagnosticsCopied ? loc[.toast_diagnostics_copied] : nil,
-                action: {
-                    UIPasteboard.general.string = NativeEditorDiagnosticsStore.shared.sanitizedJSONString()
-                    diagnosticsCopied = true
-                }
-            )
-            .accessibilityIdentifier("profile.nativeEditor.diagnostics")
+                ListRow(
+                    icon: .content_copy,
+                    title: loc[.profile_native_editor_diagnostics],
+                    value: diagnosticsCopied ? loc[.toast_diagnostics_copied] : nil,
+                    action: {
+                        UIPasteboard.general.string = NativeEditorDiagnosticsStore.shared.sanitizedJSONString()
+                        diagnosticsCopied = true
+                    }
+                )
+                .accessibilityIdentifier("profile.nativeEditor.diagnostics")
             #endif
         }
     }

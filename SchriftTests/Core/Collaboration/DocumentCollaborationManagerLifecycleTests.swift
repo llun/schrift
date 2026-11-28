@@ -4,9 +4,6 @@ import XCTest
 
 @MainActor
 final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationManagerTestCase {
-    /// C3: `featureEnabled` is a live closure evaluated on every `availability` read, not a
-    /// captured value. If someone "optimizes" it into a stored Bool, a mid-session change
-    /// silently stops taking effect until the next app launch.
     func testRefreshServerSupportReadsCollaborationWsUrl() async {
         let spy = ManagerSocketFactorySpy()
         let manager = makeManager(
@@ -266,7 +263,6 @@ final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationMan
         await waitUntil { spy.sockets.first?.cancelCloseCode == .goingAway }
     }
 
-    /// The switch is the off switch for a redial too: with it off, no native socket is built.
     /// A reconnect after the account became unknown (a re-login's handover) closes the
     /// previous account's socket and replica instead of redialing them.
     func testReconnectWithNoKnownAccountClosesTheSession() async throws {

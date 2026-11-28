@@ -136,8 +136,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   Still open: a total shadow for opaque/rich documents and old Markdown-draft migration
   (clean-replica removal on sign-out and local-create key migration landed in PR15). No live socket.
 
-- **Native typing activation, behind the native switch.** `NativeEditorOpen.open(
-  viewModel:isOffline:canUpdate:)` enables typing only when the switch is on, the server
+- **Native typing activation.** `NativeEditorOpen.open(
+  viewModel:isOffline:canUpdate:)` enables typing only when the server
   is Docs 6, the remembered signed-in user owns the scope, `canUpdate`
   (`pinRow.abilities.update`, nil fails closed) holds, the document is not a pending
   create/delete, `isLiveHeld` is false, `session.canType` (fully modeled with a Markdown
@@ -146,9 +146,9 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   `integrateServerState` merges the fetched raw state into the same owner; never install
   a converted response over it. An unowned eligible document is seeded by
   `ReplicaStore.create` (marker first) and restored. Anything else keeps PR01's in-memory
-  read-only session with no marker. With the switch on, a failed fetch, an unreadable
+  read-only session with no marker. A failed fetch, an unreadable
   fetched state or a failed seed shows the native `.unavailable` state with Retry instead
-  of the classic editor; only the switch-off, legacy-server and pending-local-work gates
+  of the classic editor; only the legacy-server and pending-local-work gates
   still select classic. Keep-server conflict resolution proves the fetched bytes install
   (`DocumentReplicaSession.validateInstallable`: decode, apply with no retained structs,
   project) before it closes the session or discards the replica, draft and conflict; an
@@ -171,7 +171,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   `refresh`, which integrates again. Every await in open/integration rechecks the
   open's generation and `signedInUser.userID`; `EditorView` takes
   `SessionStore.signInGeneration` (via `EditorScreen`/`HomeSplitView`) and closes and
-  reopens a non-classic route when it changes. With the switch on, a marker without a
+  reopens a non-classic route when it changes. A marker without a
   replica is cleared only through `clearNativeOwnership` (no manifest, quarantine,
   draft, queued or in-flight save) and the unowned route re-seeds it. Profile's
   recovery row also runs `repairReplicaOwnership`, which rebuilds corrupt or lost
@@ -966,10 +966,10 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
 - **PR09a `NativeCollaborationBinding`, native live content over the same replica.**
   One binding per `ReplicaScope`, kept by `NativeSessionRegistry` beside the scope's journal
   and scheduler (`liveBinding(for:)`) and stopped when the replica closes. **The gate, in one
-  sentence:** a native document goes live only when the native switch, the Live
-  collaboration preference, a Docs 6 server advertising its collaboration socket
-  (`ServerConfig.supportsNativeLiveCollaboration`, same org as the scope) and the document's
-  `abilities.update` all hold, on a session that types (`nativeLiveCollaborationEligible`;
+  sentence:** a native document goes live only when a Docs 6 server advertising its
+  collaboration socket (`ServerConfig.supportsNativeLiveCollaboration`, same org as the scope)
+  and the document's `abilities.update` all hold, on a session that types
+  (`nativeLiveCollaborationEligible`;
   `NativeEditorOpen.startLive` after the open's server-state integration or seed). It never
   reads `ServerConfig.yWebSocketLiveCollaborationEnabled` (A5's switch for the current
   editor), and a reader never opens a socket. **The ability is the server's:** the
@@ -982,7 +982,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   (offline, a 5xx, a timeout, a captive portal) keeps the row's ability, and the server still
   refuses a real reader's save; a row that says reader is never asked.
   `DocumentCollaborationManager.nativeTransport` only dials (origin-pinned URL, the config's
-  framing: y-websocket for Docs 6, Hocuspocus before; nil while suspended, switched off or
+  framing: y-websocket for Docs 6, Hocuspocus before; nil while suspended or
   working offline) and tracks nothing; the binding owns a plain `DocumentCollaborationSession`
   (awareness since PR10a, bullet below), told a step2 from an update (`onSync`). The binding reads the
   replica's state vector before it dials (a full mailbox answers nil: nothing is dialed,
@@ -1018,8 +1018,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   The HTTP save path is unchanged and still owns acknowledgment: the server takes the same
   update from both idempotently, and the handshake offers unsent outbox edits through the
   step2. Remote format cleanup deletions stay unjournaled and unpublished (every replica,
-  the server's included, derives them). Reconnect, background, permission changes and the
-  Live switch mid-session are PR09b (bullet below). **Known limits:** after three recoveries
+  the server's included, derives them). Reconnect, background and permission changes
+  are PR09b (bullet below). **Known limits:** after three recoveries
   in a row with no step2 between them, or `recoveryBudget` in one open, live stays off until
   the document is reopened; an offline open, or one whose abilities request fails, trusts
   the navigation row's ability; the outbox is unbounded
@@ -1062,9 +1062,9 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   always hands the binding its dialer, so a same-document push (a second editor opening
   before the first closes) takes over `isCurrent` and live never sticks on a closed
   surface's. A state vector the full mailbox could not read backs off and is tried again.
-  **Live is always on** while the server advertises a socket; a socket that ends
-  `disconnect`s (nothing dials until the next open, reconnect or resume, typing and HTTP
-  saving unchanged), and the reconnect refresh rechecks the whole gate. **Budget:** refused-frame redials also
+  **Live is always on** while the server advertises a socket; a socket that ends backs
+  off and dials again (nothing dials while suspended; typing and HTTP saving unchanged),
+  and the reconnect refresh rechecks the whole gate. **Budget:** refused-frame redials also
   back off and stop live past `redialLimit` (3) in a row or `recoveryBudget` (10) in one open,
   so a peer that keeps sending refused updates cannot drive reconnects forever. **401:** a
   socket refused for an expired session drops like any other and backs off; the re-login
@@ -1926,7 +1926,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   the web's `imageCommit` XML with no editor open, the inspector's upload reaching an open editor,
   an upload finishing after its editor closed, offline then the next pass, kill/relaunch before and
   after the checkpoint and after the commit, a column's block, a block moved into a column, the
-  typing gate (reader, unknown, switch off), a restored checkpoint re-checked, bytes over the limit,
+  typing gate (reader, unknown), a restored checkpoint re-checked, bytes over the limit,
   the headless scheduler never the editor's, a headless post after a resync, a reader answer
   winning over the cache and remembered across a relaunch, an editor's reader answer, a document
   outside the caches asking the server (waiting meanwhile), a 403/404 as a denial, a missing route
@@ -2155,11 +2155,11 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   and `NativeInlineChipAccessibilityOverlay` deterministically top-to-bottom without disturbing TextKit's
   text element or `headingRotor`.
   **Migration, Offline Guard & Sign-Out Cleanup (PR15a):** `ServerConfigEndpoints` persists Docs 6 capability
-  per origin; when the switch is on and Docs 6 org is known, `createLocalDocument` seeds a `localScope`
+  per origin; when the Docs 6 org is known, `createLocalDocument` seeds a `localScope`
   native replica, `enqueueReplica` holds saves under `pendingCreates` without sending `localID` over HTTP/WS,
   and `migrateNativeCreatedDocument` verifies `ownerUserID`, copies `localScope` → `serverScope` before
   removing the local draft/replica, and re-keys child creates and `PendingAttachment`s. Offline unmigrated
-  Docs-6 Markdown caches keep `canStartEditing == false` (`isNativeLimitedOfflineRead`) when the switch is on,
+  Docs-6 Markdown caches keep `canStartEditing == false` (`isNativeLimitedOfflineRead`),
   and delayed `formattedContent` responses never overwrite an active native route. `RootView.onSignOut` calls
   `purgeCleanNativeReplicasOnSignOut(ownerUserID:)` → `ReplicaStore.purgeCleanReplicas` to remove clean
   synced replicas while retaining dirty, provisional, conflicted, and unreadable ones (`isExcludedFromBackup`

@@ -11,9 +11,9 @@ enum NativeLiveError: Error, Equatable {
 /// all hold. It never reads `ServerConfig.yWebSocketLiveCollaborationEnabled`,
 /// the current editor's release capability (A5).
 func nativeLiveCollaborationEligible(
-    nativeEnabled: Bool, liveEnabled: Bool, serverSupports: Bool, canUpdate: Bool
+    nativeEnabled: Bool, serverSupports: Bool, canUpdate: Bool
 ) -> Bool {
-    nativeEnabled && liveEnabled && serverSupports && canUpdate
+    nativeEnabled && serverSupports && canUpdate
 }
 
 /// One live socket for one native replica scope (PR09a), owned by

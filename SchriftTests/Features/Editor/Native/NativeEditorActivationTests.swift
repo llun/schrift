@@ -1815,8 +1815,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await waitAndConfirmNever(timeout: 1.5) { spy.sockets.count > 1 }
     }
 
-    /// Turning Live collaboration off while open closes the socket and nothing
-    /// dials; turning it on joins again. Typing and HTTP saving go on.
     /// O2: a push of the same document opens a second editor before the
     /// first closes; once the first is gone, the second's typing still goes
     /// live (the binding takes the latest open's dialer).

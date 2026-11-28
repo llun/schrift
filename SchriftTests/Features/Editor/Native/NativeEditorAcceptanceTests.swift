@@ -211,8 +211,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertEqual(surface.storage.string, fresh.string)
     }
 
-    // MARK: - 2. Switch-Off Rollback & Retained Rich Drafts
-
     // MARK: - 3. Classic Editor & BlockNoteYjs.applyEdit Non-Regression
 
     func testClassicEditorAndBlockNoteApplyEditNonRegression() async throws {
@@ -801,6 +799,12 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         NativeEditorDiagnosticsStore.shared.setForcedCollection(nil)
     }
 
+    #if DEBUG
+        func testDiagnosticsCollectByDefaultInDebugBuilds() {
+            XCTAssertTrue(NativeEditorDiagnosticsStore().isCollecting)
+        }
+    #endif
+
     func testTimeToEditRequiresFirstResponderReady() async throws {
         NativeEditorDiagnosticsStore.shared.reset()
         NativeEditorDiagnosticsStore.shared.setForcedCollection(true)
@@ -1228,8 +1232,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         let nativeSessions: NativeSessionRegistry
         let documentID: UUID
         var replicaDirectory: URL { directory.appendingPathComponent("ReplicaDrafts") }
-        let makeModel: @MainActor () -> EditorViewModel
-        @MainActor func relaunch() -> EditorViewModel { makeModel() }
         func clean() {
             MockURLProtocol.reset()
             defaults.removePersistentDomain(forName: suite)
@@ -1238,16 +1240,14 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     }
 
     private func makeAcceptanceEnvironment(
-        defaults existingDefaults: UserDefaults? = nil,
-        directory existingDirectory: URL? = nil,
         autosaveInterval: Duration = .seconds(10),
         connectivity: ConnectivityMonitor? = nil,
         nativeEditorEnabled: (@MainActor () -> Bool)? = nil
     ) -> AcceptanceEnv {
         MockURLProtocol.reset()
         let suite = "NativeEditorAcceptanceTests.\(UUID())"
-        let defaults = existingDefaults ?? UserDefaults(suiteName: suite)!
-        let directory = existingDirectory ?? FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let defaults = UserDefaults(suiteName: suite)!
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let documentID = UUID()
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let sharedAttachmentStore = PendingAttachmentStore(
@@ -1291,7 +1291,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             attachmentStore: sharedAttachmentStore,
             creates: PendingDocumentCreateStore(userDefaults: defaults),
             nativeSessions: nativeSessions,
-            documentID: documentID, makeModel: makeModel)
+            documentID: documentID)
     }
 }
 
@@ -1304,7 +1304,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
     private var _serverContent = "First paragraph."
     private var _isOffline = false
     private var _patchedUpdates: [Data] = []
-    private var _classicMarkdownPatches: [String] = []
     private var _titles: [String] = []
     private var _createdIDsByTitle: [String: UUID] = [:]
     private var _uploadedAttachmentDocIDs: [UUID] = []
@@ -1324,7 +1323,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
         set { locked { _serverContent = newValue } }
     }
     var patchedUpdates: [Data] { locked { _patchedUpdates } }
-    var classicMarkdownPatches: [String] { locked { _classicMarkdownPatches } }
     var titles: [String] { locked { _titles } }
     var createdIDsByTitle: [String: UUID] {
         get { locked { _createdIDsByTitle } }
@@ -1438,9 +1436,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
                             _serverTitle = title
                             _titles.append(title)
                         }
-                    }
-                    if let content = obj["content"] as? String {
-                        locked { _classicMarkdownPatches.append(content) }
                     }
                 }
                 let docID = path.split(separator: "/").compactMap({ UUID(uuidString: String($0)) }).first ?? UUID()

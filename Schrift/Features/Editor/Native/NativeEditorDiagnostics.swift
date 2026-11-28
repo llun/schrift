@@ -116,9 +116,9 @@ final class NativeEditorDiagnosticsStore: Sendable {
     /// TestFlight and App Store builds are Release, so they never collect.
     static let defaultEnabled: Bool = {
         #if DEBUG
-        return true
+            return true
         #else
-        return false
+            return false
         #endif
     }()
     static let defaultMaxSamples = 256

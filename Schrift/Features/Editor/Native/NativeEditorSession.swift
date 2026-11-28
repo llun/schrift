@@ -13,8 +13,6 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
     /// `abilities.update` is false, a remembered denial holds, or the live/server
     /// check downgraded this session via `becomeReader`.
     case noEditAccess
-    /// Native-owned replica opened while the native editor is disabled for this screen.
-    case nativeSwitchOff
     /// A newly created server document still has a checkpointed create pending sync.
     case pendingSync
     /// Document is queued for deletion.
@@ -55,7 +53,7 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
     var icon: MaterialIcon {
         switch self {
         case .unfamiliarContent: return .info
-        case .noEditAccess, .nativeSwitchOff, .accountUnconfirmed, .anotherAccountsEdits: return .lock
+        case .noEditAccess, .accountUnconfirmed, .anotherAccountsEdits: return .lock
         case .pendingSync, .classicDraft, .liveHeld: return .sync
         case .pendingDelete: return .delete
         case .preservedUnavailable: return .warning
@@ -72,8 +70,6 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
             return loc.format(.native_editor_read_only_unfamiliar_block, detail)
         case .noEditAccess:
             return loc[.native_editor_read_only_no_access]
-        case .nativeSwitchOff:
-            return loc[.native_editor_owned_read_only_body]
         case .pendingSync:
             return loc[.native_editor_read_only_pending_sync]
         case .pendingDelete:
@@ -2063,7 +2059,7 @@ final class NativeEditorOpen {
     ) {
         guard !viewModel.isLocalDocument, session.input != nil, !session.isClosed,
             nativeLiveCollaborationEligible(
-                nativeEnabled: enabled, liveEnabled: true,
+                nativeEnabled: enabled,
                 serverSupports: config.supportsNativeLiveCollaboration && config.collaborationOrg == scope.org,
                 // Only a positive writer answer dials: an unanswered ability is not a licence to
                 // write live (the row's `abilities.update` may be another account's).
@@ -2169,7 +2165,7 @@ final class NativeEditorOpen {
         // comes back by itself once it is.
         if !hasAccount { return .accountUnconfirmed }
         if !hasEditAccess { return .noEditAccess }
-        if !enabled { return .nativeSwitchOff }
+        if !enabled { return .noEditAccess }
         if isPendingDelete { return .pendingDelete }
         if hasCheckpointedCreate { return .pendingSync }
         if isLiveHeld { return .liveHeld }

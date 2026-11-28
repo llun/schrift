@@ -548,8 +548,6 @@ enum Strings_en {
         .profile_native_editor_diagnostics: "Copy native editor diagnostics",
         .toast_diagnostics_copied: "Diagnostics copied",
         .toast_text_copied: "Text copied",
-        .native_editor_owned_read_only_body:
-            "This document is saved in the native editor's format. Editing is unavailable while the native editor is off; turn it on in Profile to continue.",
         .native_editor_owned_unavailable_title: "Native document unavailable",
         .native_editor_owned_unavailable_body:
             "This document belongs to the native editor, but its saved copy can't be read. It stays read-only so the classic editor can't overwrite it.",

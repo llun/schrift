@@ -532,8 +532,6 @@ enum Strings_it {
             "La lingua che il tuo server utilizza per le e-mail e i contenuti condivisi. La lingua dell'app si trova in Preferenze.",
         // Toast
         .toast_link_copied: "Link copiato",
-        .native_editor_owned_read_only_body:
-            "Questo documento è salvato nel formato dell'editor nativo. La modifica non è disponibile finché l'editor nativo è disattivato; attivalo nel profilo per continuare.",
         .native_editor_owned_unavailable_title: "Documento nativo non disponibile",
         .native_editor_owned_unavailable_body:
             "Questo documento appartiene all'editor nativo, ma la sua copia salvata non è leggibile. Rimane in sola lettura così l'editor classico non può sovrascriverlo.",

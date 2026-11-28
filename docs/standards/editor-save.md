@@ -1535,8 +1535,8 @@ markdown write endpoint**. Understand this before touching the save path:
   - **The owner marker outlives the draft.** `ReplicaOwnershipStore` (UserDefaults,
     versioned and checksummed, `origin|documentID` → scope) is written before any replica
     file. While it names a document, `enqueue` refuses every classic/live save,
-    `canStartEditing` is false and `NativeEditorOpen` restores the replica regardless of
-    the switch (read-only while it is off; re-enabling restores the same replica). A
+    `canStartEditing` is false and `NativeEditorOpen` restores the replica (read-only when
+    the user cannot edit). A
     quarantined replica, another account's replica, corrupt marker data, or replica files
     without marker data all open read-only; never "not owned". `ReplicaStore.remove`
     clears it after the replica is unreachable; the only other clear is
@@ -1644,8 +1644,9 @@ markdown write endpoint**. Understand this before touching the save path:
     projects the real replica to the merged document, no corruption reaching peers), plus
     the existing C2a differential fuzz (unchanged; C2c adds editor callers, not new
     sync-engine surface). **Always on when the server advertises a collaboration URL;
-    a socket that ends (background, permission change, network loss) closes after sending a
-    pending live snapshot and joins again at the next open, reconnect or resume.** Docs 6's yhub
+    a socket that ends (background, permission change, network loss) flushes the pending
+    live snapshot and closes the session, then joins again at the next open, reconnect or
+    resume.** Docs 6's yhub
     collaboration server speaks plain y-websocket at
     `/collaboration/ws/v1/{org}/{documentID}`, not Hocuspocus. Its transport is enabled;
     `supportsLiveCollaboration` requires an advertised collaboration URL, and that URL is

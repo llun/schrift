@@ -62,7 +62,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                     "Details: table:largetable"
                 ),
                 (.noEditAccess, .lock, loc[.native_editor_read_only_no_access], nil),
-                (.nativeSwitchOff, .lock, loc[.native_editor_owned_read_only_body], nil),
                 (.pendingSync, .sync, loc[.native_editor_read_only_pending_sync], nil),
                 (.pendingDelete, .delete, loc[.editor_pending_delete], nil),
                 (.classicDraft, .sync, loc[.native_editor_read_only_classic_draft], nil),
@@ -196,7 +195,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: false, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
                 hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
-            .nativeSwitchOff)
+            .noEditAccess)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(

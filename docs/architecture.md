@@ -633,7 +633,7 @@ and only of the signed-in owner's replica (another account's replica and native 
 survive a discard or deletion made in another session).
 A durable owner marker (`ReplicaOwnershipStore`), written before any replica file,
 keeps the classic and live writers off a native-owned document even after its draft
-is gone; the open route restores it (typeable only with the switch on), and unknown ownership is read-only. The caller must author a checkpoint for the exact revision,
+is gone; the open route restores it, and unknown ownership is read-only. The caller must author a checkpoint for the exact revision,
 restore into a fresh non-colliding client, and stop writing after a disk failure.
 The store does not validate Yjs semantics or perform a network request.
 
@@ -649,7 +649,7 @@ See [offline-and-sync.md](offline-and-sync.md).
 
 **PR02a typing component checkpoint.** Native sessions can explicitly install a
 `NativeInputCoordinator` with a durable-update callback; since slice B the
-production open route invokes it behind the switch. The delegate rejects UIKit's default mutation
+production open route invokes it. The delegate rejects UIKit's default mutation
 and sends a command ID, base revision and block-relative UTF-16 replacement to the
 engine. Before mutation, the engine validates the canonical indexed simple-text
 target, readable fidelity and character boundaries. After the writer returns its
@@ -725,7 +725,7 @@ Backspace at a block start is structural (PR04a, below); at the document end it 
 refused with a notice. Permanent migration/rollback ownership remains open; production
 activation is below.
 
-**Native typing activation.** With the native switch on, `NativeEditorOpen`
+**Native typing activation.** `NativeEditorOpen`
 enables durable typing only for a signed-in user whose document metadata grants
 `abilities.update`, on a Docs 6 server, for a document that is not a pending create
 or delete, has no classic draft or queued save, has no live owner (A5's
@@ -741,8 +741,7 @@ is seeded into a new replica from the fetched raw state (`ReplicaStore.create` w
 the marker first) and restored (with typing and live collaboration enabled only when
 writable; otherwise read-only with no journal and no live socket, so it restores offline
 next time and gains typing if later promoted to writer). Only a signed-out open (no
-account/scope) keeps PR01's in-memory read-only view without a marker; switch-off,
-legacy servers, pending local work, and local documents are unchanged. Confirmed native
+account/scope) keeps PR01's in-memory read-only view without a marker; legacy servers, pending local work, and local documents are unchanged. Confirmed native
 saves also write their title and Markdown shadow (`save.markdown`, `serverUpdatedAt: nil`)
 into `DocumentContentCacheStore` so offline Search and Attachments stay current. Each persisted command schedules `NativeReplicaSaveScheduler`, which uses the
 classic autosave cadence (trailing interval, 30 s cap) and hands the verified outbox
@@ -761,8 +760,8 @@ account is unknown keeps the save pending (still "Save") for the reopen.
 Sign-out bumps the generation too. An unparseable confirmation id signs in with the
 identity unknown. `/users/me/` writers
 drop answers from before the session changed hands (`SignedInUserStore.epoch`), and
-close cancels the reopen and reconnect tasks. A marker without a replica is cleared,
-with the switch on, only when no manifest, quarantine, draft or queued save exists,
+close cancels the reopen and reconnect tasks. A marker without a replica is cleared
+only when no manifest, quarantine, draft or queued save exists,
 and the unowned route then re-seeds it. Profile's recovery row also rebuilds
 corrupt or lost marker data from the scoped manifests on disk and native drafts
 (`DocumentSaveCoordinator.repairReplicaOwnership`); it writes nothing while a folder
@@ -1855,16 +1854,10 @@ y-prosemirror relative-position JSON and resolved correctly, and off-main decode
 The on-device end-to-end check is not yet verified with a TestFlight build.
 Rollback is reverting `ServerConfig.yWebSocketLiveCollaborationEnabled` to `false`.
 
-**C3 (shipped, then removed):** the user-facing toggle was a **Profile → Preferences →
-"Live collaboration"** switch backed by `LiveCollaborationPreference`. It is gone: live
-collaboration is always on. `RootView` builds the collaboration manager with
-`featureEnabled: { true }`, a live closure re-evaluated on every `availability` read —
-pinned by
-`DocumentCollaborationManagerLifecycleTests.testAvailabilityTracksTheLivePreferenceFlagMidSession`,
-which fails if anyone "optimizes" it into a captured Bool. The on-device check
-in TestFlight passed. A socket that ends (background, permission change, network loss)
-closes after sending its pending live snapshot and rejoins on the next open, reconnect or
-resume. Still open as a follow-up: live-mode
+**Live collaboration is always on.** `RootView` builds the collaboration manager with
+`featureEnabled: { true }`. A socket that ends (background, permission change, network
+loss) flushes its pending live snapshot and closes the session, then rejoins on the next
+open, reconnect or resume. Still open as a follow-up: live-mode
 header/status refinements (e.g. the "Synced X ago" caption is not yet advanced by a
 landed live snapshot).
 
@@ -3032,7 +3025,7 @@ Static assets (logo, illustrations, doc-type icons) are copied from the handoff'
 - Unit tests for the on-device Markdown→Yjs encoder (`Core/Yjs` — `YjsEncoderTests`, `MarkdownYjsTests`, `InlineMarkdownTests`, verifying valid Yjs-v1 update bytes) and for the save flow (`DocumentSaveTests` / `DocumentSaveCoordinator*Tests`, verifying `saveDocumentContent` issues `PATCH /content/` then `PATCH /{id}/` for the title; `CollaborationYDocSaveClientTests` for the Docs 6 route choice and request shapes, with `BlockNoteIncrementalSaveTests`/`BlockNoteAlignmentTests` checking at the document level that the incremental update makes the served state read exactly like the saved markdown).
 - `BlockNote056*Tests` inline eight yjs 13.6.33 / BlockNote 0.56 captures from the phase 0 S3 spike (the editing-scenario harness, not object storage), checking seed XML and every incremental edit (17 steps) with nothing pending.
   These tests hold XML and update bytes only; the captures' text deltas are not committed yet. B2's cursor positions are pinned separately by `YRelativePositionTests` (relative positions captured from yjs 13.6.33).
-- `NativeEditorAcceptanceTests` and `SchriftNativeUITests` (`NativeEditorUITests`, including `--native-diagnostics` and the `CADisplayLink` `--native-scroll-sampler` S2 sweep) cover whole-family round-trips, switch-off rollback, classic non-regression, offline local-create replica migration, mode handoff, memory reclamation, clean-replica sign-out, and bounded work counters — see [`native-editor-acceptance.md`](native-editor-acceptance.md).
+- `NativeEditorAcceptanceTests` and `SchriftNativeUITests` (`NativeEditorUITests`, including `--native-diagnostics` and the `CADisplayLink` `--native-scroll-sampler` S2 sweep) cover whole-family round-trips, classic non-regression, offline local-create replica migration, mode handoff, memory reclamation, clean-replica sign-out, and bounded work counters — see [`native-editor-acceptance.md`](native-editor-acceptance.md).
 - SwiftUI Previews for every DesignSystem component, serving as the visual QA catalog (mirrors the handoff's `*.card.html` files).
 - No live integration tests against docs.llun.dev in CI — it's a personal server; verify manually against it during development instead.
 

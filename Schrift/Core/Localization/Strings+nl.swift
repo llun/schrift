@@ -534,8 +534,6 @@ enum Strings_nl {
             "De taal die je server gebruikt voor e-mails en gedeelde inhoud. De taal van de app vind je bij Voorkeuren.",
         // Toast
         .toast_link_copied: "Link gekopieerd",
-        .native_editor_owned_read_only_body:
-            "Dit document is opgeslagen in de indeling van de native editor. Bewerken is niet beschikbaar zolang de native editor uit staat; zet hem aan in het profiel om door te gaan.",
         .native_editor_owned_unavailable_title: "Native document niet beschikbaar",
         .native_editor_owned_unavailable_body:
             "Dit document hoort bij de native editor, maar de opgeslagen kopie kan niet worden gelezen. Het blijft alleen-lezen zodat de klassieke editor het niet kan overschrijven.",

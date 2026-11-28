@@ -494,7 +494,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     case native_editor_empty_hint = "native.editor.empty_hint"  // "Type '/' for commands"
     case native_editor_preserved_title = "native.editor.preserved_title"
     case native_editor_preserved_body = "native.editor.preserved_body"
-    case native_editor_owned_read_only_body = "native.editor.owned_read_only_body"
     case native_editor_owned_unavailable_title = "native.editor.owned_unavailable_title"
     case native_editor_owned_unavailable_body = "native.editor.owned_unavailable_body"
     case native_editor_open_failed_title = "native.editor.open_failed_title"

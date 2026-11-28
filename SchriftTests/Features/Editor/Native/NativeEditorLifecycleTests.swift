@@ -37,6 +37,25 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertEqual(reopenedDetached, false)
     }
 
+    /// A repeated `open()` while the editor is mounted must not swap the session.
+    func testSecondOpenDoesNotSwapAMountedEditor() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .native(let session) = open.route else { return XCTFail("expected native session") }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .native(let again) = open.route else {
+            return XCTFail("a second open must keep the native route")
+        }
+        XCTAssertTrue(again === session, "a second open must not swap the mounted session")
+    }
+
     func testReleasingSessionAndFailedSeedBothDestroyTheirReplica() async throws {
         var session: NativeEditorSession? = try await NativeEditorSession.seed(
             state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), clientID: 124
@@ -858,7 +877,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children, backgroundTasks: .noop,
             sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
         let model = EditorViewModel(
             client: client, documentID: UUID(), title: "Fixture", saveCoordinator: coordinator,
             entryIntent: entryIntent,
