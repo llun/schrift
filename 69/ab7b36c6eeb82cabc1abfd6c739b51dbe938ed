@@ -1,0 +1,58 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  h_580a04e334fef4 813,1156,1199,1221,2062,3831
+Schrift/Features/Editor/EditorViewModel.swift
+  h_580a04e334fef4 328,2149
+Schrift/Features/Editor/Native/NativeCollaborationBinding.swift
+  h_580a04e334fef4 9-12
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  h_580a04e334fef4 1261,1302,1326,1510,1767,1956,2261,2426
+SchriftTests/Core/Collaboration/NativeLiveCollaborationGateTests.swift
+  h_580a04e334fef4 5-6,8-11,14
+SchriftTests/Features/Editor/DocumentSaveCoordinatorClassicConversionTests.swift
+  h_580a04e334fef4 7-8,563-566
+SchriftTests/Features/Editor/DocumentSaveCoordinatorCreateTests.swift
+  h_580a04e334fef4 48,115-117,134
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayMigrationTests.swift
+  h_580a04e334fef4 1421,1731,1812,1914,2014,2276,2366-2367,2371
+SchriftTests/Features/Editor/DocumentSaveCoordinatorTestCase.swift
+  h_580a04e334fef4 87-89
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  h_580a04e334fef4 728
+SchriftTests/Features/Editor/EditorViewModelLocalDocumentTests.swift
+  h_580a04e334fef4 314
+SchriftTests/Features/Editor/EditorViewModelTestCase.swift
+  h_580a04e334fef4 69-71
+SchriftTests/Features/Editor/Native/NativeEditUnavailableReasonTests.swift
+  h_580a04e334fef4 151,168,183,188,194,200,206,212,218,226,377
+SchriftTests/Features/Editor/Native/NativeEditorAcceptanceTests.swift
+  h_580a04e334fef4 232,278,1230
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  h_580a04e334fef4 1446,1492
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  h_580a04e334fef4 429-430
+SchriftTests/Features/Editor/Native/NativeEditorWaitingClassicTests.swift
+  h_580a04e334fef4 1020,1112,1385,1442
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  h_580a04e334fef4 113,433-434,436
+SchriftTests/Features/Editor/NewDocumentEntryTests.swift
+  h_580a04e334fef4 39-44,347,418
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  h_580a04e334fef4 409
+SchriftTests/Features/Home/HomeViewModelCreateTests.swift
+  h_580a04e334fef4 68
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  h_580a04e334fef4 568-572
+SchriftTests/Features/Options/OptionsViewModelTests.swift
+  h_580a04e334fef4 77,96,183,212,252,262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "69ab7b36c6eeb82cabc1abfd6c739b51dbe938ed",
+  "prompts": {},
+  "humans": {
+    "h_580a04e334fef4": {
+      "author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
