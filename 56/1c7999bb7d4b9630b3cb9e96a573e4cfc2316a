@@ -1,0 +1,24 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  h_580a04e334fef4 3686-3688,3694-3695,4917-4918,5041-5043,5047,5055
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  h_580a04e334fef4 255-256
+SchriftTests/Features/Editor/LeafNestingTests.swift
+  h_580a04e334fef4 6-7,60
+SchriftTests/Features/Editor/ListNestingTests.swift
+  h_580a04e334fef4 30
+docs/architecture.md
+  h_580a04e334fef4 1939,1945-1946
+docs/standards/editor-save.md
+  h_580a04e334fef4 35-37,46-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "561c7999bb7d4b9630b3cb9e96a573e4cfc2316a",
+  "prompts": {},
+  "humans": {
+    "h_580a04e334fef4": {
+      "author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
