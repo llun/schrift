@@ -1,0 +1,34 @@
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_4fb28ab57323fe::t_3d0c733fc64145 1268
+docs/standards/editor-save.md
+  s_4fb28ab57323fe::t_044f4a7dfc365f 1647-1648,1651-1652,1654,1686-1687
+Schrift/Core/Collaboration/LiveCollaborationAvailability.swift
+  s_4fb28ab57323fe::t_044f4a7dfc365f 20
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerTestCase.swift
+  s_4fb28ab57323fe::t_3d0c733fc64145 44,52
+docs/architecture.md
+  s_4fb28ab57323fe::t_a044078bbb2f59 559,744
+  s_4fb28ab57323fe::t_044f4a7dfc365f 1085,1824,1858-1860
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_4fb28ab57323fe::t_3d0c733fc64145 23-31
+docs/standards/document-engine.md
+  s_4fb28ab57323fe::t_a044078bbb2f59 2123
+  s_4fb28ab57323fe::t_47b9d7cbef3eef 1022
+  s_4fb28ab57323fe::t_044f4a7dfc365f 7-8,2178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a64a18d55409da9e1d8fb5703c6ddc6e85402e08",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
