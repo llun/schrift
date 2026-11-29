@@ -1,0 +1,28 @@
+SchriftUITests/Support/OfflineControlsTestHost.swift
+  s_4fb28ab57323fe::t_e8c5efff467bce 21-24
+  s_4fb28ab57323fe::t_77c420367875f6 257-258
+SchriftTests/Features/Editor/Native/NativeEditorWaitingClassicTests.swift
+  s_4fb28ab57323fe::t_28b231928609e6 274-276,282,297,304,308,312,332,344
+  s_4fb28ab57323fe::t_ba26c522b5f79e 299
+  s_4fb28ab57323fe::t_d8f5e278f8a95d 1077-1078
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_4fb28ab57323fe::t_9d844ce29915ab 579-589
+SchriftUITests/Features/Editor/ChecklistFilterTests.swift
+  s_4fb28ab57323fe::t_1528037877cc22 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6eb0d2d5215bf2d629dc0596c12c7a01960b8b73",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
