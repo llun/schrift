@@ -1,0 +1,33 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_4fb28ab57323fe::t_c4666dd45562da 1744-1754,2448-2450,2782-2784,3169,3361,3515,4182,4608-4610
+Schrift/Features/Editor/EditorView.swift
+  s_4fb28ab57323fe::t_aef606a43e73d8 377-379,385-399
+Schrift/Features/Editor/EditorViewModel.swift
+  s_4fb28ab57323fe::t_539ea1685425aa 382-388,392,397,402,407
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_4fb28ab57323fe::t_330ba46e7a3f93 325-329,538
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_4fb28ab57323fe::t_1c595d2c60d65d 1254-1256,1269,1392,1397,1506,1641-1659,2044-2046,2243-2246,2276,2287
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  s_4fb28ab57323fe::t_8907d494f1bb89 217-303
+SchriftTests/Features/Editor/Native/NativeEditorWaitingClassicTests.swift
+  s_4fb28ab57323fe::t_ee1e81c6ca1623 274-275,293-300,1316,1333
+SchriftUITests/Support/OfflineControlsTestHost.swift
+  s_4fb28ab57323fe::t_7115761e415988 192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f52060733efae0dc6ef6a0943a3287b31202777c",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
