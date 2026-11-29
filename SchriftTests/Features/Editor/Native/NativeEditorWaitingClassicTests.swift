@@ -283,6 +283,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             contentCache: env.model.contentCache,
             childrenCache: env.model.childrenCache,
             availability: env.model.availability,
+            signedInUser: env.model.signedInUser,
             reach: .restricted,
             serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org")
@@ -308,13 +309,13 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertFalse(coordinator.hasCheckpointedCreate(forServerID: env.documentID))
 
         // The replacement registers under the server id, as the shell's onAppear does.
-        screen.viewModel.noteEditorAppeared()
+        replacement.noteEditorAppeared()
         XCTAssertTrue(coordinator.hasOpenEditorForTesting(documentID: env.documentID))
 
         // The session saves under the server id.
         let native = NativeEditorOpen()
         defer { native.close() }
-        await native.open(viewModel: screen.viewModel, isOffline: false, canUpdate: true)
+        await native.open(viewModel: replacement, isOffline: false, canUpdate: true)
         await waitUntil {
             if case .native = native.route { return true }
             return false
@@ -328,7 +329,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
 
         // Options and the delete ladder act on the server id, not the dead local one.
         let options = OptionsViewModel(
-            client: env.model.client, documentID: screen.viewModel.documentID, isFavorite: false,
+            client: env.model.client, documentID: replacement.documentID, isFavorite: false,
             saveCoordinator: coordinator, signedInUser: env.model.signedInUser)
         XCTAssertFalse(options.isLocalDocument, "the migrated document is a server document")
         await options.delete()
@@ -342,7 +343,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
 
         // A tombstone on the server id is what the screen follows.
         coordinator.recordPendingDelete(documentID: env.documentID, ownerUserID: owner)
-        XCTAssertTrue(screen.viewModel.isDocumentPendingDelete)
+        XCTAssertTrue(replacement.isDocumentPendingDelete)
     }
 
     // MARK: - Conflict Resolution

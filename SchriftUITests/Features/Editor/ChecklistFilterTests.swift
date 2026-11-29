@@ -61,8 +61,9 @@ final class ChecklistFilterTests: XCTestCase {
         let toggle = app.switches["checklist.hideCompleted"]
         XCTAssertEqual(toggle.value as? String, "0")
         let nativeSwitch = toggle.switches.firstMatch
-        guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame(), nativeSwitch.isHittable
-        else {
+        // Hosted inside the native text view, the switch reports isHittable false to XCTest even
+        // though a touch reaches it (see NativeEditorUITests), so it is pressed by coordinate below.
+        guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame() else {
             attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
             XCTFail("The native Hide completed switch must be settled and available for interaction")
             return false
@@ -70,7 +71,7 @@ final class ChecklistFilterTests: XCTestCase {
         // CI captured a correctly targeted 50ms tap that left the switch off.
         // Exercise one 200ms stationary press, without retrying or supplying
         // configured state, and verify it before testing projection/mode changes.
-        nativeSwitch.press(forDuration: 0.2)
+        nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
         guard XCTWaiter.wait(for: [enabled], timeout: 5) == .completed else {
             attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
