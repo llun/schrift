@@ -2333,7 +2333,8 @@ final class NativeEditorOpen {
     func discardWaitingClassicEdits(
         viewModel: EditorViewModel, isOffline: Bool, canUpdate: Bool, canMention: Bool = false
     ) async {
-        guard isOpen, case .waitingClassicEdits = route else { return }
+        // An unsent page is never discarded here: it stays on the device until it uploads.
+        guard isOpen, case .waitingClassicEdits = route, !viewModel.isLocalDocument else { return }
         let coordinator = viewModel.saveCoordinator
         waitingWorkTask?.cancel()
         waitingWorkTask = nil

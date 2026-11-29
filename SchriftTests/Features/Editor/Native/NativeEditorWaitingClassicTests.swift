@@ -1236,10 +1236,14 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         loc.language = .english
 
         // Only a refused draft offers recovery buttons, in this order.
-        XCTAssertEqual(WaitingClassicNoticeState.waitingOffline.actions, [])
-        XCTAssertEqual(WaitingClassicNoticeState.syncing.actions, [])
-        XCTAssertEqual(WaitingClassicNoticeState.hidden.actions, [])
-        XCTAssertEqual(WaitingClassicNoticeState.failed.actions, [.retry, .copyText, .discard])
+        for unsent in [false, true] {
+            XCTAssertEqual(WaitingClassicNoticeState.waitingOffline.actions(isUnsentPage: unsent), [])
+            XCTAssertEqual(WaitingClassicNoticeState.syncing.actions(isUnsentPage: unsent), [])
+            XCTAssertEqual(WaitingClassicNoticeState.hidden.actions(isUnsentPage: unsent), [])
+        }
+        XCTAssertEqual(WaitingClassicNoticeState.failed.actions(isUnsentPage: false), [.retry, .copyText, .discard])
+        // An unsent page is never discarded from here: it stays on the device until it uploads.
+        XCTAssertEqual(WaitingClassicNoticeState.failed.actions(isUnsentPage: true), [.retry, .copyText])
 
         // Each button runs its own handler (the view's buttons call `perform`).
         var copiedPayload: String?

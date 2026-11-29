@@ -627,6 +627,7 @@ struct NativeDocumentShellView: View {
             if noticeState != .hidden {
                 WaitingClassicEditsNotice(
                     state: noticeState,
+                    isUnsentPage: viewModel.isLocalDocument,
                     onRetry: {
                         Task { await nativeOpen.retryWaitingClassicEdits(viewModel: viewModel) }
                     },
@@ -1162,9 +1163,11 @@ enum WaitingClassicNoticeState: Equatable, Sendable {
     case failed
     case hidden
 
-    /// The recovery buttons the card shows: only a refused draft offers any.
-    var actions: [WaitingClassicNoticeAction] {
-        self == .failed ? [.retry, .copyText, .discard] : []
+    /// The recovery buttons the card shows: only a refused draft offers any. An unsent page
+    /// offers no Discard: it stays on the device until it uploads.
+    func actions(isUnsentPage: Bool) -> [WaitingClassicNoticeAction] {
+        guard self == .failed else { return [] }
+        return isUnsentPage ? [.retry, .copyText] : [.retry, .copyText, .discard]
     }
 }
 
@@ -1208,6 +1211,7 @@ struct WaitingClassicEditsNotice: View {
     @Environment(LocalizationStore.self) private var loc
 
     let state: WaitingClassicNoticeState
+    var isUnsentPage = false
     let onRetry: () -> Void
     let onCopyText: () -> Void
     let onDiscard: () -> Void
@@ -1276,7 +1280,7 @@ struct WaitingClassicEditsNotice: View {
 
     @ViewBuilder
     private var failedActionButtons: some View {
-        ForEach(state.actions, id: \.self) { action in
+        ForEach(state.actions(isUnsentPage: isUnsentPage), id: \.self) { action in
             button(for: action)
         }
     }
