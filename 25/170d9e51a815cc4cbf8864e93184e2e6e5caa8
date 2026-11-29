@@ -1,0 +1,21 @@
+Schrift/Core/Yjs/InlineMarkdown.swift
+  s_f193227df3df34::t_70ae13527bedd2 493
+Schrift/Features/Editor/ChecklistSettling.swift
+  s_f193227df3df34::t_3c632bc05617fc 20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "25170d9e51a815cc4cbf8864e93184e2e6e5caa8",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
