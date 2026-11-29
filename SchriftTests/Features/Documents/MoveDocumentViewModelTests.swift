@@ -41,6 +41,9 @@ final class MoveDocumentViewModelTests: XCTestCase {
         cacheDirectories.append(cacheDirectory)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),

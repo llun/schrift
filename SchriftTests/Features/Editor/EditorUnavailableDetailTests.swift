@@ -40,7 +40,11 @@ final class EditorUnavailableDetailTests: XCTestCase {
         let draftStore = signedInDraftStore(userDefaults)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: userDefaults)),
+            contentCache: contentCache, backgroundTasks: .noop,
             sleep: neverSleep)
         return EditorViewModel(
             client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator,

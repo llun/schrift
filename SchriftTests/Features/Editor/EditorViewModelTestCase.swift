@@ -117,7 +117,11 @@ class EditorViewModelTestCase: XCTestCase {
         let childrenCache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contentCache,
             createStore: createStore,
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),

@@ -33,10 +33,15 @@ final class EditorViewModelLinkTests: XCTestCase {
     private func makeViewModel() -> EditorViewModel {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "EditorViewModelLinkTests.\(UUID().uuidString)"
-        let draftStore = signedInDraftStore(UserDefaults(suiteName: suiteName)!)
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let draftStore = signedInDraftStore(defaults)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contentCache, backgroundTasks: .noop,
             sleep: neverSleep)
         return EditorViewModel(
             client: client, documentID: documentID, title: "Q3 Planning", saveCoordinator: coordinator,

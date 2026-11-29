@@ -11,8 +11,12 @@ final class DocumentSaveCoordinatorFailureDetailTests: DocumentSaveCoordinatorTe
             onRequestFailure: { log.record($0) })
         let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
+        let defaults = UserDefaults(suiteName: suiteName)!
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: signedInDraftStore(UserDefaults(suiteName: suiteName)!),
+            client: client, draftStore: signedInDraftStore(defaults),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory), backgroundTasks: .noop,
             sleep: neverSleep, diagnostics: log)
         return (coordinator, log)

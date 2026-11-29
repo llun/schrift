@@ -95,8 +95,14 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
+        let replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DocumentActionsTests/\\(UUID().uuidString)", isDirectory: true)
+        cacheDirectories.append(replicaDirectory)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             createStore: PendingDocumentCreateStore(userDefaults: defaults), deleteStore: deletes,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
         // No `remember` — the account is unknown.

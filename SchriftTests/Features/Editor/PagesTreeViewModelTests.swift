@@ -45,7 +45,7 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// especially. A coordinator whose `createStore` falls back to `UserDefaults.standard`
     /// writes real records into the shared domain, and a later pass then issues a genuine
     /// `/users/me/` that escapes `MockURLProtocol` and stalls the run for a minute.
-    private func makeLocalRootViewModel(signedInUserID: UUID? = UUID()) -> (
+    private func makeLocalRootViewModel(signedInUserID: UUID? = UUID(), docs6Config: Bool = true) -> (
         viewModel: PagesTreeViewModel, coordinator: DocumentSaveCoordinator, root: Document,
         cache: DocumentChildrenCacheStore
     ) {
@@ -58,11 +58,17 @@ final class PagesTreeViewModelTests: XCTestCase {
         // but a test has no business leaving the others behind either.
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: contentCacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: contentCacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: cache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        // A device that has talked to this Docs 6 server: the cached config is what gives a
+        // local mint a collaboration org to seed its replica from.
+        if docs6Config { coordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0")) }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         if let signedInUserID { signedIn.remember(signedInUserID) }
         let root = coordinator.createLocalDocument(
@@ -388,7 +394,7 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// The drawer's root can be a document the server has never seen. Creating under it must
     /// issue nothing: the POST would address `documents/{local-uuid}/children/` and take a
     /// non-retryable 404, so the transport fallback could not catch it.
-    func testAddingAPageUnderALocalRootMintsLocallyWithoutAnyRequest() async {
+    func testAddingAPageUnderALocalRootMintsLocallyWithoutAnyRequest() async throws {
         let log = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
             log.record(request)
@@ -396,14 +402,15 @@ final class PagesTreeViewModelTests: XCTestCase {
         }
         let env = makeLocalRootViewModel()
 
-        let created = await env.viewModel.addPage(under: env.root.id)
+        let minted = await env.viewModel.addPage(under: env.root.id)
 
-        XCTAssertNotNil(created)
+        XCTAssertNotNil(minted)
+        let created = try XCTUnwrap(minted)
         XCTAssertEqual(log.methods.count, 0)
         XCTAssertNil(env.viewModel.createErrorKey)
         XCTAssertEqual(
-            env.coordinator.pendingCreateForTesting(localID: created!.id)?.parentID, env.root.id)
-        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [created!.id], "and it shows in the tree")
+            env.coordinator.pendingCreateForTesting(localID: created.id)?.parentID, env.root.id)
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [created.id], "and it shows in the tree")
     }
 
     /// With no cached server config there is no collaboration org to
@@ -413,7 +420,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 404, headers: [:], body: Data(), error: nil)
         }
-        let env = makeLocalRootViewModel()
+        let env = makeLocalRootViewModel(docs6Config: false)
 
         let created = await env.viewModel.addPage(under: env.root.id)
 
@@ -425,7 +432,7 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// Online, so "go online" would be the wrong advice: with no saved server setup the
     /// retryable fallback keeps the create's own failure instead of minting.
     func testAddingAPageOnATransportErrorKeepsTheErrorWhenTheNativeEditorHasNoCachedConfig() async {
-        let env = makeLocalRootViewModel()
+        let env = makeLocalRootViewModel(docs6Config: false)
         let syncedParent = UUID()
         let ownerUserID = env.coordinator.pendingCreateForTesting(localID: env.root.id)!.ownerUserID!
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
@@ -448,10 +455,11 @@ final class PagesTreeViewModelTests: XCTestCase {
 
     /// The gap this closes: the row is merged in at **read** time, so it survives the view
     /// model being rebuilt — which is what happens every time the editor screen is recreated.
-    func testALocalPageSurvivesAViewModelRecreation() async {
+    func testALocalPageSurvivesAViewModelRecreation() async throws {
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 404, headers: [:], body: Data(), error: nil) }
         let env = makeLocalRootViewModel()
-        let created = await env.viewModel.addPage(under: env.root.id)
+        let minted = await env.viewModel.addPage(under: env.root.id)
+        let created = try XCTUnwrap(minted)
 
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let signedIn = SignedInUserStore(userDefaults: defaults)
@@ -459,7 +467,7 @@ final class PagesTreeViewModelTests: XCTestCase {
             rootID: env.root.id, client: client, cache: env.cache, userDefaults: defaults,
             saveCoordinator: env.coordinator, signedInUser: signedIn)
 
-        XCTAssertEqual(rebuilt.rows.map(\.document.id), [created!.id])
+        XCTAssertEqual(rebuilt.rows.map(\.document.id), [created.id])
     }
 
     /// And a *successful* level fetch, which replaces the level wholesale with an answer that
@@ -496,10 +504,11 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// level, where nothing could take it back out: `mergedChildren` returns `children`
     /// untouched once the record dies, so deleting the page left its row in the tree pointing
     /// at an id no record names. It reaches the tree through the merge instead.
-    func testDeletingAnOfflineFallbackPageRemovesItsDrawerRow() async {
+    func testDeletingAnOfflineFallbackPageRemovesItsDrawerRow() async throws {
         let env = makeLocalRootViewModel()
         let syncedParent = UUID()
-        let ownerUserID = env.coordinator.pendingCreateForTesting(localID: env.root.id)!.ownerUserID!
+        let ownerUserID = try XCTUnwrap(
+            env.coordinator.pendingCreateForTesting(localID: env.root.id)?.ownerUserID)
         // A *known* level — the shape where the old code appended, and the only one where this
         // can fail. With an unknown level the append block declined anyway.
         MockURLProtocol.stubHandler = { [childID] _ in
@@ -516,17 +525,18 @@ final class PagesTreeViewModelTests: XCTestCase {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
-        let created = await viewModel.addPage(under: syncedParent)
-        XCTAssertNotNil(created)
+        let minted = await viewModel.addPage(under: syncedParent)
+        XCTAssertNotNil(minted)
+        let created = try XCTUnwrap(minted)
         XCTAssertNil(viewModel.createErrorKey, "kept on the device, not reported")
         XCTAssertEqual(
-            Set(viewModel.rows.map(\.document.id)), [childID, created!.id],
+            Set(viewModel.rows.map(\.document.id)), [childID, created.id],
             "precondition: the merge puts it in the tree")
         XCTAssertEqual(
             env.cache.children(for: syncedParent)?.map(\.id), [childID],
             "and the synthetic never reaches the shared cache")
 
-        env.coordinator.discardPendingWork(documentID: created!.id)
+        env.coordinator.discardPendingWork(documentID: created.id)
 
         XCTAssertEqual(
             viewModel.rows.map(\.document.id), [childID], "the row goes with the record")
@@ -642,27 +652,29 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// A synthetic carries `numchild: 0` — it has no server bookkeeping at all — so without
     /// the loaded-level half of the rule a local page with local pages inside it draws as a
     /// leaf, with no way to open it.
-    func testALocalPageWithItsOwnPagesGetsADisclosureAndExpandsWithoutAFetch() async {
+    func testALocalPageWithItsOwnPagesGetsADisclosureAndExpandsWithoutAFetch() async throws {
         let log = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
             log.record(request)
             return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
         }
         let env = makeLocalRootViewModel()
-        let page = await env.viewModel.addPage(under: env.root.id)
-        let nested = await env.viewModel.addPage(under: page!.id)
+        let mintedPage = await env.viewModel.addPage(under: env.root.id)
+        let page = try XCTUnwrap(mintedPage)
+        let mintedNested = await env.viewModel.addPage(under: page.id)
+        let nested = try XCTUnwrap(mintedNested)
 
         // Creating under a page expands it, so both are on screen already.
-        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page!.id, nested!.id])
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page.id, nested.id])
         XCTAssertEqual(env.viewModel.rows.map(\.depth), [0, 1])
         XCTAssertEqual(env.viewModel.rows.first?.hasChildren, true, "and it keeps its arrow when collapsed")
 
-        await env.viewModel.toggle(page!)
-        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page!.id], "collapsing hides what is inside it")
+        await env.viewModel.toggle(page)
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page.id], "collapsing hides what is inside it")
 
-        await env.viewModel.toggle(page!)
+        await env.viewModel.toggle(page)
 
-        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page!.id, nested!.id], "and expanding brings it back")
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [page.id, nested.id], "and expanding brings it back")
         XCTAssertEqual(log.methods.count, 0, "no level under a client-minted id is ever fetched")
         XCTAssertTrue(env.viewModel.failedLoads.isEmpty)
     }
@@ -791,6 +803,9 @@ final class PagesTreeViewModelTests: XCTestCase {
         let cache = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: contentCacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: contentCacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),

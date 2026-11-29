@@ -57,6 +57,9 @@ final class DocumentSaveCoordinatorAttachmentHoldTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: drafts,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),

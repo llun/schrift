@@ -40,7 +40,11 @@ final class OfflineAvailabilityTests: XCTestCase {
         SignedInUserStore(userDefaults: defaults).remember(UUID())
         drafts = PendingDraftStore(userDefaults: defaults)
         coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts, contentCache: cache,
+            client: client, draftStore: drafts,
+            replicaStore: ReplicaStore(
+                directory: directory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: cache,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),

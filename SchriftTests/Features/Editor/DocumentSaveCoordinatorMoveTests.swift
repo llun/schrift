@@ -29,6 +29,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let listCache: DocumentCacheStore
         let childrenCache: DocumentChildrenCacheStore
         let contentCache: DocumentContentCacheStore
+        let cacheDirectory: URL
         let defaults: UserDefaults
     }
 
@@ -48,6 +49,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let childrenCache = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: contentCache, createStore: creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             // The attachment store too: it defaults onto `UserDefaults.standard` *and* the real
@@ -59,7 +63,8 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
         return Environment(
             coordinator: coordinator, creates: creates, listCache: listCache,
-            childrenCache: childrenCache, contentCache: contentCache, defaults: defaults)
+            childrenCache: childrenCache, contentCache: contentCache, cacheDirectory: cacheDirectory,
+            defaults: defaults)
     }
 
     private func document(id: UUID, title: String = "Q3 Planning", depth: Int = 1) -> Document {
@@ -113,6 +118,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             listCache: env.listCache, childrenCache: env.childrenCache,
@@ -163,6 +171,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             listCache: env.listCache, childrenCache: env.childrenCache,
@@ -425,6 +436,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             attachmentStore: PendingAttachmentStore(
@@ -494,6 +508,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             attachmentStore: PendingAttachmentStore(

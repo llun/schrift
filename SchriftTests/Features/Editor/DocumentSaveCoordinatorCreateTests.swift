@@ -472,6 +472,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let seed = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: createStore, serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
         let local = seed.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: user)
@@ -479,6 +480,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
 
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
@@ -538,6 +540,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: draftStore,
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
@@ -578,6 +581,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: draftStore,
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)

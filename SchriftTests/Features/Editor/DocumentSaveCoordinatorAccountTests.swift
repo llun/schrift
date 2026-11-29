@@ -50,7 +50,7 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
 
     /// A fresh sign-in builds the coordinator before `/users/me/` names the account; the hold
     /// must already be in force when the account is learned and the draft is shown again.
-    func testAConflictHoldIsRehydratedWhileTheAccountIsStillUnknown() {
+    func testAConflictHoldIsRehydratedWhileTheAccountIsStillUnknown() throws {
         let (_, draftStore, _) = makeCoordinator()
         draftStore.save(
             PendingDraft(
@@ -58,9 +58,14 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
                 conflictServerUpdatedAt: Date(timeIntervalSince1970: 1_800_000_000)))
         signIn(nil)
 
+        let suite = try XCTUnwrap(draftSuiteNames.last)
         let relaunched = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: draftStore, contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suite)!)),
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             backgroundTasks: .noop, sleep: neverSleep)
         signIn(signedInUserID)
 

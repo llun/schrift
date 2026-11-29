@@ -8,6 +8,7 @@ import XCTest
 class DocumentPinTestCase: XCTestCase {
     var suite: String!
     var defaults: UserDefaults!
+    var replicaDirectory: URL!
     let owner = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
     let id = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
     let origin = "https://docs.example.org"
@@ -16,11 +17,14 @@ class DocumentPinTestCase: XCTestCase {
         super.setUp()
         suite = "DocumentPinCoordinatorTests.\(UUID())"
         defaults = UserDefaults(suiteName: suite)!
+        replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DocumentPinCoordinatorTests.\(UUID())", isDirectory: true)
         SignedInUserStore(userDefaults: defaults).remember(owner)
     }
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: replicaDirectory)
         MockURLProtocol.reset()
         super.tearDown()
     }
@@ -88,6 +92,9 @@ class DocumentPinTestCase: XCTestCase {
         let signedIn = SignedInUserStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             pinStore: PendingDocumentPinStore(userDefaults: defaults),
