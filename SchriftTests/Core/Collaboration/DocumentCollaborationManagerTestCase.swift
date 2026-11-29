@@ -41,7 +41,7 @@ class DocumentCollaborationManagerTestCase: XCTestCase {
     static let account = UUID(uuidString: "99999999-9999-4999-8999-999999999999")!
 
     func makeManager(
-        offline: Bool = false, server: Bool = true,
+        feature: Bool = true, offline: Bool = false, server: Bool = true,
         cookies: [HTTPCookie] = [], linger: Double = 0.05,
         config: ServerConfig? = nil, replicaClientID: UInt32 = 42, spy: ManagerSocketFactorySpy,
         account: @escaping @MainActor () -> UUID? = { DocumentCollaborationManagerTestCase.account }
@@ -49,7 +49,7 @@ class DocumentCollaborationManagerTestCase: XCTestCase {
         let manager = DocumentCollaborationManager(
             serverBaseURL: baseURL,
             cookieProvider: { cookies },
-            featureEnabled: { true },
+            featureEnabled: { feature },
             isOffline: { offline },
             serverConfigProvider: { config },
             socketFactory: spy.factory,

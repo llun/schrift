@@ -1265,6 +1265,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .preservedUnavailable = open.route else { return XCTFail("the marker must stay read-only") }
+        XCTAssertEqual(open.editUnavailableReason, .preservedUnavailable)
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .owned(scope))
         XCTAssertNil(MockURLProtocol.lastRequest)
     }

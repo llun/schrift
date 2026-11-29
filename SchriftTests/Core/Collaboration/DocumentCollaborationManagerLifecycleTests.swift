@@ -20,6 +20,15 @@ final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationMan
         XCTAssertFalse(manager.serverSupportsLiveCollaboration)
     }
 
+    /// The inert preview manager relies on this gate to never dial.
+    func testNoSessionWhenFeatureDisabled() {
+        let spy = ManagerSocketFactorySpy()
+        let manager = makeManager(feature: false, spy: spy)
+        XCTAssertNil(manager.session(for: docID))
+        XCTAssertEqual(manager.availability, .featureDisabled)
+        XCTAssertTrue(spy.sockets.isEmpty)
+    }
+
     func testNoSessionWhenOffline() {
         let spy = ManagerSocketFactorySpy()
         XCTAssertNil(makeManager(offline: true, spy: spy).session(for: docID))

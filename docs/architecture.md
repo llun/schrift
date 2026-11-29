@@ -556,7 +556,7 @@ read-only TextKit 2 surface.
 - **`EngineSelection`** — directed surface positions and their internal relative
   captures, including an element anchor for an empty text-capable block.
 
-**Native reader (phase 2 PR01).** The native editor is always on: `NativeEditorOpen`
+**Native reader.** The native editor is always on: `NativeEditorOpen`
 selects it at each open or reopen. `NativeEditorOpen` fetches the
 existing raw `collaborationYDocState` for eligible online Docs 6 documents.
 The classic editor is selected only for a pre-Docs 6 server, for
@@ -741,7 +741,7 @@ is seeded into a new replica from the fetched raw state (`ReplicaStore.create` w
 the marker first) and restored (with typing and live collaboration enabled only when
 writable; otherwise read-only with no journal and no live socket, so it restores offline
 next time and gains typing if later promoted to writer). Only a signed-out open (no
-account/scope) keeps PR01's in-memory read-only view without a marker; legacy servers, pending local work, and local documents are unchanged. Confirmed native
+account/scope) keeps the in-memory read-only view without a marker; legacy servers, pending local work, and local documents are unchanged. Confirmed native
 saves also write their title and Markdown shadow (`save.markdown`, `serverUpdatedAt: nil`)
 into `DocumentContentCacheStore` so offline Search and Attachments stay current. Each persisted command schedules `NativeReplicaSaveScheduler`, which uses the
 classic autosave cadence (trailing interval, 30 s cap) and hands the verified outbox
@@ -1082,7 +1082,7 @@ sockets when the app goes to the background (they close) and comes back (they di
 A server close for a permission change makes the editor ask for the document's abilities
 again; a reader answer makes every view of the document read-only and closes the socket.
 A socket that ends (background, permission change, network loss) leaves HTTP saving as it
-was and joins again on the next open. Redials caused by refused updates are bounded in
+was and redials with backoff. Redials caused by refused updates are bounded in
 a row and per open. HTTP stays the only acknowledgment, so an update a server already applied
 is simply taken again.
 
@@ -1821,7 +1821,7 @@ local edits still reach yhub through the ~60 s HTTP snapshot.
 
 **The production server gate is enabled:** `ServerConfig.yWebSocketLiveCollaborationEnabled`
 is true, so a Docs 6 config with an advertised collaboration URL supports live collaboration.
-Session availability is gated only by that advertised socket. Saves continue through the
+Session availability needs that advertised socket and a connection. Saves continue through the
 incremental HTTP collaboration-server
 route for snapshots. Tests can still override the manager's support seam for isolated yhub
 transport cases.
@@ -1855,9 +1855,9 @@ The on-device end-to-end check is not yet verified with a TestFlight build.
 Rollback is reverting `ServerConfig.yWebSocketLiveCollaborationEnabled` to `false`.
 
 **Live collaboration is always on.** `RootView` builds the collaboration manager with
-`featureEnabled: { true }`. A socket that ends (background, permission change, network
-loss) flushes its pending live snapshot and closes the session, then rejoins on the next
-open, reconnect or resume. Still open as a follow-up: live-mode
+`featureEnabled: { true }`; sessions need the advertised socket and a connection.
+Leaving the page or going to the background flushes the pending live snapshot first; a
+socket that ends rejoins on the next open, reconnect or resume. Still open as a follow-up: live-mode
 header/status refinements (e.g. the "Synced X ago" caption is not yet advanced by a
 landed live snapshot).
 

@@ -17,7 +17,7 @@ enum LiveCollaborationAvailability: Equatable, Sendable {
 }
 
 /// Resolves live-collaboration availability from the gating chain, in the order
-/// the roadmap fixes: the app toggle, then offline state, then the server's
+/// the roadmap fixes: the caller's feature gate, then offline state, then the server's
 /// advertised support (a boolean — the socket URL is always origin-derived),
 /// then a per-session "proven unavailable" memo (set after the handshake reports
 /// the feature missing, mirroring `prefersLegacyContentRoute`).

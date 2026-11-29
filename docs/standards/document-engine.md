@@ -4,8 +4,8 @@ The layer the native reader sits on. The native editor is always on; only the
 UI-test host forces the classic editor, through the injected `nativeEditorEnabled` flag.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
-  `NativeEditorOpen` starts classic tasks or the live bridge; a reappearing mounted classic
-  route keeps running its tasks during the reread. For an online
+  `NativeEditorOpen` picks the route before starting classic tasks or the live bridge; a
+  reappearing mounted classic route keeps running its tasks. For an online
   Docs 6 document with no pending local content, `NativeEditorOpen` fetches
   `collaborationYDocState`. The classic editor is selected only for a
   pre-Docs 6 server, for pending local work (local document, pending deletion, checkpointed
@@ -1019,7 +1019,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   update from both idempotently, and the handshake offers unsent outbox edits through the
   step2. Remote format cleanup deletions stay unjournaled and unpublished (every replica,
   the server's included, derives them). Reconnect, background and permission changes
-  are PR09b (bullet below). **Known limits:** after three recoveries
+  are in the bullet below. **Known limits:** after three recoveries
   in a row with no step2 between them, or `recoveryBudget` in one open, live stays off until
   the document is reopened; an offline open, or one whose abilities request fails, trusts
   the navigation row's ability; the outbox is unbounded
@@ -2120,7 +2120,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   (21 tests), and `DocumentEngineBoundaryTests.testCoreYjsAndNativeSourceFilesRespectLayerBoundaries`
   (4 tests total in `DocumentEngineBoundaryTests`).
 - **PR15 Native shell integration, Reading↔Editing mode handoff, local-create migration, diagnostics, and acceptance suite (PR15a + PR15b).**
-  **Shell & Mode Handoff (PR15a):** `EditorView` routes `.loading`, `.native`, and `.preservedUnavailable` through
+  **Shell & Mode Handoff:** `EditorView` routes `.loading`, `.native`, and `.preservedUnavailable` through
   `NativeDocumentShellView`, sharing `EditorLoadingPlaceholder`, `EditorBannerStack`, `EditorDocumentHeader`,
   `PagesTreeDrawer` + edge pan, `Share`, `OptionsSheetView`, `OutlinePresentationGate` /
   `OutlineHeldNavigation`, `ConflictSheetView`, `pendingDeleteNotice`, `subpagesSection`, and
@@ -2175,7 +2175,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   capture, classic non-regression, new-doc/subpage & offline local-create
   migration, stale-cache/Docs-6 guard, Reading↔Editing & all-hidden checklist settling, 10-cycle memory
   reclamation & clean-replica sign-out, bounded work counters on 5,000-block & S2 mixed fixtures,
-  diagnostics zero-PII/bounded-ring/opt-in/floor invariants, and `timeToEdit` first-responder gating),
+  diagnostics zero-PII/bounded-ring/Debug-default/floor invariants, and `timeToEdit` first-responder gating),
   `NativeEditorUITests` shell/diagnostics/S2 `CADisplayLink` `--native-scroll-sampler` tests, and
   [`docs/native-editor-acceptance.md`](../native-editor-acceptance.md).
 - **Layers.** `EditorSurface` (model → UI: `applyPatch(BlockPatch)`) sits above
