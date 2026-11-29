@@ -1,0 +1,22 @@
+docs/standards/testing.md
+  s_6cdd409abd8a8c::t_58a7e903071b3a 97-99
+  s_6cdd409abd8a8c::t_dba3293c395fcd 12-14
+SchriftTests/Support/TrapExitsTestHost.swift
+  s_6cdd409abd8a8c::t_caf9486c00f6cf 8-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1e9b00c88aa5ac307d843ad0bdaf1483d3ab0b17",
+  "prompts": {},
+  "sessions": {
+    "s_6cdd409abd8a8c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fbeb5179-6030-49b9-9376-ff241280974a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
