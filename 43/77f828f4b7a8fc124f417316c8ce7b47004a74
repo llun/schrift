@@ -1,0 +1,45 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 3872-3873,3875,3902-3903,4919-4921,5043-5047
+docs/repository-layout.md
+  s_4fb28ab57323fe::t_56d852bb701c54 116-117
+Schrift/Core/Networking/APIDiagnosticsLog.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 88-89
+Schrift/Features/Editor/EditorViewModel.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 795,806,842
+Schrift/Features/Editor/PendingDraftStore.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 29-33
+Schrift/Features/Editor/SaveStatusIndicator.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 218-219
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayTestCase.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 66-71,73
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 2349-2356
+SchriftTests/Features/Editor/PageLinkPickerTests.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 5
+Schrift/Features/Editor/EditorView.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 37-45,157-159
+SchriftTests/Features/Editor/MarkdownLinkEditingTests.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 57
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 230-271
+Schrift/Features/Editor/EditorBlock.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 317
+Schrift/Features/Editor/PageLinkPicker.swift
+  s_4fb28ab57323fe::t_56d852bb701c54 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4377f828f4b7a8fc124f417316c8ce7b47004a74",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
