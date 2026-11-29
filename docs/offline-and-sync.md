@@ -372,7 +372,7 @@ stays classic and syncs through the classic replay.
   When the Docs 6 org is known,
   `createLocalDocument` seeds an empty native replica under `localScope` (`documentID: record.localID`)
   alongside a `PendingDraft` carrying `ReplicaDraftReference`. `NativeEditorOpen.canOpen` admits
-  local documents and `hasPendingNewDocumentEntry` opens online new documents/subpages in Editing
+  local documents and `consumeNativeNewDocumentEntryIfNeeded` opens online new documents/subpages in Editing
   mode with title focus; `enqueueReplica` parks local-document saves under `pendingCreates`
   without transmitting `localID` over HTTP or WebSocket. When the `POST` returns `serverID`,
   `migrateNativeCreatedDocument` verifies `record.ownerUserID`, copies `localScope` → `serverScope`

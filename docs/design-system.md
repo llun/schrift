@@ -1719,7 +1719,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > - `blockTextAppearance(for:text:)` → a `BlockTextAppearance` of raw tokens
 >   (`TypographySpec`, `Font.Design?`, italic, struck-through, light/dark hex),
 >   converted to `Font`/`Color` by the reading surface and to
->   `UIFont`/`UIColor` by `blockTextStyling` — the same raw-value split the
+>   `UIFont`/`UIColor` by `BlockTextAppearance.uiFont` — the same raw-value split the
 >   design-system style resolvers use.
 > - `editorBlockDecoration(_:)` — one `ViewModifier` for the quote bar and the
 >   verbatim panel, so the `Text` and the `UITextView` cannot be decorated

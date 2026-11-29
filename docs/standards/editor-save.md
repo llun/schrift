@@ -1588,7 +1588,7 @@ markdown write endpoint**. Understand this before touching the save path:
   is dismissed when availability disappears.
   Two decisions ride with this. (a) **`isOffline` never gates durability or a save
   decision** — it gates chrome (the banner, the `.pendingSync` retry affordance,
-  and the document header's `PresenceBar`, via `headerPeers`/`presentedPeerCount`
+  and the document header's `PresenceBar`, via `presentedPeerCount`
   — that was the Options button's presence *badge* until the shared header gave
   both surfaces a bar, and note the gate now reaches the reading surface too)
   and the Home `+` and editor Add-subpage
@@ -1613,7 +1613,7 @@ markdown write endpoint**. Understand this before touching the save path:
   covered — cleared by any HTTP response or any path callback) for **status display
   only** — the editor's offline banner and sync caption wording; controls and
   `permitsResponse` keep `isOffline`, and the pending-sync **retry stays a control**
-  (`syncCaption`'s `isPathOffline`), since a control disabled on failure evidence would
+  (`syncCaption`'s `controlsOffline`), since a control disabled on failure evidence would
   make no request and never recover. **The offline *banners* (editor, Home, Shared)
   additionally debounce that evidence** through `DebouncedStatus`
   (`OnlineAvailability.transportOfflineEvidence`, shown after ~1.5s of continuous evidence

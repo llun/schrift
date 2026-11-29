@@ -8,7 +8,7 @@ classic-editor fallback.
   local content, it fetches `collaborationYDocState`. A page with pending local work
   (local document, pending deletion, checkpointed create, classic draft, pending save,
   unsent classic content) opens read-only: `.waitingClassicEdits` ("Waiting to sync")
-  for classic work, `.readOnly(.pendingDelete)` for a queued deletion. An offline or
+  for classic work, `.readOnly(.pendingDelete)` for a queued deletion, `.preservedUnavailable` for a missing or unreadable native replica. An offline or
   unreachable open with a cached body shows `.readOnly(.offlineCached)`; with no replica
   and no cached copy it shows `.unavailable(.offlineNeverOpened)` ("Go online to open this
   page"). A failed config or raw-state fetch, an unreadable fetched state, a failed replica
@@ -148,7 +148,7 @@ classic-editor fallback.
   (`DocumentReplicaSession.validateInstallable`: decode, apply with no retained structs,
   project) before it closes the session or discards the replica, draft and conflict; an
   uninstallable state keeps all three and reports the error. Each persisted command calls
-  `NativeReplicaSaveScheduler.schedule()` (classic `autosaveInterval`, 30 s cap), which
+  `NativeReplicaSaveScheduler.schedule()` (`EditorViewModel.autosaveInterval`, 10 s; `maxDeferral`, 30 s cap), which
   hands the verified outbox to `enqueueReplica` with the content cache's server title
   and baseline. Close and inactive/background flush it; a reopened replica with an
   outbox and no pending save schedules one. When a native replica save fails

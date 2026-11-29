@@ -521,8 +521,7 @@ a failed replica seed show `.unavailable` with Retry, and an offline open with n
 replica and no cached copy shows "Go online to open this page" (Retry appears once the
 device is back online). There is no prefetch deadline: the loading state stays until
 the fetch answers or fails, and URLSession's own timeouts apply. A superseded open
-(generation, account or availability moved) leaves the route to the newer open. Its
-tasks and controls are not mounted alongside a native session.
+(generation, account or availability moved) leaves the route to the newer open.
 
 Successful native selection also refreshes the existing offline cache before
 publishing the session. The cache-only view-model path reuses `formattedContent`,
@@ -2026,10 +2025,10 @@ file's `caption`) to their defaults.
 
 This is the part with no direct backend support, so it's called out explicitly:
 
-1. **Read**: `GET /documents/{id}/formatted-content/?content_format=markdown`. Render natively as editable rich text, mapping Markdown constructs to the design's block types (paragraph, heading, bullet list, checklist, quote).
+1. **Read**: `GET /documents/{id}/formatted-content/?content_format=markdown`. Render natively in Reading mode (a non-editable `NativeTextSurface`), mapping Markdown constructs to the design's block types (paragraph, heading, bullet list, checklist, quote).
    Reading's optional **Hide completed** preference is session-local and off by
-   default. `ChecklistReadingPresentation` derives visible rows from the complete
-   `[EditorBlock]`, retaining IDs and source indices; only checked checklist blocks
+   default. `NativeTextSurface.setChecklistPresentation` hides rows from the complete
+   block list, retaining IDs and source indices (`ChecklistSettlingStore` keeps a just-ticked row on screen while it settles); only checked checklist blocks
    are omitted, together with everything nested under a hidden item (its `indent`
    subtree: list items, counted only when checked, and the photos, files and link
    lines nested among them) and the run of indent-zero image/attachment leaves
@@ -2374,34 +2373,25 @@ not the image block's prop list, which is longer and differently ordered.
 
 ### Inserting
 
-Slash-menu **File** → `.fileImporter` (out of process, so no usage description
-and no `project.yml` change) → `loadPickedAttachmentFile` → the same
-`attachment-upload` endpoint and media-check poll photos use →
-`insertAttachmentBlock`.
-
-`insertAttachmentBlock` is a structural twin of `insertImageBlock` and must stay
-one: it never resurrects a discarded document, never re-parses the whole document
-(which would re-mint every block id and make a live forward diff as delete-all +
-reinsert), and verifies against the **saved** markdown before committing — a
-neighbouring fence can swallow the line even when the block array looks right.
+The formatting bar's **Attach** is a SwiftUI `Menu` over `NativeAttachChoice`
+(photo, file, video, audio, PDF); each choice calls `insertMediaBlock` at the
+caret and is disabled while `canInsertMediaBlock` is false. The slash menu offers
+the same blocks. A file block's inspector (`NativeMediaInspector`) and paste/drop
+(`NativeMediaDropPaste`) load the picked file with `loadPickedAttachmentFile`, which
+refuses an oversized file from the file system's own answer **before** the bytes are
+read, and uploads go through `NativeMediaUploads` / `queueNativeAttachment` to the
+same `attachment-upload` endpoint and media-check poll photos use. The server's
+10 MB default is the cap users normally meet, and it gets its own copy rather than a
+useless "please try again".
 
 `sanitizedAttachmentFileName` enforces the union of two unrelated requirements:
 multipart-header safety (no quote, CR, LF) *and* markdown-label safety (no
-brackets or parens), because the picked name is interpolated into both. Size is
-refused from the file system's own answer **before** the bytes are read; the
-server's 10 MB default remains the cap users normally meet, and it gets its own
-copy rather than a useless "please try again".
+brackets or parens), because the picked name is interpolated into both.
 
-File insertion is withheld offline and on a document with no server id (a
-photo queues instead, through `PendingAttachmentStore`). In the **slash menu**
-that is expressed as `SlashMenuAction.requiresImmediateUpload`, so a third menu item cannot forget it; the
-formatting bar has one **Attach** button whose tap swaps the row for Close,
-Photo and File (the same in-row swap the list and quote families use), each
-gated by its own pure function — `canOfferPhotoInsertion` and
-`canOfferAttachmentInsertion`, which a test holds in agreement with the slash
-menu — so a future bar affordance still has to remember. Any file type is
-accepted: the server sniffs the content and stores e.g. a zip under an
-`-unsafe` key rather than rejecting it. Only one upload runs at a time.
+Offline or on a document with no server id, a photo queues through
+`PendingAttachmentStore` instead. Any file type is accepted: the server sniffs the
+content and stores e.g. a zip under an `-unsafe` key rather than rejecting it.
+
 ## Screens
 
 From the design handoff (`ui_kits/docs-ios/`), implemented as SwiftUI views using the DesignSystem components, not copied HTML/JS:
