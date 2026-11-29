@@ -63,6 +63,8 @@ struct OfflineControlsTestHost: View {
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults), listCache: lists, childrenCache: children,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop)
+        // These fixtures exercise the classic editor's offline states.
+        coordinator.nativeEditorEnabled = { false }
         self.coordinator = coordinator
         _options = State(
             initialValue: OptionsViewModel(
