@@ -1,0 +1,26 @@
+docs/standards/testing.md
+  s_6cdd409abd8a8c::t_1982781fa33669 8-13
+SchriftTests/Support/StopAtFirstFailure.swift
+  s_6cdd409abd8a8c::t_db59a473f563bf 1-20
+SchriftTests/Features/Editor/EditorViewModelLocalDocumentTests.swift
+  s_6cdd409abd8a8c::t_620b73326c823e 58-59,82-83,120-121,148-149,249-250,304-305
+  s_6cdd409abd8a8c::t_db59a473f563bf 41,61,73,95,102,124,133,150,153,239,253,296,309,311,313
+project.yml
+  s_6cdd409abd8a8c::t_db59a473f563bf 108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "369a45ad1d3e8c1fb5839ad955bbe04bf9909c80",
+  "prompts": {},
+  "sessions": {
+    "s_6cdd409abd8a8c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fbeb5179-6030-49b9-9376-ff241280974a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
