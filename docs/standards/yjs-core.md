@@ -165,7 +165,7 @@ that are easy to violate and expensive to discover:
   `deleteNestedType` gc fixture is unmoved) but stricter than V8 in the [cap,
   ~V8-limit] band; accepted because real documents nest ~2 type levels per visual
   indent (~200 even for an absurd 100-indent doc), and a document that *does* exceed
-  256 loses live collaboration (falls back to classic REST editing) but no data. The
+  256 loses live collaboration (the replica is destroyed rather than reused) but no data. The
   cap must be **re-measured on a real device, Release build** (a *simulator* Release
   build has the host's large stack and would give a false all-clear), and a deep-nesting
   differential-fuzz lane (both delete-set orderings, gc on/off) is owed; the unit +

@@ -4,23 +4,22 @@ The layer the native reader sits on. The native editor is always on; there is no
 classic-editor fallback.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
-  `NativeEditorOpen` picks the route before starting classic tasks; a
-  reappearing mounted classic route keeps running its tasks. For an online
-  Docs 6 document with no pending local content, `NativeEditorOpen` fetches
-  `collaborationYDocState`. The classic editor is selected only for a
-  pre-Docs 6 server, for pending local work (local document, pending deletion, checkpointed
-  create, classic draft, pending save, unsaved classic content), and for an offline or
-  unreachable open that has a cached classic copy. A failed config or raw-state fetch, an
-  unreadable fetched state and a failed replica seed show the native `.unavailable` state with
-  Retry; an offline open with no replica and no cached copy shows "Go online to open this
-  page". There is no prefetch deadline: loading lasts until the fetch answers or fails, and
-  URLSession's own timeouts apply. A superseded open (generation, account or availability
-  moved) leaves the route to the newer open instead of selecting classic. Never replace a
-  focused editor when the toggle changes.
+  `NativeEditorOpen` picks the route. For an online Docs 6 document with no pending
+  local content, it fetches `collaborationYDocState`. A page with pending local work
+  (local document, pending deletion, checkpointed create, classic draft, pending save,
+  unsent classic content) opens read-only: `.waitingClassicEdits` ("Waiting to sync")
+  for classic work, `.readOnly(.pendingDelete)` for a queued deletion. An offline or
+  unreachable open with a cached body shows `.readOnly(.offlineCached)`; with no replica
+  and no cached copy it shows `.unavailable(.offlineNeverOpened)` ("Go online to open this
+  page"). A failed config or raw-state fetch, an unreadable fetched state, a failed replica
+  seed and a pre-Docs 6 server show `.unavailable(.openFailed)` with Retry. There is no
+  prefetch deadline: loading lasts until the fetch answers or fails, and URLSession's own
+  timeouts apply. A superseded open (generation, account or availability moved) leaves the
+  route to the newer open.
   After selecting native, `NativeEditorOpen` runs `refreshOfflineCacheForNativeReader` off the
   critical path (in an owned task cancelled on close, supersede, or reconnect refresh) to fetch
   the server's Markdown export, reuse leaf-nesting recovery and `cacheServerCopy`, and preserve
-  its title/server timestamp for the classic offline fallback. First-open header metadata (`title`,
+  its title/server timestamp for the cached read-only fallback. First-open header metadata (`title`,
   `lastSyncedAt`, and a `bodyIsUnknown` timestamp-only `nativeServerBaseline` when no cached
   baseline exists) is seeded at activation from the already-fetched state/detail responses so
   first paint never waits on the cache refresh. The deferred refresh skips cache writes while a
@@ -30,7 +29,7 @@ classic-editor fallback.
   `nativeServerBaseline.serverUpdatedAt`, and never replaces `title` while the title field is
   focused.
   This refresh covers content only; it does not populate the children cache.
-  It never installs classic display state or changes the classic load route, and its
+  It never installs display state or changes the load route, and its
   failure never blocks the native session.
   Since PR08b the read-only reader is `NativeEditorSession.inspect(state:)`: a one-shot
   projection with no replica session at all. An editable session's replica belongs
@@ -144,9 +143,8 @@ classic-editor fallback.
   a converted response over it. An unowned eligible document is seeded by
   `ReplicaStore.create` (marker first) and restored. Anything else keeps PR01's in-memory
   read-only session with no marker. A failed fetch, an unreadable
-  fetched state or a failed seed shows the native `.unavailable` state with Retry instead
-  of the classic editor; only the legacy-server and pending-local-work gates
-  still select classic. Keep-server conflict resolution proves the fetched bytes install
+  fetched state or a failed seed shows the native `.unavailable` state with Retry; a page
+  with pending local work or a cached body shows it read-only instead. Keep-server conflict resolution proves the fetched bytes install
   (`DocumentReplicaSession.validateInstallable`: decode, apply with no retained structs,
   project) before it closes the session or discards the replica, draft and conflict; an
   uninstallable state keeps all three and reports the error. Each persisted command calls
@@ -168,7 +166,7 @@ classic-editor fallback.
   `refresh`, which integrates again. Every await in open/integration rechecks the
   open's generation and `signedInUser.userID`; `EditorView` takes
   `SessionStore.signInGeneration` (via `EditorScreen`/`HomeSplitView`) and closes and
-  reopens a non-classic route when it changes. A marker without a
+  reopens the route when it changes. A marker without a
   replica is cleared only through `clearNativeOwnership` (no manifest, quarantine,
   draft, queued or in-flight save) and the unowned route re-seeds it. Profile's
   recovery row also runs `repairReplicaOwnership`, which rebuilds corrupt or lost
@@ -179,8 +177,7 @@ classic-editor fallback.
   alert then offers `setAsideUnreadableReplicasAndRepair`, which moves unreadable folders,
   bytes intact, to `ReplicaDraftsSetAside` and repairs again). A native
   draft owns its document without a marker entry; seeding never falls back to classic
-  over replica data already on disk; classic `restoreLocalContent` never shows a
-  native draft or save. Both login flows pass the confirmed id to
+  over replica data already on disk. Both login flows pass the confirmed id to
   `signIn(serverURL:userID:)` (remembered before the generation moves); a flush while
   the account is unknown keeps the save pending ("Saved on this device") and re-arms
   the debounce interval (floored at 1 s) instead of failing; `signOut` bumps `signInGeneration` too; the confirmation (`confirmSession`)
@@ -346,7 +343,7 @@ classic-editor fallback.
   differ from Yjs inheritance, for example typing at offset 0 before a bold run now continues bold
   as ProseMirror does, so those bytes change. Code is treated as inclusive; this is unconfirmed
   against BlockNote 0.56. `activeMarks` (common marks of the selection,
-  or the caret's typing marks) drives `NativeFormattingBar` in `NativeEditorView` (the classic
+  or the caret's typing marks) drives `NativeFormattingBar` in `NativeEditorView` (the shared
   bar's tokens and labels, `nativeEditor.format.<key>` identifiers, `.isSelected` when on) and
   the view's `typingAttributes`. Links reuse `LinkEditorSheet` and `sanitizedLinkURL`: an
   unchanged label is one `.marks` command, a new or edited label is one `.replace` with the link
@@ -389,7 +386,7 @@ classic-editor fallback.
   divider, photo and file wait for later slices): a
   paragraph that starts with "/" and has the caret after a whitespace-free "/query" shows
   it, and a choice is one `.blockType(node:props:removing:)` that deletes only that token
-  (text after the caret stays, as in the classic editor) and
+  (text after the caret stays) and
   `setBlockType`s in one transaction, as BlockNote's suggestion menu does. **Markdown typing
   shortcuts** reuse `.blockType` for block prefixes (a paragraph starting with `# `, `## `,
   `### `, `- `, `* `, `+ `, `1. `, `1) `, `[] `, `[ ] `, `[x] ` or `> ` converts on its
@@ -459,7 +456,7 @@ classic-editor fallback.
   them first; a range must stay in one group. `NativeTextView` binds Tab/Shift-Tab as key
   commands with priority over UIKit and routes a typed "\t" to `insertTab()` (two spaces
   in a code block, BlockNote's `indentLineWithTab`, else indent); the formatting bar has
-  Outdent/Indent (`nativeEditor.format.outdent`/`.indent`, the classic strings).
+  Outdent/Indent (`nativeEditor.format.outdent`/`.indent`, the shared `editor.format.*` strings).
   Rendering: each level indents one scaled `listGutter`, the projection stamps
   `nativeDepth`, and chrome, panels and checkboxes start at that indent; numbering is per
   sibling run (`listNumbers` keys the previous number by parent). The save shadow and
@@ -471,8 +468,8 @@ classic-editor fallback.
   seeds two bullets and host-only caret/depth controls). Subtree
   move/copy/clipboard and drag-to-reorder are described below.
 
-- **PR06b toggles and local folding.** Under the native flag (`nativeMarks`, as PR05b
-  gated callouts) `YBlockProjection` models `toggleListItem` (BlockNote 0.56
+- **Toggles and local folding.** Under `nativeMarks` (as callouts are)
+  `YBlockProjection` models `toggleListItem` (BlockNote 0.56
   `defaultProps`, added to `BlockNoteWriter.nativePropSchemas`) and a heading with
   `isToggleable: true`; the classic projection keeps both opaque, so classic callers,
   preservation and golden bytes are unchanged. A toggle's title is its text and its
@@ -618,8 +615,7 @@ classic-editor fallback.
   Images use the environment's `ImageLoader` (optional; `NativeEditorView` passes it and
   `isOffline` to `NativeBlockControls`): the loader's own origin check, consent
   ("External image · tap to load", `approveAndLoad`), disk cache and offline state apply.
-  `NativeEditorView` takes the document's `serverOrigin` (required, like the classic image
-  sites) for `NativeBlockControls.sessionImages`, which mirrors `MarkdownImageView.matchesSession`:
+  `NativeEditorView` takes the document's `serverOrigin` (required) for `NativeBlockControls.sessionImages`, which mirrors `MarkdownImageView.matchesSession`:
   a loader whose scope is another server's shows no cached image, issues no request (load,
   tap or ratio) and reads as offline, and a load that finishes under a changed session is
   dropped. No loader issues no request. A loaded image's card stays clear on a theme change. Views
@@ -652,7 +648,7 @@ classic-editor fallback.
   submenu in the long-press edit menu (`textView(_:editMenuForTextIn:suggestedActions:)`,
   unavailable actions `.disabled`), and `NativeTextView.accessibilityCustomActions`
   (available actions only, computed when VoiceOver asks). Labels come through
-  `NativeEditorLabels.blockMenu`/`blockActions`; indent/outdent reuse the classic strings.
+  `NativeEditorLabels.blockMenu`/`blockActions`; indent/outdent reuse the shared `editor.format.*` strings.
   **Commands** (`NativeEditCommand.Kind`): `.moveUp`, `.moveDown`, `.duplicate(newIDs:)`,
   `.deleteBlock`, `.insertBlock(newID:before:)`, `.insertSubtrees(payload:)`, each
   one `applyStructural` (`prepareBlockCommand`, validated before arming). Availability is
@@ -707,7 +703,7 @@ classic-editor fallback.
   at offset 0); in a table cell it flattens to inline runs and `hardBreak`s; in a code
   block it inserts unmarked plain text; source editors, toggles, locked/opaque blocks,
   invalid nesting and oversized payloads are refused before arming. **Links render tappable only for
-  `isOpenableLink`** (the classic writer's schemes: http(s) with a host, mailto, tel), so a
+  `isOpenableLink`** (the editor's link schemes: http(s) with a host, mailto, tel), so a
   collaborator's `javascript:` or deep link is plain text in the native view; the mark stays.
   The menu's Indent/Outdent go through `applyStructural` on the menu's target (keeping the
   selection), not Tab's caret rules, so they apply wherever the menu offers them. **Clipboard:**
@@ -1134,11 +1130,11 @@ classic-editor fallback.
   `testPeerCursorsPaintVisibleGeometryAndBadgeFoldedContent` (`--native-peer`).
 
 - **PR10b Native outline, find and continue reading.** `NativeDocumentNavigation` (one per
-  `NativeEditorSession`, `session.navigation`) offers the native blocks to the classic pure
-  rules (`buildOutline`, `findMatchingBlockIDs`, `ReadingPositionSession`/`Store`) and the
-  classic `DocumentOutlineSheet` (through `DocumentOutlinePresentation`: a toolbar button
+  `NativeEditorSession`, `session.navigation`) offers the native blocks to the pure
+  rules (`buildOutline`, `findMatchingBlockIDs`, `ReadingPositionSession`/`Store`) and
+  `DocumentOutlineSheet` (through `DocumentOutlinePresentation`: a toolbar button
   `nativeEditor.outline` and Command-F) as `EditorBlock`s with an id stable for the open:
-  headings carry their literal text backslash-escaped (the classic rules read markdown, so
+  headings carry their literal text backslash-escaped (the rules read markdown, so
   `**` stays text), everything else is `.unknown` (verbatim). The entries come from the replica
   session (`.navigation`, a projection stamped with the engine index's generation) or, for
   the one-shot reader, its fixed surface; they are refreshed when the sheet opens and, **only
@@ -1152,7 +1148,7 @@ classic-editor fallback.
   relocates TextKit's viewport rather than laying out the document. A jump never writes the
   replica or moves the selection. Closing the sheet with a caret in an early paragraph does not
   scroll the jump back to the caret (UIKit hands focus back without a selection change);
-  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Continue reading** is the classic session keyed by the
+  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Continue reading** is the reading-position session keyed by the
   route's `documentID` (`NativeEditorView.documentID`, from `EditorView`): restored once after
   the first refresh when the view has a size (every block counts as laid out; one in a fold is
   unfolded), **never while the text view is first responder** (a reader who tapped to type
@@ -1160,7 +1156,7 @@ classic-editor fallback.
   top visible fragment's block on disappear and when the scene leaves `.active` (built from
   `surface.blocks` at that moment, not the outline's copy), Back to top (`nativeEditor.backToTop`) over the text, dismissed by a user
   scroll (`NativeTextView.onLayout`). The fingerprint is of the native text, so a position
-  saved by the classic editor (markdown text) is not found by the native one.
+  saved by an older build's Markdown editor (markdown text) is not found by the native one.
   **VoiceOver over collaborators:** carets read "name, cursor" or "name, selection", badges
   "name, collaborator in folded content" (or "name, cursor" on a preview), and the overlay
   groups them (`shouldGroupAccessibilityChildren`); the overlay itself is never an element, so
@@ -1979,7 +1975,7 @@ classic-editor fallback.
   **Model:** `NativeInlineObject` adds `.interlink(docID:blockID:title:disabled:trigger:)`,
   `.mention(userID:fullName:)`, and `.mentionSearch(disabled:trigger:)` on `InlineRun.inlineObject`
   for BlockNote's `interlinkingLinkInline`, `userMentionInline`, and `mentionSearchInline` Yjs
-  elements (malformed shapes fail closed so classic/preserved fallback still triggers). Projected as
+  elements (malformed shapes fail closed so the preserved fallback still triggers). Projected as
   `\u{FFFC}` (`NSTextAttachment`) with `NativeInlineChipAttachment` and `.nativeInlineObject`
   attributes, rendered via `NativeInlineChipImageCache` (light/dark, `AppTheme`, Dynamic Type) and
   read-only cached title lookup (`NativeEditorView.documentTitle` ->
@@ -2030,8 +2026,7 @@ classic-editor fallback.
   `InlineTriggerKey`, `NativeInlinePickerSource`, `NativeInlinePickerPresentation`) detects `[[`,
   `@` (capped at 64 UTF-16 units, valid only at block offset 0 or after whitespace / `\u{FFFC}`,
   rejecting leading whitespace so emails like `user@example.com` and `"@ 5pm"` stay prose), and
-  slash `"Link a page"` (`SlashMenuAction.linkPage` / `linkPageSlashItem(title:)`, ignored by
-  classic `EditorViewModel.applySlashSelection`) across editable inline blocks (`paragraph`,
+  slash `"Link a page"` (`SlashMenuAction.linkPage` / `linkPageSlashItem(title:)`) across editable inline blocks (`paragraph`,
   `heading`, `bulletListItem`, `numberedListItem`, `checkListItem`, `quote`, `callout`,
   `toggleListItem`, `tableParagraph`). `\u{FFFC}`, `"code"`, `"link"`, and line breaks act as hard
   barriers; multi-word prose auto-closes when matches are empty and not loading. Native never
@@ -2119,7 +2114,7 @@ classic-editor fallback.
   `NativeDocumentShellView`, sharing `EditorLoadingPlaceholder`, `EditorBannerStack`, `EditorDocumentHeader`,
   `PagesTreeDrawer` + edge pan, `Share`, `OptionsSheetView`, `OutlinePresentationGate` /
   `OutlineHeldNavigation`, `ConflictSheetView`, `pendingDeleteNotice`, `subpagesSection`, and
-  `noteEditorAppeared()` with classic while `NativeTextView` stays the sole vertical `UIScrollView`
+  `noteEditorAppeared()` while `NativeTextView` stays the sole vertical `UIScrollView`
   (`headerAccessoryView` via `contentInset.top`, `footerAccessoryView` via `contentInset.bottom`).
   Read-only `.native` routes show `NativeEditUnavailableNotice` (`nativeEditor.editUnavailableNotice`)
   under the header with a localized `NativeEditUnavailableReason` (plus a sanitized, 48-char
@@ -2141,7 +2136,7 @@ classic-editor fallback.
   (`close()` + `resolveConflictKeepingServer` + `reopen()`).
   **Checklists, Shortcuts, Divider & Accessibility (PR15a):** `NativeTextSurface.setChecklistPresentation`
   hides checked items and deeper descendants presentation-only in Reading mode without Yjs writes,
-  pairing `ChecklistReadingControls` and `ChecklistSettlingStore` (450 ms settle, 0 ms under Reduce
+  pairing `ChecklistReadingControls` and `ChecklistSettlingStore` (300 ms settle, 150 ms under Reduce
   Motion) with next-survivor scroll restoration and the all-hidden empty state. `NativeTextView` adds
   `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K` + Edit-menu formatting actions (disabled in `mathBlock`/`diagram`/`inlineMath`
   source buffers), `NativeInputCoordinator` / `DocumentEngine` add `/divider` and `---`/`***`/`___` + Return
@@ -2149,7 +2144,7 @@ classic-editor fallback.
   `NativeTextView.orderAuxiliarySubviews()` orders header, controls, attachments, footer, `NativeCursorOverlay`,
   and `NativeInlineChipAccessibilityOverlay` deterministically top-to-bottom without disturbing TextKit's
   text element or `headingRotor`.
-  **Migration, Offline Guard & Sign-Out Cleanup (PR15a):** `ServerConfigEndpoints` persists Docs 6 capability
+  **Migration, Offline Guard & Sign-Out Cleanup:** `ServerConfigStore` persists Docs 6 capability
   per origin; when the Docs 6 org is known, `createLocalDocument` seeds a `localScope`
   native replica, `enqueueReplica` holds saves under `pendingCreates` without sending `localID` over HTTP/WS,
   and `migrateNativeCreatedDocument` verifies `ownerUserID`, copies `localScope` → `serverScope` before
@@ -2167,7 +2162,7 @@ classic-editor fallback.
   strictly zero PII, document text, titles, IDs, or hosts; cleared on every account change / `signInGeneration`
   with a `minSessionSeq` floor; copyable as sanitized JSON from Profile in Debug builds).
   **Tests & Docs:** `NativeEditorAcceptanceTests` (whole-family `72ebe1bb` round-trip, real `state.bin`
-  capture, classic non-regression, new-doc/subpage & offline local-create
+  capture, new-doc/subpage & offline local-create
   migration, stale-cache/Docs-6 guard, Reading↔Editing & all-hidden checklist settling, 10-cycle memory
   reclamation & clean-replica sign-out, bounded work counters on 5,000-block & S2 mixed fixtures,
   diagnostics zero-PII/bounded-ring/Debug-default/floor invariants, and `timeToEdit` first-responder gating),

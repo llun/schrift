@@ -408,8 +408,8 @@
 > there is no mutable process-wide theme. `DocsColor` remains the White compatibility
 > wrapper for fixed preview specimens; live views use `DocsColors`.
 >
-> The editor row observes `docsTheme` and includes it in `BlockTextStyling`, so the
-> existing coordinator restyles the same `UITextView` and inline link attributes.
+> The native editor observes `docsTheme` and restyles its existing text view, block
+> controls and inline chips in place.
 > Theme selection never calls a document intent, dirty/save funnel, collaboration
 > broadcast or navigation reset. No `.id(theme)` is used. Native navigation, tabs,
 > keyboards, alerts, authentication web content and Liquid Glass keep their native

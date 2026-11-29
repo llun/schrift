@@ -180,8 +180,9 @@
   and offered a Remove that deletes them, contradicting the rule `isAttachmentReplayable`
   states for the identical condition. Fixed here by giving that case its own non-destructive
   state, `PendingAttachmentDisplay.unattributable` (no claim, no actions; it may not render
-  the photo either — an unknown session is not *proof* of the same account). **Queueing a new photo** refuses too (`EditorViewModel`'s
-  `queuePendingPhoto`, with the generic "Couldn't add the photo") — fail-closed, nothing
+  the photo either — an unknown session is not *proof* of the same account). **Queueing a new photo** refuses too
+  (`DocumentSaveCoordinator.queueNativeAttachment` returns nil when the scope's owner is not the
+  signed-in user, and the editor reports the generic upload failure) — fail-closed, nothing
   written, nothing lost. A **queued deletion** shares the collapse in
   `isListablePendingDelete`, deliberately left: the row
   stops drawing struck through and its tap opens the document instead of offering the undo,
@@ -297,17 +298,13 @@
   index among equals), else nothing, and nothing when the block is within the first two.
   **Cleared on sign-out** in RootView's `onSignOut` beside the content caches (it is
   reading history, not unsynced work, so unlike drafts it does not outlive the session).
-  `ReadingPositionSession` (in `EditorView`'s `@State`) decides the restore once per open
-  and **writes nothing until it has** — before then the viewport is at the top and
+  `ReadingPositionSession` (owned by `NativeDocumentNavigation`) decides the restore once per
+  open and **writes nothing until it has** — before then the viewport is at the top and
   persisting would overwrite the very position about to be restored. Deciding and scrolling
-  are separate (`beginRestore`, then `takeRestoreScroll` once the target row reports a frame,
-  gated by the pure `readingRestoreScrollStep`, which judges the target against the rows
-  the surface *presents* — a hidden completed item is abandoned, never waited for — and
-  waits only for a presented row's frame): a **cached** open installs its body from
-  `.task` after the reading surface appeared empty, so the restore is decided in the update
-  that inserts the rows, and a `scrollTo` there has nothing laid out to reach. The top block is
-  tracked continuously in `EditorScrollAnchorStore.lastTopVisibleBlockID` because a
-  disappearing screen reports no frames. No deep link addresses a position inside a
+  are separate (`beginRestore`, then `takeRestoreScroll` once the target block reports a
+  frame, gated by the pure `readingRestoreScrollStep`, which judges the target against the
+  blocks the surface *presents* — a hidden completed item is abandoned, never waited for —
+  and waits only for a presented block's frame). No deep link addresses a position inside a
   document today; one would need to bypass the restore.
 - **Recent searches** (`RecentSearchesStore`, `dev.llun.Schrift.recentSearches.<user id>`)
   are what one person typed: one list per account, nothing shown or stored while the
