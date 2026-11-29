@@ -6,11 +6,11 @@
   into one invariant or table-driven test, and split a test file when it mixes
   unrelated concerns.
 - **A failing test must fail, never trap.** A force-unwrap, `[0]` or `try!` on a value the
-  test has not proved kills the test host app: a "Schrift quit unexpectedly" crash report
-  instead of a failure. Bind with `try XCTUnwrap(...)` (an `await` goes on its own line
-  first). Every unit test also stops at its first failed assertion
-  (`SchriftTests/Support/StopAtFirstFailure.swift`), which covers a trap that follows a
-  failed check but not one with no check before it.
+  test has not proved kills the test host app, and the run reports a crash where a failure
+  message should be. Bind with `try XCTUnwrap(...)` (an `await` goes on its own line first).
+  A trap that still happens leaves no macOS crash report: the bundle's principal class
+  (`SchriftTests/Support/TrapExitsTestHost.swift`) kills the host itself, so the log's
+  `Fatal error: … file:line` is the only trace.
 - **XCTest only** — never Swift Testing (no `import Testing` / `@Test` / `#expect`).
   `final class <Type>Tests: XCTestCase`, `@testable import Schrift`, mirroring the
   source tree. Add `@MainActor` to test classes whose subject is `@MainActor`.
