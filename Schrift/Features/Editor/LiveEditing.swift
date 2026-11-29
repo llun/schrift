@@ -23,14 +23,6 @@ struct LiveChangeSet: Equatable, Sendable {
     var changes: [LiveBlockChange]
 }
 
-/// A projected block already rendered to editor vocabulary (see B5's
-/// `editorBlock` projection), still keyed by its BlockNote id.
-struct ProjectedEditorBlock: Equatable, Sendable {
-    var blockNoteID: String
-    var kind: BlockKind
-    var text: String
-}
-
 /// Diffs the editor's current blocks against a freshly projected document,
 /// keyed by BlockNote id via `map` (BlockNote id -> `EditorBlock.id`). Pure over
 /// value inputs — no dependency on the replica, session, or UIKit.

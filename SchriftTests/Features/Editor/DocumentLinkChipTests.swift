@@ -83,27 +83,4 @@ final class DocumentLinkChipTests: XCTestCase {
     func testNoPiecesNoBackgrounds() {
         XCTAssertEqual(documentLinkChipBackgrounds([], trailingPadding: 3), [])
     }
-
-    // MARK: - Which links the editing surface chips
-
-    private let host = "docs.example.org"
-    private let page = "https://docs.example.org/docs/11111111-1111-4111-8111-111111111111/"
-
-    func testOnlyDocumentLinksBecomeChipsAndTheSlotIsTheHiddenBracket() {
-        let source = "[Roadmap](\(page)) and [site](https://example.com/)"
-        let spans = documentLinkChipSpans(in: InlineMarkdown.layout(of: source), serverHost: host)
-        XCTAssertEqual(spans, [DocumentLinkChipSpan(slotIndex: 0, labelRange: NSRange(location: 1, length: 7))])
-    }
-
-    func testAnEmptyServerHostChipsNothing() {
-        let source = "[Roadmap](\(page))"
-        XCTAssertEqual(documentLinkChipSpans(in: InlineMarkdown.layout(of: source), serverHost: ""), [])
-    }
-
-    func testANestedMarkStillFindsTheBracketInsideItsHiddenRun() {
-        // `**[` is one hidden run; the slot is still the `[` within it.
-        let source = "**[Roadmap](\(page))**"
-        let spans = documentLinkChipSpans(in: InlineMarkdown.layout(of: source), serverHost: host)
-        XCTAssertEqual(spans.map(\.slotIndex), [2])
-    }
 }

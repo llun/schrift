@@ -18,12 +18,10 @@ import UIKit
 // trailing padding — comes from `DocumentLinkChipMetrics`, in whole points,
 // and both surfaces build the icon from the one `documentLinkChipIconImage`.
 //
-// Concurrency: the metrics, band, span and background functions are pure value
-// code with no annotations, like the rest of the editor's style table. The file
-// also holds UIKit/SwiftUI drawing types — `DocumentLinkChipLayoutManager` (an
-// `NSLayoutManager` subclass the editing surface owns) and the reading
-// surface's renderer — and `DocumentLinkChipIconCache`, which is `@MainActor`
-// because it is mutable shared state read from view bodies.
+// Concurrency: the metrics, band and background functions are pure value code
+// with no annotations, like the rest of the editor's style table. The file also
+// holds the reading surface's renderer and `DocumentLinkChipIconCache`, which is
+// `@MainActor` because it is mutable shared state read from view bodies.
 
 // MARK: - Metrics
 
@@ -134,132 +132,6 @@ func documentLinkChipBackgrounds(_ pieces: [DocumentLinkChipPiece], trailingPadd
             rect.size.width += trailingPadding
         }
         return rect
-    }
-}
-
-// MARK: - Editing surface
-
-/// A document link the editing surface draws as a chip, in source coordinates.
-struct DocumentLinkChipSpan: Equatable {
-    /// The link's opening `[`: hidden syntax, laid out as the icon slot.
-    let slotIndex: Int
-    /// The visible title.
-    let labelRange: NSRange
-}
-
-/// The links in `layout` that are document links on `serverHost`.
-///
-/// Only a link whose `[` is hidden syntax qualifies — the slot replaces a
-/// zero-width glyph, so a visible character can never be turned into space —
-/// and only one with a non-empty title, which is what the chip draws behind.
-func documentLinkChipSpans(in layout: InlineLayout, serverHost: String) -> [DocumentLinkChipSpan] {
-    guard !serverHost.isEmpty else { return [] }
-    return layout.links.compactMap { link in
-        guard link.labelRange.length > 0, isDocumentLink(href: link.url, serverHost: serverHost) else { return nil }
-        let slot = link.range.location
-        guard slot < link.labelRange.location, layout.syntax.contains(where: { NSLocationInRange(slot, $0) })
-        else { return nil }
-        return DocumentLinkChipSpan(slotIndex: slot, labelRange: link.labelRange)
-    }
-}
-
-/// The editing surface's TextKit 1 layout manager: draws each chip's rounded
-/// background behind its glyphs and the page glyph into its slot.
-///
-/// The slot's *width* is not drawn here — `EditorUITextView` lays the hidden `[`
-/// out as a whitespace control glyph `slotWidth` wide — so this class only paints;
-/// it never changes where anything is.
-final class DocumentLinkChipLayoutManager: NSLayoutManager {
-    struct Appearance {
-        let fill: UIColor
-        let iconColor: UIColor
-        let metrics: DocumentLinkChipMetrics
-        let band: DocumentLinkChipIconBand
-        let icon: UIImage
-    }
-
-    var chips: [DocumentLinkChipSpan] = []
-    var chipAppearance: Appearance?
-
-    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
-        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
-        guard let appearance = chipAppearance, !chips.isEmpty, let context = UIGraphicsGetCurrentContext() else {
-            return
-        }
-        // `cgColor` resolves a dynamic colour against the trait collection
-        // UIKit installs for this draw, so light/dark follow the view.
-        context.saveGState()
-        context.setFillColor(appearance.fill.cgColor)
-        let backgrounds = documentLinkChipBackgrounds(
-            chipPieces(), trailingPadding: appearance.metrics.trailingPadding)
-        for rect in backgrounds {
-            let shifted = rect.offsetBy(dx: origin.x, dy: origin.y)
-            let radius = min(appearance.metrics.cornerRadius, shifted.height / 2, shifted.width / 2)
-            context.addPath(
-                CGPath(roundedRect: shifted, cornerWidth: radius, cornerHeight: radius, transform: nil))
-        }
-        context.fillPath()
-        context.restoreGState()
-    }
-
-    override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
-        super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
-        guard let appearance = chipAppearance, !chips.isEmpty, let storage = textStorage,
-            let container = textContainers.first
-        else { return }
-        let icon = appearance.icon.withTintColor(
-            UIColor(cgColor: appearance.iconColor.cgColor), renderingMode: .alwaysOriginal)
-        for chip in chips where chip.slotIndex < storage.length {
-            let glyph = glyphIndexForCharacter(at: chip.slotIndex)
-            guard glyph < numberOfGlyphs else { continue }
-            let slot = boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
-            let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-            let baseline = line.minY + location(forGlyphAt: glyph).y
-            // Up from the baseline by the band, in UIKit's flipped coordinates.
-            let frame = CGRect(
-                x: slot.minX + origin.x,
-                y: baseline - appearance.band.baselineOffset - appearance.band.height + origin.y,
-                width: appearance.metrics.slotWidth, height: appearance.band.height)
-            icon.draw(in: frame)
-        }
-    }
-
-    /// Each chip's glyphs (slot through title) split by line fragment, with the
-    /// vertical extent of the block font's ascender/descender — the same box a
-    /// SwiftUI run's typographic bounds give the reading surface.
-    private func chipPieces() -> [DocumentLinkChipPiece] {
-        guard let storage = textStorage, let container = textContainers.first else { return [] }
-        var pieces: [DocumentLinkChipPiece] = []
-        for (index, chip) in chips.enumerated() {
-            let end = NSMaxRange(chip.labelRange)
-            guard chip.slotIndex < end, end <= storage.length,
-                let font = storage.attribute(.font, at: chip.slotIndex, effectiveRange: nil) as? UIFont
-            else { continue }
-            let chipGlyphs = glyphRange(
-                forCharacterRange: NSRange(location: chip.slotIndex, length: end - chip.slotIndex),
-                actualCharacterRange: nil)
-            var glyph = chipGlyphs.location
-            var line = 0
-            while glyph < NSMaxRange(chipGlyphs) {
-                var lineGlyphs = NSRange(location: NSNotFound, length: 0)
-                let lineRect = lineFragmentRect(forGlyphAt: glyph, effectiveRange: &lineGlyphs)
-                guard lineGlyphs.location != NSNotFound, lineGlyphs.length > 0 else { break }
-                let piece = NSIntersectionRange(lineGlyphs, chipGlyphs)
-                if piece.length > 0 {
-                    let bounds = boundingRect(forGlyphRange: piece, in: container)
-                    let baseline = lineRect.minY + location(forGlyphAt: piece.location).y
-                    pieces.append(
-                        DocumentLinkChipPiece(
-                            chip: index, line: line,
-                            rect: CGRect(
-                                x: bounds.minX, y: baseline - font.ascender, width: bounds.width,
-                                height: font.ascender - font.descender)))
-                }
-                line += 1
-                glyph = NSMaxRange(lineGlyphs)
-            }
-        }
-        return pieces
     }
 }
 
