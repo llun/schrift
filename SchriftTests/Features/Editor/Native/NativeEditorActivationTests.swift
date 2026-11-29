@@ -2573,32 +2573,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
     }
 }
 
-@MainActor
-private final class StubLiveReplicaProvider: LiveReplicaProviding {
-    var applyLocalEditCount = 0
-
-    func replicaVersion(for documentID: UUID) -> Int { 1 }
-    func initialSyncVersion(for documentID: UUID) -> Int { 1 }
-    func projectedReplica(for documentID: UUID, interlinkingOrigin: String?) -> ProjectedDocument? {
-        ProjectedDocument(
-            blocks: [
-                ProjectedBlock(
-                    id: "b1", node: "paragraph", props: [], runs: [InlineRun("Body text")], fidelity: .modeled)
-            ],
-            isFullyRenderable: true,
-            isFullyModeled: true)
-    }
-    func setReplicaObserver(_ observer: (() -> Void)?, for documentID: UUID) {}
-    func canWriteReplica(for documentID: UUID) -> Bool { true }
-    func applyLocalEdit(old: [BlockNoteBlock], new: [BlockNoteBlock], for documentID: UUID) throws -> Data {
-        applyLocalEditCount += 1
-        return Data([1])
-    }
-    func encodeSnapshotForSave(for documentID: UUID) -> Data? { Data([1]) }
-    func replicaIsFailSafe(for documentID: UUID) -> Bool { false }
-    func hasPendingStructs(for documentID: UUID) -> Bool { false }
-}
-
 /// A Docs 6 server: config, raw state, formatted export, `/users/me/`, the
 /// collaboration PATCH and the title PATCH. `isOffline` fails every request.
 private final class ServerStub: @unchecked Sendable {

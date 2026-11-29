@@ -1108,3 +1108,11 @@ extension YBlockProjection {
         return document.blocks.indices.first(where: { !escalated.contains($0) }) ?? 0
     }
 }
+
+/// A projected block already rendered to editor vocabulary (see B5's
+/// `editorBlock` projection), still keyed by its BlockNote id.
+struct ProjectedEditorBlock: Equatable, Sendable {
+    var blockNoteID: String
+    var kind: BlockKind
+    var text: String
+}

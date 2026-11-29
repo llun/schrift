@@ -220,3 +220,71 @@ func scrollFadeEdges(
         leading: contentOffsetX > tolerance,
         trailing: contentOffsetX + containerWidth < contentWidth - tolerance)
 }
+
+// MARK: - Inline marker wrapping
+
+/// Wraps or unwraps an inline markdown marker (e.g. `**`, `_`, `` ` ``)
+/// around the given UTF-16 range. A collapsed selection inserts a marker pair
+/// and places the caret between them; a selection already wrapped by the
+/// marker is unwrapped (toggle).
+func wrapInlineMarker(text: String, range: NSRange, marker: String) -> (text: String, selection: NSRange) {
+    let source = text as NSString
+    let markerLength = (marker as NSString).length
+    var range = range
+    range.location = min(max(0, range.location), source.length)
+    range.length = min(max(0, range.length), source.length - range.location)
+
+    if range.length > 0 {
+        let before = NSRange(location: range.location - markerLength, length: markerLength)
+        let after = NSRange(location: range.location + range.length, length: markerLength)
+        if before.location >= 0,
+            after.location + after.length <= source.length,
+            source.substring(with: before) == marker,
+            source.substring(with: after) == marker,
+            hugsDelimiterRuns(ofExactly: marker, around: range, in: source)
+        {
+            var unwrapped = source.replacingCharacters(in: after, with: "")
+            unwrapped = (unwrapped as NSString).replacingCharacters(in: before, with: "")
+            return (unwrapped, NSRange(location: range.location - markerLength, length: range.length))
+        }
+        let selected = source.substring(with: range)
+        let wrapped = source.replacingCharacters(in: range, with: marker + selected + marker)
+        return (wrapped, NSRange(location: range.location + markerLength, length: range.length))
+    }
+
+    let inserted = source.replacingCharacters(in: range, with: marker + marker)
+    return (inserted, NSRange(location: range.location + markerLength, length: 0))
+}
+
+/// Whether the delimiter runs hugging `range` are **exactly** `marker`'s length.
+///
+/// Without this the unwrap branch lets a short marker eat a longer run. Applying
+/// `*` to the selected word of `**word**` finds a `*` on each side, unwraps, and
+/// silently downgrades bold to italic — invisibly, because the block editor draws
+/// markdown syntax at zero width. The same destruction is reachable from the
+/// shipping toolbar: Italic (`_`) on a hand-typed `__word__` used to yield
+/// `_word_`. Now both wrap instead, and nothing is lost.
+func hugsDelimiterRuns(ofExactly marker: String, around range: NSRange, in source: NSString) -> Bool {
+    let markerString = marker as NSString
+    guard markerString.length > 0 else { return true }
+    let unit = markerString.character(at: 0)
+    // Every marker the editor uses is one character repeated. A mixed marker has
+    // no single run to measure, so the substring match alone decides.
+    guard (0..<markerString.length).allSatisfy({ markerString.character(at: $0) == unit }) else { return true }
+
+    var leading = 0
+    var index = range.location - 1
+    while index >= 0, source.character(at: index) == unit {
+        leading += 1
+        index -= 1
+    }
+
+    var trailing = 0
+    index = range.location + range.length
+    while index < source.length, source.character(at: index) == unit {
+        trailing += 1
+        index += 1
+    }
+
+    return leading == markerString.length && trailing == markerString.length
+}
