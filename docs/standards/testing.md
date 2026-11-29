@@ -9,8 +9,9 @@
   test has not proved kills the test host app, and the run reports a crash where a failure
   message should be. Bind with `try XCTUnwrap(...)` (an `await` goes on its own line first).
   A trap that still happens leaves no macOS crash report: the bundle's principal class
-  (`SchriftTests/Support/TrapExitsTestHost.swift`) kills the host itself, so the log's
-  `Fatal error: … file:line` is the only trace.
+  (`SchriftTests/Support/TrapExitsTestHost.swift`) kills the host itself, so the trace is
+  the test's name and the log's `Fatal error:` line, which for a subscript names the
+  standard library and not the test. Rerun the test under the debugger for a backtrace.
 - **XCTest only** — never Swift Testing (no `import Testing` / `@Test` / `#expect`).
   `final class <Type>Tests: XCTestCase`, `@testable import Schrift`, mirroring the
   source tree. Add `@MainActor` to test classes whose subject is `@MainActor`.
@@ -93,8 +94,9 @@
   several worktrees checked out, a concurrent run in
   another one aborts yours with `Test crashed with signal kill`/`signal term` and
   "Restarting after unexpected exit, crash, or test timeout" — blaming whichever
-  slow test happened to be running, a different one each time. Suspect the
-  environment before the code; the giveaway is a test name in your `.xcresult`
+  slow test happened to be running, a different one each time. A trap in a test
+  prints the same lines, but with a `Fatal error:` line just above them. Without
+  one, suspect the environment before the code; the giveaway is a test name in your `.xcresult`
   that doesn't exist on your branch. Before concluding *anything* from a
   repeated-run soak, give it a dedicated device (`xcrun simctl create SchriftSoak
   com.apple.CoreSimulator.SimDeviceType.iPhone-17 <runtime>`, then
