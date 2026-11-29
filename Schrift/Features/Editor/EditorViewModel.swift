@@ -1,22 +1,9 @@
 import Foundation
 import os
 
-/// Whether a recorded failure could be the body read's own, as opposed to the sub-page list
-/// read that `revalidate`/`refresh` issue alongside it. Both run concurrently, so the list's
-/// failure (the same 404/403, usually) can be recorded first, and the error detail must quote
-/// the request whose failure the catch is handling.
-func isBodyReadFailure(_ failure: RequestFailure) -> Bool {
-    !(failure.method == "GET" && failure.path.hasSuffix("/children/"))
-}
-
 @MainActor
 @Observable
 final class EditorViewModel {
-    enum Mode: Equatable {
-        case reading
-        case blocks
-    }
-
     enum SaveState: Equatable {
         case idle
         case dirty
@@ -26,26 +13,6 @@ final class EditorViewModel {
         /// the reconnect/foreground sync (mirrors the coordinator's `.pendingSync`).
         case pendingSync
         case failed(String)
-    }
-
-    /// A consume-once request to place the caret or selection; the token makes
-    /// repeated requests for the same position distinct.
-    struct CursorRequest: Equatable {
-        let blockID: UUID
-        let offset: Int
-        let length: Int
-        let token: UUID
-
-        init(blockID: UUID, offset: Int, length: Int = 0) {
-            self.blockID = blockID
-            self.offset = offset
-            self.length = length
-            self.token = UUID()
-        }
-    }
-
-    enum DisplaySource: Equatable {
-        case none, pendingSave, draft, clean
     }
 
     /// A pending link sheet. `span` is nil when creating a link; non-nil when
@@ -61,37 +28,20 @@ final class EditorViewModel {
     }
 
     var title: String
-    var blocks: [EditorBlock] = []
-    var rawMarkdown: String = ""
     /// nil = no fetched *or cached* knowledge (the view must not claim "no
     /// subpages"); [] = a real result — fetched this session or restored from
     /// the children cache — with none existing.
     var subpages: [Document]? = nil
-    var mode: Mode = .reading
     var isLoading = false
     let availability: OnlineAvailability
-    private var loadFailedOffline = false
-    var needsOnlineContent: Bool {
-        !hasLoadedContent && !isUnavailable && !isDocumentPendingDelete
-            && (availability.isOffline || loadFailedOffline)
-    }
-
     var errorKey: L10nKey?
     /// The server's own words about the failure behind `errorKey`, when it had any.
     /// Every 404 maps to `.notFound` and reads as "deleted", so a missing route or a proxy
     /// hiccup is indistinguishable from a deletion without this.
     var errorDetail: String?
-    var focusedBlockID: UUID?
     /// True while the editable header title field currently holds focus.
     var isTitleFocused = false
-    var cursorRequest: CursorRequest?
-    var selection: NSRange?
-    /// Native keyboard identity can continue in another model block after a split/merge.
-    /// The map only grows (one entry per split or merge) for the view model's lifetime; that is
-    /// accepted because retired row ids must stay reserved (see `install`).
-    private var inputRowIDs: [UUID: UUID] = [:]
 
-    var slashQueryText: String?
     var lastSyncedAt: Date? = nil
     var hasLocalCopy = false
     /// Native title edits made on-device that the debounced save scheduler has not yet handed
@@ -99,52 +49,9 @@ final class EditorViewModel {
     private(set) var hasPendingNativeTitleEdit = false
     /// Server baseline recorded for native saves before any stored draft exists.
     @ObservationIgnored private var nativeServerBaseline: DraftBaseline?
-    var updateAvailable = false
-    /// Drives the system photo picker. Set by the slash-menu photo item and the
-    /// formatting-bar button; cleared by SwiftUI when the picker dismisses.
-    var isPhotoPickerPresented = false
-    /// True while a picked photo is being prepared, uploaded and confirmed. No
-    /// placeholder block exists during this window — the `.image` block is only
-    /// inserted on success.
-    var isUploadingPhoto = false
-    /// Presents the system document picker. Set only through
-    /// `requestAttachmentInsertion`, which re-checks `canInsertAttachment`.
-    var isAttachmentImporterPresented = false
-    /// An attachment upload is in flight. Like the photo flag, no placeholder
-    /// block exists during this window: the block is created on success only.
-    var isUploadingAttachment = false
-    /// Drives the link sheet. Set by the formatting bar's link button and by a
-    /// tap on a link's label; cleared on commit or cancel.
-    var linkEditor: LinkEditorRequest?
-    /// The `[[` the user dismissed with Escape, by block and the `[[`'s offset. Hides the
-    /// page picker for that one search only: cleared once those brackets are gone, so a
-    /// fresh `[[` — even typed in the same place — opens it again.
-    private var dismissedPageLink: PageLinkSessionKey?
-    /// The row a hardware arrow key moved to, for one search and one query. Any other
-    /// query starts again from the top row, which is the best match.
-    private var pageLinkHighlight: PageLinkHighlight?
-    /// The cached documents the open `[[` search ranks, read once per search rather than
-    /// decoding Home's lists from `UserDefaults` on every keystroke. Not observed: it is a
-    /// memo of on-disk state, refreshed whenever a new search starts.
-    @ObservationIgnored private var pageLinkCandidateMemo: PageLinkCandidateMemo?
     /// Titles primed by native page-link picks, keyed by signed-in owner so one
     /// account's primed titles are never visible after switching accounts.
     @ObservationIgnored private var recordedNativeDocumentTitles: [UUID: [UUID: String]] = [:]
-    /// The block whose text view holds an input method's uncommitted (marked) text, as its
-    /// text view last reported it. While it does, UIKit owns those characters — a model write
-    /// is not applied to the view until the composition commits, and the commit then
-    /// overwrites it — so the `[[` picker neither shows nor picks in that block. Observed, so
-    /// the card appears once the composition commits.
-    private(set) var markedTextBlockID: UUID?
-    /// The block whose model text holds input-method characters nothing has published yet.
-    /// `text` is what saves and drafts hold for it: the text it had before the composition.
-    /// While marked, the model keeps the new characters so the row can lay them out, but
-    /// `markDirty` is not called and `publishableBlocks` swaps `text` back in for everything that
-    /// serializes the document (`currentMarkdown`, hence every save and draft) — so even an
-    /// unrelated edit or a flush mid-composition cannot carry them out. The commit publishes the
-    /// characters, even when they equal the last marked text (`updateText` would otherwise see no
-    /// change), and clears this.
-    @ObservationIgnored private var compositionBaseText: (id: UUID, text: String)?
 
     let client: DocsAPIClient
     let documentID: UUID
@@ -162,23 +69,12 @@ final class EditorViewModel {
     /// or delete another account's cached body.
     var loadedSessionIsCurrent: Bool { loadedSession.isCurrent(now: saveCoordinator.signedInSession) }
 
-    /// Another account signed in under this screen, which is being replaced: settle what was
-    /// typed (an IME composition included) under the account it belongs to, and let nothing
-    /// scheduled run against the new session.
-    func endForAccountChange() {
-        finishEditing()
-    }
-
     /// This screen is being replaced by one for the document's server id after a local create
     /// migrated: drop the open-editor holds now rather than at `deinit`, so the replacement
     /// registers under the server id and nothing keeps deferring work under the dead local id.
     func endForDocumentMigration() {
-        // The registration's own release is deferred to a `deinit` hop, so remove its observer
-        // and release its holds here, synchronously, exactly as `setOpenEditorWritable` does.
-        if let token = attachmentObserverToken {
-            attachmentObserverToken = nil
-            saveCoordinator.setPendingAttachmentRewriteObserver(nil, for: documentID, token: token)
-        }
+        // The registration's own release is deferred to a `deinit` hop, so release its holds
+        // here, synchronously, exactly as `setOpenEditorWritable` does.
         if let registration = openEditorRegistration {
             registration.cancel()
             openEditorRegistration = nil
@@ -209,9 +105,6 @@ final class EditorViewModel {
     @ObservationIgnored private var isOpenEditorWritable = true
     /// Whether this screen counts itself in the coordinator's open editors.
     var isRegisteredOpenEditor: Bool { openEditorRegistration != nil }
-    /// Identifies this screen's rewrite-observer registration, so its deferred teardown removes
-    /// only its own.
-    private var attachmentObserverToken: UUID?
     private var attachmentDataCache: [UUID: Data?] = [:]
     private var attachmentDataCacheVersion = -1
     /// Whose local documents may be minted here — see `SignedInUserStore`. Nil withholds the
@@ -233,85 +126,26 @@ final class EditorViewModel {
     /// page picker's offline sources alongside `childrenCache` and `subpages`.
     let listCache: DocumentCacheStore
     let autosaveInterval: Duration
-    /// Delay between media-check readiness polls. Tests pass `.zero`.
-    let mediaCheckRetryInterval: Duration
     /// The same log the shared client records into — the screen that pushed this one hands
     /// it over. nil in previews and tests, which simply means no detail is offered.
     let diagnostics: APIDiagnosticsLog?
-    /// Whether the native editor is on for this screen; the classic UI-test host injects `false`.
-    let nativeEditorEnabled: @MainActor () -> Bool
 
-    private(set) var isDirty = false
-    /// Editing is only allowed once content has loaded — otherwise autosave
-    /// would overwrite the whole server document with an empty draft.
-    private(set) var hasLoadedContent = false
-    /// True while `NativeEditorOpen` owns this screen (`.loading`, `.native`, or
-    /// `.preservedUnavailable`). Blocks classic `load()`/`revalidate()`/`refresh()`/`apply()`
-    /// from overwriting native state or titles.
-    private(set) var isNativeRouteActive = false
-    /// Set once the document is deleted locally. Unlike `becomeUnavailable()`, the
-    /// delete path leaves `hasLoadedContent` true, so a late photo insert would
-    /// otherwise re-save — and re-draft — a document that no longer exists.
+    /// Set once the document is deleted locally, so nothing can file new work under it.
     private(set) var isDocumentDiscarded = false
-    private(set) var displaySource: DisplaySource = .none
     /// A 404/403 declared the document gone. Unlike a delete this is **recoverable**
     /// — the screen stays mounted with its pull-to-refresh, and a 404 can still be a proxy
     /// hiccup (only an *HTML* 404 is separated out, as `.routeNotFound`, and never lands
-    /// here). So this is not a latch: it is
-    /// discharged by a fetch whose body `apply` actually put on screen
-    /// (`markAvailableAgain`, *after* `apply`, gated on `hasLoadedContent`).
-    /// Neither weaker rule works — see that method for the two screens they stranded.
-    /// While it holds, the local phase must not re-render the purged copy (or the
-    /// draft the teardown just wrote) with the terminal message cleared.
+    /// here). It is discharged by a fetch that puts content back on screen
+    /// (`markAvailableAgain`).
     private(set) var isUnavailable = false
-    private var savedMarkdown = ""
-    private var savedTitle = ""
     private let entryIntent: NewDocumentEntryIntent?
     private var initialTitleFocusPending = false
-    private var autosaveTask: Task<Void, Never>?
-    private var dirtySince: Date?
-    /// `title` is the server's title as of the fetch that stashed this body — the same fetch
-    /// `reconcileClean` already applied it from (titles are never stashed, only bodies) — so
-    /// `applyPendingUpdate` can build a baseline that describes the server state it installs.
-    private var pendingFreshContent: (markdown: String, title: String?, syncedAt: Date, serverUpdatedAt: Date)?
-    /// The server state the on-screen content descends from: a fetched (or
-    /// cache-restored) server body's own `updated_at`, or — when a draft is what's
-    /// on screen — that draft's own recorded baseline (continuity across a reopen).
-    /// Never advanced from `cacheServerCopy` (a dirty screen's edits don't descend
-    /// from the just-observed server body) nor at flush time. Threaded into
-    /// `enqueue` so a queued draft can later be reconciled against the server via
-    /// `draftSyncDecision`. Cleared when the document is torn down.
-    private var serverBaseline: DraftBaseline?
-    /// Monotonic guard: a completing fetch applies its outcome only if no
-    /// newer load()/refresh() superseded it (latest-wins; .task refires on
-    /// pop-back and .refreshable re-enters).
-    private var revalidationGeneration = 0
     /// Latest-wins guard for the children list: bumped by every loadChildren(),
     /// a successful addSubpage(), and the purge paths, so a stale in-flight
     /// listChildren snapshot can never overwrite (and durably cache) a newer
     /// mutation. Read-only outside the type so tests can pin the bumps whose
     /// interleaving can't be simulated (MockURLProtocol serializes requests).
     private(set) var childrenGeneration = 0
-    /// The exact raw markdown the current display was installed from — the
-    /// staleness comparison basis. NEVER compare fetched markdown against
-    /// serializeMarkdown(blocks)/currentMarkdown(): the serializer
-    /// canonicalizes (`*`→`-`, renumbering), which would give every
-    /// non-byte-round-tripping document a permanent do-nothing banner.
-    private var displayedSourceMarkdown = ""
-
-    /// Continuous typing keeps restarting the trailing debounce; cap the total
-    /// deferral so a long burst still persists periodically.
-    private static let maxAutosaveDeferral: TimeInterval = 30
-
-    /// How many times to poll media-check before falling back to the URL derived
-    /// from the upload key. The default deployment's scanner is the dummy
-    /// backend, so readiness is near-immediate.
-    private static let mediaCheckMaxAttempts = 5
-
-    /// Friendly copy for every failure in the photo-insert pipeline.
-    private static let photoErrorKey: L10nKey = .editor_error_add_photo
-    private static let fileErrorKey: L10nKey = .editor_error_add_file
-    private static let fileTooLargeErrorKey: L10nKey = .editor_error_file_too_large
 
     init(
         client: DocsAPIClient,
@@ -325,14 +159,11 @@ final class EditorViewModel {
         childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
         listCache: DocumentCacheStore = DocumentCacheStore(),
         autosaveInterval: Duration = .seconds(10),
-        mediaCheckRetryInterval: Duration = .seconds(1),
         diagnostics: APIDiagnosticsLog? = nil,
-        availability: OnlineAvailability = OnlineAvailability(),
-        nativeEditorEnabled: (@MainActor () -> Bool)? = nil
+        availability: OnlineAvailability = OnlineAvailability()
     ) {
         self.client = client
         self.availability = availability
-        self.nativeEditorEnabled = nativeEditorEnabled ?? { saveCoordinator.nativeEditorEnabled() }
         self.documentID = documentID
         self.title = title
         self.saveCoordinator = saveCoordinator
@@ -344,9 +175,7 @@ final class EditorViewModel {
         self.childrenCache = childrenCache
         self.listCache = listCache
         self.autosaveInterval = autosaveInterval
-        self.mediaCheckRetryInterval = mediaCheckRetryInterval
         self.diagnostics = diagnostics
-        self.savedTitle = title
         // A sub-page whose deletion has landed leaves the Subpages list. The children cache is
         // purged by the coordinator, but `subpages` is this view model's own array — and
         // leaving the row does worse than linger, since the tombstone is gone and it would
@@ -361,13 +190,6 @@ final class EditorViewModel {
         saveCoordinator.observeDocumentMoved(self) { [weak self] event in
             self?.noteDocumentMoved(event)
         }
-    }
-
-    var isEditing: Bool { mode != .reading }
-    var hasPendingNewDocumentEntry: Bool { entryIntent?.isPending == true }
-
-    func setNativeRouteActive(_ active: Bool) {
-        isNativeRouteActive = active
     }
 
     /// Toggles whether this screen holds a writable open-editor claim on `documentID`.
@@ -459,45 +281,7 @@ final class EditorViewModel {
         errorDetail = requestFailureDetail(after: marker, in: diagnostics)
     }
 
-    /// Caption rule 1: unsaved local content wins over "Synced X ago". A stored
-    /// draft counts whatever `displaySource` says — a save failing mid-session
-    /// leaves `.clean` on screen with the draft (the user's only copy) behind it.
-    /// Nothing counts once the document is off screen: `becomeUnavailable` keeps
-    /// the draft on purpose (a 403 is revoked access, not a deletion) and the
-    /// caption must not claim unsaved content for a document that isn't there.
-    ///
-    /// This is read on every render of the reading surface (a 60 s `TimelineView`
-    /// tick) and `storedDraft` decodes the whole draft store out of UserDefaults,
-    /// so the in-memory checks come first. The two guarded reads below are
-    /// *exhaustive*, not a shortcut: `enqueue` is the only thing that ever **creates**
-    /// a draft, and it sets `pendingSave` synchronously, so
-    /// `draft != nil && !isDirty && pendingSave == nil` implies either the save failed
-    /// (`.failed`/`.pendingSync`), or the draft was stranded by an earlier session — and
-    /// `restoreLocalContent` always installs *that* as `.draft`. The coordinator's other
-    /// `draftStore.save` calls (`finish`'s surviving-draft stamp, `resolveConflictKeepingLocal`'s
-    /// baseline advance, and `persistConflictOnDraft`'s mirror) only ever **rewrite an existing
-    /// draft in place**, so they create nothing these guards could miss. Add a caller that
-    /// *creates* one, or make `enqueue` async, and this stops being exhaustive: drop the
-    /// guards and read the draft unconditionally.
-    var hasUnsavedLocalContent: Bool {
-        guard hasLoadedContent else { return false }
-        if isDirty || saveCoordinator.pendingSave(documentID: documentID) != nil { return true }
-        // A failed or pending-sync save leaves the draft as the user's only copy of
-        // that edit (the server hasn't confirmed it), so it is unsaved local content
-        // whatever `displaySource` says.
-        // Exhaustive on purpose: this is one of the two save funnels the `docs/standards/editor-save.md`
-        // invariants are written around, so a new coordinator state must be a compile
-        // error here, not fall silently into the least-protective branch.
-        switch saveCoordinator.state(for: documentID) {
-        case .failed, .pendingSync:
-            return saveCoordinator.storedDraft(documentID: documentID) != nil
-        case .idle, .saving, .saved:
-            return displaySource == .draft && saveCoordinator.storedDraft(documentID: documentID) != nil
-        }
-    }
-
     var saveState: SaveState {
-        if isDirty { return .dirty }
         switch saveCoordinator.state(for: documentID) {
         case .idle: return .idle
         case .saving: return .saving
@@ -552,8 +336,8 @@ final class EditorViewModel {
     /// This document exists only on this device — it has a client-minted id the server has
     /// never seen. **Every network path keyed on `documentID` must return before issuing**, or
     /// the request 404s: content and children fetches would tear the screen down through
-    /// `becomeUnavailable`, which clears `hasLoadedContent` and leaves a document the user is
-    /// actively writing in reading "no longer available".
+    /// `becomeUnavailable` and leave a document the user is actively writing in reading
+    /// "no longer available".
     ///
     /// Nothing is lost when that happens — the teardown flushes first, the draft survives, and
     /// `releaseHeldSave` refuses for a pending-create id — but the screen is unusable, which is
@@ -602,27 +386,12 @@ final class EditorViewModel {
     func noteEditorAppeared() {
         guard openEditorRegistration == nil else { return }
         saveCoordinator.retainOpenEditor(documentID: documentID, isWritable: false)
-        // Registered here, and released by the same token, so it exists for exactly as long as
-        // this screen does. It lets the attachment replay rewrite this editor's in-memory copy
-        // in the same turn it rewrites the draft — without it, a flush after the record was
-        // dropped would reintroduce a placeholder nothing could resolve. Captured weakly: the
-        // coordinator outlives every editor.
-        // Token-scoped, because the teardown below is deferred: without it a screen that has
-        // just been popped could clear the observer a freshly-pushed screen installed for the
-        // same document, and two screens on one document would overwrite each other outright.
-        let token = UUID()
-        attachmentObserverToken = token
-        saveCoordinator.setPendingAttachmentRewriteObserver(
-            { [weak self] placeholder, resolved in
-                self?.adoptResolvedAttachmentURL(placeholder: placeholder, resolved: resolved)
-            }, for: documentID, token: token)
         let coordinator = saveCoordinator
         let id = documentID
         openEditorRegistration = OpenEditorRegistration {
             // `deinit` is nonisolated, so hop rather than call directly. A turn's delay is
             // harmless: the only consumer is the replay, which is itself trigger-driven.
             Task { @MainActor in
-                coordinator.setPendingAttachmentRewriteObserver(nil, for: id, token: token)
                 coordinator.releaseOpenEditor(documentID: id, wasWritable: false)
             }
         }
@@ -636,303 +405,10 @@ final class EditorViewModel {
         }
     }
 
-    func load() async {
-        loadFailedOffline = false
-        if isNativeRouteActive {
-            isLoading = false
-            return
-        }
-        // **A document waiting to be deleted is not opened.** Say so and stop — before the
-        // local phase, which would otherwise render the body from the draft the undo is
-        // holding and let the user edit a document they have thrown away, and before any
-        // request, which is the whole point of a deletion queued offline. `hasLoadedContent`
-        // stays false, so `startEditing` cannot fire and no funnel here can enqueue.
-        //
-        // Not terminal like `becomeUnavailable`: the state is undoable, and the next `load()`
-        // after an undo finds the tombstone gone and proceeds normally.
-        if isDocumentPendingDelete {
-            // **No `errorKey`.** `EditorView` renders `pendingDeleteNotice` from the predicate
-            // itself, so setting one is redundant while the tombstone stands — and it latches:
-            // nothing on the un-tombstoning side clears view-model state, so the moment the
-            // deletion is undone or refused the key becomes *visible*, as a danger-styled
-            // "waiting to be deleted" about a document that is not.
-            isLoading = false
-            return
-        }
-        // The terminal 404/403 message survives until a fetch actually puts content
-        // back on screen (`markAvailableAgain`). Clearing it here would leave the
-        // user staring at revoked content — or at nothing — with no warning.
-        // Entering offline mode is not a successful retry of an earlier server or
-        // authentication error. Keep that evidence until an online load retries it.
-        if !isUnavailable && !availability.isOffline { clearError() }
-        // The local phase runs once per installed document: load() re-fires
-        // on pop-back (.task) — reinstalling would clobber a dirty editing
-        // session with the cached copy. After the first install, load() is
-        // revalidate-only. It is skipped entirely for a document declared gone:
-        // the purge removed its cache, but the teardown's write-ahead flush may
-        // have just written a draft holding the full (revoked) body, and
-        // `restoreLocalContent` would happily put it back on screen.
-        if !hasLoadedContent {
-            updateAvailable = false
-            pendingFreshContent = nil
-            if !isUnavailable {
-                // Sub pages restore alongside the content so the Subpages section
-                // renders instantly (and offline); loadChildren revalidates after
-                // each successful content fetch.
-                if let cachedChildren = childrenCache.children(for: documentID) {
-                    subpages = cachedChildren
-                }
-                restoreLocalContent()
-                seedNewlyCreatedDocument()
-                enterNewDocumentIfReady()
-            }
-            // No spinner for a document declared gone: `readingSurface` owns the
-            // only `.refreshable`, and swapping it for a `ProgressView` mid-refresh
-            // would tear down the very gesture the terminal message invites.
-            if displaySource == .none, !isUnavailable {
-                isLoading = true
-            }
-        }
-        revalidationGeneration += 1
-        let generation = revalidationGeneration
-        await revalidate(generation: generation)
-        if generation == revalidationGeneration { isLoading = false }
-    }
-
-    func pauseLoadingWhileOffline() {
-        guard availability.isOffline else { return }
-        revalidationGeneration += 1
-        childrenGeneration += 1
-        isLoading = false
-    }
-
-    /// Reconnect revalidates without clearing an unrelated save/action error or replacing
-    /// a loaded editing session with its disk copy.
-    func reloadAfterReconnect() async {
-        guard !availability.isOffline else { return }
-        if !hasLoadedContent {
-            await load()
-        } else {
-            revalidationGeneration += 1
-            await revalidate(generation: revalidationGeneration)
-        }
-    }
-
-    /// Local phase: synchronous, no network, no spinner. Chooses the display
-    /// source by precedence — in-flight save, stored draft, cached copy.
-    private func restoreLocalContent() {
-        // A native save's Markdown is only its replica's shadow: the classic
-        // editor never shows or edits it (a marker repair could have dropped
-        // the document, and the shadow may be another account's).
-        if let pending = saveCoordinator.pendingSave(documentID: documentID), pending.replicaRequest == nil {
-            install(markdown: pending.markdown, title: pending.title, syncedAt: nil)
-            // Continuity: the in-flight/queued content descends from the same server
-            // state its draft recorded (enqueue writes both together).
-            serverBaseline = saveCoordinator.storedDraft(documentID: documentID)?.baseline
-            displaySource = .pendingSave
-        } else if let draft = saveCoordinator.storedDraft(documentID: documentID), draft.replica == nil {
-            // Shown before any fetch, so a draft is reachable offline. Revalidation decides
-            // whether it pushes or asks (a conflict); it never discards it.
-            install(markdown: draft.markdown, title: draft.title, syncedAt: nil)
-            serverBaseline = draft.baseline
-            displaySource = .draft
-        } else if let cached = contentCache.content(for: documentID) {
-            install(markdown: cached.markdown, title: cached.title, syncedAt: cached.syncedAt)
-            serverBaseline = DraftBaseline(
-                serverUpdatedAt: cached.serverUpdatedAt, markdown: cached.markdown, title: cached.title)
-            displaySource = .clean
-        } else {
-            displaySource = .none
-        }
-        hasLocalCopy = displaySource != .none
-    }
-
-    /// A document this screen was opened to **create** opens straight into editing, with no
-    /// loading screen: its body is empty by construction (the create sends a title and
-    /// nothing else), so there is nothing to wait for. Only when the local phase found
-    /// nothing — a document created on this device already restored from its seed draft —
-    /// and only while the creation intent is still unconsumed, so a reopened or recreated
-    /// screen loads like any other document.
-    ///
-    /// The empty body goes through `install`, and its baseline claims exactly that and no
-    /// more: an empty body, with **no** server clock. A clock would let `draftSyncDecision`
-    /// prove a push by timestamp alone, so a body the server held at that same instant (one
-    /// the create itself wrote) would be abandoned and overwritten. With none, only body
-    /// equality proves anything — the server's `""` changes nothing, and any other body it
-    /// holds is stashed behind the "Updated" banner and conflicts on the first edit, the same
-    /// way as for any other clean document. The first fetch replaces the baseline anyway.
-    ///
-    /// `syncedAt` is now because the create POST that produced this document has just
-    /// landed: the server holds exactly what is on screen, a title and no body.
-    private func seedNewlyCreatedDocument() {
-        guard displaySource == .none, !isLocalDocument, let entryIntent, entryIntent.isPending else { return }
-        install(markdown: "", title: nil, syncedAt: Date())
-        serverBaseline = DraftBaseline(serverUpdatedAt: nil, markdown: "", title: title)
-        displaySource = .clean
-    }
-
-    /// Revalidation: the awaited structured tail of load() — no unstructured
-    /// Task. Classification of the outcome happens when the fetch completes.
-    /// `generation` guards against a superseded fetch (an earlier load() or
-    /// refresh()) applying its outcome after a newer one has already run.
-    ///
-    /// `terminalOnUnavailable` — whether a 404/403 tears the screen down. True for
-    /// the user-facing paths (open, pull-to-refresh); **false** for a background
-    /// remote-change prompt, which is no evidence the document is gone (a transient
-    /// 404/proxy hiccup, or a co-author's own permission flap) and must never eject
-    /// an active editing session over another user's activity.
-    private func revalidate(generation: Int, terminalOnUnavailable: Bool = true) async {
-        guard loadedSessionIsCurrent, !availability.isOffline else { return }
-        let availabilityToken = availability.token
-        // A client-minted id 404s, and this is the path whose catch calls `becomeUnavailable`.
-        guard !isLocalDocument else { return }
-        // And a document queued for deletion is one we are deliberately not asking about — a
-        // 404 here is what its own DELETE predicts, and this catch would turn that into the
-        // terminal "no longer available", burying an undoable state under a permanent one.
-        guard !isDocumentPendingDelete else { return }
-        guard !isNativeRouteActive, !saveCoordinator.isNativeOwned(documentID: documentID) else { return }
-        let diagnosticsMarker = diagnostics?.marker()
-        do {
-            // Snapshot before issuing: only the coordinator's state at *issue*
-            // time can tell us whether the response might predate our own save.
-            let saveMarker = saveCoordinator.saveMarker(documentID: documentID)
-            // The sub-page list is issued alongside the body rather than after it, so opening
-            // a document costs the slower of the two reads instead of their sum. It is safe to
-            // overlap because nothing it writes depends on the body: `loadChildren` has its own
-            // latest-wins `childrenGeneration`, which every purge bumps (a 404/403 below, a
-            // delete), so a snapshot landing after one is discarded, and one landing before it
-            // is purged with the rest. Both `isLocalDocument` and the pending-delete state were
-            // checked above, and `loadChildren` re-checks the former. Structured on purpose:
-            // a body read that throws or is superseded leaves this scope, which cancels a list
-            // read still in flight (its `!Task.isCancelled` guard then drops it); one that
-            // already landed was a fresh server answer, and a 404/403 purge clears it anyway.
-            async let childrenLoad: Void = loadChildren()
-            let fetched = try await client.formattedContent(documentID: documentID)
-            let (formatted, leafNesting) = await recoveringLeafNesting(fetched, availabilityToken: availabilityToken)
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken),
-                !isNativeRouteActive, !saveCoordinator.isNativeOwned(documentID: documentID)
-            else { return }
-            apply(
-                formatted: formatted, leafNesting: leafNesting,
-                mayPredateLocalSave: saveCoordinator.mayPredateSave(saveMarker)
-            )
-            markAvailableAgain()
-            // Content initialization is complete. Children revalidate separately and must
-            // not keep the initialized canvas (or its one-time title focus) behind a spinner.
-            if hasLoadedContent { isLoading = false }
-            enterNewDocumentIfReady()
-            await childrenLoad
-        } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken)
-            else { return }
-            // A background remote-change prompt never tears the screen down: a
-            // transient 404/403 here would eject an editing session over a peer's
-            // activity. A genuine deletion still surfaces on the next open, pull-to
-            // -refresh, or save.
-            guard terminalOnUnavailable else { return }
-            becomeUnavailable()
-            // "No longer available" is a guess: a 404 also means a route this server does
-            // not have, or a proxy hiccup. Say what the server actually answered.
-            errorDetail = requestFailureDetail(after: diagnosticsMarker, in: diagnostics, where: isBodyReadFailure)
-        } catch {
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken)
-            else { return }
-            // Transient (.network, .routeNotFound, .server, .rateLimited, .sessionExpired —
-            // cookie expiry must not purge the cache): keep the local copy.
-            // For .sessionExpired specifically, the shared client's
-            // onSessionExpired hook has already raised the app-level re-login
-            // sheet; the editor recovers on its next refresh or save.
-            // A document already declared gone keeps its terminal message: a
-            // transient failure is no evidence that it came back.
-            // `.routeNotFound` lands here — a misconfigured server or a proxy eating the
-            // path — and that is precisely the failure whose reason nobody can guess. But
-            // attach it only where a message actually appears: a silent background failure
-            // over a local copy must not leave a detail behind for a later message to adopt.
-            let detail = requestFailureDetail(after: diagnosticsMarker, in: diagnostics, where: isBodyReadFailure)
-            if isUnavailable {
-                showError(unavailableMessageKey, detail: detail)
-            } else if displaySource == .none {
-                if case .network = error as? DocsAPIError {
-                    loadFailedOffline = true
-                } else {
-                    showError(.editor_error_load, detail: detail)
-                }
-            }
-        }
-    }
-
-    /// Explicit pull-to-refresh. It applies the same content rules as the
-    /// passive on-open revalidation — a clean document always shows the latest
-    /// server body — and differs only in that it surfaces failures instead of
-    /// swallowing them (the user asked, so silence would read as a no-op).
-    func refresh() async {
-        guard loadedSessionIsCurrent, !availability.isOffline else { return }
-        let availabilityToken = availability.token
-        guard hasLoadedContent else {
-            await load()  // error-state retry: full initial flow, as today
-            return
-        }
-        clearError()
-        // A local document has nothing to ask the server about, and asking would 404
-        // into the same teardown `revalidate` guards against. A document queued for
-        // deletion is the same shape for a different reason: the 404 is expected, and
-        // reading it as terminal would bury an undoable state under a permanent one.
-        guard !isLocalDocument, !isDocumentPendingDelete else { return }
-        guard !isNativeRouteActive, !saveCoordinator.isNativeOwned(documentID: documentID) else { return }
-        revalidationGeneration += 1
-        let generation = revalidationGeneration
-        let diagnosticsMarker = diagnostics?.marker()
-        do {
-            let saveMarker = saveCoordinator.saveMarker(documentID: documentID)
-            // Overlapped with the body read for the same reasons, and under the same
-            // structured-cancellation rule, as in `revalidate`.
-            async let childrenLoad: Void = loadChildren()
-            let fetched = try await client.formattedContent(documentID: documentID)
-            let (formatted, leafNesting) = await recoveringLeafNesting(fetched, availabilityToken: availabilityToken)
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken),
-                !isNativeRouteActive, !saveCoordinator.isNativeOwned(documentID: documentID)
-            else { return }
-            apply(
-                formatted: formatted, leafNesting: leafNesting,
-                mayPredateLocalSave: saveCoordinator.mayPredateSave(saveMarker)
-            )
-            // Unreachable while `isUnavailable` — that implies `!hasLoadedContent`, so
-            // `refresh()`'s guard already diverted into `load()`. Kept because nothing
-            // enforces that invariant and an undischarged terminal state is a dead
-            // screen; the invariant itself is pinned by
-            // `testUnavailableAlwaysImpliesNoLoadedContent`.
-            markAvailableAgain()
-            await childrenLoad
-        } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken)
-            else { return }
-            becomeUnavailable()
-            errorDetail = requestFailureDetail(after: diagnosticsMarker, in: diagnostics, where: isBodyReadFailure)
-        } catch {
-            guard generation == revalidationGeneration, !Task.isCancelled,
-                availability.permitsResponse(for: availabilityToken)
-            else { return }
-            showError(
-                .editor_error_refresh,
-                detail: requestFailureDetail(after: diagnosticsMarker, in: diagnostics, where: isBodyReadFailure))
-        }
-    }
-
-    /// A 200 whose body `apply` actually put on screen is the server saying the
-    /// document is back. Two near-misses, both of which stranded a real screen:
-    /// discharging inside `install(...)` misses `reconcileDraft`'s draft-wins exits
-    /// (which never install), and discharging *before* `apply` clears the terminal
-    /// message for a response `apply` then declines — `mayPredateLocalSave` is true
-    /// whenever a save was in flight when the fetch was issued, and this teardown's
-    /// own write-ahead flush starts one — leaving a blank body with no error and no
-    /// spinner. So: after `apply`, and only if content actually landed.
+    /// A 200 whose body actually put content back on screen is the server saying the
+    /// document is back, so the terminal 404/403 message is discharged.
     private func markAvailableAgain() {
-        guard isUnavailable, hasLoadedContent else { return }
+        guard isUnavailable else { return }
         isUnavailable = false
         clearError()
     }
@@ -942,10 +418,9 @@ final class EditorViewModel {
     /// unchanged, which is exactly today's flat rendering.
     ///
     /// Every content read that installs or compares a server body goes through this, *before*
-    /// `apply`/`installFetched` see it, so everything downstream — the "server changed" test,
-    /// the cache write-through, the baseline, draft reconciliation — works on one body. (They
-    /// would agree anyway: `canonicalMarkdown` is leaf-nesting insensitive, so the overlay can
-    /// never make a body read as changed or diverged.)
+    /// the cache write-through and the native baseline see it, so everything downstream works
+    /// on one body. (They would agree anyway: `canonicalMarkdown` is leaf-nesting insensitive,
+    /// so the overlay can never make a body read as changed or diverged.)
     ///
     /// Strictly best-effort and strictly a read: the second request is made only when the
     /// markdown has the shape the export's flattening produces (`markdownMayHideLeafNesting`)
@@ -961,7 +436,7 @@ final class EditorViewModel {
     /// two different things: `.confirmedFlat` (the tree was read and nothing is nested — a
     /// co-author may have un-nested what this screen shows nested) and `.unknown` (no evidence
     /// either way — which must never un-nest the screen or overwrite a nested cached copy;
-    /// see `reconcileClean` and `cacheServerCopy`). Every early return here is `.unknown`.
+    /// see `cacheServerCopy`). Every early return here is `.unknown`.
     private func recoveringLeafNesting(
         _ formatted: FormattedDocumentContent, availabilityToken: OnlineAvailability.Token
     ) async -> (content: FormattedDocumentContent, leafNesting: LeafNestingOverlay) {
@@ -1004,14 +479,6 @@ final class EditorViewModel {
         // A late 404 for this screen's session says nothing about the one now signed in, and
         // the teardown below purges that one's cache and holds.
         guard loadedSessionIsCurrent else { return }
-        // Persist the in-flight edit **first**, while the blocks still hold it.
-        // `enqueue` is write-ahead: it stores the draft before any network call, so
-        // even a PATCH that 404s leaves the user's text on disk, and
-        // `recoverDrafts()` replays it next launch if the 404/403 turns out to have
-        // been transient (a proxy hiccup, a brief permission flap — every 404 maps
-        // to `.notFound`). Flushing *after* the teardown below would serialize the
-        // emptied block list and overwrite that draft with an empty document.
-        flushPendingChanges()
         // An in-flight save can still land after this purge and write the full body
         // back into the cache — on a 403, revoked content reappearing on disk.
         saveCoordinator.suppressLocalWriteThrough(documentID: documentID)
@@ -1025,364 +492,15 @@ final class EditorViewModel {
         subpages = nil
         hasLocalCopy = false
         lastSyncedAt = nil
-        updateAvailable = false
-        pendingFreshContent = nil
-        // End the editing session before the content goes. `startEditing` guards
-        // the *entry* on hasLoadedContent; nothing guards the exit otherwise, and a
-        // live autosave timer over an emptied block list is exactly how the flush
-        // above would have been undone.
-        autosaveTask?.cancel()
-        autosaveTask = nil
-        dirtySince = nil
-        isDirty = false
-        mode = .reading
         // A title-focus request the header never claimed must not outlive the session it
         // belonged to, or a later manual Edit would select the title as if just created.
         initialTitleFocusPending = false
-        focusedBlockID = nil
-        cursorRequest = nil
-        selection = nil
-        slashQueryText = nil
-        blocks = []
-        rawMarkdown = ""
-        displayedSourceMarkdown = ""
-        displaySource = .none
-        serverBaseline = nil
-        hasLoadedContent = false  // startEditing guards on this
         errorKey = unavailableMessageKey
         errorDetail = nil
     }
 
-    /// `mayPredateLocalSave` is the coordinator's verdict, taken when the fetch
-    /// was *issued*, on whether this response could have been served from the
-    /// server's pre-save state (see `DocumentSaveCoordinator.mayPredateSave`).
-    /// `leafNesting` is what the document's block tree said about the body's leaf
-    /// nesting (`recoveringLeafNesting`); it only ever decides which spelling of the
-    /// same content is kept, never whether content changed.
-    private func apply(
-        formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay, mayPredateLocalSave: Bool
-    ) {
-        guard loadedSessionIsCurrent, !isNativeRouteActive, !saveCoordinator.isNativeOwned(documentID: documentID),
-            !hasPendingNativeTitleEdit
-        else { return }
-        // This fetch raced one of our own saves, so its body may be the one that
-        // save just replaced. Take nothing from it — not the body, not the cache
-        // entry, and not the server baseline (the early return leaves
-        // `serverBaseline` untouched) — since a later full-overwrite save would
-        // push the resurrected body to the server. Only the display source is
-        // settled, so the next fetch isn't stranded.
-        if mayPredateLocalSave {
-            unpinSettledPendingSave()
-            return
-        }
-        // Past that guard this response postdates our own saves, so its title is the newest the
-        // server is known to hold. Record it here — the one point every branch below passes
-        // through — so `adoptQueuedTitleIfUnseen` can never prefer a title older than one we
-        // have actually seen. It is *not* applied to the screen here: which branch may touch the
-        // on-screen title, and when, is the subject of the rules below.
-        if let serverTitle = formatted.title {
-            saveCoordinator.noteServerTitle(documentID: documentID, title: serverTitle)
-        }
-        // Classify against *current* state: edits may have begun while the
-        // fetch was in flight.
-        if saveCoordinator.pendingSave(documentID: documentID) != nil || isDirty {
-            // **Detect before caching.** This branch used to return without ever consulting
-            // `draftSyncDecision`, which made the entire safety net depend on *keystroke
-            // timing*: a queued offline draft whose revalidation proved the server had moved
-            // on would be reconciled (and the push held) — unless the user happened to type
-            // one character while that fetch was in flight, in which case `isDirty` diverted
-            // here, no conflict was recorded, and the next autosave full-overwrote the web
-            // edit the app had just fetched. Whether a destructive push got checked must not
-            // hinge on a race with the user's fingers.
-            //
-            // Recording is non-destructive — nothing is installed, the edits and the draft
-            // stay exactly where they are — and it engages the enqueue-hold, so the pending
-            // autosave parks instead of pushing and the pill (which renders while editing)
-            // asks. Restricted to `pendingSave == nil` to preserve the coordinator's
-            // invariant that a conflict is only ever recorded with no save in flight.
-            //
-            // Rule 1 is what keeps this from firing against *our own* write: right after our
-            // save lands there is no draft, so the stamp has to come from the coordinator —
-            // hence `lastConfirmedPush(documentID:)`. Without it, `serverBaseline` (which a
-            // save deliberately does not advance) would make our own just-pushed body read
-            // as a diverged server.
-            // A save **on the wire** is the only thing that blocks detection (a conflict may
-            // only be recorded with no save in flight). Note that this is *not* the same as
-            // `pendingSave != nil`: a save sitting in `queued` with nothing in flight can only
-            // be one the conflict hold parked, and gating on `pendingSave` would then block
-            // detection for exactly the documents that already have a conflict — so they could
-            // never have it released.
-            if saveCoordinator.hasSaveInFlight(documentID: documentID) {
-                // **Do not throw the observation away.** If that save fails, nothing reached the
-                // server, the draft survives with a stale baseline, and the next flush would
-                // full-overwrite the body we just fetched and cached. Hand it to the coordinator,
-                // which re-decides in `finish` once the invariant holds again.
-                saveCoordinator.noteServerObservedDuringSave(
-                    documentID: documentID, serverUpdatedAt: formatted.updatedAt,
-                    markdown: formatted.content ?? "")
-            } else {
-                // **Do not require a baseline.** `serverBaseline` is nil exactly for a *legacy*
-                // (baseline-less) draft — one written by a build from before `DraftBaseline`
-                // existed, which persists across the app update that adds it. Bailing out on nil
-                // meant such a draft, once dirty, got **no detection at all**: the fetch proved
-                // the server had moved on, nothing was recorded, no hold engaged, and the next
-                // autosave full-overwrote the co-author's edit the app had just fetched. That is
-                // the very keystroke-timing hole this branch exists to close, still open on the
-                // one class of draft that has no baseline to protect it. `draftSyncDecision`
-                // takes an Optional baseline and falls to rule 3 (the legacy clock tolerance) —
-                // which needs the **draft's own clock**, not `Date()`: `Date()` is always within
-                // tolerance of the server, so rule 3 would answer `.push` unconditionally and the
-                // `else` below would clear a live conflict.
-                // The title the decision weighs here is the **on-screen** one, because that is
-                // what the pending autosave would PATCH: a live typist who renamed the document
-                // while a co-author renamed it differently is a genuine conflict, exactly as a
-                // queued draft's two renames are.
-                let draft = saveCoordinator.storedDraft(documentID: documentID)
-                switch draftSyncDecision(
-                    baseline: serverBaseline,
-                    lastPushedMarkdown: saveCoordinator.lastConfirmedPush(documentID: documentID),
-                    localMarkdown: currentMarkdown(),
-                    draftTitle: title,
-                    draftUpdatedAt: draft?.updatedAt ?? dirtySince ?? Date(),
-                    serverTitle: formatted.title,
-                    serverUpdatedAt: formatted.updatedAt,
-                    serverMarkdown: formatted.content ?? "")
-                {
-                case .conflict, .discardServerWins:
-                    // `.discardServerWins` is not "no conflict" — it is rule 3 firing for a
-                    // legacy draft the server has moved past, which is visible unsaved work.
-                    // `runSyncPass` and `reconcileDraft` both record a conflict for it.
-                    saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: formatted.updatedAt)
-                case .push(let pushTitle, let evidence):
-                    // Nothing left to ask about — but only if the push is *proven*, not merely
-                    // clock-tolerated. See `releaseConflictIfProven`.
-                    _ = releaseConflictIfProven(evidence, serverUpdatedAt: formatted.updatedAt)
-                    // A one-sided rename must be merged here, not left to the flush.
-                    // `reconcileDraft` — the other adopter — is unreachable while the screen is
-                    // dirty (this branch returns first), so a stored draft would keep its
-                    // pre-rename title; and `adoptQueuedTitleIfUnseen` prefers a draft's title
-                    // over the server's, because unsaved local work normally *is* the newer one.
-                    // The rename would then be PATCHed away by the very flush meant to merge it.
-                    adoptServerTitle(pushTitle)
-                }
-            }
-            cacheServerCopy(formatted, leafNesting: leafNesting)
-            return
-        }
-        // A draft outliving its save (the save failed) is unsaved work no matter
-        // which source installed the screen — a save failing mid-session leaves
-        // `.clean` on screen with the draft behind it. The rules in
-        // `reconcileDraft`, never `displaySource`, decide whether the server may
-        // replace it.
-        if let draft = saveCoordinator.storedDraft(documentID: documentID) {
-            displaySource = .draft
-            reconcileDraft(formatted, draft: draft, leafNesting: leafNesting)
-            return
-        }
-        switch displaySource {
-        case .pendingSave, .clean, .draft:
-            // `.pendingSave` reaching here means the save that owned the screen
-            // landed (a failed one leaves the draft caught above) and this fetch
-            // postdates it. `.draft` means the draft is gone but nothing reset the
-            // source — a save cleared it (the marker is per-fetch, so a fetch
-            // issued *after* that save reads a fresh count and arrives here),
-            // `resolveConflictKeepingServer` discarded it, or the document was deleted. Either way
-            // nothing local is left to protect, so the screen holds an ordinary
-            // clean copy. Leaving the source pinned would strand it forever: every
-            // later revalidation *and* every pull-to-refresh would no-op in silence.
-            displaySource = .clean
-            reconcileClean(formatted, leafNesting: leafNesting)
-        case .none:
-            installFetched(formatted, leafNesting: leafNesting)
-        }
-    }
-
-    /// The save that owned the screen has settled, so `.pendingSave` no longer
-    /// describes it. Reclassify without touching content — the response that
-    /// triggered this is untrustworthy — so the next fetch reconciles normally.
-    /// A dirty screen is left alone: no source describes it, and the dirty rule
-    /// short-circuits every later `apply` until it flushes anyway.
-    private func unpinSettledPendingSave() {
-        guard displaySource == .pendingSave, !isDirty,
-            saveCoordinator.pendingSave(documentID: documentID) == nil
-        else { return }
-        displaySource = saveCoordinator.storedDraft(documentID: documentID) != nil ? .draft : .clean
-    }
-
-    /// An unsaved draft owns the screen: it is never overwritten or discarded
-    /// automatically by a revalidation or refresh. When the server has moved on,
-    /// the draft stays on screen and a conflict asks the user to choose.
-    private func reconcileDraft(
-        _ formatted: FormattedDocumentContent, draft: PendingDraft, leafNesting: LeafNestingOverlay
-    ) {
-        guard loadedSessionIsCurrent else { return }
-        // The on-screen content is the draft, so it descends from the draft's own
-        // recorded baseline.
-        serverBaseline = draft.baseline
-        // Nothing is on screen: `becomeUnavailable` tore it down, and its own
-        // write-ahead flush is what wrote this draft. The draft is the user's only
-        // copy, so put it back — every branch below then reasons about content that
-        // is actually displayed, as they all assume.
-        let recovered = !hasLoadedContent
-        if recovered {
-            install(markdown: draft.markdown, title: draft.title, syncedAt: nil)
-            displaySource = .draft
-            hasLocalCopy = true
-        }
-        // A save that failed or is queued for sync *this session* leaves a draft the
-        // user is looking at — the "Couldn't save" retry (`.failed`) or "syncs when
-        // online" caption (`.pendingSync`) is on screen, and the draft is their only
-        // copy of that edit. Don't re-enqueue it behind that affordance; only detect
-        // conflicts and adopt a remote rename. The comparison mixes clocks —
-        // `draft.updatedAt` is the device's, `formatted.updatedAt` the server's *last
-        // write* — so a device running slow shrinks the window from the draft's side,
-        // and even the user's own partially-landed save (content PATCH applied, title
-        // PATCH failed) can then read as "newer than the draft".
-        switch saveCoordinator.state(for: documentID) {
-        case .failed, .pendingSync:
-            // Keeping the draft is not the same as staying blind to the server. Skipping
-            // *detection* here — not just the discard — left the one hole this whole PR
-            // exists to close: this fetch has just proved the server moved on, but with
-            // no conflict recorded the coordinator's enqueue-hold never engages, so the
-            // user's next "tap to retry" (`saveNow`, which enqueues straight through)
-            // full-overwrites the very web edit we already fetched. Recording is
-            // non-destructive — the draft still stays on screen and nothing is installed —
-            // and it is strictly more protective: the retry is held and the pill asks first.
-            // Exhaustive, NOT `if case .conflict … else clear`. `.discardServerWins` is not
-            // "no conflict": it is rule 3 firing for a **legacy** (baseline-less) draft the
-            // server has moved past — and `runSyncPass` deliberately records a conflict for
-            // exactly that state, because the draft is visible unsaved work and the only other
-            // funnel is a retry tap that overwrites the newer server copy with no prompt.
-            // Treating it as "resolved" here cleared that record on the next pull-to-refresh
-            // and re-opened the very hole it was added to close.
-            switch draftSyncDecision(
-                baseline: draft.baseline,
-                lastPushedMarkdown: draft.lastPushedMarkdown,
-                localMarkdown: draft.markdown,
-                draftTitle: draft.title,
-                draftUpdatedAt: draft.updatedAt,
-                serverTitle: formatted.title,
-                serverUpdatedAt: formatted.updatedAt,
-                serverMarkdown: formatted.content ?? "")
-            {
-            case .conflict, .discardServerWins:
-                saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: formatted.updatedAt)
-            case .push(let pushTitle, let evidence):
-                // Genuinely nothing left to ask about — but only on *proven* evidence.
-                _ = releaseConflictIfProven(evidence, serverUpdatedAt: formatted.updatedAt)
-                // A co-author renamed the document and the user didn't (the only way the resolved
-                // title can differ from the draft's). The retry funnel for this state is
-                // `saveNow`, which PATCHes `savedTitle` straight through with no reconcile of its
-                // own — so without adopting here, tapping "retry" reverts their rename. Adopting
-                // is non-destructive: it is *their* draft body that is retried, only under the
-                // title the document actually has now.
-                adoptServerTitle(pushTitle)
-            }
-            cacheServerCopy(formatted, leafNesting: leafNesting)
-            return
-        default:
-            break
-        }
-        // Reconcile against the server the same way the coordinator's `syncPendingDrafts`
-        // does: server-clock-to-server-clock with a content tiebreak for baseline-carrying
-        // drafts, falling back to the legacy tolerance rule only for baseline-less ones.
-        switch draftSyncDecision(
-            baseline: draft.baseline,
-            lastPushedMarkdown: draft.lastPushedMarkdown,
-            localMarkdown: draft.markdown,
-            draftTitle: draft.title,
-            draftUpdatedAt: draft.updatedAt,
-            serverTitle: formatted.title,
-            serverUpdatedAt: formatted.updatedAt,
-            serverMarkdown: formatted.content ?? "")
-        {
-        case .push(let pushTitle, let evidence):
-            // No longer a conflict (if it ever was): release any stale hold before enqueuing,
-            // or the enqueue below would simply park again behind it. But a **clock-only** push
-            // is not proof the conflict is gone — releasing on that basis would push a full
-            // overwrite over the co-author with no prompt. Keep the hold and re-record.
-            guard releaseConflictIfProven(evidence, serverUpdatedAt: formatted.updatedAt) else {
-                cacheServerCopy(formatted, leafNesting: leafNesting)
-                return
-            }
-            // `pushTitle`, never `draft.title`: the replay PATCHes a title too, and pushing the
-            // one the draft was made with is what silently reverted a co-author's rename. Take it
-            // on screen as well, so the title the user sees is the title being pushed — and so
-            // `flushPendingChanges`, which PATCHes `title`, can't put the stale one back on the
-            // next keystroke.
-            adoptServerTitle(pushTitle)
-            // The draft still descends from the server (or the server's last writer is
-            // us). Cache the fresh body and hand the draft back to the save pipeline —
-            // otherwise a stored draft that wins with no save pushing it and no
-            // `.failed`/`.pendingSync` affordance has **no funnel at all** (`flush`
-            // needs `isDirty`, `recoverDrafts` runs once). Hand it back whichever screen
-            // is looking. No storm: `enqueue` makes `pendingSave` non-nil, so `apply`
-            // short-circuits before `reconcileDraft` on every later fetch.
-            cacheServerCopy(formatted, leafNesting: leafNesting)
-            // A save **on the wire** is the only thing that blocks detection (a conflict may
-            // only be recorded with no save in flight). Note that this is *not* the same as
-            // `pendingSave != nil`: a save sitting in `queued` with nothing in flight can only
-            // be one the conflict hold parked, and gating on `pendingSave` would then block
-            // detection for exactly the documents that already have a conflict — so they could
-            // never have it released.
-            if saveCoordinator.hasSaveInFlight(documentID: documentID) {
-                // **Do not throw the observation away.** If that save fails, nothing reached the
-                // server, the draft survives with a stale baseline, and the next flush would
-                // full-overwrite the body we just fetched and cached. Hand it to the coordinator,
-                // which re-decides in `finish` once the invariant holds again.
-                saveCoordinator.noteServerObservedDuringSave(
-                    documentID: documentID, serverUpdatedAt: formatted.updatedAt,
-                    markdown: formatted.content ?? "")
-            } else {
-                saveCoordinator.enqueue(
-                    documentID: documentID, title: pushTitle, markdown: draft.markdown,
-                    baseline: adoptedBaseline(draft.baseline, draftTitle: draft.title, pushingTitle: pushTitle),
-                    editedIn: loadedSession)
-            }
-        case .conflict:
-            // The server moved on under a baseline-carrying draft. Record it so the
-            // reading-surface pill and `ConflictSheetView` ask the user; keep the draft
-            // on screen (never install), and let the coordinator's enqueue-hold block
-            // any autosave push until the user resolves it. `markAvailableAgain` is
-            // unaffected — this never installs, so `isUnavailable` gating is untouched.
-            saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: formatted.updatedAt)
-            cacheServerCopy(formatted, leafNesting: leafNesting)
-        case .discardServerWins:
-            // A legacy (baseline-less) draft the server has moved past is still the user's
-            // waiting work: it is never discarded automatically. Ask, exactly as `runSyncPass`
-            // does for this state — keep the draft on screen, record the conflict, and let the
-            // user choose Keep mine / Keep the server version.
-            saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: formatted.updatedAt)
-            cacheServerCopy(formatted, leafNesting: leafNesting)
-        }
-    }
-
-    /// A `.push` releases a standing conflict **only when it carries content evidence.**
-    ///
-    /// Rules 0–2 prove something about the body (the server holds ours, or holds what we
-    /// pushed, or ours descends from it), so a conflict really is gone. **Rule 3 proves
-    /// nothing** — it only says the draft's *client* clock is within tolerance of the server's
-    /// `updated_at`. And the user typing *after* a conflict was surfaced bumps that clock past
-    /// the server's, so rule 3 then starts answering `.push` for a baseline-less draft whose
-    /// conflict is still standing and still persisted. Releasing on that basis discarded the
-    /// hold and full-overwrote the co-author with no pill and no prompt — the persisted hold's
-    /// whole purpose is to survive exactly that relaunch. So a clock-only push re-records
-    /// instead. Returns false when the conflict stands and the caller must not proceed.
-    private func releaseConflictIfProven(_ evidence: PushEvidence, serverUpdatedAt: Date) -> Bool {
-        if evidence == .clockToleranceOnly, saveCoordinator.conflict(for: documentID) != nil {
-            saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: serverUpdatedAt)
-            return false
-        }
-        saveCoordinator.clearResolvedConflict(documentID: documentID)
-        return true
-    }
-
-    /// The native reader keeps the same server-exported offline copy as the
-    /// classic reader, without installing markdown, advancing its baseline or
-    /// starting the classic editor's children/live/save paths.
-    /// This refresh covers content only, not the children cache. `isCurrent`
-    /// is the native open's own check (generation and account), so a response
-    /// for a closed open, a sign-out or a deletion never re-caches the body.
+    /// Refreshes the offline cache for a native reader without touching the on-screen
+    /// replica: a closed open, a sign-out or a deletion never re-caches the body.
     func refreshOfflineCacheForNativeReader(
         isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false }
     ) async throws -> Bool {
@@ -1408,10 +526,10 @@ final class EditorViewModel {
     /// the coordinator's own conflict handling) deals with freshness.
     private func cacheServerCopy(_ formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay) {
         // The cache entry records the fresh server body and its `updated_at`, so a
-        // later open can build a baseline from it. The in-memory `serverBaseline` is
-        // deliberately *not* advanced here: the on-screen edits do not descend from
-        // this just-observed server body, and moving the baseline forward would let
-        // a queued push sail past the conflict check over a web edit we just saw.
+        // later open can build a baseline from it. The native baseline is deliberately
+        // *not* advanced here: the on-screen edits do not descend from this
+        // just-observed server body, and moving the baseline forward would let a
+        // queued push sail past the conflict check over a web edit we just saw.
         //
         // A flat read the tree could not vouch for (`.unknown`) keeps a cached copy
         // that nests leaves, when it is the same content: it is the better-informed
@@ -1429,162 +547,8 @@ final class EditorViewModel {
             ), during: loadedSession)
     }
 
-    /// Clean content on screen — nothing local to protect, so a changed server
-    /// body is simply installed. Titles are non-destructive and apply silently
-    /// in BOTH branches (savedTitle follows so flushPendingChanges never
-    /// enqueues a spurious save); applying only the title while stashing the
-    /// body was the "remote edits never show up, only the title does" bug.
-    ///
-    /// The one exception is an open editing session: swapping the document out
-    /// from under the caret is destructive, so the fetched body waits behind
-    /// the "Updated" banner, which surfaces once editing ends. (A dirty session
-    /// never reaches here — `apply` returns early — and `startEditing`/
-    /// `markDirty` drop the stash, so local work always wins.)
-    private func reconcileClean(_ formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay) {
-        guard loadedSessionIsCurrent else { return }
-        // `apply` only reaches here with **no pending save, no stored draft, and not dirty** —
-        // i.e. no local work exists at all. A conflict record therefore has nothing left to
-        // protect and cannot be a live one, so release it. Nothing else would: every other
-        // clear happens on a path that requires local work, so a conflict that has become moot
-        // (the co-author reverted; our own push landed; the user discarded their edit) would
-        // otherwise park every future save for this document forever behind a question with
-        // nothing left to ask — and leave a destructive "Keep the server version" armed
-        // against whatever the user typed next.
-        saveCoordinator.clearResolvedConflict(documentID: documentID)
-        let fetched = formatted.content ?? ""
-        let now = Date()
-        if let fetchedTitle = formatted.title, fetchedTitle != title {
-            title = fetchedTitle
-            savedTitle = fetchedTitle
-        }
-        // What this read establishes the server holds. Normally the fetched body; but a flat
-        // read the block tree could not vouch for (`.unknown` — a failed tree read, a server
-        // without the JSON format, a stale pairing) is no evidence the screen's nesting is
-        // gone, so a nested screen holding the same content keeps its spelling — on screen,
-        // in the cache, and in the baseline (`serverCopyKeepingLeafNesting`). Without that,
-        // one failed tree read wrote the flat export over the nested cached copy, and the
-        // next open (offline, or with the tree read failing again) showed it flat.
-        let serverCopy = serverCopyKeepingLeafNesting(
-            fetched: fetched, overlay: leafNesting, known: displayedSourceMarkdown)
-        contentCache.save(
-            CachedDocumentContent(
-                documentID: documentID,
-                title: title,
-                markdown: serverCopy,
-                syncedAt: now,
-                serverUpdatedAt: formatted.updatedAt
-            ), during: loadedSession)
-        if serverChanged(fetched: fetched) {
-            if isEditing {
-                // Stash behind the "Updated" banner without installing. The
-                // on-screen (older) body still owns `serverBaseline` — the caret is
-                // in it, so any edit descends from it, not from this stashed copy.
-                // NOTE: `startEditing` *hides* the banner but deliberately **keeps** this stash
-                // (destroying it there would blind `markDirty`); `markDirty` is what drops
-                // it — and records a conflict as it does, since abandoning a server body we
-                // fetched and showed the user is exactly what the next autosave would
-                // otherwise overwrite unasked. See `abandonPendingFreshContent`.
-                pendingFreshContent = (
-                    markdown: fetched, title: formatted.title, syncedAt: now, serverUpdatedAt: formatted.updatedAt
-                )
-                updateAvailable = true
-            } else {
-                install(markdown: fetched, title: nil, syncedAt: now)
-                serverBaseline = DraftBaseline(
-                    serverUpdatedAt: formatted.updatedAt, markdown: fetched, title: formatted.title)
-                updateAvailable = false
-                pendingFreshContent = nil
-            }
-        } else if !isEditing, fetchedMarkdownRevealsLeafNesting(serverCopy, over: serializeMarkdown(blocks)) {
-            // Same content, but the fetch restored leaf nesting the screen shows flat (a body
-            // cached before the overlay, or while it could not run). Nothing local exists to
-            // protect — this branch has no draft, no pending save, no dirt — and outside an
-            // editing session no caret either, so show the structure now rather than on the
-            // next open. Mid-edit it waits: a nesting-only change is not worth a banner.
-            //
-            // **Compared against the blocks, never `displayedSourceMarkdown`.** A reveal that
-            // arrives mid-edit falls to the final branch, which converges the comparison basis
-            // on the nested spelling while the blocks stay flat — so a check against that basis
-            // short-circuits on every later fetch (`fetched == displayed`), the nesting is never
-            // installed, and the next edit's save un-nests it on the server. The blocks are what
-            // the screen shows, and with no local work (the only way here) they are the source.
-            // And `serverCopy`, not `fetched`: a later read whose tree fails (`.unknown`) still
-            // carries the nested spelling that deferred reveal established, so it applies too.
-            install(markdown: serverCopy, title: nil, syncedAt: now)
-            serverBaseline = DraftBaseline(
-                serverUpdatedAt: formatted.updatedAt, markdown: serverCopy, title: formatted.title)
-            updateAvailable = false
-            pendingFreshContent = nil
-        } else if !isEditing, leafNesting == .confirmedFlat,
-            blocks.contains(where: { $0.indent > 0 && blockNestsAsLeaf($0) })
-        {
-            // The reverse: same content, but the screen nests a leaf the server's block tree
-            // positively says is not nested — a co-author un-nested it on the web (or the
-            // nesting was only ever this device's). Only `.confirmedFlat` may do this: a flat
-            // read is also what every failed tree read produces, and that one keeps the
-            // screen's nesting (the branch below). Nothing local exists to protect here,
-            // and outside an editing session no caret either. Mid-edit it waits, as the
-            // reveal above does, and the next revalidation after Done applies it (this check
-            // reads the blocks, so the deferral cannot be lost) — the cost being that a save
-            // made during that session pushes the nesting back.
-            install(markdown: fetched, title: nil, syncedAt: now)
-            serverBaseline = DraftBaseline(
-                serverUpdatedAt: formatted.updatedAt, markdown: fetched, title: formatted.title)
-            updateAvailable = false
-            pendingFreshContent = nil
-        } else {
-            // Raw may differ only cosmetically — converge the comparison
-            // basis on the fetched raw so future comparisons settle (or, for a
-            // flat read that cannot vouch for nesting, on the nested spelling the
-            // screen already shows — see `serverCopy` above).
-            displayedSourceMarkdown = serverCopy
-            lastSyncedAt = now
-            // The server holds what's on screen, so advance the baseline's server
-            // timestamp; and any body stashed by an earlier fetch (server since
-            // reverted) has nothing left to offer.
-            serverBaseline = DraftBaseline(
-                serverUpdatedAt: formatted.updatedAt, markdown: serverCopy, title: formatted.title)
-            updateAvailable = false
-            pendingFreshContent = nil
-        }
-    }
-
-    private func serverChanged(fetched: String) -> Bool {
-        guard fetched != displayedSourceMarkdown else { return false }
-        // One definition of canonical form (shared with `draftSyncDecision`), so
-        // the two can't drift; the byte-equal early-return above keeps the common
-        // no-op case from re-parsing.
-        return canonicalMarkdown(fetched) != canonicalMarkdown(displayedSourceMarkdown)
-    }
-
-    /// The "Updated" banner tap: swaps in the body stashed while an editing
-    /// session held the screen. Guarded so a stray tap can never replace blocks
-    /// mid-edit or clobber dirty content.
-    ///
-    /// The `storedDraft` guard is belt-and-braces: a stash implies no draft today
-    /// (`apply` only reaches `reconcileClean` with none, and `markDirty` drops the
-    /// stash before any enqueue can create one). It is the one remaining
-    /// content-installing path that doesn't consult the draft store, and it has
-    /// exactly the shape of the bug review found — install over a draft, then
-    /// `saveNow()` pushes the server's own body back.
-    func applyPendingUpdate() {
-        guard loadedSessionIsCurrent, saveCoordinator.storedDraft(documentID: documentID) == nil else { return }
-        guard !isEditing, !isDirty, let pending = pendingFreshContent else { return }
-        install(markdown: pending.markdown, title: nil, syncedAt: pending.syncedAt)
-        // The stashed body is now on screen, so it becomes the baseline. Its title came from the
-        // same fetch and `reconcileClean` applied it on the spot (titles are never stashed), so
-        // the baseline records that server state whole.
-        serverBaseline = DraftBaseline(
-            serverUpdatedAt: pending.serverUpdatedAt, markdown: pending.markdown, title: pending.title)
-        displaySource = .clean
-        updateAvailable = false
-        pendingFreshContent = nil
-    }
-
-    /// A successful local delete must purge every local copy — otherwise the
-    /// document stays reachable from retained Search/Shared results and
-    /// renders its full cached content indefinitely (transient revalidation
-    /// failures are swallowed by design).
+    /// The server confirmed this document is gone: purge every local copy so a retained
+    /// Search/Shared result cannot render its full cached content indefinitely.
     func handleDidDelete() {
         contentCache.remove(documentID: documentID)
         childrenCache.remove(parentID: documentID)
@@ -1592,25 +556,7 @@ final class EditorViewModel {
         // Discard any in-flight children snapshot — landing after the purge,
         // it would re-cache the list for a deleted document.
         childrenGeneration += 1
-        // …and the in-flight *content* fetch, for the same reason: a 200 landing
-        // after this purge reaches `apply` → `reconcileClean`, which write-throughs
-        // unconditionally, re-caching the body just removed. Every `revalidate` /
-        // `refresh` path re-checks its captured generation before `apply` (and
-        // before `becomeUnavailable`, so a delete racing a fetch that then 404s
-        // doesn't tear down a document already being deleted), so bumping here is
-        // all it takes.
-        revalidationGeneration += 1
-        // End the session before `.onDisappear`'s flush can write a fresh draft
-        // (and PATCH) for a document that no longer exists.
-        autosaveTask?.cancel()
-        autosaveTask = nil
-        dirtySince = nil
-        isDirty = false
         saveCoordinator.discardPendingWork(documentID: documentID)
-        serverBaseline = nil
-        // A photo upload can still be in flight and would otherwise re-save (and
-        // re-draft) the deleted document when it lands. `hasLoadedContent` stays
-        // true here, so the insert needs its own gate.
         isDocumentDiscarded = true
     }
 
@@ -1637,104 +583,13 @@ final class EditorViewModel {
     /// this screen is on its way out.
     func handleDidQueueDelete() {
         childrenGeneration += 1
-        revalidationGeneration += 1
-        autosaveTask?.cancel()
-        autosaveTask = nil
-        dirtySince = nil
-        isDirty = false
         isDocumentDiscarded = true
     }
 
-    /// Installs the fetched server copy and records it in the content cache.
-    ///
-    /// `leafNesting` is the overlay's verdict on that body: a flat read the block tree could not
-    /// vouch for (`.unknown`) keeps a cached copy that nests leaves when it is the same content
-    /// (`serverCopyKeepingLeafNesting`), exactly as revalidation's `reconcileClean` and
-    /// `cacheServerCopy` do — otherwise "Keep the server version"
-    /// after a failed tree read overwrote the nested cached copy with the flat export.
-    private func installFetched(_ formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay) {
-        let now = Date()
-        let markdown = serverCopyKeepingLeafNesting(
-            fetched: formatted.content ?? "", overlay: leafNesting,
-            known: contentCache.content(for: documentID)?.markdown)
-        install(markdown: markdown, title: formatted.title, syncedAt: now)
-        serverBaseline = DraftBaseline(
-            serverUpdatedAt: formatted.updatedAt, markdown: markdown, title: formatted.title)
-        // …and record its title, because **not every install comes through `apply`**:
-        // `resolveConflictKeepingServer` fetches and installs directly, and it is the one path
-        // that also drops the draft — so `adoptQueuedTitleIfUnseen` would fall all the way
-        // through to `knownServerTitle` on the next flush and PATCH a title from *before* the
-        // copy the user just chose to keep, silently reverting the co-author's rename by way of
-        // the very backstop that exists to preserve it. Idempotent for the `apply` paths, which
-        // have already noted the same title.
-        if let serverTitle = formatted.title {
-            saveCoordinator.noteServerTitle(documentID: documentID, title: serverTitle)
-        }
-        displaySource = .clean
-        hasLocalCopy = true
-        contentCache.save(
-            CachedDocumentContent(
-                documentID: documentID,
-                title: title,
-                markdown: markdown,
-                syncedAt: now,
-                serverUpdatedAt: formatted.updatedAt
-            ), during: loadedSession)
-    }
-
-    /// Installs content as the on-screen document. Every path that puts content on
-    /// screen routes through here so the dirty baseline (`savedMarkdown`) and the
-    /// authoritative reading-mode source (`rawMarkdown`) are never bypassed — skipping
-    /// them risks a destructive full-overwrite save of non-round-trippable content.
-    private func install(markdown: String, title contentTitle: String?, syncedAt: Date?) {
-        resetComposition()
-        if let contentTitle, !hasPendingNativeTitleEdit {
-            title = contentTitle
-        }
-        savedTitle = title
-        rawMarkdown = markdown
-        // An unchanged block keeps its id (`reusingBlockIDs`): the reading surface, the
-        // editing canvas, the checklist presentation and the scroll anchor all key on it, so
-        // re-minting every id made a one-paragraph revalidation flash the whole document and
-        // strand the anchor. A changed, inserted or moved block still gets a fresh id. When
-        // nothing changed, `blocks` is not reassigned at all, so nothing observing it re-runs.
-        let parsed = reusingBlockIDs(from: blocks, into: parseEditorBlocks(markdown, serverOrigin: serverOrigin))
-        if parsed != blocks {
-            blocks = parsed
-        }
-        // `inputRowIDs` is deliberately kept. A surviving block keeps the native text view
-        // it had; an id that did not survive keeps its entry reserved, so a block that later
-        // comes back under that id (a remote reintroduction) cannot reclaim a row another
-        // block inherited. Resetting it now would rebind a surviving `UITextView` to a
-        // different surviving block. Fresh ids never collide with any entry.
-        // Every content swap (initial load, clean revalidation, explicit "Keep the server
-        // version") routes through here, and the focused block may be one that changed or went
-        // away, so clearing caret state here makes a dangling caret unrepresentable.
-        focusedBlockID = nil
-        cursorRequest = nil
-        selection = nil
-        slashQueryText = nil
-        // The dirty baseline uses the same representation currentMarkdown()
-        // produces in blocks mode, so an unchanged document never triggers a save.
-        // `rawMarkdown` keeps the authoritative loaded source for reading-mode
-        // paths (see `currentMarkdown()`), which `blocks` may parse lossily.
-        savedMarkdown = serializeMarkdown(blocks)
-        displayedSourceMarkdown = markdown
-        hasLoadedContent = true
-        if let syncedAt {
-            lastSyncedAt = syncedAt
-        }
-    }
-
     /// The sub-pages the screen renders: the fetched list with this device's unsynced
-    /// children merged in at read time.
-    ///
-    /// Same rule, and the same reason, as Home's root list. `appendChild` puts a synthetic
-    /// child into the in-memory `subpages` (never the cache), and a successful
-    /// `loadChildren` replaces **both** wholesale with the server's answer — which cannot
-    /// contain a document the server has never seen. Without a read-time merge the local
-    /// sub-page simply disappears, and if its replay is parked (`.failed`, or blocked for
-    /// this build) it is unreachable from every list in the app while its body sits on disk.
+    /// children merged in at read time. A local child whose replay is parked (`.failed`, or
+    /// blocked for this build) is otherwise unreachable from every list in the app while its
+    /// body sits on disk.
     var mergedSubpages: [Document]? {
         _ = saveCoordinator.pendingCreatesVersion
         let local = saveCoordinator.pendingLocalDocuments(
@@ -1749,44 +604,19 @@ final class EditorViewModel {
         return mergedWithLocalDocuments(fetched: subpages ?? [], local: local)
     }
 
-    /// A sub-page whose deletion has landed leaves the level, rather than un-striking back
-    /// into a row that opens a 404. `childrenCache.removeDocument` purged the cache; this is
-    /// the in-memory array beside it.
     /// This screen's own document is gone from the server, and this screen was not the one
     /// that deleted it — so nothing pops it, and it has to make itself terminal.
     ///
-    /// `handleDidDelete` alone is not enough and was actively worse than doing nothing: it
-    /// latches `isDocumentDiscarded` while leaving `hasLoadedContent` true, no message, and the
-    /// body on screen. `flushPendingChanges` and `saveNow` both return on that latch, so every
-    /// keystroke after it reached neither disk nor server nor an error — a live **Save** button
-    /// that does nothing, forever. Before, those keystrokes at least produced a draft and a
-    /// visible "Couldn't save · tap to retry".
-    ///
-    /// So the purge runs *and* the screen goes terminal, exactly as a 404/403 revalidation
-    /// leaves it: content cleared, `hasLoadedContent` false so editing cannot begin, and the
-    /// "no longer available" message on screen. Pull-to-refresh is then the honest recovery —
-    /// it re-fetches, 404s, and says the same thing.
+    /// The purge runs *and* the screen goes terminal, exactly as a 404/403 revalidation
+    /// leaves it: content cleared and the "no longer available" message on screen.
+    /// Pull-to-refresh is then the honest recovery — it re-fetches, 404s, and says the same
+    /// thing.
     private func handleDeletionLanded() {
-        // Order matters: end the session and purge first, then clear the screen. The reverse
-        // would serialize an emptied block list into a draft, which is the trap
-        // `becomeUnavailable`'s own flush-first comment describes from the other direction.
         handleDidDelete()
-        mode = .reading
-        focusedBlockID = nil
-        cursorRequest = nil
-        selection = nil
-        slashQueryText = nil
-        blocks = []
-        rawMarkdown = ""
-        displayedSourceMarkdown = ""
-        displaySource = .none
         subpages = nil
         hasLocalCopy = false
         lastSyncedAt = nil
-        updateAvailable = false
-        pendingFreshContent = nil
         isUnavailable = true
-        hasLoadedContent = false
         errorKey = unavailableMessageKey
         errorDetail = nil
     }
@@ -1962,7 +792,7 @@ final class EditorViewModel {
     /// version argued it was safe there — keyed by parent, purged on the parent's own 404/403,
     /// and re-inserted by the replay — and that carve-out is what let a locally-created
     /// sub-page reach the *next* account: the cache is neither account-scoped nor cleared on
-    /// sign-out, and `load()` seeds `subpages` from it synchronously. `mergedSubpages` supplies
+    /// sign-out, and the native open seeds `subpages` from it synchronously. `mergedSubpages` supplies
     /// the row on every read instead, from the account-scoped `pendingLocalDocuments`, so it
     /// still survives leaving the screen — for its owner only.
     private func appendChild(_ child: Document) {
@@ -1973,7 +803,7 @@ final class EditorViewModel {
             subpages = updated
             // **Never persist a synthetic.** `DocumentChildrenCacheStore` is neither
             // account-scoped nor cleared on sign-out, so a locally-created child written here
-            // survives into the *next* user's session: `load()` seeds `subpages` from it
+            // survives into the *next* user's session: the native open seeds `subpages` from it
             // synchronously, `mergedSubpages` can only add and never withhold, and
             // `isPendingCreate` is deliberately unscoped — so the row renders, the editor's
             // fetch gates all return, and the previous user's draft (title and full body) is
@@ -1998,9 +828,8 @@ final class EditorViewModel {
         isAddingSubpage = true
         defer { isAddingSubpage = false }
         clearError()
-        // **Nothing may be filed inside a document that has just been deleted.** `handleDidDelete`
-        // makes the same point about an in-flight photo upload: it leaves `hasLoadedContent` true,
-        // so the screen stays interactive for the moment between the Options sheet dismissing and
+        // **Nothing may be filed inside a document that has just been deleted.** The screen
+        // stays interactive for the moment between the Options sheet dismissing and
         // the pop, and anything reachable there needs its own gate. Pre-existing rather than new
         // — the delete clears the create record, so `isLocalDocument` is already false by the time
         // this could be tapped, and the pre-2026-08-06 gate let the button through for exactly the
@@ -2010,7 +839,7 @@ final class EditorViewModel {
         // it is re-rooted. A document the user threw away comes back as a stray root.
         guard !isDocumentDiscarded else { return nil }
         // Nor inside one whose deletion is queued. The screen that deleted it popped and every
-        // fresh editor is gated at `load()`, but this one may have been reached by a link or
+        // fresh editor is gated at the native open, but this one may have been reached by a link or
         // been open already. A child filed here is held by `runCreatePass`'s parent gate until
         // the deletion lands, after which the probe re-roots it — a document the user never
         // asked for, from a parent they threw away.
@@ -2089,7 +918,7 @@ final class EditorViewModel {
                 // record dies and returns `subpages` unfiltered, so deleting this sub-page
                 // left its row rendering, tappable, and opening an editor for an id no
                 // record names — and offline nothing refetches the level to correct it
-                // (`revalidate`'s children read fails, or is cancelled with the body read). The same reasoning
+                // (the children read fails, or is cancelled with the body read). The same reasoning
                 // the local-parent branch above and `appendChild`'s cache filter already
                 // give: the merge layer is the single source of local rows.
                 return saveCoordinator.createLocalDocument(
@@ -2136,75 +965,6 @@ final class EditorViewModel {
 
     // MARK: - Editing session
 
-    /// Whether an editing session may begin — the single predicate `startEditing` guards
-    /// on *and* the toolbar's Edit button disables against, so the affordance and the guard
-    /// cannot drift into offering a tap that silently does nothing. Deliberately not a
-    /// connectivity check: editing offline is supported (the edit is queued as a draft),
-    /// and a document whose content never loaded is the case this exists for, on or off.
-    ///
-    /// A native-owned document is never classic-editable, even with the switch off and
-    /// even after a successful save removed its draft. The durable owner marker is the
-    /// authority; an unreadable marker also answers owned, so the classic writer cannot
-    /// guess its way over a replica.
-    /// True when the native editor is enabled against a cached Docs 6 server, no durable
-    /// native replica exists yet, and no classic draft protects prior local classic work.
-    /// Offline opens must stay read-only until an online open fetches the raw Yjs baseline.
-    var isNativeBaselineRequiredOffline: Bool {
-        nativeEditorEnabled()
-            && saveCoordinator.isCachedDocs6Server()
-            && saveCoordinator.nativeOwnership(documentID: documentID) == .none
-            && saveCoordinator.storedDraft(documentID: documentID) == nil
-            && saveCoordinator.pendingSave(documentID: documentID) == nil
-            && !isLocalDocument
-    }
-
-    /// True when an unmigrated Docs 6 document fell back to its classic Markdown cache offline
-    /// while the native editor is enabled, so the banner explains why editing is disabled.
-    var isNativeLimitedOfflineRead: Bool {
-        (availability.isOffline || loadFailedOffline) && isNativeBaselineRequiredOffline && hasLocalCopy
-    }
-
-    var canStartEditing: Bool {
-        hasLoadedContent
-            && readOnlyNoteKey == nil
-            && !saveCoordinator.isNativeOwned(documentID: documentID)
-            && !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
-            && !((availability.isOffline || loadFailedOffline) && isNativeBaselineRequiredOffline)
-    }
-
-    /// Why this page is read-only for reasons about the account, explained on the reading surface:
-    /// the session's account is not confirmed yet (a re-login whose `/users/me/` has not named
-    /// it), or another account on this device has unsent classic edits here that only it can
-    /// sync. Reads `pins.revision`, which moves when the account is learned, so editing comes
-    /// back by itself.
-    var readOnlyNoteKey: L10nKey? {
-        _ = saveCoordinator.pins.revision
-        _ = saveCoordinator.draftsVersion
-        if saveCoordinator.signedInSession.userID == nil { return .editor_read_only_account_unconfirmed }
-        if saveCoordinator.hasClassicDraftOfAnotherAccount(documentID: documentID) {
-            return .editor_read_only_another_account
-        }
-        return nil
-    }
-
-    /// Called only after initialization/restoration, never from a rerender or reconnect.
-    /// Entering via the ordinary gate preserves the unloaded-content save invariant.
-    private func enterNewDocumentIfReady() {
-        guard canStartEditing, !isUnavailable, !isDocumentPendingDelete,
-            entryIntent?.consume() == true
-        else { return }
-        startEditing(focusingTitle: true)
-        initialTitleFocusPending = true
-    }
-
-    /// The rendered editing header claims focus once. A recreated screen sharing a consumed
-    /// navigation intent starts reading and has no focus request of its own.
-    func consumeInitialTitleFocus() -> Bool {
-        guard isEditing, canStartEditing, initialTitleFocusPending else { return false }
-        initialTitleFocusPending = false
-        return true
-    }
-
     /// Native Reading ↔ Editing handoff: consumes a newly-created document entry
     /// intent once so the native editor opens directly in Editing mode and arms
     /// the one-shot title focus request.
@@ -2225,610 +985,6 @@ final class EditorViewModel {
 
     func clearNativeInitialTitleFocus() {
         initialTitleFocusPending = false
-    }
-
-    func startEditing(focusing blockID: UUID? = nil, focusingTitle: Bool = false) {
-        guard canStartEditing else { return }
-        resetComposition()
-        clearError()
-        // Hide the banner while the caret is in the document (`applyPendingUpdate` is guarded
-        // on `!isEditing` anyway) — but **keep the stash, and record nothing**. Entering edit
-        // mode is not local work: there is nothing yet that could overwrite the server's copy,
-        // so a conflict recorded here would be a *phantom* — a pill and an enqueue-hold on a
-        // document with no unsaved changes, which nothing on the clean path would clear and
-        // whose "Keep my version" would have nothing to push. And destroying the stash here
-        // would blind `markDirty`, which is where the real detection has to happen: it is the
-        // moment local work first exists.
-        updateAvailable = false
-        if blocks.isEmpty {
-            let seed = EditorBlock(kind: .paragraph)
-            blocks = [seed]
-            mode = .blocks
-            if !focusingTitle { focusBlock(seed.id, cursorAt: 0) }
-            return
-        }
-        mode = .blocks
-        if let blockID, let index = blockIndex(blockID) {
-            focusBlock(blockID, cursorAt: (blocks[index].text as NSString).length)
-        }
-    }
-
-    func finishEditing() {
-        initialTitleFocusPending = false
-        // Done mid-composition: the model holds what the user typed and the text view is about to
-        // go away, so treat it as committed — the flush below must publish it, not skip it.
-        if markedTextBlockID != nil { markedTextBlockID = nil }
-        settleComposition()
-        flushPendingChanges()
-        // Sync the reading-mode source to the edited blocks so its consumers (Options
-        // "copy markdown", a late photo insert) reflect the session's work — but *only*
-        // when the blocks diverged from the loaded source. An unedited session must
-        // leave `rawMarkdown` as the original markdown, which the block model may parse
-        // lossily: the reading-mode photo branch is reachable only after `finishEditing`,
-        // so an unconditional resync would make a photo upload landing after Done save
-        // `serializeMarkdown(blocks)` and silently normalize a non-round-tripping
-        // document nobody edited. Comparing serializations (not raw strings) ignores the
-        // canonicalization the parser always applies, so a genuine no-op stays a no-op.
-        let serialized = serializeMarkdown(blocks)
-        if serialized != serializeMarkdown(parseEditorBlocks(rawMarkdown, serverOrigin: serverOrigin)) {
-            rawMarkdown = serialized
-        }
-        mode = .reading
-        focusedBlockID = nil
-        cursorRequest = nil
-        selection = nil
-        slashQueryText = nil
-        clearError()
-    }
-
-    /// The markdown representation of whatever surface currently owns the content.
-    /// Only **blocks** (editing) mode makes `blocks` authoritative. In reading mode
-    /// `rawMarkdown` is the loaded source, kept in sync by `install`/`finishEditing`,
-    /// while `blocks` may be a lossy parse of it — so a full-overwrite save triggered
-    /// while reading (a late photo insert) must carry the source, not the
-    /// serialization.
-    func currentMarkdown() -> String {
-        mode == .blocks ? serializeMarkdown(publishableBlocks) : rawMarkdown
-    }
-
-    // MARK: - Block mutations
-
-    func inputRowID(for blockID: UUID) -> UUID {
-        inputRowIDs[blockID] ?? blockID
-    }
-
-    private func transferInputRow(from sourceID: UUID, to targetID: UUID) {
-        let retainedID = inputRowID(for: sourceID)
-        // Retain retired IDs until content is replaced: a remote reintroduction
-        // must not reclaim an identity that another live block inherited.
-        var updated = inputRowIDs
-        updated[sourceID] = UUID()
-        updated[targetID] = retainedID
-        inputRowIDs = updated
-    }
-
-    func updateText(
-        blockID: UUID, text: String, committingComposition: Bool = false, inputSelection: NSRange? = nil
-    ) {
-        guard let originalIndex = blockIndex(blockID) else { return }
-        let original = blocks[originalIndex].text
-        if let inputSelection, focusedBlockID == blockID { selection = inputSelection }
-        let hadLocalChange = original != text
-        let composing = markedTextBlockID == blockID && !committingComposition
-        // Marked characters remain display-only. An existing composition already owns its
-        // original/base pair and rebases at publish.
-        let hasComposition = compositionBaseText?.id == blockID
-        guard let index = blockIndex(blockID) else { return }
-        var text = text
-        if !composing, !hasComposition, !hadLocalChange {
-            guard committingComposition else { return }
-            text = blocks[index].text
-        }
-        let charactersChanged = blocks[index].text != text
-        // A block still marked here holds an uncommitted composition: keep it for display, publish
-        // nothing. A committing call is never held, and a commit that ends with the characters
-        // last marked still publishes them (`publishesComposition`).
-        let publishesComposition = !composing && compositionBaseText?.id == blockID
-        guard charactersChanged || committingComposition || publishesComposition else { return }
-        if composing, charactersChanged { holdComposition(of: blockID, publishedText: blocks[index].text) }
-
-        // Markdown typing shortcuts convert a paragraph as soon as its prefix lands — on the
-        // commit when an input method is composing: UIKit owns the marked characters until then.
-        if !composing, blocks[index].kind == .paragraph, let match = detectMarkdownShortcut(text: text) {
-            blocks[index].kind = match.kind
-            blocks[index].text = match.remainderText
-            slashQueryText = nil
-            // The caret stays where the user was typing, shifted back by the
-            // consumed prefix — not at the end of any pre-existing text.
-            let prefixLength = (text as NSString).length - (match.remainderText as NSString).length
-            let caretBefore = selection?.location ?? (text as NSString).length
-            let caret = min(max(0, caretBefore - prefixLength), (match.remainderText as NSString).length)
-            focusBlock(blockID, cursorAt: caret)
-            detachBlocksThatNoLongerNest([blockID])
-            markDirtyUnlessComposing(blockID, composing: composing)
-            return
-        }
-
-        blocks[index].text = text
-        slashQueryText =
-            focusedBlockID == blockID
-            ? slashQuery(text: text, kind: blocks[index].kind, caret: selection?.location) : nil
-        if let dismissed = dismissedPageLink, dismissed.blockID == blockID,
-            !hasPageLinkOpener(in: text, at: dismissed.anchor)
-        {
-            dismissedPageLink = nil
-        }
-        if charactersChanged || publishesComposition {
-            if charactersChanged { detachBlocksThatNoLongerNest([blockID]) }
-            markDirtyUnlessComposing(blockID, composing: composing)
-        }
-    }
-
-    /// Publishes an edit to `blockID` through `markDirty`, unless an input method still holds
-    /// marked text there: then the block's `compositionBaseText` is kept and the commit publishes.
-    private func markDirtyUnlessComposing(_ blockID: UUID, composing: Bool) {
-        guard !composing else { return }
-        publishComposition(of: blockID)
-    }
-
-    /// Remembers the text `blockID` had before its composition so nothing serializes the marked
-    /// characters. A second block's composition settles a first one nobody finished.
-    private func holdComposition(of blockID: UUID, publishedText: String) {
-        if let held = compositionBaseText, held.id != blockID { settleComposition() }
-        if compositionBaseText?.id != blockID {
-            compositionBaseText = (id: blockID, text: publishedText)
-        }
-    }
-
-    /// The edit to `blockID` is committed: stop substituting its old text and publish.
-    private func publishComposition(of blockID: UUID) {
-        if compositionBaseText?.id == blockID {
-            compositionBaseText = nil
-        }
-        markDirty()
-    }
-
-    /// Ends the caret session without leaving editing mode, so a sheet's actions are not hidden
-    /// under the keyboard. The resign `syncFocus` performs suppresses delegate echoes, so nothing
-    /// would settle a composition afterwards: like `finishEditing`, treat marked text as committed
-    /// (clear `markedTextBlockID`, else `settleComposition` is a no-op while it is held) and publish it.
-    func dismissFocusForSheet() {
-        if markedTextBlockID != nil { markedTextBlockID = nil }
-        settleComposition()
-        focusedBlockID = nil
-        cursorRequest = nil
-        selection = nil
-        slashQueryText = nil
-    }
-
-    /// A new editing session or freshly installed content has no composition in progress.
-    private func resetComposition() {
-        compositionBaseText = nil
-        if markedTextBlockID != nil { markedTextBlockID = nil }
-    }
-
-    /// Whether uncommitted marked text sits in the model right now: the block is focused in
-    /// editing mode and its text view still reports marked text. A flag outliving that (a missed
-    /// unmark, a mode change) must not disable the autosave, so this checks each part.
-    private var holdsUnpublishedComposition: Bool {
-        guard let held = compositionBaseText else { return false }
-        return mode == .blocks && markedTextBlockID == held.id && focusedBlockID == held.id
-            && blockIndex(held.id) != nil
-    }
-
-    /// Ends a composition that is no longer held without its commit having reached `updateText`
-    /// (the text view reported only a selection change, Done, a lost focus): what the model holds
-    /// is what the user typed, so publish it.
-    private func settleComposition() {
-        guard let held = compositionBaseText, !holdsUnpublishedComposition else { return }
-        if markedTextBlockID == held.id { markedTextBlockID = nil }
-        // The block may already be gone (deleted locally or by a peer): nothing to publish.
-        guard blockIndex(held.id) != nil else {
-            compositionBaseText = nil
-            return
-        }
-        publishComposition(of: held.id)
-    }
-
-    /// The blocks as every peer, save and draft may see them: the composing block (if any) with
-    /// the text it had before its uncommitted characters. Equal to `blocks` outside a composition.
-    var publishableBlocks: [EditorBlock] {
-        guard let held = compositionBaseText, let index = blockIndex(held.id) else { return blocks }
-        var published = blocks
-        published[index].text = held.text
-        return published
-    }
-
-    /// Autocorrection still addresses the old row, even after Return has moved
-    /// its suffix to a new block. Replace only the retained source range; never
-    /// copy the old UIKit buffer (or removed leaf syntax) back into the model.
-    func applyPendingSourceReplacement(
-        blockID: UUID, range originalRange: NSRange, text: String, sourceText: String, consumedCursorToken: UUID?
-    ) -> Bool {
-        guard mode == .blocks, let focusedBlockID else { return false }
-        let sameTarget = focusedBlockID == blockID
-        let request = cursorRequest?.blockID == blockID ? cursorRequest : nil
-        guard !sameTarget || (request != nil && request?.token != consumedCursorToken) else { return false }
-        let targetExisted = blockIndex(blockID) != nil
-        guard let index = blockIndex(blockID) else { return targetExisted }
-        switch blocks[index].kind {
-        case .divider, .image, .attachment: return true
-        default: break
-        }
-        let source = blocks[index].text as NSString
-        var range = originalRange
-        if sameTarget, sourceText != blocks[index].text {
-            guard let match = detectMarkdownShortcut(text: sourceText) ?? detectEnterShortcut(text: sourceText),
-                match.kind == blocks[index].kind, match.remainderText == blocks[index].text
-            else { return true }
-            let prefix = (sourceText as NSString).length - source.length
-            guard range.location >= prefix else { return true }
-            range.location -= prefix
-        } else if !sameTarget, !sourceText.hasPrefix(blocks[index].text) {
-            return true  // An earlier correction changed these old UIKit coordinates.
-        }
-        guard range.location >= 0, range.location <= source.length, range.length >= 0,
-            range.length <= source.length - range.location
-        else { return true }  // The correction addresses text already moved out of this row.
-        let replacement: String
-        switch blocks[index].kind {
-        case .codeBlock, .unknown: replacement = text
-        default: replacement = text.replacingOccurrences(of: "\n", with: " ")
-        }
-        let updated = source.replacingCharacters(in: range, with: replacement)
-        if updated != blocks[index].text {
-            blocks[index].text = updated
-            if sameTarget, let request {
-                let replacementLength = (replacement as NSString).length
-                func correctedOffset(_ offset: Int) -> Int {
-                    if offset <= range.location { return offset }
-                    if offset >= range.location + range.length { return offset + replacementLength - range.length }
-                    return range.location + replacementLength
-                }
-                let length = (updated as NSString).length
-                let start = min(max(0, correctedOffset(request.offset)), length)
-                let end = min(max(start, correctedOffset(request.offset + request.length)), length)
-                cursorRequest = CursorRequest(blockID: blockID, offset: start, length: end - start)
-                selection = NSRange(location: start, length: end - start)
-            }
-            detachBlocksThatNoLongerNest([blockID])
-            markDirty()
-        }
-        return true
-    }
-
-    /// Moves a block so it ends up at `destination` in the final array (clamped).
-    ///
-    /// The block keeps its id, so its input row and any focus survive the move.
-    /// A move is an ordinary edit: the full-overwrite save serializes the new
-    /// order, and the native editor's replica moves it in place
-    /// (`BlockNoteTreeCommands.moveBlock`).
-    ///
-    /// A nestable leaf (`blockNestsAsLeaf`) also picks its level where it lands
-    /// (`movedLeafIndent`): dropped among a list item's nested children it joins
-    /// them, and it otherwise keeps the level it had wherever the block above
-    /// still allows it — so a flat photo moved within flat content stays flat.
-    /// `indent` overrides that choice (for a drop that states its own level),
-    /// clamped into what the landing position allows.
-    func moveBlock(blockID: UUID, to destination: Int, indent: Int? = nil) {
-        guard let index = blockIndex(blockID), !blocks.isEmpty else { return }
-        let target = min(max(destination, 0), blocks.count - 1)
-        let originalIndent = blocks[index].indent
-        var moved = blocks
-        if target != index {
-            let block = moved.remove(at: index)
-            moved.insert(block, at: target)
-        }
-        if let landed = movedLeafIndent(at: target, in: moved, originalIndent: originalIndent, requested: indent) {
-            moved[target].indent = landed
-        }
-        guard target != index || moved[target].indent != blocks[index].indent else { return }
-        blocks = moved
-        markDirty()
-    }
-
-    func insertBlock(after blockID: UUID?, kind: BlockKind) {
-        var newBlock = EditorBlock(kind: kind)
-        let insertionIndex: Int
-        if let blockID, let index = blockIndex(blockID) {
-            insertionIndex = index + 1
-            // A list item inserted under a nested one joins it at its level.
-            if isListKind(kind), isListKind(blocks[index].kind) {
-                newBlock.indent = blocks[index].indent
-            }
-        } else {
-            insertionIndex = blocks.count
-        }
-        blocks.insert(newBlock, at: insertionIndex)
-        if kind != .divider {
-            focusBlock(newBlock.id, cursorAt: 0)
-        }
-        markDirty()
-    }
-
-    // MARK: - List nesting
-
-    /// Nests a list item (and its children) one level under the item above.
-    ///
-    /// Returns whether the block is a list item at all — not whether it moved —
-    /// so the Tab key is consumed on every list item, including one already as
-    /// deep as it can go, and only types a tab character elsewhere.
-    @discardableResult
-    func indentListItem(blockID: UUID) -> Bool {
-        shiftListItem(blockID: blockID, by: 1)
-    }
-
-    /// Moves a nested list item (and its children) one level out. Returns
-    /// whether the block is a list item, as `indentListItem` does.
-    @discardableResult
-    func outdentListItem(blockID: UUID) -> Bool {
-        shiftListItem(blockID: blockID, by: -1)
-    }
-
-    /// Whether the formatting bar's Indent applies to the focused block.
-    var canIndentFocusedBlock: Bool {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return false }
-        return canIndentListItem(at: index, in: blocks)
-    }
-
-    /// Whether the formatting bar's Outdent applies to the focused block.
-    var canOutdentFocusedBlock: Bool {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return false }
-        return canOutdentListItem(at: index, in: blocks)
-    }
-
-    /// Whether the focused block is a list item — the formatting bar shows its
-    /// Indent and Outdent buttons only then.
-    var focusedBlockIsListItem: Bool {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return false }
-        return isListKind(blocks[index].kind)
-    }
-
-    private func shiftListItem(blockID: UUID, by delta: Int) -> Bool {
-        guard let index = blockIndex(blockID), isListKind(blocks[index].kind) else { return false }
-        guard let shifted = shiftingListItem(at: index, by: delta, in: blocks) else { return true }
-        blocks = shifted
-        markDirty()
-        return true
-    }
-
-    /// Nests an image, attachment or link line one level under the list item
-    /// above it (`indentingLeaf`). Returns whether anything changed.
-    @discardableResult
-    func indentLeaf(blockID: UUID) -> Bool {
-        guard let index = blockIndex(blockID), let shifted = indentingLeaf(at: index, in: blocks) else {
-            return false
-        }
-        blocks = shifted
-        markDirty()
-        return true
-    }
-
-    /// Moves a nested image, attachment or link line one level out
-    /// (`outdentingLeaf`) — past its later siblings when they would otherwise
-    /// lose their parent. Returns whether anything changed.
-    @discardableResult
-    func outdentLeaf(blockID: UUID) -> Bool {
-        guard let index = blockIndex(blockID), let shifted = outdentingLeaf(at: index, in: blocks) else {
-            return false
-        }
-        blocks = shifted
-        markDirty()
-        return true
-    }
-    // MARK: - Links
-
-    /// Whether the link button can act: a focused block whose text is read as
-    /// inline markdown. A code block's text is literal, so a link written into
-    /// it would never become one.
-    var canEditLink: Bool {
-        guard hasLoadedContent, mode == .blocks, let focusedBlockID, let index = blockIndex(focusedBlockID) else {
-            return false
-        }
-        return rendersInlineMarkdown(blocks[index].kind)
-    }
-
-    /// The link button. Retargets the link under the caret if there is one,
-    /// otherwise creates one from the selection (whose text becomes the label).
-    func beginLinkEditing() {
-        guard canEditLink, let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
-        let text = blocks[index].text
-        let source = text as NSString
-        var range = selection ?? NSRange(location: source.length, length: 0)
-        range.location = min(max(0, range.location), source.length)
-        range.length = min(max(0, range.length), source.length - range.location)
-
-        if let span = linkSpan(in: text, containing: range.location) {
-            beginLinkEditing(blockID: focusedBlockID, span: span)
-            return
-        }
-        linkEditor = LinkEditorRequest(
-            blockID: focusedBlockID,
-            span: nil,
-            label: source.substring(with: range),
-            url: "",
-            range: range
-        )
-    }
-
-    /// A tap on a link's label.
-    func beginLinkEditing(blockID: UUID, span: InlineLinkSpan) {
-        guard hasLoadedContent, blockIndex(blockID) != nil else { return }
-        linkEditor = LinkEditorRequest(
-            blockID: blockID, span: span, label: span.label, url: span.url, range: span.range)
-    }
-
-    func cancelLinkEditing() {
-        linkEditor = nil
-    }
-
-    /// Writes the link into the block's markdown. Returns false — leaving the
-    /// sheet open for correction — when the destination cannot be embedded
-    /// safely; `sanitizedLinkURL` explains which spellings those are. An empty
-    /// label falls back to the destination, since `[](url)` is not a link.
-    @discardableResult
-    func commitLinkEditing(label: String, url: String) -> Bool {
-        guard let request = linkEditor, let index = blockIndex(request.blockID) else { return false }
-        guard let safeURL = sanitizedLinkURL(url) else { return false }
-        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        let finalLabel = trimmedLabel.isEmpty ? safeURL : trimmedLabel
-
-        let text = blocks[index].text
-        // Re-locate the span: the sheet is async, and the block's text may have
-        // been replaced underneath it by a revalidation. A stale range would
-        // splice the link into the middle of unrelated words.
-        let edit: MarkdownLinkEdit
-        if let span = request.span {
-            guard let current = linkSpan(in: text, containing: span.range.location), current == span else {
-                linkEditor = nil
-                return false
-            }
-            edit = replaceMarkdownLink(in: text, span: current, label: finalLabel, url: safeURL)
-        } else {
-            guard NSMaxRange(request.range) <= (text as NSString).length else {
-                linkEditor = nil
-                return false
-            }
-            edit = insertMarkdownLink(in: text, range: request.range, label: finalLabel, url: safeURL)
-        }
-
-        linkEditor = nil
-        blocks[index].text = edit.text
-        cursorRequest = CursorRequest(blockID: request.blockID, offset: edit.selection.location)
-        selection = edit.selection
-        detachBlocksThatNoLongerNest([request.blockID])
-        markDirty()
-        return true
-    }
-
-    /// "Remove link" — keeps the label, drops the syntax.
-    func removeLink(blockID: UUID, span: InlineLinkSpan) {
-        guard let index = blockIndex(blockID) else { return }
-        let text = blocks[index].text
-        guard let current = linkSpan(in: text, containing: span.range.location), current == span else { return }
-        let edit = removeMarkdownLink(in: text, span: current)
-        blocks[index].text = edit.text
-        cursorRequest = CursorRequest(blockID: blockID, offset: edit.selection.location)
-        selection = edit.selection
-        detachBlocksThatNoLongerNest([blockID])
-        markDirty()
-    }
-
-    // MARK: - Page links (the `[[` picker)
-
-    /// The host a picked page's link names — the one `isDocumentLink` checks, derived from
-    /// `serverOrigin` exactly as both editor surfaces derive it, so the inserted link is
-    /// drawn as a page chip. Empty (no origin) offers no picker at all.
-    private var pageLinkServerHost: String {
-        documentLinkHost(forOrigin: serverOrigin)
-    }
-
-    /// The focused block's `[[` search, when the picker may show for it: editing, a
-    /// collapsed caret in a block whose text is read as inline markdown (a `[[` in a code
-    /// block is literal), no input-method composition in progress there, the slash menu not
-    /// up, and not dismissed.
-    private var activePageLink: (blockID: UUID, trigger: PageLinkTrigger)? {
-        guard mode == .blocks, hasLoadedContent, slashQueryText == nil, let focusedBlockID,
-            markedTextBlockID != focusedBlockID,
-            let index = blockIndex(focusedBlockID), rendersInlineMarkdown(blocks[index].kind),
-            let selection, selection.length == 0,
-            let trigger = pageLinkTrigger(in: blocks[index].text, caret: selection.location)
-        else { return nil }
-        guard dismissedPageLink != PageLinkSessionKey(blockID: focusedBlockID, anchor: trigger.anchor) else {
-            return nil
-        }
-        return (blockID: focusedBlockID, trigger: trigger)
-    }
-
-    /// What the "Link a page" card shows, or nil when it is not up.
-    ///
-    /// Offline by construction: the candidates are what this device already knows — this
-    /// document's `subpages`, Home's cached lists written for the signed-in account, and the
-    /// cached children of those pages (see `pageLinkCandidates`) — so no request is made and
-    /// the picker works the same with no network. Documents that only
-    /// exist on this device (a pending create, whose id is re-keyed when it syncs) and ones
-    /// queued for deletion are never offered, and neither is this document itself.
-    ///
-    /// A query that has grown a space and matches nothing closes the card: the user is
-    /// writing literal brackets, not searching.
-    var pageLinkPicker: PageLinkPickerState? {
-        guard !pageLinkServerHost.isEmpty, let active = activePageLink else { return nil }
-        let key = PageLinkSessionKey(blockID: active.blockID, anchor: active.trigger.anchor)
-        let query = active.trigger.query
-        let matches = rankedPageLinkCandidates(
-            query: query, documents: pageLinkCandidates(for: key), excluding: documentID)
-        if matches.isEmpty, query.contains(where: \.isWhitespace) { return nil }
-        let index = pageLinkHighlight.flatMap { $0.key == key && $0.query == query ? $0.index : nil } ?? 0
-        return PageLinkPickerState(
-            query: query, matches: matches, highlightedIndex: min(max(0, index), max(0, matches.count - 1)))
-    }
-
-    /// Replaces the open `[[query` with a link to `document` and puts the caret after it.
-    func selectPageLink(_ document: Document) {
-        guard let active = activePageLink, let index = blockIndex(active.blockID),
-            let edit = pageLinkInsertion(
-                in: blocks[index].text, trigger: active.trigger, document: document, serverHost: pageLinkServerHost)
-        else { return }
-        blocks[index].text = edit.text
-        pageLinkHighlight = nil
-        pageLinkCandidateMemo = nil
-        focusBlock(active.blockID, cursorAt: edit.selection.location)
-        detachBlocksThatNoLongerNest([active.blockID])
-        markDirty()
-    }
-
-    /// Return while the picker is up in `blockID` inserts the highlighted page instead of
-    /// splitting the block. False — let Return split as usual — when there is no picker or
-    /// nothing in it to pick.
-    @discardableResult
-    func commitHighlightedPageLink(in blockID: UUID) -> Bool {
-        guard activePageLink?.blockID == blockID, let document = pageLinkPicker?.highlighted else { return false }
-        selectPageLink(document)
-        return true
-    }
-
-    /// Whether `blockID`'s text view should claim `key` ahead of its usual behaviour. Escape
-    /// is claimed whenever the card is up; Up and Down only while it has a row to move to, so
-    /// in the "No matching pages" state they still move the caret between lines.
-    func claimsPageLinkPickerKey(_ key: PageLinkPickerKey, in blockID: UUID) -> Bool {
-        guard activePageLink?.blockID == blockID, let picker = pageLinkPicker else { return false }
-        return pageLinkPickerClaims(key, matchCount: picker.matches.count)
-    }
-
-    /// Up and Down move the highlight (wrapping); Escape closes the picker for this `[[`.
-    func handlePageLinkPickerKey(_ key: PageLinkPickerKey) {
-        guard let active = activePageLink, let picker = pageLinkPicker else { return }
-        let sessionKey = PageLinkSessionKey(blockID: active.blockID, anchor: active.trigger.anchor)
-        switch key {
-        case .escape:
-            dismissedPageLink = sessionKey
-            pageLinkHighlight = nil
-        case .up, .down:
-            guard !picker.matches.isEmpty else { return }
-            pageLinkHighlight = PageLinkHighlight(
-                key: sessionKey, query: picker.query,
-                index: movedPageLinkHighlight(picker.highlightedIndex, by: key, count: picker.matches.count))
-        }
-    }
-
-    /// Only documents this account is known to see. Neither metadata cache is cleared on
-    /// sign-out and the children cache is not scoped by account or server, so reading them
-    /// wholesale would offer the previous user's page titles to the next one — and picking one
-    /// would write that title, and a link that dangles, into this account's document.
-    ///
-    /// What is vouched for: `subpages` (this document's own level); Home's cached lists, but
-    /// only those a fetch for the signed-in account wrote (`documents(fetchedFor:)` — none when
-    /// the account is not known yet); and the cached children of exactly those parents plus
-    /// this document. A children list under any other parent is never read.
-    private func pageLinkCandidates(for key: PageLinkSessionKey) -> [Document] {
-        let cached: [Document]
-        if let memo = pageLinkCandidateMemo, memo.key == key {
-            cached = memo.documents
-        } else {
-            cached = accountScopedCachedDocuments()
-            pageLinkCandidateMemo = PageLinkCandidateMemo(key: key, documents: cached)
-        }
-        return filterAvailablePageLinkCandidates(cached: cached)
     }
 
     /// Account-scoped page candidates (`subpages`, signed-in Home lists, and their
@@ -2892,233 +1048,6 @@ final class EditorViewModel {
         return nil
     }
 
-    /// Inserts a divider below the focused block (or at the end), keeping an
-    /// editable paragraph after it.
-    func insertDividerBelowFocused() {
-        let anchorID = focusedBlockID ?? blocks.last?.id
-        let insertionIndex: Int
-        if let anchorID, let index = blockIndex(anchorID) {
-            insertionIndex = index + 1
-        } else {
-            insertionIndex = blocks.count
-        }
-        let divider = EditorBlock(kind: .divider)
-        blocks.insert(divider, at: insertionIndex)
-        if insertionIndex == blocks.count - 1 {
-            let paragraph = EditorBlock(kind: .paragraph)
-            blocks.insert(paragraph, at: insertionIndex + 1)
-            focusBlock(paragraph.id, cursorAt: 0)
-        }
-        markDirty()
-    }
-
-    /// Re-derives an open slash menu from the caret: moving it past a space, or in front of the
-    /// "/", closes the menu. It never opens one (typing does) and ignores a caret beyond the
-    /// model's text, which is a report that arrives ahead of the edit it belongs to.
-    func refreshSlashQuery() {
-        guard slashQueryText != nil, let focusedBlockID, let index = blockIndex(focusedBlockID),
-            let caret = selection?.location, caret <= (blocks[index].text as NSString).length
-        else { return }
-        slashQueryText = slashQuery(text: blocks[index].text, kind: blocks[index].kind, caret: caret)
-    }
-
-    /// Applies a block type chosen from the slash menu to the focused block,
-    /// consuming only the "/query" token: text after the caret stays (with its inline
-    /// markdown), and the caret lands at its start.
-    func applySlashSelection(_ item: SlashMenuItem) {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
-        // The uploading items can decline: while an upload is in flight the
-        // picker won't open. Bail out *before* consuming the typed "/photo" or
-        // "/file", or the selection would silently eat what the user typed and
-        // do nothing.
-        if case .insertPhoto = item.action, !canInsertPhoto { return }
-        if case .insertAttachment = item.action, !canInsertAttachment { return }
-        // The classic editor has no toggle block (the native menu's item only).
-        if case .toggle = item.action { return }
-        if case .columns = item.action { return }
-        if case .media = item.action { return }
-        if case .source = item.action { return }
-        if case .inlineMath = item.action { return }
-        if case .linkPage = item.action { return }
-        let text = blocks[index].text
-        let tokenEnd =
-            slashTokenLength(text: text, kind: blocks[index].kind, caret: selection?.location)
-            ?? slashTokenLength(text: text, kind: blocks[index].kind) ?? 0
-        let kept = (text as NSString).substring(from: tokenEnd)
-        blocks[index].text = kept
-        slashQueryText = nil
-        switch item.action {
-        case .convert(.divider):
-            if kept.isEmpty {
-                blocks[index].kind = .divider
-                let newBlock = EditorBlock(kind: .paragraph)
-                blocks.insert(newBlock, at: index + 1)
-                focusBlock(newBlock.id, cursorAt: 0)
-            } else {
-                // A divider block holds no text: put it above the paragraph that keeps it.
-                blocks.insert(EditorBlock(kind: .divider), at: index)
-                focusBlock(focusedBlockID, cursorAt: 0)
-            }
-        case .convert(let kind):
-            blocks[index].kind = kind
-            focusBlock(focusedBlockID, cursorAt: 0)
-        case .insertPhoto:
-            // The block stays a paragraph (empty, unless text followed the token);
-            // `insertImageBlock` replaces an empty one in place once the upload succeeds
-            // (and leaves it alone if it doesn't, so a failed pick never strands a
-            // placeholder), and inserts after one that kept text.
-            focusBlock(focusedBlockID, cursorAt: 0)
-            requestPhotoInsertion()
-        case .insertAttachment:
-            // Same contract as photo: `insertAttachmentBlock` acts on success only.
-            focusBlock(focusedBlockID, cursorAt: 0)
-            requestAttachmentInsertion()
-        case .toggle, .columns, .media, .source, .inlineMath, .linkPage:
-            break
-        }
-        markDirty()
-    }
-
-    // MARK: - Photo insertion
-
-    /// Editing may only begin once content has loaded, and one upload at a time.
-    /// Both photo entry points share this gate.
-    /// One upload at a time, whichever kind: both funnel through the same
-    /// `isUploading*` banner and the same insert-verification path, and a second
-    /// concurrent insert would race the first one's block placement.
-    var canInsertPhoto: Bool { hasLoadedContent && !isUploadingPhoto && !isUploadingAttachment }
-
-    /// A local document has no server id to upload against (the POST would 404), so File is refused here
-    /// as a backstop to the entry points' own gating — see `SlashMenuAction.requiresImmediateUpload`.
-    var canInsertAttachment: Bool {
-        hasLoadedContent && !isUploadingPhoto && !isUploadingAttachment && !isLocalDocument
-    }
-
-    /// Entry point for both the formatting-bar button and the slash-menu item.
-    func requestPhotoInsertion() {
-        guard canInsertPhoto else { return }
-        isPhotoPickerPresented = true
-    }
-
-    /// Runs the picked photo through prepare → upload → readiness poll and inserts the
-    /// resulting `.image` block — or, when the upload cannot happen now, queues the photo on
-    /// this device and inserts a placeholder the replay resolves later.
-    ///
-    /// A cancelled pick (`nil` data) is a silent no-op. The three routes:
-    ///
-    /// - **Offline, or a document the server has never seen** — queue directly. Attempting the
-    ///   POST would fail by construction: a client-minted id 404s, and a 404 is not retryable.
-    /// - **A transient failure** (offline mid-upload, 5xx, rate limit) — fall back to the queue,
-    ///   mirroring what Home's create button does with a create it cannot land.
-    /// - **Anything else** — the server rejected this photo on its merits, or the session
-    ///   expired. Friendly copy, nothing inserted, exactly as before.
-    ///
-    /// `isOffline` comes from the view's current path/Work Offline availability:
-    /// it selects a **path**, never durability. Every route ends with the
-    /// photo either in the document or reported — none of them can silently drop it.
-    func insertPhoto(isOffline: Bool = false, loadingData: @Sendable () async throws -> Data?) async {
-        guard canInsertPhoto else { return }
-        // Clear a previous failure's copy, like every other async intent method —
-        // otherwise a successful retry leaves the red banner on screen.
-        clearError()
-        isUploadingPhoto = true
-        defer { isUploadingPhoto = false }
-        // Held outside the `do` so the retryable catch can queue the very bytes the upload
-        // failed to send, rather than asking the picker for them again.
-        var preparedData: Data?
-        do {
-            guard let originalData = try await loadingData() else { return }
-            // Decoding a 48 MP HEIC and re-encoding it must not block the main
-            // thread (the uploading spinner would freeze). `preparedJPEGData` is a
-            // pure function over Sendable values, so it can run anywhere.
-            let prepared = await Task.detached(priority: .userInitiated) {
-                preparedJPEGData(from: originalData)
-            }.value
-            guard let jpegData = prepared else {
-                reportPhotoFailure()
-                return
-            }
-            preparedData = jpegData
-            // No point attempting an upload that cannot land: offline it fails, and for a
-            // document the server has never seen it 404s at an id only this device knows.
-            if isOffline || isLocalDocument {
-                queuePendingPhoto(jpegData)
-                return
-            }
-            let mediaCheckPath = try await client.uploadAttachment(
-                documentID: documentID, fileName: "photo.jpg", contentType: "image/jpeg", data: jpegData)
-            guard let urlString = await readyMediaURLString(fromMediaCheckPath: mediaCheckPath) else {
-                reportPhotoFailure()
-                return
-            }
-            insertImageBlock(url: urlString)
-        } catch let error as DocsAPIError where retryableSaveFailure(error) {
-            // The network went away, or the server is briefly unwell. The photo is already
-            // prepared and the replay exists to send it — losing it here would be gratuitous.
-            guard let jpegData = preparedData else {
-                reportPhotoFailure()
-                return
-            }
-            queuePendingPhoto(jpegData)
-        } catch {
-            reportPhotoFailure()
-        }
-    }
-
-    /// The document can go away mid-upload (404 revalidation, or a delete). Its
-    /// terminal message must not be masked by copy inviting a retry that the now
-    /// disabled button can't perform.
-    /// Store the prepared photo on this device and put a placeholder in the document for the
-    /// replay to resolve.
-    private func queuePendingPhoto(_ jpegData: Data) {
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        // The replay needs to know whose photo this is: records survive sign-out, and origin
-        // identifies the server rather than the account.
-        guard let ownerUserID = signedInUser.userID else {
-            reportPhotoFailure()
-            return
-        }
-        guard
-            let placeholderURL = saveCoordinator.queuePendingAttachment(
-                documentID: documentID, ownerUserID: ownerUserID, jpegData: jpegData)
-        else {
-            reportPhotoFailure()
-            return
-        }
-        // A fenced code block can swallow the inserted line whole, in which case the document
-        // never gained an image and the record we just minted names nothing. Drop it rather
-        // than leave a photo on disk that no pass will ever collect against a real reference.
-        guard insertImageBlock(url: placeholderURL) else {
-            saveCoordinator.discardPendingAttachment(
-                localID: pendingAttachmentID(fromPlaceholderURL: placeholderURL) ?? UUID())
-            return
-        }
-    }
-
-    /// Called by the save coordinator in the **same turn** it rewrites the stored draft, so this
-    /// screen's in-memory copy can never reintroduce a placeholder the replay has just resolved.
-    ///
-    /// Rewrites the block's kind in place, keeping `EditorBlock.id`: the live-editing diff is
-    /// keyed on those ids, and re-minting one would read as a whole-block replace. Deliberately
-    /// does **not** call `markDirty` — the draft already holds the resolved URL, so dirtying
-    /// would enqueue a save that says nothing new.
-    func adoptResolvedAttachmentURL(placeholder: String, resolved: String) {
-        guard let localID = pendingAttachmentID(fromPlaceholderURL: placeholder) else { return }
-        for index in blocks.indices {
-            guard case .image(let alt, let url) = blocks[index].kind,
-                pendingAttachmentID(fromPlaceholderURL: url) == localID
-            else { continue }
-            blocks[index].kind = .image(alt: alt, url: resolved)
-        }
-        rawMarkdown = markdownRewritingPendingAttachment(rawMarkdown, localID: localID, resolvedURL: resolved)
-        savedMarkdown = markdownRewritingPendingAttachment(savedMarkdown, localID: localID, resolvedURL: resolved)
-        // The comparison basis for `serverChanged(fetched:)`. Left stale, the next revalidation
-        // reads the replay's own push as a remote edit — a spurious "Document updated" banner
-        // mid-edit, or a needless `install()` that re-identifies the block and drops the caret.
-        displayedSourceMarkdown = markdownRewritingPendingAttachment(
-            displayedSourceMarkdown, localID: localID, resolvedURL: resolved)
-    }
-
     /// What the image leaf should render for a queued photo.
     func pendingAttachmentDisplay(forPlaceholderURL url: String) -> PendingAttachmentDisplay? {
         guard let localID = pendingAttachmentID(fromPlaceholderURL: url) else { return nil }
@@ -3168,300 +1097,9 @@ final class EditorViewModel {
         return data
     }
 
-    func retryPendingAttachment(placeholderURL: String) {
-        guard let localID = pendingAttachmentID(fromPlaceholderURL: placeholderURL) else { return }
-        saveCoordinator.retryPendingAttachment(localID: localID)
-    }
-
-    /// Remove a queued photo's block and its record together.
-    ///
-    /// **Both representations have to lose it, not just `blocks`.** In reading mode
-    /// `currentMarkdown()` is `rawMarkdown` — the authoritative source `insertImageBlock`'s own
-    /// reading branch maintains — so dropping the block alone leaves the placeholder in the body
-    /// that gets saved. The flush would then see no change, write no draft, and the record would
-    /// be discarded anyway: the document's saves parked forever on a placeholder nothing can
-    /// resolve, with no image left on screen to offer Remove. That is the exact wedge this
-    /// button exists to clear.
-    ///
-    /// The record goes **last**, and only once the body provably no longer names it — the record
-    /// is what makes the placeholder resolvable, so it must outlive any state that still refers
-    /// to one.
-    func removePendingAttachment(blockID: UUID) {
-        guard let index = blocks.firstIndex(where: { $0.id == blockID }) else { return }
-        guard case .image(_, let url) = blocks[index].kind,
-            let localID = pendingAttachmentID(fromPlaceholderURL: url)
-        else { return }
-        blocks.remove(at: index)
-        rawMarkdown = markdownRemovingPendingAttachment(rawMarkdown, localID: localID)
-        markDirty()
-        flushPendingChanges()
-        // If anything still names it, keep the record: a resolvable placeholder is recoverable,
-        // an unresolvable one is not.
-        guard !markdownReferencesPendingAttachment(currentMarkdown(), localID: localID) else { return }
-        saveCoordinator.discardPendingAttachment(localID: localID)
-    }
-
-    private func reportPhotoFailure() {
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        showError(Self.photoErrorKey)
-    }
-
-    /// Polls media-check until the attachment is ready and returns the absolute
-    /// media URL to embed (matching what the web client persists). Falls back to
-    /// the URL derived from the upload key if readiness can't be confirmed in
-    /// time — the upload already succeeded, so the URL must never be lost.
-    private func readyMediaURLString(fromMediaCheckPath path: String) async -> String? {
-        await client.readyMediaURLString(
-            fromMediaCheckPath: path,
-            maxAttempts: Self.mediaCheckMaxAttempts,
-            retryInterval: mediaCheckRetryInterval)
-    }
-
-    /// Mirrors the divider slash behavior: replace a focused empty paragraph in
-    /// place, otherwise insert below the focused block, and always leave an
-    /// editable paragraph after the image (an image is a non-editable leaf).
-    ///
-    /// The upload can outlive the editing session: neither Done nor a navigation
-    /// pop cancels the picker's `Task`. **Every** path therefore persists
-    /// immediately rather than through `markDirty`'s debounce, whose `autosaveTask`
-    /// is owned by this view model — a pop releases the last strong reference, so
-    /// the debounced `self?.flushPendingChanges()` no-ops and the finished upload
-    /// is silently lost. A pop also leaves `mode` untouched (only `finishEditing`
-    /// sets `.reading`), so this must not be keyed off the mode. Flushing enqueues
-    /// on the app-scoped save coordinator, which owns its `Task`s precisely so
-    /// navigating away can never cancel a save.
-    /// Returns whether the document actually gained the image, so a caller that minted state
-    /// for it (a queued photo's record) can drop that state rather than leave it naming nothing.
-    @discardableResult
-    private func insertImageBlock(url: String) -> Bool {
-        // The document may have been deleted, or gone 404, while the photo was
-        // uploading. Saving now would resurrect it — `discardPendingWork` has
-        // already removed its draft, and `enqueue` would write a fresh one.
-        guard hasLoadedContent, !isDocumentDiscarded else { return false }
-        defer { flushPendingChanges() }
-
-        // The session already ended (Done was tapped while the upload was in
-        // flight). Append to the authoritative source — `blocks` may be a lossy
-        // parse of it — rather than to a serialization that would rewrite what the
-        // user actually wrote.
-        if mode == .reading {
-            let source = currentMarkdown()
-            let appended = markdownAppendingImage(to: source, url: url)
-            // A source whose tail is an unterminated code fence swallows anything
-            // appended to it (`closesCodeFence` never matches a blank line), so the
-            // image would render as literal code. Never rewrite the source to make
-            // room, and never report success without producing an image.
-            guard addsImage(to: source, after: appended, url: url) else {
-                reportPhotoFailure()
-                return false
-            }
-            rawMarkdown = appended
-            // Append only the new image block rather than re-parsing the whole
-            // document (`parseEditorBlocks(appended)`, as this used to do): a fresh
-            // parse mints a brand-new `EditorBlock.id` for EVERY block, so a
-            // subsequent live forward would diff the whole document as a delete-all
-            // + reinsert and clobber a concurrent peer's edits. `markdownAppendingImage`
-            // only ever adds a trailing, blank-line-separated image line, so appending
-            // the equivalent block to the existing (id-stable) array reproduces exactly
-            // what re-parsing `appended` would show, without disturbing any other
-            // block's identity.
-            blocks.append(EditorBlock(kind: .image(alt: "", url: url)))
-            markDirty()
-            return true
-        }
-
-        let image = EditorBlock(kind: .image(alt: "", url: url))
-        let trailing = EditorBlock(kind: .paragraph)
-        var updated = blocks
-        if let focusedBlockID, let index = blockIndex(focusedBlockID) {
-            if updated[index].kind == .paragraph, updated[index].text.isEmpty {
-                updated[index] = image
-                updated.insert(trailing, at: index + 1)
-            } else {
-                updated.insert(image, at: index + 1)
-                updated.insert(trailing, at: index + 2)
-            }
-        } else {
-            updated.append(image)
-            updated.append(trailing)
-        }
-        // Blocks mode saves `serializeMarkdown(blocks)`, and `MarkdownYjs.encode`
-        // re-parses exactly that — so a neighbouring paragraph holding a bare "```"
-        // turns the serialized image line into code and the photo never reaches the
-        // server, even though the editor still shows it. Verify against the *saved*
-        // representation, not the block array.
-        guard addsImage(to: currentMarkdown(), after: serializeMarkdown(updated), url: url) else {
-            reportPhotoFailure()
-            return false
-        }
-        blocks = updated
-        focusBlock(trailing.id, cursorAt: 0)
-        markDirty()
-        return true
-    }
-
-    // MARK: - File attachments
-
-    func requestAttachmentInsertion() {
-        guard canInsertAttachment else { return }
-        isAttachmentImporterPresented = true
-    }
-
-    /// Uploads a picked file and inserts a `.attachment` block on success only.
-    ///
-    /// Mirrors `insertPhoto` deliberately, including the parts that look
-    /// defensive: a cancelled pick is a silent no-op (nil in, nothing out), no
-    /// placeholder block is ever created, and the insert verifies against the
-    /// *saved* markdown before it commits. The one addition is
-    /// `AttachmentImportError.tooLarge`, which gets its own copy — "please try
-    /// again" is useless advice for a file that will always be too big.
-    func insertAttachment(loadingFile: @Sendable () async throws -> PreparedAttachmentFile?) async {
-        guard canInsertAttachment else { return }
-        clearError()
-        isUploadingAttachment = true
-        defer { isUploadingAttachment = false }
-        do {
-            guard let file = try await loadingFile() else { return }
-            let mediaCheckPath = try await client.uploadAttachment(
-                documentID: documentID, fileName: file.fileName, contentType: file.contentType, data: file.data)
-            guard let urlString = await readyMediaURLString(fromMediaCheckPath: mediaCheckPath) else {
-                reportAttachmentFailure()
-                return
-            }
-            insertAttachmentBlock(name: file.fileName, url: urlString)
-        } catch AttachmentImportError.tooLarge {
-            reportAttachmentFailure(Self.fileTooLargeErrorKey)
-        } catch {
-            reportAttachmentFailure()
-        }
-    }
-
-    private func reportAttachmentFailure(_ key: L10nKey? = nil) {
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        showError(key ?? Self.fileErrorKey)
-    }
-
-    /// The block-placing twin of `insertImageBlock`, and it must stay one: every
-    /// comment there about not resurrecting a deleted document, not re-parsing
-    /// the whole document (which would re-mint every block id), and verifying
-    /// against the saved representation applies here for the same reasons.
-    private func insertAttachmentBlock(name: String, url: String) {
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        defer { flushPendingChanges() }
-
-        if mode == .reading {
-            let source = currentMarkdown()
-            let appended = markdownAppendingAttachment(to: source, name: name, url: url)
-            guard addsAttachment(to: source, after: appended, url: url) else {
-                reportAttachmentFailure()
-                return
-            }
-            rawMarkdown = appended
-            blocks.append(EditorBlock(kind: .attachment(name: name, url: url)))
-            markDirty()
-            return
-        }
-
-        let attachment = EditorBlock(kind: .attachment(name: name, url: url))
-        let trailing = EditorBlock(kind: .paragraph)
-        var updated = blocks
-        if let focusedBlockID, let index = blockIndex(focusedBlockID) {
-            if updated[index].kind == .paragraph, updated[index].text.isEmpty {
-                updated[index] = attachment
-                updated.insert(trailing, at: index + 1)
-            } else {
-                updated.insert(attachment, at: index + 1)
-                updated.insert(trailing, at: index + 2)
-            }
-        } else {
-            updated.append(attachment)
-            updated.append(trailing)
-        }
-        guard addsAttachment(to: currentMarkdown(), after: serializeMarkdown(updated), url: url) else {
-            reportAttachmentFailure()
-            return
-        }
-        blocks = updated
-        focusBlock(trailing.id, cursorAt: 0)
-        markDirty()
-    }
-
-    /// Counts rather than asking `contains`, for the reason `addsImage` does.
-    ///
-    /// Note this only ever sees a *classified* parse: with no server origin the
-    /// count is zero on both sides and the guard refuses, which is the loud
-    /// failure a missing origin should produce.
-    private func addsAttachment(to before: String, after: String, url: String) -> Bool {
-        attachmentCount(in: after, url: url) > attachmentCount(in: before, url: url)
-    }
-
-    private func attachmentCount(in markdown: String, url: String) -> Int {
-        parseEditorBlocks(markdown, serverOrigin: serverOrigin)
-            .filter { block in
-                if case .attachment(_, let blockURL) = block.kind { return blockURL == url }
-                return false
-            }
-            .count
-    }
-
-    /// Appends a standalone, blank-line-separated attachment line. Same caveat as
-    /// `markdownAppendingImage`: it does not *guarantee* an attachment block, so
-    /// the caller must verify.
-    private func markdownAppendingAttachment(to source: String, name: String, url: String) -> String {
-        let line = "[\(name)](\(url))\n"
-        guard !source.isEmpty else { return line }
-        let endsWithNewline = source.utf8.last == 0x0A
-        return source + (endsWithNewline ? "" : "\n") + "\n" + line
-    }
-
-    /// Whether the edit actually *added* an image. **Both** insertion paths
-    /// (reading, blocks) must check this: neither may report success without
-    /// producing an image. A fenced code block — open at the end of the source,
-    /// wrapping the caret, or formed by a neighbouring block on serialization —
-    /// swallows the image line whole.
-    ///
-    /// There were three until the Markdown source tab was removed (#52), which took the
-    /// raw-markdown path and its own guard with it.
-    ///
-    /// Counts rather than asking `contains`: a document that already held a
-    /// byte-identical `![](url)` would satisfy `contains` even when the new line was
-    /// swallowed. Fresh attachment UUIDs make that unreachable today, but that is an
-    /// invariant of the *server*, not of this function.
-    private func addsImage(to before: String, after: String, url: String) -> Bool {
-        imageCount(in: after, url: url) > imageCount(in: before, url: url)
-    }
-
-    private func imageCount(in markdown: String, url: String) -> Int {
-        parseEditorBlocks(markdown, serverOrigin: serverOrigin).filter { $0.kind == .image(alt: "", url: url) }.count
-    }
-
-    /// Appends a standalone, blank-line-separated image line. That keeps it out of
-    /// a trailing paragraph — but it does **not** guarantee an `.image` block: a
-    /// source ending in an unterminated code fence swallows everything after it.
-    /// The caller must verify the result rather than assume.
-    private func markdownAppendingImage(to source: String, url: String) -> String {
-        let imageLine = "![](\(url))\n"
-        guard !source.isEmpty else { return imageLine }
-        // Compare the trailing *byte*, not the trailing Character: Swift treats
-        // "\r\n" as one extended grapheme cluster, so `hasSuffix("\n")` is false for
-        // a CRLF-terminated source and we'd add a newline that is already there.
-        let endsWithNewline = source.utf8.last == 0x0A
-        return source + (endsWithNewline ? "" : "\n") + "\n" + imageLine
-    }
-
-    func updateTitle(_ text: String) {
-        guard title != text else { return }
-        title = text
-        markDirty()
-    }
-
     // MARK: - Native title & shell metadata
 
     /// Authoritative title for native replica saves.
-    var currentNativeTitle: String { title }
-
-    /// Seeds native metadata (`title`, cached `subpages`, `lastSyncedAt`, `hasLocalCopy`, and
-    /// initial `nativeServerBaseline`) on native open without invoking classic content loading.
     ///
     /// Precedence for the authoritative title:
     /// pending save -> stored draft -> coordinator's known server title -> cached content -> row title.
@@ -3504,7 +1142,6 @@ final class EditorViewModel {
                 ?? cached?.title
         {
             title = seededTitle
-            savedTitle = seededTitle
         }
     }
 
@@ -3518,7 +1155,6 @@ final class EditorViewModel {
         hasLocalCopy = true
         if let waiting = saveCoordinator.waitingClassicContent(documentID: documentID) {
             title = waiting.title
-            savedTitle = waiting.title
         }
     }
 
@@ -3561,12 +1197,6 @@ final class EditorViewModel {
         }
     }
 
-    /// Clears a pending native title flag (for example when closing without flushing or
-    /// adopting a server copy).
-    func clearPendingNativeTitleEdit() {
-        hasPendingNativeTitleEdit = false
-    }
-
     /// Advances the in-memory native baseline timestamp after "Keep my version" resolves a
     /// recorded conflict, so subsequent edits do not re-detect the same conflict.
     func advanceNativeBaselineAfterConflict(serverUpdatedAt: Date) {
@@ -3596,7 +1226,6 @@ final class EditorViewModel {
         lastSyncedAt = Date()
         if !isTitleFocused, let serverTitle, serverTitle != title {
             title = serverTitle
-            savedTitle = serverTitle
         }
         if let serverUpdatedAt, nativeServerBaseline == nil {
             nativeServerBaseline = DraftBaseline(
@@ -3644,7 +1273,6 @@ final class EditorViewModel {
         lastSyncedAt = Date()
         if !isTitleFocused, let fetchedTitle = formatted.title, fetchedTitle != title {
             title = fetchedTitle
-            savedTitle = fetchedTitle
         }
     }
 
@@ -3667,7 +1295,6 @@ final class EditorViewModel {
             known: contentCache.content(for: documentID)?.markdown)
         if let serverTitle = formatted.title {
             title = serverTitle
-            savedTitle = serverTitle
             saveCoordinator.noteServerTitle(documentID: documentID, title: serverTitle)
         }
         nativeServerBaseline = DraftBaseline(
@@ -3686,7 +1313,7 @@ final class EditorViewModel {
     }
 
     /// Whether the native route holds unsaved local work (for status captions and conflict
-    /// indicators, where `hasLoadedContent` stays false).
+    /// indicators).
     func isNativeLocalContentUnsaved(sessionHasPendingSave: Bool) -> Bool {
         guard isNativeStateOwnedByCurrentUser else { return false }
         if hasPendingNativeTitleEdit || sessionHasPendingSave
@@ -3695,428 +1322,6 @@ final class EditorViewModel {
             return true
         }
         return saveCoordinator.storedDraft(documentID: documentID) != nil
-    }
-
-    // MARK: - Saving
-
-    /// Cancels the debounce and hands the current content to the save
-    /// coordinator, which persists a draft immediately and saves in the
-    /// background, outliving this screen.
-    func flushPendingChanges() {
-        // A composition that is no longer held still has characters nothing published.
-        settleComposition()
-        autosaveTask?.cancel()
-        autosaveTask = nil
-        dirtySince = nil
-        // `hasLoadedContent` mirrors `startEditing`'s invariant at the exit: with
-        // no content loaded, `currentMarkdown()` is the empty document, and a
-        // full-overwrite save of that destroys the server copy. `isDocumentDiscarded`
-        // (delete only — never the recoverable 404/403 state) keeps a deleted
-        // document from acquiring a fresh draft and a doomed PATCH. This is the
-        // funnel that must never be bypassed.
-        guard !isDocumentDiscarded, hasLoadedContent, isDirty else { return }
-        adoptQueuedTitleIfUnseen()
-        isDirty = false
-        let markdown = currentMarkdown()
-        if markdown == savedMarkdown, title == savedTitle {
-            return
-        }
-        savedMarkdown = markdown
-        savedTitle = title
-        displayedSourceMarkdown = markdown
-        saveCoordinator.enqueue(
-            documentID: documentID, title: title, markdown: markdown, baseline: serverBaseline,
-            editedIn: loadedSession)
-    }
-
-    /// Manual save: flushes dirty edits, and retries the last content after a
-    /// failure. The two are not exclusive — typing and undoing after a failed save
-    /// leaves `isDirty` true with content that matches `savedMarkdown`, so the
-    /// flush enqueues nothing. Returning there would swallow the retry and strand
-    /// the document behind its failed save (`reconcileDraft` pins the screen while
-    /// a failed save's draft survives).
-    func saveNow() {
-        guard !isDocumentDiscarded else { return }
-        if isDirty {
-            flushPendingChanges()
-        }
-        guard loadedSessionIsCurrent, saveCoordinator.pendingSave(documentID: documentID) == nil else { return }
-        adoptQueuedTitleIfUnseen()
-        // Retry a hard failure (`.failed`) or a queued transient one (`.pendingSync`).
-        // The latter matters when the failure happened while online (a 5xx / rate
-        // limit / HTTP-3 stall): the reconnect/foreground auto-sync triggers won't
-        // fire, so this manual retry is the only resync without a background cycle.
-        // The retry re-pushes the draft's content, so it descends from that draft's
-        // own recorded baseline.
-        // Exhaustive on purpose — see `hasUnsavedLocalContent`.
-        switch saveCoordinator.state(for: documentID) {
-        case .failed, .pendingSync:
-            // A raw-owned draft refuses the classic writer, so it retries through the raw path.
-            if saveCoordinator.storedDraft(documentID: documentID)?.replica != nil {
-                saveCoordinator.retryReplicaDraft(documentID: documentID)
-                return
-            }
-            saveCoordinator.enqueue(
-                documentID: documentID, title: savedTitle, markdown: savedMarkdown,
-                baseline: saveCoordinator.storedDraft(documentID: documentID)?.baseline, editedIn: loadedSession)
-        case .idle, .saving, .saved:
-            break
-        }
-    }
-
-    /// Puts a title resolved by `draftSyncDecision` on screen, and on the stored draft so every
-    /// replay funnel pushes the same one.
-    ///
-    /// Call sites pass the title of **any** `.push`; the guard below is what makes it an adopt.
-    /// A push that keeps the draft's own title resolves to the title already on screen and no-ops
-    /// — so the only thing that ever gets through is a title the decision took from the server,
-    /// i.e. a co-author's rename the user's draft has no claim on (they never renamed it
-    /// themselves; had they, the decision would say `.conflict` or keep theirs).
-    ///
-    /// `savedTitle` follows, so this can't read as an unsaved title edit and enqueue a spurious
-    /// save: the adopted title is already in the draft (and in the push that carries it).
-    private func adoptServerTitle(_ resolved: String) {
-        guard resolved != title else { return }
-        title = resolved
-        savedTitle = resolved
-        saveCoordinator.adoptServerTitle(documentID: documentID, title: resolved)
-    }
-
-    /// A background `syncPendingDrafts` replay can adopt a co-author's rename into this
-    /// document's queued work while this screen is open — and the editor **never refetches on
-    /// foreground** (it only flushes), which is exactly when that replay runs. Both save funnels
-    /// PATCH a title, so pushing the on-screen one would revert the rename the replay just
-    /// adopted.
-    ///
-    /// Unsaved local work outranks the server: a queued save (or the draft behind it) holds a
-    /// title the server does not have yet, written either by this editor or by a replay that has
-    /// just resolved it. Only when there is none does the newest **known server** title apply —
-    /// which is how the rename still survives once the adopted save has landed and taken its
-    /// draft with it. The one thing that outranks both is an **unflushed local rename** (`title
-    /// != savedTitle`): the user's own edit, and what makes a reconcile call two titles a
-    /// conflict rather than a merge.
-    private func adoptQueuedTitleIfUnseen() {
-        guard loadedSessionIsCurrent, title == savedTitle,
-            let newestTitle = saveCoordinator.pendingSave(documentID: documentID)?.title
-                ?? saveCoordinator.storedDraft(documentID: documentID)?.title
-                ?? saveCoordinator.knownServerTitle(documentID: documentID),
-            newestTitle != title
-        else { return }
-        title = newestTitle
-        savedTitle = newestTitle
-    }
-
-    // MARK: - Conflict resolution
-
-    /// "Keep my version": flush any in-progress edit first (so the held push captures
-    /// the newest content), then release the coordinator's enqueue-hold and push —
-    /// an unchecked, last-writer-wins overwrite the user chose (the overwritten
-    /// server version is recoverable from the web's version history).
-    func resolveConflictKeepingMine() {
-        guard loadedSessionIsCurrent, let conflict = saveCoordinator.conflict(for: documentID) else { return }
-        // The sheet promises "Overwrites the server copy", so it must never be a silent no-op.
-        // By the lifecycle rule a conflict only stands while local work exists, so this is a
-        // belt-and-braces check rather than an expected branch — but if there is genuinely
-        // nothing to push, the record is moot and pushing the *on-screen* body would overwrite
-        // the co-author with the server's own older copy. Release it instead.
-        guard
-            isDirty || saveCoordinator.pendingSave(documentID: documentID) != nil
-                || saveCoordinator.storedDraft(documentID: documentID) != nil
-        else {
-            saveCoordinator.clearResolvedConflict(documentID: documentID)
-            return
-        }
-        // Advance the **editor's** baseline too, not just the draft's. The coordinator's
-        // `resolveConflictKeepingLocal` rewrites the stored draft so a failed push isn't
-        // re-detected as the same conflict forever — but `enqueue` rebuilds the draft from
-        // whatever baseline its *caller* passes, and `flushPendingChanges` passes this one.
-        // So a stale `serverBaseline` here would clobber that advance on the very next
-        // autosave (the likely sequence: the released push fails offline, the user keeps
-        // typing) and the identical conflict would be re-detected and re-held — silently
-        // undoing the answer they just gave. The user acknowledged the server's copy and
-        // chose to overwrite it, so the on-screen content now descends from *that* server
-        // state. Only the timestamp is knowable (`SyncConflict` carries no server markdown),
-        // and only the timestamp is needed: rule 2's date check short-circuits first.
-        // Mirror the coordinator's `?? draft.markdown` fallback exactly — do NOT fabricate `""`.
-        // A legacy (baseline-less) draft leaves `serverBaseline == nil` here, and an empty
-        // baseline body makes rule 2's content tiebreak match any **empty server document**.
-        // (A `""` baseline body no longer implies fabrication: the create migration's diverged
-        // path stamps one deliberately, with a nil clock. Carrying *that* forward inherits the
-        // same tiebreak — but only after the user has answered "keep mine", so the push is what
-        // they asked for. The warning below is about inventing one they did not.) Concretely:
-        // a co-author who deliberately empties the doc would then be silently full-overwritten
-        // instead of raising a new conflict. And this value *wins*: `flushPendingChanges()`
-        // below re-enqueues with it, and `enqueue` persists the caller's baseline verbatim — so
-        // the coordinator's protection is dead code on exactly the path (a dirty editor
-        // resolving a conflict) it was written for. `currentMarkdown()` is precisely the body
-        // the flush is about to push, so the tiebreak can only ever match our own writing.
-        //
-        // The **title** rides along unchanged, and the advanced timestamp is what makes the
-        // answer stick for it too: `draftTitleOutcome` keeps the draft's title whenever the
-        // server is no newer than the baseline, so the retry after a failed push pushes the title
-        // the user chose rather than re-raising the title conflict they just answered.
-        let baselineBeforeResolving = serverBaseline
-        // With no baseline the body is the user's own (`markdownIsLocal`), which the Docs 6 save's
-        // block preservation must never read as the server copy.
-        serverBaseline = DraftBaseline(
-            serverUpdatedAt: conflict.serverUpdatedAt, markdown: serverBaseline?.markdown ?? currentMarkdown(),
-            title: serverBaseline?.title, markdownIsLocal: serverBaseline.map { $0.markdownIsLocal } ?? true,
-            bodyIsUnknown: serverBaseline?.bodyIsUnknown)
-        flushPendingChanges()
-        // **Re-check after the flush.** `isDirty` is not proof there is anything to push:
-        // `flushPendingChanges` enqueues nothing when the content serializes back to
-        // `savedMarkdown` (the user edited and then undid it). The pre-flush guard passed, the
-        // flush no-opped, `resolveConflictKeepingLocal` found no queued slot and no draft and
-        // started nothing — yet the conflict was cleared, so the next clean revalidation
-        // installed the co-author's body. The sheet promised "Overwrites the server copy" and
-        // the user got precisely the outcome they declined. With nothing to push, the record is
-        // simply moot: release it and leave the baseline alone.
-        guard
-            saveCoordinator.pendingSave(documentID: documentID) != nil
-                || saveCoordinator.storedDraft(documentID: documentID) != nil
-        else {
-            // Nothing was pushed, so do not pretend we overwrote anything: put the baseline back.
-            serverBaseline = baselineBeforeResolving
-            saveCoordinator.clearResolvedConflict(documentID: documentID)
-            return
-        }
-        saveCoordinator.resolveConflictKeepingLocal(documentID: documentID)
-    }
-
-    /// "Keep the server version": the one sanctioned discard. In order: **flush** any
-    /// in-progress edit into the (held) draft, end the editing session, **fetch** the
-    /// server body, re-check that nothing changed under the await, and only then discard
-    /// the local work and install what was fetched. Nothing is destroyed until the body
-    /// that replaces it is in hand, and no content is ever taken from the conflict record
-    /// itself — it carries none by design.
-    func resolveConflictKeepingServer() async {
-        guard loadedSessionIsCurrent, saveCoordinator.conflict(for: documentID) != nil else { return }
-        // **End the editing session properly, and do it before the fetch.** `finishEditing()`
-        // is that teardown — flush, resync `rawMarkdown` to the edited blocks (only when they
-        // diverged), reset mode/focus/selection, clear the error — and reusing it is what
-        // keeps this in step with it. Hand-rolling the same steps had already drifted twice:
-        //
-        // 1. It cleared `isDirty` **without flushing**, so text typed after the pill appeared
-        //    lived only in `blocks`. On every non-success exit below (the failed fetch — the
-        //    *common* case here; `mayPredateSave`; a superseded generation) the screen went on
-        //    rendering it while it existed in no draft, and with `isDirty` false
-        //    `flushPendingChanges` early-returns forever, so navigating away lost it silently.
-        // 2. It omitted the `rawMarkdown` resync, leaving the reading-mode source stale after
-        //    a flushed edit.
-        //
-        // Flushing here costs nothing: the conflict is still recorded, so `enqueue` takes the
-        // hold — nothing is pushed, the edit merely lands in the draft/queued slot, which the
-        // snapshot below already treats as "part of what the user chose to discard". The
-        // success path discards it as intended; every failure path leaves the screen exactly
-        // backed by disk.
-        finishEditing()
-
-        // **Fetch before discarding.** Deleting the draft first and *then* refreshing
-        // meant a failed fetch — the common case, since a conflict is usually reviewed
-        // on the same flaky connection that caused it — left the discarded body still on
-        // screen with nothing backing it on disk, the conflict record cleared, and the
-        // stale baseline intact. The next keystroke would then full-overwrite the server
-        // copy the user had explicitly chosen to keep. The draft may only be destroyed
-        // once the body that replaces it is actually in hand.
-        clearError()
-        // Unreachable for a local document — no conflict can be recorded against an id the
-        // server has never seen — but this is a *discarding* path, so it states the invariant
-        // rather than relying on that. Returning keeps both the record and the draft.
-        guard !isLocalDocument else { return }
-        revalidationGeneration += 1
-        let generation = revalidationGeneration
-        let diagnosticsMarker = diagnostics?.marker()
-        // The exact local work the user chose to discard. Only *this* may be destroyed —
-        // note the held save is part of it (the enqueue-hold parks one whenever they kept
-        // typing after the conflict landed), so this is a snapshot to compare against, not
-        // an expectation of "nothing pending".
-        let discardedDraft = saveCoordinator.storedDraft(documentID: documentID)
-        let discardedSave = saveCoordinator.pendingSave(documentID: documentID)
-        do {
-            let saveMarker = saveCoordinator.saveMarker(documentID: documentID)
-            let fetched = try await client.formattedContent(documentID: documentID)
-            let (formatted, leafNesting) = await recoveringLeafNesting(
-                fetched, availabilityToken: availability.token)
-            guard generation == revalidationGeneration, !Task.isCancelled, loadedSessionIsCurrent else { return }
-            // A body that may predate one of our own saves must never be installed (it
-            // would resurrect what that save replaced, and the next full-overwrite save
-            // would push it back). Keep the draft and the conflict so the user can retry.
-            guard !saveCoordinator.mayPredateSave(saveMarker) else {
-                showError(.editor_error_refresh)
-                return
-            }
-            // The user can tap straight back into the document while this fetch is in
-            // flight — ending the editing session above does not lock the screen. Work
-            // made *after* they chose the server copy was never part of that choice, so
-            // installing over it would destroy an edit they never agreed to discard (on
-            // screen *and* on disk). Compare against the snapshot rather than demanding
-            // "nothing pending": a save already held by the enqueue-hold *is* part of what
-            // they chose to discard. Bail out and leave the conflict standing; the pill is
-            // still there, so they can decide again with the new edit in hand.
-            guard !isDirty,
-                saveCoordinator.pendingSave(documentID: documentID) == discardedSave,
-                saveCoordinator.storedDraft(documentID: documentID) == discardedDraft
-            else { return }
-            // The winning body is in hand: now it is safe to cost the user their draft.
-            guard saveCoordinator.resolveConflictKeepingServer(documentID: documentID) else {
-                showError(
-                    .editor_error_refresh,
-                    detail: saveCoordinator.failureReport(for: documentID))
-                return
-            }
-            installFetched(formatted, leafNesting: leafNesting)
-            markAvailableAgain()
-            await loadChildren()
-        } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-            guard generation == revalidationGeneration else { return }
-            becomeUnavailable()
-            errorDetail = requestFailureDetail(after: diagnosticsMarker, in: diagnostics)
-        } catch {
-            guard generation == revalidationGeneration else { return }
-            // The draft and the conflict record both survive, so the pill and sheet stay
-            // available and everything on screen is still backed by disk.
-            showError(
-                .editor_error_refresh,
-                detail: requestFailureDetail(after: diagnosticsMarker, in: diagnostics))
-        }
-    }
-
-    /// The user is about to make local work that will full-overwrite a server body the app
-    /// has **already fetched and shown them** (the "Updated" banner's stash). Dropping that
-    /// stash silently is the same defect as skipping detection in `apply`'s dirty branch,
-    /// just on the other side of the race: type one character *before* the fetch resolves and
-    /// the push is held and the user is asked; type one character *after* it resolves and the
-    /// identical push used to go through unchecked — no pill, no prompt, and the co-author's
-    /// edit gone. Whether a destructive push is checked must not depend on when the finger
-    /// lands, so record the conflict as the stash is abandoned.
-    ///
-    /// Guarded exactly like the other detection sites: no save may be in flight (the
-    /// coordinator's invariant), and rule 1 is fed from `lastConfirmedPush(documentID:)` so a
-    /// body that is *our own* confirmed write never conflicts against the user.
-    private func abandonPendingFreshContent() {
-        guard let pending = pendingFreshContent else {
-            updateAvailable = false
-            return
-        }
-        updateAvailable = false
-        pendingFreshContent = nil
-        guard !saveCoordinator.hasSaveInFlight(documentID: documentID) else {
-            // Same rule as `apply`: a stash abandoned while a save is on the wire is still an
-            // observed server body. Hand it over rather than dropping it — this was the one
-            // detection site left that discarded an observation instead of deferring it.
-            saveCoordinator.noteServerObservedDuringSave(
-                documentID: documentID, serverUpdatedAt: pending.serverUpdatedAt, markdown: pending.markdown)
-            return
-        }
-        // Optional baseline, and the draft's own clock for rule 3 — see `apply`'s dirty branch:
-        // a legacy (baseline-less) draft must not be the one case that gets no detection.
-        // The stash carries the title of the fetch that produced it, and `reconcileClean` already
-        // applied that title on the spot (titles are never stashed, only bodies) — so an
-        // untouched on-screen title still equals it and nothing here conflicts. If the user
-        // renamed it since, the two disagree against a baseline older than both: the "renamed on
-        // both sides" conflict, asked about rather than full-overwritten. Nothing is adopted
-        // here: the title is already on screen.
-        let draft = saveCoordinator.storedDraft(documentID: documentID)
-        switch draftSyncDecision(
-            baseline: serverBaseline,
-            lastPushedMarkdown: saveCoordinator.lastConfirmedPush(documentID: documentID),
-            localMarkdown: currentMarkdown(),
-            draftTitle: title,
-            draftUpdatedAt: draft?.updatedAt ?? dirtySince ?? Date(),
-            serverTitle: pending.title,
-            serverUpdatedAt: pending.serverUpdatedAt,
-            serverMarkdown: pending.markdown)
-        {
-        case .conflict, .discardServerWins:
-            saveCoordinator.recordConflict(documentID: documentID, serverUpdatedAt: pending.serverUpdatedAt)
-        case .push:
-            break  // nothing to ask about; the stash is simply abandoned
-        }
-    }
-
-    /// After an edit to the text or kind of `ids`: a nested link line the edit left unable to
-    /// nest (prose now, or a heading) steps out past its nested siblings instead of being zeroed
-    /// in place by `markDirty`'s normalization — which would end the list there and flatten
-    /// every nested sibling after it (`detachingUnnestableBlocks`). An edit that keeps a link
-    /// line a link line, or touches no nested block, changes nothing here. Written only when it
-    /// moves something, so an ordinary keystroke doesn't rewrite the array.
-    private func detachBlocksThatNoLongerNest(_ ids: [UUID]) {
-        let detached = detachingUnnestableBlocks(Set(ids), in: blocks)
-        if detached.map(\.id) != blocks.map(\.id) || detached.map(\.indent) != blocks.map(\.indent) {
-            blocks = detached
-        }
-    }
-
-    private func markDirty() {
-        // A composition whose block lost focus without an unmark is published by the next edit
-        // anywhere (`publishComposition` clears the held text before it re-enters here, so this
-        // cannot recurse).
-        settleComposition()
-        // Every edit funnels here, so this is where a stranded indent (a parent
-        // deleted, converted or moved away) is put right. Written only when it
-        // changes anything, so an ordinary keystroke doesn't rewrite the array.
-        let normalized = normalizedListIndents(blocks)
-        if normalized.map(\.indent) != blocks.map(\.indent) {
-            blocks = normalized
-        }
-
-        // `dirtySince` FIRST: `abandonPendingFreshContent` feeds it to rule 3 as the local clock
-        // for a baseline-less document, and a nil `dirtySince` there falls back to `Date()` —
-        // which is always within tolerance of the server, so rule 3 would answer `.push`
-        // unconditionally and drop the fetched server body with no conflict recorded.
-        let now = Date()
-        if dirtySince == nil {
-            dirtySince = now
-        }
-        abandonPendingFreshContent()
-        isDirty = true
-        if let dirtySince, now.timeIntervalSince(dirtySince) >= Self.maxAutosaveDeferral,
-            !holdsUnpublishedComposition
-        {
-            flushPendingChanges()
-            return
-        }
-        let interval = autosaveInterval
-        autosaveTask?.cancel()
-        autosaveTask = Task { [weak self] in
-            try? await Task.sleep(for: interval)
-            guard !Task.isCancelled else { return }
-            // A composition in progress is not saved by the timer; this attempt is dropped. The
-            // commit reaches `markDirty` (or `settleComposition` does) and arms a fresh timer.
-            guard let self, !self.holdsUnpublishedComposition else { return }
-            self.flushPendingChanges()
-        }
-    }
-
-    // MARK: - Helpers
-
-    private func blockIndex(_ blockID: UUID) -> Int? {
-        blocks.firstIndex { $0.id == blockID }
-    }
-
-    private func focusBlock(_ blockID: UUID, cursorAt offset: Int) {
-        focusedBlockID = blockID
-        cursorRequest = CursorRequest(blockID: blockID, offset: offset)
-        // Programmatic caret moves don't echo back through the text view's
-        // delegate, so keep the tracked selection in sync here.
-        selection = NSRange(location: offset, length: 0)
-    }
-
-    private func isListKind(_ kind: BlockKind) -> Bool {
-        blockIsListItem(kind)
-    }
-
-    private func continuationKind(after kind: BlockKind) -> BlockKind {
-        switch kind {
-        case .bulletItem:
-            return .bulletItem
-        case .numberedItem:
-            return .numberedItem
-        case .checklistItem:
-            return .checklistItem(checked: false)
-        default:
-            return .paragraph
-        }
     }
 }
 

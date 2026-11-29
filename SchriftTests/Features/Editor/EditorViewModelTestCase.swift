@@ -36,7 +36,8 @@ class EditorViewModelTestCase: XCTestCase {
 
     func makeEnvironment(
         title: String = "Untitled document",
-        autosaveInterval: Duration = .seconds(10)
+        autosaveInterval: Duration = .seconds(10),
+        docs6Config: Bool = false
     ) -> (
         viewModel: EditorViewModel, coordinator: DocumentSaveCoordinator, draftStore: PendingDraftStore,
         contentCache: DocumentContentCacheStore
@@ -66,10 +67,13 @@ class EditorViewModelTestCase: XCTestCase {
             contentCache: contentCache,
             createStore: PendingDocumentCreateStore(userDefaults: UserDefaults(suiteName: suiteName)!),
             deleteStore: PendingDocumentDeleteStore(userDefaults: UserDefaults(suiteName: suiteName)!),
+            // Isolated too: `cachedDocs6Org()` reads this suite's config store, so a config
+            // cached in `UserDefaults.standard` cannot decide a local mint here.
+            listCache: DocumentCacheStore(userDefaults: UserDefaults(suiteName: suiteName)!),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off: the default reads `UserDefaults.standard`, so a simulator with the native
-        // editor on would refuse every local mint these tests expect.
-        coordinator.nativeEditorEnabled = { false }
+        // A device that has talked to this Docs 6 server: the cached config is what gives a
+        // local mint a collaboration org to seed its replica from.
+        if docs6Config { coordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0")) }
         let viewModel = EditorViewModel(
             client: client,
             documentID: documentID,
@@ -97,7 +101,8 @@ class EditorViewModelTestCase: XCTestCase {
     /// `signedInUserID` is what the account-scoped paths read; pass nil for the shape where
     /// `/users/me/` has never answered on this install, which is the one that cannot mint.
     func makeLocalEnvironment(
-        signedInUserID: UUID? = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+        signedInUserID: UUID? = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!,
+        docs6Config: Bool = false
     ) -> (
         viewModel: EditorViewModel, coordinator: DocumentSaveCoordinator, document: Document,
         draftStore: PendingDraftStore, children: DocumentChildrenCacheStore,
@@ -112,13 +117,18 @@ class EditorViewModelTestCase: XCTestCase {
         let childrenCache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contentCache,
             createStore: createStore,
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.com", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off for the same reason as `makeEnvironment`.
-        coordinator.nativeEditorEnabled = { false }
+        // A device that has talked to this Docs 6 server: the cached config is what gives a
+        // local mint a collaboration org to seed its replica from.
+        if docs6Config { coordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0")) }
         let document = coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil,
             ownerUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)

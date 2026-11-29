@@ -2,19 +2,16 @@ import XCTest
 
 @testable import Schrift
 
-/// The native editor's live gate: the native editor on, the server's Docs 6
-/// collaboration socket, and the document's `abilities.update`.
+/// The native editor's live gate: the server's Docs 6 collaboration socket and
+/// the document's `abilities.update`.
 final class NativeLiveCollaborationGateTests: XCTestCase {
-    func testNativeLiveNeedsAllThreeInputs() {
-        XCTAssertTrue(
-            nativeLiveCollaborationEligible(
-                nativeEnabled: true, serverSupports: true, canUpdate: true))
-        for missing in 0..<3 {
-            var inputs = [true, true, true]
+    func testNativeLiveNeedsBothInputs() {
+        XCTAssertTrue(nativeLiveCollaborationEligible(serverSupports: true, canUpdate: true))
+        for missing in 0..<2 {
+            var inputs = [true, true]
             inputs[missing] = false
             XCTAssertFalse(
-                nativeLiveCollaborationEligible(
-                    nativeEnabled: inputs[0], serverSupports: inputs[1], canUpdate: inputs[2]),
+                nativeLiveCollaborationEligible(serverSupports: inputs[0], canUpdate: inputs[1]),
                 "input \(missing) is required")
         }
     }

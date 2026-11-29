@@ -128,7 +128,6 @@ struct EditorScreen: View {
         guard viewModel.loadedSession.isAnotherAccount(than: viewModel.saveCoordinator.signedInSession) else {
             return nil
         }
-        viewModel.endForAccountChange()
         // A document only this device holds was the previous account's: there is nothing to
         // reload it as, so the screen closes instead. The model is replaced either way, so the
         // old one's content never stays on screen under the new account.

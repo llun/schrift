@@ -84,12 +84,12 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
             draftStore: draftStore,
             replicaStore: replicaStore,
             contentCache: contentCache,
+            // Isolated: `cachedDocs6Org()` reads this suite's config store, so a config cached
+            // in `UserDefaults.standard` cannot route these classic tests natively.
+            listCache: DocumentCacheStore(userDefaults: UserDefaults(suiteName: suiteName)!),
             backgroundTasks: backgroundTasks,
             sleep: sleep
         )
-        // Pinned off: the default reads `UserDefaults.standard`, where the native editor is on,
-        // so these classic tests would otherwise run the native path.
-        coordinator.nativeEditorEnabled = { false }
         return (coordinator, draftStore, contentCache)
     }
 

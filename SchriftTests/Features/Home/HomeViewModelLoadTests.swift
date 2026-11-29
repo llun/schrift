@@ -565,8 +565,16 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: draftStore,
-            contentCache: DocumentContentCacheStore(directory: cacheDir), backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
+            // Isolated: `cachedDocs6Org()` reads this suite's config store, so a config cached
+            // in `UserDefaults.standard` cannot route this replay natively. The replica store
+            // is isolated with it — an empty marker beside the real Application Support
+            // directory would read every document as native-owned and skip the replay.
+            replicaStore: ReplicaStore(
+                directory: cacheDir.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suiteName)!)),
+            contentCache: DocumentContentCacheStore(directory: cacheDir),
+            listCache: DocumentCacheStore(userDefaults: UserDefaults(suiteName: suiteName)!),
+            backgroundTasks: .noop, sleep: neverSleep)
         let viewModel = HomeViewModel(
             client: client, cache: makeCache(), saveCoordinator: coordinator, userDefaults: preferences)
 

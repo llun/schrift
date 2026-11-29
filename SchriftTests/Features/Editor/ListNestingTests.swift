@@ -2,36 +2,9 @@ import XCTest
 
 @testable import Schrift
 
-/// Nested list items: the pure nesting rules in `EditorBlock.swift` and the
-/// editor's indent, outdent, Return and backspace behaviour built on them.
+/// Nested list items: the pure nesting rules in `EditorBlock.swift`.
 @MainActor
 final class ListNestingTests: XCTestCase {
-    private var suiteNames: [String] = []
-
-    private func makeViewModel(blocks: [EditorBlock]) -> EditorViewModel {
-        let client = DocsAPIClient(
-            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
-            cookieProvider: { [] })
-        let suiteName = "ListNestingTests.\(UUID().uuidString)"
-        suiteNames.append(suiteName)
-        let draftStore = signedInDraftStore(UserDefaults(suiteName: suiteName)!)
-        let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, backgroundTasks: .noop, sleep: neverSleep)
-        let viewModel = EditorViewModel(client: client, documentID: UUID(), title: "Doc", saveCoordinator: coordinator)
-        viewModel.blocks = blocks
-        viewModel.mode = .blocks
-        return viewModel
-    }
-
-    override func tearDown() {
-        MockURLProtocol.reset()
-        for suiteName in suiteNames {
-            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
-        }
-        suiteNames = []
-        super.tearDown()
-    }
-
     private func bullet(_ text: String, _ indent: Int = 0) -> EditorBlock {
         EditorBlock(kind: .bulletItem, text: text, indent: indent)
     }
@@ -54,76 +27,7 @@ final class ListNestingTests: XCTestCase {
         XCTAssertEqual(normalizedListIndents(blocks).last?.indent, maxListIndent)
     }
 
-    // MARK: - Indent and outdent rules
-
-    func testTheFirstItemOfAListCannotBeIndented() {
-        let blocks = [EditorBlock(kind: .paragraph, text: "p"), bullet("a"), bullet("b")]
-        XCTAssertFalse(canIndentListItem(at: 0, in: blocks))
-        XCTAssertFalse(canIndentListItem(at: 1, in: blocks))
-        XCTAssertTrue(canIndentListItem(at: 2, in: blocks))
-    }
-
-    func testAnItemCanGoAtMostOneLevelDeeperThanTheItemAbove() {
-        let blocks = [bullet("a"), bullet("b", 1)]
-        XCTAssertFalse(canIndentListItem(at: 1, in: blocks))
-        XCTAssertTrue(canOutdentListItem(at: 1, in: blocks))
-        XCTAssertFalse(canOutdentListItem(at: 0, in: blocks))
-    }
-
-    func testChildrenMoveWithTheirItem() {
-        let blocks = [bullet("a"), bullet("b"), bullet("b.1", 1), bullet("b.1.1", 2), bullet("c")]
-        XCTAssertEqual(shiftingListItem(at: 1, by: 1, in: blocks)?.map(\.indent), [0, 1, 2, 3, 0])
-        let indented = [bullet("a"), bullet("b", 1), bullet("b.1", 2), bullet("c")]
-        XCTAssertEqual(shiftingListItem(at: 1, by: -1, in: indented)?.map(\.indent), [0, 0, 1, 0])
-    }
-
-    /// Outdenting an item makes its later siblings its children, as BlockNote
-    /// does: an item never jumps over the siblings below it.
-    func testOutdentingAnItemAdoptsItsLaterSiblings() {
-        let blocks = [bullet("a"), bullet("b", 1), bullet("c", 1)]
-        XCTAssertEqual(shiftingListItem(at: 1, by: -1, in: blocks)?.map(\.indent), [0, 0, 1])
-    }
-
-    func testAShiftThatIsNotAllowedReturnsNil() {
-        let blocks = [bullet("a"), EditorBlock(kind: .paragraph, text: "p")]
-        XCTAssertNil(shiftingListItem(at: 0, by: 1, in: blocks))
-        XCTAssertNil(shiftingListItem(at: 0, by: -1, in: blocks))
-        XCTAssertNil(shiftingListItem(at: 1, by: 1, in: blocks))
-    }
-
-    // MARK: - Subtree extent and indent inset
-
-    func testSubtreeEndCoversEveryDeeperItemUntilTheNextSibling() {
-        let blocks = [bullet("a"), bullet("b"), bullet("b.1", 1), bullet("b.1.1", 2), bullet("c")]
-        XCTAssertEqual(listSubtreeEnd(of: 1, in: blocks), 4)
-        XCTAssertEqual(listSubtreeEnd(of: 2, in: blocks), 4)
-        XCTAssertEqual(listSubtreeEnd(of: 3, in: blocks), 4)
-        XCTAssertEqual(listSubtreeEnd(of: 0, in: blocks), 1)
-    }
-
-    func testSubtreeOfALeafItemIsJustItself() {
-        let blocks = [bullet("a"), bullet("b")]
-        XCTAssertEqual(listSubtreeEnd(of: 0, in: blocks), 1)
-        XCTAssertEqual(listSubtreeEnd(of: 1, in: blocks), 2, "the last item ends at the array's end")
-    }
-
-    func testSubtreeStopsAtANonListBlockEvenIfItCarriesAnIndent() {
-        let blocks = [bullet("a"), EditorBlock(kind: .paragraph, text: "p", indent: 1), bullet("b", 1)]
-        XCTAssertEqual(listSubtreeEnd(of: 0, in: blocks), 1)
-    }
-
-    func testSubtreeExtendsToTheEndOfTheDocumentWhenNothingShallowerFollows() {
-        let blocks = [bullet("a"), bullet("a.1", 1), bullet("a.2", 1)]
-        XCTAssertEqual(listSubtreeEnd(of: 0, in: blocks), 3)
-    }
-
-    func testSubtreeMixesListKindsAtDeeperLevels() {
-        let blocks = [
-            bullet("a"), EditorBlock(kind: .checklistItem(checked: false), text: "t", indent: 1),
-            EditorBlock(kind: .numberedItem, text: "n", indent: 1),
-        ]
-        XCTAssertEqual(listSubtreeEnd(of: 0, in: blocks), 3)
-    }
+    // MARK: - Indent inset
 
     func testIndentInsetGrowsLinearlyPerLevelAndNeverGoesNegative() {
         XCTAssertEqual(EditorBlockMetrics.listIndentInset(0), 0)
@@ -132,64 +36,5 @@ final class ListNestingTests: XCTestCase {
         XCTAssertGreaterThan(one, 0)
         XCTAssertEqual(EditorBlockMetrics.listIndentInset(2), one * 2)
         XCTAssertEqual(EditorBlockMetrics.listIndentInset(maxListIndent), one * CGFloat(maxListIndent))
-    }
-
-    // MARK: - Editor intents
-
-    func testIndentAndOutdentMoveTheItemAndDirtyTheDocument() {
-        let a = bullet("a")
-        let b = bullet("b")
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        XCTAssertTrue(viewModel.indentListItem(blockID: b.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1])
-        XCTAssertTrue(viewModel.isDirty)
-        XCTAssertEqual(viewModel.currentMarkdown(), "- a\n  - b\n")
-
-        XCTAssertTrue(viewModel.outdentListItem(blockID: b.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-    }
-
-    /// Tab is consumed on every list item, even one that can't move, so it
-    /// never types a tab character into a list; anywhere else it falls through.
-    func testTheTabKeyIsHandledOnListItemsOnly() {
-        let a = bullet("a")
-        let paragraph = EditorBlock(kind: .paragraph, text: "p")
-        let viewModel = makeViewModel(blocks: [a, paragraph])
-
-        XCTAssertTrue(viewModel.indentListItem(blockID: a.id), "the first item can't move, but Tab is still handled")
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-        XCTAssertFalse(viewModel.isDirty, "a move that didn't happen is not an edit")
-        XCTAssertFalse(viewModel.indentListItem(blockID: paragraph.id))
-        XCTAssertFalse(viewModel.outdentListItem(blockID: paragraph.id))
-    }
-
-    func testTheFormattingBarStateFollowsTheFocusedItem() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let paragraph = EditorBlock(kind: .paragraph, text: "p")
-        let viewModel = makeViewModel(blocks: [a, b, paragraph])
-
-        viewModel.focusedBlockID = a.id
-        XCTAssertTrue(viewModel.focusedBlockIsListItem)
-        XCTAssertFalse(viewModel.canIndentFocusedBlock)
-        XCTAssertFalse(viewModel.canOutdentFocusedBlock)
-
-        viewModel.focusedBlockID = b.id
-        XCTAssertFalse(viewModel.canIndentFocusedBlock)
-        XCTAssertTrue(viewModel.canOutdentFocusedBlock)
-
-        viewModel.focusedBlockID = paragraph.id
-        XCTAssertFalse(viewModel.focusedBlockIsListItem)
-    }
-
-    func testANewListItemInsertedAfterANestedOneJoinsItsLevel() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        viewModel.insertBlock(after: b.id, kind: .bulletItem)
-
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
     }
 }

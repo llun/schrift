@@ -467,11 +467,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         try enqueue(f)
         await waitUntil { self.isFailed(f.coordinator.state(for: self.documentID)) }
         stub(log: log)  // permission restored
-        let viewModel = EditorViewModel(
-            client: f.client, documentID: documentID, title: "Doc", saveCoordinator: f.coordinator,
-            signedInUser: SignedInUserStore(userDefaults: f.listCache.userDefaults), contentCache: f.contentCache,
-            listCache: f.listCache)
-        viewModel.saveNow()
+        f.coordinator.retryReplicaDraft(documentID: documentID)
         await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
         XCTAssertNil(try f.store.outbox(for: f.scope))
         XCTAssertNil(f.drafts.draft(for: documentID))

@@ -6,18 +6,16 @@ sign-off log for the Phase 2 native BlockNote/Yjs editor (`NativeEditorView` / `
 
 ## 1. Rollout status & scope invariants
 
-- **Default state:** the native editor is **always on**; there is no user switch. Only the UI-test
-  host forces the classic editor, through the injected `nativeEditorEnabled` flag.
+- **Default state:** the native editor is **always on**; there is no user switch and no
+  classic-editor fallback.
 - **Scope:** Eligible Docs 6 documents (`usesCollaborationYDocServer == true`)
   open through `NativeDocumentShellView` and `NativeEditorSession`. Pre-Docs 6 servers are refused
   at sign-in and launch (see `docs/architecture.md`, "Docs 6 is required"), so the app never reaches
-  an editor on one; unmigrated classic `PendingDraft`s remain on `ClassicEditorView`
-  (`ClassicEditorView`, `BlockEditorView`, `BlockTextView`, `MarkdownBlockView`, and
-  `BlockNoteYjs.applyEdit` are all retained).
+  an editor on one; an unmigrated classic `PendingDraft` opens on the read-only
+  `.waitingClassicEdits` route until the classic replay drains it.
 - **Failure states:** A failed config or raw-state fetch, an unreadable fetched
   state and a failed replica seed show the native error state with Retry; an offline or unreachable
-  open with no replica and no cached copy shows "Go online to open this page". These never mount
-  `ClassicEditorView`.
+  open with no replica and no cached copy shows "Go online to open this page".
 
 ## 2. How to enable & capture diagnostics
 
@@ -113,7 +111,7 @@ Recorded in `.review/fix1.log` (`11` tests executed, `0` failures, `6.454 s` tot
 | `testNewDocumentSubpageAndOfflineLocalCreateMigration` | Online new doc & subpage + title-only `batch == nil` save; offline local create (`localScope` replica, child create, queued image upload) → online `migrateNativeCreatedDocument` to `serverID` | Passed | 0.243 |
 | `testReadingEditingModeHandoffAndAllHiddenChecklistSettling` | Reading starts non-editable; `Hide completed` zero-Yjs-write hiding of checked items & descendants; 450 ms settle into all-hidden state; "Show completed"; mode round-trip anchor | Passed | 0.479 |
 | `testRealStateBinCaptureProjectsAndMatchesHeadlessSurfaceIfPresent` | Real server `state.bin` fixture projection & headless parity | Passed | 0.020 |
-| `testStaleFormattedContentAndOfflineDocs6Guard` | Delayed `formattedContent` does not clobber native title/state; unmigrated Docs 6 offline Markdown cache stays `canStartEditing == false` | Passed | 0.051 |
+| `testStaleFormattedContentAndOfflineDocs6Guard` | Delayed `formattedContent` does not clobber native title/state; unmigrated Docs 6 offline Markdown cache stays read-only | Passed | 0.051 |
 | `testTenCycleMemoryReclamationAndCleanReplicaSignOut` | 10 open/type/sheet/undo/close cycles on 5,000/200 fixture release `NativeEditorSession`, `NativeTextView`, `NativeInputCoordinator`, `DocumentReplicaSession`; sign-out purges clean replicas and retains dirty/provisional/conflicted/quarantined ones | Passed | 4.280 |
 | `testTimeToEditRequiresFirstResponderReady` | `timeToEdit` records only once `textView.isFirstResponder` is true and uses monotonic timestamps | Passed | 0.054 |
 | `testWholeFamilyFixturePreserveReadEditAndWebRoundTrip` | All registered BlockNote 0.56 families in one Yjs doc (`HeadlessSurface` == `NativeTextSurface`, edit prose/checklist/table/column/source/inline, untouched sibling `YItem` IDs, auxiliary root preservation, shadow parity) | Passed | 0.038 |
@@ -231,17 +229,16 @@ iPhone/iPad) using a Release/TestFlight build before considering any rollout cha
 
 - **Pre-Docs 6 servers:** a server whose config proves a pre-6 release is refused at sign-in and
   launch ("This server needs Docs 6 or later"). One whose config proves nothing (hidden version,
-  failed fetch, offline) is never blocked, so the `ClassicEditorView` fallback for
-  `usesCollaborationYDocServer == false` is still reachable for it until the classic editor is removed.
+  failed fetch, offline) is never blocked, so it reaches the native open and fails there rather
+  than falling back to a classic editor.
 - **Waiting classic edits:** A server document with waiting classic
   edits (a classic `PendingDraft`, queued classic save, or checkpointed create) opens read-only
-  in `NativeDocumentShellView` (`.waitingClassicEdits`) instead of `ClassicEditorView`, showing a
+  in `NativeDocumentShellView` (`.waitingClassicEdits`), showing a
   status notice (waiting offline, syncing, or failed with Retry, Copy text, and confirmed Discard)
   and the existing conflict pill/sheet when diverged. Once the classic replay is acknowledged, the
-  route reopens natively from the server's Yjs state. On a pre-Docs 6
-  server, the classic route is unchanged.
+  route reopens natively from the server's Yjs state.
 - **Native open failures:** A failed fetch, an unreadable fetched state or a failed seed shows the
-  native error state with Retry instead of the classic editor, so the document is not readable until
+  native error state with Retry, so the document is not readable until
   the open succeeds. An offline or unreachable open with no replica and no cached copy shows
   "Go online to open this page" (Retry appears once the device is back online).
 - **Preserved read-only structures:** A leaf block of an unknown BlockNote type is preserved

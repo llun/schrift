@@ -8,12 +8,15 @@ final class OptionsViewModelTests: XCTestCase {
     private let documentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
 
     private var localSuiteNames: [String] = []
+    private var localDirectories: [URL] = []
 
     override func tearDown() {
         for name in localSuiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
         localSuiteNames.removeAll()
+        for directory in localDirectories { try? FileManager.default.removeItem(at: directory) }
+        localDirectories.removeAll()
         MockURLProtocol.reset()
         super.tearDown()
     }
@@ -74,7 +77,8 @@ final class OptionsViewModelTests: XCTestCase {
     private func makeLocalEnvironment() -> (
         coordinator: DocumentSaveCoordinator, document: Document, drafts: PendingDraftStore,
         creates: PendingDocumentCreateStore, deletes: PendingDocumentDeleteStore,
-        signedIn: SignedInUserStore, client: DocsAPIClient
+        signedIn: SignedInUserStore, client: DocsAPIClient, defaults: UserDefaults,
+        replicaStore: ReplicaStore
     ) {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "OptionsViewModelTests.local.\(UUID().uuidString)"
@@ -83,18 +87,25 @@ final class OptionsViewModelTests: XCTestCase {
         let drafts = PendingDraftStore(userDefaults: defaults)
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
+        let replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OptionsViewModelTests.\(UUID().uuidString)", isDirectory: true)
+        localDirectories.append(replicaDirectory)
+        let replicaStore = ReplicaStore(
+            directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts, createStore: creates, deleteStore: deletes,
+            client: client, draftStore: drafts,
+            replicaStore: replicaStore,
+            createStore: creates, deleteStore: deletes,
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let document = coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil,
             ownerUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
-        return (coordinator, document, drafts, creates, deletes, signedIn, client)
+        return (coordinator, document, drafts, creates, deletes, signedIn, client, defaults, replicaStore)
     }
 
     /// A document that exists nowhere but here has nothing to DELETE — the request would 404.
@@ -179,10 +190,11 @@ final class OptionsViewModelTests: XCTestCase {
         env.creates.save(record)
         // Relaunch so the coordinator's mirror carries the checkpoint.
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, createStore: env.creates,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            createStore: env.creates,
             deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let viewModel = OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false, saveCoordinator: coordinator)
 
@@ -208,10 +220,11 @@ final class OptionsViewModelTests: XCTestCase {
         record.syncedServerID = UUID(uuidString: "99999999-9999-4999-8999-999999999999")!
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, createStore: env.creates,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            createStore: env.creates,
             deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let viewModel = OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false, saveCoordinator: coordinator)
 
@@ -250,7 +263,8 @@ final class OptionsViewModelTests: XCTestCase {
         _ env: (
             coordinator: DocumentSaveCoordinator, document: Document, drafts: PendingDraftStore,
             creates: PendingDocumentCreateStore, deletes: PendingDocumentDeleteStore,
-            signedIn: SignedInUserStore, client: DocsAPIClient
+            signedIn: SignedInUserStore, client: DocsAPIClient, defaults: UserDefaults,
+            replicaStore: ReplicaStore
         ),
         serverID: UUID
     ) throws -> OptionsViewModel {
@@ -259,9 +273,10 @@ final class OptionsViewModelTests: XCTestCase {
         env.creates.save(record)
         // Rebuilt so the mirror picks the checkpoint up, exactly as a relaunch would.
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, createStore: env.creates, deleteStore: env.deletes,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            createStore: env.creates, deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false,
             saveCoordinator: coordinator, signedInUser: env.signedIn)
@@ -275,13 +290,18 @@ final class OptionsViewModelTests: XCTestCase {
         localSuiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
+        let replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OptionsViewModelTests.\(UUID().uuidString)", isDirectory: true)
+        localDirectories.append(replicaDirectory)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             createStore: PendingDocumentCreateStore(userDefaults: defaults), deleteStore: deletes,
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let signedIn = SignedInUserStore(userDefaults: defaults)
         if let signedInUserID { signedIn.remember(signedInUserID) }
         let viewModel = OptionsViewModel(

@@ -1644,7 +1644,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > `VStack(spacing: 0)` of the row and the canvas in a height-bounded container,
 > so the Save/retry label answered 874pt to an 874pt proposal, the stack saw two
 > greedy children and split the free height between them. (That structure is gone
-> — the editing canvas is a bare `BlockEditorView` and the status sits inside its
+> — the editing canvas is a bare `NativeTextView` and the status sits inside its
 > `ScrollView` — but the lesson is about the container shape, not that call site.) `PagesTreeDrawer`
 > keeps the same technique and is *not* greedy, because a scroll view proposes an
 > unspecified height along its scroll axis, so its rows are ideal-sized — the
@@ -1760,8 +1760,9 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   (an apparent 21pt offset). A delayed capture retained the blur. The normal
 >   dense checklist in its outer scroll view was already sharp, so these
 >   failures do not demonstrate displaced checkboxes in the document screen.
->   `BlockTextView` explicitly hides its four inner edge effects: a row does
->   not own scrolling, and the document's outer scroll effects stay enabled.
+>   The native editor has no per-row text view — the whole document is one
+>   `NativeTextView`, the sole vertical scroll view — so a row never owns
+>   scrolling and the document's outer scroll effects stay enabled.
 >   With that ownership explicit, the isolated iOS 27 rendering matches iOS
 >   26.5: maximum first-line center error 0.33pt, with the original 1pt
 >   tolerance. The pixel matrix also checks complete capital-glyph ink height

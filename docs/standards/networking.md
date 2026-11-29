@@ -161,13 +161,13 @@
   which embeds the server's values) or a fixed phrase naming the refused guard
   (`ReplicaSaveError.otherServerOrAccount`, `.quarantinedDrafts`, `.pendingCreate`, …).
   `failureReport(for:)` joins that reason with the save's own `RequestFailure` detail
-  (`EditorViewModel.saveFailureDetail`), so `SaveStatusIndicator` (classic and native)
+  (`EditorViewModel.saveFailureDetail`), so `SaveStatusIndicator` (native)
   shows the "Couldn't save" alert, with Retry and Cancel, for every `.failed` state. The
   reason, request and no-retry flag are cleared by `clearFailure` on every reset or drop of a
   document's state (a save starting or landing, keep-server, a delete, a discarded create), not just
   when a save runs. `markFailed` replaces the request with the `detail` it is given (nil for every
   failure that is not a save run), so a newer failure never quotes an older request. A rejected
-  create and a frozen native capture pass `offersRetry: false` (`saveNow` is a no-op there), so
+  create and a frozen native capture pass `offersRetry: false` (`NativeEditorOpen.saveNow` is a no-op there), so
   `failureOffersRetry(for:)` hides Retry and the alert offers Cancel only. Never put a raw `\(error)` or a
   `.network` payload (it can hold a URL) into a reason; `DocsAPIError.decoding`'s payload is
   already a `safeErrorSummary`.

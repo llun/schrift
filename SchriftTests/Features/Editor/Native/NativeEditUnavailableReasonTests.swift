@@ -148,7 +148,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         XCTAssertNil(exoticSession.unfamiliarContent)
         XCTAssertNil(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: false, hasClassicDraft: false, session: exoticSession))
 
         let badRootDoc = YDoc(clientID: 2)
@@ -165,7 +165,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         XCTAssertFalse(badRootSession.canType)
 
         let badRootReason = NativeEditorOpen.resolveUnavailableReason(
-            enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+            hasEditAccess: true, hasAccount: true, isPendingDelete: false,
             hasCheckpointedCreate: false, hasClassicDraft: false, session: badRootSession)
         XCTAssertEqual(badRootReason, .unfamiliarContent(blockNode: "", reason: "unsupported root"))
     }
@@ -180,42 +180,36 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
 
         XCTAssertNil(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: false, hasClassicDraft: false, session: typeableSession))
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: false, hasEditAccess: false, hasAccount: true, isPendingDelete: true,
+                hasEditAccess: false, hasAccount: true, isPendingDelete: true,
                 hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .noEditAccess)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: false, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
-                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
-            .noEditAccess)
-
-        XCTAssertEqual(
-            NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: true,
                 hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .pendingDelete)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .pendingSync)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: false, hasClassicDraft: true, session: typeableSession),
             .classicDraft)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: false, hasClassicDraft: false,
                 hasAnotherAccountsEdits: true, session: typeableSession),
             .anotherAccountsEdits)
@@ -223,7 +217,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         // Until the account is confirmed that is the one reason given: it comes back by itself.
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: false, hasEditAccess: false, hasAccount: false, isPendingDelete: true,
+                hasEditAccess: false, hasAccount: false, isPendingDelete: true,
                 hasCheckpointedCreate: true, hasClassicDraft: true,
                 hasAnotherAccountsEdits: true, session: typeableSession),
             .accountUnconfirmed)
@@ -374,7 +368,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
 
         let reason = try XCTUnwrap(
             NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
+                hasEditAccess: true, hasAccount: true, isPendingDelete: false,
                 hasCheckpointedCreate: false, hasClassicDraft: false, session: session))
         let mainLine = reason.localizedNote(using: loc)
         XCTAssertEqual(

@@ -43,36 +43,36 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
     /// its cache entry wholesale, after which a cached synthetic would be indistinguishable
     /// from a real server document — with a client-minted id every fetch 404s on. The row
     /// reaches the screen through the read-time merge instead.
-    func testCreateDocumentUnderWorkOfflineCreatesLocallyWithoutNetwork() async {
+    func testCreateDocumentUnderWorkOfflineCreatesLocallyWithoutNetwork() async throws {
         let log = RequestRecorder()
         let cache = makeCache()
         preferences.set(true, forKey: "schrift.workOffline")
         let signedIn = makeSignedInUser()
-        let viewModel = makeViewModel(cache: cache, signedInUser: signedIn)
+        let viewModel = makeViewModel(cache: cache, signedInUser: signedIn, docs6Config: true)
         await viewModel.load()
         MockURLProtocol.stubHandler = { request in
             log.record(request)
             return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
         }
 
-        let document = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let document = try XCTUnwrap(created)
 
         XCTAssertEqual(log.methods.count, 0, "the toggle means no network, creation included")
-        XCTAssertEqual(document?.title, "Untitled document")
+        XCTAssertEqual(document.title, "Untitled document")
         XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"], "merged at read time")
         XCTAssertNil(cache.loadRecentDocuments(), "and never written into the metadata cache")
-        XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document!.id))
+        XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document.id))
         XCTAssertNil(viewModel.errorKey)
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
+    /// With no cached server config there is no collaboration org to
     /// seed a replica from, so an offline create asks the user to go online and mints nothing —
     /// a classic draft would be the old editor's page.
     func testOfflineCreateWithTheNativeEditorOnAndNoCachedConfigAsksToGoOnline() async {
         preferences.set(true, forKey: "schrift.workOffline")
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         await viewModel.load()
 
         let document = await viewModel.createDocument()
@@ -88,7 +88,6 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         preferences.set(true, forKey: "schrift.workOffline")
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         viewModel.saveCoordinator.serverConfigStore.remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: "https://docs.example.org")
         await viewModel.load()
@@ -124,18 +123,18 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
     /// is strictly better than the old "Couldn't create a document" with nothing to show for
     /// it. The classifier is the same one the save path uses, so what still errors is a
     /// rejection *on the merits* — see the test below.
-    func testCreateDocumentFallsBackToALocalDocumentOnATransportError() async {
+    func testCreateDocumentFallsBackToALocalDocumentOnATransportError() async throws {
         let signedIn = makeSignedInUser()
-        let viewModel = makeViewModel(signedInUser: signedIn)
+        let viewModel = makeViewModel(signedInUser: signedIn, docs6Config: true)
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        let document = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let document = try XCTUnwrap(created)
 
-        XCTAssertNotNil(document)
         XCTAssertNil(viewModel.errorKey, "kept on the device, not reported as a failure")
-        XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document!.id))
+        XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document.id))
         XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"])
     }
 
@@ -144,7 +143,6 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
     func testCreateDocumentOnATransportErrorKeepsTheErrorWhenTheNativeEditorHasNoCachedConfig() async {
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
@@ -258,7 +256,8 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
     func testCreateDocumentWhileThePathIsDownCreatesLocallyWithoutARequest() async {
         let log = RequestRecorder()
         let path = FakeNetworkPath(userDefaults: preferences)
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser(), availability: path.availability)
+        let viewModel = makeViewModel(
+            signedInUser: makeSignedInUser(), availability: path.availability, docs6Config: true)
         path.setSatisfied(false)
         await waitUntil { path.availability.isOffline }
         MockURLProtocol.stubHandler = { request in

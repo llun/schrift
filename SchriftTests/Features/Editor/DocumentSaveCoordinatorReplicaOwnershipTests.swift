@@ -154,28 +154,6 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         XCTAssertTrue(f.coordinator.isNativeOwned(documentID: documentID))
     }
 
-    func testTheClassicLoadNeverShowsANativeDraftsShadow() async throws {
-        let f = try fixture()
-        let adapter = try seedReplica(f)
-        try f.coordinator.enqueueReplica(adapter: adapter, title: "Native")
-        let shadow = try XCTUnwrap(f.drafts.draft(for: documentID)?.markdown)
-        XCTAssertTrue(shadow.contains("xOne"))
-        f.contentCache.save(
-            CachedDocumentContent(
-                documentID: documentID, title: "Cached", markdown: "Server body",
-                syncedAt: Date(timeIntervalSince1970: 1_000_000)))
-        MockURLProtocol.stubHandler = { _ in
-            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
-        }
-        let model = EditorViewModel(
-            client: f.client, documentID: documentID, title: "Doc", saveCoordinator: f.coordinator,
-            signedInUser: SignedInUserStore(userDefaults: f.defaults), contentCache: f.contentCache,
-            childrenCache: DocumentChildrenCacheStore(userDefaults: f.defaults), listCache: f.listCache,
-            availability: OnlineAvailability(userDefaults: f.defaults))
-        await model.load()
-        XCTAssertEqual(model.rawMarkdown, "Server body", "the native shadow is never the classic body")
-    }
-
     func testRecoverQuarantinedDraftsRehydratesTheConflictHold() throws {
         let f = try fixture()
         let draft = PendingDraft(
@@ -204,28 +182,6 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         XCTAssertFalse(f.coordinator.recoverQuarantinedDrafts())
         XCTAssertTrue(f.coordinator.hasUnreadableDrafts)
         XCTAssertEqual(f.defaults.data(forKey: "dev.llun.Schrift.pendingDrafts.unreadable"), Data([0xff]))
-    }
-
-    func testCanStartEditingIsFalseForAnOwnedDocumentEvenWithLoadedContent() async throws {
-        let f = try fixture()
-        _ = try seedReplica(f)
-        f.contentCache.save(
-            CachedDocumentContent(
-                documentID: documentID, title: "Cached", markdown: "# Cached",
-                syncedAt: Date(timeIntervalSince1970: 1_000_000)))
-        MockURLProtocol.stubHandler = { _ in
-            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
-        }
-        let model = EditorViewModel(
-            client: f.client, documentID: documentID, title: "Doc", saveCoordinator: f.coordinator,
-            signedInUser: SignedInUserStore(userDefaults: f.defaults), contentCache: f.contentCache,
-            childrenCache: DocumentChildrenCacheStore(userDefaults: f.defaults), listCache: f.listCache,
-            availability: OnlineAvailability(userDefaults: f.defaults))
-        await model.load()
-        XCTAssertTrue(model.hasLoadedContent, "the cached copy loaded")
-        XCTAssertFalse(model.canStartEditing, "a native-owned document is never classic-editable")
-        model.startEditing()
-        XCTAssertFalse(model.isEditing)
     }
 
     func testTheDefaultMarkerStoreUsesTheInjectedDefaults() throws {
@@ -283,7 +239,6 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             backgroundTasks: .noop,
             sleep: neverSleep
         )
-        coordinator.nativeEditorEnabled = { true }
 
         let checkpoint = BlockNoteYjs.encode(
             [
@@ -460,7 +415,6 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop,
             sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
 
         // 1. Offline local create (`outbox: []`, seedMarkdown in checkpoint): must stay in backups.
         let localDoc = coordinator.createLocalDocument(

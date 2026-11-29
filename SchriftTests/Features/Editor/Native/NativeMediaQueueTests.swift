@@ -110,8 +110,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             sleep: neverSleep)
         let registry = NativeSessionRegistry()
         if leases { coordinator.nativeSessions = registry }
-        // The headless typing gate (review X2): the switch on, and the account may update the document.
-        coordinator.nativeEditorEnabled = { true }
+        // The headless typing gate (review X2): the account may update the document.
         if writable { allowUpdates(device) }
         coordinator.nativeCommitAttempts = 5
         coordinator.nativeCommitInterval = .milliseconds(10)
@@ -431,19 +430,15 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     }
 
     /// Review X2: with nothing open, the headless journal needs the editor
-    /// open's typing gate. A reader, an unknown ability or the switch off keep
-    /// the record (checkpointed) and write nothing.
+    /// open's typing gate. A reader or an unknown ability keeps the record
+    /// (checkpointed) and writes nothing.
     func testTheHeadlessJournalNeedsTheTypingGate() async throws {
-        for gate in ["reader", "unknown", "switchOff"] {
+        for gate in ["reader", "unknown"] {
             let device = try makeDevice()
             let server = Server()
             let localID = leftBehind(device, checkpoint: Self.mediaURL)
             let app = launch(device, server: server, writable: false)
             if gate == "reader" { allowUpdates(device, false) }
-            if gate == "switchOff" {
-                allowUpdates(device)
-                app.coordinator.nativeEditorEnabled = { false }
-            }
             await app.coordinator.syncPendingDrafts()
             await waitUntil { app.registry.openScopes.isEmpty }
             XCTAssertNotNil(app.coordinator.pendingAttachment(localID: localID), gate)

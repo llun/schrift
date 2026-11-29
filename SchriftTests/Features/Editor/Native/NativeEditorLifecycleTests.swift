@@ -103,7 +103,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .unavailable(.offlineNeverOpened) = open.route else {
             return XCTFail("offline with nothing cached must show the go-online state")
         }
-        XCTAssertTrue(fixture.model.isNativeRouteActive)
         XCTAssertNil(MockURLProtocol.lastRequest, "nothing cached means nothing to fetch")
 
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
@@ -127,7 +126,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .readOnly(.offlineCached) = open.route else {
             return XCTFail("a cached copy with no replica is read-only offline: \(open.route)")
         }
-        XCTAssertTrue(fixture.model.isNativeRouteActive)
         XCTAssertNil(MockURLProtocol.lastRequest)
 
         stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
@@ -135,32 +133,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .native = open.route else {
             return XCTFail("coming back online must reopen the page natively: \(open.route)")
-        }
-    }
-
-    func testOnlineWithOnlyACachedBodyAndPendingWorkShowsOpenFailed() async {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
-        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
-        DocumentContentCacheStore(directory: fixture.directory).save(
-            CachedDocumentContent(
-                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
-                syncedAt: Date()))
-        // A classic editor holding this page is the pending-work gate: online, the cached
-        // body must not be shown read-only behind it.
-        await fixture.model.load()
-        fixture.model.startEditing()
-        XCTAssertTrue(fixture.model.isEditing)
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .unavailable(.openFailed) = open.route else {
-            return XCTFail(
-                "online with only a cached body and pending work must show the retryable error: \(open.route)")
         }
     }
 
@@ -395,7 +367,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 return XCTFail("a failed fetch must show the native error state, never classic")
             }
             XCTAssertEqual(reason, expected)
-            XCTAssertTrue(fixture.model.isNativeRouteActive)
 
             stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
             await open.retry(viewModel: fixture.model, isOffline: false)
@@ -426,8 +397,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertTrue(recorder.methods.isEmpty, "a late Retry must not fetch")
     }
 
-    /// Pending local work that arrives mid-fetch routes to `.waitingClassicEdits` when the
-    /// native switch is on, even when the fetch then fails.
+    /// Pending local work that arrives mid-fetch routes to `.waitingClassicEdits`, even when
+    /// the fetch then fails.
     func testLocalDraftArrivingBeforeAFailedFetchRoutesToWaitingClassicEdits() async {
         let fixture = makeFixture()
         defer {
@@ -540,8 +511,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         await open.open(viewModel: fixture.model, isOffline: false)
         guard case .native(let session) = open.route else { return XCTFail("expected native session") }
         XCTAssertEqual(session.surface.blocks.count, 3)
-        XCTAssertFalse(fixture.model.hasLoadedContent, "classic markdown loading must not run")
-        XCTAssertFalse(fixture.model.isEditing)
         XCTAssertNotNil(session.textView.textLayoutManager)
         XCTAssertEqual(MockURLProtocol.lastRequest?.httpMethod, "GET")
         XCTAssertEqual(
@@ -584,7 +553,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             XCTAssertEqual(cached?.markdown, "Fresh server-exported offline text")
             XCTAssertEqual(cached?.title, "Fresh server title")
             XCTAssertEqual(cached?.serverUpdatedAt, ISO8601DateFormatter().date(from: "2026-11-07T10:00:00Z"))
-            XCTAssertFalse(fixture.model.hasLoadedContent, "cache refresh must not install classic editor state")
             open.close()
 
             let requests = recorder.methods.count
@@ -666,7 +634,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .native = open.route else {
             return XCTFail("creation intent on Docs 6 must open natively instead of falling back to classic")
         }
-        XCTAssertTrue(fixture.model.isNativeRouteActive)
     }
 
     func testPendingLocalDraftRoutesToWaitingClassic() async {
@@ -795,7 +762,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             attachmentStore: PendingAttachmentStore(
                 userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
             listCache: listCache, childrenCache: children, backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
 
         let localDoc = coordinator.createLocalDocument(title: "", parentID: nil, ownerUserID: owner)
         let model = EditorViewModel(
@@ -827,7 +793,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .native(let session) = open.route else {
             return XCTFail("local-created Docs 6 document must open natively offline")
         }
-        XCTAssertTrue(model.isNativeRouteActive)
         XCTAssertTrue(recorder.methods.isEmpty)
 
         session.textView.selectedRange = NSRange(location: 0, length: 0)
@@ -843,95 +808,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         XCTAssertTrue(recorder.methods.isEmpty, "must never hit HTTP routes with a localID")
         XCTAssertEqual(wsAttempted.current, 0, "must never dial WebSocket with a localID")
-    }
-
-    func testOfflineDocs6UnmigratedMarkdownCacheDisablesStartEditingAndPreservesPendingDraftException() async throws {
-        let offlineConnectivity = ConnectivityMonitor(
-            monitoring: NetworkPathMonitoring { onChange in
-                onChange(false)
-                return {}
-            })
-
-        // 1. Docs 6 cached + native enabled + unmigrated cached Markdown only -> read-only guard.
-        let guarded = makeFixture(connectivity: offlineConnectivity)
-        defer {
-            guarded.clean()
-            MockURLProtocol.reset()
-        }
-        await waitUntil { guarded.model.availability.isOffline }
-        ServerConfigStore(userDefaults: guarded.defaults).remember(
-            ServerConfig(releaseVersion: "6.0.0", collaborationWsUrl: nil),
-            forServerOrigin: guarded.model.client.serverOrigin)
-        DocumentContentCacheStore(directory: guarded.directory).save(
-            CachedDocumentContent(
-                documentID: guarded.model.documentID, title: "Cached", markdown: "Read only copy",
-                syncedAt: Date(), serverUpdatedAt: Date()))
-        await guarded.model.load()
-        XCTAssertTrue(guarded.model.isNativeBaselineRequiredOffline)
-        XCTAssertTrue(guarded.model.isNativeLimitedOfflineRead)
-        XCTAssertFalse(guarded.model.canStartEditing, "unmigrated Markdown cache cannot enter classic editing offline")
-
-        // 2. Classic PendingDraft on disk stays editable offline.
-        let drafted = makeFixture(connectivity: offlineConnectivity)
-        defer { drafted.clean() }
-        await waitUntil { drafted.model.availability.isOffline }
-        ServerConfigStore(userDefaults: drafted.defaults).remember(
-            ServerConfig(releaseVersion: "6.0.0", collaborationWsUrl: nil),
-            forServerOrigin: drafted.model.client.serverOrigin)
-        SignedInUserStore(userDefaults: drafted.defaults).remember(UUID())
-        let pendingStore = PendingDraftStore(userDefaults: drafted.defaults)
-        pendingStore.save(
-            PendingDraft(
-                documentID: drafted.model.documentID, title: "Drafted", markdown: "Offline classic draft",
-                updatedAt: Date()))
-        await drafted.model.load()
-        XCTAssertFalse(drafted.model.isNativeLimitedOfflineRead)
-        XCTAssertTrue(drafted.model.canStartEditing, "classic PendingDraft must remain editable offline")
-    }
-
-    func testStaleFormattedContentLoadRefreshAndApplyAreGuardedWhileNativeActiveOrOwned() async throws {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        try seedReplica(fixture)
-        stub(
-            version: "6.0.0",
-            state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
-            markdown: "Initial server body"
-        )
-
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: fixture.model, isOffline: false)
-        XCTAssertTrue(fixture.model.isNativeRouteActive)
-
-        // Late formatted-content responses must never overwrite an active or owned native session.
-        stub(
-            version: "6.0.0",
-            state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
-            markdown: "Stale server body"
-        )
-
-        // Attempt late classic load/refresh while native route is active.
-        fixture.model.updateNativeTitle("Native active title") {}
-        await fixture.model.load()
-        await fixture.model.refresh()
-        XCTAssertFalse(fixture.model.isEditing, "classic editing must not activate over an active native route")
-        XCTAssertNotEqual(fixture.model.rawMarkdown, "Stale server body")
-        XCTAssertEqual(fixture.model.title, "Native active title")
-
-        // Even after closing the native route, native-owned docs block classic load/refresh and preserve pending title edits.
-        open.close()
-        XCTAssertFalse(fixture.model.isNativeRouteActive)
-        XCTAssertTrue(fixture.model.saveCoordinator.isNativeOwned(documentID: fixture.model.documentID))
-        fixture.model.updateNativeTitle("User edited native title") {}
-        await fixture.model.load()
-        await fixture.model.refresh()
-        XCTAssertEqual(fixture.model.title, "User edited native title")
-        XCTAssertNotEqual(fixture.model.rawMarkdown, "Stale server body")
-        XCTAssertFalse(fixture.model.isEditing)
     }
 
     private func stub(

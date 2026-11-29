@@ -1114,7 +1114,6 @@ final class NativeEditorOpen {
             }
         }
     }
-    private(set) var enabled = false
     private(set) var route: Route
     /// True while a `.native` session is currently mounted on screen.
     var isNativeSessionRoute: Bool {
@@ -1125,7 +1124,7 @@ final class NativeEditorOpen {
     private(set) var isWaitingClassicSyncing = false
     /// Explains why editing is unavailable when `route` cannot enter Edit mode.
     private(set) var editUnavailableReason: NativeEditUnavailableReason?
-    private var isOpen = false
+    private(set) var isOpen = false
     private var lastIsOffline = false
     /// The open's `abilities.update`, another input of that gate.
     private var canUpdate = false
@@ -1215,7 +1214,6 @@ final class NativeEditorOpen {
         isOpen = true
         lastIsOffline = isOffline
         activeViewModel = viewModel
-        enabled = viewModel.nativeEditorEnabled()
         self.canUpdate = false
         self.rowCanUpdate = canUpdate
         self.canMention = false
@@ -1224,7 +1222,6 @@ final class NativeEditorOpen {
         switch route {
         case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
             route = .loading
-            viewModel.setNativeRouteActive(true)
         }
         offlineCacheRefreshTask?.cancel()
         offlineCacheRefreshTask = nil
@@ -1253,21 +1250,18 @@ final class NativeEditorOpen {
         let coordinator = viewModel.saveCoordinator
         // A page created on this device before the native editor was on is still a classic draft.
         // Converting it here, synchronously, is what makes an immediate offline open land on
-        // the native route below rather than the classic editor. Never under a classic editor
-        // holding text the draft does not have yet (`isDirty`): converting the stored draft would
-        // drop it. Not `hasUnsavedLocalContent`, which every unsent page answers true for.
-        // Nor while another screen has the page open: it may be a classic editor mid-edit.
+        // the native route below rather than the classic editor. Not while another screen has
+        // the page open: it may be a classic editor mid-edit.
         let otherScreens =
             coordinator.openEditorCount(documentID: viewModel.documentID)
             - (viewModel.isRegisteredOpenEditor ? 1 : 0)
-        if enabled, !viewModel.isEditing, !viewModel.isDirty, otherScreens <= 0 {
+        if otherScreens <= 0 {
             coordinator.convertUnsentClassicCreate(documentID: viewModel.documentID)
         }
         switch coordinator.nativeOwnership(documentID: viewModel.documentID) {
         case .unreadable:
             viewModel.seedNativeMetadataIfNeeded(includeLocalDrafts: false)
             viewModel.setOpenEditorWritable(true)
-            viewModel.setNativeRouteActive(true)
             editUnavailableReason = .preservedUnavailable
             route = .preservedUnavailable
             return
@@ -1276,7 +1270,6 @@ final class NativeEditorOpen {
             guard scope.ownerUserID == account else {
                 viewModel.seedNativeMetadataIfNeeded(includeLocalDrafts: false)
                 viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(true)
                 editUnavailableReason = .preservedUnavailable
                 route = .preservedUnavailable
                 return
@@ -1288,7 +1281,6 @@ final class NativeEditorOpen {
             } catch {
                 guard generation == request else { return }
                 viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(true)
                 editUnavailableReason = .preservedUnavailable
                 route = .preservedUnavailable
                 return
@@ -1301,7 +1293,7 @@ final class NativeEditorOpen {
             }
             if let session = restored {
                 coordinator.recordReplicaOpened(scope: scope)
-                if enabled, canUpdate, session.canType, mayType(viewModel) {
+                if canUpdate, session.canType, mayType(viewModel) {
                     // Typing starts from the row at once; an online open's
                     // integration asks the server and downgrades a reader.
                     self.canUpdate = true
@@ -1313,7 +1305,6 @@ final class NativeEditorOpen {
                         for: session, viewModel: viewModel, hasEditAccess: canUpdate, hasAccount: account != nil)
                 }
                 viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(true)
                 if let openStart = pendingOpenStartNs { session.markOpenStarted(openStart) }
                 route = .native(session)
                 // Offline-first: the replica is on screen before any request.
@@ -1325,9 +1316,8 @@ final class NativeEditorOpen {
             // manifest. With the native editor on, clear it when nothing unsynced exists
             // anywhere and take the unowned route, which re-seeds from the server
             // when typing is possible. Otherwise it stays read-only.
-            guard enabled, coordinator.clearNativeOwnership(scope: scope) else {
+            guard coordinator.clearNativeOwnership(scope: scope) else {
                 viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(true)
                 editUnavailableReason = .preservedUnavailable
                 route = .preservedUnavailable
                 return
@@ -1509,7 +1499,7 @@ final class NativeEditorOpen {
         let denied = scope.map { viewModel.saveCoordinator.isNativeReader($0) } ?? false
         let verified = canUpdate && ability?.writer != false && !denied
         self.canUpdate = verified
-        guard enabled, let account, let scope, mayType(viewModel) else {
+        guard let account, let scope, mayType(viewModel) else {
             self.canMention = false
             editUnavailableReason = unavailableReason(
                 for: session, viewModel: viewModel, hasEditAccess: verified, hasAccount: account != nil)
@@ -1518,7 +1508,6 @@ final class NativeEditorOpen {
                 viewModel.applyNativeOpenMetadata(serverTitle: ability?.title, serverUpdatedAt: ability?.updatedAt)
             }
             viewModel.setOpenEditorWritable(true)
-            viewModel.setNativeRouteActive(true)
             if let openStart = pendingOpenStartNs { session.markOpenStarted(openStart) }
             timings?.record(sessionSeq: session.sessionSeq)
             route = .native(session)
@@ -1535,7 +1524,6 @@ final class NativeEditorOpen {
             viewModel.applyNativeOpenMetadata(serverTitle: ability?.title, serverUpdatedAt: ability?.updatedAt)
         }
         viewModel.setOpenEditorWritable(true)
-        viewModel.setNativeRouteActive(seeded.isNativeActive)
         switch seeded {
         case .native(let restoredSession):
             if let openStart = pendingOpenStartNs { restoredSession.markOpenStarted(openStart) }
@@ -1766,7 +1754,7 @@ final class NativeEditorOpen {
             let fetched = try await viewModel.client.formattedContent(documentID: documentID)
             let (formatted, leafNesting) = await viewModel.recoveringLeafNestingForNative(fetched)
             let resolvedState: (state: Data, ability: ServerAbilityAnswer?)?
-            if enabled, config.usesCollaborationYDocServer {
+            if config.usesCollaborationYDocServer {
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
                 let state = try await viewModel.client.collaborationYDocState(
                     documentID: documentID, org: config.collaborationOrg)
@@ -1955,7 +1943,7 @@ final class NativeEditorOpen {
                 && viewModel.signedInUser.userID == scope.ownerUserID
         }
         let cachedEditAccess = rowCanUpdate && !viewModel.saveCoordinator.isNativeReader(scope)
-        guard enabled, !isOffline, !viewModel.availability.showsOfflineStatus, !viewModel.isLocalDocument,
+        guard !isOffline, !viewModel.availability.showsOfflineStatus, !viewModel.isLocalDocument,
             !viewModel.saveCoordinator.hasCheckpointedCreate(forServerID: scope.documentID)
         else {
             if isCurrent() {
@@ -2066,7 +2054,6 @@ final class NativeEditorOpen {
     ) {
         guard !viewModel.isLocalDocument, session.input != nil, !session.isClosed,
             nativeLiveCollaborationEligible(
-                nativeEnabled: enabled,
                 serverSupports: config.supportsNativeLiveCollaboration && config.collaborationOrg == scope.org,
                 // Only a positive writer answer dials: an unanswered ability is not a licence to
                 // write live (the row's `abilities.update` may be another account's).
@@ -2148,7 +2135,6 @@ final class NativeEditorOpen {
         let documentID = viewModel.documentID
         let hasClassicDraft = coordinator.storedDraft(documentID: documentID).map { $0.replica == nil } ?? false
         return Self.resolveUnavailableReason(
-            enabled: enabled,
             hasEditAccess: hasEditAccess,
             hasAccount: hasAccount,
             isPendingDelete: viewModel.isDocumentPendingDelete,
@@ -2159,7 +2145,6 @@ final class NativeEditorOpen {
     }
 
     static func resolveUnavailableReason(
-        enabled: Bool,
         hasEditAccess: Bool,
         hasAccount: Bool,
         isPendingDelete: Bool,
@@ -2172,7 +2157,6 @@ final class NativeEditorOpen {
         // comes back by itself once it is.
         if !hasAccount { return .accountUnconfirmed }
         if !hasEditAccess { return .noEditAccess }
-        if !enabled { return .noEditAccess }
         if isPendingDelete { return .pendingDelete }
         if hasCheckpointedCreate { return .pendingSync }
         if hasClassicDraft { return .classicDraft }
@@ -2256,7 +2240,6 @@ final class NativeEditorOpen {
             viewModel.hasLocalCopy = hadLocalCopy
         }
         viewModel.setOpenEditorWritable(false)
-        viewModel.setNativeRouteActive(true)
         editUnavailableReason = nil
         route = .readOnly(reason)
     }
@@ -2264,9 +2247,7 @@ final class NativeEditorOpen {
     /// Waiting classic work, including an unsent local page. A local page has no server config
     /// or ownership yet, so those two guards apply only to server documents.
     private func hasWaitingClassicEdits(_ viewModel: EditorViewModel) -> Bool {
-        guard enabled, !viewModel.isDocumentPendingDelete, !viewModel.isEditing, !viewModel.isDirty else {
-            return false
-        }
+        guard !viewModel.isDocumentPendingDelete else { return false }
         let coordinator = viewModel.saveCoordinator
         if !viewModel.isLocalDocument {
             guard coordinator.cachedServerConfig()?.usesCollaborationYDocServer != false else { return false }
@@ -2286,7 +2267,6 @@ final class NativeEditorOpen {
 
     private func showWaitingClassicEdits(viewModel: EditorViewModel, isOffline: Bool, request: Int) {
         viewModel.seedWaitingClassicMetadataIfNeeded()
-        viewModel.setNativeRouteActive(true)
         viewModel.setOpenEditorWritable(false)
         editUnavailableReason = nil
         route = .waitingClassicEdits
@@ -2429,10 +2409,9 @@ final class NativeEditorOpen {
 
     /// The pending-work gates, without the connectivity ones.
     private func canOpenIgnoringConnectivity(_ viewModel: EditorViewModel) -> Bool {
-        enabled && !viewModel.isLocalDocument
+        !viewModel.isLocalDocument
             && !viewModel.isDocumentPendingDelete
             && !viewModel.saveCoordinator.hasCheckpointedCreate(forServerID: viewModel.documentID)
-            && !viewModel.isEditing && !viewModel.hasUnsavedLocalContent
             && viewModel.saveCoordinator.storedDraft(documentID: viewModel.documentID) == nil
             && viewModel.saveCoordinator.pendingSave(documentID: viewModel.documentID) == nil
     }
@@ -2457,7 +2436,6 @@ final class NativeEditorOpen {
             viewModel.hasLocalCopy = hadLocalCopy
         }
         viewModel.setOpenEditorWritable(true)
-        viewModel.setNativeRouteActive(true)
         editUnavailableReason = nil
         route = .unavailable(reason)
     }
@@ -2473,7 +2451,6 @@ final class NativeEditorOpen {
 
     /// Closing flushes a debounced save before the replica goes away.
     func close() {
-        activeViewModel?.setNativeRouteActive(false)
         activeViewModel = nil
         isOpen = false
         canUpdate = false

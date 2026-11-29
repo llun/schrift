@@ -394,11 +394,16 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
         let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
+        // Every process shares one isolated replica store, as one install would.
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suiteName)!))
         func makeProcess() -> DocumentSaveCoordinator {
             DocumentSaveCoordinator(
                 client: DocsAPIClient(
                     baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-                draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop, sleep: neverSleep)
+                draftStore: draftStore, replicaStore: replicaStore, contentCache: contentCache,
+                backgroundTasks: .noop, sleep: neverSleep)
         }
 
         // Process 1: a queued draft, and a conflict detected against it.
@@ -437,11 +442,16 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
         let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
+        // Every process shares one isolated replica store, as one install would.
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suiteName)!))
         func makeProcess() -> DocumentSaveCoordinator {
             DocumentSaveCoordinator(
                 client: DocsAPIClient(
                     baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-                draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop, sleep: neverSleep)
+                draftStore: draftStore, replicaStore: replicaStore, contentCache: contentCache,
+                backgroundTasks: .noop, sleep: neverSleep)
         }
         let divergedBody = Data(
             """
@@ -487,11 +497,16 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
         let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
+        // Every process shares one isolated replica store, as one install would.
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suiteName)!))
         func makeProcess() -> DocumentSaveCoordinator {
             DocumentSaveCoordinator(
                 client: DocsAPIClient(
                     baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-                draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop, sleep: neverSleep)
+                draftStore: draftStore, replicaStore: replicaStore, contentCache: contentCache,
+                backgroundTasks: .noop, sleep: neverSleep)
         }
         let log = RequestRecorder()
         stubSavePipeline(log: log)

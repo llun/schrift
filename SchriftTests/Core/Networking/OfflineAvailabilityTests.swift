@@ -40,7 +40,11 @@ final class OfflineAvailabilityTests: XCTestCase {
         SignedInUserStore(userDefaults: defaults).remember(UUID())
         drafts = PendingDraftStore(userDefaults: defaults)
         coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts, contentCache: cache,
+            client: client, draftStore: drafts,
+            replicaStore: ReplicaStore(
+                directory: directory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: cache,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
@@ -74,13 +78,6 @@ final class OfflineAvailabilityTests: XCTestCase {
         await waitUntil { !self.availability.isOffline }
     }
 
-    private func editor() -> EditorViewModel {
-        EditorViewModel(
-            client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator,
-            contentCache: cache, childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
-            availability: availability)
-    }
-
     private func search() -> SearchViewModel {
         SearchViewModel(client: client, store: RecentSearchesStore(userDefaults: defaults), availability: availability)
     }
@@ -91,18 +88,6 @@ final class OfflineAvailabilityTests: XCTestCase {
             userDefaults: defaults, availability: availability)
     }
 
-    private func cached(_ markdown: String = "Cached body") {
-        cache.save(CachedDocumentContent(documentID: documentID, title: "Cached", markdown: markdown, syncedAt: Date()))
-    }
-
-    private var formatted: Data {
-        Data(
-            """
-            {"id":"11111111-1111-4111-8111-111111111111","title":"Doc","content":"Online body",
-             "created_at":"2026-01-15T10:30:00Z","updated_at":"2026-01-15T10:30:00Z"}
-            """.utf8)
-    }
-
     private var page: Data {
         Data(
             """
@@ -111,110 +96,6 @@ final class OfflineAvailabilityTests: XCTestCase {
              "depth":1,"numchild":0,"path":"0001","created_at":"2026-01-15T10:30:00Z",
              "updated_at":"2026-01-15T10:30:00Z"}]}
             """.utf8)
-    }
-
-    func testOfflineCachedAndDraftDocumentsRemainReadableAndEditableWithoutRequests() async {
-        cached()
-        workOffline(true)
-        let model = editor()
-        await model.load()
-        await model.refresh()
-        await model.loadChildren()
-        XCTAssertEqual(model.currentMarkdown(), "Cached body")
-        XCTAssertTrue(model.canStartEditing)
-        XCTAssertFalse(model.needsOnlineContent)
-        XCTAssertNil(model.errorKey)
-        XCTAssertNil(MockURLProtocol.lastRequest)
-
-        drafts.save(PendingDraft(documentID: documentID, title: "Draft", markdown: "My draft", updatedAt: Date()))
-        cache.remove(documentID: documentID)
-        let draftModel = editor()
-        await draftModel.load()
-        XCTAssertEqual(draftModel.currentMarkdown(), "My draft")
-        XCTAssertTrue(draftModel.canStartEditing)
-        XCTAssertNil(draftModel.errorKey)
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
-    func testUncachedOfflineDocumentExplainsOnlineRequirementAndCannotCreateAnEmptyDraft() async {
-        await disconnect()
-        let model = editor()
-        await model.load()
-        model.startEditing()
-        model.flushPendingChanges()
-        XCTAssertTrue(model.needsOnlineContent)
-        XCTAssertFalse(model.hasLoadedContent)
-        XCTAssertFalse(model.canStartEditing)
-        XCTAssertFalse(model.isEditing)
-        XCTAssertNil(model.errorKey)
-        XCTAssertNil(drafts.draft(for: documentID))
-        XCTAssertNil(MockURLProtocol.lastRequest)
-    }
-
-    func testCachedEmptyDocumentCanStillBeEditedOffline() async {
-        cached("")
-        await disconnect()
-        let model = editor()
-        await model.load()
-        XCTAssertTrue(model.hasLoadedContent)
-        XCTAssertFalse(model.needsOnlineContent)
-        model.startEditing()
-        XCTAssertTrue(model.isEditing)
-    }
-
-    func testUncachedDocumentLoadsAfterReconnectWithoutRecreatingItsModel() async {
-        await disconnect()
-        let model = editor()
-        await model.load()
-        XCTAssertTrue(model.needsOnlineContent)
-        let body = formatted
-        MockURLProtocol.stubHandler = { request in
-            .init(
-                statusCode: 200, headers: [:],
-                body: request.url!.path.contains("children") ? Data("{\"results\":[]}".utf8) : body, error: nil)
-        }
-        await reconnect()
-        await model.reloadAfterReconnect()
-        XCTAssertTrue(model.hasLoadedContent)
-        XCTAssertFalse(model.needsOnlineContent)
-        XCTAssertEqual(model.currentMarkdown(), "Online body")
-        XCTAssertNil(model.errorKey)
-    }
-
-    func testOfflineTransitionStopsSpinnerAndOldLoadCannotClearReconnectSpinner() async {
-        let body = formatted
-        let oldGate = MockURLProtocol.ResponseGate()
-        let newGate = MockURLProtocol.ResponseGate()
-        let counter = Counter()
-        MockURLProtocol.stubHandler = { request in
-            // Gate the body reads only: each load also asks for its sub-pages concurrently, and
-            // a gated (or counted) list read would make "the old load's body" a coin flip.
-            guard request.url!.path.contains("formatted-content") else {
-                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
-            }
-            return .init(
-                statusCode: 200, headers: [:], body: body, error: nil,
-                releasedBy: counter.next() == 1 ? oldGate : newGate)
-        }
-        let model = editor()
-        let old = Task { await model.load() }
-        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        await disconnect()
-        model.pauseLoadingWhileOffline()
-        XCTAssertFalse(model.isLoading)
-        XCTAssertTrue(model.needsOnlineContent)
-        await reconnect()
-        let fresh = Task { await model.reloadAfterReconnect() }
-        await waitUntil { MockURLProtocol.deferredDeliveryCount == 2 }
-        XCTAssertTrue(model.isLoading)
-        oldGate.open()
-        await old.value
-        XCTAssertTrue(model.isLoading, "old load must not end the reconnect spinner")
-        XCTAssertFalse(model.hasLoadedContent)
-        newGate.open()
-        await fresh.value
-        XCTAssertTrue(model.hasLoadedContent)
-        XCTAssertFalse(model.isLoading)
     }
 
     func testUnavailableSearchAndQuickAccessAndVersionsIssueNoRequestsAndRecover() async {
@@ -299,38 +180,6 @@ final class OfflineAvailabilityTests: XCTestCase {
         XCTAssertTrue(inline.searchResults.isEmpty)
         XCTAssertTrue(versions.versions.isEmpty)
         XCTAssertFalse(versions.isLoading)
-    }
-
-    func testServerAndAuthenticationErrorsDoNotClaimMissingOfflineContent() async {
-        for status in [401, 403, 404, 429, 500] {
-            let model = editor()
-            MockURLProtocol.stubHandler = { _ in .init(statusCode: status, headers: [:], body: Data(), error: nil) }
-            await model.load()
-            XCTAssertFalse(model.needsOnlineContent, "HTTP \(status) is not offline")
-            XCTAssertNotNil(model.errorKey)
-            XCTAssertFalse(availability.isOffline)
-            let errorKey = model.errorKey
-            workOffline(true)
-            model.pauseLoadingWhileOffline()
-            await model.load()
-            XCTAssertEqual(model.errorKey, errorKey, "Offline must not erase HTTP \(status) errors")
-            workOffline(false)
-        }
-    }
-
-    func testReconnectDoesNotEraseAnUnrelatedEditorActionError() async {
-        cached()
-        workOffline(true)
-        let model = editor()
-        await model.load()
-        model.errorKey = .options_error_delete
-        model.pauseLoadingWhileOffline()
-        XCTAssertEqual(model.errorKey, .options_error_delete)
-        workOffline(false)
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-        await model.reloadAfterReconnect()
-        XCTAssertEqual(model.errorKey, .options_error_delete)
-        XCTAssertEqual(model.currentMarkdown(), "Cached body")
     }
 
     func testOfflineShareDoesNotRemoveEditingOrOptionsActions() {

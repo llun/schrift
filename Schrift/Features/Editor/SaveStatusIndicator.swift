@@ -215,8 +215,8 @@ struct SaveStatusIndicator: View {
                 }
                 .foregroundStyle(theme.colors.danger)
                 // The only retry affordance there is while editing, and the only
-                // thing that unpins a document whose revalidations `reconcileDraft`
-                // no-ops. It has to be reachable — floored here rather than left
+                // thing that retries a document whose save failed. It has to be
+                // reachable — floored here rather than left
                 // unbounded for the row to bound, for the reason spelled out on
                 // `.save`.
                 .frame(minHeight: DocsSpacing.rowMinHeight)

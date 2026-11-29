@@ -34,28 +34,15 @@ struct SyncCaption: Equatable {
 /// *holds* the push — no retry here can run and no sync is coming until the user answers
 /// the pill, so the caption states only the true part ("Saved on this device") and offers
 /// no affordance. (1) a **failed save** wins over the rest, including the offline wording —
-/// it is the only affordance that unpins the document, because `reconcileDraft`
-/// deliberately no-ops every revalidation while a failed save's draft is on screen, and the
-/// reading surface has no other retry. (1b) a **queued offline save** (`.pendingSync`) is
-/// its own tier just below: its "syncs when online" caption beats the generic offline
-/// wording, and it doubles as a manual retry when the device is online (where the auto-sync
-/// triggers can't fire). (1c) **dirty** content sits above the generic offline wording,
-/// because dirty means "not on disk yet" — the draft is written by the flush — while that
-/// wording asserts durability. This is the same truth `saveStatusDisplay` keeps on the
-/// editing surface, where `.dirty` holds its Save funnel even under a conflict. In normal
-/// operation nothing renders `.dirty` on *this* caption. It used to be enough to say it
-/// needs `mode == .reading` at render time; the editing status slot falls through to this
-/// same caption when `saveStatusDisplay` is `.none`, so that premise is gone and a
-/// narrower one carries it: `saveStatusDisplay` maps `.dirty` to `.save`, never `.none`,
-/// so the fallback cannot render in a dirty state. On the reading side the old argument
-/// still holds — the only mutator that runs outside an editing session — the
-/// reading-mode photo insert — flushes in the same synchronous turn it dirties
-/// (`insertImageBlock`'s `defer`), while `finishEditing` flushes before it sets `.reading`.
-/// The one exception is a **discarded** document: `flushPendingChanges` returns on
-/// `isDocumentDiscarded` *before* clearing `isDirty`, and `markDirty` has no such guard, so
-/// a keystroke landing after a delete but before the screen pops can reach reading mode
-/// still dirty. So the tier is near-defensive rather than dead, and there the wording it
-/// produces is the truthful one.
+/// it is the only affordance that retries the save, and the reading surface has no other
+/// retry. (1b) a **queued offline save** (`.pendingSync`) is its own tier just below: its
+/// "syncs when online" caption beats the generic offline wording, and it doubles as a
+/// manual retry when the device is online (where the auto-sync triggers can't fire).
+/// (1c) **dirty** content sits above the generic offline wording, because dirty means "not
+/// on disk yet" while that wording asserts durability; `saveStatusDisplay` keeps the same
+/// truth on the editing surface, where `.dirty` holds its Save funnel even under a
+/// conflict. The native save state never reports `.dirty` today, so this tier is defensive
+/// rather than reachable in normal operation.
 /// (2) other unsaved local content → save wording (a previously-synced doc with a stranded
 /// draft must not read "Not synced yet"); (3) synced → "Synced X ago"; (4) neither.
 /// `isOffline` is the display signal (path, Work Offline or transport evidence); `controlsOffline` is
@@ -167,9 +154,9 @@ struct SyncCaptionLabel: View {
 /// disk before the PATCH is attempted, a transport failure parks the save at
 /// `.pendingSync`, and the reconnect/foreground/launch triggers replay it), so
 /// the editing gate is gone. `isOffline` only hides Share. What keeps Edit safe
-/// on a document whose content never loaded is
-/// `EditorViewModel.startEditing`'s `hasLoadedContent` guard, exactly as it
-/// already is online during a load or an error state.
+/// on a document whose content never loaded is the native open route: it only
+/// mounts a typeable session once the document's replica is seeded, and shows a
+/// read-only or unavailable route otherwise.
 ///
 /// Editing mode swaps Edit for **Done** in the same slot and keeps the rest.
 /// There is one system toolbar in both modes now, so Done no longer needs a bar

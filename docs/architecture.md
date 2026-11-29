@@ -1199,9 +1199,9 @@ cover, and pushes without writing to the document (`@mention` taps are no-ops; a
 and `blockID` scroll targets arrive in PR13c2).
 
 **PR15 Native shell integration, Reading↔Editing mode handoff, shortcuts, and diagnostics.**
-`EditorView` routes `.loading`, `.native`, `.preservedUnavailable`, and `.unavailable` through
-`NativeDocumentShellView`
-while keeping `.classic` on `ClassicEditorView`. `NativeDocumentShellView` unifies the production chrome across
+`EditorView` routes every `NativeEditorOpen.Route` — `.loading`, `.native`, `.waitingClassicEdits`,
+`.preservedUnavailable`, `.unavailable`, `.readOnly` — through `NativeDocumentShellView`.
+`NativeDocumentShellView` unifies the production chrome across
 both surfaces (`EditorLoadingPlaceholder`, `EditorBannerStack`, toolbar leading `PagesTreeDrawer` +
 edge pan, trailing `Edit`/`Done` + `Share` + `OptionsSheetView` + `OutlinePresentationGate` /
 `OutlineHeldNavigation`, `ConflictSheetView`, `pendingDeleteNotice`, and `noteEditorAppeared()`).
@@ -1882,110 +1882,35 @@ Codable models mirror `ListDocumentSerializer`/`DocumentSerializer` fields: `id,
 A successful creation action opens the editor with a one-time entry intent: Home on iPhone
 pushes `DocumentEditorRoute(createdDocument:)`, Home on iPad selects that route, and both
 Subpages **Add a subpage** and the Pages drawer **New page** use the same creation callback.
-Ordinary opens (including reopening a newly created document) carry no intent and start in
-reading mode. Content must first initialize; only then does the view model consume the intent
-through `canStartEditing` and `startEditing`. A document created on the server initializes
-without waiting: its body is empty by construction, so the editor installs an empty body (with a
-baseline that carries no server clock, so only body equality can prove a push) and enters
-editing on the first frame, while the content fetch runs behind it under the ordinary revalidation
-rules (an unexpected server body is stashed behind the "Updated" banner and the first edit
-records a conflict, never an overwrite). Offline creation
-restores its seed draft without fetching a local UUID. Ordinary opens with nothing cached show a
-full-page skeleton of the header and first lines (`EditorLoadingPlaceholder`) until content lands.
-The rendered shared header focuses the title once and selects its existing text, so typing
-replaces the default without first deleting it. Selection alone never dirties the document.
-Consumption is shared with the route so screen recreation, refresh, reconnect, and a changed
-server identity cannot replay entry; the separate focus request belongs to the editing session.
+Ordinary opens (including reopening a newly created document) carry no intent and start on the
+reading surface. `NativeEditorOpen` consumes the intent once the native route is ready and
+enters editing on the first frame; a document created on the server has an empty body by
+construction, so the open seeds it with a baseline that carries no server clock (only body
+equality can prove a push) while the content fetch runs behind it under the ordinary
+revalidation rules (an unexpected server body is stashed behind the "Updated" banner and the
+first edit records a conflict, never an overwrite). Offline creation restores its seed draft
+without fetching a local UUID. Ordinary opens with nothing cached show a full-page skeleton of
+the header and first lines (`EditorLoadingPlaceholder`) until content lands. The rendered shared
+header focuses the title once and selects its existing text, so typing replaces the default
+without first deleting it. Selection alone never dirties the document. Consumption is shared
+with the route so screen recreation, refresh, reconnect, and a changed server identity cannot
+replay entry; the separate focus request belongs to the editing session.
 
-Block focus is also synchronized when an `EditorUITextView` joins a window. The lazy
-editing canvas may consume the new row's caret request before attachment, leaving no
-later model update to acquire keyboard focus. The attachment callback checks the
-coordinator's current focus intent through the same synchronous, delegate-suppressed
-funnel used by model updates; it leaves block IDs, source offsets, and saving unchanged.
-During a block-to-block handoff the old row retains first responder until the new
-row can take it directly, so keyboard events still have a recipient while the
-destination is detached. Clearing focus or leaving editing still resigns normally.
-The row resolves text, focus, and cursor intent from the current view-model block
-by that same stable ID during UIKit updates. Explicit body-time focus/cursor reads preserve SwiftUI's observation
-dependencies even though the values passed to UIKit are read later. The text reader
-bypasses SwiftUI's cached Binding value, so a queued row snapshot cannot overwrite
-text entered since the snapshot was captured or
-move the caret backward. Keyboard events that arrive between a structural edit
-and UIKit reconciliation are applied as deltas to the model's current block and
-pending source selection through `applyPendingKeyboardInput`. Stable block IDs
-and the coordinator's consumed cursor token gate this handoff; ordinary input
-continues through UIKit. The intent reuses the existing text/split/merge methods,
-retains shortcut-corrected carets, and preserves hidden-syntax and composed-character
-backspace rules. Ranged corrections still address the retained source block;
-`applyPendingSourceReplacement` prevents the old UIKit buffer from duplicating a
-suffix moved by Return or restoring removed leaf syntax. The coordinator publishes
-typed text before restyling, because attribute edits/layout can reenter UIKit and
-run a queued model update. Observation also notifies before the text write finishes:
-a nesting counter defers text/caret reconciliation during delegate publication and
-reconciles after the outermost call completes. Source corrections validate their
-old-buffer coordinates; recognized consumed shortcuts supply the only prefix
-translation, and corrections with obsolete correspondence are ignored. A handled
-source correction invalidates further old-buffer ranges until UIKit reconciliation,
-including repeated prefixes whose characters still match after their offsets changed.
+Editing is the native editor (`NativeEditorView` / `NativeEditorSession`); the reading surface
+(`MarkdownBlockView` inside `NativeDocumentShellView`) is the only other renderer. Block
+reordering, nesting and inline editing are the native editor's own commands, documented in
+[`docs/standards/document-engine.md`](standards/document-engine.md).
 
-IME input can begin immediately after Return, before the destination row has
-reconciled. The model's stable block IDs remain unchanged; a separate session-local
-input row identity transfers the existing native text view to the destination on
-split/merge. The retained source gets its own native row. Stored scroll anchors and
-recorded frames retain model block IDs; the editing canvas translates them to the
-input row ID attached directly to each lazy row, keeping the caret reachable while
-preserving its native view. Before `setMarkedText` starts, the coordinator prepares the
-destination's current text, styling, and UTF-16 selection and resolves its callback
-configuration by that captured ID. This semantic binding survives native commit and
-immediate corrections until SwiftUI adopts the destination. It prevents both suffix
-duplication and old-source correction coordinates after a committed composition.
-UIKit retains control of marked characters, attributes, and selection throughout
-composition; reconciliation only checks current focus while marking remains active.
-Commit processes markdown shortcuts and slash queries even when provisional and
-committed characters are identical. Input row overrides remain reserved during the
-session so a remotely reintroduced model ID cannot collide with an inherited native
-identity; installing replacement content resets them. Discarded row configurations
-cannot acquire focus or publish changes for a model ID they no longer own.
-
-**Reordering blocks.** In edit mode a leaf block (divider, image, attachment) can
-be long-pressed and dragged to a new position, which is how a photo ends up under
-a checklist item. Text rows are not draggable: their long press belongs to
-`UITextView` (caret loupe, selection). The gesture is a UIKit long press
-(`BlockReorderGesture`), so UIKit's own arbitration with the scroll view's pan
-decides between scrolling and dragging; the canvas does not auto-scroll during a
-drag, so a long move is several drags or VoiceOver's Move up / Move down actions.
-The drop position comes from the pure `blockReorderDestination` over the rows'
-recorded frames, and `EditorViewModel.moveBlock` applies it as an ordinary edit:
-the block keeps its id, and the full-overwrite save serializes the new order (no new
-markdown or Yjs shape).
-
-The same drag also nests. Sliding an **image or attachment** sideways (a divider
-never nests, `blockNestsAsLeaf`) shifts its level by `round(dx / listIndentStep)`
-(`leafDragIndentSteps`, sign-flipped in right-to-left layouts, where the indent
-grows leftwards). The preview level is `leafDragPreviewIndent`: the level a plain
-move to the **live** destination would give it (`movedLeafIndent`) plus those
-steps, clamped into `leafIndentRange` evaluated in the array *after* the move
-(`leafDragIndentRange`) — so a leaf can only nest under a list item that would
-actually be above it, and can't orphan the nested siblings after it. The row
-slides by the difference from its current level with a selection tick per level;
-on release `moveBlock(blockID:to:indent:)` lands both (a slide with no new
-position moves to the same index at the new level). VoiceOver gets Indent / Outdent
-actions beside Move up / down (`indentLeaf` / `outdentLeaf`, the formatting bar's
-labels), offered only where `canIndentLeaf` / `canOutdentLeaf` hold.
-
-**Nested list items.** Bullet, numbered and checklist items nest. The editor keeps
-its flat `[EditorBlock]`; nesting is `EditorBlock.indent`, read against the blocks
+**Nested list items.** Bullet, numbered and checklist items nest. The flat
+`[EditorBlock]` model carries nesting as `EditorBlock.indent`, read against the blocks
 before it — an item is a child of the nearest earlier list item one level shallower,
 which is the tree both markdown indentation and BlockNote's `blockGroup` children
 describe. `normalizedListIndents` is the one invariant (only list items nest, never
-more than one level below the list item directly above, at most `maxListIndent` = 6)
-and `markDirty` re-applies it after every edit, so a conversion, deletion or move
-never strands an item at a depth nothing reaches. Tab / Shift-Tab (hardware
-keyboard) and the formatting bar's Indent / Outdent move an item **with its
-subtree**; outdenting leaves its later siblings behind, so they become its children,
-as BlockNote does. Return keeps the level, Return on an empty nested item steps out
-one level, and backspace at the start of a nested item outdents it before anything
-is deleted.
+more than one level below the list item directly above, at most `maxListIndent` = 6),
+applied by the parser and serializer so a conversion, deletion or move never strands an
+item at a depth nothing reaches. The native editor moves an item **with its subtree**;
+outdenting leaves its later siblings behind, so they become its children, as BlockNote
+does.
 
 On the wire, `parseEditorBlocks` classifies a list line indented under the list item
 directly above it (no blank line between, spaces only, at or past that item's
@@ -2001,8 +1926,7 @@ This **changed saved bytes** for documents with nested lists, which used to be w
 back as literal-text paragraphs (flattening every web-made outline on the first in-app
 save); signed off for this change. Nesting has no incremental spelling — `BlockNoteWrite`
 diffs a flat list and `YBlockProjection` reads a nested `blockGroup` as opaque — so
-a nested document stays on the classic save path: `markDirty` sets
-`hasUnmodelableLocalEdit` and never forwards an edit while any item is nested.
+the markdown-diff save path treats a nested document as a whole.
 
 **Media leaves nest too.** An image, a file attachment, or a paragraph that is
 exactly one `[label](url)` link (`blockNestsAsLeaf` — the attachment's origin-less
@@ -2012,27 +1936,14 @@ BlockNote nests any block as a child. In the flat model that is the same
 next one go (a list item allows one level below itself, a nested leaf allows its
 own level, anything else allows nothing), and `normalizedListIndents` clamps list
 items and nestable leaves alike. A leaf has no subtree of its own, so a list item's
-subtree (`listSubtreeEnd`) includes the leaves nested in it and Indent/Outdent of
-the item carries them. A leaf moves with `indentingLeaf`/`outdentingLeaf`
-(`EditorViewModel.indentLeaf`/`outdentLeaf`), whose allowed range
-(`leafIndentRange`) never lets it strand the nested blocks that follow it: the
-lower bound is the next block's depth when that block is a nested list child. An
-outdent past that bound moves the leaf to the end of its parent's subtree instead.
-`moveBlock(blockID:to:indent:)` places a dropped leaf at a depth the destination
-allows (`movedLeafIndent`), and `numberedIndex` skips nested leaves so a photo under
-item 1 does not restart the numbering of item 2. Reading and editing inset leaf rows
-by the same `listIndentInset`.
+subtree includes the leaves nested in it. `numberedIndex` skips nested
+leaves so a photo under item 1 does not restart the numbering of item 2. Reading
+insets leaf rows by `listIndentInset`.
 
-A nested link line is the one leaf whose nestability its own text decides, so an
-edit can take it away: typing past the link, Return inside it, merging prose into
-it, an inline marker, removing the link, converting it to a heading. Zeroing such a
-block in place would end the list there and flatten every nested sibling after it,
-so the editor moves it to the top level just past the nested run that follows
-(`detachingUnnestableBlocks`, applied before `markDirty` normalizes). An edit that
-keeps it a link line keeps its level; Return at its end lands the new empty line past
-the run (a nested paragraph has no markdown spelling); backspace at its start
-outdents it first (`outdentingLeaf`), the way a nested list item steps out before it
-merges. No content moves out of the document and no sibling loses its parent.
+A nested link line is the one leaf whose nestability its own text decides. The
+parser and serializer keep a link line nested only while it is exactly one
+`[label](url)` link; a line that stops being one is written at the top level, and
+normalization flattens the nested siblings that followed it.
 
 The app writes a nested leaf tight, at its parent's content column
 (`- [ ] Task\n  ![photo.png](url)\n  [report.pdf](url)\n- [ ] Next\n`), and
@@ -2076,7 +1987,7 @@ tree does not: `GET documents/{id}/formatted-content/?content_format=json` answe
 the same envelope with `content` the block array, children included. The editor's
 three content-fetch sites (open/revalidate, pull-to-refresh, "keep the server
 version") pass each fetched body through `EditorViewModel.recoveringLeafNesting`
-before `apply`/`installFetched`:
+before the body is installed or cached:
 
 1. Only when the markdown could hide nesting (`markdownMayHideLeafNesting`: a leaf
    directly after a list item, the one shape the flattening produces) and the read
@@ -2108,14 +2019,11 @@ before `apply`/`installFetched`:
 
 The overlaid body is what everything downstream sees: the install, the content
 cache, the baseline and draft reconciliation. A body cached flat compares equal to
-its restored revalidation, so `reconcileClean` installs a fetch that adds leaf
-nesting on a clean screen outside an editing session
-(`fetchedMarkdownRevealsLeafNesting`, compared against the blocks on screen, so a
-reveal deferred by an editing session still applies on the first read after Done).
+its restored revalidation, so a clean read installs a fetch that adds leaf
+nesting (`fetchedMarkdownRevealsLeafNesting`, compared against the blocks on screen).
 The reverse takes positive evidence: only a
 `.confirmedFlat` read installs a flat body over a screen that nests a leaf (a
-co-author un-nested it on the web), likewise only clean and outside an editing
-session. An `.unknown` flat read, which is what every failure produces, never
+co-author un-nested it on the web). An `.unknown` flat read, which is what every failure produces, never
 un-nests the screen, and `serverCopyKeepingLeafNesting` keeps the nested spelling of
 the same content in the cache and the baseline as well (including the body "Keep the
 server version" installs), so a failed tree read can no longer rewrite a nested cached
@@ -2516,7 +2424,7 @@ From the design handoff (`ui_kits/docs-ios/`), implemented as SwiftUI views usin
   - The shell retains `SearchViewModel` across pop/re-entry and tab switches (query, in-memory results, recent terms). Search remains server-backed. Shared `OnlineAvailability` reads Work Offline and the live network path: Home's compact shortcut, pushed Search field and iPad inline field disable with a localized explanation while offline. Home shows cached rows instead of treating retained search results as an offline index. Search and Quick Access suppress requests in their view models too; availability/request generations reject late results and errors across reconnect. Query state and the PR #148 navigation structure survive these transitions.
 
 - **Offline editor controls** use the same injected availability state. Share is hidden in the toolbar and Options; Version history is disabled with an explanation, including in an already-open Options sheet. A transition dismisses a presented Share/history sheet. Reconnect restores controls without recreating the editor. Cache/draft restoration precedes the read guard; uncached content explains that it must first be opened online and cannot enter editing or show Empty document. A cached empty body remains editable. Transport load failures use that explanatory state; permission/authentication/conflict/save handling is preserved. Availability tokens reject stale editor/history responses and superseded loads cannot clear a newer spinner.
-- **Editor** — one **system toolbar** in both modes (`.inline`, no navigation title, since the document title is an in-canvas header): back, then trailing Edit/Share/Options, with `editorToolbarActions` swapping **Edit** for **Done** (`finishEditing`) while editing. The save status lives in the shared document header's status slot (`SaveStatusIndicator`, driven by the unchanged `saveStatusDisplay` precedence, falling through to the reading sync caption when it is `.none`); it used to be a slim row pinned above the canvas, which had no reading-mode counterpart and appeared out of nothing on the first keystroke. Presence has one home rather than two: the shared header's `PresenceBar` draws it in **both** modes, so the Options button's editing-only count badge is gone — `presentedPeerCount` (was `presenceBadgeCount`) survives as the one rule for whether peer state is fresh enough to show at all, now applied on both surfaces (the reading one used to draw its avatars offline). The document title is a large content header (`DocsFont.title1`, `-0.02em` tracking) with `LinkReachPill` + the status slot + `PresenceBar` beneath it — `EditorDocumentHeader`, drawn identically by **both** canvases, editable only while editing — above the rendered/editable blocks; reading and editing share one style table (`EditorBlockStyle`: metrics, `blockTextAppearance`, `editorBlockDecoration`, `EditorBlockAdornment`) and one scroll anchor (`EditorScrollAnchorStore`, a content offset snapshotted at the swap — `EditorScrollTarget` only names the editing canvas's rows for its own `ScrollViewReader`), so tapping a block places a caret rather than re-flowing and re-scrolling the page — see `docs/design-system.md`; a Subpages section (hierarchy-glyph eyebrow, title-only rows); floating formatting toolbar (add block/text style/list/quote-or-code/attach — the text-style (bold/italic/link), list and quote/code buttons apply a remembered default on tap and offer their family on a long press; Attach swaps the row for Photo and File on a tap). The in-editor **Pages** drawer (`PagesTreeDrawer`) is back — the revised handoff specifies it: a leading slide-in tree of the document's nested subpages, opened from the toolbar, loading each level lazily through `GET documents/{id}/children/` and `DocumentChildrenCacheStore` (cache-first, so it works offline for levels already seen; "work offline" skips the network entirely, and creating a page never appends to — or caches — a level that was never loaded, which would hide the document's real children in the store the Subpages list shares). Pages created on this device are folded into the drawer's levels at **read** time (`mergedChildren`, from the session-scoped `pendingLocalDocumentsByParent`) rather than written into that shared cache, so they survive a level refetch and a view-model recreation without ever being served to the next account; the disclosure arrow follows `numchild > 0` **or** a level already held, since a locally-created page has no server bookkeeping to report one. Subpages remain reachable from the reading canvas's Subpages list as well. A separate **"In this document"** sheet (`DocumentOutlineSheet`, from the Options sheet's first row or Command-F) outlines the *open* document: its level 1-3 headings (`buildOutline`), find over the blocks' visible plain text (`findMatchingBlockIDs`, case- and diacritic-insensitive, inline markdown stripped by the same `InlineMarkdown.layout` scanner the editor uses), per-section match counts, and wrap-around previous/next (`steppedMatchIndex`). It scrolls whichever canvas is showing through a `DocumentScrollRequest` the editor hands to the reading surface's `ScrollViewReader` or to `BlockEditorView`, which resolves the model block id to its native input row. The outline keeps the canvas interactive behind it, so every other presentation the editor owns (sheets, pickers, alerts, the Pages drawer) is driven through an `OutlinePresentationGate`-held binding: a request made while the outline is on screen closes it and presents from its dismissal. That includes attachment cards' QuickLook previews (handed to the editor through the `attachmentPreview` environment action), and every navigation to another document goes through `navigate(_:)`, which closes the outline and, if it is on screen, runs the push from its dismissal (`OutlineHeldNavigation`). Reopening a document scrolls the reading surface back to the block the reader left at (`ReadingPositionStore` / `ReadingPositionSession`: a block id plus a text fingerprint per server-and-document, capped at 200 and cleared on sign-out) and offers a self-dismissing "Back to top" glass pill (`BackToTopPill`); a jump from the outline ends that pill and settles the restore, so content arriving later cannot pull the page away from where the outline sent it (`ReadingPositionSession.noteDeliberateJump`). `AvatarGroup` renders collaborator stacks in the Shared tab's rows (`SharedRow`) and the editor's live-presence bar (`PresenceBar`); the mock's in-editor emoji reactions were not implemented.
+- **Editor** — one **system toolbar** in both modes (`.inline`, no navigation title, since the document title is an in-canvas header): back, then trailing Edit/Share/Options, with `editorToolbarActions` swapping **Edit** for **Done** (`exitNativeEditing()`) while editing. The save status lives in the shared document header's status slot (`SaveStatusIndicator`, driven by the unchanged `saveStatusDisplay` precedence, falling through to the reading sync caption when it is `.none`); it used to be a slim row pinned above the canvas, which had no reading-mode counterpart and appeared out of nothing on the first keystroke. Presence has one home rather than two: the shared header's `PresenceBar` draws it in **both** modes, so the Options button's editing-only count badge is gone — `presentedPeerCount` (was `presenceBadgeCount`) survives as the one rule for whether peer state is fresh enough to show at all, now applied on both surfaces (the reading one used to draw its avatars offline). The document title is a large content header (`DocsFont.title1`, `-0.02em` tracking) with `LinkReachPill` + the status slot + `PresenceBar` beneath it — `EditorDocumentHeader`, drawn identically by **both** canvases, editable only while editing — above the rendered/editable blocks; reading and editing share one style table (`EditorBlockStyle`: metrics, `blockTextAppearance`, `editorBlockDecoration`, `EditorBlockAdornment`) and one scroll anchor (`EditorScrollAnchorStore`, a content offset snapshotted at the swap — `EditorScrollTarget` only names the editing canvas's rows for its own `ScrollViewReader`), so tapping a block places a caret rather than re-flowing and re-scrolling the page — see `docs/design-system.md`; a Subpages section (hierarchy-glyph eyebrow, title-only rows); floating formatting toolbar (add block/text style/list/quote-or-code/attach — the text-style (bold/italic/link), list and quote/code buttons apply a remembered default on tap and offer their family on a long press; Attach swaps the row for Photo and File on a tap). The in-editor **Pages** drawer (`PagesTreeDrawer`) is back — the revised handoff specifies it: a leading slide-in tree of the document's nested subpages, opened from the toolbar, loading each level lazily through `GET documents/{id}/children/` and `DocumentChildrenCacheStore` (cache-first, so it works offline for levels already seen; "work offline" skips the network entirely, and creating a page never appends to — or caches — a level that was never loaded, which would hide the document's real children in the store the Subpages list shares). Pages created on this device are folded into the drawer's levels at **read** time (`mergedChildren`, from the session-scoped `pendingLocalDocumentsByParent`) rather than written into that shared cache, so they survive a level refetch and a view-model recreation without ever being served to the next account; the disclosure arrow follows `numchild > 0` **or** a level already held, since a locally-created page has no server bookkeeping to report one. Subpages remain reachable from the reading canvas's Subpages list as well. A separate **"In this document"** sheet (`DocumentOutlineSheet`, from the Options sheet's first row or Command-F) outlines the *open* document: its level 1-3 headings (`buildOutline`), find over the blocks' visible plain text (`findMatchingBlockIDs`, case- and diacritic-insensitive, inline markdown stripped by the same `InlineMarkdown.layout` scanner the editor uses), per-section match counts, and wrap-around previous/next (`steppedMatchIndex`). It scrolls whichever canvas is showing through a `DocumentScrollRequest` the editor hands to the reading surface's `ScrollViewReader` or to `NativeDocumentNavigation.jump(to:)`, which resolves the model block id to its native input row. The outline keeps the canvas interactive behind it, so every other presentation the editor owns (sheets, pickers, alerts, the Pages drawer) is driven through an `OutlinePresentationGate`-held binding: a request made while the outline is on screen closes it and presents from its dismissal. That includes attachment cards' QuickLook previews (handed to the editor through the `attachmentPreview` environment action), and every navigation to another document goes through `navigate(_:)`, which closes the outline and, if it is on screen, runs the push from its dismissal (`OutlineHeldNavigation`). Reopening a document scrolls the reading surface back to the block the reader left at (`ReadingPositionStore` / `ReadingPositionSession`: a block id plus a text fingerprint per server-and-document, capped at 200 and cleared on sign-out) and offers a self-dismissing "Back to top" glass pill (`BackToTopPill`); a jump from the outline ends that pill and settles the restore, so content arriving later cannot pull the page away from where the outline sent it (`ReadingPositionSession.noteDeliberateJump`). `AvatarGroup` renders collaborator stacks in the Shared tab's rows (`SharedRow`) and the editor's live-presence bar (`PresenceBar`); the mock's in-editor emoji reactions were not implemented.
 - **Share sheet** — invite by name/email (`GET /users/?q=`), member list (`ShareMemberRow` with role picker: Reader/Commenter/Editor/Administrator/Owner — Commenter included even though the mock only shows Admin/Editor/Reader, since it's a real backend role), link reach picker (Restricted/Authenticated/Public via `LinkReachPill`), Copy link.
 - **Options sheet** — Pin/Unpin, Copy link, Share, Delete, and **Version history** (read-only list + "Restore on the web"; see [`design-system.md`](design-system.md)). Copy as Markdown and Duplicate were removed (the `duplicate/` endpoint with them). *Still deferred to a later iteration*: Download (PDF/Word/ODT — no mobile-appropriate endpoint investigated yet), Present.
 

@@ -116,22 +116,4 @@ final class SlashMenuTests: XCTestCase {
                 "\(query) should surface the Link a page item")
         }
     }
-
-    @MainActor
-    func testClassicEditorViewModelIgnoresLinkPageSlashAction() {
-        let client = DocsAPIClient(baseURL: URL(string: "https://docs.example.org/api/v1.0/")!)
-        let viewModel = EditorViewModel(
-            client: client, documentID: UUID(), title: "Doc",
-            saveCoordinator: DocumentSaveCoordinator(client: client, backgroundTasks: .noop, sleep: neverSleep))
-        viewModel.mode = .blocks
-        let block = EditorBlock(kind: .paragraph, text: "/link")
-        viewModel.blocks = [block]
-        viewModel.focusedBlockID = block.id
-
-        viewModel.applySlashSelection(linkPageSlashItem)
-
-        XCTAssertEqual(viewModel.blocks[0].text, "/link")
-        XCTAssertEqual(viewModel.blocks[0].kind, .paragraph)
-        XCTAssertFalse(viewModel.isDirty)
-    }
 }
