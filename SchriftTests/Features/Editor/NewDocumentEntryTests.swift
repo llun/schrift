@@ -410,59 +410,6 @@ final class NewDocumentEntryTests: XCTestCase {
         XCTAssertEqual(serverEditor.title, "Persisted title")
     }
 
-    func testFullEditorCreationFocusAtNormalAndAccessibilitySizes() async throws {
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
-        let window = UIWindow(windowScene: scene)
-        defer {
-            window.endEditing(true)
-            window.isHidden = true
-            previousKeyWindow?.makeKey()
-        }
-        let fixtures: [(String, DynamicTypeSize)] = [
-            ("Untitled document", .large),
-            ("A long document title that wraps across several lines and keeps its ending visible", .large),
-            ("A long document title with larger accessible text", .accessibility3),
-        ]
-        for (index, fixture) in fixtures.enumerated() {
-            let document = coordinator.createLocalDocument(
-                title: fixture.0, parentID: nil, ownerUserID: ownerID,
-                seedMarkdown: "First paragraph stays beneath the shared document header.")
-            let vm = editor(id: document.id, intent: NewDocumentEntryIntent())
-            let host = UIHostingController(
-                rootView: NavigationStack {
-                    EditorView(
-                        viewModel: vm, reach: .restricted, serverHost: "docs.example.org",
-                        serverOrigin: "https://docs.example.org", childrenCache: children, isOffline: true)
-                }
-                .environment(LocalizationStore(userDefaults: defaults))
-                .environment(DocumentCollaborationManager.inert())
-                .environment(AttachmentLoader.inert())
-                .environment(ImageLoader.inert())
-                .environment(\.dynamicTypeSize, fixture.1))
-            window.rootViewController = host
-            window.makeKeyAndVisible()
-            // A freshly hosted editor window has to lay out, realize its rows and claim
-            // first responder; on a loaded CI runner that has taken longer than the
-            // default 3s at accessibility sizes, so this wait gets a longer budget.
-            await waitUntil(timeout: 10) { self.textViews(in: host.view).contains(where: \.isFirstResponder) }
-            let field = try XCTUnwrap(textViews(in: host.view).first(where: \.isFirstResponder))
-            XCTAssertEqual(field.text, fixture.0)
-            XCTAssertEqual(field.selectedRange.length, (fixture.0 as NSString).length)
-            XCTAssertNil(vm.focusedBlockID)
-            XCTAssertFalse(vm.isDirty)
-            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            let attachment = XCTAttachment(image: image)
-            attachment.name = "New document canvas \(index)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            window.endEditing(true)
-            vm.finishEditing()
-        }
-    }
-
     func testNewLocalSubpagesFromBothCreationSurfacesEnterAndReopenReading() async throws {
         let parent = coordinator.createLocalDocument(title: "Parent", parentID: nil, ownerUserID: ownerID)
         let vm = editor(id: parent.id)

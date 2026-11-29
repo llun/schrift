@@ -18,8 +18,10 @@ struct OfflineControlsTestHost: View {
         let suite = "SchriftOfflineControlsTestHost"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
-        // Editing belongs to a known account: with none, pages are read-only.
-        let owner = UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!
+        // Editing belongs to a known account: with none, pages are read-only. It is the
+        // account `users/me` answers, since Profile re-remembers that one and a replica
+        // owned by any other account opens as unavailable.
+        let owner = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
         SignedInUserStore(userDefaults: defaults).remember(owner)
         // The editor screens MainTabView builds read the standard defaults, as in the app.
         SignedInUserStore().remember(owner)
@@ -252,7 +254,8 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
         } else if path.contains("config") {
             // A Docs 6 deployment: the native editor reads the collaboration state, not `content`.
             body = Data("{\"release_version\":\"6.0.0\"}".utf8)
-        } else if path.contains("favorite_list") {
+        } else if path.contains("favorite_list") || path.contains("favorites") {
+            // Docs 5.7+ (this fixture's 6.0.0 config) lists pins at `documents/favorites/`.
             body = Data("{\"count\":0,\"results\":[]}".utf8)
         } else {
             body = Self.page

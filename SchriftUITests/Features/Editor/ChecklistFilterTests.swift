@@ -63,6 +63,7 @@ final class ChecklistFilterTests: XCTestCase {
         let nativeSwitch = toggle.switches.firstMatch
         guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame(), nativeSwitch.isHittable
         else {
+            attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
             XCTFail("The native Hide completed switch must be settled and available for interaction")
             return false
         }
