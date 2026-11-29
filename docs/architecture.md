@@ -269,7 +269,7 @@ outer call returns the combined update. A group is not atomic: each intent
 validates before it mutates, but when a later intent throws, the earlier ones stay
 in the store and the transaction's observers still deliver them, while the call
 throws and returns no bytes — yjs has no rollback, so after a throw the replica is
-the truth. Replica ownership/lifetime stays with the caller, which destroys the replica on any throw (as with `applyReplicaUpdate`): a throw out of transaction cleanup leaves it unusable. `BlockNoteWrite.applyEdit` is the writer-based reconcile; the Docs 6 save calls `applyEditLegacy` (see "Local-edit transactions").
+the truth. Replica ownership/lifetime stays with the caller, which destroys the replica on any throw (as with any remote integration): a throw out of transaction cleanup leaves it unusable. `BlockNoteWrite.applyEdit` is the writer-based reconcile; the Docs 6 save calls `applyEditLegacy` (see "Local-edit transactions").
 
 Ranges use UTF-16 text positions and one unit per atomic inline element (mentions,
 interlinks, math and hard breaks — BlockNote's Shift+Enter is an empty `hardBreak`
@@ -642,7 +642,7 @@ canonical shadow digest. Existing Markdown drafts cannot be adopted implicitly;
 compatibility writers cannot replace a raw-owned draft. All nine coordinator draft
 constructions were audited: conflict/title/finish rewrites preserve provenance;
 create/migration and attachment rewrites are held when raw provenance exists.
-`runSyncPass` keeps A5's live-replica skip, including post-await rechecks. It replays
+`runSyncPass` re-checks its guards after every await. It replays
 matching raw references through the native path, preserves raw drafts on 403/404
 and uses the existing conflict/title decisions without a Markdown overwrite.
 

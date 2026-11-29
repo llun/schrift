@@ -19,41 +19,15 @@ Schrift/
 │   │                    the WebSocket transport (WebSocketConnecting seam +
 │   │                    URLSessionWebSocket adapter, CollaborationTransport actor,
 │   │                    CollaborationEvents), the session state machine
-│   │                    (DocumentCollaborationSession) with availability gating
-│   │                    (LiveCollaborationAvailability +
-│   │                    ServerConfig.collaborationWsUrl), and the app-scoped
-│   │                    DocumentCollaborationManager (keyed sessions,
-│   │                    refcount/linger, scenePhase suspend/resume, reconnect on
-│   │                    the ConnectivityMonitor edge) wired in RootView. C1 makes the session deliver
-│   │                    inbound update bytes (onSyncUpdate), gives the manager a
-│   │                    per-document YDoc replica (applyUpdate → replicaVersion +
-│   │                    projectedReplica, failSafe, destroy on teardown), and adds
-│   │                    the caret-preserving LiveEditingBridge (read-side live
-│   │                    apply). C2a makes the handshake real (SyncStep1 now carries
-│   │                    the replica's actual state vector; a peer's SyncStep1 is
-│   │                    answered with a SyncStep2 diff via onStateRequest →
-│   │                    stateReply, deliberately ungated on replica health so the
-│   │                    room always converges and a reconnect re-offers everything
-│   │                    accumulated so far) and adds the outbound write path:
-│   │                    applyLocalEdit(old:new:for:) wraps B6's
-│   │                    BlockNoteWrite.applyEdit and broadcasts the incremental
-│   │                    update, bumping a separate localEditVersion — never
-│   │                    replicaVersion/remoteChangeToken (local-echo suppression,
-│   │                    or the editor would read-apply its own edit).
-│   │                    initialSyncApplied is set only by onInitialSync on the
-│   │                    first inbound SyncStep2 (an earlier .update still builds
-│   │                    the replica but leaves it non-writable), and
-│   │                    encodeSnapshotForSave(for:) returns nil unless
-│   │                    canWriteReplica(for:). C2b adds the save mechanism
-│   │                    (enqueueLiveSnapshot/saveLiveSnapshot) through the existing
-│   │                    save coordinator. C2c (Features/Editor) is what finally
-│   │                    calls both: LiveEditingBridge.forwardLocalEdit forwards a
-│   │                    local keystroke to applyLocalEdit + schedules a ~60s
-│   │                    snapshot debounce, EditorViewModel.markDirty's mode split
-│   │                    forwards instead of dirtying when a weak liveWrite
-│   │                    delegate is engaged, and persistLiveSnapshot calls
-│   │                    enqueueLiveSnapshot. Opt-in via the C3 Profile toggle
-│   │                    (default off — see Features/Profile)
+│   │                    (DocumentCollaborationSession: handshake, inbound
+│   │                    step2/update bytes to its owner, awareness, disconnect
+│   │                    classification), and the app-scoped
+│   │                    DocumentCollaborationManager (dials the native editor's
+│   │                    socket via nativeTransport, holds our awareness,
+│   │                    scenePhase suspend/resume, reconnect on the
+│   │                    ConnectivityMonitor edge) wired in RootView. The native
+│   │                    editor's NativeCollaborationBinding owns its replica and
+│   │                    session; nothing here tracks a per-document socket.
 │   ├── Localization/    in-code catalog: AppLanguage (11 langs), L10nKey,
 │   │                    Strings+<lang>.swift tables, LocalizationStore, PluralRule,
 │   │                    RelativeDateFormatterCache (one shared relative-date formatter

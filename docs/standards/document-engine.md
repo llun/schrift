@@ -137,7 +137,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   viewModel:isOffline:canUpdate:)` enables typing only when the server
   is Docs 6, the remembered signed-in user owns the scope, `canUpdate`
   (`pinRow.abilities.update`, nil fails closed) holds, the document is not a pending
-  create/delete, `isLiveHeld` is false, `session.canType` (fully modeled with a Markdown
+  create/delete, `session.canType` (fully modeled with a Markdown
   shadow) and there is no classic draft or queued save (a classic draft stays classic
   until it syncs). An owned replica is restored offline-first, then
   `integrateServerState` merges the fetched raw state into the same owner; never install
@@ -1031,7 +1031,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   SyncStep1 burst, a refused step2, an open that stopped being current, a full mailbox at
   dial), `NativeEditorActivationTests`' gate matrix and stale-row check, `YWebSocketTests`'
   native transport, `DocumentCollaborationSessionTests`' reader sends and
-  `LiveCollaborationAvailabilityTests`.
+  `NativeLiveCollaborationGateTests`.
 
 - **PR09b Reconnect, background and mid-session changes.** One small state machine in
   `NativeCollaborationBinding`, no new queue. **A drop** (`CollaborationDisconnect.transient`,

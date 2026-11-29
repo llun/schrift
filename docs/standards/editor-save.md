@@ -1507,14 +1507,14 @@ markdown write endpoint**. Understand this before touching the save path:
     seeding a non-empty unmigrated server-scoped replica makes `migrateLocalReplica` refuse
     with `alreadyExists`, halting migration and leaving that document read-only until
     resolved.
-- **A4 adds yhub framing beside Hocuspocus; A5 enables it in production.**
+- **yhub framing sits beside Hocuspocus.**
   `CollaborationWireProtocol(config:)` selects `.yWebSocket` when
   `ServerConfig.usesCollaborationYDocServer`, otherwise `.hocuspocus`. The transport alone
   adds/removes the document-name prefix; the session shares `SyncMessage` and
   `AwarenessCodec` payload handling. y-websocket uses type 0 sync (step 0/1/2), type 1
   awareness, and type 3 query-awareness, with **no auth message**; Hocuspocus's type 4
   SyncReply is not a y-websocket sync frame. The empty awareness keepalive (`AQEA`) is
-  valid and leaves peers/replica unchanged. The new endpoint is
+  valid and leaves peers/replica unchanged. The endpoint is
   `/collaboration/ws/v1/{org}/{lowercase UUID}` with no trailing slash: use
   `CollaborationEndpoint`'s API-origin scheme/host/port and explicit `Origin`/cookies.
   Only the validated org comes from config (the Networking rule above), never its host.
@@ -1525,31 +1525,23 @@ markdown write endpoint**. Understand this before touching the save path:
   clock does not refresh a peer's timer. The renewal stops on stop/disconnect; readers never send it.
   The awareness clientID is the session's own random id, not the replica's `YDoc.clientID`:
   yhub relays any id and the web never joins the two, so they need not match.
-  The editor passes **`Document.abilities.update`**, never inferred link role, into session
-  acquisition (both navigation surfaces already carry the document as `pinRow`). Missing
-  metadata fails closed. Readers receive/project updates but publish no awareness (including
-  replies to query-awareness), cannot broadcast edits, and cannot snapshot or report an edit
-  handled live. `canProjectReplica` checks sync/replica health; `canWriteReplica(for:)` adds
-  the update ability and is checked by the bridge before forwarding. Retain permission across
-  suspend/resume. Reconnect answers a server's step1 with the retained replica's step2 diff,
-  **including the delete set**: a deletion-only suspended edit does not change its state
-  vector and must still reach the server. Do not gate state replies on replica health. Readers
-  send none: a reader must not publish, whatever its replica holds. An entry keeps one ability
-  (the latest caller's) and keeps its replica across a writer→reader flip, so that replica may
-  carry edits whose broadcast failed; they go out again only if a writer reopens it.
-  Production enables yhub when the server advertises a collaboration URL. The manager's
-  server-support seam remains available to tests. Sessions need that advertised URL and a
-  connection.
+  The native editor passes **`Document.abilities.update`**, never inferred link role, into
+  `nativeLiveCollaborationEligible` (both navigation surfaces already carry the document as
+  `pinRow`). Missing metadata fails closed. Readers receive/project updates but publish no
+  awareness (including replies to query-awareness) and cannot broadcast edits. Retain
+  permission across suspend/resume. Reconnect answers a server's step1 with the retained
+  replica's step2 diff, **including the delete set**: a deletion-only suspended edit does not
+  change its state vector and must still reach the server. Do not gate state replies on
+  replica health. Readers send none: a reader must not publish, whatever its replica holds.
+  The native editor's `NativeCollaborationBinding` owns the replica, the session and the
+  reconnect backoff; `DocumentCollaborationManager` only dials the socket
+  (`nativeTransport`) and holds our awareness.
   A server permission change mid-session is not re-read by the client; the server
   enforces write permission.
   **Switch-on evidence:** on the real yhub server, snapshot and live sync for a document
   filled with every web block were byte-identical; Schrift's core re-encoded them
   identically to yjs 13.6.33; the web cursor arrived as y-prosemirror relative-position
-  JSON and resolved correctly; off-main decode passed. Rollback is reverting
-  `ServerConfig.yWebSocketLiveCollaborationEnabled` to `false`.
-  A dropped socket does not reconnect automatically: it is rebuilt on a network
-  reachability change or foreground resume.
-  socket, as they already could on legacy servers.
+  JSON and resolved correctly; off-main decode passed.
 - **The 404/403 refusal and `.discardServerWins` branches have a third suppression, keyed on the *server* id.**
   `isPendingCreate` covers the local id only, so it misses the draft the migration writes
   under `serverID` before removing the local one — which in that window is the **only
@@ -2143,7 +2135,6 @@ markdown write endpoint**. Understand this before touching the save path:
     push, no save, no draft), the commit, an unchanged commit, a flush, an unrelated
     edit, Done, a selection-only unmark and a lost focus in
     `EditorViewModelCompositionTests`.
-    a peer delete that takes the fallback) in `LiveEditingIntegrationTests`.
 - **One inline scanner, not two.** `InlineMarkdown.layout(of:)` partitions a
   block's source into visible `spans` (styled) and hidden `syntax` (the
   complement of the spans, so the two cannot drift), plus its `links`.

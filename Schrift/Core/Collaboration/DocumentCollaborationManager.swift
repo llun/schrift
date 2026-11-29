@@ -13,10 +13,9 @@ protocol CollaborationLifecycleObserver: AnyObject {
 /// built once per authenticated server session and injected, alongside
 /// `DocsAPIClient` and `DocumentSaveCoordinator`.
 ///
-/// It dials the native editor's socket (`nativeTransport`), learns whether the
-/// deployment runs the collaboration server, and holds our awareness. The
-/// native editor's `NativeCollaborationBinding` owns its replica and session;
-/// nothing here tracks a per-document socket.
+/// It dials the native editor's socket (`nativeTransport`) and holds our
+/// awareness. The native editor's `NativeCollaborationBinding` owns its replica
+/// and session; nothing here tracks a per-document socket.
 ///
 /// Every app-dependent input is an injected closure, so the manager is testable
 /// with a `FakeWebSocket` factory and holds no singletons.
@@ -31,12 +30,6 @@ final class DocumentCollaborationManager {
     /// True between `suspend()` and `resume()` (app backgrounded). While set,
     /// `nativeTransport` returns nil: we don't open sockets in the background.
     private var isSuspended = false
-
-    /// Whether the server advertises a collaboration WebSocket. Set by whoever
-    /// owns the manager once `GET /config/` resolves (`ServerConfig
-    /// .supportsLiveCollaboration`); a server fact, so a stored flag rather than
-    /// a live closure. Defaults false, so nothing connects before it is known.
-    var serverSupportsLiveCollaboration = false
 
     /// Our own awareness (`{name, color}`) broadcast to every session, learned once
     /// via `refreshLocalAwareness()`. nil until then (and if the current-user fetch
@@ -60,7 +53,6 @@ final class DocumentCollaborationManager {
     private let cookieProvider: @Sendable () -> [HTTPCookie]
     private let featureEnabled: @MainActor () -> Bool
     private let isOffline: @MainActor () -> Bool
-    private let serverConfigProvider: @Sendable () async -> ServerConfig?
     private let localStateProvider: @Sendable () async -> LocalAwarenessState?
     private let socketFactory: WebSocketFactory
 
@@ -69,7 +61,6 @@ final class DocumentCollaborationManager {
         cookieProvider: @escaping @Sendable () -> [HTTPCookie],
         featureEnabled: @escaping @MainActor () -> Bool,
         isOffline: @escaping @MainActor () -> Bool,
-        serverConfigProvider: @escaping @Sendable () async -> ServerConfig?,
         localStateProvider: @escaping @Sendable () async -> LocalAwarenessState? = { nil },
         socketFactory: @escaping WebSocketFactory
     ) {
@@ -77,17 +68,8 @@ final class DocumentCollaborationManager {
         self.cookieProvider = cookieProvider
         self.featureEnabled = featureEnabled
         self.isOffline = isOffline
-        self.serverConfigProvider = serverConfigProvider
         self.localStateProvider = localStateProvider
         self.socketFactory = socketFactory
-    }
-
-    /// Learns whether this deployment runs the collaboration server (from
-    /// `GET /config/`), so the view doesn't reach past its view model to do
-    /// networking. Best-effort — a failed fetch leaves live collaboration off.
-    func refreshServerSupport() async {
-        let config = await serverConfigProvider()
-        serverSupportsLiveCollaboration = config?.supportsLiveCollaboration ?? false
     }
 
     /// Learns our own awareness (display name + colour) once, so new sessions
@@ -102,13 +84,6 @@ final class DocumentCollaborationManager {
         // A sign-in change meanwhile: this answer may be the previous account's.
         guard generation == awarenessGeneration, resolved != localAwareness else { return }
         localAwareness = resolved
-    }
-
-    /// The current gate result, in the roadmap's fixed order.
-    var availability: LiveCollaborationAvailability {
-        liveCollaborationAvailability(
-            featureEnabled: featureEnabled(), isOffline: isOffline(),
-            serverSupports: serverSupportsLiveCollaboration, provenUnavailable: false)
     }
 
     /// scenePhase background: no socket may be opened while backgrounded.
@@ -173,7 +148,6 @@ extension DocumentCollaborationManager {
             cookieProvider: { [] },
             featureEnabled: { false },
             isOffline: { true },
-            serverConfigProvider: { nil },
             socketFactory: URLSessionWebSocket.factory())
     }
 }

@@ -4685,9 +4685,9 @@ final class DocumentSaveCoordinator {
                         conflictServerUpdatedAt: draft.conflictServerUpdatedAt))
             }
         }
-        // The parked save, if any. Rebuilt **classic**: a live snapshot's CRDT bytes still encode
-        // the placeholder and `start` prefers them over the markdown, so carrying them forward
-        // would push exactly what the hold exists to prevent.
+        // The parked save, if any. Rebuilt **classic** (no `replicaRequest`): a Markdown URL
+        // rewrite cannot author the corresponding rich update, so carrying a replica request
+        // forward would push the placeholder the hold exists to prevent.
         if let held = queued[documentID] {
             let rewritten = markdownRewritingPendingAttachment(
                 held.markdown, localID: localID, resolvedURL: resolvedURL)

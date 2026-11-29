@@ -125,6 +125,24 @@ final class EditorViewModelCompositionTests: EditorViewModelTestCase {
         await waitUntil { coordinator.state(for: self.documentID) != .saving }
     }
 
+    /// Another edit mid-composition (a format change, a checklist toggle) publishes every
+    /// block; the composing one goes out with the text it had before the composition.
+    func testAnUnrelatedEditDuringACompositionForwardsThePublishedText() async {
+        let (viewModel, _, blockID) = await makeEditingEnvironment(log: RequestRecorder())
+        compose("Alphaに", marked: true, in: blockID, of: viewModel)
+
+        viewModel.convertBlock(blockID: blockID, to: .checklistItem(checked: false))
+
+        XCTAssertTrue(viewModel.isDirty, "the conversion is an edit")
+        XCTAssertEqual(viewModel.publishableBlocks[0].text, "Alpha", "the marked characters did not go out")
+        XCTAssertEqual(viewModel.blocks[0].text, "Alphaに", "the model still holds them for display")
+
+        compose("Alphaに", marked: false, in: blockID, of: viewModel)
+
+        XCTAssertNil(viewModel.markedTextBlockID, "the commit settled the composition")
+        XCTAssertEqual(viewModel.publishableBlocks[0].text, "Alphaに", "the commit publishes them")
+    }
+
     // MARK: - The commit publishes
 
     func testCommitMarksAClassicDocumentDirty() async {
@@ -157,6 +175,19 @@ final class EditorViewModelCompositionTests: EditorViewModelTestCase {
         XCTAssertFalse(viewModel.isDirty)
     }
 
+    /// A selection-only unmark has no text event to publish the held characters, so the
+    /// composition settles on the next main-actor turn and the held text lands in `blocks`.
+    func testAnUnmarkReportedBySelectionAloneStillPublishes() async {
+        let (viewModel, _, blockID) = await makeEditingEnvironment(log: RequestRecorder())
+        compose("Alphaに", marked: true, in: blockID, of: viewModel)
+
+        viewModel.noteMarkedText(false, in: blockID)
+
+        await waitUntil { viewModel.isDirty }
+        XCTAssertNil(viewModel.markedTextBlockID, "the composition settled")
+        XCTAssertEqual(viewModel.blocks[0].text, "Alphaに", "the held text landed in the model")
+    }
+
     /// Done mid-composition: the held text counts as committed, is saved, and no composition
     /// state survives the session.
     func testDoneDuringACompositionSavesTheTextOnAClassicDocument() async {
@@ -185,6 +216,23 @@ final class EditorViewModelCompositionTests: EditorViewModelTestCase {
         }
         // Losing focus settles the composition, so the autosave publishes the held characters.
         XCTAssertEqual(coordinator.storedDraft(documentID: documentID)?.markdown.contains("Alpha!に"), true)
+    }
+
+    /// The text views moved focus: the composition left behind on the old block is published
+    /// now rather than waiting for a timer live editing does not have.
+    func testAFocusChangeNotificationPublishesTheLeftBehindComposition() async {
+        let (viewModel, _, blockID) = await makeEditingEnvironment(log: RequestRecorder())
+        let other = EditorBlock(kind: .paragraph, text: "Beta")
+        viewModel.blocks.append(other)
+        compose("Alphaに", marked: true, in: blockID, of: viewModel)
+        XCTAssertFalse(viewModel.isDirty)
+        viewModel.focusedBlockID = other.id
+
+        viewModel.noteFocusChange()
+
+        XCTAssertNil(viewModel.markedTextBlockID, "the composition settled")
+        XCTAssertEqual(viewModel.blocks[0].text, "Alphaに", "the held text landed in the model")
+        XCTAssertTrue(viewModel.isDirty, "the settled composition is an edit")
     }
 
     // MARK: - Existing behaviour

@@ -33,17 +33,14 @@ class DocumentCollaborationManagerTestCase: XCTestCase {
     let docID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
 
     func makeManager(
-        feature: Bool = true, offline: Bool = false, server: Bool = true,
-        cookies: [HTTPCookie] = [], config: ServerConfig? = nil, spy: ManagerSocketFactorySpy
+        feature: Bool = true, offline: Bool = false,
+        cookies: [HTTPCookie] = [], spy: ManagerSocketFactorySpy
     ) -> DocumentCollaborationManager {
-        let manager = DocumentCollaborationManager(
+        DocumentCollaborationManager(
             serverBaseURL: baseURL,
             cookieProvider: { cookies },
             featureEnabled: { feature },
             isOffline: { offline },
-            serverConfigProvider: { config },
             socketFactory: spy.factory)
-        manager.serverSupportsLiveCollaboration = server
-        return manager
     }
 }

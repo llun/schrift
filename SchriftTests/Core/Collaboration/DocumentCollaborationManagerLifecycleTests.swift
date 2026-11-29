@@ -13,26 +13,9 @@ private final class LifecycleObserverSpy: CollaborationLifecycleObserver {
 
 @MainActor
 final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationManagerTestCase {
-    func testRefreshServerSupportReadsCollaborationWsUrl() async {
-        let spy = ManagerSocketFactorySpy()
-        let manager = makeManager(
-            server: false, config: ServerConfig(collaborationWsUrl: "wss://docs.example.org/collaboration/ws/"),
-            spy: spy)
-        await manager.refreshServerSupport()
-        XCTAssertTrue(manager.serverSupportsLiveCollaboration)
-    }
-
-    func testRefreshServerSupportFalseWhenConfigAbsent() async {
-        let spy = ManagerSocketFactorySpy()
-        let manager = makeManager(server: true, config: nil, spy: spy)
-        await manager.refreshServerSupport()
-        XCTAssertFalse(manager.serverSupportsLiveCollaboration)
-    }
-
-    /// The inert preview manager relies on this gate to never dial.
+    /// The inert preview manager relies on its feature gate to never dial.
     func testInertManagerNeverDials() {
         let manager = DocumentCollaborationManager.inert()
-        XCTAssertEqual(manager.availability, .featureDisabled)
         XCTAssertNil(manager.nativeTransport(for: docID, config: ServerConfig(releaseVersion: "6.0.0")))
     }
 

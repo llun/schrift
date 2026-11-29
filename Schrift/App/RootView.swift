@@ -77,13 +77,13 @@ private struct AuthenticatedHomeContainer: View {
                 ServerCapabilityStore().record(config, forServerOrigin: origin)
             }
         )
-        // The save replay must leave a draft alone while a healthy, writable live replica owns it.
+        // The app-scoped live-collaboration manager: it dials the native editor's socket and
+        // holds our awareness. The dialed socket URL and cookies are always origin-derived.
         let collaborationManager = DocumentCollaborationManager(
             serverBaseURL: serverURL,
             cookieProvider: { HTTPCookieStorage.shared.cookies(for: serverURL) ?? [] },
             featureEnabled: { true },
             isOffline: { UserDefaults.standard.bool(forKey: "schrift.workOffline") },
-            serverConfigProvider: { try? await client.serverConfig() },
             // Our awareness: display name + the avatar-palette colour, derived
             // here (App layer) so `Core` never reaches into the design system.
             localStateProvider: {
@@ -109,11 +109,8 @@ private struct AuthenticatedHomeContainer: View {
             initialValue: HomeViewModel(
                 client: client, saveCoordinator: saveCoordinator, serverOrigin: origin, diagnostics: diagnostics,
                 availability: OnlineAvailability(connectivity: connectivity)))
-        // The app-scoped live-collaboration manager. Built once per authenticated
-        // server session (it needs the server origin + cookies); dormant until the
-        // server advertises the collaboration WebSocket (learned from `/config/`
-        // in `.task` below). The dialed socket URL and cookies are always
-        // origin-derived.
+        // Built once per authenticated server session (it needs the server origin +
+        // cookies), and shared with the native editor through the environment.
         _collaboration = State(initialValue: collaborationManager)
         // App-scoped for the same reason the manager is: the same attachment can
         // be on screen in more than one place, and one owner is what gives
@@ -296,20 +293,17 @@ private struct AuthenticatedHomeContainer: View {
         .environment(images)
         .environment(posters)
         .task {
-            // Learn whether this deployment runs the collaboration server, so the
-            // availability gate can open once the toggle is on, and our own
-            // presence identity, so a session announces us. Both fetches live on
-            // the manager (its injected providers), not here — the view never does
-            // networking directly — and are independent, so run concurrently.
-            async let support: Void = collaboration.refreshServerSupport()
+            // Learn our own presence identity, so a session announces us. The fetch
+            // lives on the manager (its injected provider), not here — the view never
+            // does networking directly. And remember who is signed in. Offline
+            // document creation mints records carrying a non-optional `ownerUserID`,
+            // and that id is only ever learned from `/users/me/` — so without
+            // persisting it, launching in airplane mode (the point of the feature)
+            // leaves nothing able to mint or list a local document. On the view model,
+            // not here: a view does no networking or persistence of its own.
             async let awareness: Void = collaboration.refreshLocalAwareness()
-            // And remember who is signed in. Offline document creation mints records
-            // carrying a non-optional `ownerUserID`, and that id is only ever learned from
-            // `/users/me/` — so without persisting it, launching in airplane mode (the point
-            // of the feature) leaves nothing able to mint or list a local document. On the
-            // view model, not here: a view does no networking or persistence of its own.
             async let identity: Void = viewModel.refreshSignedInUser()
-            _ = await (support, awareness, identity)
+            _ = await (awareness, identity)
         }
     }
 

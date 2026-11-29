@@ -141,7 +141,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { inspectOpen.close() }
         await inspectOpen.open(viewModel: inspectEnv.model, isOffline: false, canUpdate: true)
         guard case .native(let inspectSession) = inspectOpen.route else {
-            return XCTFail("expected an inspect-only native session when live-held")
+            return XCTFail("expected an inspect-only native session for another account's draft")
         }
         XCTAssertNil(inspectSession.scope)
         XCTAssertGreaterThan(inspectSession.sessionSeq, 0)
@@ -1524,7 +1524,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: gate.canUpdate)
             guard case .native(let session) = open.route else {
@@ -1575,7 +1575,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1634,7 +1634,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1658,7 +1658,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1715,7 +1715,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1762,7 +1762,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native = open.route else { return XCTFail("expected a native session") }
@@ -1781,7 +1781,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else {

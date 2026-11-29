@@ -36,8 +36,7 @@ class EditorViewModelTestCase: XCTestCase {
 
     func makeEnvironment(
         title: String = "Untitled document",
-        autosaveInterval: Duration = .seconds(10),
-        remoteChangeDebounce: Duration = .milliseconds(600)
+        autosaveInterval: Duration = .seconds(10)
     ) -> (
         viewModel: EditorViewModel, coordinator: DocumentSaveCoordinator, draftStore: PendingDraftStore,
         contentCache: DocumentContentCacheStore
@@ -78,8 +77,7 @@ class EditorViewModelTestCase: XCTestCase {
             saveCoordinator: coordinator,
             contentCache: contentCache,
             childrenCache: childrenCache,
-            autosaveInterval: autosaveInterval,
-            remoteChangeDebounce: remoteChangeDebounce
+            autosaveInterval: autosaveInterval
         )
         return (viewModel, coordinator, draftStore, contentCache)
     }
@@ -130,7 +128,7 @@ class EditorViewModelTestCase: XCTestCase {
             client: client, documentID: document.id, title: document.title ?? "Untitled document",
             saveCoordinator: coordinator, signedInUser: signedIn,
             contentCache: contentCache, childrenCache: childrenCache,
-            autosaveInterval: .seconds(10), remoteChangeDebounce: .milliseconds(600))
+            autosaveInterval: .seconds(10))
         return (viewModel, coordinator, document, draftStore, childrenCache, createStore)
     }
 

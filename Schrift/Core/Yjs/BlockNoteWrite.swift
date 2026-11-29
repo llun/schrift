@@ -249,8 +249,8 @@ enum BlockNoteWrite {
 
     // MARK: - Block-level diff
 
-    /// Apply the `old` → `new` block difference to `group` as local ops — the
-    /// inverse of the read-side `liveChangeSet`, matched by `BlockNoteBlock.id`.
+    /// Apply the `old` → `new` block difference to `group` as local ops, matched
+    /// by `BlockNoteBlock.id`.
     ///
     /// The caller's contract is `old == the current projection of the replica`, so
     /// `group`'s undeleted `blockContainer` children align one-to-one with `old` in

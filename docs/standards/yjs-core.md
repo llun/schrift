@@ -59,8 +59,7 @@ that are easy to violate and expensive to discover:
   `ObjectIdentifier` (the order as nil-able slots), so a remote update touching N types is
   O(N), not O(N²) — a peer controls N, so a linear scan per event per ancestor is an
   algorithmic DoS.
-- **`YDoc.onUpdate` mirrors yjs's `'update'` event, and it is how the replica's own
-  cleanup reaches peers.** yjs emits `'update'` from `cleanupTransactions`'s `finally`
+- **`YDoc.onUpdate` mirrors yjs's `'update'` event.** yjs emits `'update'` from `cleanupTransactions`'s `finally`
   block (@3388-3392) for **every** transaction with content — after gc/merge and the
   client-id re-roll, before the next queued cleanup — and a provider broadcasts every
   update whose origin is not itself. Schrift's hook fires at that exact point with the
@@ -71,10 +70,9 @@ that are easy to violate and expensive to discover:
   sync, every keystroke) cost nothing; `encode` is valid only during the call. A nil hook
   runs nothing, so no golden output moves. An encode failure is **swallowed**, never thrown out of cleanup: the event
   is a best-effort broadcast mirror; a store holding pending structs/deletes (which the
-  encoder refuses) emits nothing for that transaction. `DocumentCollaborationManager` sets it per replica and
-  broadcasts only origin `nil` (the B4 cleanup); `.remote` is an echo and `.localUser` is
-  already broadcast by `applyLocalEdit`, and a reader (`canUpdate == false`) never
-  publishes.
+  encoder refuses) emits nothing for that transaction. Nothing in the app sets the hook
+  today: the native replica publishes each local update through its journal and outbox,
+  and a reader (`canUpdate == false`) never publishes.
 - **`pendingStructs`/`pendingDs` hold decoded refs, where yjs holds V2 bytes.** A
   deliberate, documented internal deviation — V2 is, in yjs, only a container for
   these two fields, and Schrift's wire is v1 end to end. Nothing stashed is ever
@@ -126,11 +124,11 @@ that are easy to violate and expensive to discover:
   **A trap is not the only fatal fault — unbounded recursion is one too.**
   `Lib0Decoder.readAny`'s object/array tags nest, so a few KB of `75 01 75 01 …`
   is thousands of stack frames; the overflow is a machine fault that the
-  fail-safe `catch` in `DocumentCollaborationManager.applyReplicaUpdate` — the
+  fail-safe `catch` in `DocumentReplicaSession`'s remote integration — the
   thing that exists so malformed wire data can never take the app down — cannot
   intercept. `Lib0Decoder.maxAnyNestingDepth` (64) bounds it, throwing
-  `anyNestingTooDeep` instead. A regression test in
-  `DocumentCollaborationManagerReplicaTests` delivers such a frame end-to-end — before
+  `anyNestingTooDeep` instead. A regression test in `Lib0DecoderTests` decodes
+  such a frame — before
   the cap it crashed the whole test process, and a regression will read as
   `Restarting after unexpected exit` rather than a normal failure, so don't
   misfile it as the concurrent-worktree flake. The cap is a **deliberate,
@@ -147,7 +145,7 @@ that are easy to violate and expensive to discover:
   level, and that depth is fully attacker-controlled by one inbound update (~7 wire
   bytes per level). Unbounded, a deep chain overruns the native stack — an
   `EXC_BAD_ACCESS`, *not* a Swift error, so it bypasses
-  `DocumentCollaborationManager.applyReplicaUpdate`'s fail-safe `catch` and crashes
+  `DocumentReplicaSession`'s remote-integration fail-safe `catch` and crashes
   the app (on the **simulator**, whose main-thread stack is large, the crash needs a
   ~20k-deep chain / ~140 KB; a real device's `@MainActor` main-thread stack is ~1 MB,
   roughly 8× smaller, so its floor is far lower). **Integration itself is iterative**
@@ -173,7 +171,7 @@ that are easy to violate and expensive to discover:
   differential-fuzz lane (both delete-set orderings, gc on/off) is owed; the unit +
   manager tests green is the accepted interim.
   **Load-bearing invariant the live path relies on:** the replica must be destroyed on any
-  `applyUpdate` throw (as `applyReplicaUpdate` does) — a caller that caught and reused
+  `applyUpdate` throw (as the native replica's remote integration does) — a caller that caught and reused
   the same `YDoc` would leave `transactionCleanups` non-empty and skip the flag check
   on the next transaction. The
   traversal *bodies* are the untouched yjs transliteration — only depth bookkeeping
@@ -234,8 +232,8 @@ that are easy to violate and expensive to discover:
   `InlineLayoutTests` green together; "the golden bytes didn't move" does not prove
   the scanner is unchanged (see the inline-scanner rules under "Editor & the
   on-device save").
-- **The local-edit write path (`YWrite`, `TextSpanDiff`, `BlockNoteWrite`, B6) is
-  pure `Core/Yjs`; C2a wires it into the live editor.** `YWrite` is the
+- **The local-edit write path (`YWrite`, `TextSpanDiff`, `BlockNoteWrite`) is
+  pure `Core/Yjs`; the incremental save wires it in.** `YWrite` is the
   local-mutation primitive layer — list insert/delete (`typeListInsertGenericsAfter`/
   `typeListInsertGenerics`/`typeListDelete`) and map set (`typeMapSet`), each a
   faithful transliteration that mints local `YItem`s and integrates them through the
@@ -248,7 +246,8 @@ that are easy to violate and expensive to discover:
   and new-block insertion stay byte-identical to the golden encoder on either path.
   A *surviving* block is reconciled by one of two paths, chosen explicitly at the
   call site:
-  - `applyEdit` — the **live** path (`DocumentCollaborationManager.applyLocalEdit`)
+  - `applyEdit` — the **writer** path (no production caller now; the live reconcile it
+    served is gone, and `BlockNoteWriteLiveReconcileTests` still pins it)
     — reconciles through `BlockNoteWriter`'s intents: text through `replaceText`
     (one intent per run of the span `TextSpanDiff` chose, with explicit marks so the
     span never inherits a mark open at the caret), props and kind changes through
@@ -262,7 +261,7 @@ that are easy to violate and expensive to discover:
     survivor's id either. It also refuses an `old` whose text length disagrees with
     the live element — a lying-`old` guard, because the writer clamps a range (editor
     safety), so a lying `old` would silently rewrite the wrong span instead of
-    failing, and the manager's fail-safe contract depends on the throw; the guard is
+    failing, and the fail-safe contract depends on the throw; the guard is
     skipped for inline-node blocks, which never take the writer path. Two kinds of
     survivor fall back to the legacy reconcile instead: a block type the writer does
     not edit (`quote`, `divider`, `image` — the projection models them, so the live
@@ -271,10 +270,9 @@ that are easy to violate and expensive to discover:
     link title while the live element counts the node as one unit, so the writer's
     run-space offsets do not map to live offsets; defensive for mention/math/hard
     break, which the projection does not fold (it returns non-text inline content, so
-    the block is `.opaque` and the live bridge never writes it). Both fallbacks are
+    the block is `.opaque` and the live path never writes it). Both fallbacks are
     the code the live path ran before, so they cannot change a document; the
-    alternative is a throw the manager turns into a fail-safe and a permanent
-    downgrade to classic.
+    alternative is a throw the caller turns into a fail-safe.
   - `applyEditLegacy` — the **Docs 6 incremental save**
     (`BlockNoteIncrementalSave`) — keeps the hand-authored `TextSpanDiff` +
     `YWrite` reconcile, byte-for-byte as before the writer landed. Plan decision 6

@@ -28,7 +28,7 @@ struct ReplicaSaveRequest: Equatable, Sendable {
 }
 
 /// Docs 6 only. Saves use the coordinator's existing single-writer slots and
-/// half-land handling, never the legacy live-snapshot fallback or Markdown diff.
+/// half-land handling, never the Markdown diff.
 @MainActor
 final class ReplicaSaveAdapter {
     /// Compaction runs once this many journal segments are already covered
