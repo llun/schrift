@@ -82,9 +82,6 @@ enum Strings_de {
         .search_offline_local_only: "Nur Ergebnisse von diesem Gerät",
         .search_on_this_device: "Auf diesem Gerät",
         .versions_offline_explanation: "Der Versionsverlauf ist online verfügbar.",
-        .editor_offline_unavailable_title: "Offline nicht verfügbar",
-        .editor_offline_open_online:
-            "Öffne dieses Dokument zuerst online, um eine Kopie auf diesem Gerät zu speichern.",
         .editor_offline_read_only_native: "Offline schreibgeschützt · zum Bearbeiten online öffnen",
         .search_error_quick: "Schnellzugriff konnte nicht geladen werden. Bitte versuche es erneut.",
         .search_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
@@ -217,8 +214,6 @@ enum Strings_de {
         .editor_update_available_a11y: "Dokument aktualisiert. Zum Aktualisieren tippen.",
         .editor_back_to_top: "Nach oben",
         .editor_back_to_top_a11y: "Zurück zum Anfang des Dokuments",
-        .editor_continued_reading: "Dort fortgesetzt, wo du aufgehört hast",
-        .editor_uploading_photo: "Foto wird hochgeladen…",
         .editor_attachment_pending: "Warten auf Upload",
         .editor_attachment_pending_a11y: "Foto wartet auf Upload",
         .editor_attachment_failed: "Dieses Foto konnte nicht hochgeladen werden.",
@@ -227,7 +222,6 @@ enum Strings_de {
             "Dieses Foto wird angezeigt, sobald dieses Gerät weiß, mit welchem Konto du angemeldet bist.",
         .editor_attachment_retry: "Erneut versuchen",
         .editor_attachment_remove: "Entfernen",
-        .editor_uploading_photo_a11y: "Foto wird hochgeladen",
         .editor_empty_title: "Leeres Dokument",
         .editor_empty_body: "Dieses Dokument hat noch keinen Inhalt.",
         .editor_start_writing: "Schreiben beginnen",
@@ -293,22 +287,12 @@ enum Strings_de {
         .editor_slash_photo: "Foto",
 
         // Editor - formatting bar (icon-only buttons; accessibility labels)
-        .editor_format_add_block: "Block hinzufügen",
         .editor_format_bold: "Fett",
         .editor_format_italic: "Kursiv",
         .editor_format_link: "Link",
-        .editor_format_bulleted_list: "Aufzählungsliste",
-        .editor_format_checklist: "Checkliste",
-        .editor_format_quote: "Zitat",
-        .editor_format_code_block: "Codeblock",
-        .editor_format_insert_photo: "Foto einfügen",
         .editor_format_attach: "Anhängen",
-        .editor_format_insert_file: "Datei einfügen",
         .editor_format_indent: "Einrücken",
         .editor_format_outdent: "Ausrücken",
-        .editor_format_change_list_type: "Listentyp ändern",
-        .editor_format_change_quote_type: "Zitat oder Code wechseln",
-        .editor_format_change_text_style: "Textstil ändern",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",
@@ -360,14 +344,9 @@ enum Strings_de {
         .editor_mention_title: "Erwähnung",
         .editor_mention_empty: "Keine passenden Personen",
         .editor_mention_loading: "Personen werden geladen…",
-        .editor_uploading_file: "Datei wird hochgeladen…",
-        .editor_uploading_file_a11y: "Datei wird hochgeladen",
 
-        // Editor - block canvas accessibility labels (BlockEditorView)
-        .editor_add_paragraph_a11y: "Absatz am Ende hinzufügen",
+        // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Trennlinie",
-        .editor_move_block_up: "Nach oben verschieben",
-        .editor_move_block_down: "Nach unten verschieben",
         .editor_checklist_hide_completed: "Erledigte ausblenden",
         .editor_checklist_hidden_count: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_show_completed: "Erledigte anzeigen",

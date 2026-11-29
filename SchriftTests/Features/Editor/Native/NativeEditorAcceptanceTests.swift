@@ -5,11 +5,11 @@ import XCTest
 @testable import Schrift
 
 /// PR15 §5A acceptance suite: whole-family preserve/read/edit/round-trip,
-/// switch-off rollback & retained rich drafts, classic `BlockNoteYjs.applyEdit`
-/// non-regression, new-doc/subpage & offline local-create migration, stale-cache
-/// & Docs-6 offline guards, Reading<->Editing mode handoff & all-hidden
-/// checklist settling, 10-cycle memory reclamation & sign-out purge, bounded
-/// work counters, and `NativeEditorDiagnosticsStore` invariants.
+/// switch-off rollback & retained rich drafts, new-doc/subpage & offline
+/// local-create migration, stale-cache & Docs-6 offline guards,
+/// Reading<->Editing mode handoff & all-hidden checklist settling, 10-cycle
+/// memory reclamation & sign-out purge, bounded work counters, and
+/// `NativeEditorDiagnosticsStore` invariants.
 @MainActor
 final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     private let owner = UUID(uuidString: "77777777-7777-4777-8777-777777777777")!
@@ -211,60 +211,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertEqual(surface.storage.string, fresh.string)
     }
 
-    // MARK: - 3. Classic Editor & BlockNoteYjs.applyEdit Non-Regression
-
-    func testClassicEditorAndBlockNoteApplyEditNonRegression() async throws {
-        // The classic route is only reachable through the injected flag now.
-        let env = makeAcceptanceEnvironment(nativeEditorEnabled: { false })
-        defer { env.clean() }
-
-        // Build a rich YDoc baseline with callout + paragraph + auxiliary root.
-        let doc = YDoc(clientID: 12, gc: true)
-        defer { doc.destroy() }
-        let baselineBlocks = [
-            BlockNoteBlock(
-                node: "paragraph", props: Self.paragraphProps, runs: [InlineRun("Classic line")], id: "cl-1"),
-            BlockNoteBlock(
-                node: "callout", props: [("backgroundColor", .string("default")), ("emoji", .string("💡"))],
-                runs: [InlineRun("Keep callout")], id: "cl-2"),
-        ]
-        try doc.applyUpdate(YUpdateDecoder.decode(BlockNoteYjs.encode(baselineBlocks, clientID: 12)))
-        try doc.transact { tx in
-            let aux = doc.get("auxClassic")
-            try YWrite.mapSet(tx, on: aux, key: "keep", .any([.string("preserved")]))
-        }
-        let oldProjected = YBlockProjection.project(doc).blocks.map { block in
-            BlockNoteBlock(
-                node: block.node, props: block.props.map { ($0.key, $0.value) }, runs: block.runs, id: block.id)
-        }
-        var newBlocks = oldProjected
-        newBlocks[0].runs = [InlineRun("Classic edited line")]
-        let update = try BlockNoteWrite.applyEdit(old: oldProjected, new: newBlocks, to: doc)
-        XCTAssertFalse(update.isEmpty)
-        let afterProjected = YBlockProjection.project(doc)
-        XCTAssertEqual(afterProjected.blocks[0].runs.map(\.text).joined(), "Classic edited line")
-        XCTAssertEqual(afterProjected.blocks[1].node, "callout")
-        XCTAssertEqual(doc.get("auxClassic").map["keep"]?.content, .any([.string("preserved")]))
-
-        // Classic EditorViewModel load + edit + save + checklist filter.
-        let server = AcceptanceServerStub(owner: owner, state: Data([0, 0]))
-        server.serverContent = "- [ ] Todo one\n- [x] Done two"
-        server.install()
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = open.route else { return XCTFail("must open classic when native is disabled") }
-        await env.model.load()
-        XCTAssertEqual(env.model.blocks.count, 2)
-        env.model.setHidesCompletedChecklistItems(true)
-        XCTAssertTrue(env.model.hidesCompletedChecklistItems)
-        env.model.startEditing()
-        XCTAssertTrue(env.model.isEditing)
-        env.model.updateTitle("Classic Edited")
-        env.model.saveNow()
-        await waitUntil { server.titles.contains("Classic Edited") }
-    }
-
     // MARK: - 4. New Document, Subpage & Offline Local-Create Migration
 
     func testNewDocumentSubpageAndOfflineLocalCreateMigration() async throws {
@@ -417,10 +363,15 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             CachedDocumentContent(
                 documentID: env.documentID, title: "Docs 6 Cached", markdown: "Read only copy",
                 syncedAt: Date(), serverUpdatedAt: Date()))
-        await env.model.load()
-        XCTAssertTrue(env.model.isNativeBaselineRequiredOffline)
-        XCTAssertTrue(env.model.isNativeLimitedOfflineRead)
-        XCTAssertFalse(env.model.canStartEditing)
+        let offlineOpen = NativeEditorOpen()
+        defer { offlineOpen.close() }
+        await offlineOpen.open(viewModel: env.model, isOffline: true, canUpdate: true)
+        guard case .readOnly(.offlineCached) = offlineOpen.route else {
+            return XCTFail("offline with a cached Docs 6 body must be read-only, got \(offlineOpen.route)")
+        }
+        XCTAssertTrue(env.model.isNativeRouteActive)
+        XCTAssertNil(MockURLProtocol.lastRequest, "a cached offline open must not fetch")
+        offlineOpen.close()
 
         // Active native session resists late formatted-content clobber.
         let onlineEnv = makeAcceptanceEnvironment()

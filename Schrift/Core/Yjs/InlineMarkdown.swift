@@ -490,8 +490,7 @@ private func isRightFlanking(_ chars: [Character], at index: Int) -> Bool {
 /// A `_` participates as a delimiter only when it stands alone. Runs of two or
 /// more (`__x__`, the `___` divider, `snake__case`) stay literal — the
 /// conservative choice, and the one that keeps every such document's saved bytes
-/// unchanged. `wrapInlineMarker` enforces the parallel rule from the editing
-/// side (via `hugsDelimiterRuns`): a marker must never eat a longer delimiter run.
+/// unchanged. A marker must never eat a longer delimiter run.
 private func isLoneUnderscore(_ chars: [Character], at index: Int) -> Bool {
     chars[index] == "_" && neighbor(chars, index - 1) != "_" && neighbor(chars, index + 1) != "_"
 }

@@ -19,9 +19,10 @@ struct OfflineControlsTestHost: View {
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         // Editing belongs to a known account: with none, pages are read-only.
-        SignedInUserStore(userDefaults: defaults).remember(UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!)
+        let owner = UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!
+        SignedInUserStore(userDefaults: defaults).remember(owner)
         // The editor screens MainTabView builds read the standard defaults, as in the app.
-        SignedInUserStore().remember(UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!)
+        SignedInUserStore().remember(owner)
         self.defaults = defaults
         let path = OfflineFixturePath()
         self.path = path
@@ -58,13 +59,30 @@ struct OfflineControlsTestHost: View {
         lists.saveRecentDocuments(documents)
         let children = DocumentChildrenCacheStore(userDefaults: defaults)
         children.save([], for: document.id)
+        // The cached page is a native replica, so Home opens it offline and writable.
+        // `--uncached` leaves the document with nothing on this device.
+        let replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(suite, isDirectory: true)
+        try? FileManager.default.removeItem(at: replicaDirectory)
+        let replicaStore = ReplicaStore(
+            directory: replicaDirectory, ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
+        if !ProcessInfo.processInfo.arguments.contains("--uncached") {
+            let scope = ReplicaScope(
+                serverOrigin: "https://docs.example.org", ownerUserID: owner, org: "docs",
+                documentID: OfflineFixtureProtocol.documentID)
+            _ = try? replicaStore.create(
+                for: scope,
+                checkpoint: BlockNoteYjs.encode(
+                    MarkdownYjs.blockNoteBlocks(
+                        from: OfflineFixtureProtocol.markdown, serverOrigin: "https://docs.example.org"),
+                    clientID: 1))
+        }
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), contentCache: cache,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            contentCache: cache,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults), listCache: lists, childrenCache: children,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop)
-        // These fixtures exercise the classic editor's offline states.
-        coordinator.nativeEditorEnabled = { false }
         self.coordinator = coordinator
         _options = State(
             initialValue: OptionsViewModel(
@@ -221,8 +239,19 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
                 {"id":"22222222-2222-4222-8222-222222222222", "email":"camille@example.org",
                  "full_name":"Camille Moreau", "short_name":"Camille", "language":"en"}
                 """.utf8)
+        } else if path.contains("/collaboration/ydoc/") {
+            // The native open's document state; `--transport-failure` fails the first one.
+            if ProcessInfo.processInfo.arguments.contains("--transport-failure"), Self.failures.takeFirst() {
+                client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                return
+            }
+            let state = BlockNoteYjs.encode(
+                MarkdownYjs.blockNoteBlocks(from: Self.markdown, serverOrigin: "https://docs.example.org"),
+                clientID: 1)
+            body = try! JSONSerialization.data(withJSONObject: ["doc": state.base64EncodedString()])
         } else if path.contains("config") {
-            body = Data("{}".utf8)
+            // A Docs 6 deployment: the native editor reads the collaboration state, not `content`.
+            body = Data("{\"release_version\":\"6.0.0\"}".utf8)
         } else if path.contains("favorite_list") {
             body = Data("{\"count\":0,\"results\":[]}".utf8)
         } else {

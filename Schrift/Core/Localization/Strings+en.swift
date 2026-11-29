@@ -80,9 +80,8 @@ enum Strings_en {
         .search_offline_local_only: "Results from this device only",
         .search_on_this_device: "On this device",
         .versions_offline_explanation: "Version history is available when online.",
-        .editor_offline_unavailable_title: "Not available offline",
-        .editor_offline_open_online: "Open this document online first to save a copy on this device.",
         .editor_offline_read_only_native: "Read-only offline · open online to edit",
+        .editor_offline_cached_read_only: "Go online to edit this page",
         .search_error_quick: "Couldn't load quick access. Please try again.",
         .search_error_search: "Search failed. Please try again.",
 
@@ -211,8 +210,6 @@ enum Strings_en {
         .editor_update_available_a11y: "Document updated. Tap to refresh.",
         .editor_back_to_top: "Back to top",
         .editor_back_to_top_a11y: "Back to top of the document",
-        .editor_continued_reading: "Continued where you left off",
-        .editor_uploading_photo: "Uploading photo…",
         .editor_attachment_pending: "Waiting to upload",
         .editor_attachment_pending_a11y: "Photo waiting to upload",
         .editor_attachment_failed: "Couldn't upload this photo.",
@@ -221,7 +218,6 @@ enum Strings_en {
             "This photo will appear once this device knows which account you're signed in to.",
         .editor_attachment_retry: "Retry",
         .editor_attachment_remove: "Remove",
-        .editor_uploading_photo_a11y: "Uploading photo",
         .editor_empty_title: "Empty document",
         .editor_empty_body: "This document doesn't have any content yet.",
         .editor_start_writing: "Start writing",
@@ -286,22 +282,12 @@ enum Strings_en {
         .editor_slash_photo: "Photo",
 
         // Editor - formatting bar (icon-only buttons; accessibility labels)
-        .editor_format_add_block: "Add block",
         .editor_format_bold: "Bold",
         .editor_format_italic: "Italic",
         .editor_format_link: "Link",
-        .editor_format_bulleted_list: "Bulleted list",
-        .editor_format_checklist: "Checklist",
-        .editor_format_quote: "Quote",
-        .editor_format_code_block: "Code block",
-        .editor_format_insert_photo: "Insert photo",
         .editor_format_attach: "Attach",
-        .editor_format_insert_file: "Insert file",
         .editor_format_indent: "Indent",
         .editor_format_outdent: "Outdent",
-        .editor_format_change_list_type: "Change list type",
-        .editor_format_change_quote_type: "Change quote or code",
-        .editor_format_change_text_style: "Change text style",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Add link",
@@ -355,14 +341,9 @@ enum Strings_en {
         .editor_mention_title: "Mention",
         .editor_mention_empty: "No matching people",
         .editor_mention_loading: "Loading people…",
-        .editor_uploading_file: "Uploading file…",
-        .editor_uploading_file_a11y: "Uploading file",
 
-        // Editor - block canvas accessibility labels (BlockEditorView)
-        .editor_add_paragraph_a11y: "Add paragraph at end",
+        // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Divider",
-        .editor_move_block_up: "Move up",
-        .editor_move_block_down: "Move down",
         .editor_checklist_hide_completed: "Hide completed",
         .editor_checklist_hidden_count: "Completed items hidden: %d",
         .editor_checklist_show_completed: "Show completed",

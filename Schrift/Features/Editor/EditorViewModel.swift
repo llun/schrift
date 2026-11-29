@@ -44,11 +44,6 @@ final class EditorViewModel {
         }
     }
 
-    struct PendingComposition {
-        let block: EditorBlock
-        let selection: NSRange
-    }
-
     enum DisplaySource: Equatable {
         case none, pendingSave, draft, clean
     }
@@ -67,48 +62,6 @@ final class EditorViewModel {
 
     var title: String
     var blocks: [EditorBlock] = []
-    /// Session-local presentation only. Never persisted or passed to a save/live edit.
-    private(set) var hidesCompletedChecklistItems = false
-    /// Items ticked from the reading surface that stay on screen, checked, for a beat before
-    /// they hide — see `ChecklistSettling`. Session-local presentation, like the switch above.
-    private(set) var checklistSettling = ChecklistSettling()
-    var checklistReadingPresentation: ChecklistReadingPresentation {
-        ChecklistReadingPresentation(
-            blocks: blocks, hidingCompleted: hidesCompletedChecklistItems && !isEditing,
-            settling: checklistSettling.ids)
-    }
-
-    func setHidesCompletedChecklistItems(_ hidden: Bool) {
-        guard hidesCompletedChecklistItems != hidden else { return }
-        hidesCompletedChecklistItems = hidden
-        // Flipping the switch decides every row at once; a pending settle has nothing left to do.
-        checklistSettling.removeAll()
-    }
-
-    /// A tick or untick from the reading surface while completed items are hidden. A tick keeps
-    /// its row on screen, checked, and returns the token to end that with
-    /// (`finishChecklistSettling`); an untick — including one that lands mid-settle — returns
-    /// nil, and its row simply stays.
-    func toggleChecklistSettling(blockID: UUID) -> Int? {
-        toggleChecklist(blockID: blockID)
-        guard let index = blockIndex(blockID), case .checklistItem(checked: true) = blocks[index].kind else {
-            checklistSettling.cancel(blockID)
-            return nil
-        }
-        return checklistSettling.begin(blockID)
-    }
-
-    /// Lets a settled tick hide. Returns whether its row is now leaving the reading list.
-    @discardableResult
-    func finishChecklistSettling(blockID: UUID, token: Int) -> Bool {
-        checklistSettling.finish(blockID, token: token)
-    }
-
-    /// Ends every pending settle at once, without animating — the view is going away.
-    func clearChecklistSettling() {
-        checklistSettling.removeAll()
-    }
-
     var rawMarkdown: String = ""
     /// nil = no fetched *or cached* knowledge (the view must not claim "no
     /// subpages"); [] = a real result — fetched this session or restored from
@@ -1725,8 +1678,6 @@ final class EditorViewModel {
         let parsed = reusingBlockIDs(from: blocks, into: parseEditorBlocks(markdown, serverOrigin: serverOrigin))
         if parsed != blocks {
             blocks = parsed
-            // A settling tick whose block went away or came back unticked has nothing to settle.
-            if !checklistSettling.isEmpty { checklistSettling.prune(keeping: blocks) }
         }
         // `inputRowIDs` is deliberately kept. A surviving block keeps the native text view
         // it had; an id that did not survive keeps its entry reserved, so a block that later
@@ -2333,52 +2284,6 @@ final class EditorViewModel {
         inputRowIDs = updated
     }
 
-    func pendingComposition(from sourceID: UUID, consumedCursorToken: UUID?) -> PendingComposition? {
-        guard mode == .blocks, let targetID = focusedBlockID, let index = blockIndex(targetID) else { return nil }
-        let request = cursorRequest?.blockID == targetID ? cursorRequest : nil
-        guard targetID != sourceID || (request != nil && request?.token != consumedCursorToken) else { return nil }
-        let block = blocks[index]
-        switch block.kind {
-        case .divider, .image, .attachment: return nil
-        default: break
-        }
-        let length = (block.text as NSString).length
-        let requested =
-            request.map { NSRange(location: $0.offset, length: $0.length) } ?? selection
-            ?? NSRange(location: 0, length: 0)
-        let offset = min(max(0, requested.location), length)
-        let range = NSRange(location: offset, length: min(max(0, requested.length), length - offset))
-        let hidden = rendersInlineMarkdown(block.kind) ? InlineMarkdown.layout(of: block.text).syntax : []
-        return PendingComposition(block: block, selection: snappedSelection(range, hidden: hidden))
-    }
-
-    func updateComposition(blockID: UUID, text: String, selection range: NSRange, isMarked: Bool) {
-        guard mode == .blocks, let index = blockIndex(blockID) else { return }
-        switch blocks[index].kind {
-        case .divider, .image, .attachment: return
-        default: break
-        }
-        noteMarkedText(isMarked, in: blockID)
-        if focusedBlockID == blockID {
-            let length = (text as NSString).length
-            let offset = min(max(0, range.location), length)
-            let selection = NSRange(location: offset, length: min(max(0, range.length), length - offset))
-            self.selection = selection
-            cursorRequest = CursorRequest(blockID: blockID, offset: selection.location, length: selection.length)
-        }
-        if isMarked {
-            // Display and layout only: the characters are uncommitted, so nothing is published,
-            // saved or drafted until the commit below.
-            if blocks[index].text != text {
-                holdComposition(of: blockID, publishedText: blocks[index].text)
-                blocks[index].text = text
-                detachBlocksThatNoLongerNest([blockID])
-            }
-        } else {
-            updateText(blockID: blockID, text: text, committingComposition: true)
-        }
-    }
-
     func updateText(
         blockID: UUID, text: String, committingComposition: Bool = false, inputSelection: NSRange? = nil
     ) {
@@ -2397,8 +2302,7 @@ final class EditorViewModel {
             text = blocks[index].text
         }
         let charactersChanged = blocks[index].text != text
-        // The text view reports marked text before the characters (`noteMarkedText`), so a
-        // block still marked here holds an uncommitted composition: keep it for display, publish
+        // A block still marked here holds an uncommitted composition: keep it for display, publish
         // nothing. A committing call is never held, and a commit that ends with the characters
         // last marked still publishes them (`publishesComposition`).
         let publishesComposition = !composing && compositionBaseText?.id == blockID
@@ -2474,12 +2378,6 @@ final class EditorViewModel {
         slashQueryText = nil
     }
 
-    /// The text views moved focus: a composition left behind on the old block (its unmark never
-    /// arrived) is published now rather than waiting for the next edit or the autosave.
-    func noteFocusChange() {
-        settleComposition()
-    }
-
     /// A new editing session or freshly installed content has no composition in progress.
     private func resetComposition() {
         compositionBaseText = nil
@@ -2516,66 +2414,6 @@ final class EditorViewModel {
         var published = blocks
         published[index].text = held.text
         return published
-    }
-
-    /// A Return or prefix shortcut can move the caret before UIKit realizes that
-    /// change. Apply only those in-flight keystrokes to the authoritative target;
-    /// the old row's buffer and replacement range still describe the source block.
-    func applyPendingKeyboardInput(from sourceID: UUID, text input: String, consumedCursorToken: UUID?) -> Bool {
-        guard mode == .blocks, let targetID = focusedBlockID else { return false }
-        let pending = cursorRequest?.blockID == targetID ? cursorRequest : nil
-        guard targetID != sourceID || (pending != nil && pending?.token != consumedCursorToken) else { return false }
-        // An ordinary UIKit edit already returned above without flushing; updateText flushes
-        // and rebases it when published. Only a cross-target pending input flushes here.
-        let targetExisted = blockIndex(targetID) != nil
-        // Consume the input only when the flush removed its target; otherwise fall through as before.
-        guard let index = blockIndex(targetID) else { return targetExisted }
-        let request = cursorRequest?.blockID == targetID ? cursorRequest : nil
-        let block = blocks[index]
-        switch block.kind {
-        case .divider, .image, .attachment: return false
-        default: break
-        }
-        let source = block.text as NSString
-        let hidden = rendersInlineMarkdown(block.kind) ? InlineMarkdown.layout(of: block.text).syntax : []
-        let requested =
-            request.map { NSRange(location: $0.offset, length: $0.length) } ?? selection
-            ?? NSRange(location: 0, length: 0)
-        let offset = min(max(0, requested.location), source.length)
-        var range = snappedSelection(
-            NSRange(location: offset, length: min(max(0, requested.length), source.length - offset)), hidden: hidden)
-        if input.isEmpty, range.length == 0 {
-            let caret = caretBeforeBackspace(from: range.location, hidden: hidden)
-            if caret == 0 {
-                mergeBlockWithPrevious(blockID: targetID)
-                return true
-            }
-            range = source.rangeOfComposedCharacterSequence(at: caret - 1)
-        }
-        let allowsNewlines: Bool
-        switch block.kind {
-        case .codeBlock, .unknown: allowsNewlines = true
-        default: allowsNewlines = false
-        }
-        if input == "\n", !allowsNewlines {
-            if range.length > 0 { updateText(blockID: targetID, text: source.replacingCharacters(in: range, with: "")) }
-            splitBlock(blockID: targetID, at: range.location)
-            return true
-        }
-        let replacement = allowsNewlines ? input : input.replacingOccurrences(of: "\n", with: " ")
-        let previousToken = cursorRequest?.token
-        updateText(blockID: targetID, text: source.replacingCharacters(in: range, with: replacement))
-        // A newly recognized prefix owns its corrected caret; otherwise advance
-        // the pending target and issue a token no older acknowledgement can clear.
-        if cursorRequest?.token == previousToken {
-            focusBlock(targetID, cursorAt: range.location + (replacement as NSString).length)
-        }
-        // `updateText` derived the slash menu from the caret before this input; re-derive it now
-        // that the caret is where the input left it.
-        if let index = blockIndex(targetID) {
-            slashQueryText = slashQuery(text: blocks[index].text, kind: blocks[index].kind, caret: selection?.location)
-        }
-        return true
     }
 
     /// Autocorrection still addresses the old row, even after Return has moved
@@ -2634,163 +2472,6 @@ final class EditorViewModel {
             markDirty()
         }
         return true
-    }
-
-    func splitBlock(blockID: UUID, at offset: Int, sourceText: String? = nil) {
-        let original = sourceText ?? blocks.first { $0.id == blockID }?.text
-        guard let index = blockIndex(blockID) else { return }
-        let block = blocks[index]
-        slashQueryText = nil
-
-        // "```swift" or "---" followed by Return converts instead of splitting.
-        if block.kind == .paragraph, let match = detectEnterShortcut(text: block.text) {
-            blocks[index].kind = match.kind
-            blocks[index].text = match.remainderText
-            if match.kind == .divider {
-                let newBlock = EditorBlock(kind: .paragraph)
-                transferInputRow(from: blockID, to: newBlock.id)
-                blocks.insert(newBlock, at: index + 1)
-                focusBlock(newBlock.id, cursorAt: 0)
-            } else {
-                focusBlock(block.id, cursorAt: 0)
-            }
-            markDirty()
-            return
-        }
-
-        // Enter on an empty nested item steps out one level, taking its own
-        // children with it, before it ever escapes the list.
-        if block.text.isEmpty, block.indent > 0, let shifted = shiftingListItem(at: index, by: -1, in: blocks) {
-            blocks = shifted
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-            return
-        }
-
-        // Enter on an empty list item escapes back to a paragraph.
-        if block.text.isEmpty, isListKind(block.kind) {
-            blocks[index].kind = .paragraph
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-            return
-        }
-
-        let text = block.text as NSString
-        let offset = original.map { transformedCaret(old: $0, new: block.text, caret: offset) } ?? offset
-        let splitOffset = min(max(0, offset), text.length)
-        blocks[index].text = text.substring(to: splitOffset)
-        // A new list item keeps its level, and so does whatever a nested leaf (a link line under
-        // an item) splits into; anything else starts at the top.
-        let splitsNestedLeaf = block.indent > 0 && blockNestsAsLeaf(block)
-        let newBlock = EditorBlock(
-            kind: continuationKind(after: block.kind),
-            text: text.substring(from: splitOffset),
-            indent: isListKind(block.kind) || splitsNestedLeaf ? block.indent : 0
-        )
-        transferInputRow(from: blockID, to: newBlock.id)
-        blocks.insert(newBlock, at: index + 1)
-        // A half that is still a link line stays where it was nested; a half that no longer is
-        // (an empty line, a link cut in two) steps out past the item's nested children rather
-        // than ending the list under them and flattening every nested sibling after it.
-        if splitsNestedLeaf { detachBlocksThatNoLongerNest([blockID, newBlock.id]) }
-        focusBlock(newBlock.id, cursorAt: 0)
-        markDirty()
-    }
-
-    func mergeBlockWithPrevious(blockID: UUID) {
-        guard let index = blockIndex(blockID) else { return }
-        let block = blocks[index]
-
-        // A nested list item first steps out a level, the way a styled block
-        // first converts back to a paragraph: backspace undoes structure before
-        // it deletes anything.
-        if block.indent > 0, let shifted = shiftingListItem(at: index, by: -1, in: blocks) {
-            blocks = shifted
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-            return
-        }
-
-        // So does a nested link line: it steps out a level (past any siblings it would
-        // otherwise orphan — `outdentingLeaf`) before it merges into anything.
-        if block.indent > 0, blockNestsAsLeaf(block), let outdented = outdentingLeaf(at: index, in: blocks) {
-            blocks = outdented
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-            return
-        }
-
-        // A styled block first converts back to a paragraph.
-        if block.kind != .paragraph {
-            blocks[index].kind = .paragraph
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-            return
-        }
-
-        guard index > 0 else { return }
-        let previous = blocks[index - 1]
-        switch previous.kind {
-        case .divider, .image, .attachment:
-            // Leaf blocks (divider, image, attachment) have no text to merge
-            // into; backspace at the start of the following block removes the
-            // leaf as a unit.
-            blocks.remove(at: index - 1)
-            focusBlock(block.id, cursorAt: 0)
-            markDirty()
-        case .codeBlock, .unknown:
-            let caret = (previous.text as NSString).length
-            if !block.text.isEmpty {
-                blocks[index - 1].text += previous.text.isEmpty ? block.text : "\n" + block.text
-            }
-            transferInputRow(from: blockID, to: previous.id)
-            blocks.remove(at: index)
-            focusBlock(previous.id, cursorAt: caret)
-            markDirty()
-        default:
-            let caret = (previous.text as NSString).length
-            blocks[index - 1].text += block.text
-            transferInputRow(from: blockID, to: previous.id)
-            blocks.remove(at: index)
-            // Merging prose into a nested link line leaves a line that can no longer nest.
-            detachBlocksThatNoLongerNest([previous.id])
-            focusBlock(previous.id, cursorAt: caret)
-            markDirty()
-        }
-    }
-
-    func toggleChecklist(blockID: UUID) {
-        guard readOnlyNoteKey == nil,
-            !saveCoordinator.isNativeOwned(documentID: documentID),
-            !saveCoordinator.hasCheckpointedCreate(forServerID: documentID),
-            !((availability.isOffline || loadFailedOffline) && isNativeBaselineRequiredOffline)
-        else { return }
-        guard let index = blockIndex(blockID),
-            case .checklistItem(let checked) = blocks[index].kind
-        else { return }
-        blocks[index].kind = .checklistItem(checked: !checked)
-        markDirty()
-    }
-
-    func convertBlock(blockID: UUID, to kind: BlockKind) {
-        guard let index = blockIndex(blockID) else { return }
-        // An image's or attachment's data lives in its kind's associated values;
-        // converting would silently destroy it, so leaves are never converted.
-        if case .image = blocks[index].kind { return }
-        if case .attachment = blocks[index].kind { return }
-        let wasNestedLeaf = blocks[index].indent > 0 && blockNestsAsLeaf(blocks[index])
-        if blocks[index].kind == kind {
-            blocks[index].kind = .paragraph
-        } else {
-            blocks[index].kind = kind
-            if kind == .divider {
-                blocks[index].text = ""
-            }
-        }
-        // A nested link line converted to a kind that cannot nest (a heading, a quote) steps
-        // out past its siblings instead of flattening them; a list kind keeps its level.
-        if wasNestedLeaf { detachBlocksThatNoLongerNest([blockID]) }
-        markDirty()
     }
 
     /// Moves a block so it ends up at `destination` in the final array (clamped).
@@ -2912,59 +2593,6 @@ final class EditorViewModel {
         markDirty()
         return true
     }
-
-    // MARK: - Formatting bar actions
-
-    /// Wraps (or unwraps) the current selection in an inline markdown marker.
-    /// With no selection, inserts a marker pair and places the caret between.
-    func applyInlineMarker(_ marker: String) {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
-        switch blocks[index].kind {
-        case .codeBlock, .unknown, .divider, .image, .attachment:
-            return
-        default:
-            break
-        }
-        let range = selection ?? NSRange(location: (blocks[index].text as NSString).length, length: 0)
-        let result = wrapInlineMarker(text: blocks[index].text, range: range, marker: marker)
-        blocks[index].text = result.text
-        cursorRequest = CursorRequest(
-            blockID: focusedBlockID, offset: result.selection.location, length: result.selection.length)
-        selection = result.selection
-        detachBlocksThatNoLongerNest([focusedBlockID])
-        markDirty()
-    }
-
-    /// A tap on a family button (list, quote/code): toggles the default kind — see
-    /// `blockKindAfterTapping`.
-    func tapFormat<Format: FormattingBarFormat>(_ format: Format) {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
-        // Never equal to the current kind (a block already in the format's family member
-        // goes to `.paragraph`, anything else to that member), so `convertBlock`'s
-        // exact-match toggle cannot fire here.
-        convertBlock(blockID: focusedBlockID, to: blockKindAfterTapping(format, current: blocks[index].kind))
-    }
-
-    /// A pick from a family button's long-press choices. Unlike a tap (`tapFormat`,
-    /// which toggles), choosing the kind the block already has leaves it alone — see
-    /// `blockKindAfterChoosing`.
-    func chooseFormat<Format: FormattingBarFormat>(_ format: Format) {
-        guard let focusedBlockID, let index = blockIndex(focusedBlockID),
-            let kind = blockKindAfterChoosing(format, current: blocks[index].kind)
-        else { return }
-        convertBlock(blockID: focusedBlockID, to: kind)
-    }
-
-    /// The text-style button: wraps the selection in the style's marker, or opens the
-    /// link editor for a link.
-    func applyTextStyle(_ style: TextStyleFormat) {
-        if let marker = style.inlineMarker {
-            applyInlineMarker(marker)
-        } else {
-            beginLinkEditing()
-        }
-    }
-
     // MARK: - Links
 
     /// Whether the link button can act: a focused block whose text is read as
@@ -3142,22 +2770,6 @@ final class EditorViewModel {
     func claimsPageLinkPickerKey(_ key: PageLinkPickerKey, in blockID: UUID) -> Bool {
         guard activePageLink?.blockID == blockID, let picker = pageLinkPicker else { return false }
         return pageLinkPickerClaims(key, matchCount: picker.matches.count)
-    }
-
-    /// What a text view reports about input-method composition: whether `blockID`'s buffer
-    /// holds marked (uncommitted) text right now. See `markedTextBlockID`.
-    func noteMarkedText(_ isMarked: Bool, in blockID: UUID) {
-        if isMarked {
-            if markedTextBlockID != blockID { markedTextBlockID = blockID }
-        } else if markedTextBlockID == blockID {
-            markedTextBlockID = nil
-            // A commit through `textViewDidChange` reports the characters right after this, in the
-            // same call, and publishes them. A selection-only unmark has no such event: settle on
-            // the next main-actor turn, once that has had its chance.
-            if compositionBaseText?.id == blockID {
-                Task { [weak self] in self?.settleComposition() }
-            }
-        }
     }
 
     /// Up and Down move the highlight (wrapping); Escape closes the picker for this `[[`.
@@ -3814,16 +3426,6 @@ final class EditorViewModel {
         return source + (endsWithNewline ? "" : "\n") + "\n" + imageLine
     }
 
-    /// Tap on the empty canvas below the last block: reuse a trailing empty
-    /// paragraph if there is one, otherwise append a new one.
-    func appendParagraphAtEnd() {
-        if let last = blocks.last, last.kind == .paragraph, last.text.isEmpty {
-            focusBlock(last.id, cursorAt: 0)
-            return
-        }
-        insertBlock(after: blocks.last?.id, kind: .paragraph)
-    }
-
     func updateTitle(_ text: String) {
         guard title != text else { return }
         title = text
@@ -4033,14 +3635,9 @@ final class EditorViewModel {
     /// Installs fresh server metadata and cache after a native "Keep the server version"
     /// resolution has discarded local replica/draft work.
     func applyResolvedServerMetadataForNative(
-        formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay, installClassicFallback: Bool
+        formatted: FormattedDocumentContent, leafNesting: LeafNestingOverlay
     ) {
         hasPendingNativeTitleEdit = false
-        if installClassicFallback {
-            installFetched(formatted, leafNesting: leafNesting)
-            markAvailableAgain()
-            return
-        }
         let now = Date()
         let serverCopy = serverCopyKeepingLeafNesting(
             fetched: formatted.content ?? "", overlay: leafNesting,
@@ -4498,48 +4095,6 @@ final class EditorViewModel {
             return .paragraph
         }
     }
-}
-
-/// Caret transform for a single block whose text changed `old` -> `new`, in UTF-16 code units
-/// (`NSRange`/`CursorRequest` space — a `String`'s `Character` count is not the right unit for
-/// emoji/surrogate pairs). Used when a split's offset was measured against the text view's
-/// buffer and the block's text has moved since.
-///
-/// Splits `old`/`new` into a common prefix (length `P`) and a common suffix (length `S`, clamped
-/// so it never overlaps the prefix): a caret within the prefix is unchanged; a caret within the
-/// suffix shifts by `newLen - oldLen`; a caret inside the replaced middle clamps to `P`.
-/// Never traps, and the result always lands in `[0, new.utf16.count]`.
-func transformedCaret(old: String, new: String, caret: Int) -> Int {
-    let oldUnits = Array(old.utf16)
-    let newUnits = Array(new.utf16)
-    let oldLength = oldUnits.count
-    let newLength = newUnits.count
-    let maxCommon = min(oldLength, newLength)
-
-    var prefix = 0
-    while prefix < maxCommon && oldUnits[prefix] == newUnits[prefix] {
-        prefix += 1
-    }
-
-    var suffix = 0
-    let suffixBudget = maxCommon - prefix
-    while suffix < suffixBudget && oldUnits[oldLength - 1 - suffix] == newUnits[newLength - 1 - suffix] {
-        suffix += 1
-    }
-
-    let result: Int
-    if caret <= prefix {
-        result = caret
-    } else if caret >= oldLength - suffix {
-        result = caret + (newLength - oldLength)
-    } else {
-        result = prefix
-    }
-
-    let clamped = min(max(result, 0), newLength)
-    // A shared prefix can end inside a surrogate pair or grapheme; never land there.
-    guard clamped < newLength else { return clamped }
-    return (new as NSString).rangeOfComposedCharacterSequence(at: clamped).location
 }
 
 /// Releases a `DocumentSaveCoordinator` open-editor hold when it is deallocated.

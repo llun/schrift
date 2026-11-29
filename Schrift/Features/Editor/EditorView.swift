@@ -287,12 +287,11 @@ func nativeEditorReopensOnSignInChange(route: NativeEditorOpen.Route) -> Bool {
     case .waitingClassicEdits: return true
     case .native(let session): return session.input == nil
     case .preservedUnavailable: return true
-    case .loading, .classic, .unavailable: return false
+    case .loading, .unavailable, .readOnly: return false
     }
 }
 
-/// Presents the route NativeEditorOpen selects at each open or reopen. The classic view's tasks, save
-/// controls and live bridge are instantiated only when that route is selected.
+/// Presents the route NativeEditorOpen selects at each open or reopen.
 struct EditorView: View {
     let viewModel: EditorViewModel
     let reach: LinkReach
@@ -326,13 +325,7 @@ struct EditorView: View {
     var body: some View {
         Group {
             switch nativeOpen.route {
-            case .classic:
-                ClassicEditorView(
-                    viewModel: viewModel, reach: reach, serverHost: serverHost, serverOrigin: serverOrigin,
-                    childrenCache: childrenCache, linkRole: linkRole, initialIsFavorite: initialIsFavorite,
-                    pinRow: pinRow, isOffline: isOffline, onDeleted: onDeleted,
-                    onOpenDocument: onOpenDocument, onCreatedDocument: onCreatedDocument)
-            case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable:
+            case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
                 NativeDocumentShellView(
                     route: nativeOpen.route,
                     nativeOpen: nativeOpen,
@@ -378,26 +371,23 @@ struct EditorView: View {
             switch nativeOpen.route {
             case .loading, .waitingClassicEdits:
                 nativeOpen.handleConnectivityChange(viewModel: viewModel, isOffline: offline)
-            case .classic, .native, .preservedUnavailable, .unavailable:
+            case .native, .preservedUnavailable, .unavailable, .readOnly:
                 break
             }
             guard !offline else { return }
             nativeOpen.refreshInBackground(viewModel: viewModel, isOffline: showsOffline)
             switch nativeOpen.route {
-            case .classic:
-                if viewModel.isNativeBaselineRequiredOffline, !viewModel.isEditing,
-                    !viewModel.hasUnsavedLocalContent
-                {
-                    nativeOpen.close()
-                    reconnectOpenTask?.cancel()
-                    reconnectOpenTask = Task { await openNative() }
-                }
+            case .readOnly(.offlineCached):
+                // Back online: the cached read-only page reopens natively.
+                nativeOpen.close()
+                reconnectOpenTask?.cancel()
+                reconnectOpenTask = Task { await openNative() }
             case .unavailable:
                 // Back online: the native error/empty state retries the open.
                 nativeOpen.close()
                 reconnectOpenTask?.cancel()
                 reconnectOpenTask = Task { await openNative() }
-            case .loading, .native, .waitingClassicEdits, .preservedUnavailable:
+            case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .readOnly:
                 childrenLoadTask?.cancel()
                 childrenLoadTask = Task { await viewModel.loadChildren() }
             }
@@ -410,8 +400,6 @@ struct EditorView: View {
         }
         .onChange(of: signInGeneration) { _, _ in
             syncMentionLoader()
-            // A mounted classic editor keeps its own session handling and is never swapped.
-            if case .classic = nativeOpen.route { return }
             nativeOpen.reopen(
                 viewModel: viewModel, isOffline: showsOffline,
                 canUpdate: pinRow?.abilities.update == true,
@@ -454,7 +442,8 @@ struct EditorView: View {
             canMention: pinRow?.abilities.mention == true)
         guard !Task.isCancelled else { return }
         syncMentionLoader()
-        if case .classic = nativeOpen.route { return }
+        // A tombstoned page shows its cached body and the undo banner; there is nothing to list.
+        if case .readOnly(.pendingDelete) = nativeOpen.route { return }
         await viewModel.loadChildren()
     }
 

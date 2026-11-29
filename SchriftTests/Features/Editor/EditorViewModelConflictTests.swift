@@ -541,25 +541,4 @@ final class EditorViewModelConflictTests: EditorViewModelTestCase {
         XCTAssertEqual(viewModel.blocks[0].text, "Mine", "the edit is kept")
         XCTAssertEqual(viewModel.mode, .blocks, "still editing; only the caret session ended")
     }
-
-    /// Marked text is not yet published while its block is focused, and the resign that follows
-    /// suppresses delegate echoes, so the dismissal itself must commit it.
-    func testDismissFocusForSheetPublishesActiveComposition() async {
-        let (viewModel, _, _, _) = makeEnvironment()
-        stubLoad(content: "First")
-        await viewModel.load()
-        viewModel.startEditing()
-        let id = viewModel.blocks[0].id
-        viewModel.focusedBlockID = id
-        let marked = "Firstに"
-        viewModel.updateComposition(
-            blockID: id, text: marked, selection: NSRange(location: (marked as NSString).length, length: 0),
-            isMarked: true)
-        XCTAssertEqual(viewModel.markedTextBlockID, id)
-
-        viewModel.dismissFocusForSheet()
-
-        XCTAssertTrue(viewModel.currentMarkdown().contains("Firstに"), "the composed text is publishable")
-        XCTAssertNil(viewModel.markedTextBlockID, "the block no longer counts as composing")
-    }
 }

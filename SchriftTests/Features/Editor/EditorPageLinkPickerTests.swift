@@ -358,52 +358,6 @@ final class EditorPageLinkPickerTests: XCTestCase {
         XCTAssertNil(viewModel.pageLinkPicker)
     }
 
-    // MARK: - Input-method composition
-
-    /// While an input method holds marked text UIKit owns those characters and overwrites a
-    /// model write when it commits, so the card neither shows nor picks until then.
-    func testThePickerWaitsForACompositionToCommit() async {
-        let roadmap = document("ロードマップ")
-        let (viewModel, _) = await makeEditingViewModel(recents: [roadmap])
-        let blockID = viewModel.blocks[0].id
-
-        viewModel.noteMarkedText(true, in: blockID)
-        typeText("[[ロ", in: viewModel)
-
-        XCTAssertNil(viewModel.pageLinkPicker)
-        XCTAssertFalse(viewModel.claimsPageLinkPickerKey(.escape, in: blockID))
-        XCTAssertFalse(viewModel.commitHighlightedPageLink(in: blockID))
-        viewModel.selectPageLink(roadmap)
-        XCTAssertEqual(viewModel.blocks[0].text, "[[ロ", "nothing is written under the composition")
-
-        viewModel.noteMarkedText(false, in: blockID)
-
-        XCTAssertEqual(viewModel.pageLinkPicker?.matches.map(\.id), [roadmap.id])
-    }
-
-    /// The same through the composition hand-off path, which reports marked text itself.
-    func testACompositionHandOffAlsoHoldsThePicker() async {
-        let roadmap = document("ロードマップ")
-        let (viewModel, _) = await makeEditingViewModel(recents: [roadmap])
-        let blockID = viewModel.blocks[0].id
-        let caret = NSRange(location: ("[[ロ" as NSString).length, length: 0)
-
-        viewModel.updateComposition(blockID: blockID, text: "[[ロ", selection: caret, isMarked: true)
-        XCTAssertNil(viewModel.pageLinkPicker)
-
-        viewModel.updateComposition(blockID: blockID, text: "[[ロ", selection: caret, isMarked: false)
-        XCTAssertEqual(viewModel.pageLinkPicker?.matches.map(\.id), [roadmap.id])
-    }
-
-    func testMarkedTextInAnotherBlockDoesNotHoldThePicker() async {
-        let (viewModel, _) = await makeEditingViewModel(recents: [document("Roadmap")])
-
-        viewModel.noteMarkedText(true, in: UUID())
-        typeText("[[", in: viewModel)
-
-        XCTAssertNotNil(viewModel.pageLinkPicker)
-    }
-
     // MARK: - Escape
 
     func testEscapeDismissesThisSearchUntilItsBracketsAreRetyped() async {

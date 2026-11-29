@@ -54,8 +54,8 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         waiting.close()
         env.drafts.remove(documentID: env.documentID)
 
-        // The classic route never reopens.
-        XCTAssertFalse(nativeEditorReopensOnSignInChange(route: .classic))
+        // A read-only page never reopens.
+        XCTAssertFalse(nativeEditorReopensOnSignInChange(route: .readOnly(.offlineCached)))
 
         // A native session with no input row was opened while the account was unconfirmed.
         env.model.signedInUser.clear()
@@ -84,7 +84,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         mounted.close()
     }
 
-    func testPreDocs6ServerKeepsClassicRoute() async {
+    func testPreDocs6ServerShowsRetryableOpenFailed() async {
         let env = makeEnvironment()
         defer { env.clean() }
         env.coordinator.noteServerConfig(ServerConfig(releaseVersion: "5.2.0", collaborationWsUrl: nil))
@@ -95,8 +95,8 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .classic = open.route else {
-            return XCTFail("pre-Docs 6 servers must keep .classic, got \(open.route)")
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("pre-Docs 6 servers must show the retryable error, got \(open.route)")
         }
     }
 
@@ -241,6 +241,56 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertTrue(
             relaunched.saveCoordinator.hasWritableOpenEditorForTesting(documentID: env.documentID),
             "writable open-editor hold must be restored once native opens")
+        XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
+    }
+
+    func testUnconvertibleLocalCreateWaitsThenOpensNativeAfterCreateReplay() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let serverText = "Migrated server ydoc content"
+        let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState(serverText))
+        server.serverTitle = "Offline Created"
+        server.serverContent = ""
+        server.serverUpdatedAt = "2026-11-07T10:00:00Z"
+        server.attachmentUploadStatus = 201
+        server.install()
+
+        // No cached Docs 6 org: the local create cannot convert, so it stays classic.
+        let local = env.coordinator.createLocalDocument(
+            title: "Offline Created", parentID: nil, ownerUserID: owner)
+        XCTAssertNil(env.drafts.draft(for: local.id)?.replica, "no cached org means no replica")
+        let placeholder = try XCTUnwrap(
+            env.coordinator.queuePendingAttachment(
+                documentID: local.id, ownerUserID: owner, jpegData: Data([0xFF, 0xD8, 0xFF, 0xD9])))
+        let photoLocalID = try XCTUnwrap(pendingAttachmentID(fromPlaceholderURL: placeholder))
+        env.drafts.save(
+            PendingDraft(
+                documentID: local.id, title: "Offline Created",
+                markdown: "Checkpointed classic body\n\n![pic](\(placeholder))", updatedAt: Date()))
+        // The POST has landed; the draft and photo still wait for the replay.
+        var record = try XCTUnwrap(env.creates.create(for: local.id))
+        record.syncedServerID = env.documentID
+        env.creates.save(record)
+        let relaunched = env.relaunch()
+        relaunched.noteEditorAppeared()
+
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: relaunched, isOffline: false, canUpdate: true)
+        guard case .waitingClassicEdits = open.route else {
+            return XCTFail("an unconvertible local create must wait on .waitingClassicEdits, got \(open.route)")
+        }
+        XCTAssertNotNil(env.coordinator.pendingAttachment(localID: photoLocalID), "the photo is still queued")
+
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native(let session) = open.route else {
+            return XCTFail("the create replay must finish the migration and open natively, got \(open.route)")
+        }
+        XCTAssertFalse(relaunched.saveCoordinator.hasCheckpointedCreate(forServerID: env.documentID))
+        XCTAssertEqual(server.log.count(ofMethod: "POST", urlContaining: "attachment-upload"), 1)
         XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
     }
 
@@ -973,7 +1023,9 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         // With no account known the draft is shown to nobody, so it never routes to its edits.
         if case .waitingClassicEdits = open.route { return XCTFail("the draft must not be shown") }
-        if case .classic = open.route { return XCTFail("nil account must never open classic") }
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("nil account with nothing cached must show the retryable error, got \(open.route)")
+        }
 
         // Nor is the owner's conflict, so there is no Keep server to offer: online, the server
         // copy opens natively and read-only.
