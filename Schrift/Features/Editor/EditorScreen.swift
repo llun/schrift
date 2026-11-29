@@ -153,8 +153,11 @@ struct EditorScreen: View {
         let replacement = makeViewModel(serverID, title)
         viewModel = replacement
         // The migrated server document when the replay could fetch it; nil fails closed, so the
-        // open asks the server for abilities.
-        pinRow.row = viewModel.saveCoordinator.migratedDocument(forLocalID: localID)
+        // open asks the server for abilities. A row already dropped (an account change) stays
+        // dropped: the migrated row is the previous account's answer.
+        if pinRow.row != nil {
+            pinRow.row = viewModel.saveCoordinator.migratedDocument(forLocalID: localID)
+        }
         return replacement
     }
 }

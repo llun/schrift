@@ -286,7 +286,8 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             signedInUser: env.model.signedInUser,
             reach: .restricted,
             serverHost: "docs.example.org",
-            serverOrigin: "https://docs.example.org")
+            serverOrigin: "https://docs.example.org",
+            pinRow: local)
         screen.viewModel.noteEditorAppeared()
         screen.viewModel.setOpenEditorWritable(false)
 

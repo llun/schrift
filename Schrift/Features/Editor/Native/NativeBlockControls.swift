@@ -577,15 +577,19 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             return true
         }
         // Dense checklist rows sit closer than a 44 pt target, so neighbouring checkboxes
-        // overlap: each keeps the half nearer its own row, split midway between their centers.
+        // overlap. Each shrinks to the half-gap toward its nearest overlapping neighbour on
+        // both sides, so the target never crosses the midpoint and the box stays on its row.
         let placed = visibleChecks.compactMap { checkboxes[$0] }.sorted { $0.frame.midY < $1.frame.midY }
-        let centers = placed.map(\.frame.midY)
-        for (index, (upper, lower)) in zip(placed, placed.dropFirst()).enumerated()
-        where upper.frame.intersects(lower.frame) {
-            let split = (centers[index] + centers[index + 1]) / 2
-            upper.frame.size.height = split - upper.frame.minY
-            lower.frame = CGRect(
-                x: lower.frame.minX, y: split, width: lower.frame.width, height: lower.frame.maxY - split)
+        let frames = placed.map(\.frame)
+        for (index, button) in placed.enumerated() {
+            var half = frames[index].height / 2
+            if index > 0, frames[index - 1].intersects(frames[index]) {
+                half = min(half, (frames[index].midY - frames[index - 1].midY) / 2)
+            }
+            if index + 1 < frames.count, frames[index + 1].intersects(frames[index]) {
+                half = min(half, (frames[index + 1].midY - frames[index].midY) / 2)
+            }
+            button.frame = frames[index].insetBy(dx: 0, dy: frames[index].height / 2 - half)
         }
         for (id, button) in checkboxes where !visibleChecks.contains(id) {
             button.removeFromSuperview()

@@ -15,9 +15,11 @@ final class ChecklistFilterTests: XCTestCase {
         return app
     }
 
-    /// The native editor's one text view carries the whole visible document as its value.
+    /// The native editor's one text view carries the whole visible document as its value. With
+    /// every item hidden the page shows no text view at all, so nothing is visible.
     private func text(_ app: XCUIApplication) -> String {
-        app.textViews["nativeEditor.text"].value as? String ?? ""
+        let editor = app.textViews["nativeEditor.text"]
+        return editor.exists ? editor.value as? String ?? "" : ""
     }
 
     private func waitForText(_ app: XCUIApplication, containing fragment: String) -> Bool {
