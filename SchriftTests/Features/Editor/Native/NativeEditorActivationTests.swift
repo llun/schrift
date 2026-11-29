@@ -2346,6 +2346,14 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertFalse(
             otherModel.hasWaitingClassicWork,
             "another account must not be locked read-only by Account A's checkpointed create")
+        let otherOpen = NativeEditorOpen()
+        defer { otherOpen.close() }
+        await otherOpen.open(viewModel: otherModel, isOffline: false, canUpdate: true)
+        guard case .native(let otherSession) = otherOpen.route else {
+            return XCTFail("another account must open the native route")
+        }
+        XCTAssertNotNil(otherSession.input, "another account must be able to edit")
+        XCTAssertNil(otherOpen.editUnavailableReason)
 
         // Same owner, different server origin: must not match.
         SignedInUserStore(userDefaults: env.defaults).remember(owner)

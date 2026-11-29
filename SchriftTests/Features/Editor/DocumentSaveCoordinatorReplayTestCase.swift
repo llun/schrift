@@ -63,8 +63,14 @@ class DocumentSaveCoordinatorReplayTestCase: XCTestCase {
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let lists = DocumentCacheStore(userDefaults: defaults)
         let children = DocumentChildrenCacheStore(userDefaults: defaults)
+        // Isolate the owner marker and replica storage: the defaults would otherwise be
+        // `UserDefaults.standard` and Application Support, where a marker left by another
+        // run could make a document read-only here.
+        let ownership = ReplicaOwnershipStore(userDefaults: defaults)
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts"), ownershipStore: ownership)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts,
+            client: client, draftStore: drafts, replicaStore: replicaStore,
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: creates, listCache: lists, childrenCache: children,
             serverOrigin: origin, appBuild: appBuild, backgroundTasks: .noop, sleep: sleep)

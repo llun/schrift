@@ -227,6 +227,48 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(childrenCache.children(for: parentID)?.map(\.title), ["Sibling"])
     }
 
+    func testNativeUnavailablePurgesChildrenCache() async throws {
+        let cached = try decodeChild(id: "88888888-8888-4888-8888-888888888888", title: "Revoked child")
+        childrenCache.save([cached], for: documentID)
+        let viewModel = makeViewModel()
+
+        viewModel.recordNativeUnavailableError(after: nil)
+
+        XCTAssertNil(childrenCache.children(for: documentID))
+        XCTAssertNil(viewModel.subpages)
+    }
+
+    func testNativeUnavailableStripsDocumentFromParentsCachedLists() async throws {
+        // A revoked/remotely-deleted document must not survive as a ghost
+        // child in its parent's cached list — offline never revalidates it.
+        let parentID = UUID(uuidString: "cccccccc-2222-4ccc-8ccc-cccccccccccc")!
+        let sibling = try decodeChild(id: "dddddddd-2222-4ddd-8ddd-dddddddddddd", title: "Sibling")
+        let doomed = try decodeChild(id: documentID.uuidString.lowercased(), title: "Revoked")
+        childrenCache.save([sibling, doomed], for: parentID)
+        let viewModel = makeViewModel()
+
+        viewModel.recordNativeUnavailableError(after: nil)
+
+        XCTAssertEqual(childrenCache.children(for: parentID)?.map(\.title), ["Sibling"])
+    }
+
+    /// The overlap's one new interleaving: a sub-page list that lands *before* the body's 404
+    /// is still purged by the teardown, exactly as a list fetched afterwards never would have
+    /// been written.
+    func testASubpageListLandingBeforeABody404IsPurgedWithTheDocument() async {
+        let viewModel = makeViewModel()
+        let childrenBody = Self.childrenFixture(id: "22222222-2222-4222-8222-222222222222", title: "Child page")
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: childrenBody, error: nil) }
+
+        await viewModel.loadChildren()
+        XCTAssertNotNil(childrenCache.children(for: documentID), "precondition: the list landed first")
+
+        viewModel.recordNativeUnavailableError(after: nil)
+
+        XCTAssertNil(viewModel.subpages)
+        XCTAssertNil(childrenCache.children(for: documentID), "the 404 purge covers the earlier list")
+    }
+
     func testChildrenSnapshotLandingAfterDeletePurgeIsDiscarded() async throws {
         // A children fetch that started before the delete must not land
         // afterwards and re-cache the purged entry (undoing the purge).

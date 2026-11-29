@@ -85,10 +85,7 @@ final class APIDiagnosticsLog: @unchecked Sendable {
 /// request that just failed produced no HTTP response of its own — so an offline `.network`
 /// failure never quotes an unrelated earlier one. Snapshot `log.marker()` before issuing the
 /// request and pass it here from the `catch`.
-/// `isRelevant` is `APIDiagnosticsLog.failure(after:where:)`'s filter.
-func requestFailureDetail(
-    after marker: Int?, in log: APIDiagnosticsLog?, where isRelevant: (RequestFailure) -> Bool = { _ in true }
-) -> String? {
-    guard let marker, let failure = log?.failure(after: marker, where: isRelevant) else { return nil }
+func requestFailureDetail(after marker: Int?, in log: APIDiagnosticsLog?) -> String? {
+    guard let marker, let failure = log?.failure(after: marker) else { return nil }
     return failure.displayText
 }

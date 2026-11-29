@@ -792,7 +792,7 @@ final class EditorViewModel {
     /// version argued it was safe there — keyed by parent, purged on the parent's own 404/403,
     /// and re-inserted by the replay — and that carve-out is what let a locally-created
     /// sub-page reach the *next* account: the cache is neither account-scoped nor cleared on
-    /// sign-out, and `load()` seeds `subpages` from it synchronously. `mergedSubpages` supplies
+    /// sign-out, and the native open seeds `subpages` from it synchronously. `mergedSubpages` supplies
     /// the row on every read instead, from the account-scoped `pendingLocalDocuments`, so it
     /// still survives leaving the screen — for its owner only.
     private func appendChild(_ child: Document) {
@@ -803,7 +803,7 @@ final class EditorViewModel {
             subpages = updated
             // **Never persist a synthetic.** `DocumentChildrenCacheStore` is neither
             // account-scoped nor cleared on sign-out, so a locally-created child written here
-            // survives into the *next* user's session: `load()` seeds `subpages` from it
+            // survives into the *next* user's session: the native open seeds `subpages` from it
             // synchronously, `mergedSubpages` can only add and never withhold, and
             // `isPendingCreate` is deliberately unscoped — so the row renders, the editor's
             // fetch gates all return, and the previous user's draft (title and full body) is
@@ -839,7 +839,7 @@ final class EditorViewModel {
         // it is re-rooted. A document the user threw away comes back as a stray root.
         guard !isDocumentDiscarded else { return nil }
         // Nor inside one whose deletion is queued. The screen that deleted it popped and every
-        // fresh editor is gated at `load()`, but this one may have been reached by a link or
+        // fresh editor is gated at the native open, but this one may have been reached by a link or
         // been open already. A child filed here is held by `runCreatePass`'s parent gate until
         // the deletion lands, after which the probe re-roots it — a document the user never
         // asked for, from a parent they threw away.
@@ -1195,12 +1195,6 @@ final class EditorViewModel {
         if title == enqueuedTitle {
             hasPendingNativeTitleEdit = false
         }
-    }
-
-    /// Clears a pending native title flag (for example when closing without flushing or
-    /// adopting a server copy).
-    func clearPendingNativeTitleEdit() {
-        hasPendingNativeTitleEdit = false
     }
 
     /// Advances the in-memory native baseline timestamp after "Keep my version" resolves a

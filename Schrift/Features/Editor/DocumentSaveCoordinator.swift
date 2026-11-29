@@ -3869,10 +3869,10 @@ final class DocumentSaveCoordinator {
         // Write-ahead and latest-wins still apply; only `start` is withheld.
         //
         // And a fourth: a **queued deletion**. The screen that deleted the document pops and
-        // every fresh editor for it is gated at `load()`, but neither closes this off — a
-        // *second, already-loaded* editor never goes through `load()` again. Push a document
+        // every fresh editor for it is gated at the native open, but neither closes this off — a
+        // *second, already-open* editor never re-opens. Push a document
         // from Home and again from Search (each tab owns its `NavigationStack`), delete it in
-        // one, switch to the other: that view model still has `hasLoadedContent`, has never
+        // one, switch to the other: that view model still has a live native session, has never
         // seen `isDocumentDiscarded`, and its next keystroke would PATCH a document the user
         // deleted. Holding here is what makes `handleDidQueueDelete`'s "nothing can enqueue
         // for a tombstoned id" true rather than merely usually-true. The draft is still
@@ -3899,8 +3899,8 @@ final class DocumentSaveCoordinator {
             queued[documentID] = save
             syncBackupExclusion(for: documentID, scope: save.replicaRequest?.reference.scope)
             // **A held save is not a saved save.** Nothing else moves the state on this
-            // path (`start` is never called), so it kept whatever it was — usually `.idle`
-            // — while `isDirty` flipped to false on the flush. The save indicator then
+            // path (`start` is never called), so it kept whatever it was — usually `.idle`.
+            // The save indicator then
             // rendered exactly as it does after a successful save, telling the user their
             // work was safely synced while it was in fact parked behind a conflict they
             // had not answered. It *is* on the device (the write-ahead draft above), so
@@ -4916,9 +4916,9 @@ final class DocumentSaveCoordinator {
         return retryableSaveFailure(docsError) || docsError == .sessionExpired || docsError == .routeNotFound
     }
 
-    /// Record a conflict the editor's own revalidation (`reconcileDraft`, or `apply`'s dirty
-    /// branch) detected, so the pill/sheet and the enqueue-hold apply just as they do for a
-    /// conflict found by `syncPendingDrafts`.
+    /// Record a conflict detected by the draft replay or by a settling save's body-only check,
+    /// so the pill/sheet and the enqueue-hold apply just as they do for a conflict found by
+    /// `syncPendingDrafts`.
     func recordConflict(documentID: UUID, serverUpdatedAt: Date) {
         resetNativeSaveRetry(documentID: documentID)
         conflicts[documentID] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
@@ -5040,12 +5040,11 @@ final class DocumentSaveCoordinator {
     }
 
     /// **Invariant both resolvers rely on: while a conflict is recorded, no save for
-    /// that document is in flight.** Nothing can record one during a save — `apply`
-    /// diverts to `cacheServerCopy` whenever `pendingSave(documentID:) != nil`, so
-    /// `reconcileDraft` is unreachable then, and `syncPendingDrafts` guards on both
-    /// `inFlight` and `queued` — and nothing can *start* one afterwards, because the
-    /// enqueue-hold below only ever fills the queued slot. So a resolver never has to
-    /// reason about a save landing underneath it and resurrecting the losing body.
+    /// that document is in flight.** Nothing can record one during a save — the settling
+    /// save's body-only check runs only after that save has settled, and `syncPendingDrafts`
+    /// guards on both `inFlight` and `queued` — and nothing can *start* one afterwards,
+    /// because the enqueue-hold below only ever fills the queued slot. So a resolver never has
+    /// to reason about a save landing underneath it and resurrecting the losing body.
     ///
     /// The create migration is a third recording site, and it holds by an explicit check
     /// rather than by an argument about the id. "Nothing has ever addressed that id" is
