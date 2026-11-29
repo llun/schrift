@@ -19,7 +19,6 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
 
     private func fixture(
         isOnline: @escaping @MainActor () -> Bool = { true },
-        isHeld: @escaping @MainActor (UUID) -> Bool = { _ in false },
         isForegrounded: Bool = true
     ) throws -> Fixture {
         let gate = SleepGate()
@@ -55,7 +54,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: drafts, replicaStore: store, contentCache: contentCache,
             listCache: listCache, serverOrigin: "https://docs.example.org", backgroundTasks: .noop,
-            isLiveReplicaHeld: isHeld, isOnline: isOnline, isForegrounded: isForegrounded,
+            isOnline: isOnline, isForegrounded: isForegrounded,
             sleep: { try await gate.sleep($0) })
         return Fixture(
             coordinator: coordinator, drafts: drafts, store: store, adapter: adapter, scope: scope,
@@ -295,9 +294,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         await waitAndConfirmNever { f.gate.durations.count > sleepsWhileOffline }
     }
 
-    func testLifecycleCancelsHoldsSuppressAndNewEditResetsBackoff() async throws {
-        var liveHeld = false
-        let f = try fixture(isHeld: { _ in liveHeld })
+    func testLifecycleCancelsRetriesAndNewEditResetsBackoff() async throws {
+        let f = try fixture()
         defer { f.coordinator.cancelNativeSaveRetries() }
         let log = RequestRecorder()
         stub(log: log, bodyResponses: { (503, [:]) })
@@ -309,19 +307,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         await waitUntil { f.gate.pendingCount == 0 }
         f.coordinator.setForegrounded(true)
 
-        // 2. Live hold stops a scheduled retry from firing.
-        try enqueue(f)
-        await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) && f.gate.pendingCount == 1 }
-        let patchesBeforeLiveHold = log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/")
-        liveHeld = true
-        f.gate.releaseNext()
-        await waitAndConfirmNever {
-            log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") > patchesBeforeLiveHold
-                || f.gate.pendingCount > 0
-        }
-        liveHeld = false
-
-        // 3. Backoff advances to 4s, then a new edit resets it back to 2s.
+        // 2. Backoff advances to 4s, then a new edit resets it back to 2s.
         try enqueue(f)
         await waitUntil { f.gate.pendingCount == 1 }
         f.gate.releaseNext()
@@ -330,24 +316,24 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         try enqueue(f)
         await waitUntil { f.gate.durations.last == .seconds(2) && f.gate.pendingCount == 1 }
 
-        // 4. Sign-out cancels pending retries.
+        // 3. Sign-out cancels pending retries.
         f.coordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
         await waitUntil { f.gate.pendingCount == 0 }
 
-        // 5. Pending delete cancels pending retries.
+        // 4. Pending delete cancels pending retries.
         try enqueue(f)
         await waitUntil { f.gate.pendingCount == 1 }
         f.coordinator.recordPendingDelete(documentID: documentID, ownerUserID: owner)
         await waitUntil { f.gate.pendingCount == 0 }
         f.coordinator.cancelPendingDelete(documentID: documentID)
 
-        // 6. Document delete cancels pending retries.
+        // 5. Document delete cancels pending retries.
         try enqueue(f)
         await waitUntil { f.gate.pendingCount == 1 }
         f.coordinator.discardPendingWork(documentID: documentID)
         await waitUntil { f.gate.pendingCount == 0 }
 
-        // 7. Classic saves do NOT schedule native backoff retries.
+        // 6. Classic saves do NOT schedule native backoff retries.
         let classicGate = SleepGate()
         let classicSuite = "DocumentSaveCoordinatorNativeRetryTests.Classic.\(UUID().uuidString)"
         draftSuiteNames.append(classicSuite)

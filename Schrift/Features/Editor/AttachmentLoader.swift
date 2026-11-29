@@ -36,8 +36,8 @@ enum AttachmentLoadState: Equatable, Sendable {
 /// sheet keeps it), so the cache refuses any write that started before a clear.
 ///
 /// State is keyed by the attachment's **url string**, not by block identity:
-/// `applyLiveRemoteChange` reuses a surviving `EditorBlock.id` across a content
-/// change, so a live edit can swap the url under a card that never re-rendered
+/// a content refresh reuses a surviving `EditorBlock.id` across a content
+/// change, so the url can be swapped under a card that never re-rendered
 /// from scratch.
 @MainActor @Observable final class AttachmentLoader {
     private(set) var states: [String: AttachmentLoadState] = [:]

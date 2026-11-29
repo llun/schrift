@@ -565,8 +565,6 @@ enum Strings_nl {
             "Wachten tot dit document klaar is met synchroniseren — open het opnieuw om te bewerken",
         .native_editor_read_only_classic_draft:
             "Alleen-lezen: wachten tot een offline concept is gesynchroniseerd — open het opnieuw om te bewerken",
-        .native_editor_read_only_live_held:
-            "Wachten tot wijzigingen van live samenwerken zijn gesynchroniseerd — open het opnieuw om te bewerken",
         .native_editor_block_callout: "Toelichting",
         .native_editor_block_table: "Tabel",
         .native_editor_block_columns: "Kolommen",

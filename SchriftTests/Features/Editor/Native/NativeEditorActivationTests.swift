@@ -128,16 +128,20 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         }
         XCTAssertTrue(reopenSamples.isEmpty)
 
-        // 3. First open (inspect-only path when live-held) with collection enabled: records all three under sessionSeq.
+        // 3. First open (inspect-only path for another account's draft) with collection enabled: records all three under sessionSeq.
         NativeEditorDiagnosticsStore.shared.reset()
-        let inspectEnv = makeEnvironment(isLiveHeld: { _ in true })
+        let inspectEnv = makeEnvironment()
         defer { inspectEnv.clean() }
+        PendingDraftStore(userDefaults: inspectEnv.defaults).save(
+            PendingDraft(
+                documentID: inspectEnv.model.documentID, title: "Theirs", markdown: "Unsynced elsewhere",
+                updatedAt: Date(), ownerUserID: UUID()))
         ServerStub(owner: owner, state: state).install()
         let inspectOpen = NativeEditorOpen()
         defer { inspectOpen.close() }
         await inspectOpen.open(viewModel: inspectEnv.model, isOffline: false, canUpdate: true)
         guard case .native(let inspectSession) = inspectOpen.route else {
-            return XCTFail("expected an inspect-only native session when live-held")
+            return XCTFail("expected an inspect-only native session for another account's draft")
         }
         XCTAssertNil(inspectSession.scope)
         XCTAssertGreaterThan(inspectSession.sessionSeq, 0)
@@ -913,17 +917,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
     }
 
-    func testLiveOwnerKeepsTheRestoredReplicaReadOnly() async throws {
-        let env = makeEnvironment(isLiveHeld: { _ in true })
-        defer { env.clean() }
-        try seedReplica(env, typed: "x")
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .native(let session) = open.route else { return XCTFail("owned document must restore") }
-        XCTAssertNil(session.input, "a native session never authors while the live owner holds the document")
-    }
-
     // MARK: - Saves
 
     func testTypingSchedulesADebouncedSaveThatIsSentAndAcknowledged() async throws {
@@ -1531,7 +1524,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: gate.canUpdate)
             guard case .native(let session) = open.route else {
@@ -1582,7 +1575,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1641,7 +1634,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1665,7 +1658,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-                featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+                featureEnabled: { true }, isOffline: { false },
                 socketFactory: spy.factory)
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1722,7 +1715,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -1769,7 +1762,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native = open.route else { return XCTFail("expected a native session") }
@@ -1788,7 +1781,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: spy.factory)
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else {
@@ -1814,6 +1807,33 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         try XCTUnwrap(spy.sockets.first).serverClose(code: .normalClosure)
         await waitUntil { !session.state.writable }
         await waitAndConfirmNever(timeout: 1.5) { spy.sockets.count > 1 }
+    }
+
+    /// A web re-login bumps the sign-in generation before the new cookies land:
+    /// the live binding must not dial or send for the old account in that gap.
+    func testASignInGenerationBumpStopsLiveDialingAndFrames() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let clock = SignInGenerationClock()
+        env.model.saveCoordinator.signInIsCurrent = { clock.isCurrent() }
+        let server = ServerStub(owner: owner, state: seedState())
+        let spy = ManagerSocketFactorySpy()
+        let (open, session) = try await liveOpen(env, server: server, spy: spy)
+        defer { open.close() }
+        let socket = try XCTUnwrap(spy.sockets.first)
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("a")
+        await session.settle()
+        await waitUntil { self.updateCount(socket) == 1 }
+        // The re-login starts: the generation moves before the cookies do.
+        clock.beginSwitch()
+        session.textView.insertText("b")
+        await session.settle()
+        await waitAndConfirmNever(timeout: 1) { self.updateCount(socket) > 1 }
+        // A drop redials after the backoff: nothing dials for the old account.
+        socket.failTransport()
+        await waitAndConfirmNever(timeout: 2.5) { spy.sockets.count > 1 }
     }
 
     /// O2: a push of the same document opens a second editor before the
@@ -2414,6 +2434,12 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         session.surface.blocks[block].runs.map(\.text).joined()
     }
 
+    private func updateCount(_ socket: FakeWebSocket) -> Int {
+        socket.sentFrames.filter { frame in
+            frame.first == 0 && (try? SyncMessage(decodingPayload: Data(frame.dropFirst())))?.step == .update
+        }.count
+    }
+
     private func seedState() -> Data { BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID) }
 
     private func isSaved(_ state: DocumentSaveCoordinator.DocSaveState) -> Bool {
@@ -2469,8 +2495,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
     private func makeEnvironment(
         autosaveInterval: Duration = .seconds(10),
-        serverOrigin: String = "",
-        isLiveHeld: @escaping @MainActor (UUID) -> Bool = { _ in false }
+        serverOrigin: String = ""
     ) -> Environment {
         MockURLProtocol.reset()
         let suite = "NativeEditorActivationTests.\(UUID())"
@@ -2494,7 +2519,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 attachmentStore: PendingAttachmentStore(
                     userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
                 listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
-                serverOrigin: serverOrigin, backgroundTasks: .noop, isLiveReplicaHeld: isLiveHeld, sleep: neverSleep)
+                serverOrigin: serverOrigin, backgroundTasks: .noop, sleep: neverSleep)
             return EditorViewModel(
                 client: client, documentID: documentID, title: "List title", saveCoordinator: coordinator,
                 signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content,

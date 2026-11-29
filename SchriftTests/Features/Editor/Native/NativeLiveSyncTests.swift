@@ -679,7 +679,7 @@ final class NativeLiveSyncTests: NativeEditingTestCase {
         defer { server.doc.destroy() }
         let manager = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://example.test/api/v1.0/")!, cookieProvider: { [] },
-            featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
+            featureEnabled: { true }, isOffline: { false },
             socketFactory: { _ in FakeWebSocket() })
         let a = try await makeClient()
         manager.addLifecycleObserver(a.binding)

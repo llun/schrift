@@ -14,29 +14,11 @@ struct ServerConfig: Codable, Equatable, Sendable {
     /// Convenience alias for the Profile row.
     var version: String? { releaseVersion }
 
-    /// Whether the server advertises a collaboration WebSocket. Used **only** as
-    /// a boolean gate for live-editing availability — the dialed socket URL is
-    /// always derived from the user's own server origin (`CollaborationEndpoint`),
-    /// never from this value, so a cross-origin config can't redirect the socket
-    /// or leak the session cookie off-origin.
-    ///
-    /// Live collaboration is available when the server advertises a WebSocket and,
-    /// for Docs 6's y-websocket transport, its internal server capability is enabled.
-    /// The socket URL is still origin-pinned by `CollaborationEndpoint`.
-    var supportsLiveCollaboration: Bool {
-        collaborationWsUrl?.isEmpty == false
-            && (!usesCollaborationYDocServer || Self.yWebSocketLiveCollaborationEnabled)
-    }
-
-    /// The native editor's server capability (PR09a): a Docs 6 deployment that
-    /// advertises its collaboration socket. Native typing exists only on Docs 6,
-    /// and this never reads `yWebSocketLiveCollaborationEnabled` (A5's switch).
+    /// The native editor's server capability: a Docs 6 deployment that
+    /// advertises its collaboration socket. Native typing exists only on Docs 6.
     var supportsNativeLiveCollaboration: Bool {
         collaborationWsUrl?.isEmpty == false && usesCollaborationYDocServer
     }
-
-    /// Internal release capability, deliberately separate from the user preference.
-    static let yWebSocketLiveCollaborationEnabled = true
 
     /// Whether this is a Docs 6+ deployment, whose document content lives in the yhub
     /// collaboration server rather than behind `documents/{id}/content/` — known from the

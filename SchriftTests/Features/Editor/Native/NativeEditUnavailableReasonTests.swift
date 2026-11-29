@@ -65,7 +65,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                 (.pendingSync, .sync, loc[.native_editor_read_only_pending_sync], nil),
                 (.pendingDelete, .delete, loc[.editor_pending_delete], nil),
                 (.classicDraft, .sync, loc[.native_editor_read_only_classic_draft], nil),
-                (.liveHeld, .sync, loc[.native_editor_read_only_live_held], nil),
                 (.accountUnconfirmed, .lock, loc[.editor_read_only_account_unconfirmed], nil),
                 (.anotherAccountsEdits, .lock, loc[.editor_read_only_another_account], nil),
                 (.preservedUnavailable, .warning, loc[.native_editor_owned_unavailable_body], nil),
@@ -82,7 +81,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         }
         XCTAssertTrue(loc[.native_editor_read_only_pending_sync].contains("reopen"))
         XCTAssertTrue(loc[.native_editor_read_only_classic_draft].contains("reopen"))
-        XCTAssertTrue(loc[.native_editor_read_only_live_held].contains("reopen"))
     }
 
     // MARK: - Projection Refusal & No Text Leak
@@ -151,7 +149,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         XCTAssertNil(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: false, session: exoticSession))
+                hasCheckpointedCreate: false, hasClassicDraft: false, session: exoticSession))
 
         let badRootDoc = YDoc(clientID: 2)
         defer { badRootDoc.destroy() }
@@ -168,7 +166,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
 
         let badRootReason = NativeEditorOpen.resolveUnavailableReason(
             enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-            hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: false, session: badRootSession)
+            hasCheckpointedCreate: false, hasClassicDraft: false, session: badRootSession)
         XCTAssertEqual(badRootReason, .unfamiliarContent(blockNode: "", reason: "unsupported root"))
     }
 
@@ -183,48 +181,42 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         XCTAssertNil(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: false, session: typeableSession))
+                hasCheckpointedCreate: false, hasClassicDraft: false, session: typeableSession))
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: false, hasEditAccess: false, hasAccount: true, isPendingDelete: true,
-                hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
+                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .noEditAccess)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: false, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
-                hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
+                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .noEditAccess)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
-                hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
+                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .pendingDelete)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
+                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .pendingSync)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
-            .liveHeld)
-
-        XCTAssertEqual(
-            NativeEditorOpen.resolveUnavailableReason(
-                enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: true, session: typeableSession),
+                hasCheckpointedCreate: false, hasClassicDraft: true, session: typeableSession),
             .classicDraft)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: false,
+                hasCheckpointedCreate: false, hasClassicDraft: false,
                 hasAnotherAccountsEdits: true, session: typeableSession),
             .anotherAccountsEdits)
 
@@ -232,7 +224,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: false, hasEditAccess: false, hasAccount: false, isPendingDelete: true,
-                hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true,
+                hasCheckpointedCreate: true, hasClassicDraft: true,
                 hasAnotherAccountsEdits: true, session: typeableSession),
             .accountUnconfirmed)
     }
@@ -276,20 +268,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                 open.editUnavailableReason, .unfamiliarContent(blockNode: "callout", reason: "nested blocks"))
         }
 
-        // 3. Owned replica held by live owner -> .liveHeld
-        do {
-            let env = makeEnvironment(isLiveHeld: { _ in true })
-            defer { env.clean() }
-            try seedReplica(env)
-            let open = NativeEditorOpen()
-            defer { open.close() }
-            await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-            guard case .native(let session) = open.route else { return XCTFail("expected owned .native route") }
-            XCTAssertNil(session.input)
-            XCTAssertEqual(open.editUnavailableReason, .liveHeld)
-        }
-
-        // 4. Typeable document clears editUnavailableReason
+        // 3. Typeable document clears editUnavailableReason
         do {
             let env = makeEnvironment()
             defer { env.clean() }
@@ -396,7 +375,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         let reason = try XCTUnwrap(
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: true, hasEditAccess: true, hasAccount: true, isPendingDelete: false,
-                hasCheckpointedCreate: false, isLiveHeld: false, hasClassicDraft: false, session: session))
+                hasCheckpointedCreate: false, hasClassicDraft: false, session: session))
         let mainLine = reason.localizedNote(using: loc)
         XCTAssertEqual(
             mainLine,
@@ -439,34 +418,10 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
     // MARK: - Transient Reason Recompute on Refresh
 
     func testTransientReasonsRecomputeAfterHoldClearsAndRefreshRuns() async throws {
-        // 1. liveHeld clears -> reason clears to nil (or .noEditAccess if server downgraded)
+        // 1. pendingSync clears to .noEditAccess when the server says reader
         do {
-            var held = true
-            let env = makeEnvironment(isLiveHeld: { _ in held })
-            defer { env.clean() }
-            try seedReplica(env)
-            stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: true)
-
-            let open = NativeEditorOpen()
-            defer { open.close() }
-            await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-            guard case .native(let session) = open.route else { return XCTFail("expected .native route") }
-            XCTAssertNil(session.input)
-            XCTAssertEqual(open.editUnavailableReason, .liveHeld)
-
-            held = false
-            await open.refresh(viewModel: env.model, isOffline: false)
-            XCTAssertEqual(
-                open.editUnavailableReason, .liveHeld,
-                "a cleared hold keeps the reopen-to-edit note while typing is not installed")
-        }
-
-        // 2. pendingSync clears into liveHeld, then clears to .noEditAccess when server says reader
-        do {
-            var held = true
             let localID = UUID()
             let env = makeEnvironment(
-                isLiveHeld: { _ in held },
                 preSeed: { defaults, documentID, origin in
                     PendingDocumentCreateStore(userDefaults: defaults).save(
                         PendingDocumentCreate(
@@ -484,15 +439,11 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             XCTAssertEqual(open.editUnavailableReason, .pendingSync)
 
             env.model.saveCoordinator.discardPendingWork(documentID: localID)
-            await open.refresh(viewModel: env.model, isOffline: true)
-            XCTAssertEqual(open.editUnavailableReason, .liveHeld)
-
-            held = false
             await open.refresh(viewModel: env.model, isOffline: false)
             XCTAssertEqual(open.editUnavailableReason, .noEditAccess)
         }
 
-        // 3. classicDraft clears -> reason clears to nil
+        // 2. classicDraft clears -> reason clears to nil
         do {
             let env = makeEnvironment()
             defer { env.clean() }
@@ -878,7 +829,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
     }
 
     private func makeEnvironment(
-        isLiveHeld: @escaping @MainActor (UUID) -> Bool = { _ in false },
         preSeed: ((UserDefaults, UUID, String) -> Void)? = nil
     ) -> Environment {
         MockURLProtocol.reset()
@@ -903,7 +853,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             attachmentStore: PendingAttachmentStore(
                 userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
-            serverOrigin: client.serverOrigin, backgroundTasks: .noop, isLiveReplicaHeld: isLiveHeld, sleep: neverSleep)
+            serverOrigin: client.serverOrigin, backgroundTasks: .noop, sleep: neverSleep)
         let model = EditorViewModel(
             client: client, documentID: documentID, title: "Title", saveCoordinator: coordinator,
             signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content, childrenCache: children,

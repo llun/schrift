@@ -679,7 +679,6 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             cookieProvider: { [] },
             featureEnabled: { true },
             isOffline: { false },
-            serverConfigProvider: { nil },
             socketFactory: { _ in
                 _ = wsAttempted.next()
                 return FakeWebSocket()

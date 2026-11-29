@@ -36,8 +36,7 @@ enum BlockNoteWrite {
     /// stay byte-identical to the golden encoder on either path.
     enum Reconcile {
         /// The intent writer (`BlockNoteWriter`): text through `replaceText`, props
-        /// and kind changes through `setBlockType`. The **live** path
-        /// (`DocumentCollaborationManager.applyLocalEdit`).
+        /// and kind changes through `setBlockType`.
         case writer
         /// The hand-authored reconcile (`TextSpanDiff` + `YWrite`): the **Docs 6
         /// incremental save** (`BlockNoteIncrementalSave`), which is not re-pointed
@@ -249,8 +248,8 @@ enum BlockNoteWrite {
 
     // MARK: - Block-level diff
 
-    /// Apply the `old` → `new` block difference to `group` as local ops — the
-    /// inverse of the read-side `liveChangeSet`, matched by `BlockNoteBlock.id`.
+    /// Apply the `old` → `new` block difference to `group` as local ops, matched
+    /// by `BlockNoteBlock.id`.
     ///
     /// The caller's contract is `old == the current projection of the replica`, so
     /// `group`'s undeleted `blockContainer` children align one-to-one with `old` in

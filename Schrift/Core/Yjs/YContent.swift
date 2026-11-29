@@ -15,8 +15,8 @@ import Foundation
 ///   descend the live type graph one native stack frame per nesting level, and a
 ///   single crafted inbound update controls that depth; a deep chain overflows
 ///   the native stack — an uncatchable `EXC_BAD_ACCESS`, not a Swift error, which
-///   defeats `DocumentCollaborationManager.applyReplicaUpdate`'s fail-safe
-///   `catch`. yjs refuses the identical input by throwing a catchable
+///   defeats `DocumentReplicaSession.integrate`'s fail-safe `catch`. yjs refuses
+///   the identical input by throwing a catchable
 ///   stack-overflow `RangeError`; refusing here reaches the same outcome without
 ///   the trap. See `YTransaction.maxTypeNestingDepth`.
 ///

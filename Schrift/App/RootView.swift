@@ -28,23 +28,6 @@ func collaborationScenePhaseAction(_ phase: ScenePhase) -> CollaborationScenePha
     }
 }
 
-/// What a sign-in change should do to live collaboration sessions. A handover's cookies are not
-/// confirmed yet, so the page is read-only and every session closes — the previous account's
-/// socket must not stay writable. A confirmed account closes every session opened for another (or
-/// before any was known); a confirmation that named nobody closes them all. The same account
-/// silently re-logging in keeps its sessions — dropping a mounted socket there would be a routine
-/// launch-time teardown — and a screen that lost one re-asks once the account is confirmed.
-enum CollaborationSignInAction: Equatable {
-    case closeOthers(UUID)
-    case closeAll
-}
-
-func collaborationSignInAction(isAwaitingConfirmation: Bool, account: UUID?) -> CollaborationSignInAction {
-    if isAwaitingConfirmation { return .closeAll }
-    guard let account else { return .closeAll }
-    return .closeOthers(account)
-}
-
 private struct AuthenticatedHomeContainer: View {
     @State private var viewModel: HomeViewModel
     @State private var collaboration: DocumentCollaborationManager
@@ -94,13 +77,13 @@ private struct AuthenticatedHomeContainer: View {
                 ServerCapabilityStore().record(config, forServerOrigin: origin)
             }
         )
-        // The save replay must leave a draft alone while a healthy, writable live replica owns it.
+        // The app-scoped live-collaboration manager: it dials the native editor's socket and
+        // holds our awareness. The dialed socket URL and cookies are always origin-derived.
         let collaborationManager = DocumentCollaborationManager(
             serverBaseURL: serverURL,
             cookieProvider: { HTTPCookieStorage.shared.cookies(for: serverURL) ?? [] },
             featureEnabled: { true },
             isOffline: { UserDefaults.standard.bool(forKey: "schrift.workOffline") },
-            serverConfigProvider: { try? await client.serverConfig() },
             // Our awareness: display name + the avatar-palette colour, derived
             // here (App layer) so `Core` never reaches into the design system.
             localStateProvider: {
@@ -111,9 +94,6 @@ private struct AuthenticatedHomeContainer: View {
             socketFactory: URLSessionWebSocket.factory())
         let saveCoordinator = DocumentSaveCoordinator(
             client: client, serverOrigin: origin,
-            isLiveReplicaHeld: { [weak collaborationManager] documentID in
-                collaborationManager?.hasHeldLiveReplica(for: documentID) ?? false
-            },
             isOnline: { [weak connectivity] in connectivity?.isReachable ?? true },
             // Not foregrounded until `.onAppear` reads the real scene phase, so a cold launch
             // in the background never arms a save retry.
@@ -125,19 +105,12 @@ private struct AuthenticatedHomeContainer: View {
         saveCoordinator.nativeSessions = nativeSessions
         saveCoordinator.signInIsCurrent = { sessionStore.generationClock.isCurrent() }
         _nativeSessions = State(initialValue: nativeSessions)
-        // A draft skipped while its replica was held replays once that replica is gone.
-        collaborationManager.onHeldReplicaReleased = { [weak saveCoordinator] in
-            Task { await saveCoordinator?.syncPendingDrafts() }
-        }
         _viewModel = State(
             initialValue: HomeViewModel(
                 client: client, saveCoordinator: saveCoordinator, serverOrigin: origin, diagnostics: diagnostics,
                 availability: OnlineAvailability(connectivity: connectivity)))
-        // The app-scoped live-collaboration manager. Built once per authenticated
-        // server session (it needs the server origin + cookies); dormant until the
-        // server advertises the collaboration WebSocket (learned from `/config/`
-        // in `.task` below). The dialed socket URL and cookies are always
-        // origin-derived.
+        // Built once per authenticated server session (it needs the server origin +
+        // cookies), and shared with the native editor through the environment.
         _collaboration = State(initialValue: collaborationManager)
         // App-scoped for the same reason the manager is: the same attachment can
         // be on screen in more than one place, and one owner is what gives
@@ -201,7 +174,6 @@ private struct AuthenticatedHomeContainer: View {
             // Drain pending native saves, then close every replica before purging clean ones.
             await nativeSessions.drainAll().value
             await nativeSessions.closeAll().value
-            collaboration.closeAll()
             guard sessionStore.signInGeneration == expectedGeneration, sessionStore.isAuthenticated else {
                 return
             }
@@ -314,19 +286,6 @@ private struct AuthenticatedHomeContainer: View {
             NativeEditorDiagnosticsStore.shared.reset()
             // Nothing announces the previous account; `reauthenticated` learns the new one.
             collaboration.forgetLocalAwareness()
-            // Live replicas and sockets opened for another account go once this one is known.
-            switch collaborationSignInAction(
-                isAwaitingConfirmation: sessionStore.isAwaitingConfirmation,
-                account: SignedInUserStore().userID)
-            {
-            case .closeOthers(let account): collaboration.closeSessions(otherThan: account)
-            case .closeAll: collaboration.closeAll()
-            }
-        }
-        // The account can also be learned without a re-login (a `/users/me/` retried after a failed
-        // confirmation); `pins.revision` moves when it is.
-        .onChange(of: viewModel.saveCoordinator.pins.revision) { _, _ in
-            if let account = SignedInUserStore().userID { collaboration.closeSessions(otherThan: account) }
         }
         .environment(collaboration)
         .environment(nativeSessions)
@@ -334,20 +293,17 @@ private struct AuthenticatedHomeContainer: View {
         .environment(images)
         .environment(posters)
         .task {
-            // Learn whether this deployment runs the collaboration server, so the
-            // availability gate can open once the toggle is on, and our own
-            // presence identity, so a session announces us. Both fetches live on
-            // the manager (its injected providers), not here — the view never does
-            // networking directly — and are independent, so run concurrently.
-            async let support: Void = collaboration.refreshServerSupport()
+            // Learn our own presence identity, so a session announces us. The fetch
+            // lives on the manager (its injected provider), not here — the view never
+            // does networking directly. And remember who is signed in. Offline
+            // document creation mints records carrying a non-optional `ownerUserID`,
+            // and that id is only ever learned from `/users/me/` — so without
+            // persisting it, launching in airplane mode (the point of the feature)
+            // leaves nothing able to mint or list a local document. On the view model,
+            // not here: a view does no networking or persistence of its own.
             async let awareness: Void = collaboration.refreshLocalAwareness()
-            // And remember who is signed in. Offline document creation mints records
-            // carrying a non-optional `ownerUserID`, and that id is only ever learned from
-            // `/users/me/` — so without persisting it, launching in airplane mode (the point
-            // of the feature) leaves nothing able to mint or list a local document. On the
-            // view model, not here: a view does no networking or persistence of its own.
             async let identity: Void = viewModel.refreshSignedInUser()
-            _ = await (support, awareness, identity)
+            _ = await (awareness, identity)
         }
     }
 

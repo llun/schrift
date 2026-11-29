@@ -3,8 +3,8 @@ import XCTest
 @testable import Schrift
 
 /// The durable owner marker's effect on the coordinator: a native-owned document
-/// is never written by the classic or live writer, and an explicit discard
-/// removes the replica and its marker together.
+/// is never written by the classic writer, and an explicit discard removes the
+/// replica and its marker together.
 @MainActor
 final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinatorTestCase {
     private let owner = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
@@ -51,7 +51,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: drafts, replicaStore: store,
             contentCache: contentCache, listCache: listCache, backgroundTasks: .noop,
-            isLiveReplicaHeld: { _ in true }, sleep: neverSleep)
+            sleep: neverSleep)
         let scope = ReplicaScope(
             serverOrigin: client.serverOrigin, ownerUserID: owner, org: "docs", documentID: documentID)
         return Fixture(
@@ -78,13 +78,11 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         return adapter
     }
 
-    func testClassicAndLiveEnqueuesAreRefusedForAnOwnedDocumentWithoutADraft() throws {
+    func testClassicEnqueueIsRefusedForAnOwnedDocumentWithoutADraft() throws {
         let f = try fixture()
         _ = try seedReplica(f)
         XCTAssertTrue(f.coordinator.isNativeOwned(documentID: documentID))
         f.coordinator.enqueue(documentID: documentID, title: "Classic", markdown: "flattened")
-        f.coordinator.enqueueLiveSnapshot(
-            documentID: documentID, snapshot: Data([0, 0]), projectedMarkdown: "flattened", title: "Live")
         XCTAssertNil(f.drafts.draft(for: documentID), "the classic writer must not store a draft")
         XCTAssertNil(f.coordinator.pendingSave(documentID: documentID))
         XCTAssertTrue(isPendingSync(f.coordinator.state(for: documentID)))
@@ -283,7 +281,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             attachmentStore: attachmentStore,
             listCache: listCache,
             backgroundTasks: .noop,
-            isLiveReplicaHeld: { _ in true }, sleep: neverSleep
+            sleep: neverSleep
         )
         coordinator.nativeEditorEnabled = { true }
 
@@ -383,7 +381,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                 attachmentStore: attachmentStore,
                 listCache: listCache,
                 backgroundTasks: .noop,
-                isLiveReplicaHeld: { _ in true }, sleep: neverSleep
+                sleep: neverSleep
             )
             let scope = ReplicaScope(
                 serverOrigin: client.serverOrigin, ownerUserID: owner, org: "docs", documentID: UUID()
@@ -461,7 +459,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent(UUID().uuidString)),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop,
-            isLiveReplicaHeld: { _ in false }, sleep: neverSleep)
+            sleep: neverSleep)
         coordinator.nativeEditorEnabled = { true }
 
         // 1. Offline local create (`outbox: []`, seedMarkdown in checkpoint): must stay in backups.
@@ -622,7 +620,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent(UUID().uuidString)),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop,
-            isLiveReplicaHeld: { _ in false }, sleep: neverSleep)
+            sleep: neverSleep)
         coordinator.nativeSessions = registry
 
         coordinator.recordReplicaOpened(scope: openClean, at: Date(timeIntervalSince1970: 10))
@@ -673,7 +671,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                     userDefaults: defaults, directory: cacheDirectory.appendingPathComponent(UUID().uuidString)),
                 listCache: DocumentCacheStore(userDefaults: defaults),
                 backgroundTasks: .noop,
-                isLiveReplicaHeld: { _ in false }, sleep: neverSleep)
+                sleep: neverSleep)
             let scope = ReplicaScope(
                 serverOrigin: client.serverOrigin, ownerUserID: owner, org: "docs", documentID: UUID())
             _ = try store.create(for: scope, checkpoint: Data([0, 0]))
@@ -728,7 +726,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent(UUID().uuidString)),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop,
-            isLiveReplicaHeld: { _ in false }, sleep: neverSleep)
+            sleep: neverSleep)
         coordinator.recordReplicaOpened(scope: olderClean, at: Date(timeIntervalSince1970: 100))
         coordinator.recordReplicaOpened(scope: savedScope, at: Date(timeIntervalSince1970: 200))
 

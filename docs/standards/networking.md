@@ -70,8 +70,7 @@
 - **Docs 6 moved document content to the collaboration server ("yhub"), and every
   content save picks its route per server** (`ContentSaveRoute`,
   `CollaborationYDocEndpoints.swift`, memoized as `DocsAPIClient.contentSaveRoute`;
-  `saveContentViaRoute` is the one routing helper, shared by the classic body save and
-  the live snapshot).
+  `saveContentViaRoute` is the one routing helper, used by the classic body save).
   Docs 6 removed `GET`/`PATCH documents/{id}/content/` (Django HTML 404 →
   `.routeNotFound`); `formatted-content/` (the read path) and the title `PATCH
   documents/{id}/` still work. Content now lives at
@@ -94,12 +93,11 @@
   to learn the org (`fallbackCollaborationOrg`; only a 404 of `config/` itself means
   `docs` — every other failure propagates, retryably for transport/5xx, rather than
   guess an org that could then be memoized), because a save into the wrong org lands
-  in a room nobody reads, silently. It is memoized only once the collaboration route has
-  **answered** — the classic save's GET, or the live snapshot's successful PATCH — a server
-  with neither route must not be pinned to one that cannot answer (the
-  `prefersLegacyContentRoute` lesson) — and never over a `.collaborationYDoc` route
-  already set (re-read after the await), so a config-derived org that landed
-  concurrently is not replaced. The release
+  in a room nobody reads, silently. It is memoized only once the collaboration route's
+  GET has **answered** — a server with neither route must not be pinned to one that
+  cannot answer (the `prefersLegacyContentRoute` lesson) — and never over a
+  `.collaborationYDoc` route already set (re-read after the await), so a config-derived
+  org that landed concurrently is not replaced. The release
   version parse is the shared `releaseVersionComponents` (favorites uses it too).
 - **Attachments** (`AttachmentEndpoints.swift`): `POST documents/{id}/attachment-upload/`
   is multipart with **exactly one field, `file`** — `file_name`/`content_type`/

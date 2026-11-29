@@ -154,9 +154,9 @@ struct Lib0Decoder {
     /// frame. That input is attacker-controlled (it arrives from a peer through
     /// `YUpdateDecoder.decodeContent`'s any/doc refs), and a stack overflow is a
     /// fatal machine fault, not a Swift error: it would kill the process straight
-    /// through `DocumentCollaborationManager.applyReplicaUpdate`'s fail-safe
-    /// `catch`, which exists precisely so malformed wire data can never take the
-    /// app down. Throwing keeps that guarantee — and matches the oracle, since a
+    /// through `DocumentReplicaSession.integrate`'s fail-safe `catch`, which exists
+    /// precisely so malformed wire data can never take the app down. Throwing keeps
+    /// that guarantee — and matches the oracle, since a
     /// JS decoder hitting its own stack limit raises a *catchable* RangeError.
     ///
     /// The cap is far above real content: BlockNote block props are flat objects

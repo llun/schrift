@@ -358,37 +358,4 @@ final class LeafNestingTests: XCTestCase {
         XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 0])
         assertRoundTrips(viewModel)
     }
-
-    // MARK: - Live editing
-
-    /// The live path diffs a flat list, so nesting a leaf takes the classic save
-    /// and latches the screen off the live stream, exactly as a nested item does.
-    func testNestingALeafTakesTheClassicPathAndLeavesLiveEditing() {
-        let a = item("a")
-        let p = photo()
-        let viewModel = makeViewModel(blocks: [a, p])
-        let live = LeafNestingLiveWriteSpy()
-        viewModel.liveWrite = live
-
-        viewModel.toggleChecklist(blockID: a.id)
-        XCTAssertEqual(live.forwardCount, 1, "a flat document still edits live")
-        XCTAssertFalse(viewModel.isDirty)
-
-        viewModel.indentLeaf(blockID: p.id)
-
-        XCTAssertEqual(live.forwardCount, 1, "the nesting is never forwarded")
-        XCTAssertTrue(viewModel.isDirty)
-        XCTAssertTrue(viewModel.hasUnmodelableLocalEdit)
-    }
-}
-
-@MainActor
-private final class LeafNestingLiveWriteSpy: EditorLiveWriteCoordinating {
-    var isHandlingLocalEditsLive: Bool { true }
-    private(set) var forwardCount = 0
-    func forwardLocalEdit() -> Bool {
-        forwardCount += 1
-        return true
-    }
-    func flushPendingLiveSnapshot() {}
 }

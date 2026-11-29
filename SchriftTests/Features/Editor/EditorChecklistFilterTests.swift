@@ -88,55 +88,8 @@ final class EditorChecklistFilterTests: XCTestCase {
         await waitAndConfirmNever { self.log.count(ofMethod: "PATCH", urlContaining: "/documents/") > 0 }
     }
 
-    func testRemoteUpdatesToHiddenBlocksAndNewBlocksAreVisibleWhenEditingOrRevealed() async throws {
-        let model = try await load("- [x] Finished\n- [ ] Next")
-        let ids = model.blocks.map(\.id)
-        let added = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
-        model.setHidesCompletedChecklistItems(true)
-        model.applyLiveRemoteChange(
-            LiveChangeSet(changes: [
-                .update(id: ids[0], kind: .checklistItem(checked: false), text: "Reopened remotely"),
-                .update(id: ids[1], kind: .checklistItem(checked: true), text: "Completed remotely"),
-                .insert(id: added, kind: .checklistItem(checked: true), text: "Added remotely", afterID: ids[1]),
-            ]), projectedMarkdown: "- [ ] Reopened remotely\n- [x] Completed remotely\n- [x] Added remotely")
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [ids[0]])
-        XCTAssertEqual(model.checklistReadingPresentation.hiddenCount, 2)
-        model.startEditing()
-        XCTAssertEqual(model.blocks.map(\.id), ids + [added])
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.block), model.blocks)
-        model.applyLiveRemoteChange(
-            LiveChangeSet(changes: [.remove(id: ids[0])]),
-            projectedMarkdown: "- [x] Completed remotely\n- [x] Added remotely")
-        model.finishEditing()
-        XCTAssertTrue(model.checklistReadingPresentation.rows.isEmpty)
-        XCTAssertEqual(model.checklistReadingPresentation.hiddenCount, 2)
-        model.setHidesCompletedChecklistItems(false)
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [ids[1], added])
-        XCTAssertEqual(model.currentMarkdown(), "- [x] Completed remotely\n- [x] Added remotely")
-        XCTAssertFalse(model.isDirty)
-        XCTAssertNil(coordinator.pendingSave(documentID: model.documentID))
-        XCTAssertNil(drafts.draft(for: model.documentID))
-    }
-
-    func testFilterRemainsEnabledWhenLastChecklistBecomesAParagraphAndANewItemArrives() async throws {
-        let model = try await load("- [x] Finished")
-        let id = try XCTUnwrap(model.blocks.first?.id)
-        model.setHidesCompletedChecklistItems(true)
-        model.applyLiveRemoteChange(
-            LiveChangeSet(changes: [.update(id: id, kind: .paragraph, text: "Converted")]),
-            projectedMarkdown: "Converted")
-        XCTAssertFalse(model.checklistReadingPresentation.hasChecklistItems)
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [id])
-        model.applyLiveRemoteChange(
-            LiveChangeSet(changes: [.update(id: id, kind: .checklistItem(checked: true), text: "Converted back")]),
-            projectedMarkdown: "- [x] Converted back")
-        XCTAssertTrue(model.checklistReadingPresentation.rows.isEmpty)
-        model.setHidesCompletedChecklistItems(false)
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [id])
-    }
-
     /// A tick while hiding keeps its row, checked, until the settle finishes; an untick mid-settle
-    /// keeps the row for good; a peer unticking it ends the settle.
+    /// keeps the row for good.
     func testATickWhileHidingSettlesBeforeTheRowHides() async throws {
         let model = try await load("- [ ] First\n- [ ] Second")
         let ids = model.blocks.map(\.id)
@@ -159,35 +112,11 @@ final class EditorChecklistFilterTests: XCTestCase {
         XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [ids[1]])
         XCTAssertEqual(model.blocks[1].kind, .checklistItem(checked: false))
 
-        // A peer unticks a settling item: nothing is left to settle and the row stays.
-        _ = try XCTUnwrap(model.toggleChecklistSettling(blockID: ids[1]))
-        model.applyLiveRemoteChange(
-            LiveChangeSet(changes: [.update(id: ids[1], kind: .checklistItem(checked: false), text: "Second")]),
-            projectedMarkdown: "- [x] First\n- [ ] Second")
-        XCTAssertTrue(model.checklistSettling.isEmpty)
-        XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), [ids[1]])
-
         // The screen going away ends any settle at once.
         _ = try XCTUnwrap(model.toggleChecklistSettling(blockID: ids[1]))
         model.clearChecklistSettling()
         XCTAssertTrue(model.checklistSettling.isEmpty)
         XCTAssertTrue(model.checklistReadingPresentation.rows.isEmpty)
-    }
-
-    func testPreferenceNeverForwardsALiveEditOrFlushesALiveSnapshot() async throws {
-        let model = try await load("- [x] Finished\n- [ ] Next")
-        let live = FilterLiveWriteSpy()
-        model.liveWrite = live
-        let original = model.blocks
-        let source = model.rawMarkdown
-        model.setHidesCompletedChecklistItems(true)
-        model.setHidesCompletedChecklistItems(true)
-        model.setHidesCompletedChecklistItems(false)
-        XCTAssertEqual(live.forwardCount, 0)
-        XCTAssertEqual(live.flushCount, 0)
-        XCTAssertEqual(model.blocks, original)
-        XCTAssertEqual(model.rawMarkdown, source)
-        XCTAssertFalse(model.isDirty)
     }
 
     func testEditingVisibleContentSavesCompletedBlocksInTheirOriginalPositions() async throws {
@@ -206,16 +135,4 @@ final class EditorChecklistFilterTests: XCTestCase {
         model.setHidesCompletedChecklistItems(false)
         XCTAssertEqual(model.checklistReadingPresentation.rows.map(\.id), ids)
     }
-}
-
-@MainActor
-private final class FilterLiveWriteSpy: EditorLiveWriteCoordinating {
-    var isHandlingLocalEditsLive: Bool { true }
-    var forwardCount = 0
-    var flushCount = 0
-    func forwardLocalEdit() -> Bool {
-        forwardCount += 1
-        return true
-    }
-    func flushPendingLiveSnapshot() { flushCount += 1 }
 }

@@ -159,14 +159,13 @@ final class YTransaction {
     /// controls (~7 wire bytes per level). Past a few thousand levels that
     /// recursion overruns the thread's guard page and raises `EXC_BAD_ACCESS`: a
     /// *machine fault*, not a Swift error, so it bypasses
-    /// `DocumentCollaborationManager.applyReplicaUpdate`'s fail-safe `catch` and
-    /// crashes the app.
+    /// `DocumentReplicaSession.integrate`'s fail-safe `catch` and crashes the app.
     ///
     /// yjs refuses the same input: at deep nesting `Item.delete`/`ContentType.delete`
     /// throw V8's catchable `RangeError: Maximum call stack size exceeded`, the
     /// update is rejected, and the process survives. This cap makes Schrift do the
     /// same — refuse through a *thrown* `YIntegrationError.recursionLimitExceeded`
-    /// the manager fail-safes on.
+    /// the replica session fail-safes on.
     ///
     /// **Measured for the smallest stack it runs on.** A replica update is applied on
     /// the main thread (classic live editing, ~1 MB on a device) or on a Swift
@@ -284,7 +283,7 @@ extension YDoc {
         // cleanup-spawned — is drained here exactly once. Refuse the whole update
         // now, before gc/merge trust the half-marked store. yjs's own deep
         // recursion throws a catchable `RangeError` on the same input; the caller
-        // (`applyReplicaUpdate`) destroys and fail-safes this replica.
+        // (`DocumentReplicaSession.integrate`) destroys and fail-safes this replica.
         if transaction.recursionLimitExceeded {
             throw YIntegrationError.recursionLimitExceeded
         }

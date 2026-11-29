@@ -539,7 +539,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
         let (gate, release) = AsyncStream<Void>.makeStream()
         let manager = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://example.test")!, cookieProvider: { [] }, featureEnabled: { true },
-            isOffline: { false }, serverConfigProvider: { nil },
+            isOffline: { false },
             localStateProvider: {
                 for await _ in gate { break }
                 return LocalAwarenessState(name: "Account A", color: "#000000")

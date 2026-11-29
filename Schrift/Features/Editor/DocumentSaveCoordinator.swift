@@ -39,20 +39,11 @@ final class DocumentSaveCoordinator {
     struct PendingSave: Equatable, Sendable {
         let title: String
         let markdown: String
-        /// Non-nil ⇒ a **live-collaboration full-state Yjs snapshot** to write verbatim via
-        /// `client.saveLiveSnapshot` (yhub on Docs 6, the legacy `"websocket": true` PATCH
-        /// before it), instead of re-deriving bytes from `markdown` through
-        /// `MarkdownYjs.encode`. `markdown` still carries the **projected** markdown (our replica's
-        /// render of the snapshot), so every reconcile/baseline/cache rule in
-        /// `finish` is byte-for-byte identical between the
-        /// two paths — only which network primitive `start` calls differs.
-        let liveSnapshot: Data?
         let replicaRequest: ReplicaSaveRequest?
 
-        init(title: String, markdown: String, liveSnapshot: Data? = nil, replicaRequest: ReplicaSaveRequest? = nil) {
+        init(title: String, markdown: String, replicaRequest: ReplicaSaveRequest? = nil) {
             self.title = title
             self.markdown = markdown
-            self.liveSnapshot = liveSnapshot
             self.replicaRequest = replicaRequest
         }
     }
@@ -142,7 +133,6 @@ final class DocumentSaveCoordinator {
     private let mediaCheckMaxAttempts: Int
     private let mediaCheckRetryInterval: Duration
     private let backgroundTasks: BackgroundTaskProvider
-    private let isLiveReplicaHeld: @MainActor (UUID) -> Bool
     private let isOnline: @MainActor () -> Bool
     private let nativeSaveRetryBackoff: NativeSaveRetryBackoff
     private let sleep: @Sendable (Duration) async throws -> Void
@@ -494,7 +484,6 @@ final class DocumentSaveCoordinator {
         mediaCheckMaxAttempts: Int = 5,
         mediaCheckRetryInterval: Duration = .seconds(1),
         backgroundTasks: BackgroundTaskProvider = .uiApplication,
-        isLiveReplicaHeld: @escaping @MainActor (UUID) -> Bool = { _ in false },
         isOnline: @escaping @MainActor () -> Bool = { true },
         isForegrounded: Bool = true,
         nativeSaveRetryBackoff: NativeSaveRetryBackoff = NativeSaveRetryBackoff(),
@@ -538,7 +527,6 @@ final class DocumentSaveCoordinator {
         self.mediaCheckMaxAttempts = mediaCheckMaxAttempts
         self.mediaCheckRetryInterval = mediaCheckRetryInterval
         self.backgroundTasks = backgroundTasks
-        self.isLiveReplicaHeld = isLiveReplicaHeld
         self.isOnline = isOnline
         self.isForegrounded = isForegrounded
         self.nativeSaveRetryBackoff = nativeSaveRetryBackoff
@@ -940,11 +928,6 @@ final class DocumentSaveCoordinator {
         else { return false }
         return replicaStore.clearOwnership(for: scope)
     }
-
-    /// Whether a live collaboration replica currently owns this document. A
-    /// native session never uses the live write path, so it must not author
-    /// while the live owner holds the document.
-    func isLiveHeld(documentID: UUID) -> Bool { isLiveReplicaHeld(documentID) }
 
     /// A native capture that could not be prepared. The journal bytes are
     /// durable, but nothing can send them until the refusal clears; report it
@@ -2037,7 +2020,7 @@ final class DocumentSaveCoordinator {
     }
 
     /// The editor open's typing gate, for a headless journal (review X2, Y1, Y3): the native
-    /// switch, `mayType`'s holds (no pending create or delete, no live owner, no classic draft),
+    /// switch, `mayType`'s holds (no pending create or delete, no classic draft),
     /// and `abilities.update`:
     /// - a scope the server said this account only reads (`noteNativeReader`, or this check's own
     ///   answer) is refused offline, whatever a cache says, until the server says otherwise;
@@ -2053,7 +2036,7 @@ final class DocumentSaveCoordinator {
         func holds() -> Bool {
             nativeEditorEnabled() && signedInUser.userID == scope.ownerUserID
                 && !isPendingCreate(documentID: documentID)
-                && !isPendingDelete(documentID: documentID) && !isLiveHeld(documentID: documentID)
+                && !isPendingDelete(documentID: documentID)
                 && (draftStore.draft(for: documentID).map { $0.replica != nil } ?? true)
         }
         guard holds() else { return false }
@@ -3773,28 +3756,6 @@ final class DocumentSaveCoordinator {
             session: session)
     }
 
-    /// Queue a **live-collaboration full-state snapshot** save. `snapshot` is the Yjs bytes
-    /// to write verbatim (yhub on Docs 6, the legacy `"websocket": true` PATCH before it);
-    /// `projectedMarkdown` is our replica's render of them and is the value **every**
-    /// reconcile/baseline/cache rule keys off — it becomes the write-ahead draft body, the
-    /// `lastConfirmedPushMarkdown` stamp on
-    /// success, and the content-cache body, exactly as a classic save's markdown does. This
-    /// reuses the identical write-ahead draft, enqueue-hold, single-writer, and latest-wins
-    /// machinery as the classic `enqueue` (they share the private core below); the only
-    /// difference reaches `start`, which sees a non-nil `liveSnapshot` and calls
-    /// `saveLiveSnapshot` instead of `saveDocumentContent`.
-    ///
-    /// Called by `LiveEditingBridge`'s snapshot debounce (C2c wired what C2b built).
-    func enqueueLiveSnapshot(
-        documentID: UUID, snapshot: Data, projectedMarkdown: String, title: String, baseline: DraftBaseline? = nil,
-        editedIn session: SignedInSession? = nil
-    ) {
-        enqueue(
-            documentID: documentID,
-            save: PendingSave(title: title, markdown: projectedMarkdown, liveSnapshot: snapshot),
-            baseline: baseline, session: session)
-    }
-
     /// Capture only verified durable journal bytes. Old Markdown drafts keep
     /// their classic owner; only an existing raw generation may be advanced.
     /// The shadow is never the caller's: it is the stored draft's verified one,
@@ -3827,9 +3788,8 @@ final class DocumentSaveCoordinator {
             baseline: baseline ?? previous?.baseline)
     }
 
-    /// The shared core of both public entry points. Classic and live saves differ only in the
-    /// `PendingSave` handed here (a live save carries `liveSnapshot` bytes and a projected
-    /// `markdown`); the draft write, enqueue-hold, and latest-wins logic below are identical.
+    /// The shared core of both public entry points. The draft write, enqueue-hold, and
+    /// latest-wins logic below are identical for a classic and a native save.
     private func enqueue(
         documentID: UUID, save: PendingSave, baseline: DraftBaseline?, session: SignedInSession? = nil
     ) {
@@ -3934,7 +3894,6 @@ final class DocumentSaveCoordinator {
         let namesPendingAttachment = markdownReferencesPendingAttachment(save.markdown)
         if isPendingCreate(documentID: documentID) || isPendingDelete(documentID: documentID)
             || conflicts[documentID] != nil || inFlight[documentID] != nil || namesPendingAttachment
-            || (save.replicaRequest != nil && isLiveReplicaHeld(documentID))
         {
             queued[documentID] = save
             syncBackupExclusion(for: documentID, scope: save.replicaRequest?.reference.scope)
@@ -3968,7 +3927,6 @@ final class DocumentSaveCoordinator {
             if isPendingCreate(documentID: documentID) || conflicts[documentID] != nil
                 || isPendingDelete(documentID: documentID)
                 || (inFlight[documentID] == nil && namesPendingAttachment)
-                || (save.replicaRequest != nil && inFlight[documentID] == nil && isLiveReplicaHeld(documentID))
             {
                 states[documentID] = .pendingSync
             }
@@ -4090,8 +4048,7 @@ final class DocumentSaveCoordinator {
         guard inFlight[documentID] == nil, queued[documentID] == nil else { return false }
         guard conflicts[documentID] == nil,
             !isPendingCreate(documentID: documentID),
-            !isPendingDelete(documentID: documentID),
-            !isLiveReplicaHeld(documentID)
+            !isPendingDelete(documentID: documentID)
         else { return false }
         if case .failed = state(for: documentID) { return false }
         guard let draft = draftStore.draft(for: documentID),
@@ -4728,9 +4685,9 @@ final class DocumentSaveCoordinator {
                         conflictServerUpdatedAt: draft.conflictServerUpdatedAt))
             }
         }
-        // The parked save, if any. Rebuilt **classic**: a live snapshot's CRDT bytes still encode
-        // the placeholder and `start` prefers them over the markdown, so carrying them forward
-        // would push exactly what the hold exists to prevent.
+        // The parked save, if any. Rebuilt **classic** (no `replicaRequest`): a Markdown URL
+        // rewrite cannot author the corresponding rich update, so carrying a replica request
+        // forward would push the placeholder the hold exists to prevent.
         if let held = queued[documentID] {
             let rewritten = markdownRewritingPendingAttachment(
                 held.markdown, localID: localID, resolvedURL: resolvedURL)
@@ -4788,7 +4745,7 @@ final class DocumentSaveCoordinator {
                 reference.formatVersion == ReplicaManifest.currentFormat,
                 !draftStore.holdsUnreadableData
             else { return nil }
-            if queued[draft.documentID]?.replicaRequest != nil, !isLiveReplicaHeld(draft.documentID) {
+            if queued[draft.documentID]?.replicaRequest != nil {
                 releaseHeldSave(documentID: draft.documentID)
             }
         }
@@ -4802,9 +4759,6 @@ final class DocumentSaveCoordinator {
         // replay uploads and rewrites it; reconciling earlier would park or stamp a conflict.
         guard !markdownReferencesPendingAttachment(draft.markdown) else { return nil }
         guard inFlight[draft.documentID] == nil, queued[draft.documentID] == nil else { return nil }
-        // A held writable replica sends its own step2 diff, so replaying this markdown could
-        // duplicate those Yjs items. The draft waits; the replica's release triggers a new pass.
-        guard !isLiveReplicaHeld(draft.documentID) else { return nil }
         // A save that FAILED this session is a retry candidate the user may still
         // be looking at (its draft is their only copy), owned by the reading
         // surface's "Couldn't save · tap to retry". Reconciling it here would
@@ -4819,7 +4773,7 @@ final class DocumentSaveCoordinator {
                 if isNativeRetry {
                     guard !Task.isCancelled, canRetryNativeSave(documentID: draft.documentID) else { return nil }
                 }
-                guard !isLiveReplicaHeld(draft.documentID), inFlight[draft.documentID] == nil,
+                guard inFlight[draft.documentID] == nil,
                     queued[draft.documentID] == nil, draftStore.draft(for: draft.documentID) == draft,
                     !isPendingCreate(documentID: draft.documentID),
                     !isPendingDelete(documentID: draft.documentID),
@@ -4835,7 +4789,6 @@ final class DocumentSaveCoordinator {
             // content and its draft. Re-check before acting.
             guard inFlight[draft.documentID] == nil,
                 queued[draft.documentID] == nil,
-                !isLiveReplicaHeld(draft.documentID),
                 !isPendingCreate(documentID: draft.documentID),
                 !isPendingDelete(documentID: draft.documentID),
                 conflicts[draft.documentID] == nil,
@@ -4904,7 +4857,6 @@ final class DocumentSaveCoordinator {
             // while we awaited — never stamp `.failed` onto a state that has moved on.
             guard inFlight[draft.documentID] == nil,
                 queued[draft.documentID] == nil,
-                !isLiveReplicaHeld(draft.documentID),
                 draftStore.draft(for: draft.documentID) == draft
             else { return nil }
             if draft.replica != nil {
@@ -4937,14 +4889,12 @@ final class DocumentSaveCoordinator {
             } else if draft.replica != nil {
                 guard inFlight[draft.documentID] == nil,
                     queued[draft.documentID] == nil,
-                    !isLiveReplicaHeld(draft.documentID),
                     draftStore.draft(for: draft.documentID) == draft
                 else { return nil }
                 markFailed(draft.documentID, reason: "Draft sync failed: \(safeErrorSummary(error))")
             } else {
                 guard inFlight[draft.documentID] == nil,
                     queued[draft.documentID] == nil,
-                    !isLiveReplicaHeld(draft.documentID),
                     draftStore.draft(for: draft.documentID) == draft,
                     !isPendingCreate(documentID: draft.documentID),
                     !createStoreUnreadable,
@@ -5087,7 +5037,6 @@ final class DocumentSaveCoordinator {
         // uploads is released by the second one to land, not the first. Asking the content
         // rather than tracking which record just finished is what makes that automatic.
         guard !markdownReferencesPendingAttachment(held.markdown) else { return }
-        guard held.replicaRequest == nil || !isLiveReplicaHeld(documentID) else { return }
         queued[documentID] = nil
 
         start(documentID: documentID, save: held)
@@ -5199,8 +5148,8 @@ final class DocumentSaveCoordinator {
 
     /// The manual retry of a raw-owned draft (the classic `enqueue` is refused for one).
     /// It re-captures the stored draft through the raw path; a capture that still fails
-    /// reports `.failed`, never a silent no-op. Holds (conflict, pending create/delete,
-    /// live replica) still apply through `enqueue`.
+    /// reports `.failed`, never a silent no-op. Holds (conflict, pending create/delete)
+    /// still apply through `enqueue`.
     func retryReplicaDraft(documentID: UUID) {
         guard inFlight[documentID] == nil, queued[documentID] == nil,
             let draft = draftStore.draft(for: documentID), let reference = draft.replica
@@ -5661,11 +5610,6 @@ final class DocumentSaveCoordinator {
                 } catch {
                     titleFailure = .network(String(describing: error))
                 }
-            } else if let snapshot = save.liveSnapshot {
-                // Live-collaboration snapshot: write the CRDT bytes verbatim, through the same route as
-                // the classic body (`saveContentViaRoute`).
-                titleFailure = try await client.saveLiveSnapshot(
-                    documentID: documentID, title: save.title, yjsUpdate: snapshot)
             } else {
                 // Classic full-overwrite: re-derive Yjs bytes from the markdown.
                 titleFailure = try await client.saveDocumentContent(
@@ -5890,9 +5834,7 @@ final class DocumentSaveCoordinator {
             // stamps it `.pendingSync`.
             guard conflicts[documentID] == nil, !isPendingCreate(documentID: documentID),
                 !isPendingDelete(documentID: documentID),
-                !markdownReferencesPendingAttachment(next.markdown),
-                next.replicaRequest == nil || !isLiveReplicaHeld(documentID)
-
+                !markdownReferencesPendingAttachment(next.markdown)
             else {
                 queued[documentID] = next
                 states[documentID] = .pendingSync

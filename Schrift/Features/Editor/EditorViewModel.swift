@@ -184,16 +184,14 @@ final class EditorViewModel {
     /// the card appears once the composition commits.
     private(set) var markedTextBlockID: UUID?
     /// The block whose model text holds input-method characters nothing has published yet.
-    /// `text` is what the replica (peers, saves, drafts) holds for it: the text it had before the
-    /// composition, moved to a peer's text when a peer edits the block meanwhile. `original` is the
-    /// text the composition began from, which the user's edit is measured against at the commit.
+    /// `text` is what saves and drafts hold for it: the text it had before the composition.
     /// While marked, the model keeps the new characters so the row can lay them out, but
     /// `markDirty` is not called and `publishableBlocks` swaps `text` back in for everything that
-    /// serializes the document (the live bridge, `currentMarkdown`, hence every save and draft) —
-    /// so even an unrelated edit or a flush mid-composition cannot carry them out. The commit
-    /// publishes the characters, even when they equal the last marked text (`updateText` would
-    /// otherwise see no change), and clears this.
-    @ObservationIgnored private var compositionBaseText: (id: UUID, text: String, original: String)?
+    /// serializes the document (`currentMarkdown`, hence every save and draft) — so even an
+    /// unrelated edit or a flush mid-composition cannot carry them out. The commit publishes the
+    /// characters, even when they equal the last marked text (`updateText` would otherwise see no
+    /// change), and clears this.
+    @ObservationIgnored private var compositionBaseText: (id: UUID, text: String)?
 
     let client: DocsAPIClient
     let documentID: UUID
@@ -216,8 +214,6 @@ final class EditorViewModel {
     /// scheduled run against the new session.
     func endForAccountChange() {
         finishEditing()
-        remoteChangeTask?.cancel()
-        remoteChangeTask = nil
     }
     /// `siteOrigin(for: serverURL)`, which is what turns a standalone
     /// `[name](url)` line into a `.attachment` block rather than a paragraph.
@@ -297,12 +293,6 @@ final class EditorViewModel {
     private let entryIntent: NewDocumentEntryIntent?
     private var initialTitleFocusPending = false
     private var autosaveTask: Task<Void, Never>?
-    /// Debounces revalidation triggered by a live-collaboration change signal, so
-    /// a burst of peer edits coalesces into one re-fetch.
-    private var remoteChangeTask: Task<Void, Never>?
-    /// The debounce window for a remote change signal — injectable so tests need
-    /// not wait the full production interval.
-    private let remoteChangeDebounce: Duration
     private var dirtySince: Date?
     /// `title` is the server's title as of the fetch that stashed this body — the same fetch
     /// `reconcileClean` already applied it from (titles are never stashed, only bodies) — so
@@ -360,7 +350,6 @@ final class EditorViewModel {
         listCache: DocumentCacheStore = DocumentCacheStore(),
         autosaveInterval: Duration = .seconds(10),
         mediaCheckRetryInterval: Duration = .seconds(1),
-        remoteChangeDebounce: Duration = .milliseconds(600),
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability = OnlineAvailability(),
         nativeEditorEnabled: (@MainActor () -> Bool)? = nil
@@ -380,7 +369,6 @@ final class EditorViewModel {
         self.listCache = listCache
         self.autosaveInterval = autosaveInterval
         self.mediaCheckRetryInterval = mediaCheckRetryInterval
-        self.remoteChangeDebounce = remoteChangeDebounce
         self.diagnostics = diagnostics
         self.savedTitle = title
         // A sub-page whose deletion has landed leaves the Subpages list. The children cache is
@@ -898,35 +886,6 @@ final class EditorViewModel {
                 }
             }
         }
-    }
-
-    /// A live-collaboration change signal: a peer touched the document, so
-    /// debounce a **silent** revalidation (no error surfaced — the user did not
-    /// ask). It applies the same content rules as the on-open revalidation: a
-    /// clean document adopts the new body; an editing session gets the "Updated"
-    /// banner rather than a clobber; and our own in-flight saves are protected by
-    /// `mayPredateSave`. A live signal is only a *prompt* to re-fetch — nothing is
-    /// applied from the socket (there is no CRDT yet). A no-op until the initial
-    /// load has content, since `load()` will fetch anyway.
-    func noteRemoteChange() {
-        guard hasLoadedContent else { return }
-        remoteChangeTask?.cancel()
-        remoteChangeTask = Task { [weak self] in
-            guard let debounce = self?.remoteChangeDebounce else { return }
-            try? await Task.sleep(for: debounce)
-            guard !Task.isCancelled else { return }
-            await self?.revalidateFromRemoteChange()
-        }
-    }
-
-    private func revalidateFromRemoteChange() async {
-        // Re-check under the current state: the debounce may have outlived the
-        // content (teardown, discard), and a fresh save/refresh may be in flight.
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        revalidationGeneration += 1
-        // Non-terminal: a peer's edit is only a prompt to re-fetch, so a transient
-        // 404/403 must not tear down the (possibly editing) screen.
-        await revalidate(generation: revalidationGeneration, terminalOnUnavailable: false)
     }
 
     /// Explicit pull-to-refresh. It applies the same content rules as the
@@ -1669,8 +1628,6 @@ final class EditorViewModel {
         // (and PATCH) for a document that no longer exists.
         autosaveTask?.cancel()
         autosaveTask = nil
-        remoteChangeTask?.cancel()
-        remoteChangeTask = nil
         dirtySince = nil
         isDirty = false
         saveCoordinator.discardPendingWork(documentID: documentID)
@@ -1707,8 +1664,6 @@ final class EditorViewModel {
         revalidationGeneration += 1
         autosaveTask?.cancel()
         autosaveTask = nil
-        remoteChangeTask?.cancel()
-        remoteChangeTask = nil
         dirtySince = nil
         isDirty = false
         isDocumentDiscarded = true
@@ -2300,7 +2255,6 @@ final class EditorViewModel {
 
     func startEditing(focusing blockID: UUID? = nil, focusingTitle: Bool = false) {
         guard canStartEditing else { return }
-        liveWrite?.prepareForLocalEdit()
         resetComposition()
         clearError()
         // Hide the banner while the caret is in the document (`applyPendingUpdate` is guarded
@@ -2326,7 +2280,6 @@ final class EditorViewModel {
     }
 
     func finishEditing() {
-        liveWrite?.prepareForLocalEdit()
         initialTitleFocusPending = false
         // Done mid-composition: the model holds what the user typed and the text view is about to
         // go away, so treat it as committed — the flush below must publish it, not skip it.
@@ -2400,7 +2353,6 @@ final class EditorViewModel {
     }
 
     func updateComposition(blockID: UUID, text: String, selection range: NSRange, isMarked: Bool) {
-        flushBeforeSettlingAnotherComposition(than: blockID)
         guard mode == .blocks, let index = blockIndex(blockID) else { return }
         switch blocks[index].kind {
         case .divider, .image, .attachment: return
@@ -2432,28 +2384,14 @@ final class EditorViewModel {
     ) {
         guard let originalIndex = blockIndex(blockID) else { return }
         let original = blocks[originalIndex].text
-        let originalCaret = inputSelection?.location ?? selection?.location ?? (text as NSString).length
         if let inputSelection, focusedBlockID == blockID { selection = inputSelection }
         let hadLocalChange = original != text
         let composing = markedTextBlockID == blockID && !committingComposition
-        // Marked characters remain display-only. A committed callback can still carry
-        // UIKit's pre-frame buffer, so flush before mutation and rebase that local intent.
-        // An existing composition already owns its original/base pair and rebases at publish.
+        // Marked characters remain display-only. An existing composition already owns its
+        // original/base pair and rebases at publish.
         let hasComposition = compositionBaseText?.id == blockID
-        if !composing { liveWrite?.prepareForLocalEdit() } else { flushBeforeSettlingAnotherComposition(than: blockID) }
         guard let index = blockIndex(blockID) else { return }
         var text = text
-        if !composing, !hasComposition, original != blocks[index].text,
-            hadLocalChange
-        {
-            let merged = rebasedLiveInput(
-                original: original, committed: text, caret: originalCaret, onto: blocks[index].text)
-            text = merged.text
-            if focusedBlockID == blockID {
-                selection = NSRange(location: merged.caret, length: 0)
-                cursorRequest = CursorRequest(blockID: blockID, offset: merged.caret)
-            }
-        }
         if !composing, !hasComposition, !hadLocalChange {
             guard committingComposition else { return }
             text = blocks[index].text
@@ -2506,52 +2444,21 @@ final class EditorViewModel {
         publishComposition(of: blockID)
     }
 
-    /// Starting a composition settles (publishes) another block's, which flushes a pending
-    /// remote frame; do that before callers capture an index or the text to hold.
-    private func flushBeforeSettlingAnotherComposition(than blockID: UUID) {
-        if let held = compositionBaseText, held.id != blockID { liveWrite?.prepareForLocalEdit() }
-    }
-
     /// Remembers the text `blockID` had before its composition so nothing serializes the marked
     /// characters. A second block's composition settles a first one nobody finished.
     private func holdComposition(of blockID: UUID, publishedText: String) {
         if let held = compositionBaseText, held.id != blockID { settleComposition() }
         if compositionBaseText?.id != blockID {
-            compositionBaseText = (id: blockID, text: publishedText, original: publishedText)
+            compositionBaseText = (id: blockID, text: publishedText)
         }
     }
 
-    /// The edit to `blockID` is committed: stop substituting its old text, rebase the edit onto a
-    /// peer's concurrent change to it, and publish.
+    /// The edit to `blockID` is committed: stop substituting its old text and publish.
     private func publishComposition(of blockID: UUID) {
-        liveWrite?.prepareForLocalEdit()
-        if let held = compositionBaseText, held.id == blockID {
+        if compositionBaseText?.id == blockID {
             compositionBaseText = nil
-            rebaseComposition(held)
         }
         markDirty()
-    }
-
-    /// A peer edited the block while its composition was held (`held.text` is theirs, and what the
-    /// replica holds). The user's edit is merged into the peer's text (`rebasedCompositionText`
-    /// says how, and where the caret lands), so the bridge forwards peer text -> merged text from
-    /// the baseline the replica really has. Only when the peer deleted or edited inside the text
-    /// the edit was made to (`nil`) does the committed text stand: it overwrites the peer's text,
-    /// consistently from that baseline.
-    private func rebaseComposition(_ held: (id: UUID, text: String, original: String)) {
-        guard held.text != held.original, let index = blockIndex(held.id) else { return }
-        let committed = blocks[index].text
-        let caret = selection?.location ?? (committed as NSString).length
-        guard
-            let merged = rebasedCompositionText(
-                original: held.original, committed: committed, caret: caret, onto: held.text),
-            merged.text != committed
-        else { return }
-        blocks[index].text = merged.text
-        if focusedBlockID == held.id {
-            cursorRequest = CursorRequest(blockID: held.id, offset: merged.caret)
-            selection = NSRange(location: merged.caret, length: 0)
-        }
     }
 
     /// Ends the caret session without leaving editing mode, so a sheet's actions are not hidden
@@ -2568,7 +2475,7 @@ final class EditorViewModel {
     }
 
     /// The text views moved focus: a composition left behind on the old block (its unmark never
-    /// arrived) is published now rather than waiting for a timer live editing does not have.
+    /// arrived) is published now rather than waiting for the next edit or the autosave.
     func noteFocusChange() {
         settleComposition()
     }
@@ -2594,8 +2501,7 @@ final class EditorViewModel {
     private func settleComposition() {
         guard let held = compositionBaseText, !holdsUnpublishedComposition else { return }
         if markedTextBlockID == held.id { markedTextBlockID = nil }
-        // A frame-pending peer deletion of the block must land before deciding to publish.
-        liveWrite?.prepareForLocalEdit()
+        // The block may already be gone (deleted locally or by a peer): nothing to publish.
         guard blockIndex(held.id) != nil else {
             compositionBaseText = nil
             return
@@ -2622,7 +2528,6 @@ final class EditorViewModel {
         // An ordinary UIKit edit already returned above without flushing; updateText flushes
         // and rebases it when published. Only a cross-target pending input flushes here.
         let targetExisted = blockIndex(targetID) != nil
-        liveWrite?.prepareForLocalEdit()
         // Consume the input only when the flush removed its target; otherwise fall through as before.
         guard let index = blockIndex(targetID) else { return targetExisted }
         let request = cursorRequest?.blockID == targetID ? cursorRequest : nil
@@ -2684,7 +2589,6 @@ final class EditorViewModel {
         let request = cursorRequest?.blockID == blockID ? cursorRequest : nil
         guard !sameTarget || (request != nil && request?.token != consumedCursorToken) else { return false }
         let targetExisted = blockIndex(blockID) != nil
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID) else { return targetExisted }
         switch blocks[index].kind {
         case .divider, .image, .attachment: return true
@@ -2734,7 +2638,6 @@ final class EditorViewModel {
 
     func splitBlock(blockID: UUID, at offset: Int, sourceText: String? = nil) {
         let original = sourceText ?? blocks.first { $0.id == blockID }?.text
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID) else { return }
         let block = blocks[index]
         slashQueryText = nil
@@ -2795,7 +2698,6 @@ final class EditorViewModel {
     }
 
     func mergeBlockWithPrevious(blockID: UUID) {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID) else { return }
         let block = blocks[index]
 
@@ -2863,7 +2765,6 @@ final class EditorViewModel {
             !saveCoordinator.hasCheckpointedCreate(forServerID: documentID),
             !((availability.isOffline || loadFailedOffline) && isNativeBaselineRequiredOffline)
         else { return }
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID),
             case .checklistItem(let checked) = blocks[index].kind
         else { return }
@@ -2872,7 +2773,6 @@ final class EditorViewModel {
     }
 
     func convertBlock(blockID: UUID, to kind: BlockKind) {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID) else { return }
         // An image's or attachment's data lives in its kind's associated values;
         // converting would silently destroy it, so leaves are never converted.
@@ -2897,8 +2797,8 @@ final class EditorViewModel {
     ///
     /// The block keeps its id, so its input row and any focus survive the move.
     /// A move is an ordinary edit: the full-overwrite save serializes the new
-    /// order, and the live write path sends it as `BlockNoteWrite`'s coarse
-    /// delete + re-insert.
+    /// order, and the native editor's replica moves it in place
+    /// (`BlockNoteTreeCommands.moveBlock`).
     ///
     /// A nestable leaf (`blockNestsAsLeaf`) also picks its level where it lands
     /// (`movedLeafIndent`): dropped among a list item's nested children it joins
@@ -2907,7 +2807,6 @@ final class EditorViewModel {
     /// `indent` overrides that choice (for a drop that states its own level),
     /// clamped into what the landing position allows.
     func moveBlock(blockID: UUID, to destination: Int, indent: Int? = nil) {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID), !blocks.isEmpty else { return }
         let target = min(max(destination, 0), blocks.count - 1)
         let originalIndent = blocks[index].indent
@@ -2925,7 +2824,6 @@ final class EditorViewModel {
     }
 
     func insertBlock(after blockID: UUID?, kind: BlockKind) {
-        liveWrite?.prepareForLocalEdit()
         var newBlock = EditorBlock(kind: kind)
         let insertionIndex: Int
         if let blockID, let index = blockIndex(blockID) {
@@ -2983,7 +2881,6 @@ final class EditorViewModel {
     }
 
     private func shiftListItem(blockID: UUID, by delta: Int) -> Bool {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID), isListKind(blocks[index].kind) else { return false }
         guard let shifted = shiftingListItem(at: index, by: delta, in: blocks) else { return true }
         blocks = shifted
@@ -2995,7 +2892,6 @@ final class EditorViewModel {
     /// above it (`indentingLeaf`). Returns whether anything changed.
     @discardableResult
     func indentLeaf(blockID: UUID) -> Bool {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID), let shifted = indentingLeaf(at: index, in: blocks) else {
             return false
         }
@@ -3009,7 +2905,6 @@ final class EditorViewModel {
     /// lose their parent. Returns whether anything changed.
     @discardableResult
     func outdentLeaf(blockID: UUID) -> Bool {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID), let shifted = outdentingLeaf(at: index, in: blocks) else {
             return false
         }
@@ -3023,7 +2918,6 @@ final class EditorViewModel {
     /// Wraps (or unwraps) the current selection in an inline markdown marker.
     /// With no selection, inserts a marker pair and places the caret between.
     func applyInlineMarker(_ marker: String) {
-        liveWrite?.prepareForLocalEdit()
         guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
         switch blocks[index].kind {
         case .codeBlock, .unknown, .divider, .image, .attachment:
@@ -3044,7 +2938,6 @@ final class EditorViewModel {
     /// A tap on a family button (list, quote/code): toggles the default kind — see
     /// `blockKindAfterTapping`.
     func tapFormat<Format: FormattingBarFormat>(_ format: Format) {
-        liveWrite?.prepareForLocalEdit()
         guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
         // Never equal to the current kind (a block already in the format's family member
         // goes to `.paragraph`, anything else to that member), so `convertBlock`'s
@@ -3056,7 +2949,6 @@ final class EditorViewModel {
     /// which toggles), choosing the kind the block already has leaves it alone — see
     /// `blockKindAfterChoosing`.
     func chooseFormat<Format: FormattingBarFormat>(_ format: Format) {
-        liveWrite?.prepareForLocalEdit()
         guard let focusedBlockID, let index = blockIndex(focusedBlockID),
             let kind = blockKindAfterChoosing(format, current: blocks[index].kind)
         else { return }
@@ -3088,7 +2980,6 @@ final class EditorViewModel {
     /// The link button. Retargets the link under the caret if there is one,
     /// otherwise creates one from the selection (whose text becomes the label).
     func beginLinkEditing() {
-        liveWrite?.prepareForLocalEdit()
         guard canEditLink, let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
         let text = blocks[index].text
         let source = text as NSString
@@ -3111,7 +3002,6 @@ final class EditorViewModel {
 
     /// A tap on a link's label.
     func beginLinkEditing(blockID: UUID, span: InlineLinkSpan) {
-        liveWrite?.prepareForLocalEdit()
         guard hasLoadedContent, blockIndex(blockID) != nil else { return }
         linkEditor = LinkEditorRequest(
             blockID: blockID, span: span, label: span.label, url: span.url, range: span.range)
@@ -3127,7 +3017,6 @@ final class EditorViewModel {
     /// label falls back to the destination, since `[](url)` is not a link.
     @discardableResult
     func commitLinkEditing(label: String, url: String) -> Bool {
-        liveWrite?.prepareForLocalEdit()
         guard let request = linkEditor, let index = blockIndex(request.blockID) else { return false }
         guard let safeURL = sanitizedLinkURL(url) else { return false }
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3163,7 +3052,6 @@ final class EditorViewModel {
 
     /// "Remove link" — keeps the label, drops the syntax.
     func removeLink(blockID: UUID, span: InlineLinkSpan) {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blockIndex(blockID) else { return }
         let text = blocks[index].text
         guard let current = linkSpan(in: text, containing: span.range.location), current == span else { return }
@@ -3226,7 +3114,6 @@ final class EditorViewModel {
 
     /// Replaces the open `[[query` with a link to `document` and puts the caret after it.
     func selectPageLink(_ document: Document) {
-        liveWrite?.prepareForLocalEdit()
         guard let active = activePageLink, let index = blockIndex(active.blockID),
             let edit = pageLinkInsertion(
                 in: blocks[index].text, trigger: active.trigger, document: document, serverHost: pageLinkServerHost)
@@ -3373,7 +3260,6 @@ final class EditorViewModel {
     /// Inserts a divider below the focused block (or at the end), keeping an
     /// editable paragraph after it.
     func insertDividerBelowFocused() {
-        liveWrite?.prepareForLocalEdit()
         let anchorID = focusedBlockID ?? blocks.last?.id
         let insertionIndex: Int
         if let anchorID, let index = blockIndex(anchorID) {
@@ -3405,7 +3291,6 @@ final class EditorViewModel {
     /// consuming only the "/query" token: text after the caret stays (with its inline
     /// markdown), and the caret lands at its start.
     func applySlashSelection(_ item: SlashMenuItem) {
-        liveWrite?.prepareForLocalEdit()
         guard let focusedBlockID, let index = blockIndex(focusedBlockID) else { return }
         // The uploading items can decline: while an upload is in flight the
         // picker won't open. Bail out *before* consuming the typed "/photo" or
@@ -3550,24 +3435,8 @@ final class EditorViewModel {
     /// disabled button can't perform.
     /// Store the prepared photo on this device and put a placeholder in the document for the
     /// replay to resolve.
-    ///
-    /// **The live-editing guard is the load-bearing line here**, and it has to sit *before* the
-    /// insert rather than after. `insertImageBlock` calls `markDirty()`, whose first act is to
-    /// forward the edit to the live bridge and return **without enqueuing** — so with a live
-    /// session engaged the placeholder would be broadcast straight to peers and never become a
-    /// save for the coordinator's gates to hold. `canEngageLiveWrite` cannot catch it either:
-    /// `YBlockProjection` models any string url, so a placeholder block is `isFullyModeled`.
-    /// Refusing here is what keeps the placeholder a purely local artefact.
-    ///
-    /// A `nil` delegate — every screen without a live session, and every existing test — reads
-    /// false, so this is the ordinary path.
     private func queuePendingPhoto(_ jpegData: Data) {
-        liveWrite?.prepareForLocalEdit()
         guard hasLoadedContent, !isDocumentDiscarded else { return }
-        guard liveWrite?.isHandlingLocalEditsLive != true else {
-            reportPhotoFailure()
-            return
-        }
         // The replay needs to know whose photo this is: records survive sign-out, and origin
         // identifies the server rather than the account.
         guard let ownerUserID = signedInUser.userID else {
@@ -3599,7 +3468,6 @@ final class EditorViewModel {
     /// does **not** call `markDirty` — the draft already holds the resolved URL, so dirtying
     /// would enqueue a save that says nothing new.
     func adoptResolvedAttachmentURL(placeholder: String, resolved: String) {
-        liveWrite?.prepareForLocalEdit()
         guard let localID = pendingAttachmentID(fromPlaceholderURL: placeholder) else { return }
         for index in blocks.indices {
             guard case .image(let alt, let url) = blocks[index].kind,
@@ -3684,7 +3552,6 @@ final class EditorViewModel {
     /// is what makes the placeholder resolvable, so it must outlive any state that still refers
     /// to one.
     func removePendingAttachment(blockID: UUID) {
-        liveWrite?.prepareForLocalEdit()
         guard let index = blocks.firstIndex(where: { $0.id == blockID }) else { return }
         guard case .image(_, let url) = blocks[index].kind,
             let localID = pendingAttachmentID(fromPlaceholderURL: url)
@@ -3732,7 +3599,6 @@ final class EditorViewModel {
     /// for it (a queued photo's record) can drop that state rather than leave it naming nothing.
     @discardableResult
     private func insertImageBlock(url: String) -> Bool {
-        liveWrite?.prepareForLocalEdit()
         // The document may have been deleted, or gone 404, while the photo was
         // uploading. Saving now would resurrect it — `discardPendingWork` has
         // already removed its draft, and `enqueue` would write a fresh one.
@@ -3842,11 +3708,9 @@ final class EditorViewModel {
 
     /// The block-placing twin of `insertImageBlock`, and it must stay one: every
     /// comment there about not resurrecting a deleted document, not re-parsing
-    /// the whole document (which would re-mint every block id and make a live
-    /// forward clobber a peer), and verifying against the saved representation
-    /// applies here for the same reasons.
+    /// the whole document (which would re-mint every block id), and verifying
+    /// against the saved representation applies here for the same reasons.
     private func insertAttachmentBlock(name: String, url: String) {
-        liveWrite?.prepareForLocalEdit()
         guard hasLoadedContent, !isDocumentDiscarded else { return }
         defer { flushPendingChanges() }
 
@@ -3859,8 +3723,7 @@ final class EditorViewModel {
             }
             rawMarkdown = appended
             blocks.append(EditorBlock(kind: .attachment(name: name, url: url)))
-            hasUnmodelableLocalEdit = true
-            markDirty(forcesClassicPath: true)
+            markDirty()
             return
         }
 
@@ -3885,8 +3748,7 @@ final class EditorViewModel {
         }
         blocks = updated
         focusBlock(trailing.id, cursorAt: 0)
-        hasUnmodelableLocalEdit = true
-        markDirty(forcesClassicPath: true)
+        markDirty()
     }
 
     /// Counts rather than asking `contains`, for the reason `addsImage` does.
@@ -3955,7 +3817,6 @@ final class EditorViewModel {
     /// Tap on the empty canvas below the last block: reuse a trailing empty
     /// paragraph if there is one, otherwise append a new one.
     func appendParagraphAtEnd() {
-        liveWrite?.prepareForLocalEdit()
         if let last = blocks.last, last.kind == .paragraph, last.text.isEmpty {
             focusBlock(last.id, cursorAt: 0)
             return
@@ -3964,7 +3825,6 @@ final class EditorViewModel {
     }
 
     func updateTitle(_ text: String) {
-        liveWrite?.prepareForLocalEdit()
         guard title != text else { return }
         title = text
         markDirty()
@@ -4223,14 +4083,8 @@ final class EditorViewModel {
     /// coordinator, which persists a draft immediately and saves in the
     /// background, outliving this screen.
     func flushPendingChanges() {
-        liveWrite?.prepareForLocalEdit()
         // A composition that is no longer held still has characters nothing published.
         settleComposition()
-        // Fire any pending live snapshot first. In live mode `isDirty` is false, so the classic
-        // guard below early-returns; this line is what makes Done / background / onDisappear (all
-        // funnel through here) persist the debounced live snapshot. A no-op when nothing is
-        // pending or `liveWrite` is nil, so the classic flush is unchanged.
-        liveWrite?.flushPendingLiveSnapshot()
         autosaveTask?.cancel()
         autosaveTask = nil
         dirtySince = nil
@@ -4560,20 +4414,6 @@ final class EditorViewModel {
         }
     }
 
-    /// `forcesClassicPath` skips the live-write forward for an edit whose result
-    /// the live path provably cannot persist.
-    ///
-    /// `canEngageLiveWrite` inspects the projection *before* the edit, so an
-    /// insert that introduces a node `YBlockProjection` does not model — today
-    /// exactly `.attachment`, which encodes as a BlockNote `file` node — sails
-    /// through it, integrates into the replica, broadcasts to peers, and then
-    /// finds `fireSnapshot`'s re-check of `isFullyModeled` false and never
-    /// PATCHes. Since the live branch also leaves `isDirty` false, the classic
-    /// save never runs either, and the attachment reaches peers but is persisted
-    /// by nothing this app controls. Taking the classic path instead makes the
-    /// document downgrade out of live editing — which is where a document
-    /// holding a `file` node belongs anyway, since the read side already refuses
-    /// to engage on one.
     /// After an edit to the text or kind of `ids`: a nested link line the edit left unable to
     /// nest (prose now, or a heading) steps out past its nested siblings instead of being zeroed
     /// in place by `markDirty`'s normalization — which would end the list there and flatten
@@ -4587,10 +4427,10 @@ final class EditorViewModel {
         }
     }
 
-    private func markDirty(forcesClassicPath: Bool = false) {
-        // Live editing has no autosave timer to notice a composition whose block lost focus
-        // without an unmark: the next edit anywhere publishes it first (`publishComposition`
-        // clears the held text before it re-enters here, so this cannot recurse).
+    private func markDirty() {
+        // A composition whose block lost focus without an unmark is published by the next edit
+        // anywhere (`publishComposition` clears the held text before it re-enters here, so this
+        // cannot recurse).
         settleComposition()
         // Every edit funnels here, so this is where a stranded indent (a parent
         // deleted, converted or moved away) is put right. Written only when it
@@ -4598,43 +4438,6 @@ final class EditorViewModel {
         let normalized = normalizedListIndents(blocks)
         if normalized.map(\.indent) != blocks.map(\.indent) {
             blocks = normalized
-        }
-        // Nested blocks — list items, and the media leaves nested under them —
-        // have no live-write spelling: `BlockNoteWrite` diffs a flat block list,
-        // and the projection reads a nested `blockGroup` as opaque. So a document
-        // with any nesting takes the classic path and keeps this screen off the
-        // live stream, exactly as an attachment does (`hasUnmodelableLocalEdit`).
-        let nestsBlocks = blocks.contains { $0.indent > 0 }
-        if nestsBlocks {
-            hasUnmodelableLocalEdit = true
-        }
-        // Live-collaboration write path (C2c). When live-write mode is engaged the bridge
-        // forwards this edit to the shared replica, broadcasts it to peers, and schedules the
-        // debounced full-state snapshot — so the classic REST autosave must NOT also run (it
-        // would double-save and fight the live stream). Returning here leaves `isDirty` false:
-        // the replica + periodic snapshot own durability, and the classic dirty/draft
-        // machinery stays out of it — and *staying* clean is what keeps `canEngageLiveEditing`
-        // true so the document stays live. A `false` return (delegate absent, not engaged, or
-        // a malformed replica fail-safed) is the downgrade: the classic path below runs exactly
-        // as today and the edit is persisted, never lost. With `liveWrite == nil` this whole
-        // block is a no-op (`nil?.x == true` is false), so the classic contract is unchanged.
-        if !forcesClassicPath, !nestsBlocks, liveWrite?.forwardLocalEdit() == true {
-            // A stash can exist here too: `canEngageLiveEditing` only guarantees no save/
-            // draft/conflict was pending at *engage* time, and an A5 signal is suppressed
-            // only while the bridge is actively applying live content — a pull-to-refresh
-            // (or a signal that lands just as engagement drops and re-establishes) can still
-            // set `pendingFreshContent` while a live session is running. That stash may carry
-            // a co-author's REST-originated edit the live replica never saw (a classic client
-            // saving without joining the collaboration room). Route it through the same
-            // conflict-aware drop the classic path uses rather than discarding it silently —
-            // `abandonPendingFreshContent` records a conflict only when the stash actually
-            // diverges from `serverBaseline` (which the live path keeps current), so the
-            // common case (no divergence) still drops the stash with no conflict. A recorded
-            // conflict flips `canEngageLiveEditing` false, so the next `persistLiveSnapshot`
-            // enqueue is held instead of full-overwriting the co-author's edit, and the
-            // document downgrades to classic — never lost.
-            abandonPendingFreshContent()
-            return
         }
 
         // `dirtySince` FIRST: `abandonPendingFreshContent` feeds it to rule 3 as the local clock
@@ -4663,248 +4466,6 @@ final class EditorViewModel {
             guard let self, !self.holdsUnpublishedComposition else { return }
             self.flushPendingChanges()
         }
-    }
-
-    // MARK: - Live collaboration bridge
-
-    /// The outbound live-write delegate, set by `EditorView` to the `LiveEditingBridge`
-    /// once it is built (C2c). **Weak** — the bridge holds this view model strongly, so a
-    /// strong reference here would be a retain cycle. `nil` (classic-only, and every unit
-    /// test that doesn't set it) makes `markDirty`/`flushPendingChanges` behave exactly as
-    /// before: `nil?.forwardLocalEdit() == true` is `false`, so the guard is a pure no-op.
-    /// The manager is never referenced here — only this protocol.
-    weak var liveWrite: EditorLiveWriteCoordinating?
-
-    /// Latched once this screen has made an edit the shared replica cannot
-    /// represent — an attachment insert, because `YBlockProjection` does not
-    /// model the BlockNote `file` node, and any edit that leaves a block nested
-    /// (a list item, or a photo/file/link under one), because the projection
-    /// reads a nested `blockGroup` as opaque and `BlockNoteWrite` diffs a flat
-    /// list.
-    ///
-    /// It is a **latch, not a momentary flag**, and that is the whole point.
-    /// `markDirty(forcesClassicPath:)` keeps the insert off the live path so it
-    /// is really persisted, which leaves the replica behind the document. That
-    /// alone is not enough: `isDirty` clears when the save settles, so live
-    /// editing would re-engage against the stale replica, and the very next peer
-    /// update would diff the document against a projection missing the
-    /// attachment and delete it — persisting the loss on the next snapshot. A
-    /// document that has diverged this way stays classic for the life of the
-    /// screen; reopening it is safe on its own, because a replica that then
-    /// *does* carry the `file` node projects `.opaque` and never engages.
-    ///
-    /// Modelling `file` in the projection would remove the need for both this
-    /// and `forcesClassicPath` — a named follow-up, deliberately not done here:
-    /// `firstMismatch` re-parses without a server origin, so a modelled
-    /// attachment would read back as a paragraph and every attachment would
-    /// report a false fidelity mismatch until the origin is threaded into the
-    /// projection too.
-    private(set) var hasUnmodelableLocalEdit = false
-
-    /// Whether a live-collaboration remote change may be applied to this screen
-    /// right now (C2+; this is the gate the bridge consults before calling
-    /// `applyLiveRemoteChange`). Every clause guards a fact the #76 offline-sync
-    /// machinery already owns about local work — a live apply must never race or
-    /// clobber it:
-    ///  - `hasLoadedContent`: the funnel never creates content out of nothing —
-    ///    same reason `startEditing`/`flushPendingChanges` guard on it.
-    ///  - `!isDirty`: the user is mid-edit; their keystrokes, not a remote
-    ///    change, own the screen until they flush.
-    ///  - `!isDocumentDiscarded` / `!isUnavailable`: there is no live document to
-    ///    apply onto (deleted, or a recoverable 404/403 has it torn down).
-    ///  - no recorded conflict, stored draft, or pending save: any of these means
-    ///    local work exists (queued, in flight, or awaiting the user's decision)
-    ///    that a live apply could silently overwrite — it belongs to the
-    ///    conflict-resolution/draft-replay machinery (`DraftSyncDecision`), not
-    ///    to this funnel.
-    ///  - `saveCoordinator.state(for:)` is `.idle` or `.saved` — not `.saving`
-    ///    (a save is on the wire right now), `.pendingSync`, or `.failed`. This
-    ///    restates the pending-save/stored-draft checks above from the
-    ///    coordinator's own state machine, as belt-and-braces.
-    var canEngageLiveEditing: Bool {
-        guard hasLoadedContent, !isDirty, !isDocumentDiscarded, !isUnavailable else { return false }
-        // Read-only for an account reason (unconfirmed, or another account's unsent edits here):
-        // a live apply would write under an account that may not own this page.
-        guard readOnlyNoteKey == nil else { return false }
-        guard !saveCoordinator.isNativeOwned(documentID: documentID),
-            !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
-        else { return false }
-        // The editor holds something the replica cannot represent. Re-engaging
-        // would let the replica win: `liveChangeSet` compares the document
-        // against the projection, sees a block the projection does not have, and
-        // emits a `.remove` — converging the attachment back *out* of the
-        // document and then snapshotting that over the server. See
-        // `hasUnmodelableLocalEdit`.
-        guard !hasUnmodelableLocalEdit else { return false }
-        // A nested block — a list item, or a leaf nested under one — has no place
-        // in the flat block list the live path diffs and applies (see
-        // `markDirty`), whether it was typed here or loaded.
-        guard !blocks.contains(where: { $0.indent > 0 }) else { return false }
-        guard saveCoordinator.conflict(for: documentID) == nil else { return false }
-        guard saveCoordinator.storedDraft(documentID: documentID) == nil else { return false }
-        guard saveCoordinator.pendingSave(documentID: documentID) == nil else { return false }
-        switch saveCoordinator.state(for: documentID) {
-        case .idle, .saved:
-            return true
-        case .saving, .pendingSync, .failed:
-            return false
-        }
-    }
-
-    /// The one non-`install(...)` content-swap funnel: applies a live remote
-    /// change set (already diffed by `liveChangeSet`, B5) to the on-screen
-    /// blocks in place. Unlike `install`, it keeps the id of every block the
-    /// change merely edits and preserves the caret — `install` keeps only the
-    /// ids of blocks whose content is unchanged (`reusingBlockIDs`), gives an
-    /// edited block a fresh one, and nulls the caret (see its body), which is
-    /// exactly wrong for a peer's edit landing under the user's own cursor.
-    ///
-    /// Read-only from the save machinery's point of view: it advances the dirty
-    /// baseline (`savedMarkdown`/`savedTitle`/`serverBaseline`) to the projected
-    /// content so a later Done/tap-to-edit does not false-dirty against it, but
-    /// it never sets `isDirty`, never calls `saveCoordinator.enqueue`, and never
-    /// starts a `Task` — a live apply is a projection of state a peer already
-    /// holds, not new local work for this device to push. `canEngageLiveEditing`
-    /// is the caller's gate; this method re-checks only `hasLoadedContent`,
-    /// because the funnel must never create content out of nothing. C2 adds the
-    /// write path (local edits -> outgoing Yjs updates); this is the read side.
-    func applyLiveRemoteChange(_ change: LiveChangeSet, projectedMarkdown: String, projectedTitle: String? = nil) {
-        guard hasLoadedContent else { return }
-
-        // Captured before any mutation: the pre-change order is what "the
-        // neighbour that takes a removed block's position" is measured against,
-        // and the focused block's own text is the "old" half of `transformedCaret`.
-        let originalOrder = blocks.map(\.id)
-        let focusedID = focusedBlockID
-        let oldFocusedText = focusedID.flatMap { id in blocks.first { $0.id == id }?.text }
-
-        for step in change.changes {
-            switch step {
-            case .update(let id, let kind, let text):
-                guard let index = blockIndex(id) else { continue }
-                // Not over uncommitted characters: UIKit owns them and the commit would overwrite
-                // this anyway. The replica now holds the peer's text, so that becomes the baseline
-                // the bridge diffs against, and the commit rebases the user's edit onto it
-                // (`rebaseComposition`).
-                if var held = compositionBaseText, held.id == id {
-                    held.text = text
-                    compositionBaseText = held
-                    blocks[index].kind = kind
-                    continue
-                }
-                blocks[index].kind = kind
-                blocks[index].text = text
-            case .insert(let id, let kind, let text, let afterID):
-                let newBlock = EditorBlock(id: id, kind: kind, text: text)
-                if let afterID, let afterIndex = blockIndex(afterID) {
-                    blocks.insert(newBlock, at: afterIndex + 1)
-                } else {
-                    blocks.insert(newBlock, at: 0)
-                }
-            case .remove(let id):
-                guard let index = blockIndex(id) else { continue }
-                blocks.remove(at: index)
-            case .move(let id, let afterID):
-                guard let index = blockIndex(id) else { continue }
-                let block = blocks.remove(at: index)
-                if let afterID, let afterIndex = blockIndex(afterID) {
-                    blocks.insert(block, at: afterIndex + 1)
-                } else {
-                    blocks.insert(block, at: 0)
-                }
-            }
-        }
-        // A settling tick a peer just removed or unticked has nothing left to settle.
-        if !checklistSettling.isEmpty { checklistSettling.prune(keeping: blocks) }
-
-        if let focusedID {
-            if let index = blockIndex(focusedID) {
-                // Still on screen. Only recompute the caret if its own text moved —
-                // leaving it alone otherwise avoids churning a caret an unrelated
-                // block's change had no business touching.
-                let newText = blocks[index].text
-                if let oldFocusedText, newText != oldFocusedText {
-                    let currentCaret = selection?.location ?? cursorRequest?.offset ?? 0
-                    let newCaret = transformedCaret(old: oldFocusedText, new: newText, caret: currentCaret)
-                    cursorRequest = CursorRequest(blockID: focusedID, offset: newCaret)
-                    selection = NSRange(location: newCaret, length: 0)
-                }
-            } else if let neighbourID = nearestSurvivingNeighbour(
-                afterRemoving: focusedID, originalOrder: originalOrder)
-            {
-                // The focused block was removed remotely: follow the caret to
-                // whatever now occupies (or last preceded) its position, rather
-                // than stranding it on a block that no longer exists.
-                focusBlock(neighbourID, cursorAt: 0)
-            } else {
-                focusedBlockID = nil
-                cursorRequest = nil
-                selection = nil
-            }
-        }
-
-        rawMarkdown = projectedMarkdown
-        displayedSourceMarkdown = projectedMarkdown
-        // Trusted to already be the canonical serialization of the blocks just
-        // applied (the bridge's projection is produced through the same
-        // markdown path `serializeMarkdown` is) — using it directly here, rather
-        // than re-serializing `blocks`, is what keeps this baseline meaning the
-        // same thing `install`'s `savedMarkdown = serializeMarkdown(blocks)`
-        // does: an unchanged document never trips a later autosave.
-        savedMarkdown = projectedMarkdown
-        if let projectedTitle {
-            title = projectedTitle
-            savedTitle = projectedTitle
-        }
-        serverBaseline = DraftBaseline(
-            serverUpdatedAt: nil, markdown: projectedMarkdown, title: projectedTitle ?? title)
-    }
-
-    /// Persist a live-collaboration full-state snapshot (C2c). Called by the bridge when the
-    /// ~60 s debounce fires (or is flushed via `flushPendingLiveSnapshot`). `projectedMarkdown`
-    /// is our replica's render of `snapshot`, so it is the body every reconcile/baseline/
-    /// cache rule keys off — exactly as a classic save's markdown. Advancing the dirty baseline
-    /// to it keeps the classic machinery coherent for a later **downgrade**: a subsequent classic
-    /// save sees `draftSyncDecision` rule 1 (`lastConfirmedPush` == the server body this snapshot
-    /// wrote) and resolves `.push`, never a false conflict.
-    ///
-    /// Guarded like every save funnel: no content loaded, or a deleted document, would let a
-    /// snapshot write-ahead a draft (and PATCH) for something that must not be saved.
-    func persistLiveSnapshot(_ snapshot: Data, projectedMarkdown: String) {
-        guard hasLoadedContent, !isDocumentDiscarded else { return }
-        // A snapshot scheduled before this screen made an edit the replica can't
-        // hold (a nested list item, an attachment) encodes the replica without it.
-        // The classic save owns the document from that edit on; enqueueing this
-        // would overwrite it latest-wins and reset the dirty baseline to match.
-        guard !hasUnmodelableLocalEdit else { return }
-        saveCoordinator.enqueueLiveSnapshot(
-            documentID: documentID, snapshot: snapshot, projectedMarkdown: projectedMarkdown,
-            title: title, baseline: serverBaseline, editedIn: loadedSession)
-        savedMarkdown = projectedMarkdown
-        displayedSourceMarkdown = projectedMarkdown
-        lastSyncedAt = Date()
-        // Our own push; rule 1 recognises it, so `serverUpdatedAt` may stay nil (mirrors
-        // `applyLiveRemoteChange`). Carry the prior server timestamp when we had one: if this
-        // snapshot never reaches the server (transient failure) the server is still at that
-        // timestamp, so rule 2 replays by timestamp rather than raising a spurious conflict.
-        serverBaseline = DraftBaseline(
-            serverUpdatedAt: serverBaseline?.serverUpdatedAt, markdown: projectedMarkdown, title: title)
-    }
-
-    /// The surviving block that should take focus when the block the caret was
-    /// in is removed by a live change: the next block in the pre-change order
-    /// that still exists (the one that visually "takes its position"), else the
-    /// nearest surviving block before it, else nil when nothing survived.
-    private func nearestSurvivingNeighbour(afterRemoving removedID: UUID, originalOrder: [UUID]) -> UUID? {
-        guard let removedIndex = originalOrder.firstIndex(of: removedID) else { return nil }
-        let survivors = Set(blocks.map(\.id))
-        for id in originalOrder[(removedIndex + 1)...] where survivors.contains(id) {
-            return id
-        }
-        for id in originalOrder[..<removedIndex].reversed() where survivors.contains(id) {
-            return id
-        }
-        return nil
     }
 
     // MARK: - Helpers
@@ -4937,6 +4498,48 @@ final class EditorViewModel {
             return .paragraph
         }
     }
+}
+
+/// Caret transform for a single block whose text changed `old` -> `new`, in UTF-16 code units
+/// (`NSRange`/`CursorRequest` space — a `String`'s `Character` count is not the right unit for
+/// emoji/surrogate pairs). Used when a split's offset was measured against the text view's
+/// buffer and the block's text has moved since.
+///
+/// Splits `old`/`new` into a common prefix (length `P`) and a common suffix (length `S`, clamped
+/// so it never overlaps the prefix): a caret within the prefix is unchanged; a caret within the
+/// suffix shifts by `newLen - oldLen`; a caret inside the replaced middle clamps to `P`.
+/// Never traps, and the result always lands in `[0, new.utf16.count]`.
+func transformedCaret(old: String, new: String, caret: Int) -> Int {
+    let oldUnits = Array(old.utf16)
+    let newUnits = Array(new.utf16)
+    let oldLength = oldUnits.count
+    let newLength = newUnits.count
+    let maxCommon = min(oldLength, newLength)
+
+    var prefix = 0
+    while prefix < maxCommon && oldUnits[prefix] == newUnits[prefix] {
+        prefix += 1
+    }
+
+    var suffix = 0
+    let suffixBudget = maxCommon - prefix
+    while suffix < suffixBudget && oldUnits[oldLength - 1 - suffix] == newUnits[newLength - 1 - suffix] {
+        suffix += 1
+    }
+
+    let result: Int
+    if caret <= prefix {
+        result = caret
+    } else if caret >= oldLength - suffix {
+        result = caret + (newLength - oldLength)
+    } else {
+        result = prefix
+    }
+
+    let clamped = min(max(result, 0), newLength)
+    // A shared prefix can end inside a surrogate pair or grapheme; never land there.
+    guard clamped < newLength else { return clamped }
+    return (new as NSString).rangeOfComposedCharacterSequence(at: clamped).location
 }
 
 /// Releases a `DocumentSaveCoordinator` open-editor hold when it is deallocated.

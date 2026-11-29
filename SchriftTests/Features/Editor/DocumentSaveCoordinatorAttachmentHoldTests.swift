@@ -139,35 +139,6 @@ final class DocumentSaveCoordinatorAttachmentHoldTests: XCTestCase {
         XCTAssertEqual(contentPatches(log), 1)
     }
 
-    func testALiveSnapshotSaveIsHeldByItsProjectedMarkdown() async {
-        let log = RequestRecorder()
-        stubSavePipeline(log: log)
-        let (coordinator, _) = makeCoordinator()
-
-        // A live snapshot PATCHes CRDT bytes, not markdown — but the projected markdown it
-        // carries is derived from the same replica, so a placeholder in the document always
-        // appears there. That is what makes one gate cover both save shapes.
-        coordinator.enqueueLiveSnapshot(
-            documentID: documentID, snapshot: Data([0x01, 0x02]),
-            projectedMarkdown: heldMarkdown, title: "Doc", baseline: nil)
-
-        await waitAndConfirmNever { self.contentPatches(log) > 0 }
-        XCTAssertTrue(isPendingSync(coordinator.state(for: documentID)))
-    }
-
-    func testALiveSnapshotSaveWithNoPendingPhotoStillPushes() async {
-        let log = RequestRecorder()
-        stubSavePipeline(log: log)
-        let (coordinator, _) = makeCoordinator()
-
-        coordinator.enqueueLiveSnapshot(
-            documentID: documentID, snapshot: Data([0x01, 0x02]),
-            projectedMarkdown: resolvedMarkdown, title: "Doc", baseline: nil)
-
-        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
-        XCTAssertEqual(contentPatches(log), 1)
-    }
-
     func testAPlaceholderQueuedBehindALiveSaveStillReadsAsSaving() async {
         let log = RequestRecorder()
         let patchGate = MockURLProtocol.ResponseGate()

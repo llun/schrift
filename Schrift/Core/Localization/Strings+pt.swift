@@ -563,8 +563,6 @@ enum Strings_pt {
             "A aguardar que este documento termine de sincronizar — reabra-o para editar",
         .native_editor_read_only_classic_draft:
             "Só de leitura: a aguardar que um rascunho offline termine de sincronizar — reabra-o para editar",
-        .native_editor_read_only_live_held:
-            "A aguardar que as alterações da colaboração ao vivo sincronizem — reabra-o para editar",
         .native_editor_block_callout: "Aviso",
         .native_editor_block_table: "Tabela",
         .native_editor_block_columns: "Colunas",

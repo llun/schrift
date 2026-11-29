@@ -567,8 +567,6 @@ enum Strings_es {
             "Esperando a que este documento termine de sincronizarse — vuelve a abrirlo para editar",
         .native_editor_read_only_classic_draft:
             "Solo lectura: esperando a que termine de sincronizarse un borrador sin conexión — vuelve a abrirlo para editar",
-        .native_editor_read_only_live_held:
-            "Esperando a que se sincronicen los cambios de colaboración en vivo — vuelve a abrirlo para editar",
         .native_editor_block_callout: "Aviso",
         .native_editor_block_table: "Tabla",
         .native_editor_block_columns: "Columnas",

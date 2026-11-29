@@ -549,8 +549,6 @@ enum Strings_th {
             "กำลังรอให้เอกสารนี้ซิงค์เสร็จสมบูรณ์ — เปิดเอกสารใหม่อีกครั้งเพื่อแก้ไข",
         .native_editor_read_only_classic_draft:
             "อ่านอย่างเดียว: กำลังรอให้ฉบับร่างออฟไลน์ซิงค์เสร็จสมบูรณ์ — เปิดเอกสารใหม่อีกครั้งเพื่อแก้ไข",
-        .native_editor_read_only_live_held:
-            "กำลังรอให้การเปลี่ยนแปลงแบบเรียลไทม์ซิงค์ — เปิดเอกสารใหม่อีกครั้งเพื่อแก้ไข",
         .native_editor_block_callout: "กล่องข้อความ",
         .native_editor_block_table: "ตาราง",
         .native_editor_block_columns: "คอลัมน์",

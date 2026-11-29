@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Where a document's body is saved
 
-/// Which route `saveDocumentContent` and `saveLiveSnapshot` write a document's body through.
+/// Which route `saveDocumentContent` writes a document's body through.
 ///
 /// Docs 6 removed `GET`/`PATCH documents/{id}/content/` (the Django route is gone, so it
 /// answers Django's HTML 404 → `.routeNotFound`). Content now lives in the collaboration
@@ -94,8 +94,8 @@ extension DocsAPIClient {
         }
     }
 
-    /// Writes a document's body through whichever route this server has, shared by the classic
-    /// body save and the live-snapshot save so both route identically: a known collaboration
+    /// Writes a document's body through whichever route this server has, used by the classic
+    /// body save: a known collaboration
     /// route goes straight there, otherwise the legacy route is tried and **only** Django's own
     /// route 404 falls back to the collaboration server.
     ///
