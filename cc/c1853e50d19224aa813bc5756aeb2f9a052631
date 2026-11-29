@@ -1,0 +1,23 @@
+SchriftTests/Features/Documents/DocumentActionsDeleteTests.swift
+  s_f193227df3df34::t_c4928f760ec1e5 137-138,172-173,204-205,260-261,290-291,318-319
+SchriftTests/Features/Editor/DocumentSaveCoordinatorCreateTests.swift
+  s_f193227df3df34::t_a9e249492d9418 35-43,55,76,983-985,989,992
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_f193227df3df34::t_0c9c10548e8276 569-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ccc1853e50d19224aa813bc5756aeb2f9a052631",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
