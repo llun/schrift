@@ -1,0 +1,21 @@
+docs/architecture.md
+  s_4fb28ab57323fe::t_87d34a006effbd 2435-2437
+docs/design-system.md
+  s_4fb28ab57323fe::t_cc74f4c658da38 411-412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c2bc11fad7768a9995918804f2e760e79f2d10fb",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
