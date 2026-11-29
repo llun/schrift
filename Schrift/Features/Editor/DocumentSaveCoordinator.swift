@@ -1745,11 +1745,28 @@ final class DocumentSaveCoordinator {
     /// the document to its server id. In memory only: the screen that needs it is the one open
     /// across the migration, and a relaunch rebuilds its route from the server id anyway.
     private var migratedLocalIDs: [UUID: UUID] = [:]
+    /// The server document each migrated local id became, when the replay could fetch it.
+    /// In memory only, like `migratedLocalIDs`.
+    private var migratedDocuments: [UUID: Document] = [:]
 
-    /// The id a screen holding `localID` should act under: the server id once its create has
-    /// migrated, otherwise the local id itself.
-    func resolvedDocumentID(forLocalID localID: UUID) -> UUID {
-        pendingCreates[localID]?.syncedServerID ?? migratedLocalIDs[localID] ?? localID
+    /// The server id a screen holding `localID` should act under, or nil while the create has
+    /// not **migrated** — a checkpointed record still has its draft under the local id, so a
+    /// screen must not follow it until the migration has moved the content.
+    func resolvedDocumentID(forLocalID localID: UUID) -> UUID? {
+        migratedLocalIDs[localID]
+    }
+
+    /// The server document a migrated local id became, when the migration could fetch it. Nil
+    /// fails closed: a screen opened from it asks the server for abilities.
+    func migratedDocument(forLocalID localID: UUID) -> Document? {
+        migratedDocuments[localID]
+    }
+
+    /// Record that `localID` is now the server's `serverID`, so a screen still holding the
+    /// local id can follow it. In memory only, like the maps above.
+    private func recordMigration(localID: UUID, serverID: UUID, document: Document?) {
+        migratedLocalIDs[localID] = serverID
+        if let document { migratedDocuments[localID] = document }
     }
 
     /// Where a locally-created document currently sits — nil for one at the top level, and nil
@@ -3166,7 +3183,7 @@ final class DocumentSaveCoordinator {
                     uploadedURLString: attachment.uploadedURLString, failedAt: attachment.failedAt))
         }
 
-        migratedLocalIDs[localID] = serverID
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         // **Fire on every exit from here, and only at exit.** `defer` rather than a call site,
         // for both halves of that. Placed after `removePendingCreate` because dropping the
@@ -3358,7 +3375,7 @@ final class DocumentSaveCoordinator {
         }
         try? replicaStore.remove(for: localScope)
         try? replicaStore.remove(for: serverScope)
-        migratedLocalIDs[localID] = serverID
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         clearResolvedConflict(documentID: serverID)
         states[serverID] = .idle
@@ -3512,7 +3529,7 @@ final class DocumentSaveCoordinator {
             updatePendingAttachment(attachment)
         }
         try? replicaStore.remove(for: localScope)
-        migratedLocalIDs[localID] = serverID
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         syncBackupExclusion(for: localID)
         syncBackupExclusion(for: serverID, scope: serverScope)

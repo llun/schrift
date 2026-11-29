@@ -168,6 +168,29 @@ final class EditorViewModel {
     func endForAccountChange() {
         finishEditing()
     }
+
+    /// This screen is being replaced by one for the document's server id after a local create
+    /// migrated: drop the open-editor holds now rather than at `deinit`, so the replacement
+    /// registers under the server id and nothing keeps deferring work under the dead local id.
+    func endForDocumentMigration() {
+        // The registration's own release is deferred to a `deinit` hop, so remove its observer
+        // and release its holds here, synchronously, exactly as `setOpenEditorWritable` does.
+        if let token = attachmentObserverToken {
+            attachmentObserverToken = nil
+            saveCoordinator.setPendingAttachmentRewriteObserver(nil, for: documentID, token: token)
+        }
+        if let registration = openEditorRegistration {
+            registration.cancel()
+            openEditorRegistration = nil
+            saveCoordinator.releaseOpenEditor(documentID: documentID, wasWritable: false)
+        }
+        if let registration = writableEditorRegistration {
+            registration.cancel()
+            writableEditorRegistration = nil
+            saveCoordinator.releaseWritableOpenEditor(documentID: documentID)
+        }
+    }
+
     /// `siteOrigin(for: serverURL)`, which is what turns a standalone
     /// `[name](url)` line into a `.attachment` block rather than a paragraph.
     ///
@@ -379,32 +402,25 @@ final class EditorViewModel {
         return signedInUser.userID
     }
 
-    /// The id this screen acts under: a local page's server id once its create has migrated.
-    /// `documentID` is a `let`, so this is how a waiting screen follows the migration and
-    /// reopens on the real document.
-    var resolvedDocumentID: UUID {
-        saveCoordinator.resolvedDocumentID(forLocalID: documentID)
-    }
-
     /// True while this server document still has classic edits, a queued/in-flight classic
     /// save, or an unfinished checkpointed create waiting to sync.
     var hasWaitingClassicWork: Bool {
-        saveCoordinator.hasWaitingClassicWork(documentID: resolvedDocumentID)
+        saveCoordinator.hasWaitingClassicWork(documentID: documentID)
     }
 
     /// Live snapshot of waiting classic edits for the read-only waiting route.
     var waitingClassicContent: DocumentSaveCoordinator.WaitingClassicContent? {
-        saveCoordinator.waitingClassicContent(documentID: resolvedDocumentID)
+        saveCoordinator.waitingClassicContent(documentID: documentID)
     }
 
     /// True when waiting classic edits are in a terminal `.failed` state (404/403/rejected).
     var isWaitingClassicFailed: Bool {
-        saveCoordinator.isWaitingClassicFailed(documentID: resolvedDocumentID)
+        saveCoordinator.isWaitingClassicFailed(documentID: documentID)
     }
 
     /// True while a classic push for this document is actively on the wire or `.saving`.
     var isWaitingClassicInFlight: Bool {
-        saveCoordinator.isWaitingClassicInFlight(documentID: resolvedDocumentID)
+        saveCoordinator.isWaitingClassicInFlight(documentID: documentID)
     }
 
     // MARK: - Error state

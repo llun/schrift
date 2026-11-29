@@ -272,35 +272,74 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         record.syncedServerID = env.documentID
         env.creates.save(record)
         // The screen holds the true local id, registered read-only as the shell's onAppear does.
-        let relaunched = env.relaunch(documentID: local.id)
-        relaunched.noteEditorAppeared()
+        let screen = EditorScreen(
+            client: env.model.client,
+            documentID: local.id,
+            title: "Offline Created",
+            saveCoordinator: env.coordinator,
+            contentCache: env.model.contentCache,
+            childrenCache: env.model.childrenCache,
+            availability: env.model.availability,
+            reach: .restricted,
+            serverHost: "docs.example.org",
+            serverOrigin: "https://docs.example.org")
+        screen.viewModel.noteEditorAppeared()
+        screen.viewModel.setOpenEditorWritable(false)
 
         let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: relaunched, isOffline: false, canUpdate: true)
+        await open.open(viewModel: screen.viewModel, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
             return XCTFail("an unconvertible local create must wait on .waitingClassicEdits, got \(open.route)")
         }
         XCTAssertNotNil(env.coordinator.pendingAttachment(localID: photoLocalID), "the photo is still queued")
 
+        // The create posts while the screen is still open: only a writable hold defers it.
+        await waitUntil { screen.migratedServerID == env.documentID }
+        open.close()
+        let replacement = try XCTUnwrap(screen.replaceIfMigrated())
+        XCTAssertFalse(
+            env.coordinator.hasOpenEditorForTesting(documentID: local.id),
+            "the read-only screen's local hold is released on the swap")
+        XCTAssertEqual(replacement.documentID, env.documentID, "the screen's model follows the server id")
+        XCTAssertEqual(screen.pinRow.row?.id, env.documentID, "the migrated row is the server document")
+        XCTAssertFalse(env.coordinator.hasCheckpointedCreate(forServerID: env.documentID))
+
+        // The replacement registers under the server id, as the shell's onAppear does.
+        screen.viewModel.noteEditorAppeared()
+        XCTAssertTrue(env.coordinator.hasOpenEditorForTesting(documentID: env.documentID))
+
+        // The session saves under the server id.
+        let native = NativeEditorOpen()
+        defer { native.close() }
+        await native.open(viewModel: screen.viewModel, isOffline: false, canUpdate: true)
         await waitUntil {
-            if case .native = open.route { return true }
+            if case .native = native.route { return true }
             return false
         }
-        guard case .native(let session) = open.route else {
-            return XCTFail("the create replay must finish the migration and open natively, got \(open.route)")
+        guard case .native(let session) = native.route else {
+            return XCTFail("the migrated screen must open natively, got \(native.route)")
         }
-        XCTAssertEqual(session.scope?.documentID, env.documentID, "the screen must reopen on the server id")
-        // The create posted while the screen was still open: only a writable hold defers it.
-        XCTAssertTrue(
-            relaunched.saveCoordinator.hasOpenEditorForTesting(documentID: local.id),
-            "the read-only screen is still registered under the local id")
-        XCTAssertFalse(
-            relaunched.saveCoordinator.hasWritableOpenEditorForTesting(documentID: local.id),
-            "the waiting screen holds only the non-writable hold")
-        XCTAssertFalse(relaunched.saveCoordinator.hasCheckpointedCreate(forServerID: env.documentID))
+        XCTAssertEqual(session.scope?.documentID, env.documentID, "the session saves under the server id")
         XCTAssertEqual(server.log.count(ofMethod: "POST", urlContaining: "attachment-upload"), 1)
         XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
+
+        // Options and the delete ladder act on the server id, not the dead local one.
+        let options = OptionsViewModel(
+            client: env.model.client, documentID: screen.viewModel.documentID, isFavorite: false,
+            saveCoordinator: env.coordinator, signedInUser: env.model.signedInUser)
+        XCTAssertFalse(options.isLocalDocument, "the migrated document is a server document")
+        await options.delete()
+        XCTAssertTrue(options.didDelete)
+        XCTAssertEqual(
+            server.log.count(ofMethod: "DELETE", urlContaining: env.documentID.uuidString.lowercased()), 1,
+            "delete must target the server id")
+        XCTAssertEqual(
+            server.log.count(ofMethod: "DELETE", urlContaining: local.id.uuidString.lowercased()), 0,
+            "delete must not target the dead local id")
+
+        // A tombstone on the server id is what the screen follows.
+        env.coordinator.recordPendingDelete(documentID: env.documentID, ownerUserID: owner)
+        XCTAssertTrue(screen.viewModel.isDocumentPendingDelete)
     }
 
     // MARK: - Conflict Resolution
