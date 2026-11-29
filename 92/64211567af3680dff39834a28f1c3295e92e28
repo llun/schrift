@@ -1,0 +1,23 @@
+SchriftTests/Features/Home/HomeViewModelCreateTests.swift
+  s_f193227df3df34::t_6b8a2ed939d149 46,51,58-59,62,65,126,128,133-134,137,259-260
+SchriftTests/Features/Home/HomeViewModelMigrationTests.swift
+  s_f193227df3df34::t_97f22fb4905a60 12,29,32,34-35,39,65,75,78,80-81,108,117,120,122-123,151,165,168,170-171,199,210,222-223,225-226,230
+SchriftTests/Features/Home/HomeViewModelTestCase.swift
+  s_f193227df3df34::t_f1ca53452447e9 62,107-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9264211567af3680dff39834a28f1c3295e92e28",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
