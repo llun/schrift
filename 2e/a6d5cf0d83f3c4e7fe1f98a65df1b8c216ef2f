@@ -1,0 +1,68 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_f193227df3df34::t_96ec92633a012d 44,2023,2039,3791-3792
+  s_f193227df3df34::t_7b7c0061d446aa 4051,4748,4776,5151-5152,5837
+Schrift/Features/Editor/ClassicEditorView.swift
+  s_f193227df3df34::t_f7195f8ef3b1d8 629,1149
+SchriftTests/Features/Editor/Native/ReplicaSaveAdapterTests.swift
+  s_f193227df3df34::t_fe544bb701fe5d 24,53,194,324-325,338-339,367
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_f193227df3df34::t_c8ec669ec1c4a0 55,2109,2123,2178
+Schrift/Core/Collaboration/DocumentCollaborationSession.swift
+  s_f193227df3df34::t_46573e5f639572 5,7,9,11,14-15,22
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplicaOwnershipTests.swift
+  s_f193227df3df34::t_c5dfc0e72404e8 54,81,284,384,462,623,674,729
+  s_f193227df3df34::t_81ed03dbcc2675 6-7
+SchriftTests/Features/Editor/Native/NativeEditUnavailableReasonTests.swift
+  s_f193227df3df34::t_eabd7bb3ec83cb 152,169,184,189,195,201,207,213,219,227,271,378,421,446,856
+docs/architecture.md
+  s_f193227df3df34::t_86c6b10b6aafb4 116,149,232,252-258,272,293,336-339,347,364,367,369-370,428,500-501,528,591,635,687,694,726,831,1428-1440
+  s_f193227df3df34::t_2e4d0542e39db4 74,1581,1618-1619,1671-1673,1959-1960,2002,2144-2146,2299
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_f193227df3df34::t_d4771b1a92ba1d 131,133,135-138,2465,2489
+SchriftTests/Features/Editor/DocumentSaveCoordinatorNativeRetryTests.swift
+  s_f193227df3df34::t_6ba21a536d9bdf 57,297-298,310,319,323,330,336
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_f193227df3df34::t_3328a3bf476909 5-13,33-34,36,39,41-42,46,48-49,53,56-58,61,67-70,73,78,81-82,85-86,88-90,93,96,99-100,105-106
+Schrift/Core/Collaboration/DocumentCollaborationManager.swift
+  s_f193227df3df34::t_f210c70efecef1 12-14,16-19,22,29,32,74,97,114,120-121,129-130,168
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_f193227df3df34::t_11e806a4dc908f 79
+Schrift/Features/Editor/AttachmentLoader.swift
+  s_f193227df3df34::t_6fad1b2959135a 39-40
+Schrift/Features/Editor/DecodedBlobMemo.swift
+  s_f193227df3df34::t_722099e25f8bdf 8
+Schrift/Features/Editor/EditorViewModel.swift
+  s_f193227df3df34::t_f119fc5c323a9a 187,190-194,2433-2434,2495,2499,2501,3754-3755,3769,3794,4473-4476,4546-4587
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerTestCase.swift
+  s_f193227df3df34::t_735196fb9da66f 28-29,37,45
+SchriftTests/Core/Collaboration/YWebSocketTests.swift
+  s_f193227df3df34::t_4ee9cd900bc99a 15
+SchriftTests/Features/Editor/EditorChecklistFilterTests.swift
+  s_f193227df3df34::t_b2613fcc5c281b 92
+SchriftTests/Features/Editor/EditorViewModelCompositionTests.swift
+  s_f193227df3df34::t_f76d484ad61f7e 7,11,35,37,65,76,150,152,160-161
+SchriftUITests/Support/ChecklistTestHostApp.swift
+  s_f193227df3df34::t_b785a9e02a53c8 100
+docs/offline-and-sync.md
+  s_f193227df3df34::t_504793963b50eb 118,174,189,268,330,598-601,1500-1501,3206,3258
+docs/standards/document-engine.md
+  s_f193227df3df34::t_1eb5ddad16e1a8 7,119,123,134,190-191,326,769-770,1869,2262-2263
+docs/standards/editor-save.md
+  s_f193227df3df34::t_72e49b816db3ef 14,55-56,526,735,782,812,1469,1471,1495,1543-1551,1576,1600,1933,2126-2127,2140-2141,2144-2145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ea6d5cf0d83f3c4e7fe1f98a65df1b8c216ef2f",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
