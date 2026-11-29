@@ -69,38 +69,4 @@ final class ChecklistSettlingTests: XCTestCase {
         XCTAssertTrue(settling.isEmpty)
         XCTAssertFalse(settling.finish(first, token: token))
     }
-
-    // MARK: Reading presentation
-
-    /// A settling item stays as a row, checked, together with what hides along with it, and is
-    /// not counted as hidden until it settles.
-    func testTheReadingPresentationKeepsASettlingItemAndWhatGoesWithIt() {
-        let blocks = [
-            EditorBlock(kind: .checklistItem(checked: true), text: "Just ticked"),
-            EditorBlock(kind: .checklistItem(checked: false), text: "Nested under it", indent: 1),
-            EditorBlock(kind: .checklistItem(checked: true), text: "Done earlier"),
-            EditorBlock(kind: .checklistItem(checked: false), text: "Still to do"),
-        ]
-        let ticked = blocks[0].id
-        let settling = ChecklistReadingPresentation(blocks: blocks, hidingCompleted: true, settling: [ticked])
-        XCTAssertEqual(settling.rows.map(\.id), [blocks[0].id, blocks[1].id, blocks[3].id])
-        XCTAssertEqual(settling.rows.first?.block.kind, .checklistItem(checked: true))
-        XCTAssertEqual(settling.hiddenCount, 1)
-
-        let settled = ChecklistReadingPresentation(blocks: blocks, hidingCompleted: true, settling: [])
-        XCTAssertEqual(settled.rows.map(\.id), [blocks[3].id])
-        XCTAssertEqual(settled.hiddenCount, 2)
-    }
-
-    /// Settling only delays hiding: with nothing hidden, or for an item that is not ticked, it
-    /// changes nothing.
-    func testSettlingChangesNothingWhenNothingIsHidden() {
-        let blocks = parseEditorBlocks("- [x] Done\n- [ ] Open")
-        let ids = Set(blocks.map(\.id))
-        let showing = ChecklistReadingPresentation(blocks: blocks, hidingCompleted: false, settling: ids)
-        XCTAssertEqual(showing.rows.map(\.id), blocks.map(\.id))
-        let open = ChecklistReadingPresentation(blocks: blocks, hidingCompleted: true, settling: [blocks[1].id])
-        XCTAssertEqual(open.rows.map(\.id), [blocks[1].id])
-        XCTAssertEqual(open.hiddenCount, 1)
-    }
 }

@@ -1033,13 +1033,4 @@ final class EditorPhotoInsertionTests: XCTestCase {
 
         XCTAssertEqual(viewModel.pendingAttachmentDisplay(forPlaceholderURL: placeholder), .missing)
     }
-
-    /// Neither offline nor a locally-created document withholds the photo item any more. Both
-    /// route to the queue instead: the bytes are stored on the device, and the replay uploads
-    /// them once there is a network and (for a local document) a server id to upload against.
-    func testPhotoInsertionIsOfferedOfflineAndForALocalDocument() {
-        XCTAssertTrue(canOfferPhotoInsertion(hasTarget: true, canInsertPhoto: true))
-        XCTAssertTrue(filteredSlashItems(query: "").contains { $0.action == .insertPhoto })
-        XCTAssertEqual(filteredSlashItems(query: "photo").map(\.id), ["photo"])
-    }
 }

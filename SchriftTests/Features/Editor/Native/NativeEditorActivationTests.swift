@@ -895,7 +895,9 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = open.route else { return XCTFail("legacy server must stay classic") }
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("legacy server must show the retryable error, got \(open.route)")
+        }
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
         XCTAssertFalse(FileManager.default.fileExists(atPath: env.replicaDirectory.path))
     }

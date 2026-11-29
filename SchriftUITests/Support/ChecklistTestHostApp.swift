@@ -6,13 +6,14 @@ struct ChecklistTestHostApp: App {
     @State private var loc: LocalizationStore
 
     init() {
-        // This fixture exercises the classic checklist rows, so it opts out of the
-        // now-default-on native editor explicitly.
         let suite = "SchriftChecklistTestHost"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
+        // The fixture is offline: the replica is the only source, so no request leaves the host.
+        defaults.set(true, forKey: "schrift.workOffline")
         // Editing belongs to a known account: with none, pages are read-only.
-        SignedInUserStore(userDefaults: defaults).remember(UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!)
+        let owner = UUID(uuidString: "0D0D0D0D-0D0D-4D0D-8D0D-0D0D0D0D0D0D")!
+        SignedInUserStore(userDefaults: defaults).remember(owner)
         let localization = LocalizationStore(userDefaults: defaults)
         localization.language = .english
         _loc = State(initialValue: localization)
@@ -21,56 +22,65 @@ struct ChecklistTestHostApp: App {
         try? FileManager.default.removeItem(at: directory)
         let content = DocumentContentCacheStore(directory: directory)
         let children = DocumentChildrenCacheStore(userDefaults: defaults)
+        let replicaStore = ReplicaStore(
+            directory: directory.appendingPathComponent("ReplicaDrafts"),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
+        let documentID = UUID()
+        let scope = ReplicaScope(
+            serverOrigin: "https://docs.example.org", ownerUserID: owner, org: "docs", documentID: documentID)
+        // The fixture's page is a native replica, so the editor restores it offline and stays writable.
+        _ = try? replicaStore.create(
+            for: scope,
+            checkpoint: BlockNoteYjs.encode(
+                MarkdownYjs.blockNoteBlocks(from: Self.markdown, serverOrigin: "https://docs.example.org"), clientID: 1)
+        )
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults), contentCache: content,
+            draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore, contentCache: content,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             attachmentStore: PendingAttachmentStore(userDefaults: defaults, directory: directory),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop)
-        coordinator.nativeEditorEnabled = { false }
         let vm = EditorViewModel(
-            client: client, documentID: UUID(), title: "Checklist",
+            client: client, documentID: documentID, title: "Checklist",
             saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: content, childrenCache: children,
-            availability: OnlineAvailability(userDefaults: defaults),
-            nativeEditorEnabled: { false })
-        // No document is loaded or saved: this fixture only toggles local rows.
-        vm.blocks = (0..<6).map { EditorBlock(kind: .checklistItem(checked: false), text: "Task \($0 + 1)") }
-        vm.mode = .blocks
-        if ProcessInfo.processInfo.arguments.contains("--checklist-filter") {
-            defaults.set(true, forKey: "schrift.workOffline")
-            let source: String
-            if ProcessInfo.processInfo.arguments.contains("--all-completed") {
-                source = "- [x] Finished one\n- [x] Finished two"
-            } else if ProcessInfo.processInfo.arguments.contains("--long-checklist") {
-                source = (1...80).map { "- [\($0.isMultiple(of: 2) ? "x" : " ")] Task \($0)" }.joined(separator: "\n")
-            } else {
-                source = """
-                    Introduction
-
-                    - [x] Finished one
-                    - [ ] Next task
-                    - [x] Finished two
-
-                    1. First numbered
-                    2. Second numbered
-
-                    Tail paragraph
-                    """
-            }
-            content.save(
-                CachedDocumentContent(documentID: vm.documentID, title: "Checklist", markdown: source, syncedAt: Date())
-            )
-            children.save([], for: vm.documentID)
-            vm.blocks = []
-            vm.mode = .reading
-            if ProcessInfo.processInfo.arguments.contains("--initially-hide-completed") {
-                vm.setHidesCompletedChecklistItems(true)
-            }
-        }
+            availability: OnlineAvailability(userDefaults: defaults))
         _model = State(initialValue: vm)
+    }
+
+    /// `--checklist-filter` seeds the mixed document the filter tests read; the default
+    /// branch seeds the six dense rows `ChecklistHitTests` taps.
+    private static var markdown: String {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--checklist-filter") else {
+            return (1...6).map { "- [ ] Task \($0)" }.joined(separator: "\n")
+        }
+        if arguments.contains("--all-completed") {
+            return "- [x] Finished one\n- [x] Finished two"
+        }
+        return """
+            Introduction
+
+            - [x] Finished one
+            - [ ] Next task
+            - [x] Finished two
+
+            1. First numbered
+            2. Second numbered
+
+            Tail paragraph
+            """
+    }
+
+    private static func pinRow(documentID: UUID) -> Document {
+        var abilities = DocumentAbilities()
+        abilities.update = true
+        return Document(
+            id: documentID, title: "Checklist", excerpt: nil, abilities: abilities,
+            linkReach: .restricted, linkRole: .editor, isFavorite: false, depth: 1, numchild: 0, path: "0001",
+            createdAt: Date(), updatedAt: Date(), userRole: nil, creator: nil)
     }
 
     var body: some Scene {
@@ -82,51 +92,23 @@ struct ChecklistTestHostApp: App {
                     initiallyHidingCompleted: ProcessInfo.processInfo.arguments.contains("--audit-hidden-completed")
                 )
                 .environment(loc)
-            } else if ProcessInfo.processInfo.arguments.contains("--checklist-filter") {
+            } else {
                 NavigationStack {
                     EditorView(
                         viewModel: model, reach: .restricted,
-                        serverHost: "docs.example.org", serverOrigin: "https://docs.example.org"
+                        serverHost: "docs.example.org", serverOrigin: "https://docs.example.org",
+                        pinRow: Self.pinRow(documentID: model.documentID), isOffline: true
                     )
-                    .toolbar {
-                        ToolbarItem(placement: .bottomBar) {
-                            Button("Remote change") {
-                                guard let item = model.blocks.first(where: { $0.kind == .checklistItem(checked: true) })
-                                else { return }
-                                var updated = model.blocks
-                                let index = updated.firstIndex(where: { $0.id == item.id })!
-                                updated[index].kind = .checklistItem(checked: false)
-                                updated[index].text = "Reopened remotely"
-                                model.blocks = updated
-                            }
-                            .accessibilityIdentifier("fixture.remoteChange")
-                        }
-                    }
                 }
                 .environment(loc)
                 .environment(DocumentCollaborationManager.inert())
                 .environment(AttachmentLoader.inert())
                 .environment(ImageLoader.inert())
                 .preferredColorScheme(.light)
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
-                        ForEach(Array(model.blocks.enumerated()), id: \.element.id) { index, block in
-                            BlockEditorRow(
-                                viewModel: model, block: block, index: index,
-                                serverOrigin: "https://docs.example.org", isOffline: true)
-                        }
-                    }
-                    .padding(20)
-                }
-                .environment(loc)
-                .environment(AttachmentLoader.inert())
-                .environment(ImageLoader.inert())
                 .environment(
                     \.dynamicTypeSize,
                     ProcessInfo.processInfo.arguments.contains("--accessibility") ? .accessibility3 : .large
                 )
-                .preferredColorScheme(.light)
             }
         }
     }

@@ -266,7 +266,7 @@ struct EditorSubpagesSection: View {
 
 /// Hosts the unified document shell (toolbar, banners, conflict resolution, Pages drawer,
 /// Options, Share, header, and subpages) around the `.loading`, `.native`,
-/// `.waitingClassicEdits`, `.preservedUnavailable` and `.unavailable` routes.
+/// `.waitingClassicEdits`, `.readOnly`, `.preservedUnavailable` and `.unavailable` routes.
 struct NativeDocumentShellView: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
@@ -319,6 +319,11 @@ struct NativeDocumentShellView: View {
 
     private var isWaitingClassicRoute: Bool {
         if case .waitingClassicEdits = route { return true }
+        return false
+    }
+
+    private var isOfflineCachedRoute: Bool {
+        if case .readOnly(.offlineCached) = route { return true }
         return false
     }
 
@@ -530,7 +535,7 @@ struct NativeDocumentShellView: View {
             EditorBannerStack(
                 showsOfflineBanner: showsOfflineBanner,
                 hasLocalCopy: viewModel.hasLocalCopy,
-                limitedNativeOfflineRead: isWaitingClassicRoute,
+                limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
                 showUpdateAvailable: false,
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,
@@ -587,8 +592,8 @@ struct NativeDocumentShellView: View {
                 preservedUnavailableContent
             case .unavailable(let reason):
                 unavailableContent(reason)
-            case .classic:
-                EmptyView()
+            case .readOnly(let reason):
+                readOnlyContent(reason)
             }
         }
         .onChange(of: viewModel.availability.transportOfflineEvidence, initial: true) { _, raw in
@@ -608,39 +613,68 @@ struct NativeDocumentShellView: View {
 
     private var waitingClassicEditsContent: some View {
         let waiting = viewModel.waitingClassicContent
-        let displayTitle = waiting?.title ?? viewModel.title
-        let markdown = waiting?.markdown ?? ""
-        let blocks = parseEditorBlocks(markdown)
-        let numbering = numberedIndices(in: blocks)
         let noticeState = waitingClassicNoticeState(
             hasConflict: viewModel.visibleNativeSyncConflict != nil,
             isSyncing: nativeOpen.isWaitingClassicSyncing || viewModel.isWaitingClassicInFlight,
             isFailed: viewModel.isWaitingClassicFailed,
             isStalledOnline: !isOffline && !viewModel.availability.showsOfflineStatus && waiting != nil)
 
+        return readOnlyContent(
+            title: waiting?.title ?? viewModel.title,
+            markdown: waiting?.markdown ?? "",
+            note: nil
+        ) {
+            if noticeState != .hidden {
+                WaitingClassicEditsNotice(
+                    state: noticeState,
+                    isUnsentPage: viewModel.isLocalDocument,
+                    onRetry: {
+                        Task { await nativeOpen.retryWaitingClassicEdits(viewModel: viewModel) }
+                    },
+                    onCopyText: {
+                        if copyWaitingClassicPayload() {
+                            toastMessage = ToastMessage(loc[.toast_text_copied])
+                        }
+                    },
+                    onDiscard: {
+                        isConfirmingDiscardWaitingEdits = true
+                    })
+            }
+        }
+    }
+
+    /// The cached body of a page this route cannot edit: offline with no native replica, or
+    /// waiting to be deleted. The banner stack carries the reason; only the offline case adds
+    /// a note under the header.
+    private func readOnlyContent(_ reason: NativeReadOnlyReason) -> some View {
+        let cached = viewModel.contentCache.content(for: viewModel.documentID)
+        return readOnlyContent(
+            title: cached?.title ?? viewModel.title,
+            markdown: cached?.markdown ?? "",
+            note: reason == .offlineCached ? loc[.editor_offline_cached_read_only] : nil
+        ) {
+            EmptyView()
+        }
+    }
+
+    private func readOnlyContent(
+        title: String, markdown: String, note: String?, @ViewBuilder notice: () -> some View
+    ) -> some View {
+        let blocks = parseEditorBlocks(markdown)
+        let numbering = numberedIndices(in: blocks)
         return ScrollView {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                 VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
                     EditorDocumentHeader(
-                        title: displayTitle, onEditTitle: nil, reach: reach, peers: []
+                        title: title, onEditTitle: nil, reach: reach, peers: []
                     ) {
                         nativeHeaderStatus(session: nil)
                     }
-                    if noticeState != .hidden {
-                        WaitingClassicEditsNotice(
-                            state: noticeState,
-                            onRetry: {
-                                Task { await nativeOpen.retryWaitingClassicEdits(viewModel: viewModel) }
-                            },
-                            onCopyText: {
-                                if copyWaitingClassicPayload() {
-                                    toastMessage = ToastMessage(loc[.toast_text_copied])
-                                }
-                            },
-                            onDiscard: {
-                                isConfirmingDiscardWaitingEdits = true
-                            })
+                    if let note {
+                        EditorNoticeLabel(
+                            icon: .lock, title: note, foreground: theme.colors.textSecondary)
                     }
+                    notice()
                 }
                 .padding(.bottom, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
 
@@ -1129,9 +1163,11 @@ enum WaitingClassicNoticeState: Equatable, Sendable {
     case failed
     case hidden
 
-    /// The recovery buttons the card shows: only a refused draft offers any.
-    var actions: [WaitingClassicNoticeAction] {
-        self == .failed ? [.retry, .copyText, .discard] : []
+    /// The recovery buttons the card shows: only a refused draft offers any. An unsent page
+    /// offers no Discard: it stays on the device until it uploads.
+    func actions(isUnsentPage: Bool) -> [WaitingClassicNoticeAction] {
+        guard self == .failed else { return [] }
+        return isUnsentPage ? [.retry, .copyText] : [.retry, .copyText, .discard]
     }
 }
 
@@ -1175,6 +1211,7 @@ struct WaitingClassicEditsNotice: View {
     @Environment(LocalizationStore.self) private var loc
 
     let state: WaitingClassicNoticeState
+    var isUnsentPage = false
     let onRetry: () -> Void
     let onCopyText: () -> Void
     let onDiscard: () -> Void
@@ -1243,7 +1280,7 @@ struct WaitingClassicEditsNotice: View {
 
     @ViewBuilder
     private var failedActionButtons: some View {
-        ForEach(state.actions, id: \.self) { action in
+        ForEach(state.actions(isUnsentPage: isUnsentPage), id: \.self) { action in
             button(for: action)
         }
     }

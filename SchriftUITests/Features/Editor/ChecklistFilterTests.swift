@@ -11,10 +11,22 @@ final class ChecklistFilterTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.switches["checklist.hideCompleted"].waitForExistence(timeout: 10))
         app.absorbFirstTouch(on: app.switches["checklist.hideCompleted"].staticTexts["Hide completed"])
-        XCTAssertEqual(
-            app.switches["checklist.hideCompleted"].value as? String,
-            arguments.contains("--initially-hide-completed") ? "1" : "0")
+        XCTAssertEqual(app.switches["checklist.hideCompleted"].value as? String, "0")
         return app
+    }
+
+    /// The native editor's one text view carries the whole visible document as its value. With
+    /// every item hidden the page shows no text view at all, so nothing is visible.
+    private func text(_ app: XCUIApplication) -> String {
+        let editor = app.textViews["nativeEditor.text"]
+        return editor.exists ? editor.value as? String ?? "" : ""
+    }
+
+    private func waitForText(_ app: XCUIApplication, containing fragment: String) -> Bool {
+        let editor = app.textViews["nativeEditor.text"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", fragment), object: editor)
+        return XCTWaiter.wait(for: [shown], timeout: 5) == .completed
     }
 
     private func capture(_ app: XCUIApplication, _ name: String) {
@@ -51,15 +63,17 @@ final class ChecklistFilterTests: XCTestCase {
         let toggle = app.switches["checklist.hideCompleted"]
         XCTAssertEqual(toggle.value as? String, "0")
         let nativeSwitch = toggle.switches.firstMatch
-        guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame(), nativeSwitch.isHittable
-        else {
+        // Hosted inside the native text view, the switch reports isHittable false to XCTest even
+        // though a touch reaches it (see NativeEditorUITests), so it is pressed by coordinate below.
+        guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame() else {
+            attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
             XCTFail("The native Hide completed switch must be settled and available for interaction")
             return false
         }
         // CI captured a correctly targeted 50ms tap that left the switch off.
         // Exercise one 200ms stationary press, without retrying or supplying
         // configured state, and verify it before testing projection/mode changes.
-        nativeSwitch.press(forDuration: 0.2)
+        nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
         guard XCTWaiter.wait(for: [enabled], timeout: 5) == .completed else {
             attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
@@ -90,30 +104,30 @@ final class ChecklistFilterTests: XCTestCase {
 
     func testMixedDocumentFilterRevealAndEditingRetainEveryItem() {
         let app = launch()
-        XCTAssertTrue(app.staticTexts["Finished one"].exists)
+        XCTAssertTrue(waitForText(app, containing: "Finished one"))
         guard enableCompletedFilter(in: app) else { return }
         XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Finished one"].exists)
-        XCTAssertFalse(app.staticTexts["Finished two"].exists)
-        XCTAssertTrue(app.staticTexts["Next task"].exists)
-        XCTAssertTrue(app.staticTexts["Introduction"].exists)
-        XCTAssertTrue(app.staticTexts["First numbered"].exists)
-        XCTAssertTrue(app.staticTexts["Second numbered"].exists)
-        XCTAssertTrue(app.staticTexts["Tail paragraph"].exists)
+        XCTAssertFalse(text(app).contains("Finished one"))
+        XCTAssertFalse(text(app).contains("Finished two"))
+        XCTAssertTrue(text(app).contains("Next task"))
+        XCTAssertTrue(text(app).contains("Introduction"))
+        XCTAssertTrue(text(app).contains("First numbered"))
+        XCTAssertTrue(text(app).contains("Second numbered"))
+        XCTAssertTrue(text(app).contains("Tail paragraph"))
         XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
         capture(app, "mixed-filtered")
         setEditing(true, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.switches["checklist.hideCompleted"].exists)
-        XCTAssertTrue(app.textViews.matching(NSPredicate(format: "value == %@", "Finished one")).firstMatch.exists)
-        XCTAssertTrue(app.textViews.matching(NSPredicate(format: "value == %@", "Finished two")).firstMatch.exists)
+        XCTAssertTrue(waitForText(app, containing: "Finished one"))
+        XCTAssertTrue(waitForText(app, containing: "Finished two"))
         setEditing(false, in: app)
         XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Finished one"].exists)
+        XCTAssertFalse(text(app).contains("Finished one"))
         app.buttons["checklist.showCompleted"].tap()
-        XCTAssertTrue(app.staticTexts["Finished one"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Finished two"].exists)
-        XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
+        XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waitForText(app, containing: "Finished one"))
+        XCTAssertTrue(waitForText(app, containing: "Finished two"))
         capture(app, "mixed-revealed")
         app.terminate()
     }
@@ -139,43 +153,24 @@ final class ChecklistFilterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(reveal.frame.height, 44)
         XCTAssertFalse(app.staticTexts["Empty document"].exists)
         XCTAssertFalse(app.buttons["Start writing"].exists)
-        XCTAssertFalse(app.staticTexts["Finished one"].exists)
+        XCTAssertFalse(text(app).contains("Finished one"))
         capture(app, arguments.isEmpty ? "all-completed-default" : "all-completed-accessibility")
         setEditing(true, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
-        // The editing rows realize after the Done button, so wait for them rather than read once.
-        for row in ["Finished one", "Finished two"] {
-            let editor = app.textViews.matching(NSPredicate(format: "value == %@", row)).firstMatch
-            XCTAssertTrue(editor.waitForExistence(timeout: 5), "\(row) must be editable in the full editor")
-        }
+        // The editing surface realizes after the Done button, so wait for the text rather than read once.
+        let editor = app.textViews["nativeEditor.text"]
+        let showsBoth = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@", "Finished one", "Finished two"),
+            object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [showsBoth], timeout: 5), .completed)
         setEditing(false, in: app)
         XCTAssertTrue(reveal.waitForExistence(timeout: 5))
         XCTAssertTrue(reveal.waitForStableFrame(), "The reveal must stop moving before it is pressed")
         XCTAssertTrue(reveal.isHittable)
         reveal.tap()
-        XCTAssertTrue(app.staticTexts["Finished one"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Finished two"].exists)
-        app.terminate()
-    }
-
-    func testRemoteReopeningImmediatelyRestoresTheHiddenRow() {
-        // Establish the filtered state independently of a synthesized switch
-        // tap, so this test isolates remote projection. The mixed/all-completed
-        // flows above retain actual toggle and reveal interactions.
-        let app = launch(["--initially-hide-completed"])
-        XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
-        XCTAssertFalse(app.staticTexts["Finished one"].exists)
-        XCTAssertFalse(app.staticTexts["Finished two"].exists)
-        app.buttons["fixture.remoteChange"].tap()
-        XCTAssertTrue(app.staticTexts["Reopened remotely"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Completed items hidden: 1"].exists)
-        setEditing(true, in: app)
-        XCTAssertTrue(app.textViews.matching(NSPredicate(format: "value == %@", "Reopened remotely")).firstMatch.exists)
-        setEditing(false, in: app)
-        XCTAssertTrue(app.staticTexts["Reopened remotely"].waitForExistence(timeout: 5))
-        app.buttons["checklist.showCompleted"].tap()
-        XCTAssertTrue(app.staticTexts["Finished two"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waitForText(app, containing: "Finished one"))
+        XCTAssertTrue(waitForText(app, containing: "Finished two"))
         app.terminate()
     }
 
@@ -239,40 +234,5 @@ final class ChecklistFilterTests: XCTestCase {
             }
             app.terminate()
         }
-    }
-
-    func testFilteredScrollHandoffKeepsADeepVisibleTaskAcrossBothModes() {
-        // Isolate scroll restoration from synthesized switch activation. The
-        // mixed/all-completed flows exercise the actual toggle and reveal;
-        // this fixture must be filtered before any viewport anchor is measured.
-        let app = launch(["--long-checklist", "--initially-hide-completed"])
-        XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Completed items hidden: 40"].exists)
-        XCTAssertFalse(app.staticTexts["Task 2"].exists)
-        let target = app.staticTexts["Task 39"]
-        for _ in 0..<12 {
-            if target.isHittable { break }
-            app.scrollViews.firstMatch.swipeUp()
-        }
-        XCTAssertTrue(target.isHittable)
-        let firstVisible = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task "))
-            .allElementsBoundByIndex.filter { $0.isHittable }.min { $0.frame.minY < $1.frame.minY }
-        XCTAssertNotNil(firstVisible)
-        let anchorLabel = firstVisible?.label ?? "Missing visible task"
-        capture(app, "filtered-deep-reading")
-        // Toolbar Edit carries the measured viewport anchor; it cannot rely on
-        // focusedBlockID scrolling, since this action requests no caret.
-        setEditing(true, in: app)
-        let editor = app.textViews.matching(NSPredicate(format: "value == %@", anchorLabel)).firstMatch
-        XCTAssertTrue(editor.waitForExistence(timeout: 5))
-        XCTAssertTrue(editor.isHittable)
-        capture(app, "full-deep-editing")
-        setEditing(false, in: app)
-        let restored = app.staticTexts[anchorLabel]
-        XCTAssertTrue(restored.waitForExistence(timeout: 5))
-        XCTAssertTrue(restored.isHittable)
-        XCTAssertFalse(app.staticTexts["Task 38"].exists)
-        capture(app, "filtered-deep-return")
-        app.terminate()
     }
 }

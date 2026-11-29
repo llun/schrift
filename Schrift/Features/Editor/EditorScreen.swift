@@ -21,9 +21,9 @@ struct EditorScreen: View {
     var signInGeneration: Int = 0
 
     @State var viewModel: EditorViewModel
-    /// Builds a fresh model for the same document, for when another account signs in under a
-    /// screen that stays mounted (the re-login sheet): the old one's content is that account's.
-    private let makeViewModel: @MainActor () -> EditorViewModel
+    /// Builds a fresh model for a document, for when another account signs in under a screen
+    /// that stays mounted (the re-login sheet) or a local create migrates to its server id.
+    private let makeViewModel: @MainActor (_ documentID: UUID, _ title: String) -> EditorViewModel
     /// Retained past `init` because the Pages drawer reads the same store the
     /// view model writes; a test that isolates one must isolate both.
     private let childrenCache: DocumentChildrenCacheStore
@@ -43,6 +43,7 @@ struct EditorScreen: View {
         childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability = OnlineAvailability(),
+        signedInUser: SignedInUserStore = SignedInUserStore(),
         reach: LinkReach,
         serverHost: String,
         serverOrigin: String,
@@ -55,7 +56,7 @@ struct EditorScreen: View {
         onCreatedDocument: ((Document) -> Void)? = nil,
         signInGeneration: Int = 0
     ) {
-        let makeViewModel = { @MainActor (entryIntent: NewDocumentEntryIntent?) in
+        let makeViewModel = { @MainActor (documentID: UUID, title: String, entryIntent: NewDocumentEntryIntent?) in
             EditorViewModel(
                 client: client,
                 documentID: documentID,
@@ -63,14 +64,15 @@ struct EditorScreen: View {
                 saveCoordinator: saveCoordinator,
                 entryIntent: entryIntent,
                 serverOrigin: serverOrigin,
+                signedInUser: signedInUser,
                 contentCache: contentCache,
                 childrenCache: childrenCache,
                 diagnostics: diagnostics,
                 availability: availability
             )
         }
-        _viewModel = State(initialValue: makeViewModel(entryIntent))
-        self.makeViewModel = { makeViewModel(nil) }
+        _viewModel = State(initialValue: makeViewModel(documentID, title, entryIntent))
+        self.makeViewModel = { makeViewModel($0, $1, nil) }
         self.childrenCache = childrenCache
         self.reach = reach
         self.serverHost = serverHost
@@ -108,6 +110,16 @@ struct EditorScreen: View {
         // another tab) checks again when it comes back.
         .onChange(of: signInGeneration, initial: true) { _, _ in replaceIfAnotherAccount() }
         .onChange(of: viewModel.signedInUserID, initial: true) { _, _ in replaceIfAnotherAccount() }
+        // A local create that migrated: the screen follows it to its server id by replacing the
+        // model, so every surface (Options, Share, Pages, the session) rebuilds from the id the
+        // server knows, exactly as a fresh open from the list would.
+        .onChange(of: migratedServerID, initial: true) { _, _ in replaceIfMigrated() }
+    }
+
+    /// The server id this screen's local document has migrated to, or nil while it is still
+    /// local (a checkpointed record has not moved its draft yet, so it is not followed).
+    var migratedServerID: UUID? {
+        viewModel.saveCoordinator.resolvedDocumentID(forLocalID: viewModel.documentID)
     }
 
     /// Returns the model now on screen, or nil when the account did not change.
@@ -121,11 +133,31 @@ struct EditorScreen: View {
         // reload it as, so the screen closes instead. The model is replaced either way, so the
         // old one's content never stays on screen under the new account.
         let wasLocalDocument = viewModel.isLocalDocument
-        let replacement = makeViewModel()
+        let replacement = makeViewModel(viewModel.documentID, viewModel.title)
         viewModel = replacement
         // The old row's abilities are the previous account's: fail closed until a fresh fetch.
         pinRow.row = nil
         if wasLocalDocument, let onDeleted { onDeleted() }
+        return replacement
+    }
+
+    /// Returns the model now on screen, or nil when the document has not migrated.
+    @discardableResult
+    func replaceIfMigrated() -> EditorViewModel? {
+        guard let serverID = migratedServerID else { return nil }
+        let localID = viewModel.documentID
+        let title = viewModel.title
+        // Release the local id's holds now, so the replacement registers under the server id
+        // and nothing keeps deferring work under the dead local id.
+        viewModel.endForDocumentMigration()
+        let replacement = makeViewModel(serverID, title)
+        viewModel = replacement
+        // The migrated server document when the replay could fetch it; nil fails closed, so the
+        // open asks the server for abilities. A row already dropped (an account change) stays
+        // dropped: the migrated row is the previous account's answer.
+        if pinRow.row != nil {
+            pinRow.row = viewModel.saveCoordinator.migratedDocument(forLocalID: localID)
+        }
         return replacement
     }
 }

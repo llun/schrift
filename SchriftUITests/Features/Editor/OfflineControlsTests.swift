@@ -35,51 +35,11 @@ final class OfflineControlsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Options"].waitForExistence(timeout: 5))
     }
 
-    func testCircularIconControlsAndFormattingActionsRemainReachable() {
-        let app = launch()
-        openDocument(app)
-        XCTAssertTrue(app.staticTexts["Cached readable body"].waitForExistence(timeout: 5))
-        for label in ["Show pages", "Edit", "Options"] {
-            let button = app.buttons[label]
-            XCTAssertTrue(button.exists)
-            XCTAssertTrue(button.isHittable, label)
-            // UIKit accessibility bounds describe the label, not the glass outline.
-            // The screenshot verifies the separate circular system surfaces.
-        }
-        capture(app, "circular-editor-toolbar")
-        app.buttons["Options"].tap()
-        let close = app.buttons["Close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
-        // Sheet presentation can scale the whole surface slightly. Logical 44pt
-        // geometry is covered by ControlGeometryTests; its screen bounds stay square.
-        XCTAssertEqual(close.frame.width, close.frame.height, accuracy: 1)
-        XCTAssertGreaterThan(close.frame.width, 40)
-        capture(app, "circular-sheet-close")
-        close.tap()
-        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
-        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 5), .completed)
-        let edit = app.buttons["Edit"]
-        let editable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: edit)
-        XCTAssertEqual(XCTWaiter.wait(for: [editable], timeout: 5), .completed)
-        edit.tap()
-        let add = app.buttons["Add block"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        XCTAssertEqual(add.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(add.frame.height, 44, accuracy: 1)
-        let attach = app.buttons["Attach"]
-        if !attach.isHittable {
-            // A swipe constrained to the leftmost 44pt button can leave the
-            // toolbar unmoved. Drag across its visible interior instead.
-            let end = add.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let start = end.withOffset(CGVector(dx: app.frame.width / 2, dy: 0))
-            start.press(forDuration: 0.1, thenDragTo: end)
-        }
-        let revealed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: attach)
-        XCTAssertEqual(XCTWaiter.wait(for: [revealed], timeout: 5), .completed)
-        XCTAssertEqual(attach.frame.width, 44, accuracy: 1)
-        XCTAssertEqual(attach.frame.height, 44, accuracy: 1)
-        capture(app, "circular-formatting-actions")
-        app.terminate()
+    private func waitForText(_ app: XCUIApplication, containing fragment: String) -> Bool {
+        let editor = app.textViews["nativeEditor.text"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", fragment), object: editor)
+        return XCTWaiter.wait(for: [shown], timeout: 5) == .completed
     }
 
     /// The banner sits under the navigation bar rather than costing it its title: its fill used to
@@ -272,7 +232,7 @@ final class OfflineControlsTests: XCTestCase {
     func testCachedEditorAndOptionsWithholdShareAndExplainDisabledVersions() {
         let app = launch()
         openDocument(app)
-        XCTAssertTrue(app.staticTexts["Cached readable body"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForText(app, containing: "Cached readable body"))
         XCTAssertTrue(app.buttons["Edit"].isEnabled)
         XCTAssertFalse(app.buttons["Share"].exists)
         XCTAssertFalse(app.staticTexts["Couldn't load this document. Pull to refresh to try again."].exists)
@@ -325,12 +285,12 @@ final class OfflineControlsTests: XCTestCase {
         app.launchArguments = ["--offline-controls", "--uncached", "--transport-failure"]
         app.launch()
         openDocument(app)
-        XCTAssertTrue(app.staticTexts["Not available offline"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Couldn't open this document"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Retry"].isEnabled)
         XCTAssertFalse(app.buttons["Edit"].isEnabled)
         capture(app, "uncached-transport-failure-retry")
         app.buttons["Retry"].tap()
-        XCTAssertTrue(app.staticTexts["Cached readable body"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForText(app, containing: "Cached readable body"))
         XCTAssertTrue(app.buttons["Edit"].isEnabled)
         app.terminate()
     }
@@ -338,14 +298,16 @@ final class OfflineControlsTests: XCTestCase {
     func testUncachedEditorExplainsOnlineRequirementAndRecovers() {
         let app = launch(uncached: true)
         openDocument(app)
-        XCTAssertTrue(app.staticTexts["Not available offline"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Open this document online first to save a copy on this device."].exists)
+        XCTAssertTrue(app.staticTexts["Go online to open this page"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts["This page hasn't been opened on this device yet, so there's nothing to show offline."]
+                .exists)
         XCTAssertFalse(app.buttons["Edit"].isEnabled)
         XCTAssertFalse(app.buttons["Start writing"].exists)
         XCTAssertFalse(app.staticTexts["Empty document"].exists)
         capture(app, "uncached-editor-offline")
         app.buttons["fixture.online"].tap()
-        XCTAssertTrue(app.staticTexts["Cached readable body"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForText(app, containing: "Cached readable body"))
         XCTAssertTrue(app.buttons["Edit"].isEnabled)
         XCTAssertTrue(app.buttons["Share"].exists)
         capture(app, "uncached-editor-reconnected")

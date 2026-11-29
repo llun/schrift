@@ -111,7 +111,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .native = open.route else { return XCTFail("Retry must open natively once online") }
     }
 
-    func testOfflineWithCachedClassicCopyStaysClassic() async {
+    func testOfflineWithCachedCopyShowsReadOnlyOfflineCached() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
@@ -122,14 +122,72 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
                 syncedAt: Date()))
         let open = NativeEditorOpen()
+        defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: true)
-        guard case .classic = open.route else {
-            return XCTFail("a cached classic copy keeps the classic reader")
+        guard case .readOnly(.offlineCached) = open.route else {
+            return XCTFail("a cached copy with no replica is read-only offline: \(open.route)")
         }
+        XCTAssertTrue(fixture.model.isNativeRouteActive)
         XCTAssertNil(MockURLProtocol.lastRequest)
+
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        open.close()
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .native = open.route else {
+            return XCTFail("coming back online must reopen the page natively: \(open.route)")
+        }
     }
 
-    func testPendingDeletionKeepsClassicWithoutFetching() async {
+    func testOnlineWithOnlyACachedBodyAndPendingWorkShowsOpenFailed() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        // A classic editor holding this page is the pending-work gate: online, the cached
+        // body must not be shown read-only behind it.
+        await fixture.model.load()
+        fixture.model.startEditing()
+        XCTAssertTrue(fixture.model.isEditing)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail(
+                "online with only a cached body and pending work must show the retryable error: \(open.route)")
+        }
+    }
+
+    func testNonDocs6ServerWithACachedBodyOnlineShowsOpenFailedWithoutReplica() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        stub(version: "5.0.0", state: Data())
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false, canUpdate: true)
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("a non-Docs 6 server must show the retryable error, never the cached arm: \(open.route)")
+        }
+        XCTAssertEqual(fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .none)
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: fixture.directory.appendingPathComponent("ReplicaDrafts").path))
+    }
+
+    func testPendingDeletionShowsReadOnlyWithoutFetchingAndUndoReopensNatively() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
@@ -138,9 +196,109 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
         XCTAssertTrue(fixture.model.isDocumentPendingDelete)
         let open = NativeEditorOpen()
+        defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("a tombstoned document must stay on classic") }
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("a tombstoned document must show its cached body read-only: \(open.route)")
+        }
         XCTAssertNil(MockURLProtocol.lastRequest, "a tombstone must prevent even the config prefetch")
+
+        // The banner's Undo clears the tombstone; the reopen then lands on the native route.
+        fixture.model.undoPendingDeleteForThisDocument()
+        XCTAssertFalse(fixture.model.isDocumentPendingDelete)
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        open.close()
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .native = open.route else {
+            return XCTFail("Undo must reopen the page natively: \(open.route)")
+        }
+    }
+
+    /// An undo from elsewhere (the sidebar row) clears the tombstone while the page still shows
+    /// `.readOnly(.pendingDelete)`: the reopen must land natively rather than leave it stuck.
+    func testUndoFromElsewhereReopensAPendingDeletePageNatively() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        fixture.model.saveCoordinator.recordPendingDelete(
+            documentID: fixture.model.documentID, ownerUserID: UUID())
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("a tombstoned document must show read-only: \(open.route)")
+        }
+
+        // The coordinator's undo, not the banner's.
+        fixture.model.saveCoordinator.cancelPendingDelete(documentID: fixture.model.documentID)
+        XCTAssertFalse(fixture.model.isDocumentPendingDelete)
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        open.reopen(viewModel: fixture.model, isOffline: false, canUpdate: true)
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native = open.route else {
+            return XCTFail("an undo from elsewhere must reopen the page natively: \(open.route)")
+        }
+    }
+
+    /// A cached body opened read-only because the server was unreachable reopens natively when
+    /// reachability recovers, even though the network path never changed.
+    func testUnreachableCachedPageReopensNativelyWhenReachabilityRecovers() async {
+        let connectivity = ConnectivityMonitor(monitoring: NetworkPathMonitoring { _ in {} })
+        let fixture = makeFixture(connectivity: connectivity)
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        connectivity.report(.unreachable)
+        await waitUntil { connectivity.serverUnreachable }
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .readOnly(.offlineCached) = open.route else {
+            return XCTFail("an unreachable server with a cached body is read-only: \(open.route)")
+        }
+
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        connectivity.report(.reachedServer)
+        await waitUntil { !connectivity.serverUnreachable }
+        open.reopenWhenOnline(viewModel: fixture.model, isOffline: false)
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native = open.route else {
+            return XCTFail("reachability recovery must reopen the page natively: \(open.route)")
+        }
+    }
+
+    /// A cached config that says the server is not Docs 6 has no native state to show: the
+    /// cached body is the retryable error, not a read-only page.
+    func testOfflineCachedBodyOnANonDocs6ServerShowsOpenFailed() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        fixture.model.saveCoordinator.noteServerConfig(ServerConfig(releaseVersion: "5.0.0"))
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: true)
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("a cached non-Docs 6 config must show the retryable error: \(open.route)")
+        }
     }
 
     func testDeletionQueuedDuringRawFetchPreventsNativeInstallation() async {
@@ -159,8 +317,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
         response.open()
         await loading.value
-        guard case .classic = open.route else {
-            return XCTFail("an in-flight response must not install a tombstoned document")
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("an in-flight response must not install a tombstoned document: \(open.route)")
         }
     }
 
@@ -204,7 +362,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .native = open.route else { return XCTFail("the late answer must open natively") }
     }
 
-    func testLegacyServerKeepsClassic() async {
+    func testLegacyServerShowsRetryableOpenFailed() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
@@ -213,7 +371,9 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         stub(version: "5.0.0", state: Data())
         let open = NativeEditorOpen()
         await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("a legacy server has no native path") }
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("a legacy server has no native path: \(open.route)")
+        }
     }
 
     func testFetchFailureShowsRetryableNativeErrorAndRetryOpens() async {
@@ -359,7 +519,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             gate.open()
             await loading.value
             switch (cached, open.route) {
-            case (false, .unavailable(.offlineNeverOpened)), (true, .classic): break
+            case (false, .unavailable(.offlineNeverOpened)), (true, .readOnly(.offlineCached)): break
             default: XCTFail("cached \(cached): the route must settle, got \(open.route)")
             }
             open.close()
@@ -396,7 +556,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertNil(engine)
     }
 
-    func testSuccessfulNativeOpenRefreshesCacheForOfflineClassicFallback() async {
+    func testSuccessfulNativeOpenRefreshesCacheForOfflineReadOnlyFallback() async {
         for hasStaleCopy in [false, true] {
             let fixture = makeFixture()
             defer {
@@ -430,17 +590,18 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             let requests = recorder.methods.count
             fixture.defaults.set(true, forKey: "schrift.workOffline")
             await open.open(viewModel: fixture.model, isOffline: true)
-            guard case .classic = open.route else { return XCTFail("offline reopen must use classic") }
-            await fixture.model.load()
-            XCTAssertTrue(fixture.model.hasLoadedContent)
-            XCTAssertEqual(fixture.model.currentMarkdown(), "Fresh server-exported offline text")
+            guard case .readOnly(.offlineCached) = open.route else {
+                return XCTFail("offline reopen must show the refreshed cache read-only: \(open.route)")
+            }
+            XCTAssertEqual(
+                cache.content(for: fixture.model.documentID)?.markdown, "Fresh server-exported offline text")
             XCTAssertEqual(fixture.model.title, "Fresh server title")
             XCTAssertEqual(recorder.methods.count, requests, "offline fallback must use the refreshed disk cache")
             open.close()
         }
     }
 
-    func testDeleteDuringFormattedRefreshPreservesCacheAndReopenFallsBackToClassic() async {
+    func testDeleteDuringFormattedRefreshPreservesCacheAndReopenShowsReadOnly() async {
         let fixture = makeFixture()
         defer {
             fixture.clean()
@@ -481,37 +642,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertEqual(
             cache.content(for: fixture.model.documentID), original,
             "the refresh method's post-fetch guards must prevent this late cache write")
-        // Reopening with the pending delete recorded routes back to classic.
+        // Reopening with the pending delete recorded shows the preserved cache read-only.
         open.close()
         await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else {
-            return XCTFail("reopening a pending-delete document keeps the classic owner")
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("reopening a pending-delete document shows it read-only: \(open.route)")
         }
-    }
-
-    func testClassicReopenStaysMountedWhileServerConfigIsRechecked() async {
-        let fixture = makeFixture()
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
-        }
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        stub(version: "5.0.0", state: Data())
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .classic = open.route else { return XCTFail("legacy server must select classic") }
-        open.close()
-
-        let response = MockURLProtocol.ResponseGate()
-        stub(version: "5.0.0", state: Data(), configGate: response)
-        let reopening = Task { await open.open(viewModel: fixture.model, isOffline: false) }
-        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        let remainsClassic: Bool
-        if case .classic = open.route { remainsClassic = true } else { remainsClassic = false }
-        XCTAssertTrue(remainsClassic, "reappearing classic must not be unmounted for a loading spinner")
-        response.open()
-        await reopening.value
-        guard case .classic = open.route else { return XCTFail("classic reopen changed route") }
     }
 
     func testPendingCreationIntentOpensNativelyOnDocs6() async {

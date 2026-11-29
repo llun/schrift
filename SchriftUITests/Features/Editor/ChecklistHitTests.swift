@@ -18,13 +18,16 @@ final class ChecklistHitTests: XCTestCase {
         let first = buttons.element(boundBy: 0).frame
         let second = buttons.element(boundBy: 1).frame
         let pitch = second.midY - first.midY
+        // The native checkbox is a 44pt button, so the near-edge taps stay inside
+        // its frame even when the row pitch is wider than the target.
+        let edgeY = min(pitch / 2 - 3, first.height / 2 - 3)
         // Inside the grown horizontal target but outside the visible checkbox;
         // also exercise both sides of the gap between adjacent row centers.
         let taps: [(Int, CGFloat, CGFloat)] = [
             (0, -first.width / 2 + 4, 0),
             (1, first.width / 2 - 8, 0),
-            (2, 0, -pitch / 2 + 3),
-            (3, 0, pitch / 2 - 3),
+            (2, 0, -edgeY),
+            (3, 0, edgeY),
             (4, 0, 0),
             (5, 0, 0),
         ]

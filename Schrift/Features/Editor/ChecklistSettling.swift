@@ -17,8 +17,8 @@ import Foundation
 /// - the document changing under it (`prune`) drops ids whose block went away or is no
 ///   longer ticked.
 ///
-/// `ChecklistReadingPresentation` keeps a settling item on screen together with everything it
-/// would hide along with it, so the whole group collapses as one when the settle finishes.
+/// The native editor keeps a settling item on screen together with everything it would hide
+/// along with it, so the whole group collapses as one when the settle finishes.
 typealias ChecklistSettling = ChecklistSettlingStore<UUID>
 
 struct ChecklistSettlingStore<ID: Hashable>: Equatable {

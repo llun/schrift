@@ -1741,6 +1741,34 @@ final class DocumentSaveCoordinator {
         pendingCreates[localID]?.syncedServerID
     }
 
+    /// Local ids whose create has migrated, so a screen still holding the local id can follow
+    /// the document to its server id. In memory only: the screen that needs it is the one open
+    /// across the migration, and a relaunch rebuilds its route from the server id anyway.
+    private var migratedLocalIDs: [UUID: UUID] = [:]
+    /// The server document each migrated local id became, when the replay could fetch it.
+    /// In memory only, like `migratedLocalIDs`.
+    private var migratedDocuments: [UUID: Document] = [:]
+
+    /// The server id a screen holding `localID` should act under, or nil while the create has
+    /// not **migrated** — a checkpointed record still has its draft under the local id, so a
+    /// screen must not follow it until the migration has moved the content.
+    func resolvedDocumentID(forLocalID localID: UUID) -> UUID? {
+        migratedLocalIDs[localID]
+    }
+
+    /// The server document a migrated local id became, when the migration could fetch it. Nil
+    /// fails closed: a screen opened from it asks the server for abilities.
+    func migratedDocument(forLocalID localID: UUID) -> Document? {
+        migratedDocuments[localID]
+    }
+
+    /// Record that `localID` is now the server's `serverID`, so a screen still holding the
+    /// local id can follow it. In memory only, like the maps above.
+    private func recordMigration(localID: UUID, serverID: UUID, document: Document?) {
+        migratedLocalIDs[localID] = serverID
+        if let document { migratedDocuments[localID] = document }
+    }
+
     /// Where a locally-created document currently sits — nil for one at the top level, and nil
     /// too when there is no record, which is the same answer every caller wants for a document
     /// this store knows nothing about.
@@ -2434,8 +2462,9 @@ final class DocumentSaveCoordinator {
             // `saveNow` no-ops while `pendingSave` is non-nil, which a local document with
             // content always has — so a relaunch is the escape until a create-specific affordance offers one.
             if case .failed = state(for: record.localID) { continue }
-            // Never migrate under a live screen — see `openEditors`.
-            guard !hasOpenEditor(documentID: record.localID) else { continue }
+            // Never migrate under a screen that can write — see `openEditors`. A read-only
+            // waiting screen holds only the non-writable hold, so the create posts under it.
+            guard !hasWritableOpenEditor(documentID: record.localID) else { continue }
             guard draftsAreScoped(to: currentUserID) else { return }
             await replayCreate(record)
         }
@@ -2767,7 +2796,9 @@ final class DocumentSaveCoordinator {
         // so it would keep enqueueing under an id the holds no longer cover — and the next
         // sync pass would 404 and mark that draft failed. The checkpoint is already persisted, so
         // bailing out on *this* guard is free: the next pass resumes at migration.
-        guard !hasOpenEditor(documentID: record.localID) else { return }
+        // A read-only waiting screen does not defer the migration: it cannot enqueue under the
+        // local id, and its observer reopens it on the server id once the record is gone.
+        guard !hasWritableOpenEditor(documentID: record.localID) else { return }
         // Same for the account: an identity that changed during the await would read the body as
         // absent and migrate an empty document. The checkpoint waits for the owner's next pass.
         guard draftsAreScoped(to: record.ownerUserID) else { return }
@@ -3152,6 +3183,7 @@ final class DocumentSaveCoordinator {
                     uploadedURLString: attachment.uploadedURLString, failedAt: attachment.failedAt))
         }
 
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         // **Fire on every exit from here, and only at exit.** `defer` rather than a call site,
         // for both halves of that. Placed after `removePendingCreate` because dropping the
@@ -3343,6 +3375,7 @@ final class DocumentSaveCoordinator {
         }
         try? replicaStore.remove(for: localScope)
         try? replicaStore.remove(for: serverScope)
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         clearResolvedConflict(documentID: serverID)
         states[serverID] = .idle
@@ -3496,6 +3529,7 @@ final class DocumentSaveCoordinator {
             updatePendingAttachment(attachment)
         }
         try? replicaStore.remove(for: localScope)
+        recordMigration(localID: localID, serverID: serverID, document: document)
         removePendingCreate(documentID: localID)
         syncBackupExclusion(for: localID)
         syncBackupExclusion(for: serverID, scope: serverScope)
@@ -4162,6 +4196,7 @@ final class DocumentSaveCoordinator {
             // `completePendingDelete` would reach `discardPendingWork`'s restart-as-fresh-create
             // arm, which clears the checkpoint and re-POSTs the document the user deleted.
             let localAlias = anyCheckpointedRecord(forServerID: tombstone.documentID)?.localID
+            // A read-only screen still defers: the delete removes the record and draft under it.
             guard !hasOpenEditor(documentID: tombstone.documentID) else { continue }
             if let localAlias, hasOpenEditor(documentID: localAlias) { continue }
 
@@ -4587,8 +4622,9 @@ final class DocumentSaveCoordinator {
             guard isAttachmentReplayable(record, currentUserID: currentUserID) else { continue }
 
             // **Collection runs before the failure skip**, or a terminally-failed record whose
-            // document was deleted would never be cleaned up. Deferred while an editor is open:
-            // that screen may be about to flush a body that still names the photo.
+            // document was deleted would never be cleaned up. Deferred only while a *writable*
+            // editor is open: that screen may be about to flush a body that still names the
+            // photo, where a read-only one cannot.
             if !referencesPendingAttachment(record) {
                 if !hasWritableOpenEditor(documentID: record.documentID) {
                     removePendingAttachment(localID: record.localID)

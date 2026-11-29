@@ -64,14 +64,6 @@ final class EditorLinkEditingTests: XCTestCase {
         return try XCTUnwrap(InlineMarkdown.layout(of: first.text).links.first)
     }
 
-    func testTheLinkTextStyleOpensTheLinkEditor() async {
-        let viewModel = await makeEditingViewModel(content: "hello")
-        focusFirstBlock(viewModel, selection: NSRange(location: 0, length: 5))
-        XCTAssertNil(viewModel.linkEditor)
-        viewModel.applyTextStyle(.link)
-        XCTAssertNotNil(viewModel.linkEditor)
-    }
-
     // MARK: - canEditLink
 
     func testLinkEditingNeedsAFocusedBlock() async {
@@ -216,22 +208,5 @@ final class EditorLinkEditingTests: XCTestCase {
         let reparsed = try XCTUnwrap(InlineMarkdown.layout(of: parseEditorBlocks(markdown)[0].text).links.first)
         XCTAssertEqual(reparsed.url, "https://x.dev/a")
         XCTAssertEqual(reparsed.label, "docs")
-    }
-
-    /// Bold's markers are now drawn at zero width, so a user selecting a bold
-    /// word sees no asterisks. Applying an inline marker must never quietly
-    /// remove the ones that are there — and the italic it adds must reach the
-    /// save, which is the whole point of the flanking rule.
-    func testApplyingItalicToABoldWordKeepsTheBoldAndSavesTheItalic() async {
-        let viewModel = await makeEditingViewModel(content: "a **word** b")
-        // "word" is the visible text; its source range inside "**word**".
-        focusFirstBlock(viewModel, selection: NSRange(location: 4, length: 4))
-
-        viewModel.applyInlineMarker("_")
-
-        XCTAssertEqual(viewModel.blocks[0].text, "a **_word_** b")
-        let runs = InlineMarkdown.parse(viewModel.blocks[0].text)
-        XCTAssertEqual(runs.map(\.text), ["a ", "word", " b"], "the underscores are syntax, not content")
-        XCTAssertEqual(runs[1].marks.map(\.key), ["bold", "italic"], "both marks must reach the encoder")
     }
 }

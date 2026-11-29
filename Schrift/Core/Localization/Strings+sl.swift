@@ -85,9 +85,6 @@ enum Strings_sl {
         .search_offline_local_only: "Samo rezultati iz te naprave",
         .search_on_this_device: "V tej napravi",
         .versions_offline_explanation: "Zgodovina različic je na voljo s spletno povezavo.",
-        .editor_offline_unavailable_title: "Ni na voljo brez povezave",
-        .editor_offline_open_online:
-            "Najprej odprite ta dokument s spletno povezavo, da shranite kopijo v tej napravi.",
         .editor_offline_read_only_native: "Samo za branje brez povezave · odprite na spletu za urejanje",
         .search_error_quick: "Hitrega dostopa ni bilo mogoče naložiti. Poskusite znova.",
         .search_error_search: "Iskanje ni uspelo. Poskusite znova.",
@@ -224,8 +221,6 @@ enum Strings_sl {
         .editor_update_available_a11y: "Dokument posodobljen. Tapnite za osvežitev.",
         .editor_back_to_top: "Nazaj na vrh",
         .editor_back_to_top_a11y: "Nazaj na začetek dokumenta",
-        .editor_continued_reading: "Nadaljevanje tam, kjer ste končali",
-        .editor_uploading_photo: "Nalaganje fotografije…",
         .editor_attachment_pending: "Čaka na nalaganje",
         .editor_attachment_pending_a11y: "Fotografija čaka na nalaganje",
         .editor_attachment_failed: "Te fotografije ni bilo mogoče naložiti.",
@@ -234,7 +229,6 @@ enum Strings_sl {
             "Ta fotografija se bo prikazala, ko bo ta naprava vedela, v kateri račun ste prijavljeni.",
         .editor_attachment_retry: "Poskusi znova",
         .editor_attachment_remove: "Odstrani",
-        .editor_uploading_photo_a11y: "Nalaganje fotografije",
         .editor_empty_title: "Prazen dokument",
         .editor_empty_body: "Ta dokument še nima vsebine.",
         .editor_start_writing: "Začni pisati",
@@ -299,22 +293,12 @@ enum Strings_sl {
         .editor_slash_photo: "Fotografija",
 
         // Editor - formatting bar (icon-only buttons; accessibility labels)
-        .editor_format_add_block: "Dodaj blok",
         .editor_format_bold: "Krepko",
         .editor_format_italic: "Ležeče",
         .editor_format_link: "Povezava",
-        .editor_format_bulleted_list: "Označen seznam",
-        .editor_format_checklist: "Kontrolni seznam",
-        .editor_format_quote: "Citat",
-        .editor_format_code_block: "Blok kode",
-        .editor_format_insert_photo: "Vstavi fotografijo",
         .editor_format_attach: "Priloži",
-        .editor_format_insert_file: "Vstavi datoteko",
         .editor_format_indent: "Povečaj zamik",
         .editor_format_outdent: "Zmanjšaj zamik",
-        .editor_format_change_list_type: "Spremeni vrsto seznama",
-        .editor_format_change_quote_type: "Spremeni citat ali kodo",
-        .editor_format_change_text_style: "Spremeni slog besedila",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Dodaj povezavo",
@@ -366,14 +350,9 @@ enum Strings_sl {
         .editor_mention_title: "Omemba",
         .editor_mention_empty: "Ni ujemajočih se oseb",
         .editor_mention_loading: "Nalaganje oseb…",
-        .editor_uploading_file: "Nalaganje datoteke…",
-        .editor_uploading_file_a11y: "Nalaganje datoteke",
 
-        // Editor - block canvas accessibility labels (BlockEditorView)
-        .editor_add_paragraph_a11y: "Dodaj odstavek na koncu",
+        // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Ločilna črta",
-        .editor_move_block_up: "Premakni gor",
-        .editor_move_block_down: "Premakni dol",
         .editor_checklist_hide_completed: "Skrij opravljene",
         .editor_checklist_hidden_count: "Skriti opravljeni elementi: %d",
         .editor_checklist_show_completed: "Prikaži opravljene",

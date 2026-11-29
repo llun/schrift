@@ -44,35 +44,4 @@ final class ThemeRenderingTests: XCTestCase {
             }
         }
     }
-
-    func testOffOriginAttachmentFallbackKeepsItsLinkInkWhenSwitchingToEditing() throws {
-        let suite = "ThemeRenderingTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let client = DocsAPIClient(baseURL: URL(string: "https://docs.example.org/api/v1.0/")!)
-        let model = EditorViewModel(
-            client: client, documentID: UUID(), title: "Doc",
-            saveCoordinator: DocumentSaveCoordinator(client: client, backgroundTasks: .noop, sleep: neverSleep))
-        let block = EditorBlock(
-            kind: .attachment(name: "Report.pdf", url: "https://other.example.org/report.pdf"), text: "")
-        model.blocks = [block]
-        let loc = LocalizationStore(userDefaults: defaults)
-        loc.language = .english
-        for theme in [AppTheme.mist, .paper] {
-            for isDark in [false, true] {
-                let reading = MarkdownBlockView(block: block, serverOrigin: "https://docs.example.org")
-                    .environment(loc).frame(width: 300, height: 60, alignment: .leading)
-                    .background(theme.colors.surfacePage)
-                let editing = BlockEditorRow(
-                    viewModel: model, block: block, index: 0,
-                    serverOrigin: "https://docs.example.org", isOffline: true
-                )
-                .environment(loc).frame(width: 300, height: 60, alignment: .leading)
-                .background(theme.colors.surfacePage)
-                let (_, readPixels) = try pixels(reading, theme: theme, isDark: isDark)
-                let (_, editPixels) = try pixels(editing, theme: theme, isDark: isDark)
-                XCTAssertEqual(readPixels, editPixels, "\(theme)-\(isDark) attachment link changed on edit")
-            }
-        }
-    }
 }

@@ -32,7 +32,10 @@ final class ThemeFlowTests: XCTestCase {
         app.buttons["Schrift"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Offline fixture")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Options"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Make room for the work."].waitForExistence(timeout: 5))
+        let editor = app.textViews["nativeEditor.text"]
+        let shown = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "Make room for the work."), object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 5), .completed)
     }
 
     private func verifyNativeThemeCatalog(theme: String) {
@@ -64,7 +67,7 @@ final class ThemeFlowTests: XCTestCase {
                 app.buttons["Close"].tap()
             }
             app.buttons["Edit"].tap()
-            XCTAssertTrue(app.buttons["Add block"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["nativeEditor.format.bold"].waitForExistence(timeout: 5))
             capture(app, "theme-\(name)-editing")
             app.terminate()
         }

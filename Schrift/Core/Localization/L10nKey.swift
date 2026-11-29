@@ -54,9 +54,8 @@ enum L10nKey: String, CaseIterable, Sendable {
     case search_offline_local_only = "search.offline.local_only"  // "Results from this device only"
     case search_on_this_device = "search.on_this_device"  // "On this device"
     case versions_offline_explanation = "versions.offline.explanation"
-    case editor_offline_unavailable_title = "editor.offline.unavailable_title"
-    case editor_offline_open_online = "editor.offline.open_online"
     case editor_offline_read_only_native = "editor.offline.read_only_native"
+    case editor_offline_cached_read_only = "editor.offline_cached_read_only"
     case search_error_quick = "search.error.quick"  // "Couldn't load quick access. Please try again."
     case search_error_search = "search.error.search"  // "Search failed. Please try again."
 
@@ -220,8 +219,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     case editor_update_available_a11y = "editor.update_available_a11y"  // "Document updated. Tap to refresh."
     case editor_back_to_top = "editor.back_to_top"  // "Back to top"
     case editor_back_to_top_a11y = "editor.back_to_top_a11y"  // "Back to top of the document"
-    case editor_continued_reading = "editor.continued_reading"  // "Continued where you left off"
-    case editor_uploading_photo = "editor.uploading_photo"  // "Uploading photo…"
     case editor_attachment_pending = "editor.attachment_pending"  // "Waiting to upload"
     case editor_attachment_pending_a11y = "editor.attachment_pending_a11y"  // "Photo waiting to upload"
     case editor_attachment_failed = "editor.attachment_failed"  // "Couldn't upload this photo."
@@ -229,9 +226,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     case editor_attachment_unattributable = "editor.attachment_unattributable"  // "This photo will appear once this device knows which account you're signed in to."
     case editor_attachment_retry = "editor.attachment_retry"  // "Retry"
     case editor_attachment_remove = "editor.attachment_remove"  // "Remove"
-    case editor_uploading_photo_a11y = "editor.uploading_photo_a11y"  // "Uploading photo"
-    case editor_uploading_file = "editor.uploading_file"  // "Uploading file…"
-    case editor_uploading_file_a11y = "editor.uploading_file_a11y"  // "Uploading file"
     case editor_empty_title = "editor.empty_title"  // "Empty document"
     case editor_empty_body = "editor.empty_body"  // "This document doesn't have any content yet."
     case editor_start_writing = "editor.start_writing"  // "Start writing"
@@ -325,22 +319,12 @@ enum L10nKey: String, CaseIterable, Sendable {
     case editor_mention_loading = "editor.mention.loading"  // "Loading people…"
 
     // Editor - formatting bar (icon-only buttons; accessibility labels)
-    case editor_format_add_block = "editor.format.add_block"  // "Add block"
     case editor_format_bold = "editor.format.bold"  // "Bold"
     case editor_format_italic = "editor.format.italic"  // "Italic"
     case editor_format_link = "editor.format.link"  // "Link"
-    case editor_format_bulleted_list = "editor.format.bulleted_list"  // "Bulleted list"
-    case editor_format_checklist = "editor.format.checklist"  // "Checklist"
-    case editor_format_quote = "editor.format.quote"  // "Quote"
-    case editor_format_code_block = "editor.format.code_block"  // "Code block"
-    case editor_format_insert_photo = "editor.format.insert_photo"  // "Insert photo"
     case editor_format_attach = "editor.format.attach"  // "Attach"
-    case editor_format_insert_file = "editor.format.insert_file"  // "Insert file"
     case editor_format_indent = "editor.format.indent"  // "Indent"
     case editor_format_outdent = "editor.format.outdent"  // "Outdent"
-    case editor_format_change_list_type = "editor.format.change_list_type"  // "Change list type"
-    case editor_format_change_quote_type = "editor.format.change_quote_type"  // "Change quote or code"
-    case editor_format_change_text_style = "editor.format.change_text_style"  // "Change text style"
 
     // Editor - link editor sheet
     case editor_link_add_title = "editor.link.add_title"  // "Add link"
@@ -394,11 +378,8 @@ enum L10nKey: String, CaseIterable, Sendable {
     // document's author (see `attachmentIsPreviewable`).
     case editor_attachment_not_previewable = "editor.attachment.not_previewable"  // "Can't be previewed here"
 
-    // Editor - block canvas accessibility labels (BlockEditorView)
-    case editor_add_paragraph_a11y = "editor.add_paragraph_a11y"  // "Add paragraph at end"
+    // Editor - block canvas accessibility labels
     case editor_divider_a11y = "editor.divider_a11y"  // "Divider"
-    case editor_move_block_up = "editor.move_block_up"  // "Move up"
-    case editor_move_block_down = "editor.move_block_down"  // "Move down"
     case editor_checklist_hide_completed = "editor.checklist.hide_completed"  // "Hide completed"
     case editor_checklist_hidden_count = "editor.checklist.hidden_count"  // "Completed items hidden: %d"
     case editor_checklist_show_completed = "editor.checklist.show_completed"  // "Show completed"

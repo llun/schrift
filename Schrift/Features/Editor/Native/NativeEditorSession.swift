@@ -1063,14 +1063,21 @@ enum NativeOpenUnavailable: Equatable, Sendable {
     case offlineNeverOpened
 }
 
-/// Reads the native-editor flag at each open. When it is off, and on a pre-Docs 6
-/// server, the classic editor is the surface; a selected route never changes
+/// Why a page the native editor cannot write is shown read-only.
+enum NativeReadOnlyReason: Equatable, Sendable {
+    /// Offline or unreachable with a cached body and no native replica: the cached text is
+    /// read-only until the device is back online.
+    case offlineCached
+    /// The document's deletion is queued; its cached body is read-only and the banner offers Undo.
+    case pendingDelete
+}
+
+/// Reads the native-editor flag at each open. A selected route never changes
 /// while the document is open.
 ///
 /// A document named by the durable owner marker is different: it is restored
-/// from its replica regardless of the flag or connectivity, and it never
-/// falls back to the classic editor. Missing or corrupt marker data is
-/// read-only too, because ownership is unknown rather than absent.
+/// from its replica regardless of the flag or connectivity. Missing or corrupt
+/// marker data is read-only too, because ownership is unknown rather than absent.
 ///
 /// With the native editor on, a signed-in Docs 6 user with `abilities.update` types
 /// into a durable replica: an owned one is restored offline-first and the
@@ -1079,33 +1086,31 @@ enum NativeOpenUnavailable: Equatable, Sendable {
 /// writes the marker). Anything else keeps PR01's read-only view.
 ///
 /// A failed fetch, an unreadable fetched state or a failed seed shows
-/// `.unavailable` with Retry on the native surface; it never mounts the classic
-/// editor. Only the disabled, legacy-server and pending-local-work gates
-/// still select `.classic`.
+/// `.unavailable` with Retry on the native surface. A page with pending local
+/// work or a cached body shows it read-only instead.
 @MainActor @Observable
 final class NativeEditorOpen {
     enum Route {
-        case loading, classic
+        case loading
         case native(NativeEditorSession)
         /// A server document with waiting classic edits (classic draft, queued classic save,
         /// or checkpointed create) opened while the native editor is on. Rendered read-only
         /// inside the native shell until the edits sync or are resolved/discarded.
         case waitingClassicEdits
         /// The marker says native owns this document, but its replica is
-        /// missing or unreadable. Show the preserved read-only explanation;
-        /// never open the classic writer over it.
+        /// missing or unreadable. Show the preserved read-only explanation.
         case preservedUnavailable
         /// The native surface owns the route but has no document to show: a
         /// failed fetch, an unreadable fetched state, a failed seed, or a page
         /// never opened on this device. Shows a native error/empty state.
         case unavailable(NativeOpenUnavailable)
+        /// The page cannot be written here: its cached body is shown read-only.
+        case readOnly(NativeReadOnlyReason)
 
         var isNativeActive: Bool {
             switch self {
-            case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable:
+            case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
                 return true
-            case .classic:
-                return false
             }
         }
     }
@@ -1158,9 +1163,9 @@ final class NativeEditorOpen {
         }
     }
     private enum OpenResult: Sendable {
-        /// A pre-Docs 6 server, or non-waiting classic-only work (local create, pending delete,
-        /// native editor disabled) that arrived mid-fetch.
-        case classic
+        /// The page cannot open natively: pending delete, waiting classic work (an unsent
+        /// local page included), a cached body, or nothing at all.
+        case pendingWork
         /// Waiting classic edits arrived mid-fetch while the native editor is on.
         case waitingClassicEdits
         case unavailable(NativeOpenUnavailable)
@@ -1216,14 +1221,10 @@ final class NativeEditorOpen {
         self.canMention = false
         self.rowCanMention = canMention
         editUnavailableReason = nil
-        // A reappearing classic editor keeps its SwiftUI identity and local
-        // view state while the optional native eligibility read is in flight.
         switch route {
-        case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable:
+        case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
             route = .loading
             viewModel.setNativeRouteActive(true)
-        case .classic:
-            viewModel.setNativeRouteActive(false)
         }
         offlineCacheRefreshTask?.cancel()
         offlineCacheRefreshTask = nil
@@ -1347,15 +1348,13 @@ final class NativeEditorOpen {
             {
                 showUnavailable(.offlineNeverOpened, viewModel: viewModel)
             } else {
-                viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(false)
-                route = .classic
+                showPendingWork(viewModel: viewModel, isOffline: isOffline, request: request)
             }
             return
         }
         // A task-group race waits for cancelled children before returning. A
         // shared config read may not cooperate, so use a one-result stream and
-        // cancel both owned tasks without holding the classic cache behind it.
+        // cancel both owned tasks without holding the cache behind it.
         let (results, continuation) = AsyncStream<OpenResult>.makeStream(bufferingPolicy: .bufferingOldest(1))
         pendingOpen = continuation
         let fetch = Task { @MainActor [weak self] in
@@ -1374,14 +1373,16 @@ final class NativeEditorOpen {
                 guard let self, !Task.isCancelled,
                     self.isCurrent(request: request, viewModel: viewModel, account: account)
                 else { return }
+                // A server without Docs 6 has no native state to fetch: the native
+                // surface owns the screen and says so, never the cached read-only arm.
                 guard config.usesCollaborationYDocServer else {
-                    continuation.yield(.classic)
+                    continuation.yield(.unavailable(.openFailed))
                     return
                 }
                 guard !self.availabilityMoved(viewModel, isOffline: isOffline) else { return }
                 // Pending local work arrived while the fetch was in flight.
                 guard self.canOpen(viewModel, isOffline: isOffline) else {
-                    continuation.yield(self.hasWaitingClassicEdits(viewModel) ? .waitingClassicEdits : .classic)
+                    continuation.yield(.pendingWork)
                     return
                 }
                 // Asked beside the state, inside the same fetch.
@@ -1403,7 +1404,7 @@ final class NativeEditorOpen {
                 guard !self.availabilityMoved(viewModel, isOffline: isOffline) else { return }
                 // Pending local work arrived while the fetch was in flight.
                 guard self.canOpen(viewModel, isOffline: isOffline) else {
-                    continuation.yield(self.hasWaitingClassicEdits(viewModel) ? .waitingClassicEdits : .classic)
+                    continuation.yield(.pendingWork)
                     return
                 }
                 continuation.yield(
@@ -1414,7 +1415,7 @@ final class NativeEditorOpen {
                     continuation.yield(.waitingClassicEdits)
                 } else {
                     let pending = self.map { !$0.canOpenIgnoringConnectivity(viewModel) } ?? false
-                    continuation.yield(pending ? .classic : .unavailable(.openFailed))
+                    continuation.yield(pending ? .pendingWork : .unavailable(.openFailed))
                 }
             }
         }
@@ -1435,7 +1436,7 @@ final class NativeEditorOpen {
         switch result {
         case .state(let state, let config, let ability, let timings, let saveMarker):
             // A superseded open (generation, account or availability moved)
-            // leaves the route to the newer open; it never selects classic.
+            // leaves the route to the newer open; it never selects a pending-work route.
             guard isCurrent(request: request, viewModel: viewModel, account: account) else { return }
             guard !availabilityMoved(viewModel, isOffline: isOffline) else {
                 settleWithoutAnswer(
@@ -1445,13 +1446,7 @@ final class NativeEditorOpen {
             }
             // Pending local work arrived while the fetch was in flight.
             guard canOpenIgnoringConnectivity(viewModel) else {
-                if hasWaitingClassicEdits(viewModel) {
-                    showWaitingClassicEdits(viewModel: viewModel, isOffline: isOffline, request: request)
-                } else {
-                    viewModel.setOpenEditorWritable(true)
-                    viewModel.setNativeRouteActive(false)
-                    route = .classic
-                }
+                showPendingWork(viewModel: viewModel, isOffline: isOffline, request: request)
                 return
             }
             await activateFetchedState(
@@ -1465,10 +1460,9 @@ final class NativeEditorOpen {
         case .waitingClassicEdits:
             guard isCurrent(request: request, viewModel: viewModel, account: account) else { return }
             showWaitingClassicEdits(viewModel: viewModel, isOffline: isOffline, request: request)
-        case .classic:
-            viewModel.setOpenEditorWritable(true)
-            viewModel.setNativeRouteActive(false)
-            route = .classic
+        case .pendingWork:
+            guard isCurrent(request: request, viewModel: viewModel, account: account) else { return }
+            showPendingWork(viewModel: viewModel, isOffline: isOffline, request: request)
         case .unavailable(let reason):
             // A superseded open leaves the route to the newer one; an answer that
             // arrived after availability moved is settled from the device.
@@ -1553,7 +1547,7 @@ final class NativeEditorOpen {
                     for: restoredSession, viewModel: viewModel, hasEditAccess: verified, hasAccount: true)
         case .preservedUnavailable:
             editUnavailableReason = .preservedUnavailable
-        case .loading, .classic, .waitingClassicEdits, .unavailable:
+        case .loading, .waitingClassicEdits, .unavailable, .readOnly:
             editUnavailableReason = nil
         }
         route = seeded
@@ -1641,6 +1635,25 @@ final class NativeEditorOpen {
         }
     }
 
+    /// Coming back online: a cached read-only page or the retryable error reopens natively.
+    /// Called from `EditorView`'s connectivity and reachability observers; a no-op on any other
+    /// route, so the two observers cannot double-open.
+    func reopenWhenOnline(viewModel: EditorViewModel, isOffline: Bool) {
+        guard !isOffline, !viewModel.availability.showsOfflineStatus else { return }
+        switch route {
+        case .readOnly(.offlineCached), .unavailable:
+            let canUpdate = rowCanUpdate
+            let canMention = rowCanMention
+            close()
+            reopenTask = Task { [weak self] in
+                await self?.open(
+                    viewModel: viewModel, isOffline: false, canUpdate: canUpdate, canMention: canMention)
+            }
+        case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .readOnly:
+            break
+        }
+    }
+
     /// Reconnect, in a task close cancels; a newer reconnect replaces it.
     func refreshInBackground(viewModel: EditorViewModel, isOffline: Bool) {
         offlineCacheRefreshTask?.cancel()
@@ -1718,7 +1731,7 @@ final class NativeEditorOpen {
     /// Native "Keep the server version" conflict resolution: fetches the authoritative server state
     /// first (so offline/4xx/5xx failures leave local replica, draft, and conflict untouched),
     /// then closes the open replica session, discards local replica/draft/conflict, updates
-    /// title/cache metadata, and reopens cleanly on the server Yjs state (or falls back to classic).
+    /// title/cache metadata, and reopens cleanly on the server Yjs state (or shows the retryable error).
     func resolveConflictKeepingServer(
         viewModel: EditorViewModel, isOffline: Bool, canUpdate: Bool, canMention: Bool = false
     ) async {
@@ -1809,7 +1822,7 @@ final class NativeEditorOpen {
             if let resolvedState {
                 let account = viewModel.signedInUser.userID
                 viewModel.applyResolvedServerMetadataForNative(
-                    formatted: formatted, leafNesting: leafNesting, installClassicFallback: false)
+                    formatted: formatted, leafNesting: leafNesting)
                 isOpen = true
                 generation += 1
                 self.rowCanUpdate = canUpdate
@@ -1820,11 +1833,9 @@ final class NativeEditorOpen {
                 await viewModel.loadChildren()
             } else {
                 viewModel.applyResolvedServerMetadataForNative(
-                    formatted: formatted, leafNesting: leafNesting, installClassicFallback: true)
+                    formatted: formatted, leafNesting: leafNesting)
                 isOpen = true
-                viewModel.setOpenEditorWritable(true)
-                viewModel.setNativeRouteActive(false)
-                route = .classic
+                showUnavailable(.openFailed, viewModel: viewModel)
                 await viewModel.loadChildren()
             }
         } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
@@ -2196,7 +2207,7 @@ final class NativeEditorOpen {
     /// availability moved while it was in flight). There is no deadline to fall back
     /// on, so decide again from what is on the device rather than leave the spinner up:
     /// waiting classic edits → the waiting page; nothing cached → "Go online"; a cached
-    /// classic copy or other pending work → classic; otherwise the retryable error.
+    /// copy or other pending work → its read-only page; otherwise the retryable error.
     private func settleWithoutAnswer(
         request: Int, viewModel: EditorViewModel, account: UUID?, isOffline: Bool,
         allowCachedClassicFallback: Bool = true
@@ -2211,21 +2222,56 @@ final class NativeEditorOpen {
         {
             showUnavailable(.offlineNeverOpened, viewModel: viewModel)
         } else if !canOpen(viewModel, isOffline: isOffline) {
-            viewModel.setOpenEditorWritable(true)
-            viewModel.setNativeRouteActive(false)
-            route = .classic
+            showPendingWork(viewModel: viewModel, isOffline: isOffline, request: request)
         } else {
             showUnavailable(.openFailed, viewModel: viewModel)
         }
     }
 
+    /// The one route for a page the native editor cannot open: a tombstoned document or an
+    /// offline cached body is shown read-only, waiting classic work (an unsent local page
+    /// included) goes to its own page, and anything else is the retryable error.
+    private func showPendingWork(viewModel: EditorViewModel, isOffline: Bool, request: Int) {
+        if viewModel.isDocumentPendingDelete {
+            showReadOnly(.pendingDelete, viewModel: viewModel)
+        } else if hasWaitingClassicEdits(viewModel) {
+            showWaitingClassicEdits(viewModel: viewModel, isOffline: isOffline, request: request)
+        } else if isOffline || viewModel.availability.showsOfflineStatus,
+            viewModel.contentCache.content(for: viewModel.documentID) != nil,
+            // A cached config that says this server is not Docs 6 has no native state to show,
+            // so the cached body is not a read-only page: it is the retryable error.
+            viewModel.saveCoordinator.cachedServerConfig()?.usesCollaborationYDocServer != false
+        {
+            showReadOnly(.offlineCached, viewModel: viewModel)
+        } else {
+            showUnavailable(.openFailed, viewModel: viewModel)
+        }
+    }
+
+    /// A page whose cached body is shown read-only: not writable, but native-active.
+    private func showReadOnly(_ reason: NativeReadOnlyReason, viewModel: EditorViewModel) {
+        let hadLocalCopy = viewModel.hasLocalCopy
+        viewModel.seedNativeMetadataIfNeeded()
+        if viewModel.contentCache.content(for: viewModel.documentID) == nil {
+            viewModel.hasLocalCopy = hadLocalCopy
+        }
+        viewModel.setOpenEditorWritable(false)
+        viewModel.setNativeRouteActive(true)
+        editUnavailableReason = nil
+        route = .readOnly(reason)
+    }
+
+    /// Waiting classic work, including an unsent local page. A local page has no server config
+    /// or ownership yet, so those two guards apply only to server documents.
     private func hasWaitingClassicEdits(_ viewModel: EditorViewModel) -> Bool {
-        guard enabled, !viewModel.isLocalDocument, !viewModel.isDocumentPendingDelete,
-            !viewModel.isEditing, !viewModel.isDirty
-        else { return false }
+        guard enabled, !viewModel.isDocumentPendingDelete, !viewModel.isEditing, !viewModel.isDirty else {
+            return false
+        }
         let coordinator = viewModel.saveCoordinator
-        guard coordinator.cachedServerConfig()?.usesCollaborationYDocServer != false else { return false }
-        guard coordinator.nativeOwnership(documentID: viewModel.documentID) == .none else { return false }
+        if !viewModel.isLocalDocument {
+            guard coordinator.cachedServerConfig()?.usesCollaborationYDocServer != false else { return false }
+            guard coordinator.nativeOwnership(documentID: viewModel.documentID) == .none else { return false }
+        }
         return hasWaitingClassicOrCheckpointed(viewModel)
     }
 
@@ -2287,7 +2333,8 @@ final class NativeEditorOpen {
     func discardWaitingClassicEdits(
         viewModel: EditorViewModel, isOffline: Bool, canUpdate: Bool, canMention: Bool = false
     ) async {
-        guard isOpen, case .waitingClassicEdits = route else { return }
+        // An unsent page is never discarded here: it stays on the device until it uploads.
+        guard isOpen, case .waitingClassicEdits = route, !viewModel.isLocalDocument else { return }
         let coordinator = viewModel.saveCoordinator
         waitingWorkTask?.cancel()
         waitingWorkTask = nil
@@ -2374,8 +2421,8 @@ final class NativeEditorOpen {
     }
 
     private func canOpen(_ viewModel: EditorViewModel, isOffline: Bool) -> Bool {
-        // Transport evidence only skips this optional prefetch. The classic
-        // route keeps its existing cache/retry controls so it can recover.
+        // Transport evidence only skips this optional prefetch; the pending-work
+        // routes keep their own cache/retry controls so they can recover.
         canOpenIgnoringConnectivity(viewModel)
             && !isOffline && !viewModel.availability.showsOfflineStatus
     }
@@ -2391,7 +2438,7 @@ final class NativeEditorOpen {
     }
 
     /// Offline or unreachable, with no replica and no cached copy (or post-Discard, where a
-    /// cached classic copy must not reopen the classic editor while the native editor is on).
+    /// cached copy must not reopen the page the user just discarded).
     private func offlineNeverOpened(
         _ viewModel: EditorViewModel, isOffline: Bool, allowCachedClassicFallback: Bool = true
     ) -> Bool {
@@ -2452,9 +2499,9 @@ final class NativeEditorOpen {
         case .native(let session):
             closing = session.close()
             route = .loading
-        case .waitingClassicEdits, .preservedUnavailable, .unavailable:
+        case .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
             route = .loading
-        case .loading, .classic:
+        case .loading:
             break
         }
     }

@@ -183,61 +183,6 @@ final class ListNestingTests: XCTestCase {
         XCTAssertFalse(viewModel.focusedBlockIsListItem)
     }
 
-    func testReturnKeepsTheItemsLevel() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        viewModel.splitBlock(blockID: b.id, at: 1)
-
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
-        XCTAssertEqual(viewModel.blocks[2].kind, .bulletItem)
-    }
-
-    func testReturnOnAnEmptyNestedItemStepsOutOneLevel() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let empty = bullet("", 2)
-        let viewModel = makeViewModel(blocks: [a, b, empty])
-
-        viewModel.splitBlock(blockID: empty.id, at: 0)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
-        XCTAssertEqual(viewModel.blocks[2].kind, .bulletItem)
-
-        viewModel.splitBlock(blockID: empty.id, at: 0)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 0])
-
-        // At the top level, Return on an empty item leaves the list as before.
-        viewModel.splitBlock(blockID: empty.id, at: 0)
-        XCTAssertEqual(viewModel.blocks[2].kind, .paragraph)
-        XCTAssertEqual(viewModel.blocks.count, 3)
-    }
-
-    func testBackspaceAtTheStartOfANestedItemOutdentsInsteadOfDeleting() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        viewModel.mergeBlockWithPrevious(blockID: b.id)
-
-        XCTAssertEqual(viewModel.blocks.map(\.text), ["a", "b"])
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-        XCTAssertEqual(viewModel.blocks[1].kind, .bulletItem)
-    }
-
-    /// Converting a parent out of the list leaves no item nested under nothing:
-    /// its children are taken up by what now precedes them.
-    func testConvertingAParentToAParagraphReparentsItsChildren() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let c = bullet("c", 2)
-        let viewModel = makeViewModel(blocks: [a, b, c])
-
-        viewModel.convertBlock(blockID: a.id, to: .paragraph)
-
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0, 1])
-    }
-
     func testANewListItemInsertedAfterANestedOneJoinsItsLevel() {
         let a = bullet("a")
         let b = bullet("b", 1)
