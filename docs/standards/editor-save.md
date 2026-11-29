@@ -1644,8 +1644,9 @@ markdown write endpoint**. Understand this before touching the save path:
     projects the real replica to the merged document, no corruption reaching peers), plus
     the existing C2a differential fuzz (unchanged; C2c adds editor callers, not new
     sync-engine surface). **Always on when the server advertises a collaboration URL;
-    leaving the page or going to the background flushes the pending live snapshot first;
-    a socket that ends joins again at the next open, reconnect or resume.** Docs 6's yhub
+    in classic live editing, leaving the page or going to the background flushes the
+    pending live snapshot first, and a socket that ends joins again at the next open,
+    reconnect or resume.** Docs 6's yhub
     collaboration server speaks plain y-websocket at
     `/collaboration/ws/v1/{org}/{documentID}`, not Hocuspocus. Its transport is enabled;
     `supportsLiveCollaboration` requires an advertised collaboration URL, and sessions need

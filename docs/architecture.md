@@ -1081,7 +1081,7 @@ connection, a foreground or the network's return). The collaboration manager tel
 sockets when the app goes to the background (they close) and comes back (they dial at once).
 A server close for a permission change makes the editor ask for the document's abilities
 again; a reader answer makes every view of the document read-only and closes the socket.
-A socket that ends (background, permission change, network loss) leaves HTTP saving as it
+A socket that drops (permission change, network loss) leaves HTTP saving as it
 was and redials with backoff. Redials caused by refused updates are bounded in
 a row and per open. HTTP stays the only acknowledgment, so an update a server already applied
 is simply taken again.
@@ -1856,8 +1856,9 @@ Rollback is reverting `ServerConfig.yWebSocketLiveCollaborationEnabled` to `fals
 
 **Live collaboration is always on.** `RootView` builds the collaboration manager with
 `featureEnabled: { true }`; sessions need the advertised socket and a connection.
-Leaving the page or going to the background flushes the pending live snapshot first; a
-socket that ends rejoins on the next open, reconnect or resume. Still open as a follow-up: live-mode
+In classic live editing, leaving the page or going to the background flushes the pending
+live snapshot first, and a socket that ends rejoins on the next open, reconnect or resume
+(native sockets redial on their own; see the native live paragraph). Still open as a follow-up: live-mode
 header/status refinements (e.g. the "Synced X ago" caption is not yet advanced by a
 landed live snapshot).
 
