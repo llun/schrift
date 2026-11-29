@@ -1,0 +1,30 @@
+docs/architecture.md
+  h_580a04e334fef4 25,61,74,231,255-256,301,369,478,514-518,524-525,531,533,585,631,696,781,834,873,875,926,952-953,1014,1044,1046,1423,1599,2046-2047,2058,2060,2416,2485
+docs/native-editor-acceptance.md
+  h_580a04e334fef4 5,7,113,153,231,261,270
+docs/repository-layout.md
+  h_580a04e334fef4 98,118,122-123
+docs/standards/design-system.md
+  h_580a04e334fef4 46-49,117-118,162-163,203-208,283
+docs/standards/document-engine.md
+  h_580a04e334fef4 7-18,22,32,146-147,169,180,346,389,459,471-472,618,651,706,1133-1135,1137,1151,1159,1978,2029,2117,2139,2147,2165
+docs/standards/editor-save.md
+  h_580a04e334fef4 4-13,17,109,1027,1632-1633
+docs/standards/networking.md
+  h_580a04e334fef4 73,153
+docs/standards/persistence.md
+  h_580a04e334fef4 183-185,301-302,304-307
+docs/standards/yjs-core.md
+  h_580a04e334fef4 168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dbe7d405fcab8dd0a57ed5f9798f03cf2bcb79e4",
+  "prompts": {},
+  "humans": {
+    "h_580a04e334fef4": {
+      "author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
