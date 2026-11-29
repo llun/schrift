@@ -104,18 +104,22 @@ struct NativeEditorDiagnosticsSnapshot: Codable, Equatable, Sendable {
 
 /// Signpost and bounded in-memory telemetry store for the native editor (PR15).
 ///
-/// In-memory ring recording and signpost emission are active only when both
-/// `NativeEditorPreference.isEnabled` and `NativeEditorDiagnosticsPreference.isEnabled`
-/// are true (or when explicitly forced in tests/test-host via `setForcedCollection`).
+/// In-memory ring recording and signpost emission are active in Debug builds only
+/// (or when explicitly forced in tests/test-host via `setForcedCollection`).
 /// The effective flag is cached in an atomic boolean so disabled hot-path checks
-/// never touch `UserDefaults` or acquire the store mutex.
+/// never acquire the store mutex.
 ///
 /// Strict privacy invariant: this store accepts and emits only monotonic session
 /// sequence integers, stage identifiers, counts, byte sizes, and timings.
 final class NativeEditorDiagnosticsStore: Sendable {
-    static let shared: NativeEditorDiagnosticsStore = {
-        let store = NativeEditorDiagnosticsStore(userDefaults: .standard, observeDefaults: true)
-        return store
+    static let shared = NativeEditorDiagnosticsStore()
+    /// TestFlight and App Store builds are Release, so they never collect.
+    static let defaultEnabled: Bool = {
+        #if DEBUG
+            return true
+        #else
+            return false
+        #endif
     }()
     static let defaultMaxSamples = 256
     static let defaultMaxSessions = 32
@@ -138,7 +142,7 @@ final class NativeEditorDiagnosticsStore: Sendable {
         var samples: [StageSample] = []
         var sessions: [SessionRecord] = []
         var activeSessions: Set<UInt64> = []
-        var preferenceEnabled: Bool
+        var enabled: Bool
         var forcedCollection: Bool?
     }
 
@@ -151,27 +155,14 @@ final class NativeEditorDiagnosticsStore: Sendable {
         maxSamples: Int = defaultMaxSamples,
         maxSessions: Int = defaultMaxSessions,
         forcedCollection: Bool? = nil,
-        userDefaults: UserDefaults = .standard,
-        observeDefaults: Bool = false
+        isEnabled: Bool = defaultEnabled
     ) {
         self.maxSamples = max(1, maxSamples)
         self.maxSessions = max(1, maxSessions)
-        let prefEnabled =
-            NativeEditorPreference.isEnabled(userDefaults)
-            && NativeEditorDiagnosticsPreference.isEnabled(userDefaults)
-        var initial = State(preferenceEnabled: prefEnabled, forcedCollection: forcedCollection)
+        let initial = State(enabled: isEnabled, forcedCollection: forcedCollection)
         let initialEffective = Self.shouldCollectLocked(initial)
         self.state = Mutex(initial)
         self.collectingFlag = Atomic(initialEffective)
-        if observeDefaults {
-            _ = NotificationCenter.default.addObserver(
-                forName: UserDefaults.didChangeNotification,
-                object: userDefaults,
-                queue: nil
-            ) { [weak self] _ in
-                self?.refreshCollectionPreference()
-            }
-        }
     }
 
     /// Reads the process resident footprint via Mach `task_vm_info` (`phys_footprint`).
@@ -203,21 +194,6 @@ final class NativeEditorDiagnosticsStore: Sendable {
             return Self.shouldCollectLocked(state)
         }
         collectingFlag.store(effective, ordering: .relaxed)
-    }
-
-    func setCollectionEnabled(_ enabled: Bool) {
-        let effective = state.withLock { state -> Bool in
-            state.preferenceEnabled = enabled
-            return Self.shouldCollectLocked(state)
-        }
-        collectingFlag.store(effective, ordering: .relaxed)
-    }
-
-    func refreshCollectionPreference(_ userDefaults: UserDefaults = .standard) {
-        let enabled =
-            NativeEditorPreference.isEnabled(userDefaults)
-            && NativeEditorDiagnosticsPreference.isEnabled(userDefaults)
-        setCollectionEnabled(enabled)
     }
 
     @discardableResult
@@ -424,7 +400,7 @@ final class NativeEditorDiagnosticsStore: Sendable {
 
     private static func shouldCollectLocked(_ state: State) -> Bool {
         if let forced = state.forcedCollection { return forced }
-        return state.preferenceEnabled
+        return state.enabled
     }
 
     private static func isAcceptedLocked(_ state: State, sessionSeq: UInt64) -> Bool {

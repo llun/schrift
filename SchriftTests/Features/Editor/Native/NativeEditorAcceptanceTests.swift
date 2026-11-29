@@ -211,94 +211,12 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertEqual(surface.storage.string, fresh.string)
     }
 
-    // MARK: - 2. Switch-Off Rollback & Retained Rich Drafts
-
-    func testSwitchOffRollbackRetainsRichDraftAndLeavesUntouchedClassic() async throws {
-        let env = makeAcceptanceEnvironment(autosaveInterval: .seconds(30))
-        defer { env.clean() }
-        let blocks = [
-            BlockNoteBlock(
-                node: "paragraph", props: Self.paragraphProps, runs: [InlineRun("Rich draft paragraph.")],
-                id: "rb-1"),
-            BlockNoteBlock(
-                node: "checkListItem", props: Self.paragraphProps + [("checked", .bool(false))],
-                runs: [InlineRun("Checklist item")], id: "rb-2"),
-        ]
-        let server = AcceptanceServerStub(owner: owner, state: BlockNoteYjs.encode(blocks, clientID: 1))
-        server.install()
-
-        // 1. Enable switch, author edits offline, flush into PendingDraft + ReplicaStore outbox.
-        env.defaults.set(true, forKey: NativeEditorPreference.key)
-        let open1 = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
-        env.model.seedNativeMetadataIfNeeded()
-        await open1.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .native(let session1) = open1.route else { return XCTFail("expected native session") }
-
-        server.isOffline = true
-        session1.textView.selectedRange = NSRange(location: 0, length: 0)
-        session1.input?.textViewDidChangeSelection(session1.textView)
-        session1.textView.insertText("Rich ")
-        XCTAssertTrue(session1.input?.toggleCheckbox(blockID: "rb-2") == true)
-        let settled = await session1.settle()
-        XCTAssertTrue(settled)
-        open1.updateTitle("Rich Retained Title", viewModel: env.model)
-        open1.flushPendingSave()
-        await waitUntil { env.model.saveCoordinator.storedDraft(documentID: env.documentID)?.replica != nil }
-        open1.close()
-
-        // 2. Disable switch: background sync still replays via applyCollaborationYDocUpdate (never classic markdown).
-        env.defaults.set(false, forKey: NativeEditorPreference.key)
-        server.isOffline = false
-        await env.model.saveCoordinator.syncPendingDrafts()
-        await waitUntil { !server.patchedUpdates.isEmpty && server.titles.contains("Rich Retained Title") }
-        XCTAssertTrue(server.classicMarkdownPatches.isEmpty, "native draft must never downgrade to Markdown PATCH")
-
-        // 3. Reopen while switch is OFF: owned document stays preserved read-only; classic enqueue no-ops.
-        let relaunched = env.relaunch()
-        let open2 = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
-        defer { open2.close() }
-        await open2.open(viewModel: relaunched, isOffline: true, canUpdate: true)
-        guard case .native(let preservedSession) = open2.route else {
-            return XCTFail("owned native document must reopen as preserved native read-only")
-        }
-        XCTAssertEqual(open2.editUnavailableReason, .nativeSwitchOff)
-        XCTAssertNil(preservedSession.input)
-        XCTAssertFalse(relaunched.canStartEditing)
-        let beforeDraft = env.model.saveCoordinator.storedDraft(documentID: env.documentID)
-        relaunched.saveCoordinator.enqueue(documentID: env.documentID, title: "Clobber", markdown: "Classic clobber")
-        XCTAssertEqual(env.model.saveCoordinator.storedDraft(documentID: env.documentID), beforeDraft)
-        open2.close()
-
-        // 4. Re-enable switch: the exact same replica resumes authoring.
-        env.defaults.set(true, forKey: NativeEditorPreference.key)
-        let relaunched2 = env.relaunch()
-        let open3 = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
-        defer { open3.close() }
-        await open3.open(viewModel: relaunched2, isOffline: false, canUpdate: true)
-        guard case .native(let resumed) = open3.route else { return XCTFail("expected resumed native session") }
-        XCTAssertNotNil(resumed.input)
-        XCTAssertNil(open3.editUnavailableReason)
-        XCTAssertTrue(resumed.surface.blocks[0].runs.map(\.text).joined().hasPrefix("Rich "))
-
-        // 5. Untouched document opens in ClassicEditorView when switch is OFF.
-        env.defaults.set(false, forKey: NativeEditorPreference.key)
-        let untouched = makeAcceptanceEnvironment(defaults: env.defaults, directory: env.directory)
-        let openUntouched = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
-        defer { openUntouched.close() }
-        await openUntouched.open(viewModel: untouched.model, isOffline: false, canUpdate: true)
-        guard case .classic = openUntouched.route else {
-            return XCTFail("untouched document with switch OFF must open classic")
-        }
-    }
-
     // MARK: - 3. Classic Editor & BlockNoteYjs.applyEdit Non-Regression
 
     func testClassicEditorAndBlockNoteApplyEditNonRegression() async throws {
-        let env = makeAcceptanceEnvironment()
+        // The classic route is only reachable through the injected flag now.
+        let env = makeAcceptanceEnvironment(nativeEditorEnabled: { false })
         defer { env.clean() }
-        // The switch is on by default now; this test drives the classic route explicitly.
-        env.defaults.set(false, forKey: NativeEditorPreference.key)
-        XCTAssertFalse(NativeEditorPreference.isEnabled(env.defaults), "an explicit off must stay off")
 
         // Build a rich YDoc baseline with callout + paragraph + auxiliary root.
         let doc = YDoc(clientID: 12, gc: true)
@@ -332,10 +250,10 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         let server = AcceptanceServerStub(owner: owner, state: Data([0, 0]))
         server.serverContent = "- [ ] Todo one\n- [x] Done two"
         server.install()
-        let open = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = open.route else { return XCTFail("must open classic with switch OFF") }
+        guard case .classic = open.route else { return XCTFail("must open classic when native is disabled") }
         await env.model.load()
         XCTAssertEqual(env.model.blocks.count, 2)
         env.model.setHidesCompletedChecklistItems(true)
@@ -352,7 +270,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     func testNewDocumentSubpageAndOfflineLocalCreateMigration() async throws {
         let env = makeAcceptanceEnvironment(autosaveInterval: .milliseconds(50))
         defer { env.clean() }
-        env.defaults.set(true, forKey: NativeEditorPreference.key)
 
         // Part A: Online new document entry intent + addSubpage + title-only & title+body saves.
         let server = AcceptanceServerStub(owner: owner, state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: 1))
@@ -368,7 +285,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             autosaveInterval: .milliseconds(50),
             availability: OnlineAvailability(userDefaults: env.defaults),
             nativeEditorEnabled: { true })
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected native session") }
@@ -416,7 +333,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             availability: OnlineAvailability(userDefaults: env.defaults),
             nativeEditorEnabled: { true })
 
-        let offlineOpen = NativeEditorOpen(preference: { true })
+        let offlineOpen = NativeEditorOpen()
         defer { offlineOpen.close() }
         await offlineOpen.open(viewModel: localModel, isOffline: true, canUpdate: true)
         guard case .native(let localSession) = offlineOpen.route else {
@@ -493,7 +410,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             })
         let env = makeAcceptanceEnvironment(connectivity: offlineConnectivity)
         defer { env.clean() }
-        env.defaults.set(true, forKey: NativeEditorPreference.key)
         await waitUntil { env.model.availability.isOffline }
 
         env.model.saveCoordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0", collaborationWsUrl: nil))
@@ -509,11 +425,10 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         // Active native session resists late formatted-content clobber.
         let onlineEnv = makeAcceptanceEnvironment()
         defer { onlineEnv.clean() }
-        onlineEnv.defaults.set(true, forKey: NativeEditorPreference.key)
         let server = AcceptanceServerStub(owner: owner, state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: 1))
         server.serverContent = "Stale server export"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: onlineEnv.model, isOffline: false, canUpdate: true)
         guard case .native = open.route else { return XCTFail("expected native session") }
@@ -837,23 +752,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
                 "stage identifier must be ASCII alphanumeric: \(stage.rawValue)")
         }
 
-        // Separate opt-in preference: native editor alone does not enable diagnostics collection.
-        let prefSuite = "NativeEditorDiagnosticsPref.\(UUID())"
-        let prefDefaults = UserDefaults(suiteName: prefSuite)!
-        defer { prefDefaults.removePersistentDomain(forName: prefSuite) }
-        XCTAssertFalse(NativeEditorDiagnosticsPreference.isEnabled(prefDefaults))
-        let prefStore = NativeEditorDiagnosticsStore(maxSamples: 8, maxSessions: 4, userDefaults: prefDefaults)
-        XCTAssertFalse(prefStore.isCollecting)
-        prefDefaults.set(true, forKey: NativeEditorPreference.key)
-        prefStore.refreshCollectionPreference(prefDefaults)
-        XCTAssertFalse(prefStore.isCollecting, "native editor switch alone must not start collection")
-        prefDefaults.set(true, forKey: NativeEditorDiagnosticsPreference.key)
-        prefStore.refreshCollectionPreference(prefDefaults)
-        XCTAssertTrue(prefStore.isCollecting)
-        prefDefaults.set(false, forKey: NativeEditorPreference.key)
-        prefStore.refreshCollectionPreference(prefDefaults)
-        XCTAssertFalse(prefStore.isCollecting, "disabling native editor must disable collection")
-
         // minSessionSeq floor on reset() ignores pre-reset async teardown writes.
         let floorStore = NativeEditorDiagnosticsStore(maxSamples: 8, maxSessions: 4, forcedCollection: true)
         let staleSeq = floorStore.beginSession()
@@ -900,6 +798,12 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertNotNil(fifoMailbox.tookMeasuringWaitMs(), "tracked tail C must report wait")
         NativeEditorDiagnosticsStore.shared.setForcedCollection(nil)
     }
+
+    #if DEBUG
+        func testDiagnosticsCollectByDefaultInDebugBuilds() {
+            XCTAssertTrue(NativeEditorDiagnosticsStore().isCollecting)
+        }
+    #endif
 
     func testTimeToEditRequiresFirstResponderReady() async throws {
         NativeEditorDiagnosticsStore.shared.reset()
@@ -1328,8 +1232,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         let nativeSessions: NativeSessionRegistry
         let documentID: UUID
         var replicaDirectory: URL { directory.appendingPathComponent("ReplicaDrafts") }
-        let makeModel: @MainActor () -> EditorViewModel
-        @MainActor func relaunch() -> EditorViewModel { makeModel() }
         func clean() {
             MockURLProtocol.reset()
             defaults.removePersistentDomain(forName: suite)
@@ -1338,15 +1240,14 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     }
 
     private func makeAcceptanceEnvironment(
-        defaults existingDefaults: UserDefaults? = nil,
-        directory existingDirectory: URL? = nil,
         autosaveInterval: Duration = .seconds(10),
-        connectivity: ConnectivityMonitor? = nil
+        connectivity: ConnectivityMonitor? = nil,
+        nativeEditorEnabled: (@MainActor () -> Bool)? = nil
     ) -> AcceptanceEnv {
         MockURLProtocol.reset()
         let suite = "NativeEditorAcceptanceTests.\(UUID())"
-        let defaults = existingDefaults ?? UserDefaults(suiteName: suite)!
-        let directory = existingDirectory ?? FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let defaults = UserDefaults(suiteName: suite)!
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let documentID = UUID()
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let sharedAttachmentStore = PendingAttachmentStore(
@@ -1370,7 +1271,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
                 attachmentStore: attachmentStore,
                 listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { NativeEditorPreference.isEnabled(defaults) }
+            coordinator.nativeEditorEnabled = nativeEditorEnabled ?? { true }
             coordinator.nativeSessions = nativeSessions
             let availability =
                 connectivity.map { OnlineAvailability(connectivity: $0, userDefaults: defaults) }
@@ -1380,7 +1281,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
                 signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content,
                 childrenCache: children, listCache: DocumentCacheStore(userDefaults: defaults),
                 autosaveInterval: autosaveInterval, availability: availability,
-                nativeEditorEnabled: { NativeEditorPreference.isEnabled(defaults) })
+                nativeEditorEnabled: nativeEditorEnabled)
         }
         let model = makeModel()
         return AcceptanceEnv(
@@ -1390,7 +1291,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             attachmentStore: sharedAttachmentStore,
             creates: PendingDocumentCreateStore(userDefaults: defaults),
             nativeSessions: nativeSessions,
-            documentID: documentID, makeModel: makeModel)
+            documentID: documentID)
     }
 }
 
@@ -1403,7 +1304,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
     private var _serverContent = "First paragraph."
     private var _isOffline = false
     private var _patchedUpdates: [Data] = []
-    private var _classicMarkdownPatches: [String] = []
     private var _titles: [String] = []
     private var _createdIDsByTitle: [String: UUID] = [:]
     private var _uploadedAttachmentDocIDs: [UUID] = []
@@ -1423,7 +1323,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
         set { locked { _serverContent = newValue } }
     }
     var patchedUpdates: [Data] { locked { _patchedUpdates } }
-    var classicMarkdownPatches: [String] { locked { _classicMarkdownPatches } }
     var titles: [String] { locked { _titles } }
     var createdIDsByTitle: [String: UUID] {
         get { locked { _createdIDsByTitle } }
@@ -1537,9 +1436,6 @@ private final class AcceptanceServerStub: @unchecked Sendable {
                             _serverTitle = title
                             _titles.append(title)
                         }
-                    }
-                    if let content = obj["content"] as? String {
-                        locked { _classicMarkdownPatches.append(content) }
                     }
                 }
                 let docID = path.split(separator: "/").compactMap({ UUID(uuidString: String($0)) }).first ?? UUID()

@@ -10,7 +10,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
 
     // MARK: - Routing
 
-    func testOfflineClassicDraftRoutesToWaitingClassicWithoutNetworkWhenSwitchOnAndClassicWhenOff() async {
+    func testOfflineClassicDraftRoutesToWaitingClassicWithoutNetwork() async {
         let env = makeEnvironment()
         defer { env.clean() }
         let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState("Server canonical body"))
@@ -20,25 +20,16 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 documentID: env.documentID, title: "Offline Title", markdown: "Waiting body text",
                 updatedAt: Date()))
 
-        let openOn = NativeEditorOpen(preference: { true })
-        defer { openOn.close() }
-        await openOn.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .waitingClassicEdits = openOn.route else {
-            return XCTFail("switch on + offline classic draft must route to .waitingClassicEdits, got \(openOn.route)")
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
+        guard case .waitingClassicEdits = open.route else {
+            return XCTFail("an offline classic draft must route to .waitingClassicEdits, got \(open.route)")
         }
         XCTAssertTrue(env.model.isNativeRouteActive)
         XCTAssertEqual(env.model.title, "Offline Title")
         XCTAssertEqual(server.log.methods, [], "offline open must issue zero network requests")
         XCTAssertEqual(env.coordinator.nativeOwnership(documentID: env.documentID), .none)
-        openOn.close()
-
-        let openOff = NativeEditorOpen(preference: { false })
-        defer { openOff.close() }
-        await openOff.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .classic = openOff.route else {
-            return XCTFail("switch off must keep .classic, got \(openOff.route)")
-        }
-        XCTAssertEqual(server.log.methods, [])
     }
 
     /// A sign-in change reopens a waiting-classic drain and a native session opened while the
@@ -53,7 +44,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         // A waiting-classic drain must re-ask under the account now known.
         env.drafts.save(
             PendingDraft(documentID: env.documentID, title: "Offline", markdown: "Waiting", updatedAt: Date()))
-        let waiting = NativeEditorOpen(preference: { true })
+        let waiting = NativeEditorOpen()
         defer { waiting.close() }
         await waiting.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = waiting.route else {
@@ -64,16 +55,11 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         env.drafts.remove(documentID: env.documentID)
 
         // The classic route never reopens.
-        let classic = NativeEditorOpen(preference: { false })
-        defer { classic.close() }
-        await classic.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = classic.route else { return XCTFail("expected .classic, got \(classic.route)") }
-        XCTAssertFalse(nativeEditorReopensOnSignInChange(route: classic.route))
-        classic.close()
+        XCTAssertFalse(nativeEditorReopensOnSignInChange(route: .classic))
 
         // A native session with no input row was opened while the account was unconfirmed.
         env.model.signedInUser.clear()
-        let unconfirmed = NativeEditorOpen(preference: { true })
+        let unconfirmed = NativeEditorOpen()
         defer { unconfirmed.close() }
         await unconfirmed.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let readOnly) = unconfirmed.route else {
@@ -87,7 +73,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
 
         // A mounted native editor keeps its session.
         env.model.signedInUser.remember(owner)
-        let mounted = NativeEditorOpen(preference: { true })
+        let mounted = NativeEditorOpen()
         defer { mounted.close() }
         await mounted.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let writable) = mounted.route else {
@@ -98,7 +84,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         mounted.close()
     }
 
-    func testPreDocs6ServerKeepsClassicRouteEvenWithSwitchOn() async {
+    func testPreDocs6ServerKeepsClassicRoute() async {
         let env = makeEnvironment()
         defer { env.clean() }
         env.coordinator.noteServerConfig(ServerConfig(releaseVersion: "5.2.0", collaborationWsUrl: nil))
@@ -106,7 +92,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             PendingDraft(
                 documentID: env.documentID, title: "Legacy Title", markdown: "Legacy body", updatedAt: Date()))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .classic = open.route else {
@@ -129,7 +115,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertTrue(env.model.isWaitingClassicFailed)
         let requestsBeforeOpen = server.log.methods.count
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -161,7 +147,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 updatedAt: Date(),
                 baseline: DraftBaseline(serverUpdatedAt: baselineDate, markdown: "Old body", title: "Server Title")))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
 
@@ -200,7 +186,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 updatedAt: Date(),
                 baseline: DraftBaseline(serverUpdatedAt: baselineDate, markdown: "Initial", title: "Server Title")))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -240,7 +226,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         relaunched.noteEditorAppeared()
         XCTAssertTrue(relaunched.saveCoordinator.hasOpenEditorForTesting(documentID: env.documentID))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: relaunched, isOffline: false, canUpdate: true)
 
@@ -279,7 +265,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 updatedAt: Date(),
                 baseline: DraftBaseline(serverUpdatedAt: oldBaseline, markdown: "Original", title: "Server Title")))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         await waitUntil { env.model.visibleNativeSyncConflict != nil }
@@ -315,7 +301,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 updatedAt: Date(),
                 baseline: DraftBaseline(serverUpdatedAt: oldBaseline, markdown: "Original", title: "Server Title")))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         await waitUntil { env.model.visibleNativeSyncConflict != nil }
@@ -359,7 +345,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await env.coordinator.syncPendingDrafts()
         XCTAssertTrue(env.model.isWaitingClassicFailed)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -410,7 +396,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await env.coordinator.syncPendingDrafts()
         XCTAssertTrue(env.model.isWaitingClassicFailed)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else { return XCTFail("expected .waitingClassicEdits") }
@@ -443,7 +429,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         env.creates.save(record)
         let relaunched = env.relaunch()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: relaunched, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -483,7 +469,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             documentID: env.documentID, title: "Doomed Title", markdown: "Local edit\n\n![pic](\(placeholder))")
         await env.coordinator.syncPendingDrafts()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -520,7 +506,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await env.coordinator.syncPendingDrafts()
         XCTAssertTrue(env.model.isWaitingClassicFailed)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -544,7 +530,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         env.drafts.save(
             PendingDraft(documentID: env.documentID, title: "Unsynced", markdown: "Body", updatedAt: Date()))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -590,7 +576,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         XCTAssertTrue(env.coordinator.isWaitingClassicInFlight(documentID: env.documentID))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -640,7 +626,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         relaunchedOffline.noteEditorAppeared()
         XCTAssertTrue(relaunchedOffline.saveCoordinator.hasOpenEditorForTesting(documentID: env.documentID))
 
-        let openOffline = NativeEditorOpen(preference: { true })
+        let openOffline = NativeEditorOpen()
         defer { openOffline.close() }
         await openOffline.open(viewModel: relaunchedOffline, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = openOffline.route else {
@@ -686,7 +672,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let relaunchedOnline = env.relaunch()
         relaunchedOnline.noteEditorAppeared()
 
-        let openOnline = NativeEditorOpen(preference: { true })
+        let openOnline = NativeEditorOpen()
         defer { openOnline.close() }
         await openOnline.open(viewModel: relaunchedOnline, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = openOnline.route else {
@@ -745,7 +731,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             env.drafts.allDraftsOfEveryAccount().first { $0.documentID == local.id }?.markdown,
             "Private other account draft")
 
-        let openNilOffline = NativeEditorOpen(preference: { true })
+        let openNilOffline = NativeEditorOpen()
         defer { openNilOffline.close() }
         await openNilOffline.open(viewModel: relaunchedNil, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = openNilOffline.route else {
@@ -756,7 +742,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertFalse(relaunchedNil.saveCoordinator.hasWritableOpenEditorForTesting(documentID: env.documentID))
         openNilOffline.close()
 
-        let openNilOnline = NativeEditorOpen(preference: { true })
+        let openNilOnline = NativeEditorOpen()
         defer { openNilOnline.close() }
         await openNilOnline.open(viewModel: relaunchedNil, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = openNilOnline.route else {
@@ -798,7 +784,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             env.drafts.allDraftsOfEveryAccount().first { $0.documentID == local.id }?.markdown,
             "Private other account draft")
 
-        let openOther = NativeEditorOpen(preference: { true })
+        let openOther = NativeEditorOpen()
         defer { openOther.close() }
         await openOther.open(viewModel: relaunchedOther, isOffline: false, canUpdate: true)
         guard case .native(let otherSession) = openOther.route else {
@@ -863,7 +849,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 documentID: env.documentID, title: "Draft Title", markdown: "Draft body",
                 updatedAt: Date()))
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -901,7 +887,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let closeGate = Latch(open: true)
         defer { closeGate.open() }
         let open = NativeEditorOpen(
-            preference: { true },
             replicaHooks: .init(beforeMessage: { await closeGate.passing() }))
         defer { open.close() }
 
@@ -983,7 +968,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         env.coordinator.recordConflict(documentID: env.documentID, serverUpdatedAt: serverDate)
         env.model.signedInUser.clear()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         // With no account known the draft is shown to nobody, so it never routes to its edits.
@@ -1029,7 +1014,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         env.coordinator.retainOpenEditor(documentID: createdServerID, isWritable: true)
         defer { env.coordinator.releaseOpenEditor(documentID: createdServerID, wasWritable: true) }
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -1083,7 +1068,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         server.serverUpdatedAt = "2026-11-07T11:00:00Z"
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: relaunched, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {
@@ -1204,7 +1189,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await env.coordinator.syncPendingDrafts()
         XCTAssertTrue(env.model.isWaitingClassicFailed)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .waitingClassicEdits = open.route else {

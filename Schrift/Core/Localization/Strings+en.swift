@@ -496,15 +496,9 @@ enum Strings_en {
         .native_editor_block_insert_below: "Insert block below",
         .native_editor_paste_unavailable: "This copied content can't be pasted here. Nothing was changed.",
         .native_editor_paste_and_match_style: "Paste and Match Style",
-        .profile_native_editor: "Native editor (experimental)",
-        .profile_native_editor_footer:
-            "Applies when you next open a document. Supports text, formatting, headings, lists, checklists, quotes, code blocks, toggles, callouts, tables, columns, media, math, diagrams, page links and mentions, plus offline and live collaboration. A document containing a block the native editor can't edit yet opens read-only.",
         .native_editor_preserved_title: "Preserved document",
         .native_editor_preserved_body:
             "This document has a structure the native reader cannot display yet. Its original content is preserved.",
-        .profile_live_collaboration: "Live collaboration",
-        .profile_live_collaboration_footer:
-            "Live collaboration syncs your edits with others in real time when your server supports it.",
         .profile_server: "Server",
         .profile_server_footer: "The app connects to any Schrift server using your existing web session.",
         .profile_connected: "Connected",
@@ -551,12 +545,9 @@ enum Strings_en {
             "The language your server uses for emails and shared content. The app's own language is in Preferences.",
         // Toast
         .toast_link_copied: "Link copied",
-        .profile_native_editor_diagnostics_collect: "Collect native editor diagnostics",
         .profile_native_editor_diagnostics: "Copy native editor diagnostics",
         .toast_diagnostics_copied: "Diagnostics copied",
         .toast_text_copied: "Text copied",
-        .native_editor_owned_read_only_body:
-            "This document is saved in the native editor's format. Editing is unavailable while the native editor is off; turn it on in Profile to continue.",
         .native_editor_owned_unavailable_title: "Native document unavailable",
         .native_editor_owned_unavailable_body:
             "This document belongs to the native editor, but its saved copy can't be read. It stays read-only so the classic editor can't overwrite it.",

@@ -320,9 +320,6 @@ struct EditorView: View {
     @Environment(DocumentCollaborationManager.self) private var collaboration: DocumentCollaborationManager?
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.scenePhase) private var scenePhase
-    /// Followed while open: a native document leaves or rejoins its room (PR09b).
-    @AppStorage(LiveCollaborationPreference.key) private var liveCollaboration =
-        LiveCollaborationPreference.defaultValue
 
     private var showsOffline: Bool { isOffline || viewModel.availability.isOffline }
 
@@ -410,17 +407,6 @@ struct EditorView: View {
             syncMentionLoader()
             childrenLoadTask?.cancel()
             childrenLoadTask = Task { await viewModel.loadChildren() }
-        }
-        .onChange(of: liveCollaboration) { _, enabled in
-            nativeOpen.liveSettingChanged(viewModel: viewModel, isOffline: showsOffline)
-            // The switch is the off switch for the classic socket too: a session opened while it
-            // was on must not stay writable. Its pending live snapshot is sent first, so edits the
-            // socket never delivered aren't lost; turning it back on takes effect at the next
-            // open, reconnect or resume.
-            if !enabled {
-                viewModel.flushPendingChanges()
-                collaboration?.closeAll()
-            }
         }
         .onChange(of: signInGeneration) { _, _ in
             syncMentionLoader()

@@ -35,16 +35,16 @@ final class LiveCollaborationAvailabilityTests: XCTestCase {
 
     // MARK: - Native live gate (PR09a)
 
-    func testNativeLiveNeedsAllFourInputs() {
+    func testNativeLiveNeedsAllThreeInputs() {
         XCTAssertTrue(
             nativeLiveCollaborationEligible(
-                nativeEnabled: true, liveEnabled: true, serverSupports: true, canUpdate: true))
-        for missing in 0..<4 {
-            var inputs = [true, true, true, true]
+                nativeEnabled: true, serverSupports: true, canUpdate: true))
+        for missing in 0..<3 {
+            var inputs = [true, true, true]
             inputs[missing] = false
             XCTAssertFalse(
                 nativeLiveCollaborationEligible(
-                    nativeEnabled: inputs[0], liveEnabled: inputs[1], serverSupports: inputs[2], canUpdate: inputs[3]),
+                    nativeEnabled: inputs[0], serverSupports: inputs[1], canUpdate: inputs[2]),
                 "input \(missing) is required")
         }
     }

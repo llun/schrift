@@ -484,15 +484,9 @@ enum Strings_fr {
         .native_editor_block_insert_above: "Insérer un bloc au-dessus",
         .native_editor_block_insert_below: "Insérer un bloc en dessous",
         .native_editor_paste_unavailable: "Ce contenu copié ne peut pas être collé ici. Rien n’a été modifié.",
-        .profile_native_editor: "Éditeur natif (expérimental)",
-        .profile_native_editor_footer:
-            "S’applique à la prochaine ouverture d’un document. Prend en charge texte, mise en forme, titres, listes, listes de tâches, citations, blocs de code, sections repliables, encadrés, tableaux, colonnes, médias, maths, diagrammes, liens de page et mentions, ainsi que le mode hors ligne et la collaboration en direct. Un document contenant un bloc que l’éditeur natif ne peut pas encore modifier s’ouvre en lecture seule.",
         .native_editor_preserved_title: "Document préservé",
         .native_editor_preserved_body:
             "La structure de ce document ne peut pas encore être affichée par le lecteur natif. Son contenu original est préservé.",
-        .profile_live_collaboration: "Collaboration en direct",
-        .profile_live_collaboration_footer:
-            "La collaboration en direct synchronise vos modifications avec les autres en temps réel lorsque votre serveur la prend en charge.",
         .profile_server: "Serveur",
         .profile_server_footer:
             "L’application se connecte à n’importe quel serveur Schrift à l’aide de votre session Web existante.",
@@ -540,8 +534,6 @@ enum Strings_fr {
             "La langue utilisée par votre serveur pour les e-mails et le contenu partagé. La langue de l’application se trouve dans Préférences.",
         // Toast
         .toast_link_copied: "Lien copié",
-        .native_editor_owned_read_only_body:
-            "Ce document est enregistré au format de l'éditeur natif. La modification est indisponible tant que l'éditeur natif est désactivé ; activez-le dans le profil pour continuer.",
         .native_editor_owned_unavailable_title: "Document natif indisponible",
         .native_editor_owned_unavailable_body:
             "Ce document appartient à l'éditeur natif, mais sa copie enregistrée est illisible. Il reste en lecture seule pour que l'éditeur classique ne puisse pas l'écraser.",
@@ -555,7 +547,6 @@ enum Strings_fr {
             "Certaines copies de documents sur cet appareil sont illisibles, donc aucun document ne peut être modifié ici. Les mettre de côté déplace ces copies dans un dossier distinct sur cet appareil. Leurs fichiers sont conservés mais ne sont plus ouverts, et les modifications jamais synchronisées qu'elles contiennent ne seront pas envoyées. Les autres documents pourront ensuite être modifiés à nouveau.",
         .profile_recover_drafts_set_aside_success:
             "Copies illisibles mises de côté. Les autres documents peuvent à nouveau être modifiés.",
-        .profile_native_editor_diagnostics_collect: "Collecter les diagnostics de l’éditeur natif",
         .profile_recover_drafts_failure:
             "Impossible de récupérer les brouillons. Ils restent enregistrés sur cet appareil.",
         .native_editor_read_only_unfamiliar_block:

@@ -485,15 +485,9 @@ enum Strings_nl {
         .native_editor_block_insert_below: "Blok eronder invoegen",
         .native_editor_paste_unavailable:
             "Deze gekopieerde inhoud kan hier niet worden geplakt. Er is niets gewijzigd.",
-        .profile_native_editor: "Native editor (experimenteel)",
-        .profile_native_editor_footer:
-            "Wordt toegepast wanneer je een document opnieuw opent. Ondersteunt tekst, opmaak, koppen, lijsten, checklists, citaten, codeblokken, inklapbare secties, toelichtingsblokken, tabellen, kolommen, media, wiskunde, diagrammen, paginalinks en vermeldingen, plus offline werken en live samenwerken. Een document met een blok dat de native editor nog niet kan bewerken, wordt alleen-lezen geopend.",
         .native_editor_preserved_title: "Document behouden",
         .native_editor_preserved_body:
             "De native lezer kan de structuur van dit document nog niet weergeven. De oorspronkelijke inhoud blijft behouden.",
-        .profile_live_collaboration: "Live samenwerken",
-        .profile_live_collaboration_footer:
-            "Live samenwerken synchroniseert bewerkingen in realtime met anderen wanneer de server dit ondersteunt.",
         .profile_server: "Server",
         .profile_server_footer: "De app maakt verbinding met elke Schrift-server via uw bestaande websessie.",
         .profile_connected: "Verbonden",
@@ -540,8 +534,6 @@ enum Strings_nl {
             "De taal die je server gebruikt voor e-mails en gedeelde inhoud. De taal van de app vind je bij Voorkeuren.",
         // Toast
         .toast_link_copied: "Link gekopieerd",
-        .native_editor_owned_read_only_body:
-            "Dit document is opgeslagen in de indeling van de native editor. Bewerken is niet beschikbaar zolang de native editor uit staat; zet hem aan in het profiel om door te gaan.",
         .native_editor_owned_unavailable_title: "Native document niet beschikbaar",
         .native_editor_owned_unavailable_body:
             "Dit document hoort bij de native editor, maar de opgeslagen kopie kan niet worden gelezen. Het blijft alleen-lezen zodat de klassieke editor het niet kan overschrijven.",
@@ -555,7 +547,6 @@ enum Strings_nl {
             "Sommige kopieën van documenten op dit apparaat zijn onleesbaar, waardoor hier geen document kan worden bewerkt. Apart zetten verplaatst die kopieën naar een aparte map op dit apparaat. De bestanden blijven bewaard maar worden niet meer geopend, en wijzigingen erin die nooit zijn gesynchroniseerd, worden niet verzonden. Andere documenten kun je daarna weer bewerken.",
         .profile_recover_drafts_set_aside_success:
             "Onleesbare kopieën apart gezet. Andere documenten kun je weer bewerken.",
-        .profile_native_editor_diagnostics_collect: "Diagnostiek van native editor verzamelen",
         .profile_recover_drafts_failure:
             "De concepten konden niet worden hersteld. Ze blijven op dit apparaat opgeslagen.",
         .native_editor_read_only_unfamiliar_block:

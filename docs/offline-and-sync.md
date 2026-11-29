@@ -7,9 +7,8 @@
 > [`architecture.md`](architecture.md) for the overall architecture and
 > [`AGENTS.md`](../AGENTS.md) for the operational conventions.
 
-> **Native typing activation:** with the `schrift.nativeEditor` switch on (on by
-> default), eligible Docs 6 documents type into a durable replica and save
-> through the coordinator; see "Native typing activation" below. Old
+> **Native typing activation:** eligible Docs 6 documents type into a durable
+> replica and save through the coordinator; see "Native typing activation" below. Old
 > Markdown-draft migration, local-create key migration and a total shadow for
 > rich documents are not done. The checkpoints below record how the components
 > were built.
@@ -118,9 +117,8 @@ file or directory exists, so a crash leaves a marker without a replica (read-onl
 never the reverse. Once marked, `DocumentSaveCoordinator.enqueue` refuses every classic
 and live save for the document even after a successful save removed its draft, and
 `EditorViewModel.canStartEditing` is false. `NativeEditorOpen` checks the marker
-before any network and regardless of the switch: it restores the replica (read-only
-with a "turn the switch on" notice while the switch is off), and shows a
-preserved-unavailable state when the replica is quarantined or missing (re-seeded with the switch on; see below), the marker data
+before any network: it restores the replica (read-only when the user cannot edit), and shows a
+preserved-unavailable state when the replica is quarantined or missing (re-seeded; see below), the marker data
 is corrupt, or the replica belongs to another account. Corrupt marker data, or a
 replica directory without any marker data, answers "owned" for every document: ownership
 is unknown, so nothing is classic-editable. One document has one owner; another
@@ -186,18 +184,17 @@ in memory; reopen uses the earlier durable revision.
 
 ## Native typing activation (PR02 slice B)
 
-Typing turns on at open only when all of these hold: the switch is on, the server is
+Typing turns on at open only when all of these hold: the server is
 Docs 6, the signed-in user has `abilities.update`, the document is not a pending
 create or delete, no live owner holds it, it projects fully (fully modeled with a
-Markdown shadow), and there is no classic draft or queued classic save. With the switch on,
-a server document with waiting classic edits (a classic `PendingDraft`, a queued classic save,
+Markdown shadow), and there is no classic draft or queued classic save. A server document with waiting classic edits (a classic `PendingDraft`, a queued classic save,
 or a checkpointed create's classic draft) opens on the read-only `.waitingClassicEdits` route
 inside `NativeDocumentShellView` rather than `ClassicEditorView`: the title and formatted blocks
 render read-only (with selectable text and queued photos), a notice card under the title reports
 waiting offline, syncing, or failed (offering Retry, Copy text, and confirmed Discard), conflicts
 use the existing pill and `ConflictSheetView`, online open and reconnect kick the serialized
 classic replay without blocking checkpointed-create migration, and once acknowledged the route
-reopens natively from the server's Yjs state. With the switch off (or on a pre-Docs 6 server),
+reopens natively from the server's Yjs state. On a pre-Docs 6 server,
 classic drafts keep the classic route. An unsent local create (no server id yet) whose draft
 and queued photos can carry over safely converts to a native replica at the start of each replay
 pass, before the create pass, and on open, so it lands on the native route; a local create whose
@@ -207,22 +204,22 @@ documents (`!session.canType`) included, though never while `mayType` is false (
 durable replica with the standard ownership marker and opens it read-only (no journal,
 no typing, no live socket), so it restores offline on the next open and gains typing
 automatically if a reader is later promoted to writer. Only a signed-out open (no
-account/scope) stays in the in-memory read-only view without a replica; switch-off,
-legacy servers, pending local work, and local documents are unchanged.
-With the switch on, a failed config or raw-state fetch, an unreadable fetched state
+account/scope) stays in the in-memory read-only view without a replica; legacy servers,
+pending local work, and local documents are unchanged.
+A failed config or raw-state fetch, an unreadable fetched state
 and a failed seed show the native error state with Retry; they never mount the
 classic editor. An offline or unreachable open with no replica and no cached copy
 shows "Go online to open this page".
 
 - **Owned replica:** restored offline-first, with no request (read-only when the user
-  cannot edit, the document is not typeable, or the switch is off). Online, the raw server
+  cannot edit or the document is not typeable). Online, the raw server
   state is then fetched and integrated into the same durable owner (journaled before
   display). A converted Markdown response is never installed over native state.
 - **No replica:** the raw state is fetched, `ReplicaStore.create` writes the marker
   and the checkpoint, and the replica is restored (with typing on only when writable,
   otherwise read-only with no journal or live socket).
 - **Marker without a replica** (a crash between the marker and the first manifest):
-  with the switch on, the marker is cleared only when no manifest, quarantine, draft
+  the marker is cleared only when no manifest, quarantine, draft
   or queued/in-flight save exists, and the unowned route then re-seeds it from the
   server (or, offline, shows the cached classic copy or "Go online to open this page").
   Otherwise it stays read-only.
@@ -269,8 +266,8 @@ authoring and reports `.failed`; the journal bytes stay durable.
 
 **Reconnect and accounts.** Coming back online integrates the fetched state again.
 A5's `isLiveReplicaHeld` rules are unchanged, and a native session never uses the
-current editor's live write path. With the Live collaboration preference on, a native
-document also joins its room (PR09a): remote updates are journaled into the same replica
+current editor's live write path. A native document also joins its room when the
+server advertises one (PR09a): remote updates are journaled into the same replica
 before they show, and local updates go out only after they are journaled. HTTP saving is
 unchanged and still the durable path. A dropped socket dials again with backoff, the
 background closes it and the foreground dials at once, and every handshake offers what was
@@ -331,8 +328,7 @@ that landed before the record went is refused by its own slot). The classic pass
 records (no Markdown names them) and runs native ones after every classic one. The lease finds
 the block anywhere in the document (a block moved into a column group after it was picked, or one
 nested under a column's paragraph, included; it walks block structure only, and a block it finds
-but cannot address, or a search cut by depth, waits rather than drops), writes a closed document only through the editor open's typing gate (the native
-switch, no pending create or delete, no live owner, no classic draft, and `abilities.update` asked
+but cannot address, or a search cut by depth, waits rather than drops), writes a closed document only through the editor open's typing gate (no pending create or delete, no live owner, no classic draft, and `abilities.update` asked
 of the server once; a reader answer, the editor's included, a 403, an API 404, or an answer naming
 another document is a denial remembered per scope, while a missing route — an HTML 404 from a
 proxy during a rollout — or an unreadable body, a timeout, a 5xx, offline or an expired session is
@@ -349,10 +345,10 @@ pending. Offline and transient failures wait for the next pass
 (Retry or Discard). Deleting the document or keeping the server version drops the signed-in account's records for it
 (another account's stay); a record waiting for a later pass says so on its card.
 Existing server-document Markdown drafts sync through the classic replay while rendering
-read-only inside `NativeDocumentShellView` (`.waitingClassicEdits`) when the native switch is on,
-then transition to the editable native page seeded from the server's Yjs state once acknowledged;
-with the switch off they retain the classic route. An unsent local create whose draft and queued
-photos can carry over safely converts to a native replica (switch on, cached Docs 6 org); a local
+read-only inside `NativeDocumentShellView` (`.waitingClassicEdits`),
+then transition to the editable native page seeded from the server's Yjs state once acknowledged.
+An unsent local create whose draft and queued
+photos can carry over safely converts to a native replica (cached Docs 6 org); a local
 create whose photos cannot carry over safely, or whose Markdown `MarkdownYjs` would flatten,
 stays classic and syncs through the classic replay.
 
@@ -374,7 +370,7 @@ stays classic and syncs through the classic replay.
   reopens via `nativeOpen.reopen(...)` so fresh server Yjs state is fetched and seeded cleanly.
 - **Offline local-create seeding & `migrateNativeCreatedDocument`.** `ServerConfigEndpoints`
   persists per-origin Docs 6 capabilities (`usesCollaborationYDocServer`, `collaborationOrg`).
-  When `NativeEditorPreference.isEnabled()` is true and Docs 6 org is known,
+  When the Docs 6 org is known,
   `createLocalDocument` seeds an empty native replica under `localScope` (`documentID: record.localID`)
   alongside a `PendingDraft` carrying `ReplicaDraftReference`. `NativeEditorOpen.canOpen` admits
   local documents and `hasPendingNewDocumentEntry` opens online new documents/subpages in Editing
@@ -384,13 +380,13 @@ stays classic and syncs through the classic replay.
   in `ReplicaStore` (preserving generation, revision, checkpoint, journal, outbox, and provisional
   entries), marks `serverScope` ownership, writes the `serverID` `PendingDraft` before removing
   the `localID` draft and `localScope` replica, re-keys child `PendingDocumentCreate.parentID` and
-  `PendingAttachment.documentID`, and then enqueues or holds on conflict. With the switch on but
-  no cached Docs 6 config there is no org to seed, so the create affordances mint nothing:
+  `PendingAttachment.documentID`, and then enqueues or holds on conflict. With no cached
+  Docs 6 config there is no org to seed, so the create affordances mint nothing:
   offline or under an unsent parent they show `create.needs_online`, and a failed POST keeps its own
   error (`reviveAsLocalDocument` is exempt: it
   must never drop content).
-- **Offline Docs-6 Markdown-cache guard & stale-cache checks.** When `NativeEditorPreference.isEnabled()`
-  is true, the cached server config is Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`,
+- **Offline Docs-6 Markdown-cache guard & stale-cache checks.** When the cached server config is
+  Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`,
   `EditorViewModel.canStartEditing` stays `false` while offline (`isNativeLimitedOfflineRead`
   banner explains the read-only state until online raw Yjs fetch succeeds; existing classic
   `PendingDraft`s remain editable/replayable on classic). Delayed `formattedContent` revalidations
@@ -603,8 +599,7 @@ amendment above; when this was written, editing offline was still blocked.)
 - No live cursors. Saves remain full-overwrite / last-write-wins **when the classic
   path is what's active** — see "Cache stays consistent on save" (§3) below for the
   live-snapshot save path that now runs alongside it. **Live *reading* and, as of
-  C2c, live *writing* now exist** behind
-  the `schrift.liveCollaboration` switch (on by default; Profile → Preferences turns it off) (Milestones C1/C2a/C2b/C2c): when
+  C2c, live *writing* now exist** (Milestones C1/C2a/C2b/C2c): when
   the editor is clean and joined to the Hocuspocus room, inbound Yjs updates are
   applied to the open editor caret-preservingly by the `LiveEditingBridge` (see
   `docs/architecture.md`), and — once the replica is fully modeled — an outbound
@@ -622,10 +617,8 @@ amendment above; when this was written, editing offline was still blocked.)
   suppressed by `isApplyingLiveContent`), and abandoning it on the first forwarded
   keystroke runs the same conflict detection the classic branch runs — a diverged
   stash records a conflict (which then blocks re-entering live-write), a non-diverged
-  one drops silently. This is **opt-in** in production: the flag defaults off, and the
-  C3 Profile toggle (Profile → Preferences → "Live collaboration") is its only writer —
-  a user who enables it makes the live-write branch reachable, so changes to the sync
-  machinery must account for it.
+  one drops silently. The live-write branch is always reachable, so changes to the
+  sync machinery must account for it.
 - Revalidation runs **on open and on explicit pull-to-refresh only** — no
   periodic or background-timer revalidation.
 - No caching of the subpage list (deferred; see "Subpages" below).

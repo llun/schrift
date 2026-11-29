@@ -62,7 +62,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                     "Details: table:largetable"
                 ),
                 (.noEditAccess, .lock, loc[.native_editor_read_only_no_access], nil),
-                (.nativeSwitchOff, .lock, loc[.native_editor_owned_read_only_body], nil),
                 (.pendingSync, .sync, loc[.native_editor_read_only_pending_sync], nil),
                 (.pendingDelete, .delete, loc[.editor_pending_delete], nil),
                 (.classicDraft, .sync, loc[.native_editor_read_only_classic_draft], nil),
@@ -196,7 +195,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             NativeEditorOpen.resolveUnavailableReason(
                 enabled: false, hasEditAccess: true, hasAccount: true, isPendingDelete: true,
                 hasCheckpointedCreate: true, isLiveHeld: true, hasClassicDraft: true, session: typeableSession),
-            .nativeSwitchOff)
+            .noEditAccess)
 
         XCTAssertEqual(
             NativeEditorOpen.resolveUnavailableReason(
@@ -246,7 +245,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             let env = makeEnvironment()
             defer { env.clean() }
             stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: false)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: false)
             guard case .native(let session) = open.route else { return XCTFail("expected .native reader") }
@@ -268,7 +267,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                         node: "paragraph", props: Self.paragraphProps, runs: [InlineRun("Child")], id: "p1")
                 ])
             stubServer(state: BlockNoteYjs.encode([callout], clientID: Self.seedClientID), canUpdate: true)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected .native reader") }
@@ -277,25 +276,12 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                 open.editUnavailableReason, .unfamiliarContent(blockNode: "callout", reason: "nested blocks"))
         }
 
-        // 3. Owned replica with switch off -> .nativeSwitchOff
-        do {
-            let env = makeEnvironment()
-            defer { env.clean() }
-            try seedReplica(env)
-            let open = NativeEditorOpen(preference: { false })
-            defer { open.close() }
-            await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-            guard case .native(let session) = open.route else { return XCTFail("expected owned .native route") }
-            XCTAssertNil(session.input)
-            XCTAssertEqual(open.editUnavailableReason, .nativeSwitchOff)
-        }
-
-        // 4. Owned replica held by live owner -> .liveHeld
+        // 3. Owned replica held by live owner -> .liveHeld
         do {
             let env = makeEnvironment(isLiveHeld: { _ in true })
             defer { env.clean() }
             try seedReplica(env)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected owned .native route") }
@@ -303,35 +289,12 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             XCTAssertEqual(open.editUnavailableReason, .liveHeld)
         }
 
-        // 5. Ownership marker without readable replica (switch off) -> .preservedUnavailable
-        do {
-            let env = makeEnvironment()
-            defer { env.clean() }
-            let scope = ReplicaScope(
-                serverOrigin: env.model.client.serverOrigin, ownerUserID: owner, org: "docs",
-                documentID: env.documentID)
-            try env.replicaStore.create(
-                for: scope, checkpoint: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
-            let manifestURL = env.directory
-                .appendingPathComponent("ReplicaDrafts")
-                .appendingPathComponent(try scope.directoryName())
-                .appendingPathComponent("manifest.json")
-            try FileManager.default.removeItem(at: manifestURL)
-            let open = NativeEditorOpen(preference: { false })
-            defer { open.close() }
-            await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-            guard case .preservedUnavailable = open.route else {
-                return XCTFail("expected .preservedUnavailable route")
-            }
-            XCTAssertEqual(open.editUnavailableReason, .preservedUnavailable)
-        }
-
-        // 6. Typeable document clears editUnavailableReason
+        // 4. Typeable document clears editUnavailableReason
         do {
             let env = makeEnvironment()
             defer { env.clean() }
             stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: true)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected .native editor") }
@@ -484,7 +447,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             try seedReplica(env)
             stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: true)
 
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected .native route") }
@@ -515,7 +478,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             try seedReplica(env)
             stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: false)
 
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             XCTAssertEqual(open.editUnavailableReason, .pendingSync)
@@ -541,7 +504,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                     replica: nil))
             stubServer(state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID), canUpdate: true)
 
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             XCTAssertEqual(open.editUnavailableReason, .classicDraft)
@@ -612,7 +575,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         defer { env.clean() }
         XCTAssertNotEqual(env.documentID.uuidString.lowercased(), broadcastUUID)
         stubServer(state: wireState, canUpdate: true)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected .native route") }
@@ -656,7 +619,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         let commentsEnv = makeEnvironment()
         defer { commentsEnv.clean() }
         stubServer(state: commentsState, canUpdate: true)
-        let commentsOpen = NativeEditorOpen(preference: { true })
+        let commentsOpen = NativeEditorOpen()
         defer { commentsOpen.close() }
         await commentsOpen.open(viewModel: commentsEnv.model, isOffline: false, canUpdate: true)
         guard case .native(let commentsSession) = commentsOpen.route else {
@@ -706,7 +669,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             let env = makeEnvironment()
             defer { env.clean() }
             stubServer(state: state, canUpdate: true)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else {
@@ -837,7 +800,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         let env = makeEnvironment()
         defer { env.clean() }
         stubServer(state: initialState, canUpdate: true)
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected .native route") }

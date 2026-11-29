@@ -20,13 +20,6 @@ struct ProfileScreen: View {
 
     @AppStorage("schrift.notifications") private var notificationsEnabled: Bool = true
     @AppStorage("schrift.workOffline") private var workOffline: Bool = false
-    // Live collaboration is on by default; an explicit off here wins. The manager reads this
-    // key live (RootView's `featureEnabled` closure), so writing it here is the entire
-    // wiring — see `LiveCollaborationPreference`.
-    @AppStorage(LiveCollaborationPreference.key) private var liveCollaboration: Bool =
-        LiveCollaborationPreference.defaultValue
-    @AppStorage(NativeEditorPreference.key) private var nativeEditor: Bool = true
-    @AppStorage(NativeEditorDiagnosticsPreference.key) private var collectNativeEditorDiagnostics: Bool = false
 
     @State private var isConfirmingDisconnect = false
     @State private var showAppearanceSheet = false
@@ -239,10 +232,7 @@ struct ProfileScreen: View {
     private var preferencesSection: some View {
         ListSection(
             header: loc[.profile_prefs],
-            // The section footer is a single `Text`, which renders the newline — one
-            // sentence per toggle (Work offline, Live collaboration, then Native editor).
-            footer: loc[.profile_prefs_footer] + "\n" + loc[.profile_live_collaboration_footer]
-                + "\n" + loc[.profile_native_editor_footer]
+            footer: loc[.profile_prefs_footer]
         ) {
             ListRow(
                 icon: .dark_mode,
@@ -278,32 +268,7 @@ struct ProfileScreen: View {
                             onWorkOfflineChanged?()
                         }))
             }
-            ProfileTrailingRow(icon: .group, title: loc[.profile_live_collaboration]) {
-                Switch(isOn: $liveCollaboration)
-            }
-            ProfileTrailingRow(icon: .edit, title: loc[.profile_native_editor]) {
-                Switch(
-                    isOn: Binding(
-                        get: { nativeEditor },
-                        set: {
-                            nativeEditor = $0
-                            NativeEditorDiagnosticsStore.shared.refreshCollectionPreference()
-                        }))
-            }
-            .accessibilityIdentifier("profile.nativeEditor")
-            if nativeEditor {
-                ProfileTrailingRow(icon: .data_object, title: loc[.profile_native_editor_diagnostics_collect]) {
-                    Switch(
-                        isOn: Binding(
-                            get: { collectNativeEditorDiagnostics },
-                            set: {
-                                collectNativeEditorDiagnostics = $0
-                                NativeEditorDiagnosticsStore.shared.refreshCollectionPreference()
-                            }))
-                }
-                .accessibilityIdentifier("profile.nativeEditor.collectDiagnostics")
-            }
-            if nativeEditor && collectNativeEditorDiagnostics {
+            #if DEBUG
                 ListRow(
                     icon: .content_copy,
                     title: loc[.profile_native_editor_diagnostics],
@@ -314,7 +279,7 @@ struct ProfileScreen: View {
                     }
                 )
                 .accessibilityIdentifier("profile.nativeEditor.diagnostics")
-            }
+            #endif
         }
     }
 

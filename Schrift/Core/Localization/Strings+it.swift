@@ -484,15 +484,9 @@ enum Strings_it {
         .native_editor_block_insert_below: "Inserisci blocco sotto",
         .native_editor_paste_unavailable:
             "Questo contenuto copiato non può essere incollato qui. Non è stato modificato nulla.",
-        .profile_native_editor: "Editor nativo (sperimentale)",
-        .profile_native_editor_footer:
-            "Si applica alla prossima apertura di un documento. Supporta testo, formattazione, titoli, elenchi, liste di controllo, citazioni, blocchi di codice, sezioni comprimibili, riquadri, tabelle, colonne, media, matematica, diagrammi, link a pagine e menzioni, oltre a modalità offline e collaborazione dal vivo. Un documento che contiene un blocco che l’editor nativo non può ancora modificare si apre in sola lettura.",
         .native_editor_preserved_title: "Documento conservato",
         .native_editor_preserved_body:
             "Il lettore nativo non può ancora visualizzare la struttura di questo documento. Il contenuto originale è conservato.",
-        .profile_live_collaboration: "Collaborazione dal vivo",
-        .profile_live_collaboration_footer:
-            "La collaborazione dal vivo sincronizza le modifiche con gli altri in tempo reale quando il server la supporta.",
         .profile_server: "Server",
         .profile_server_footer: "L’app si connette a qualsiasi server Schrift utilizzando la sessione web esistente.",
         .profile_connected: "Connesso",
@@ -538,8 +532,6 @@ enum Strings_it {
             "La lingua che il tuo server utilizza per le e-mail e i contenuti condivisi. La lingua dell'app si trova in Preferenze.",
         // Toast
         .toast_link_copied: "Link copiato",
-        .native_editor_owned_read_only_body:
-            "Questo documento è salvato nel formato dell'editor nativo. La modifica non è disponibile finché l'editor nativo è disattivato; attivalo nel profilo per continuare.",
         .native_editor_owned_unavailable_title: "Documento nativo non disponibile",
         .native_editor_owned_unavailable_body:
             "Questo documento appartiene all'editor nativo, ma la sua copia salvata non è leggibile. Rimane in sola lettura così l'editor classico non può sovrascriverlo.",
@@ -553,7 +545,6 @@ enum Strings_it {
             "Alcune copie dei documenti su questo dispositivo non sono leggibili, quindi qui non è possibile modificare alcun documento. Metterle da parte sposta quelle copie in una cartella separata su questo dispositivo. I loro file vengono conservati ma non vengono più aperti, e le modifiche mai sincronizzate al loro interno non verranno inviate. Gli altri documenti torneranno modificabili.",
         .profile_recover_drafts_set_aside_success:
             "Copie illeggibili messe da parte. Gli altri documenti sono di nuovo modificabili.",
-        .profile_native_editor_diagnostics_collect: "Raccogli diagnostica dell'editor nativo",
         .profile_recover_drafts_failure: "Impossibile recuperare le bozze. Restano salvate su questo dispositivo.",
         .native_editor_read_only_unfamiliar_block:
             "Sola lettura: questo documento contiene un blocco che l’editor nativo non può ancora modificare (%@)",

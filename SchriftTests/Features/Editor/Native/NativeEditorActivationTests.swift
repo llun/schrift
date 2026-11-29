@@ -15,7 +15,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
@@ -41,7 +41,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             PendingDraft(
                 documentID: env.model.documentID, title: "Theirs", markdown: "Unsynced elsewhere",
                 updatedAt: Date(), ownerUserID: UUID()))
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
 
@@ -51,14 +51,12 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(open.editUnavailableReason, .anotherAccountsEdits)
     }
 
-    /// A fresh install has no stored key, so the native editor is on: an eligible
-    /// Docs 6 document opens on the native route without anyone touching the switch.
-    func testFreshInstallWithNoStoredKeyRoutesToNative() async throws {
+    /// The native editor is always on: an eligible Docs 6 document opens on the native route.
+    func testEligibleDocs6DocumentRoutesToNative() async throws {
         let env = makeEnvironment()
         defer { env.clean() }
         ServerStub(owner: owner, state: seedState()).install()
-        env.model.saveCoordinator.nativeEditorEnabled = { NativeEditorPreference.isEnabled(env.defaults) }
-        let open = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native = open.route else { return XCTFail("a fresh install must open the native route") }
@@ -81,7 +79,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         ServerStub(owner: owner, state: state).install()
 
-        let firstOpen = NativeEditorOpen(preference: { true })
+        let firstOpen = NativeEditorOpen()
         await firstOpen.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let firstSession) = firstOpen.route else {
             return XCTFail("expected a seeded native session on first open")
@@ -112,7 +110,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         // 2. Reopen (owned replica) with collection still enabled: none of the three first-open stages are recorded.
         firstOpen.close()
-        let reopen = NativeEditorOpen(preference: { true })
+        let reopen = NativeEditorOpen()
         defer { reopen.close() }
         await reopen.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let reopenedSession) = reopen.route else {
@@ -135,7 +133,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let inspectEnv = makeEnvironment(isLiveHeld: { _ in true })
         defer { inspectEnv.clean() }
         ServerStub(owner: owner, state: state).install()
-        let inspectOpen = NativeEditorOpen(preference: { true })
+        let inspectOpen = NativeEditorOpen()
         defer { inspectOpen.close() }
         await inspectOpen.open(viewModel: inspectEnv.model, isOffline: false, canUpdate: true)
         guard case .native(let inspectSession) = inspectOpen.route else {
@@ -162,7 +160,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let offEnv = makeEnvironment()
         defer { offEnv.clean() }
         ServerStub(owner: owner, state: state).install()
-        let offOpen = NativeEditorOpen(preference: { true })
+        let offOpen = NativeEditorOpen()
         defer { offOpen.close() }
         await offOpen.open(viewModel: offEnv.model, isOffline: false, canUpdate: true)
         guard case .native(let offSession) = offOpen.route else {
@@ -198,7 +196,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.contentGate = gate
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             gate.open()
             open.close()
@@ -261,7 +259,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         closedServer.onContentCompletion = { _ = closedSettled.next() }
         closedServer.install()
 
-        let closedOpen = NativeEditorOpen(preference: { true })
+        let closedOpen = NativeEditorOpen()
         defer {
             closedGate.open()
             closedOpen.close()
@@ -296,7 +294,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         supersededServer.onContentCompletion = { _ = supersededSettled.next() }
         supersededServer.install()
 
-        let supersededOpen = NativeEditorOpen(preference: { true })
+        let supersededOpen = NativeEditorOpen()
         defer {
             supersededGate.open()
             supersededOpen.close()
@@ -342,7 +340,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.onContentCompletion = { _ = settled.next() }
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             gate.open()
             open.close()
@@ -407,7 +405,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.onContentCompletion = { _ = contentSettled.next() }
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             contentGate.open()
             patchGate.open()
@@ -456,7 +454,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.onContentCompletion = { _ = firstSettled.next() }
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             firstGate.open()
             open.close()
@@ -504,7 +502,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.onContentCompletion = { _ = settled.next() }
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             gate.open()
             open.close()
@@ -581,7 +579,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.onContentCompletion = { _ = settled.next() }
         server.install()
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer {
             gate.open()
             open.close()
@@ -660,7 +658,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: true, canUpdate: true)
 
@@ -671,9 +669,8 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertNil(MockURLProtocol.lastRequest, "an offline open must not touch the network")
     }
 
-    /// The same conversion runs on a fresh install that never touched the switch: the
-    /// default is on, so a classic local create still becomes a native replica on open.
-    func testAClassicUnsentPageConvertsOnAFreshInstallWithNoStoredKey() async throws {
+    /// A classic local create still becomes a native replica on open.
+    func testAClassicUnsentPageConvertsOnOpen() async throws {
         let env = makeEnvironment(serverOrigin: "https://docs.example.org")
         defer { env.clean() }
         let origin = env.model.client.serverOrigin
@@ -686,12 +683,11 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         ServerConfigStore(userDefaults: env.defaults).remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
         let model = env.relaunch()
-        model.saveCoordinator.nativeEditorEnabled = { NativeEditorPreference.isEnabled(env.defaults) }
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        let open = NativeEditorOpen(preference: { NativeEditorPreference.isEnabled(env.defaults) })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: true, canUpdate: true)
 
@@ -725,7 +721,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         model.startEditing()
         XCTAssertTrue(model.isEditing)
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: true, canUpdate: true)
 
@@ -756,35 +752,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         model.noteEditorAppeared()
         XCTAssertEqual(model.saveCoordinator.openEditorCount(documentID: env.documentID), 2)
 
-        let open = NativeEditorOpen(preference: { true })
-        defer { open.close() }
-        await open.open(viewModel: model, isOffline: true, canUpdate: true)
-
-        XCTAssertEqual(model.saveCoordinator.nativeOwnership(documentID: env.documentID), ReplicaOwnership.none)
-        XCTAssertNil(env.drafts.draft(for: env.documentID)?.replica)
-    }
-
-    /// The open's own switch decides too: with it off the page stays classic, whatever the
-    /// coordinator's preference reads.
-    func testAClassicUnsentPageIsNotConvertedWhenTheOpensSwitchIsOff() async throws {
-        let env = makeEnvironment(serverOrigin: "https://docs.example.org")
-        defer { env.clean() }
-        let origin = env.model.client.serverOrigin
-        env.creates.save(
-            PendingDocumentCreate(
-                localID: env.documentID, title: "Local", parentID: nil, createdAt: Date(),
-                serverOrigin: origin, ownerUserID: owner))
-        env.drafts.save(
-            PendingDraft(documentID: env.documentID, title: "Local", markdown: "# Notes", updatedAt: Date()))
-        ServerConfigStore(userDefaults: env.defaults).remember(
-            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
-        let model = env.relaunch()
-        model.saveCoordinator.nativeEditorEnabled = { true }
-        MockURLProtocol.stubHandler = { _ in
-            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
-        }
-
-        let open = NativeEditorOpen(preference: { false })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: true, canUpdate: true)
 
@@ -801,7 +769,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         _ = try seedReplica(env, typed: "x")
         let attach = Latch()
         let open = NativeEditorOpen(
-            preference: { true }, replicaHooks: DocumentReplicaSession.Hooks(onReplicaWork: { attach.pass() }))
+            replicaHooks: DocumentReplicaSession.Hooks(onReplicaWork: { attach.pass() }))
         let opening = Task { await open.open(viewModel: env.model, isOffline: true, canUpdate: true) }
         await waitUntil { attach.waiting == 1 }
         open.close()
@@ -822,7 +790,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let gate = MockURLProtocol.ResponseGate()
         server.stateGate = gate
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
         await waitUntil { server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == 1 }
@@ -856,7 +824,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                         runs: [InlineRun("Broken")], id: "broken"), at: 1)
             }
             ServerStub(owner: owner, state: BlockNoteYjs.encode(blocks, clientID: Self.seedClientID)).install()
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             await open.open(viewModel: env.model, isOffline: false, canUpdate: canUpdate)
             guard case .native(let session) = open.route else { return XCTFail("expected a native read-only session") }
             let scope = ReplicaScope(
@@ -873,7 +841,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             MockURLProtocol.stubHandler = { _ in
                 .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
             }
-            let offlineOpen = NativeEditorOpen(preference: { true })
+            let offlineOpen = NativeEditorOpen()
             defer { offlineOpen.close() }
             await offlineOpen.open(viewModel: env.model, isOffline: true, canUpdate: canUpdate)
             guard case .native(let restored) = offlineOpen.route else {
@@ -892,7 +860,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.canUpdate = false
         server.install()
-        let readerOpen = NativeEditorOpen(preference: { true })
+        let readerOpen = NativeEditorOpen()
         await readerOpen.open(viewModel: env.model, isOffline: false, canUpdate: false)
         guard case .native(let readerSession) = readerOpen.route, let scope = readerSession.scope else {
             return XCTFail("expected a read-only durable replica for the reader")
@@ -903,7 +871,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         // Later promoted to writer: reopening the owned replica installs typing.
         server.canUpdate = true
-        let writerOpen = NativeEditorOpen(preference: { true })
+        let writerOpen = NativeEditorOpen()
         defer { writerOpen.close() }
         await writerOpen.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let writerSession) = writerOpen.route else {
@@ -920,7 +888,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.releaseVersion = "5.0.0"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .classic = open.route else { return XCTFail("legacy server must stay classic") }
@@ -928,42 +896,20 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: env.replicaDirectory.path))
     }
 
-    func testSwitchOffLeavesTheClassicRouteUnchanged() async throws {
-        let env = makeEnvironment()
-        defer { env.clean() }
-        ServerStub(owner: owner, state: seedState()).install()
-        let open = NativeEditorOpen(preference: { false })
-        defer { open.close() }
-        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = open.route else { return XCTFail("switch off must keep classic") }
-        XCTAssertNil(MockURLProtocol.lastRequest, "switch off must not fetch")
-        XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
-    }
-
-    func testUnsyncedClassicDraftRoutesToWaitingClassicWhenSwitchOnAndClassicWhenOff() async throws {
+    func testUnsyncedClassicDraftRoutesToWaitingClassic() async throws {
         let env = makeEnvironment()
         defer { env.clean() }
         ServerStub(owner: owner, state: seedState()).install()
         PendingDraftStore(userDefaults: env.defaults).save(
             PendingDraft(documentID: env.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
 
-        let openOn = NativeEditorOpen(preference: { true })
-        defer { openOn.close() }
-        await openOn.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .waitingClassicEdits = openOn.route else {
-            return XCTFail("with switch on, a waiting classic draft must open on .waitingClassicEdits")
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
+        guard case .waitingClassicEdits = open.route else {
+            return XCTFail("a waiting classic draft must open on .waitingClassicEdits")
         }
         XCTAssertNil(MockURLProtocol.lastRequest, "offline waiting route must not issue network calls")
-        XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
-        openOn.close()
-
-        let openOff = NativeEditorOpen(preference: { false })
-        defer { openOff.close() }
-        await openOff.open(viewModel: env.model, isOffline: false, canUpdate: true)
-        guard case .classic = openOff.route else {
-            return XCTFail("with switch off, a classic draft must stay on .classic")
-        }
-        XCTAssertNil(MockURLProtocol.lastRequest)
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
     }
 
@@ -971,7 +917,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let env = makeEnvironment(isLiveHeld: { _ in true })
         defer { env.clean() }
         try seedReplica(env, typed: "x")
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("owned document must restore") }
@@ -987,7 +933,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route, let scope = session.scope else {
@@ -1012,7 +958,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a typeable session") }
         XCTAssertTrue(try XCTUnwrap(session.input).replace(range: NSRange(location: 0, length: 0), with: "x"))
@@ -1028,7 +974,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let first = NativeEditorOpen(preference: { true })
+        let first = NativeEditorOpen()
         await first.open(viewModel: env.model, isOffline: false, canUpdate: true)
         first.close()
         let scope = try XCTUnwrap(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID).scope)
@@ -1036,7 +982,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         // Offline: the owned replica restores and types with no request at all.
         server.isOffline = true
         let requests = server.log.methods.count
-        let offline = NativeEditorOpen(preference: { true })
+        let offline = NativeEditorOpen()
         await offline.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .native(let session) = offline.route else { return XCTFail("owned replica must restore offline") }
         XCTAssertEqual(server.log.methods.count, requests, "an offline open never fetches")
@@ -1048,7 +994,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         // Relaunch: a new coordinator over the same disk restores the edit.
         let relaunched = env.relaunch()
-        let reopened = NativeEditorOpen(preference: { true })
+        let reopened = NativeEditorOpen()
         defer { reopened.close() }
         await reopened.open(viewModel: relaunched, isOffline: true, canUpdate: true)
         guard case .native(let restored) = reopened.route else { return XCTFail("relaunch must restore") }
@@ -1075,7 +1021,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.isOffline = true
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.model.documentID)) }
@@ -1092,7 +1038,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let gate = MockURLProtocol.ResponseGate()
         server.stateGate = gate
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
         await waitUntil { server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == 1 }
@@ -1114,7 +1060,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let gate = MockURLProtocol.ResponseGate()
         server.stateGate = gate
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
         await waitUntil { server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == 1 }
@@ -1145,7 +1091,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         SignedInUserStore(userDefaults: env.defaults).remember(UUID())
         env.model.title = ""
 
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .preservedUnavailable = open.route else {
@@ -1162,7 +1108,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route, let scope = session.scope else {
@@ -1186,7 +1132,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route, let scope = session.scope else {
@@ -1219,7 +1165,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let env = makeEnvironment()
         defer { env.clean() }
         ServerStub(owner: owner, state: seedState()).install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("expected a typeable session") }
@@ -1244,7 +1190,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let gate = MockURLProtocol.ResponseGate()
         server.contentGate = gate
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         // Not the view's `.task`: nothing cancels this one, as for a reopen task.
         let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
@@ -1263,7 +1209,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let gate = MockURLProtocol.ResponseGate()
         server.contentGate = gate
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
         await waitUntil { server.log.count(ofMethod: "GET", urlContaining: "formatted-content") == 1 }
@@ -1282,7 +1228,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertTrue(env.ownership.clear(scope), "a repair that skipped the folder dropped it")
         try Data("damaged".utf8).write(to: try manifestURL(env, scope))
         ServerStub(owner: owner, state: seedState()).install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .preservedUnavailable = open.route else {
@@ -1297,7 +1243,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         try env.replicaStore.remove(for: scope)
         XCTAssertTrue(env.ownership.mark(scope), "a crash between the marker and the manifest")
         ServerStub(owner: owner, state: seedState()).install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
         guard case .native(let session) = open.route else { return XCTFail("the marker must be re-seeded") }
@@ -1307,24 +1253,21 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
     }
 
     func testMarkerWithoutReplicaIsKeptWhileUnsyncedWorkExists() async throws {
-        for switchOn in [true, false] {
-            let env = makeEnvironment()
-            defer { env.clean() }
-            let scope = try seedReplica(env, typed: nil)
-            try env.replicaStore.remove(for: scope)
-            XCTAssertTrue(env.ownership.mark(scope))
-            if switchOn {
-                PendingDraftStore(userDefaults: env.defaults).save(
-                    PendingDraft(
-                        documentID: env.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
-            }
-            let open = NativeEditorOpen(preference: { switchOn })
-            await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
-            guard case .preservedUnavailable = open.route else { return XCTFail("the marker must stay read-only") }
-            XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .owned(scope))
-            XCTAssertNil(MockURLProtocol.lastRequest)
-            open.close()
-        }
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let scope = try seedReplica(env, typed: nil)
+        try env.replicaStore.remove(for: scope)
+        XCTAssertTrue(env.ownership.mark(scope))
+        PendingDraftStore(userDefaults: env.defaults).save(
+            PendingDraft(
+                documentID: env.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .preservedUnavailable = open.route else { return XCTFail("the marker must stay read-only") }
+        XCTAssertEqual(open.editUnavailableReason, .preservedUnavailable)
+        XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .owned(scope))
+        XCTAssertNil(MockURLProtocol.lastRequest)
     }
 
     func testRepairRebuildsCorruptMarkerDataFromTheManifests() throws {
@@ -1472,7 +1415,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         env.defaults.set(Data([0xff]), forKey: "dev.llun.Schrift.replicaOwnership")
         XCTAssertTrue(coordinator.setAsideUnreadableReplicasAndRepair())
         XCTAssertEqual(coordinator.nativeOwnership(documentID: scope.documentID), .owned(scope))
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
         guard case .preservedUnavailable = open.route else { return XCTFail("its draft keeps it read-only") }
@@ -1513,7 +1456,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             let scope = ReplicaScope(
                 serverOrigin: relaunchedModel.client.serverOrigin, ownerUserID: owner, org: "docs",
                 documentID: relaunchedModel.documentID)
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: relaunchedModel, isOffline: true, canUpdate: true)
             guard case .waitingClassicEdits = open.route else {
@@ -1557,7 +1500,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 listCache: env.model.listCache,
                 availability: env.model.availability,
                 nativeEditorEnabled: { true })
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: relaunchedModel, isOffline: false, canUpdate: true)
             guard case .preservedUnavailable = open.route else {
@@ -1570,13 +1513,13 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
     // MARK: - Native live gate (PR09a)
 
-    /// The socket opens only with the switch, the live preference, a Docs 6
-    /// socket and `abilities.update`; the production journal then publishes a
-    /// keystroke after its append, on both the seeded and the owned route.
+    /// The socket opens only with a Docs 6 socket and `abilities.update`; the
+    /// production journal then publishes a keystroke after its append, on both
+    /// the seeded and the owned route.
     func testNativeLiveDialsOnlyWhenTheGateHoldsAndPublishesJournaledTyping() async throws {
-        let cases: [(live: Bool, canUpdate: Bool, socket: Bool, owned: Bool, dials: Bool)] = [
-            (true, true, true, false, true), (true, true, true, true, true), (false, true, true, false, false),
-            (true, false, true, false, false), (true, true, false, false, false),
+        let cases: [(canUpdate: Bool, socket: Bool, owned: Bool, dials: Bool)] = [
+            (true, true, false, true), (true, true, true, true),
+            (false, true, false, false), (true, false, false, false),
         ]
         for gate in cases {
             let env = makeEnvironment()
@@ -1585,7 +1528,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             server.install()
             if gate.owned { try seedReplica(env, typed: nil) }
             let spy = ManagerSocketFactorySpy()
-            let open = NativeEditorOpen(preference: { true }, livePreference: { gate.live })
+            let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
                 featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1636,7 +1579,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             server.install()
             if owned { try seedReplica(env, typed: nil) }
             let spy = ManagerSocketFactorySpy()
-            let open = NativeEditorOpen(preference: { true }, livePreference: { true })
+            let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
                 featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1672,7 +1615,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             server.detailFails = true
             server.install()
             if owned { try seedReplica(env, typed: nil) }
-            let open = NativeEditorOpen(preference: { true })
+            let open = NativeEditorOpen()
             await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
             guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
             XCTAssertNotNil(session.input, "typing stays on (owned: \(owned))")
@@ -1695,7 +1638,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.install()
         try seedReplica(env, typed: nil)
         let spy = ManagerSocketFactorySpy()
-        let open = NativeEditorOpen(preference: { true }, livePreference: { true })
+        let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
             featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1719,7 +1662,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             server.install()
             try seedReplica(env, typed: nil)
             let spy = ManagerSocketFactorySpy()
-            let open = NativeEditorOpen(preference: { true }, livePreference: { true })
+            let open = NativeEditorOpen()
             open.collaboration = DocumentCollaborationManager(
                 serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
                 featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1745,7 +1688,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 server.detailFailure = failure
                 server.install()
                 if owned { try seedReplica(env, typed: nil) }
-                let open = NativeEditorOpen(preference: { true })
+                let open = NativeEditorOpen()
                 await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
                 guard case .native(let session) = open.route else {
                     return XCTFail("expected a native session (\(failure), owned: \(owned))")
@@ -1776,7 +1719,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         env.model.saveCoordinator.noteNativeReader(scope)
         XCTAssertTrue(env.model.saveCoordinator.isNativeReader(scope))
         let spy = ManagerSocketFactorySpy()
-        let open = NativeEditorOpen(preference: { true }, livePreference: { true })
+        let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
             featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1796,7 +1739,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         let spy = ManagerSocketFactorySpy()
-        let (open, session) = try await liveOpen(env, server: server, live: Locked(true), spy: spy)
+        let (open, session) = try await liveOpen(env, server: server, spy: spy)
         defer { open.close() }
         XCTAssertTrue(session.state.writable)
         let scope = try XCTUnwrap(session.scope)
@@ -1823,7 +1766,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.install()
         env.model.saveCoordinator.noteNativeReader(try seedReplica(env, typed: nil))
         let spy = ManagerSocketFactorySpy()
-        let open = NativeEditorOpen(preference: { true }, livePreference: { true })
+        let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
             featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1838,11 +1781,11 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
     // MARK: - Mid-session changes (PR09b)
 
     private func liveOpen(
-        _ env: Environment, server: ServerStub, live: Locked<Bool>, spy: ManagerSocketFactorySpy
+        _ env: Environment, server: ServerStub, spy: ManagerSocketFactorySpy
     ) async throws -> (NativeEditorOpen, NativeEditorSession) {
         server.collaborationWsUrl = "wss://docs.example.org/collaboration/ws/"
         server.install()
-        let open = NativeEditorOpen(preference: { true }, livePreference: { live.value })
+        let open = NativeEditorOpen()
         open.collaboration = DocumentCollaborationManager(
             serverBaseURL: URL(string: "https://docs.example.org/api/v1.0/")!, cookieProvider: { [] },
             featureEnabled: { true }, isOffline: { false }, serverConfigProvider: { nil },
@@ -1864,34 +1807,13 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         let spy = ManagerSocketFactorySpy()
-        let (open, session) = try await liveOpen(env, server: server, live: Locked(true), spy: spy)
+        let (open, session) = try await liveOpen(env, server: server, spy: spy)
         defer { open.close() }
         XCTAssertTrue(session.state.writable)
         server.canUpdate = false
         try XCTUnwrap(spy.sockets.first).serverClose(code: .normalClosure)
         await waitUntil { !session.state.writable }
         await waitAndConfirmNever(timeout: 1.5) { spy.sockets.count > 1 }
-    }
-
-    /// Turning Live collaboration off while open closes the socket and nothing
-    /// dials; turning it on joins again. Typing and HTTP saving go on.
-    func testTurningLiveOffAndOnMidSession() async throws {
-        let env = makeEnvironment()
-        defer { env.clean() }
-        let server = ServerStub(owner: owner, state: seedState())
-        let spy = ManagerSocketFactorySpy()
-        let live = Locked(true)
-        let (open, session) = try await liveOpen(env, server: server, live: live, spy: spy)
-        defer { open.close() }
-        live.value = false
-        open.liveSettingChanged(viewModel: env.model, isOffline: false)
-        let first = try XCTUnwrap(spy.sockets.first)
-        await waitUntil { first.cancelCloseCode == .goingAway }
-        XCTAssertNotNil(session.input, "typing stays on")
-        await waitAndConfirmNever(timeout: 1.5) { spy.sockets.count > 1 }
-        live.value = true
-        open.liveSettingChanged(viewModel: env.model, isOffline: false)
-        await waitUntil { spy.sockets.count == 2 }
     }
 
     /// O2: a push of the same document opens a second editor before the
@@ -1902,8 +1824,8 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         let spy = ManagerSocketFactorySpy()
-        let (first, _) = try await liveOpen(env, server: server, live: Locked(true), spy: spy)
-        let second = NativeEditorOpen(preference: { true }, livePreference: { true })
+        let (first, _) = try await liveOpen(env, server: server, spy: spy)
+        let second = NativeEditorOpen()
         second.registry = first.registry
         second.collaboration = first.collaboration
         defer { second.close() }
@@ -1930,7 +1852,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Original Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -1952,7 +1874,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         open.close()
 
         let relaunched = env.relaunch()
-        let open2 = NativeEditorOpen(preference: { true })
+        let open2 = NativeEditorOpen()
         defer { open2.close() }
         relaunched.seedNativeMetadataIfNeeded()
         XCTAssertEqual(relaunched.title, "Offline Edited Title")
@@ -1968,7 +1890,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -1991,7 +1913,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Base Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2031,7 +1953,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Base Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2068,7 +1990,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Base Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2115,7 +2037,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Base Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2155,7 +2077,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2213,7 +2135,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let server = ServerStub(owner: owner, state: seedState())
         server.serverTitle = "Base Title"
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
         env.model.seedNativeMetadataIfNeeded()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2318,7 +2240,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             ]
         ]
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
 
         env.model.noteEditorAppeared()
@@ -2340,7 +2262,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         defer { env.clean() }
         let server = ServerStub(owner: owner, state: seedState())
         server.install()
-        let open = NativeEditorOpen(preference: { true })
+        let open = NativeEditorOpen()
         defer { open.close() }
 
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
@@ -2411,57 +2333,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
     }
 
     // MARK: - R3-3 Checkpointed create classic fallback & scoping
-
-    func testCheckpointedCreateClassicFallbackIsReadOnlyAndBlocksLiveBridgeWrites() async throws {
-        let env = makeEnvironment(serverOrigin: "https://docs.example.org")
-        defer { env.clean() }
-        let server = ServerStub(owner: owner, state: seedState())
-        server.serverContent = "- [ ] Pending item\n\nBody text"
-        server.install()
-
-        let local = env.model.saveCoordinator.createLocalDocument(
-            title: "Offline doc", parentID: nil, ownerUserID: owner)
-        var record = try XCTUnwrap(env.creates.create(for: local.id))
-        record.syncedServerID = env.documentID
-        env.creates.save(record)
-        let model = env.relaunch()
-
-        let open = NativeEditorOpen(preference: { false })
-        defer { open.close() }
-        await open.open(viewModel: model, isOffline: false, canUpdate: true)
-        guard case .classic = open.route else {
-            return XCTFail("checkpointed serverID with switch off must fall back to classic")
-        }
-
-        await model.load()
-        XCTAssertTrue(model.hasLoadedContent)
-        XCTAssertFalse(model.canStartEditing, "classic fallback over checkpointed create must be read-only")
-
-        model.startEditing()
-        XCTAssertFalse(model.isEditing)
-        XCTAssertEqual(model.mode, .reading)
-
-        let checklistID = try XCTUnwrap(model.blocks.first?.id)
-        model.toggleChecklist(blockID: checklistID)
-        XCTAssertEqual(model.blocks.first?.kind, .checklistItem(checked: false))
-        XCTAssertFalse(model.isDirty)
-        XCTAssertNil(env.drafts.draft(for: env.documentID))
-
-        XCTAssertFalse(
-            model.canEngageLiveEditing,
-            "classic fallback over checkpointed create must not engage live collaboration writes")
-        let provider = StubLiveReplicaProvider()
-        let bridge = LiveEditingBridge(
-            documentID: env.documentID, viewModel: model, collaboration: provider,
-            serverOrigin: model.client.serverOrigin,
-            remoteApplyScheduler: ImmediateLiveRemoteApplyScheduler())
-        model.liveWrite = bridge
-        bridge.replicaDidChange()
-        XCTAssertFalse(bridge.isEngaged)
-        XCTAssertFalse(bridge.isHandlingLocalEditsLive)
-        XCTAssertFalse(bridge.forwardLocalEdit())
-        XCTAssertEqual(provider.applyLocalEditCount, 0)
-    }
 
     func testHasCheckpointedCreateScopesToSignedInOwnerAndServerOrigin() async throws {
         let env = makeEnvironment(serverOrigin: "https://docs.example.org")

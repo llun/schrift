@@ -1535,8 +1535,8 @@ markdown write endpoint**. Understand this before touching the save path:
   - **The owner marker outlives the draft.** `ReplicaOwnershipStore` (UserDefaults,
     versioned and checksummed, `origin|documentID` → scope) is written before any replica
     file. While it names a document, `enqueue` refuses every classic/live save,
-    `canStartEditing` is false and `NativeEditorOpen` restores the replica regardless of
-    the switch (read-only while it is off; re-enabling restores the same replica). A
+    `canStartEditing` is false and `NativeEditorOpen` restores the replica (read-only when
+    the user cannot edit). A
     quarantined replica, another account's replica, corrupt marker data, or replica files
     without marker data all open read-only; never "not owned". `ReplicaStore.remove`
     clears it after the replica is unreachable; the only other clear is
@@ -1643,18 +1643,16 @@ markdown write endpoint**. Understand this before touching the save path:
     then a local forward *before* the deferred re-sync — asserting the emitted update
     projects the real replica to the merged document, no corruption reaching peers), plus
     the existing C2a differential fuzz (unchanged; C2c adds editor callers, not new
-    sync-engine surface). **On by default behind the `schrift.liveCollaboration`
-    switch — registered as on at launch; the C3 Profile toggle (Profile → Preferences →
-    "Live collaboration", an `@AppStorage(LiveCollaborationPreference.key)` switch) is the
-    only writer, and a stored off wins. Turning it off closes open sockets (after sending a
-    pending live snapshot); turning it on takes effect at the next open, reconnect or
-    resume.** Docs 6's yhub
+    sync-engine surface). **Always on when the server advertises a collaboration URL;
+    in classic live editing, leaving the page or going to the background flushes the
+    pending live snapshot first, and a socket that ends joins again at the next open,
+    reconnect or resume.** Docs 6's yhub
     collaboration server speaks plain y-websocket at
     `/collaboration/ws/v1/{org}/{documentID}`, not Hocuspocus. Its transport is enabled;
-    `supportsLiveCollaboration` requires an advertised collaboration URL, and the separate
-    user preference (on by default) still gates session availability. See
+    `supportsLiveCollaboration` requires an advertised collaboration URL, and sessions need
+    that URL and a connection. See
     `docs/architecture.md` ("Editor wiring — the write path complete (C2c)" and the
-    "C3 (shipped)" paragraph).
+    "Live collaboration is always on" paragraph).
 - **A4 adds yhub framing beside Hocuspocus; A5 enables it in production.**
   `CollaborationWireProtocol(config:)` selects `.yWebSocket` when
   `ServerConfig.usesCollaborationYDocServer`, otherwise `.hocuspocus`. The transport alone
@@ -1686,8 +1684,8 @@ markdown write endpoint**. Understand this before touching the save path:
   (the latest caller's) and keeps its replica across a writer→reader flip, so that replica may
   carry edits whose broadcast failed; they go out again only if a writer reopens it.
   Production enables yhub when the server advertises a collaboration URL. The manager's
-  server-support seam remains available to tests. The independent default-off
-  `schrift.liveCollaboration` user preference still gates session availability.
+  server-support seam remains available to tests. Sessions need that advertised URL and a
+  connection.
   A server permission change mid-session is not re-read by the client; the server enforces
   write permission, and refetching abilities on reset belongs with native live editing (phase 2 PR09b).
   **Switch-on evidence (S4/S5):** on the real yhub server,

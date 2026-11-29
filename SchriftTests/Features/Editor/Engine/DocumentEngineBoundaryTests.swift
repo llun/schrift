@@ -111,4 +111,23 @@ final class DocumentEngineBoundaryTests: XCTestCase {
             }
         }
     }
+
+    /// The native editor and live collaboration are always on: no app source may
+    /// read the removed preference keys.
+    func testAppSourcesReadNoRemovedPreferenceKeys() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let app = root.appendingPathComponent("Schrift")
+        let files = try FileManager.default.subpathsOfDirectory(atPath: app.path)
+            .filter { $0.hasSuffix(".swift") }
+        XCTAssertFalse(files.isEmpty, app.path)
+        for relative in files {
+            let source = try String(contentsOf: app.appendingPathComponent(relative), encoding: .utf8)
+            for key in ["schrift.nativeEditor", "schrift.liveCollaboration"] {
+                if source.contains(key) {
+                    XCTFail("\(relative) reads the removed key \(key)")
+                }
+            }
+        }
+    }
 }

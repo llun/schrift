@@ -489,15 +489,9 @@ enum Strings_de {
         .native_editor_block_insert_below: "Block darunter einfügen",
         .native_editor_paste_unavailable:
             "Dieser kopierte Inhalt kann hier nicht eingefügt werden. Es wurde nichts geändert.",
-        .profile_native_editor: "Nativer Editor (experimentell)",
-        .profile_native_editor_footer:
-            "Gilt beim nächsten Öffnen eines Dokuments. Unterstützt Text, Formatierung, Überschriften, Listen, Checklisten, Zitate, Codeblöcke, Ausklappblöcke, Hinweise, Tabellen, Spalten, Medien, Mathematik, Diagramme, Seitenlinks und Erwähnungen sowie Offline-Nutzung und Live-Zusammenarbeit. Ein Dokument mit einem Block, den der native Editor noch nicht bearbeiten kann, wird schreibgeschützt geöffnet.",
         .native_editor_preserved_title: "Dokument erhalten",
         .native_editor_preserved_body:
             "Der native Leser kann die Struktur dieses Dokuments noch nicht anzeigen. Der ursprüngliche Inhalt bleibt erhalten.",
-        .profile_live_collaboration: "Live-Zusammenarbeit",
-        .profile_live_collaboration_footer:
-            "Die Live-Zusammenarbeit synchronisiert Ihre Änderungen in Echtzeit mit anderen, wenn Ihr Server dies unterstützt.",
         .profile_server: "Server",
         .profile_server_footer: "Die App verbindet sich mit jedem Schrift-Server über Ihre bestehende Web-Sitzung.",
         .profile_connected: "Verbunden",
@@ -544,8 +538,6 @@ enum Strings_de {
             "Die Sprache, die Ihr Server für E-Mails und geteilte Inhalte verwendet. Die Sprache der App finden Sie unter Einstellungen.",
         // Toast
         .toast_link_copied: "Link kopiert",
-        .native_editor_owned_read_only_body:
-            "Dieses Dokument ist im Format des nativen Editors gespeichert. Bearbeiten ist nicht möglich, solange der native Editor ausgeschaltet ist; schalte ihn im Profil ein, um fortzufahren.",
         .native_editor_owned_unavailable_title: "Nativer Inhalt nicht verfügbar",
         .native_editor_owned_unavailable_body:
             "Dieses Dokument gehört zum nativen Editor, aber seine gespeicherte Kopie kann nicht gelesen werden. Es bleibt schreibgeschützt, damit der klassische Editor es nicht überschreiben kann.",
@@ -559,7 +551,6 @@ enum Strings_de {
             "Einige Kopien von Dokumenten auf diesem Gerät können nicht gelesen werden, daher lässt sich hier kein Dokument bearbeiten. Beim Beiseitelegen werden diese Kopien in einen separaten Ordner auf diesem Gerät verschoben. Ihre Dateien bleiben erhalten, werden aber nicht mehr geöffnet, und nie synchronisierte Änderungen darin werden nicht gesendet. Andere Dokumente lassen sich danach wieder bearbeiten.",
         .profile_recover_drafts_set_aside_success:
             "Unlesbare Kopien beiseitegelegt. Andere Dokumente lassen sich wieder bearbeiten.",
-        .profile_native_editor_diagnostics_collect: "Diagnosedaten des nativen Editors erfassen",
         .profile_recover_drafts_failure:
             "Die Entwürfe konnten nicht wiederhergestellt werden. Sie bleiben auf diesem Gerät gespeichert.",
         .native_editor_read_only_unfamiliar_block:

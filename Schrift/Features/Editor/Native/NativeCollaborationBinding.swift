@@ -6,15 +6,14 @@ enum NativeLiveError: Error, Equatable {
     case missingDependencies
 }
 
-/// PR09: native live content runs only when the native editor switch, the
-/// Live collaboration preference, the server's Docs 6 collaboration socket and
-/// the document's `abilities.update` all hold. It never reads
-/// `ServerConfig.yWebSocketLiveCollaborationEnabled`, the current editor's
-/// release capability (A5).
+/// PR09: native live content runs only when the native editor is on, the
+/// server's Docs 6 collaboration socket and the document's `abilities.update`
+/// all hold. It never reads `ServerConfig.yWebSocketLiveCollaborationEnabled`,
+/// the current editor's release capability (A5).
 func nativeLiveCollaborationEligible(
-    nativeEnabled: Bool, liveEnabled: Bool, serverSupports: Bool, canUpdate: Bool
+    nativeEnabled: Bool, serverSupports: Bool, canUpdate: Bool
 ) -> Bool {
-    nativeEnabled && liveEnabled && serverSupports && canUpdate
+    nativeEnabled && serverSupports && canUpdate
 }
 
 /// One live socket for one native replica scope (PR09a), owned by
