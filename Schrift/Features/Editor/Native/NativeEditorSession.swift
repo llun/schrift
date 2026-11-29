@@ -2068,16 +2068,18 @@ final class NativeEditorOpen {
             let binding = registry.liveBinding(for: scope), let collaboration
         else { return }
         let signedInUser = viewModel.signedInUser
+        // A web re-login bumps the sign-in generation before the new cookies land.
+        let signInIsCurrent = viewModel.saveCoordinator.signInIsCurrent?()
         // Background, foreground and the path's return reach the socket too.
         collaboration.addLifecycleObserver(binding)
         binding.connect(
             dial: { [weak collaboration] in collaboration?.nativeTransport(for: scope.documentID, config: config) },
             wireProtocol: CollaborationWireProtocol(config: config),
             documentName: scope.documentID.uuidString.lowercased(),
-            // A cookie handover forgets the signed-in user before /users/me
-            // confirms the next one: nothing is dialed or sent for the scope then.
+            // A cookie handover moves the sign-in generation before the cookies: nothing is dialed or sent then.
             isCurrent: { [weak session] in
                 session.map { !$0.isClosed } == true && signedInUser.userID == scope.ownerUserID
+                    && (signInIsCurrent?() ?? true)
             },
             // A 1000 close is the server's permission reset: ask again.
             isReader: { [weak viewModel] in

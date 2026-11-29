@@ -1809,6 +1809,33 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await waitAndConfirmNever(timeout: 1.5) { spy.sockets.count > 1 }
     }
 
+    /// A web re-login bumps the sign-in generation before the new cookies land:
+    /// the live binding must not dial or send for the old account in that gap.
+    func testASignInGenerationBumpStopsLiveDialingAndFrames() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let clock = SignInGenerationClock()
+        env.model.saveCoordinator.signInIsCurrent = { clock.isCurrent() }
+        let server = ServerStub(owner: owner, state: seedState())
+        let spy = ManagerSocketFactorySpy()
+        let (open, session) = try await liveOpen(env, server: server, spy: spy)
+        defer { open.close() }
+        let socket = try XCTUnwrap(spy.sockets.first)
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("a")
+        await session.settle()
+        await waitUntil { self.updateCount(socket) == 1 }
+        // The re-login starts: the generation moves before the cookies do.
+        clock.beginSwitch()
+        session.textView.insertText("b")
+        await session.settle()
+        await waitAndConfirmNever(timeout: 1) { self.updateCount(socket) > 1 }
+        // A drop redials after the backoff: nothing dials for the old account.
+        socket.failTransport()
+        await waitAndConfirmNever(timeout: 2.5) { spy.sockets.count > 1 }
+    }
+
     /// O2: a push of the same document opens a second editor before the
     /// first closes; once the first is gone, the second's typing still goes
     /// live (the binding takes the latest open's dialer).
@@ -2405,6 +2432,12 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
     private func text(_ session: NativeEditorSession, block: Int) -> String {
         session.surface.blocks[block].runs.map(\.text).joined()
+    }
+
+    private func updateCount(_ socket: FakeWebSocket) -> Int {
+        socket.sentFrames.filter { frame in
+            frame.first == 0 && (try? SyncMessage(decodingPayload: Data(frame.dropFirst())))?.step == .update
+        }.count
     }
 
     private func seedState() -> Data { BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID) }
