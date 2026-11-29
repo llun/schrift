@@ -1,0 +1,61 @@
+Schrift/Features/Editor/Native/NativeCollaborationBinding.swift
+  s_4fb28ab57323fe::t_1a7a87d675666a 9-10
+docs/standards/document-engine.md
+  s_4fb28ab57323fe::t_1a7a87d675666a 969-970
+Schrift/Core/Networking/ServerConfigEndpoints.swift
+  s_4fb28ab57323fe::t_1a7a87d675666a 17-18
+SchriftTests/Core/Collaboration/YWebSocketTests.swift
+  s_f193227df3df34::t_cfe2761a6d2987 8-9,58-59,66,70-71,85-86,89-93,95-96,98-99,101,113-120
+Schrift/Core/Yjs/BlockNoteWrite.swift
+  s_f193227df3df34::t_e37c547471624f 39
+Schrift/Core/Yjs/BlockNoteWriter.swift
+  s_f193227df3df34::t_e20ea24ca9d576 11,19-21
+Schrift/Core/Yjs/Lib0Decoder.swift
+  s_f193227df3df34::t_a69acce1a583d6 157-159
+Schrift/Core/Yjs/YContent.swift
+  s_f193227df3df34::t_3371f3d8214736 18-19
+Schrift/Core/Yjs/YStruct.swift
+  s_f193227df3df34::t_6cfc8fc355b6c7 475
+Schrift/Core/Yjs/YTransaction.swift
+  s_f193227df3df34::t_b076719c3241f6 162,168,286
+Schrift/Features/Editor/EditorViewModel.swift
+  s_f193227df3df34::t_657f7ee7bd7b77 2800-2801
+SchriftTests/Core/Collaboration/CollaborationEndpointTests.swift
+  s_f193227df3df34::t_98a9d1c1962f5b 143
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_f193227df3df34::t_782999411adc68 16
+SchriftTests/Core/Networking/ServerConfigClientTests.swift
+  s_f193227df3df34::t_83f6b90e5e2168 42,52,66
+SchriftTests/Core/Yjs/YUpdateDecoderTests.swift
+  s_f193227df3df34::t_8938fedb09faf6 233
+SchriftTests/Features/Editor/EditorViewModelCompositionTests.swift
+  s_f193227df3df34::t_8d2cbaba0c47d2 130,222
+docs/standards/networking.md
+  s_f193227df3df34::t_634b1cf10644d1 96-100
+docs/standards/yjs-core.md
+  s_f193227df3df34::t_80b75986e842d0 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f98a8ed066e5294f5024c10c6087cade30aa7023",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
