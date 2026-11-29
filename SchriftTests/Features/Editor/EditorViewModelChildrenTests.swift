@@ -252,9 +252,8 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(childrenCache.children(for: parentID)?.map(\.title), ["Sibling"])
     }
 
-    /// The overlap's one new interleaving: a sub-page list that lands *before* the body's 404
-    /// is still purged by the teardown, exactly as a list fetched afterwards never would have
-    /// been written.
+    /// A sub-page list loaded before the page becomes unavailable is purged with the
+    /// document: the 404 teardown clears the children cache entry the earlier load wrote.
     func testASubpageListLandingBeforeABody404IsPurgedWithTheDocument() async {
         let viewModel = makeViewModel()
         let childrenBody = Self.childrenFixture(id: "22222222-2222-4222-8222-222222222222", title: "Child page")

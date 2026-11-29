@@ -1936,18 +1936,14 @@ BlockNote nests any block as a child. In the flat model that is the same
 next one go (a list item allows one level below itself, a nested leaf allows its
 own level, anything else allows nothing), and `normalizedListIndents` clamps list
 items and nestable leaves alike. A leaf has no subtree of its own, so a list item's
-subtree (`listSubtreeEnd`) includes the leaves nested in it. `leafIndentRange` keeps
-a leaf from stranding the nested blocks that follow it: the lower bound is the next
-block's depth when that block is a nested list child. `numberedIndex` skips nested
+subtree includes the leaves nested in it. `numberedIndex` skips nested
 leaves so a photo under item 1 does not restart the numbering of item 2. Reading
 insets leaf rows by `listIndentInset`.
 
 A nested link line is the one leaf whose nestability its own text decides. The
 parser and serializer keep a link line nested only while it is exactly one
-`[label](url)` link; a line that stops being one is written at the top level just
-past the nested run that follows it (`detachingUnnestableBlocks`), so zeroing it in
-place cannot end the list there and flatten every nested sibling after it. No content
-moves out of the document and no sibling loses its parent.
+`[label](url)` link; a line that stops being one is written at the top level, and
+normalization flattens the nested siblings that followed it.
 
 The app writes a nested leaf tight, at its parent's content column
 (`- [ ] Task\n  ![photo.png](url)\n  [report.pdf](url)\n- [ ] Next\n`), and

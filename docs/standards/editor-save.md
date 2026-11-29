@@ -32,15 +32,9 @@
   children — zero after anything else), at most `maxListIndent`; everything else is
   zero. A document with no nested leaves normalizes exactly as before. The parser
   and serializer apply it, so no caller has to reason about the items around it.
-  Indent/outdent (`shiftingListItem`) moves an item **with its subtree**, nested
-  leaves included (`listSubtreeEnd`). A leaf has its own pure indent/outdent
-  (`leafIndentRange`, `indentingLeaf`, `outdentingLeaf`): its range's lower bound is
-  the next block's indent when that block is a nested sibling (leaf or item), so a
-  leaf never orphans the siblings after it — outdenting past that bound moves the
-  leaf to just after its parent's subtree instead. `movedLeafIndent` re-levels a
-  moved leaf: it joins nested children it lands among, otherwise keeps its level
-  where the block above allows it. The reading surface insets a row — leaf rows
-  included, and the queued-photo card — by
+  The native editor's indent/outdent is the document engine's own command (see
+  `docs/standards/document-engine.md`); the flat model only normalizes. The reading
+  surface insets a row — leaf rows included, and the queued-photo card — by
   `EditorBlockMetrics.listIndentInset(indent)` **unconditionally** (zero at the top).
   `numberedIndex` counts per level, skipping deeper items and deeper nested
   leaves (a photo under item 1 does not restart item 2). Nesting has **no
@@ -49,11 +43,10 @@
   but diffs only a flat list; the projection reads a
   nested `blockGroup` as opaque), so the markdown-diff save path treats a nested
   document as a whole.
-  **A nested link line that stops being a link steps out *past* its
-  nested siblings** (`detachingUnnestableBlocks`): typing past the link, cutting
-  it with Return, merging prose into it, an inline marker, removing the link, or
-  converting it to a heading. Normalization would otherwise zero it *in place*, end
-  the list there and flatten every nested sibling after it — a photo under the same
+  **A nested link line that stops being a link is zeroed in place** by
+  normalization: typing past the link, cutting it with Return, merging prose into
+  it, an inline marker, removing the link, or converting it to a heading ends the
+  list there and flattens every nested sibling after it — a photo under the same
   item. A line that keeps it a link line keeps its level.
 - **The server's markdown export flattens nested leaves; a JSON read overlay
   restores them.** BlockNote 0.51.4's `blocksToMarkdownLossy` prints a photo

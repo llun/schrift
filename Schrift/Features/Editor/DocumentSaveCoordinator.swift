@@ -3683,18 +3683,16 @@ final class DocumentSaveCoordinator {
     }
 
     /// The markdown this coordinator last confirmed pushing for a document — i.e. what the
-    /// server holds if we were its most recent writer. Exposed so the **editor** can run
-    /// `draftSyncDecision` rule 1 for itself: without it, a decision taken while no draft
-    /// exists (the state right after a save lands) has no stamp to match, and the fetched
-    /// body — which is *our own* write — reads as a diverged server and raises a false
-    /// conflict against the user. Falls back to the persisted draft stamp so it survives a
-    /// relaunch, exactly as `enqueue` does.
+    /// server holds if we were its most recent writer. Kept for tests only until draft replay
+    /// is removed; the editor no longer reads it. Falls back to the persisted draft stamp so it
+    /// survives a relaunch, exactly as `enqueue` does.
     func lastConfirmedPush(documentID: UUID) -> String? {
         lastConfirmedPushMarkdown[documentID] ?? draftStore.draft(for: documentID)?.lastPushedMarkdown
     }
 
     /// The editor fetched a server body while a save was in flight, so it could not run the
-    /// decision. Hand it over; `finish` re-decides once the save settles.
+    /// decision. Hand it over; `finish` re-decides once the save settles. Kept for tests only
+    /// until draft replay is removed — no production caller, so that check never runs in the app.
     func noteServerObservedDuringSave(documentID: UUID, serverUpdatedAt: Date, markdown: String) {
         guard hasSaveInFlight(documentID: documentID) else { return }
         serverObservedDuringSave[documentID] = (serverUpdatedAt: serverUpdatedAt, markdown: markdown)
@@ -4916,8 +4914,8 @@ final class DocumentSaveCoordinator {
         return retryableSaveFailure(docsError) || docsError == .sessionExpired || docsError == .routeNotFound
     }
 
-    /// Record a conflict detected by the draft replay or by a settling save's body-only check,
-    /// so the pill/sheet and the enqueue-hold apply just as they do for a conflict found by
+    /// Record a conflict detected by the draft replay or by the create migration, so the
+    /// pill/sheet and the enqueue-hold apply just as they do for a conflict found by
     /// `syncPendingDrafts`.
     func recordConflict(documentID: UUID, serverUpdatedAt: Date) {
         resetNativeSaveRetry(documentID: documentID)
@@ -5040,13 +5038,13 @@ final class DocumentSaveCoordinator {
     }
 
     /// **Invariant both resolvers rely on: while a conflict is recorded, no save for
-    /// that document is in flight.** Nothing can record one during a save — the settling
-    /// save's body-only check runs only after that save has settled, and `syncPendingDrafts`
-    /// guards on both `inFlight` and `queued` — and nothing can *start* one afterwards,
+    /// that document is in flight.** The two production recording sites hold it: the draft
+    /// replay (`syncPendingDrafts`) guards on both `inFlight` and `queued`, and the create
+    /// migration holds by an explicit check (below). Nothing can *start* a save afterwards,
     /// because the enqueue-hold below only ever fills the queued slot. So a resolver never has
     /// to reason about a save landing underneath it and resurrecting the losing body.
     ///
-    /// The create migration is a third recording site, and it holds by an explicit check
+    /// The create migration is the other recording site, and it holds by an explicit check
     /// rather than by an argument about the id. "Nothing has ever addressed that id" is
     /// **not** true and must not be relied on: it only records on the **resume** path — the
     /// fresh-POST path is guarded by `!canonicalServer.isEmpty` and `""` is proven there — so
@@ -5054,8 +5052,7 @@ final class DocumentSaveCoordinator {
     /// fetch since, and be carrying a save this process started. What actually holds the
     /// invariant is `finishMigration`'s `guard inFlight[serverID] == nil, queued[serverID] ==
     /// nil`, followed by `recordConflict` with no await in between. **Do not delete that
-    /// guard on the strength of the id being freshly learned.** (`finish`'s deferred
-    /// re-decision is a fourth site, and holds because it runs from the settling save itself.)
+    /// guard on the strength of the id being freshly learned.**
     ///
     /// Keep-mine: clear the record and push the held work (unchecked, last-writer-
     /// wins — an accepted race, recoverable from the server's version history).
