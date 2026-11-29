@@ -74,7 +74,7 @@ final class OptionsViewModelTests: XCTestCase {
     private func makeLocalEnvironment() -> (
         coordinator: DocumentSaveCoordinator, document: Document, drafts: PendingDraftStore,
         creates: PendingDocumentCreateStore, deletes: PendingDocumentDeleteStore,
-        signedIn: SignedInUserStore, client: DocsAPIClient
+        signedIn: SignedInUserStore, client: DocsAPIClient, defaults: UserDefaults
     ) {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "OptionsViewModelTests.local.\(UUID().uuidString)"
@@ -88,13 +88,12 @@ final class OptionsViewModelTests: XCTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let document = coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil,
             ownerUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
-        return (coordinator, document, drafts, creates, deletes, signedIn, client)
+        return (coordinator, document, drafts, creates, deletes, signedIn, client, defaults)
     }
 
     /// A document that exists nowhere but here has nothing to DELETE — the request would 404.
@@ -181,8 +180,8 @@ final class OptionsViewModelTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: env.client, draftStore: env.drafts, createStore: env.creates,
             deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let viewModel = OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false, saveCoordinator: coordinator)
 
@@ -210,8 +209,8 @@ final class OptionsViewModelTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: env.client, draftStore: env.drafts, createStore: env.creates,
             deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let viewModel = OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false, saveCoordinator: coordinator)
 
@@ -250,7 +249,7 @@ final class OptionsViewModelTests: XCTestCase {
         _ env: (
             coordinator: DocumentSaveCoordinator, document: Document, drafts: PendingDraftStore,
             creates: PendingDocumentCreateStore, deletes: PendingDocumentDeleteStore,
-            signedIn: SignedInUserStore, client: DocsAPIClient
+            signedIn: SignedInUserStore, client: DocsAPIClient, defaults: UserDefaults
         ),
         serverID: UUID
     ) throws -> OptionsViewModel {
@@ -260,8 +259,8 @@ final class OptionsViewModelTests: XCTestCase {
         // Rebuilt so the mirror picks the checkpoint up, exactly as a relaunch would.
         let coordinator = DocumentSaveCoordinator(
             client: env.client, draftStore: env.drafts, createStore: env.creates, deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return OptionsViewModel(
             client: env.client, documentID: env.document.id, isFavorite: false,
             saveCoordinator: coordinator, signedInUser: env.signedIn)
@@ -281,7 +280,6 @@ final class OptionsViewModelTests: XCTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let signedIn = SignedInUserStore(userDefaults: defaults)
         if let signedInUserID { signedIn.remember(signedInUserID) }
         let viewModel = OptionsViewModel(

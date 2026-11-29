@@ -60,15 +60,20 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         let drafts = PendingDraftStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(userDefaults: defaults, directory: attachmentDirectory)
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
+        // Its own replica store: the ownership marker is suite-scoped, so an empty marker
+        // beside the real Application Support directory would read every document as
+        // native-owned and refuse the classic drafts these tests replay.
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts,
+            client: client, draftStore: drafts, replicaStore: replicaStore,
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: creates, attachmentStore: attachments,
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: origin, mediaCheckMaxAttempts: 2,
             mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return Environment(
             coordinator: coordinator,
             drafts: drafts, attachments: attachments, creates: creates, defaults: defaults)
@@ -582,75 +587,6 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
             "nothing may be POSTed against the dead client-minted id")
     }
 
-    // MARK: - The open editor's in-memory copy
-
-    func testTheOpenEditorsCopyIsRewrittenInTheSameTurnAsTheDraft() async {
-        let log = RequestRecorder()
-        stubPipeline(log: log)
-        let defaults = makeDefaults()
-        let placeholder = seedPhoto(defaults)
-        let env = makeEnvironment(sharing: defaults)
-        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
-        var observed: [(String, String)] = []
-        env.coordinator.setPendingAttachmentRewriteObserver(
-            { placeholder, resolved in observed.append((placeholder, resolved)) },
-            for: documentID, token: UUID())
-
-        await env.coordinator.syncPendingDrafts()
-        await waitUntil { self.contentPatches(log) == 1 }
-
-        // Without this the editor's blocks still name the placeholder, and its next flush would
-        // re-enqueue it with no record left to resolve it — a permanent hold.
-        XCTAssertEqual(observed.count, 1)
-        XCTAssertEqual(observed.first?.0, placeholder)
-        XCTAssertEqual(observed.first?.1, Self.mediaURL)
-    }
-
-    func testEveryOpenEditorOnADocumentIsNotified() async {
-        let log = RequestRecorder()
-        stubPipeline(log: log)
-        let defaults = makeDefaults()
-        let placeholder = seedPhoto(defaults)
-        let env = makeEnvironment(sharing: defaults)
-        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
-        var first: [String] = []
-        var second: [String] = []
-        // Two screens on one document — two tabs, or iPad split view. A single slot per document
-        // was last-write-wins, so the first screen kept a placeholder its next flush would
-        // reintroduce with no record left to resolve it.
-        env.coordinator.setPendingAttachmentRewriteObserver(
-            { _, resolved in first.append(resolved) }, for: documentID, token: UUID())
-        env.coordinator.setPendingAttachmentRewriteObserver(
-            { _, resolved in second.append(resolved) }, for: documentID, token: UUID())
-
-        await env.coordinator.syncPendingDrafts()
-        await waitUntil { self.contentPatches(log) == 1 }
-
-        XCTAssertEqual(first, [Self.mediaURL])
-        XCTAssertEqual(second, [Self.mediaURL])
-    }
-
-    func testClearingOneEditorsObserverLeavesAnothersInPlace() async {
-        let log = RequestRecorder()
-        stubPipeline(log: log)
-        let defaults = makeDefaults()
-        let placeholder = seedPhoto(defaults)
-        let env = makeEnvironment(sharing: defaults)
-        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
-        let goingAway = UUID()
-        var survivor: [String] = []
-        env.coordinator.setPendingAttachmentRewriteObserver({ _, _ in }, for: documentID, token: goingAway)
-        env.coordinator.setPendingAttachmentRewriteObserver(
-            { _, resolved in survivor.append(resolved) }, for: documentID, token: UUID())
-        // A popped screen's teardown is deferred a turn, so it can land after a freshly-pushed
-        // screen has registered. It must remove only its own.
-        env.coordinator.setPendingAttachmentRewriteObserver(nil, for: documentID, token: goingAway)
-
-        await env.coordinator.syncPendingDrafts()
-        await waitUntil { self.contentPatches(log) == 1 }
-
-        XCTAssertEqual(survivor, [Self.mediaURL])
-    }
 }
 
 /// Captures every `PATCH …/content/` body so a test can prove the placeholder never went out.

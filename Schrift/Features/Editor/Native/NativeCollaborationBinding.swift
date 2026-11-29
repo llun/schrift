@@ -6,12 +6,10 @@ enum NativeLiveError: Error, Equatable {
     case missingDependencies
 }
 
-/// Native live content runs only when the native editor is on, the server's
-/// Docs 6 collaboration socket and the document's `abilities.update` all hold.
-func nativeLiveCollaborationEligible(
-    nativeEnabled: Bool, serverSupports: Bool, canUpdate: Bool
-) -> Bool {
-    nativeEnabled && serverSupports && canUpdate
+/// Native live content runs only when the server's Docs 6 collaboration socket
+/// and the document's `abilities.update` both hold.
+func nativeLiveCollaborationEligible(serverSupports: Bool, canUpdate: Bool) -> Bool {
+    serverSupports && canUpdate
 }
 
 /// One live socket for one native replica scope (PR09a), owned by

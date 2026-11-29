@@ -7,32 +7,6 @@ import XCTest
 /// `leafIndentRange` and the leaf indent/outdent) and the editor intents built on them.
 @MainActor
 final class LeafNestingTests: XCTestCase {
-    private var suiteNames: [String] = []
-
-    private func makeViewModel(blocks: [EditorBlock]) -> EditorViewModel {
-        let client = DocsAPIClient(
-            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
-            cookieProvider: { [] })
-        let suiteName = "LeafNestingTests.\(UUID().uuidString)"
-        suiteNames.append(suiteName)
-        let draftStore = signedInDraftStore(UserDefaults(suiteName: suiteName)!)
-        let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, backgroundTasks: .noop, sleep: neverSleep)
-        let viewModel = EditorViewModel(client: client, documentID: UUID(), title: "Doc", saveCoordinator: coordinator)
-        viewModel.blocks = blocks
-        viewModel.mode = .blocks
-        return viewModel
-    }
-
-    override func tearDown() {
-        MockURLProtocol.reset()
-        for suiteName in suiteNames {
-            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
-        }
-        suiteNames = []
-        super.tearDown()
-    }
-
     private func item(_ text: String, _ indent: Int = 0) -> EditorBlock {
         EditorBlock(kind: .checklistItem(checked: false), text: text, indent: indent)
     }
@@ -153,82 +127,12 @@ final class LeafNestingTests: XCTestCase {
         XCTAssertEqual(result?.map(\.id), [0, 1, 3, 2, 4, 5].map { blocks[$0].id })
         XCTAssertEqual(result?.map(\.indent), [0, 1, 2, 1, 1, 0])
     }
-
-    // MARK: - Editor intents
-
-    func testIndentAndOutdentLeafDirtyTheDocument() {
-        let a = item("a")
-        let p = photo()
-        let viewModel = makeViewModel(blocks: [a, p])
-
-        XCTAssertTrue(viewModel.indentLeaf(blockID: p.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1])
-        XCTAssertTrue(viewModel.isDirty)
-        XCTAssertEqual(viewModel.currentMarkdown(), "- [ ] a\n  ![p](https://docs.example.org/media/p.jpg)\n")
-
-        XCTAssertFalse(viewModel.indentLeaf(blockID: p.id), "already as deep as it can go")
-        XCTAssertFalse(viewModel.indentLeaf(blockID: a.id), "not a leaf")
-        XCTAssertTrue(viewModel.outdentLeaf(blockID: p.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-    }
-
-    func testAMoveAmongAnItemsChildrenJoinsThem() {
-        let p = photo()
-        let a = item("a")
-        let b = item("b", 1)
-        let viewModel = makeViewModel(blocks: [p, a, b])
-
-        viewModel.moveBlock(blockID: p.id, to: 1)
-
-        XCTAssertEqual(viewModel.blocks.map(\.id), [a.id, p.id, b.id])
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
-    }
-
-    func testAMoveKeepsAFlatLeafFlatAndANestedLeafNested() {
-        let p = photo()
-        let a = item("a")
-        let c = EditorBlock(kind: .paragraph, text: "c")
-        let viewModel = makeViewModel(blocks: [p, a, c])
-        viewModel.moveBlock(blockID: p.id, to: 1)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0, 0], "dropped after an item, a flat photo stays flat")
-
-        let nested = photo("q", 1)
-        let other = makeViewModel(blocks: [item("x"), nested, item("y")])
-        other.moveBlock(blockID: nested.id, to: 2)
-        XCTAssertEqual(other.blocks.map(\.indent), [0, 0, 1], "it keeps its level under the item it lands after")
-    }
-
-    func testARequestedIndentIsClampedToWhatThePositionAllows() {
-        let a = item("a")
-        let p = photo("p", 1)
-        let viewModel = makeViewModel(blocks: [a, p])
-
-        viewModel.moveBlock(blockID: p.id, to: 1, indent: 0)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-        XCTAssertTrue(viewModel.isDirty)
-
-        viewModel.moveBlock(blockID: p.id, to: 1, indent: 5)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1])
-    }
-
-    // MARK: - Editing a nested link line
+    // MARK: - Detaching unnestable blocks
 
     private let linkURL = "https://x/r.pdf"
 
     private func link(_ text: String? = nil, _ indent: Int = 1) -> EditorBlock {
         EditorBlock(kind: .paragraph, text: text ?? "[r](\(linkURL))", indent: indent)
-    }
-
-    /// Whatever the editor holds must read back as the same blocks: nothing lost, nothing
-    /// nested that the markdown cannot spell. (An empty paragraph serializes to nothing, so
-    /// it is left out of the comparison.)
-    private func assertRoundTrips(_ viewModel: EditorViewModel, file: StaticString = #filePath, line: UInt = #line) {
-        let markdown = viewModel.currentMarkdown()
-        let written = viewModel.blocks.filter { $0.kind != .paragraph || !$0.text.isEmpty }
-        XCTAssertTrue(
-            blocksContentEqual(parseEditorBlocks(markdown), written),
-            "\(markdown.debugDescription) vs \(viewModel.blocks.map { "\($0.kind)@\($0.indent)" })",
-            file: file, line: line)
     }
 
     func testDetachingMovesOnlyTheListedUnnestableBlocksPastTheirNestedRun() {
@@ -250,35 +154,5 @@ final class LeafNestingTests: XCTestCase {
         XCTAssertEqual(
             detachingUnnestableBlocks([stillALink.id], in: [a, stillALink, p]).map(\.id), [a.id, stillALink.id, p.id],
             "a link line still nests")
-    }
-
-    func testAnEditThatKeepsALinkLineKeepsItsLevel() {
-        let r = link()
-        let p = photo("p", 1)
-        let viewModel = makeViewModel(blocks: [item("a"), r, p, item("b")])
-
-        viewModel.updateText(blockID: r.id, text: "[report](\(linkURL))")
-
-        XCTAssertEqual(viewModel.blocks.map(\.id)[1], r.id)
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1, 0])
-        XCTAssertTrue(viewModel.isDirty)
-        assertRoundTrips(viewModel)
-    }
-
-    /// Typing past the link makes the line prose, which cannot nest. It steps out past the
-    /// photo nested after it instead of ending the list above the photo and flattening it.
-    func testAnEditThatBreaksTheLinkStepsOutWithoutOrphaningItsSiblings() {
-        let a = item("a")
-        let r = link()
-        let p = photo("p", 1)
-        let b = item("b")
-        let viewModel = makeViewModel(blocks: [a, r, p, b])
-
-        viewModel.updateText(blockID: r.id, text: "[r](\(linkURL)) and more")
-
-        XCTAssertEqual(viewModel.blocks.map(\.id), [a.id, p.id, r.id, b.id])
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 0, 0], "the photo is still under its item")
-        XCTAssertEqual(viewModel.blocks[2].text, "[r](\(linkURL)) and more")
-        assertRoundTrips(viewModel)
     }
 }

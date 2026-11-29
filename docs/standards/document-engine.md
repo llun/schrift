@@ -1,7 +1,7 @@
 # The document engine (`Features/Editor/Engine`, B6a/B6b)
 
-The layer the native reader sits on. The native editor is always on; only the
-UI-test host forces the classic editor, through the injected `nativeEditorEnabled` flag.
+The layer the native reader sits on. The native editor is always on; there is no
+classic-editor fallback.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
   `NativeEditorOpen` picks the route before starting classic tasks; a
@@ -113,8 +113,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   nil fails closed); a failed raw capture after "Keep mine" reports `.failed`.
   `enqueueReplica` never takes a caller shadow: it re-captures the stored draft's
   verified one (`prepare(markdown:expected:)`, non-optional) or projects a first
-  capture from raw (`prepare()`). `saveNow` retries a raw-owned `.failed`/
-  `.pendingSync` draft through `retryReplicaDraft`, never the refused classic enqueue.
+  capture from raw (`prepare()`). `NativeEditorOpen.saveNow` retries a raw-owned `.failed`/
+  `.pendingSync` draft through `retryReplicaDraft`.
   `PendingDraft.replica` is optional-on-decode and stamps scope/format/generation/
   revision plus canonical shadow digest. Classic enqueues cannot overwrite
   such drafts. Conflict/title/finish rewrites preserve the reference; old-draft
@@ -164,7 +164,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   capture freezes authoring and
   calls `noteReplicaCaptureFailure`. The native view shows `SaveStatusIndicator`
   (unsent journal bytes → "Saved on this device"); its tap is
-  `NativeEditorOpen.saveNow`, never the classic `saveNow`. Reconnect calls
+  `NativeEditorOpen.saveNow`. Reconnect calls
   `refresh`, which integrates again. Every await in open/integration rechecks the
   open's generation and `signedInUser.userID`; `EditorView` takes
   `SessionStore.signInGeneration` (via `EditorScreen`/`HomeSplitView`) and closes and
@@ -1865,7 +1865,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   nil when nothing answered), the session's `canType` required, then the journal (`installJournal`,
   shared with `installTyping`) installed only when this is the scope's only surface **and**
   `mayWrite` holds — the coordinator's async `nativeMayWrite`, the editor open's typing gate: the
-  injected `nativeEditorEnabled` flag, no pending create or delete, no classic
+  signed-in owner, no pending create or delete, no classic
   draft, and `abilities.update` asked of the server once (`documents/{id}/`, under the run's
   sign-in generation, so a document opened from a folder or a deep link commits too); a reader
   answer, or an editor's (`becomeReader` → `noteNativeReader`), is remembered per scope
@@ -2154,7 +2154,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   native replica, `enqueueReplica` holds saves under `pendingCreates` without sending `localID` over HTTP/WS,
   and `migrateNativeCreatedDocument` verifies `ownerUserID`, copies `localScope` → `serverScope` before
   removing the local draft/replica, and re-keys child creates and `PendingAttachment`s. Offline unmigrated
-  Docs-6 Markdown caches keep `canStartEditing == false` (`isNativeLimitedOfflineRead`),
+  Docs-6 Markdown caches stay read-only,
   and delayed `formattedContent` responses never overwrite an active native route. `RootView.onSignOut` calls
   `purgeCleanNativeReplicasOnSignOut(ownerUserID:)` → `ReplicaStore.purgeCleanReplicas` to remove clean
   synced replicas while retaining dirty, provisional, conflicted, and unreadable ones (`isExcludedFromBackup`

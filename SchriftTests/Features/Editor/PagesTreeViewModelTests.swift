@@ -63,9 +63,6 @@ final class PagesTreeViewModelTests: XCTestCase {
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: cache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off: the default reads `UserDefaults.standard`, so a simulator with the native
-        // editor on would refuse every local mint these tests expect.
-        coordinator.nativeEditorEnabled = { false }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         if let signedInUserID { signedIn.remember(signedInUserID) }
         let root = coordinator.createLocalDocument(
@@ -409,7 +406,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(env.viewModel.rows.map(\.document.id), [created!.id], "and it shows in the tree")
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
+    /// With no cached server config there is no collaboration org to
     /// seed a replica from, so the drawer asks the user to go online instead of minting a
     /// classic draft.
     func testAddingAPageUnderALocalRootAsksToGoOnlineWhenTheNativeEditorHasNoCachedConfig() async {
@@ -417,7 +414,6 @@ final class PagesTreeViewModelTests: XCTestCase {
             .init(statusCode: 404, headers: [:], body: Data(), error: nil)
         }
         let env = makeLocalRootViewModel()
-        env.coordinator.nativeEditorEnabled = { true }
 
         let created = await env.viewModel.addPage(under: env.root.id)
 
@@ -430,7 +426,6 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// retryable fallback keeps the create's own failure instead of minting.
     func testAddingAPageOnATransportErrorKeepsTheErrorWhenTheNativeEditorHasNoCachedConfig() async {
         let env = makeLocalRootViewModel()
-        env.coordinator.nativeEditorEnabled = { true }
         let syncedParent = UUID()
         let ownerUserID = env.coordinator.pendingCreateForTesting(localID: env.root.id)!.ownerUserID!
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
@@ -804,8 +799,6 @@ final class PagesTreeViewModelTests: XCTestCase {
                 directory: contentCacheDirectory.appendingPathComponent("attachments")),
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: cache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off for the same reason as `makeLocalRootViewModel`.
-        coordinator.nativeEditorEnabled = { false }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID())
         let viewModel = PagesTreeViewModel(

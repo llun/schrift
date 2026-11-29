@@ -65,14 +65,13 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         XCTAssertNil(viewModel.errorKey)
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
+    /// With no cached server config there is no collaboration org to
     /// seed a replica from, so an offline create asks the user to go online and mints nothing —
     /// a classic draft would be the old editor's page.
     func testOfflineCreateWithTheNativeEditorOnAndNoCachedConfigAsksToGoOnline() async {
         preferences.set(true, forKey: "schrift.workOffline")
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         await viewModel.load()
 
         let document = await viewModel.createDocument()
@@ -88,7 +87,6 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         preferences.set(true, forKey: "schrift.workOffline")
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         viewModel.saveCoordinator.serverConfigStore.remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: "https://docs.example.org")
         await viewModel.load()
@@ -144,7 +142,6 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
     func testCreateDocumentOnATransportErrorKeepsTheErrorWhenTheNativeEditorHasNoCachedConfig() async {
         let signedIn = makeSignedInUser()
         let viewModel = makeViewModel(signedInUser: signedIn)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }

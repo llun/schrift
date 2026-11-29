@@ -68,9 +68,6 @@ class DocumentSaveCoordinatorReplayTestCase: XCTestCase {
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: creates, listCache: lists, childrenCache: children,
             serverOrigin: origin, appBuild: appBuild, backgroundTasks: .noop, sleep: sleep)
-        // Pinned off: the default reads `UserDefaults.standard`, where the native editor is on,
-        // so these classic tests would otherwise run the native path.
-        coordinator.nativeEditorEnabled = { false }
         return Environment(
             coordinator: coordinator,
             drafts: drafts, creates: creates, lists: lists, children: children, defaults: defaults)

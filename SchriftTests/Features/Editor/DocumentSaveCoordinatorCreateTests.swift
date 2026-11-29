@@ -32,6 +32,15 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         super.tearDown()
     }
 
+    /// An isolated replica store. The ownership marker lives in this test's suite, so the
+    /// real Application Support directory — left behind by other tests — cannot make every
+    /// document read as native-owned and refuse the classic writes these tests pin.
+    private func makeReplicaStore(_ defaults: UserDefaults) -> ReplicaStore {
+        ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
+    }
+
     private func makeCoordinator() -> (DocumentSaveCoordinator, PendingDraftStore, PendingDocumentCreateStore) {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "CoordinatorCreateTests.\(UUID().uuidString)"
@@ -43,12 +52,13 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: draftStore,
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: createStore,
+            listCache: DocumentCacheStore(userDefaults: defaults),
             serverOrigin: origin,
             backgroundTasks: .noop, sleep: neverSleep
         )
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return (coordinator, draftStore, createStore)
     }
 
@@ -63,13 +73,13 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             serverOrigin: origin,
             backgroundTasks: .noop, sleep: neverSleep
         )
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return (coordinator, defaults)
     }
 
@@ -113,28 +123,18 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         XCTAssertEqual(coordinator.state(for: document.id), .pendingSync)
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
-    /// seed a replica from, so the callers must ask the user to go online instead of minting a
-    /// classic draft.
-    func testLocalCreateNeedsServerSetupWhenTheSwitchIsOnAndNoConfigIsCached() {
+    /// With no cached server config there is no collaboration org to seed a replica from, so
+    /// the callers must ask the user to go online instead of minting a classic draft.
+    func testLocalCreateNeedsServerSetupWhenNoConfigIsCached() {
         let (coordinator, _) = makeCoordinatorWithConfigStore()
-        coordinator.nativeEditorEnabled = { true }
 
         XCTAssertTrue(coordinator.localCreateNeedsServerSetup)
     }
 
     func testLocalCreateNeedsNoServerSetupWhenADocs6ConfigIsCached() {
         let (coordinator, defaults) = makeCoordinatorWithConfigStore()
-        coordinator.nativeEditorEnabled = { true }
         ServerConfigStore(userDefaults: defaults).remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
-
-        XCTAssertFalse(coordinator.localCreateNeedsServerSetup)
-    }
-
-    func testLocalCreateNeedsNoServerSetupWhenTheSwitchIsOff() {
-        let (coordinator, _) = makeCoordinatorWithConfigStore()
-        coordinator.nativeEditorEnabled = { false }
 
         XCTAssertFalse(coordinator.localCreateNeedsServerSetup)
     }
@@ -142,9 +142,8 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
     /// The mint itself is not gated: `reviveAsLocalDocument` calls it to carry content over
     /// from a dead id, and refusing there would drop the user's work. The `create.needs_online`
     /// refusal lives in the affordances, not here.
-    func testCreateLocalDocumentStillMintsWithTheNativeEditorOnAndNoCachedConfig() {
+    func testCreateLocalDocumentStillMintsWithNoCachedConfig() {
         let (coordinator, _) = makeCoordinatorWithConfigStore()
-        coordinator.nativeEditorEnabled = { true }
 
         let document = coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil, ownerUserID: user)
@@ -475,7 +474,6 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: createStore, serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
-        seed.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let local = seed.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: user)
         defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
 
@@ -484,7 +482,6 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         await coordinator.recoverDrafts()
 
         XCTAssertEqual(
@@ -544,7 +541,6 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         await coordinator.recoverDrafts()
 
         XCTAssertGreaterThan(
@@ -585,7 +581,6 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         await coordinator.recoverDrafts()
 
         XCTAssertGreaterThan(
@@ -985,17 +980,19 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "CoordinatorCreateTests.spare.\(UUID().uuidString)"
         suiteNames.append(suiteName)
-        SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(user)
-        let drafts = draftStore ?? PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let defaults = UserDefaults(suiteName: suiteName)!
+        SignedInUserStore(userDefaults: defaults).remember(user)
+        let drafts = draftStore ?? PendingDraftStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: drafts,
+            replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: createStore,
+            listCache: DocumentCacheStore(userDefaults: defaults),
             serverOrigin: serverOrigin ?? origin,
             backgroundTasks: .noop, sleep: neverSleep
         )
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return (coordinator, drafts, createStore)
     }
 }

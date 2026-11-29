@@ -699,7 +699,6 @@ final class DocumentSaveCoordinatorReplayStartOverTests: DocumentSaveCoordinator
             serverOrigin: origin, appBuild: "1",
             mediaCheckMaxAttempts: 1, mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop,
             sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
         let registry = NativeSessionRegistry()
         coordinator.nativeSessions = registry
         coordinator.nativeCommitAttempts = 1

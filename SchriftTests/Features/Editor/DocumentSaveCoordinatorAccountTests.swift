@@ -154,6 +154,13 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
         XCTAssertTrue(coordinator.hasClassicDraftOfAnyAccount(documentID: documentID))
     }
 
+    /// A draft set aside for nobody would never sync, so it locks nobody out.
+    func testADraftSetAsideForNobodyLocksNobodyOut() {
+        let (coordinator, draftStore, _) = makeCoordinator()
+        draftStore.save(PendingDraft(documentID: documentID, title: "Doc", markdown: "# Set aside", updatedAt: Date()))
+        XCTAssertFalse(coordinator.hasClassicDraftOfAnotherAccount(documentID: documentID))
+    }
+
     /// A save that settles after a switch drains its own account's parked follow-up, not the
     /// current account's bucket: left behind, the follow-up would wedge the document for its owner.
     func testASaveSettlingAfterASwitchLeavesNothingParkedForItsAccount() async {

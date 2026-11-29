@@ -68,11 +68,6 @@ final class EditorViewModelLinkTests: XCTestCase {
         """.data(using: .utf8)!
     }
 
-    private nonisolated static let contentFixture = """
-        {"id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b", "title": "Q3 Planning", "content": "Hello world",
-         "created_at": "2026-01-15T10:30:00Z", "updated_at": "2026-01-15T10:30:00Z"}
-        """.data(using: .utf8)!
-
     private func decodeDocument(id: String, title: String) throws -> Document {
         try JSONDecoder.docsAPI.decode(Document.self, from: Self.documentFixture(id: id, title: title))
     }
@@ -102,10 +97,8 @@ final class EditorViewModelLinkTests: XCTestCase {
     /// tap instant and is the only way the link can work offline.
     func testOpenLinkedDocumentReusesAListedSubpageWithoutARequest() async throws {
         let cached = try decodeDocument(id: "11111111-1111-4111-8111-111111111111", title: "Cached child")
-        childrenCache.save([cached], for: documentID)
         let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-        await viewModel.load()  // seeds subpages from the cache; the content fetch fails
+        viewModel.subpages = [cached]
         XCTAssertEqual(viewModel.subpages?.map(\.id), [linkedID])
 
         let recorder = RequestRecorder()
@@ -129,10 +122,8 @@ final class EditorViewModelLinkTests: XCTestCase {
     /// sub-tree, with the Subpages section populated, must still miss and fetch.
     func testOpenLinkedDocumentFetchesADocumentThatIsNotASubpage() async throws {
         let sibling = try decodeDocument(id: "33333333-3333-4333-8333-333333333333", title: "Some child")
-        childrenCache.save([sibling], for: documentID)
         let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-        await viewModel.load()  // seeds subpages from the cache; the content fetch fails
+        viewModel.subpages = [sibling]
         XCTAssertEqual(viewModel.subpages?.map(\.title), ["Some child"], "subpages is populated but misses linkedID")
 
         MockURLProtocol.stubHandler = { _ in
@@ -201,18 +192,11 @@ final class EditorViewModelLinkTests: XCTestCase {
     /// the open document down over a dead link would discard it — and any unsaved edit.
     func testAFailedLinkLeavesTheOpenDocumentAvailable() async {
         let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: Self.contentFixture, error: nil)
-        }
-        await viewModel.load()
-        XCTAssertTrue(viewModel.hasLoadedContent)
-        let loadedBlocks = viewModel.blocks
-
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 404, headers: [:], body: Data(), error: nil) }
+
         _ = await viewModel.openLinkedDocument(linkedID)
 
         XCTAssertFalse(viewModel.isUnavailable)
-        XCTAssertTrue(viewModel.hasLoadedContent)
-        XCTAssertEqual(viewModel.blocks.map(\.text), loadedBlocks.map(\.text))
         XCTAssertEqual(viewModel.errorKey, .editor_error_open_link)
     }
 

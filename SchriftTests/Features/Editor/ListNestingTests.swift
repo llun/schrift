@@ -2,36 +2,9 @@ import XCTest
 
 @testable import Schrift
 
-/// Nested list items: the pure nesting rules in `EditorBlock.swift` and the
-/// editor's indent, outdent, Return and backspace behaviour built on them.
+/// Nested list items: the pure nesting rules in `EditorBlock.swift`.
 @MainActor
 final class ListNestingTests: XCTestCase {
-    private var suiteNames: [String] = []
-
-    private func makeViewModel(blocks: [EditorBlock]) -> EditorViewModel {
-        let client = DocsAPIClient(
-            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
-            cookieProvider: { [] })
-        let suiteName = "ListNestingTests.\(UUID().uuidString)"
-        suiteNames.append(suiteName)
-        let draftStore = signedInDraftStore(UserDefaults(suiteName: suiteName)!)
-        let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, backgroundTasks: .noop, sleep: neverSleep)
-        let viewModel = EditorViewModel(client: client, documentID: UUID(), title: "Doc", saveCoordinator: coordinator)
-        viewModel.blocks = blocks
-        viewModel.mode = .blocks
-        return viewModel
-    }
-
-    override func tearDown() {
-        MockURLProtocol.reset()
-        for suiteName in suiteNames {
-            UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
-        }
-        suiteNames = []
-        super.tearDown()
-    }
-
     private func bullet(_ text: String, _ indent: Int = 0) -> EditorBlock {
         EditorBlock(kind: .bulletItem, text: text, indent: indent)
     }
@@ -134,62 +107,4 @@ final class ListNestingTests: XCTestCase {
         XCTAssertEqual(EditorBlockMetrics.listIndentInset(maxListIndent), one * CGFloat(maxListIndent))
     }
 
-    // MARK: - Editor intents
-
-    func testIndentAndOutdentMoveTheItemAndDirtyTheDocument() {
-        let a = bullet("a")
-        let b = bullet("b")
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        XCTAssertTrue(viewModel.indentListItem(blockID: b.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1])
-        XCTAssertTrue(viewModel.isDirty)
-        XCTAssertEqual(viewModel.currentMarkdown(), "- a\n  - b\n")
-
-        XCTAssertTrue(viewModel.outdentListItem(blockID: b.id))
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-    }
-
-    /// Tab is consumed on every list item, even one that can't move, so it
-    /// never types a tab character into a list; anywhere else it falls through.
-    func testTheTabKeyIsHandledOnListItemsOnly() {
-        let a = bullet("a")
-        let paragraph = EditorBlock(kind: .paragraph, text: "p")
-        let viewModel = makeViewModel(blocks: [a, paragraph])
-
-        XCTAssertTrue(viewModel.indentListItem(blockID: a.id), "the first item can't move, but Tab is still handled")
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 0])
-        XCTAssertFalse(viewModel.isDirty, "a move that didn't happen is not an edit")
-        XCTAssertFalse(viewModel.indentListItem(blockID: paragraph.id))
-        XCTAssertFalse(viewModel.outdentListItem(blockID: paragraph.id))
-    }
-
-    func testTheFormattingBarStateFollowsTheFocusedItem() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let paragraph = EditorBlock(kind: .paragraph, text: "p")
-        let viewModel = makeViewModel(blocks: [a, b, paragraph])
-
-        viewModel.focusedBlockID = a.id
-        XCTAssertTrue(viewModel.focusedBlockIsListItem)
-        XCTAssertFalse(viewModel.canIndentFocusedBlock)
-        XCTAssertFalse(viewModel.canOutdentFocusedBlock)
-
-        viewModel.focusedBlockID = b.id
-        XCTAssertFalse(viewModel.canIndentFocusedBlock)
-        XCTAssertTrue(viewModel.canOutdentFocusedBlock)
-
-        viewModel.focusedBlockID = paragraph.id
-        XCTAssertFalse(viewModel.focusedBlockIsListItem)
-    }
-
-    func testANewListItemInsertedAfterANestedOneJoinsItsLevel() {
-        let a = bullet("a")
-        let b = bullet("b", 1)
-        let viewModel = makeViewModel(blocks: [a, b])
-
-        viewModel.insertBlock(after: b.id, kind: .bulletItem)
-
-        XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
-    }
 }

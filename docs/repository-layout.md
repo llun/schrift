@@ -112,8 +112,8 @@ Schrift/
 │                        photo insert (ImagePreparation),
 │                        leaf nesting restored from the block tree (LeafNestingOverlay),
 │                        in-app document links (DocumentLink),
-│                        inline rendering (BlockTextView glyph suppression, HiddenSyntaxSelection,
-│                        InlineTextStyle) + link authoring (MarkdownLinkEditing, LinkEditorSheet,
+│                        inline rendering (InlineTextStyle, AttributedDocumentProjection) + link
+│                        authoring (MarkdownLinkEditing, LinkEditorSheet,
 │                        the `[[` page picker: PageLinkPicker + PageLinkPickerView),
 │                        the one style table BOTH surfaces draw from (EditorBlockStyle:
 │                        EditorBlockMetrics, blockTextAppearance, editorBlockDecoration,

@@ -433,7 +433,6 @@ final class VideoPosterTests: NativeEditingTestCase {
         )
         let registry = NativeSessionRegistry()
         coordinator.nativeSessions = registry
-        coordinator.nativeEditorEnabled = { true }
         coordinator.nativeCommitAttempts = 5
         coordinator.nativeCommitInterval = .milliseconds(10)
         addTeardownBlock { await registry.closeAll().value }

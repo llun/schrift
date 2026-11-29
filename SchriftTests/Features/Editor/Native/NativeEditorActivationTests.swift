@@ -26,7 +26,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(session.scope, scope)
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .owned(scope))
         XCTAssertEqual(try env.replicaStore.manifest(for: scope)?.revision, 0)
-        XCTAssertFalse(env.model.hasLoadedContent, "classic loading must not run")
         XCTAssertNil(open.editUnavailableReason)
     }
 
@@ -657,7 +656,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         ServerConfigStore(userDefaults: env.defaults).remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
         let model = env.relaunch()
-        model.saveCoordinator.nativeEditorEnabled = { true }
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
@@ -702,37 +700,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertNil(MockURLProtocol.lastRequest, "an offline open must not touch the network")
     }
 
-    /// A classic editor that is editing the page may hold text its stored draft lacks, so the
-    /// open must not convert the draft under it: the page stays classic and unowned.
-    func testAClassicUnsentPageBeingEditedIsNotConvertedOnOpen() async throws {
-        let env = makeEnvironment(serverOrigin: "https://docs.example.org")
-        defer { env.clean() }
-        let origin = env.model.client.serverOrigin
-        env.creates.save(
-            PendingDocumentCreate(
-                localID: env.documentID, title: "Local", parentID: nil, createdAt: Date(),
-                serverOrigin: origin, ownerUserID: owner))
-        env.drafts.save(
-            PendingDraft(documentID: env.documentID, title: "Local", markdown: "# Notes", updatedAt: Date()))
-        ServerConfigStore(userDefaults: env.defaults).remember(
-            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
-        let model = env.relaunch()
-        model.saveCoordinator.nativeEditorEnabled = { true }
-        MockURLProtocol.stubHandler = { _ in
-            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
-        }
-        await model.load()
-        model.startEditing()
-        XCTAssertTrue(model.isEditing)
-
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: model, isOffline: true, canUpdate: true)
-
-        XCTAssertEqual(model.saveCoordinator.nativeOwnership(documentID: env.documentID), ReplicaOwnership.none)
-        XCTAssertNil(env.drafts.draft(for: env.documentID)?.replica)
-    }
-
     /// Another screen on the same page may be a classic editor mid-edit, so the open must not
     /// convert under it: the page stays classic and unowned.
     func testAClassicUnsentPageOpenOnAnotherScreenIsNotConvertedOnOpen() async throws {
@@ -748,7 +715,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         ServerConfigStore(userDefaults: env.defaults).remember(
             ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: origin)
         let model = env.relaunch()
-        model.saveCoordinator.nativeEditorEnabled = { true }
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
@@ -1446,8 +1412,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 contentCache: env.model.contentCache,
                 childrenCache: env.model.childrenCache,
                 listCache: env.model.listCache,
-                availability: env.model.availability,
-                nativeEditorEnabled: { true })
+                availability: env.model.availability)
             let scope = ReplicaScope(
                 serverOrigin: relaunchedModel.client.serverOrigin, ownerUserID: owner, org: "docs",
                 documentID: relaunchedModel.documentID)
@@ -1493,8 +1458,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 contentCache: env.model.contentCache,
                 childrenCache: env.model.childrenCache,
                 listCache: env.model.listCache,
-                availability: env.model.availability,
-                nativeEditorEnabled: { true })
+                availability: env.model.availability)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: relaunchedModel, isOffline: false, canUpdate: true)
@@ -2379,9 +2343,8 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let otherServer = ServerStub(owner: otherUser, state: seedState())
         otherServer.install()
         let otherModel = env.relaunch()
-        await otherModel.load()
-        XCTAssertTrue(
-            otherModel.canStartEditing,
+        XCTAssertFalse(
+            otherModel.hasWaitingClassicWork,
             "another account must not be locked read-only by Account A's checkpointed create")
 
         // Same owner, different server origin: must not match.

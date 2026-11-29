@@ -49,14 +49,15 @@ final class EditorViewModelChildrenTests: XCTestCase {
         // caches and reads the create store, so the half-isolated form now genuinely leaks.
         // See `PagesTreeViewModelTests.makeLocalRootViewModel` for the same reasoning.
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contentCache,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: childrenCache, backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off: the default reads `UserDefaults.standard`, so a simulator with the native
-        // editor on would refuse every local mint these tests expect.
-        coordinator.nativeEditorEnabled = { false }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         if let signedInUserID { signedIn.remember(signedInUserID) }
         return EditorViewModel(
@@ -114,97 +115,11 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertNil(viewModel.subpages, "failed fetch: not fetched, not 'none'")
     }
 
-    func testLoadPopulatesSubpages() async {
-        let viewModel = makeViewModel()
-        let contentBody = """
-            {"id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b", "title": "Doc", "content": "Body", "created_at": "2026-01-15T10:30:00Z", "updated_at": "2026-01-15T10:30:00Z"}
-            """.data(using: .utf8)!
-        let childrenBody = Self.childrenFixture(id: "22222222-2222-4222-8222-222222222222", title: "Child page")
-        MockURLProtocol.stubHandler = { request in
-            let path = request.url?.path ?? ""
-            if path.contains("children") {
-                return .init(statusCode: 200, headers: [:], body: childrenBody, error: nil)
-            }
-            return .init(statusCode: 200, headers: [:], body: contentBody, error: nil)
-        }
-
-        await viewModel.load()
-
-        XCTAssertEqual(viewModel.subpages?.map(\.title), ["Child page"])
-        // Content actually landed on screen (install sets lastSyncedAt from the fetch).
-        XCTAssertNotNil(viewModel.lastSyncedAt)
-    }
-
-    /// Opening a document costs the slower of its two reads, not their sum: the sub-page list
-    /// is asked for while the body is still on the wire.
-    func testOpeningAsksForTheSubpagesWithoutWaitingForTheBody() async {
-        let viewModel = makeViewModel()
-        let contentBody = """
-            {"id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b", "title": "Doc", "content": "Body", "created_at": "2026-01-15T10:30:00Z", "updated_at": "2026-01-15T10:30:00Z"}
-            """.data(using: .utf8)!
-        let childrenBody = Self.childrenFixture(id: "22222222-2222-4222-8222-222222222222", title: "Child page")
-        let body = MockURLProtocol.ResponseGate()
-        let log = RequestRecorder()
-        MockURLProtocol.stubHandler = { request in
-            log.record(request)
-            if request.url?.path.contains("children") == true {
-                return .init(statusCode: 200, headers: [:], body: childrenBody, error: nil)
-            }
-            return .init(statusCode: 200, headers: [:], body: contentBody, error: nil, releasedBy: body)
-        }
-
-        let loading = Task { await viewModel.load() }
-        await waitUntil { log.count(ofMethod: "GET", urlContaining: "/children/") == 1 }
-        XCTAssertFalse(viewModel.hasLoadedContent, "the body is still held")
-
-        body.open()
-        await loading.value
-        XCTAssertEqual(viewModel.subpages?.map(\.title), ["Child page"])
-        XCTAssertNotNil(viewModel.lastSyncedAt)
-    }
-
-    /// The overlap's one new interleaving: a sub-page list that lands *before* the body's 404
-    /// is still purged by the teardown, exactly as a list fetched afterwards never would have
-    /// been written.
-    func testASubpageListLandingBeforeABody404IsPurgedWithTheDocument() async {
-        let viewModel = makeViewModel()
-        let childrenBody = Self.childrenFixture(id: "22222222-2222-4222-8222-222222222222", title: "Child page")
-        let body = MockURLProtocol.ResponseGate()
-        MockURLProtocol.stubHandler = { request in
-            if request.url?.path.contains("children") == true {
-                return .init(statusCode: 200, headers: [:], body: childrenBody, error: nil)
-            }
-            return .init(
-                statusCode: 404, headers: ["Content-Type": "application/json"],
-                body: Data(#"{"detail": "Not found."}"#.utf8), error: nil, releasedBy: body)
-        }
-
-        let loading = Task { await viewModel.load() }
-        await waitUntil { viewModel.subpages != nil }
-        XCTAssertNotNil(childrenCache.children(for: documentID), "precondition: the list landed first")
-
-        body.open()
-        await loading.value
-        XCTAssertNil(viewModel.subpages)
-        XCTAssertNil(childrenCache.children(for: documentID), "the 404 purge covers the earlier list")
-    }
-
     private func decodeChild(id: String, title: String) throws -> Document {
         try XCTUnwrap(
             JSONDecoder.docsAPI
                 .decode(PaginatedResponse<Document>.self, from: Self.childrenFixture(id: id, title: title))
                 .results.first)
-    }
-
-    func testLoadSeedsSubpagesFromChildrenCacheWhenOffline() async throws {
-        let cached = try decodeChild(id: "33333333-3333-4333-8333-333333333333", title: "Cached child")
-        childrenCache.save([cached], for: documentID)
-        let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-
-        await viewModel.load()
-
-        XCTAssertEqual(viewModel.subpages?.map(\.title), ["Cached child"])
     }
 
     func testLoadChildrenWritesThroughToCache() async {
@@ -218,10 +133,8 @@ final class EditorViewModelChildrenTests: XCTestCase {
     }
 
     func testAddSubpageAppendsAndPersists() async throws {
-        let existing = try decodeChild(id: "55555555-5555-4555-8555-555555555555", title: "Existing child")
-        childrenCache.save([existing], for: documentID)
         let viewModel = makeViewModel()
-        await viewModel.load()  // seeds subpages from the cache (stub not set: request fails)
+        let existingBody = Self.childrenFixture(id: "55555555-5555-4555-8555-555555555555", title: "Existing child")
         let createdBody = """
             {
                 "id": "66666666-6666-4666-8666-666666666666",
@@ -242,7 +155,13 @@ final class EditorViewModelChildrenTests: XCTestCase {
                 "is_favorite": false
             }
             """.data(using: .utf8)!
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 201, headers: [:], body: createdBody, error: nil) }
+        MockURLProtocol.stubHandler = { request in
+            if request.httpMethod == "POST" {
+                return .init(statusCode: 201, headers: [:], body: createdBody, error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: existingBody, error: nil)
+        }
+        await viewModel.loadChildren()
 
         let child = await viewModel.addSubpage()
 
@@ -308,33 +227,6 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(childrenCache.children(for: parentID)?.map(\.title), ["Sibling"])
     }
 
-    func testNotFoundRevalidationPurgesChildrenCache() async throws {
-        let cached = try decodeChild(id: "88888888-8888-4888-8888-888888888888", title: "Revoked child")
-        childrenCache.save([cached], for: documentID)
-        let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 404, headers: [:], body: Data(), error: nil) }
-
-        await viewModel.load()
-
-        XCTAssertNil(childrenCache.children(for: documentID))
-        XCTAssertNil(viewModel.subpages)
-    }
-
-    func testNotFoundRevalidationStripsDocumentFromParentsCachedLists() async throws {
-        // A revoked/remotely-deleted document must not survive as a ghost
-        // child in its parent's cached list — offline never revalidates it.
-        let parentID = UUID(uuidString: "cccccccc-2222-4ccc-8ccc-cccccccccccc")!
-        let sibling = try decodeChild(id: "dddddddd-2222-4ddd-8ddd-dddddddddddd", title: "Sibling")
-        let doomed = try decodeChild(id: documentID.uuidString.lowercased(), title: "Revoked")
-        childrenCache.save([sibling, doomed], for: parentID)
-        let viewModel = makeViewModel()
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 404, headers: [:], body: Data(), error: nil) }
-
-        await viewModel.load()
-
-        XCTAssertEqual(childrenCache.children(for: parentID)?.map(\.title), ["Sibling"])
-    }
-
     func testChildrenSnapshotLandingAfterDeletePurgeIsDiscarded() async throws {
         // A children fetch that started before the delete must not land
         // afterwards and re-cache the purged entry (undoing the purge).
@@ -370,11 +262,8 @@ final class EditorViewModelChildrenTests: XCTestCase {
         // fetch can't be simulated — MockURLProtocol serializes requests per
         // session — so this pins the other half directly: a successful create
         // advances the generation those mechanics key on.
-        let existing = try decodeChild(id: "eeeeeeee-2222-4eee-8eee-eeeeeeeeeeee", title: "Existing child")
-        childrenCache.save([existing], for: documentID)
         let viewModel = makeViewModel()
-        await viewModel.load()  // seeds subpages from the cache (content fetch fails: stub not set)
-        let generationBefore = viewModel.childrenGeneration
+        let existingBody = Self.childrenFixture(id: "eeeeeeee-2222-4eee-8eee-eeeeeeeeeeee", title: "Existing child")
 
         let createdBody = """
             {
@@ -396,7 +285,14 @@ final class EditorViewModelChildrenTests: XCTestCase {
                 "is_favorite": false
             }
             """.data(using: .utf8)!
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 201, headers: [:], body: createdBody, error: nil) }
+        MockURLProtocol.stubHandler = { request in
+            if request.httpMethod == "POST" {
+                return .init(statusCode: 201, headers: [:], body: createdBody, error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: existingBody, error: nil)
+        }
+        await viewModel.loadChildren()
+        let generationBefore = viewModel.childrenGeneration
 
         let child = await viewModel.addSubpage()
 
@@ -714,6 +610,9 @@ final class EditorViewModelChildrenTests: XCTestCase {
         let viewModel = makeViewModel(
             signedInUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111"),
             availability: path.availability)
+        // A device that has talked to this Docs 6 server: the cached config is what gives a
+        // local mint a collaboration org to seed its replica from.
+        viewModel.saveCoordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0"))
         path.setSatisfied(false)
         await waitUntil { path.availability.isOffline }
         MockURLProtocol.stubHandler = { request in
@@ -728,7 +627,7 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: child.id))
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
+    /// With no cached server config there is no collaboration org to
     /// seed a replica from, so the offline add asks the user to go online instead of minting.
     func testAddSubpageWhileThePathIsDownAsksToGoOnlineWhenTheNativeEditorHasNoCachedConfig() async {
         let log = RequestRecorder()
@@ -738,7 +637,6 @@ final class EditorViewModelChildrenTests: XCTestCase {
         let viewModel = makeViewModel(
             signedInUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111"),
             availability: path.availability)
-        viewModel.saveCoordinator.nativeEditorEnabled = { true }
         path.setSatisfied(false)
         await waitUntil { path.availability.isOffline }
         MockURLProtocol.stubHandler = { request in

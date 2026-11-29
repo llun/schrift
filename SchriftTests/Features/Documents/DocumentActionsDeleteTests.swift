@@ -99,7 +99,6 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
             createStore: PendingDocumentCreateStore(userDefaults: defaults), deleteStore: deletes,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         // No `remember` — the account is unknown.
         let actions = DocumentActions(
             client: client, saveCoordinator: coordinator,
@@ -135,12 +134,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         env.creates.save(record)
         // Rebuilt so the mirror picks the checkpoint up, exactly as a relaunch would.
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
 
@@ -170,12 +169,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         record.syncedServerID = serverID
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
 
@@ -202,12 +201,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         record.syncedServerID = serverID
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
 
@@ -258,12 +257,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         record.syncedServerID = serverID
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
         let recorder = DeletionRecorder()
@@ -288,12 +287,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
             CachedDocumentContent(
                 documentID: serverID, title: "Q3", markdown: "# Body", syncedAt: Date()))
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
 
@@ -316,12 +315,12 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         record.syncedServerID = serverID
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         let actions = DocumentActions(
             client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
 

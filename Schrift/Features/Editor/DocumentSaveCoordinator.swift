@@ -233,16 +233,6 @@ final class DocumentSaveCoordinator {
     /// Bumped on every mutation, so an `@Observable` consumer (the image leaf's pending/failed
     /// state) re-reads. Same role `pendingCreatesVersion` plays for local documents.
     private(set) var pendingAttachmentsVersion = 0
-    /// Callbacks that rewrite an *open editor's* in-memory copy in the same turn the draft is
-    /// rewritten. See `commitResolvedAttachment` for why that turn must not be split.
-    ///
-    /// Keyed by document **and** by a per-registration token, so several editors on one document
-    /// (two tabs, iPad split view) each get called. A single slot per document was last-write-
-    /// wins: the second screen's registration silently disabled the first, and a pop-then-push
-    /// could have the first screen's deferred teardown clear the second's — after which that
-    /// editor's next flush would reintroduce a placeholder whose record is gone, which is
-    /// precisely the wedge this observer exists to prevent.
-    private var attachmentRewriteObservers: [UUID: [UUID: @MainActor (String, String) -> Void]] = [:]
     /// Fired after a locally-created document has been re-keyed onto its server id.
     ///
     /// The list that was showing it needs to *refetch*, not merely re-derive: the local row is
@@ -810,7 +800,7 @@ final class DocumentSaveCoordinator {
 
     /// True when a local create would have no collaboration org to seed a native replica from,
     /// so the caller must ask the user to go online rather than mint a classic draft.
-    var localCreateNeedsServerSetup: Bool { nativeEditorEnabled() && cachedDocs6Org() == nil }
+    var localCreateNeedsServerSetup: Bool { cachedDocs6Org() == nil }
 
     private func cachedDocs6Org() -> String? {
         guard let config = cachedServerConfig(), config.usesCollaborationYDocServer else { return nil }
@@ -1153,7 +1143,7 @@ final class DocumentSaveCoordinator {
             documentID: record.localID, title: title, markdown: seedMarkdown,
             updatedAt: record.createdAt, ownerUserID: ownerUserID)
         var createdScope: ReplicaScope?
-        if nativeEditorEnabled(), !client.serverOrigin.isEmpty, let org = cachedDocs6Org() {
+        if !client.serverOrigin.isEmpty, let org = cachedDocs6Org() {
             let scope = ReplicaScope(
                 serverOrigin: client.serverOrigin, ownerUserID: ownerUserID, org: org,
                 documentID: record.localID)
@@ -1196,7 +1186,7 @@ final class DocumentSaveCoordinator {
     /// single form is called by the open route itself, which is about to replace that screen's
     /// content with the replica.
     func convertUnsentClassicCreates() {
-        guard nativeEditorEnabled(), cachedDocs6Org() != nil else { return }
+        guard cachedDocs6Org() != nil else { return }
         for documentID in Array(pendingCreates.keys) where !hasOpenEditor(documentID: documentID) {
             convertUnsentClassicCreate(documentID: documentID)
         }
@@ -1218,7 +1208,7 @@ final class DocumentSaveCoordinator {
     /// path finishes from the existing replica rather than re-encoding it — a replica with journal
     /// entries beyond its checkpoint is never overwritten.
     func convertUnsentClassicCreate(documentID: UUID) {
-        guard nativeEditorEnabled(), let org = cachedDocs6Org() else { return }
+        guard let org = cachedDocs6Org() else { return }
         guard let record = pendingCreates[documentID], record.syncedServerID == nil,
             record.serverOrigin == client.serverOrigin,
             let ownerUserID = record.ownerUserID, ownerUserID == signedInUser.userID,
@@ -1872,9 +1862,6 @@ final class DocumentSaveCoordinator {
     /// The headless commit's retry budget while the block is busy (tests shorten it).
     var nativeCommitAttempts = 50
     var nativeCommitInterval: Duration = .milliseconds(100)
-    /// Whether the native editor is on for this screen, one input of the headless typing gate
-    /// (review X2; tests and the classic UI-test host set it).
-    var nativeEditorEnabled: @MainActor () -> Bool = { true }
     /// The largest replayed file (review X4): the picker's own limit, so bytes on disk are never
     /// read past what a pick could have stored (tests shorten it).
     var nativeAttachmentByteLimit = attachmentImportByteLimit
@@ -2062,7 +2049,7 @@ final class DocumentSaveCoordinator {
     private func nativeMayWrite(_ scope: ReplicaScope, isCurrent: (@Sendable () -> Bool)?) async -> Bool {
         let documentID = scope.documentID
         func holds() -> Bool {
-            nativeEditorEnabled() && signedInUser.userID == scope.ownerUserID
+            signedInUser.userID == scope.ownerUserID
                 && !isPendingCreate(documentID: documentID)
                 && !isPendingDelete(documentID: documentID)
                 && (draftStore.draft(for: documentID).map { $0.replica != nil } ?? true)
@@ -2257,26 +2244,6 @@ final class DocumentSaveCoordinator {
             writableOpenEditors[documentID] = nil
         } else {
             writableOpenEditors[documentID] = held - 1
-        }
-    }
-
-    /// Registered by an editor while it is on screen, so a replay can rewrite its in-memory
-    /// blocks in the same turn it rewrites the draft.
-    ///
-    /// `token` identifies this registration: passing nil removes only that one, so a screen
-    /// tearing down cannot clear an observer another screen installed for the same document.
-    func setPendingAttachmentRewriteObserver(
-        _ observer: (@MainActor (_ placeholderURL: String, _ resolvedURL: String) -> Void)?,
-        for documentID: UUID,
-        token: UUID
-    ) {
-        if let observer {
-            attachmentRewriteObservers[documentID, default: [:]][token] = observer
-        } else {
-            attachmentRewriteObservers[documentID]?[token] = nil
-            if attachmentRewriteObservers[documentID]?.isEmpty == true {
-                attachmentRewriteObservers[documentID] = nil
-            }
         }
     }
 
@@ -3831,7 +3798,7 @@ final class DocumentSaveCoordinator {
         let session = session ?? now
         let owner = save.replicaRequest?.reference.scope.ownerUserID ?? session.userID
         // A compatibility writer must never replace a raw-owned draft, even
-        // if its Markdown shadow is identical or the native switch is off.
+        // if its Markdown shadow is identical.
         if draftStore.draft(for: documentID, owner: owner)?.replica != nil, save.replicaRequest == nil {
             if inFlight[documentID] == nil { states[documentID] = .pendingSync }
             return
@@ -4731,12 +4698,6 @@ final class DocumentSaveCoordinator {
                 queued[documentID] = PendingSave(title: held.title, markdown: rewritten)
             }
         }
-        // The open editor's own copy, so its next flush cannot reintroduce what was just cleared.
-        let placeholderURL = pendingAttachmentPlaceholderURL(for: localID)
-        for observer in attachmentRewriteObservers[documentID]?.values ?? [:].values {
-            observer(placeholderURL, resolvedURL)
-        }
-
         removePendingAttachment(localID: localID)
 
         // Hand the clean body back to the ordinary machinery. Re-`enqueue` rather than

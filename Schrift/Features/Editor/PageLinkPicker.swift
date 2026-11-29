@@ -164,25 +164,6 @@ func hasPageLinkOpener(in text: String, at location: Int) -> Bool {
     return source.substring(with: NSRange(location: location, length: 2)) == "[["
 }
 
-/// One `[[` search: the block it is in and where its `[[` starts.
-struct PageLinkSessionKey: Equatable {
-    let blockID: UUID
-    let anchor: Int
-}
-
-/// The row an arrow key moved to, valid only for the search and query it was moved in.
-struct PageLinkHighlight: Equatable {
-    let key: PageLinkSessionKey
-    let query: String
-    let index: Int
-}
-
-/// The cached documents one search ranks — see `EditorViewModel.pageLinkPicker`.
-struct PageLinkCandidateMemo {
-    let key: PageLinkSessionKey
-    let documents: [Document]
-}
-
 /// A hardware-keyboard key the picker handles while it is up.
 enum PageLinkPickerKey: Equatable, Sendable {
     case up

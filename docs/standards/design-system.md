@@ -268,7 +268,7 @@
   **stack in a
   height-bounded container** hands its children a concrete proposal, which is
   what `editingSurface`'s
-  `VStack(spacing: 0)` did (the editing canvas is a bare `BlockEditorView` now
+  `VStack(spacing: 0)` did (the editing canvas is a bare `NativeTextView` now
   and the status lives inside its `ScrollView` — but the rule is about the
   container shape, not that one call site, and any stack you put in a
   height-bounded container behaves this way), and there `SaveStatusIndicator`'s
