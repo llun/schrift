@@ -1,0 +1,71 @@
+Schrift/App/RootView.swift
+  s_f193227df3df34::t_e613c20d59fbce 80-81,112-113,296-303,306
+Schrift/Core/Collaboration/DocumentCollaborationManager.swift
+  s_f193227df3df34::t_9c7b44534756c1 16-18
+Schrift/Core/Networking/CollaborationYDocEndpoints.swift
+  s_f193227df3df34::t_a34f0d3d495826 5,97-98
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_f193227df3df34::t_a2820deea3583d 43-49
+Schrift/Core/Networking/DocumentSave.swift
+  s_f193227df3df34::t_c99d0943d734d1 17-19
+Schrift/Core/Yjs/BlockNoteWrite.swift
+  s_f193227df3df34::t_f826745c2568d1 252-253
+Schrift/Features/Editor/EditorViewModel.swift
+  s_f193227df3df34::t_c382fdeb660a69 2478,2504,4512
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_f193227df3df34::t_d26fc8b5e0cebb 16
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerTestCase.swift
+  s_f193227df3df34::t_a673d61d4f7c0d 36-37,39
+SchriftTests/Core/Collaboration/NativeLiveCollaborationGateTests.swift
+  s_f193227df3df34::t_7c6341a73a24fe 5-7
+SchriftTests/Core/Collaboration/YWebSocketTests.swift
+  s_f193227df3df34::t_203e84f11b3db4 7-17,22-27,31-32,44,53-106
+SchriftTests/Core/Networking/CollaborationYDocSaveClientTests.swift
+  s_f193227df3df34::t_f10481725a08bb 45-47
+SchriftTests/Core/Networking/DocumentSaveTests.swift
+  s_f193227df3df34::t_39022e08779eb2 252,254,259,262,265
+SchriftTests/Features/Editor/EditorViewModelCompositionTests.swift
+  s_f193227df3df34::t_6ec3320aa5cbf8 128-145,178-190,221-237
+SchriftTests/Features/Editor/EditorViewModelTestCase.swift
+  s_f193227df3df34::t_9d0ed71a477f68 39,80,131
+SchriftTests/Features/Editor/Native/NativeAwarenessTests.swift
+  s_f193227df3df34::t_8b28a5d79b4df6 542
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_f193227df3df34::t_74582acea9454e 144,1527,1578,1637,1661,1718,1765,1784
+SchriftTests/Features/Editor/Native/NativeLiveSyncTests.swift
+  s_f193227df3df34::t_8e19642a7f26ee 682
+SchriftTests/Features/Editor/TransformedCaretTests.swift
+  s_f193227df3df34::t_e3c616be0cf9a5 5-22,24-26,28-32,35-40,42-43,46-48,50-53,56-58,60-61,64-66,68-70
+docs/standards/yjs-core.md
+  s_f193227df3df34::t_53d754f3a85e8b 62,73-75,127,130-131,148,174,235-236,249-250,264,273,275
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_f193227df3df34::t_d5cd3acf560c41 4688-4690
+Schrift/Features/Editor/Native/ReplicaSaveAdapter.swift
+  s_f193227df3df34::t_60dfda3ab505f1 31
+docs/architecture.md
+  s_f193227df3df34::t_5cfb26d4d17914 272,645
+docs/repository-layout.md
+  s_f193227df3df34::t_bdb3681a0e2451 22-30
+docs/standards/document-engine.md
+  s_f193227df3df34::t_cba10d032e3acd 140,1034
+docs/standards/editor-save.md
+  s_f193227df3df34::t_d7954a4832ffcb 1510,1517,1528-1538,1544
+docs/standards/networking.md
+  s_f193227df3df34::t_4e243bba3ff984 73,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b68bb746f315d81d66fec4a724e734bad5762b0",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
