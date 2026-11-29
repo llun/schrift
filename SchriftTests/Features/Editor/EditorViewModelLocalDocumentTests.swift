@@ -38,7 +38,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// neither account-scoped nor cleared on sign-out, and `load()` seeds `subpages` from it
     /// synchronously — so persisting a synthetic there hands the previous user's draft, title
     /// and body, to whoever signs in next, who can then edit or delete it.
-    func testALocalSubpageIsNeverPersistedIntoTheSharedChildrenCache() async {
+    func testALocalSubpageIsNeverPersistedIntoTheSharedChildrenCache() async throws {
         let env = makeEnvironment()
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
@@ -55,10 +55,10 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        let child = await viewModel.addSubpage()
+        let added = await viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
 
-        XCTAssertNotNil(child)
-        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child!.id], "still on screen")
+        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child.id], "still on screen")
         let cache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
         XCTAssertEqual(
             cache.children(for: documentID)?.map(\.id), [],
@@ -70,7 +70,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// wholesale with the server's answer — which cannot contain a document the server has
     /// never seen. Without the read-time merge it simply disappears, and if its replay parks
     /// it is unreachable from every list in the app while its body sits on disk.
-    func testALocalSubpageSurvivesASuccessfulChildrenFetch() async {
+    func testALocalSubpageSurvivesASuccessfulChildrenFetch() async throws {
         let env = makeEnvironment()
         let signedIn = makeSignedInUser()
         let viewModel = EditorViewModel(
@@ -79,8 +79,8 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
-        let child = await viewModel.addSubpage()
-        XCTAssertNotNil(child)
+        let added = await viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
 
         // The server answers with a level that knows nothing about it.
         MockURLProtocol.stubHandler = { _ in
@@ -92,14 +92,14 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
 
         XCTAssertEqual(viewModel.subpages?.count, 0, "the fetched list is the server's, unchanged")
         XCTAssertEqual(
-            viewModel.mergedSubpages?.map(\.id), [child!.id],
+            viewModel.mergedSubpages?.map(\.id), [child.id],
             "but the screen still shows the local child")
     }
 
     /// The fallback-minted sub-page reaches the screen through the **merge**, never through
     /// `subpages` itself. That is what makes it removable: the merge withholds it the instant
     /// its record dies, while a row pushed into the fetched array is one nothing can take back.
-    func testAnOfflineSubpageNeverEntersTheFetchedChildrenArray() async {
+    func testAnOfflineSubpageNeverEntersTheFetchedChildrenArray() async throws {
         let env = makeEnvironment()
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
@@ -117,11 +117,11 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        let child = await viewModel.addSubpage()
+        let added = await viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
 
-        XCTAssertNotNil(child)
         XCTAssertEqual(viewModel.subpages?.map(\.id), [], "the fetched level stays the server's")
-        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child!.id], "the merge is what shows it")
+        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child.id], "the merge is what shows it")
     }
 
     /// **The reported bug.** Deleting a sub-page created offline under an ordinary *server*
@@ -130,7 +130,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// synthetic into `subpages`; once the record died `mergedSubpages` short-circuits
     /// (`guard !local.isEmpty`) and hands back `subpages` unfiltered, and offline nothing
     /// refetches the level to correct it.
-    func testDeletingAnOfflineSubpageUnderAServerParentRemovesItsRow() async {
+    func testDeletingAnOfflineSubpageUnderAServerParentRemovesItsRow() async throws {
         let env = makeEnvironment()
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
@@ -145,11 +145,12 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
-        let child = await viewModel.addSubpage()
-        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child!.id], "precondition: on screen")
+        let added = await viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
+        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [child.id], "precondition: on screen")
 
         // What `OptionsViewModel.delete()` does for a document that exists only here.
-        env.coordinator.discardPendingWork(documentID: child!.id)
+        env.coordinator.discardPendingWork(documentID: child.id)
 
         XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [], "the row goes with the record")
     }
@@ -235,7 +236,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
 
     /// A transport failure on "Add a subpage" keeps the page on the device rather than
     /// reporting an error, exactly as Home's create does.
-    func testAddSubpageFallsBackToALocalChildOnATransportError() async {
+    func testAddSubpageFallsBackToALocalChildOnATransportError() async throws {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
@@ -245,11 +246,11 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             client: env.viewModel.client, documentID: documentID, title: "Doc",
             saveCoordinator: env.coordinator, signedInUser: signedIn)
 
-        let child = await viewModel.addSubpage()
+        let added = await viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
 
-        XCTAssertNotNil(child)
         XCTAssertNil(viewModel.errorKey, "kept on the device, not reported")
-        XCTAssertTrue(env.coordinator.isPendingCreate(documentID: child!.id))
+        XCTAssertTrue(env.coordinator.isPendingCreate(documentID: child.id))
     }
 
     /// Online, so "go online" would be the wrong advice: with no saved server setup the
@@ -292,7 +293,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// would address `documents/{local-uuid}/children/` and take a 404 — not retryable, so the
     /// transport fallback above would never fire and the user would be told this is impossible.
     /// The replay orders the two creates instead.
-    func testAddSubpageUnderALocalParentMintsLocallyWithoutAnyRequest() async {
+    func testAddSubpageUnderALocalParentMintsLocallyWithoutAnyRequest() async throws {
         let log = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
             log.record(request)
@@ -300,16 +301,16 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         }
         let env = makeLocalEnvironment()
 
-        let child = await env.viewModel.addSubpage()
+        let added = await env.viewModel.addSubpage()
+        let child = try XCTUnwrap(added)
 
-        XCTAssertNotNil(child)
         XCTAssertEqual(log.methods.count, 0, "no request may name a client-minted id")
         XCTAssertNil(env.viewModel.errorKey)
-        XCTAssertTrue(env.coordinator.isPendingCreate(documentID: child!.id))
+        XCTAssertTrue(env.coordinator.isPendingCreate(documentID: child.id))
         XCTAssertEqual(
-            env.coordinator.pendingCreateForTesting(localID: child!.id)?.parentID, env.document.id,
+            env.coordinator.pendingCreateForTesting(localID: child.id)?.parentID, env.document.id,
             "and it is filed under the parent, which is what the replay reorders on")
-        XCTAssertEqual(env.viewModel.mergedSubpages?.map(\.id), [child!.id], "and it shows immediately")
+        XCTAssertEqual(env.viewModel.mergedSubpages?.map(\.id), [child.id], "and it shows immediately")
     }
 
     /// With the native editor on and no cached server config there is no collaboration org to
