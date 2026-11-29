@@ -1251,6 +1251,9 @@ final class NativeEditorOpen {
         // shown read-only when that replica cannot be read. The coordinator's
         // store is the one its classic/live refusal reads.
         let coordinator = viewModel.saveCoordinator
+        // A local page's server id once its create has migrated, so a waiting screen reopens
+        // on the real document rather than the dead local id.
+        let resolvedDocumentID = viewModel.resolvedDocumentID
         // A page created on this device before the native editor was on is still a classic draft.
         // Converting it here, synchronously, is what makes an immediate offline open land on
         // the native route below rather than the classic editor. Never under a classic editor
@@ -1263,7 +1266,7 @@ final class NativeEditorOpen {
         if enabled, !viewModel.isEditing, !viewModel.isDirty, otherScreens <= 0 {
             coordinator.convertUnsentClassicCreate(documentID: viewModel.documentID)
         }
-        switch coordinator.nativeOwnership(documentID: viewModel.documentID) {
+        switch coordinator.nativeOwnership(documentID: resolvedDocumentID) {
         case .unreadable:
             viewModel.seedNativeMetadataIfNeeded(includeLocalDrafts: false)
             viewModel.setOpenEditorWritable(true)
@@ -1386,12 +1389,12 @@ final class NativeEditorOpen {
                     return
                 }
                 // Asked beside the state, inside the same fetch.
-                let saveMarker = viewModel.saveCoordinator.saveMarker(documentID: viewModel.documentID)
+                let saveMarker = viewModel.saveCoordinator.saveMarker(documentID: resolvedDocumentID)
                 let stateStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
                 let state = try await viewModel.client.collaborationYDocState(
-                    documentID: viewModel.documentID, org: config.collaborationOrg)
+                    documentID: resolvedDocumentID, org: config.collaborationOrg)
                 let answer = await ability
                 if let stateStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
                     timings.documentStateMs =
@@ -1500,7 +1503,7 @@ final class NativeEditorOpen {
         let scope = account.map {
             ReplicaScope(
                 serverOrigin: viewModel.client.serverOrigin, ownerUserID: $0, org: config.collaborationOrg,
-                documentID: viewModel.documentID)
+                documentID: viewModel.resolvedDocumentID)
         }
         // A writer answer lifts a remembered denial on every route (review R2), the unowned one
         // included: the next headless commit and the live gate may trust the server again.
@@ -1632,6 +1635,25 @@ final class NativeEditorOpen {
         close()
         reopenTask = Task { [weak self] in
             await self?.open(viewModel: viewModel, isOffline: isOffline, canUpdate: canUpdate, canMention: canMention)
+        }
+    }
+
+    /// Coming back online: a cached read-only page or the retryable error reopens natively.
+    /// Called from `EditorView`'s connectivity and reachability observers; a no-op on any other
+    /// route, so the two observers cannot double-open.
+    func reopenWhenOnline(viewModel: EditorViewModel, isOffline: Bool) {
+        guard !isOffline, !viewModel.availability.showsOfflineStatus else { return }
+        switch route {
+        case .readOnly(.offlineCached), .unavailable:
+            let canUpdate = rowCanUpdate
+            let canMention = rowCanMention
+            close()
+            reopenTask = Task { [weak self] in
+                await self?.open(
+                    viewModel: viewModel, isOffline: false, canUpdate: canUpdate, canMention: canMention)
+            }
+        case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .readOnly:
+            break
         }
     }
 
@@ -2019,9 +2041,9 @@ final class NativeEditorOpen {
     /// reader answer (review Z2c, R1, as the headless gate reads them).
     private static func serverAbility(_ viewModel: EditorViewModel) async -> ServerAbilityAnswer {
         do {
-            let document = try await viewModel.client.document(documentID: viewModel.documentID)
-            let matchesDocument = document.id == viewModel.documentID
-            let writer = DocumentAbilityAnswer.classify(document, asked: viewModel.documentID).writer == true
+            let document = try await viewModel.client.document(documentID: viewModel.resolvedDocumentID)
+            let matchesDocument = document.id == viewModel.resolvedDocumentID
+            let writer = DocumentAbilityAnswer.classify(document, asked: viewModel.resolvedDocumentID).writer == true
             return ServerAbilityAnswer(
                 writer: writer,
                 mention: writer ? document.abilities.mention : false,
@@ -2218,7 +2240,10 @@ final class NativeEditorOpen {
         } else if hasWaitingClassicEdits(viewModel) {
             showWaitingClassicEdits(viewModel: viewModel, isOffline: isOffline, request: request)
         } else if isOffline || viewModel.availability.showsOfflineStatus,
-            viewModel.contentCache.content(for: viewModel.documentID) != nil
+            viewModel.contentCache.content(for: viewModel.documentID) != nil,
+            // A cached config that says this server is not Docs 6 has no native state to show,
+            // so the cached body is not a read-only page: it is the retryable error.
+            viewModel.saveCoordinator.cachedServerConfig()?.usesCollaborationYDocServer != false
         {
             showReadOnly(.offlineCached, viewModel: viewModel)
         } else {
@@ -2248,7 +2273,7 @@ final class NativeEditorOpen {
         let coordinator = viewModel.saveCoordinator
         if !viewModel.isLocalDocument {
             guard coordinator.cachedServerConfig()?.usesCollaborationYDocServer != false else { return false }
-            guard coordinator.nativeOwnership(documentID: viewModel.documentID) == .none else { return false }
+            guard coordinator.nativeOwnership(documentID: viewModel.resolvedDocumentID) == .none else { return false }
         }
         return hasWaitingClassicOrCheckpointed(viewModel)
     }
@@ -2259,7 +2284,7 @@ final class NativeEditorOpen {
     /// that blocks migration.
     private func hasWaitingClassicOrCheckpointed(_ viewModel: EditorViewModel) -> Bool {
         viewModel.hasWaitingClassicWork
-            || viewModel.saveCoordinator.hasCheckpointedCreate(forServerID: viewModel.documentID)
+            || viewModel.saveCoordinator.hasCheckpointedCreate(forServerID: viewModel.resolvedDocumentID)
     }
 
     private func showWaitingClassicEdits(viewModel: EditorViewModel, isOffline: Bool, request: Int) {

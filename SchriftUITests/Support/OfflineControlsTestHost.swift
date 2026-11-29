@@ -189,7 +189,7 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
             """
             {"id":"11111111-1111-4111-8111-\(String(format: "%012ld", index == 1 ? 111_111_111_111 : index))",
              "title":"\(index == 1 ? "Offline fixture" : "Long list row \(index)")",
-             "abilities":{"partial_update":true,"destroy":true},"link_reach":"restricted","link_role":"reader",
+             "abilities":{"update":true,"partial_update":true,"destroy":true},"link_reach":"restricted","link_role":"reader",
              "is_favorite":false,"depth":1,"numchild":0,"path":"\(String(format: "%04d", index))",
              "created_at":"2026-01-15T10:30:00Z","updated_at":"2026-01-15T10:30:00Z"}
             """

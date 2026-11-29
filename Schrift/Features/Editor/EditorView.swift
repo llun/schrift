@@ -311,7 +311,6 @@ struct EditorView: View {
     var signInGeneration: Int = 0
     @State private var nativeOpen = NativeEditorOpen()
     @State private var mentionLoader: NativeMentionAccessLoader?
-    @State private var reconnectOpenTask: Task<Void, Never>?
     @State private var childrenLoadTask: Task<Void, Never>?
     /// The app's replica registry (PR08c); hosts without one keep the open's own.
     @Environment(NativeSessionRegistry.self) private var nativeSessions: NativeSessionRegistry?
@@ -350,8 +349,6 @@ struct EditorView: View {
         }
         .task { await openNative() }
         .onDisappear {
-            reconnectOpenTask?.cancel()
-            reconnectOpenTask = nil
             childrenLoadTask?.cancel()
             childrenLoadTask = nil
             nativeOpen.flushPendingSave()
@@ -377,20 +374,28 @@ struct EditorView: View {
             guard !offline else { return }
             nativeOpen.refreshInBackground(viewModel: viewModel, isOffline: showsOffline)
             switch nativeOpen.route {
-            case .readOnly(.offlineCached):
-                // Back online: the cached read-only page reopens natively.
-                nativeOpen.close()
-                reconnectOpenTask?.cancel()
-                reconnectOpenTask = Task { await openNative() }
-            case .unavailable:
-                // Back online: the native error/empty state retries the open.
-                nativeOpen.close()
-                reconnectOpenTask?.cancel()
-                reconnectOpenTask = Task { await openNative() }
+            case .readOnly(.offlineCached), .unavailable:
+                // Back online: the cached read-only page or the error state reopens natively.
+                nativeOpen.reopenWhenOnline(viewModel: viewModel, isOffline: showsOffline)
             case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .readOnly:
                 childrenLoadTask?.cancel()
                 childrenLoadTask = Task { await viewModel.loadChildren() }
             }
+        }
+        // Reachability can recover without the path changing (Wi-Fi without internet), which
+        // `showsOffline` does not see: the cached read-only page reopens on that edge too.
+        .onChange(of: viewModel.availability.showsOfflineStatus) { _, offline in
+            guard !offline else { return }
+            nativeOpen.reopenWhenOnline(viewModel: viewModel, isOffline: showsOffline)
+        }
+        // An undo from elsewhere (the sidebar row) clears the tombstone while this page still
+        // shows `.readOnly(.pendingDelete)`: reopen it rather than leave it stuck read-only.
+        .onChange(of: viewModel.isDocumentPendingDelete) { wasPending, isPending in
+            guard wasPending, !isPending, case .readOnly(.pendingDelete) = nativeOpen.route else { return }
+            nativeOpen.reopen(
+                viewModel: viewModel, isOffline: showsOffline,
+                canUpdate: pinRow?.abilities.update == true,
+                canMention: pinRow?.abilities.mention == true)
         }
         .onChange(of: nativeOpen.isNativeSessionRoute) { wasNative, isNative in
             guard !wasNative && isNative else { return }

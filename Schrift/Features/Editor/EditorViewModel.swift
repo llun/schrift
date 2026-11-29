@@ -379,25 +379,32 @@ final class EditorViewModel {
         return signedInUser.userID
     }
 
+    /// The id this screen acts under: a local page's server id once its create has migrated.
+    /// `documentID` is a `let`, so this is how a waiting screen follows the migration and
+    /// reopens on the real document.
+    var resolvedDocumentID: UUID {
+        saveCoordinator.resolvedDocumentID(forLocalID: documentID)
+    }
+
     /// True while this server document still has classic edits, a queued/in-flight classic
     /// save, or an unfinished checkpointed create waiting to sync.
     var hasWaitingClassicWork: Bool {
-        saveCoordinator.hasWaitingClassicWork(documentID: documentID)
+        saveCoordinator.hasWaitingClassicWork(documentID: resolvedDocumentID)
     }
 
     /// Live snapshot of waiting classic edits for the read-only waiting route.
     var waitingClassicContent: DocumentSaveCoordinator.WaitingClassicContent? {
-        saveCoordinator.waitingClassicContent(documentID: documentID)
+        saveCoordinator.waitingClassicContent(documentID: resolvedDocumentID)
     }
 
     /// True when waiting classic edits are in a terminal `.failed` state (404/403/rejected).
     var isWaitingClassicFailed: Bool {
-        saveCoordinator.isWaitingClassicFailed(documentID: documentID)
+        saveCoordinator.isWaitingClassicFailed(documentID: resolvedDocumentID)
     }
 
     /// True while a classic push for this document is actively on the wire or `.saving`.
     var isWaitingClassicInFlight: Bool {
-        saveCoordinator.isWaitingClassicInFlight(documentID: documentID)
+        saveCoordinator.isWaitingClassicInFlight(documentID: resolvedDocumentID)
     }
 
     // MARK: - Error state

@@ -322,6 +322,11 @@ struct NativeDocumentShellView: View {
         return false
     }
 
+    private var isOfflineCachedRoute: Bool {
+        if case .readOnly(.offlineCached) = route { return true }
+        return false
+    }
+
     private var canEditNative: Bool {
         if case .native(let session) = route {
             return session.input != nil && session.isWritable && session.canType
@@ -530,7 +535,7 @@ struct NativeDocumentShellView: View {
             EditorBannerStack(
                 showsOfflineBanner: showsOfflineBanner,
                 hasLocalCopy: viewModel.hasLocalCopy,
-                limitedNativeOfflineRead: isWaitingClassicRoute,
+                limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
                 showUpdateAvailable: false,
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,

@@ -214,6 +214,93 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
+    /// An undo from elsewhere (the sidebar row) clears the tombstone while the page still shows
+    /// `.readOnly(.pendingDelete)`: the reopen must land natively rather than leave it stuck.
+    func testUndoFromElsewhereReopensAPendingDeletePageNatively() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        fixture.model.saveCoordinator.recordPendingDelete(
+            documentID: fixture.model.documentID, ownerUserID: UUID())
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("a tombstoned document must show read-only: \(open.route)")
+        }
+
+        // The coordinator's undo, not the banner's.
+        fixture.model.saveCoordinator.cancelPendingDelete(documentID: fixture.model.documentID)
+        XCTAssertFalse(fixture.model.isDocumentPendingDelete)
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        open.reopen(viewModel: fixture.model, isOffline: false, canUpdate: true)
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native = open.route else {
+            return XCTFail("an undo from elsewhere must reopen the page natively: \(open.route)")
+        }
+    }
+
+    /// A cached body opened read-only because the server was unreachable reopens natively when
+    /// reachability recovers, even though the network path never changed.
+    func testUnreachableCachedPageReopensNativelyWhenReachabilityRecovers() async {
+        let connectivity = ConnectivityMonitor(monitoring: NetworkPathMonitoring { _ in {} })
+        let fixture = makeFixture(connectivity: connectivity)
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        connectivity.report(.unreachable)
+        await waitUntil { connectivity.serverUnreachable }
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        guard case .readOnly(.offlineCached) = open.route else {
+            return XCTFail("an unreachable server with a cached body is read-only: \(open.route)")
+        }
+
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        connectivity.report(.reachedServer)
+        await waitUntil { !connectivity.serverUnreachable }
+        open.reopenWhenOnline(viewModel: fixture.model, isOffline: false)
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native = open.route else {
+            return XCTFail("reachability recovery must reopen the page natively: \(open.route)")
+        }
+    }
+
+    /// A cached config that says the server is not Docs 6 has no native state to show: the
+    /// cached body is the retryable error, not a read-only page.
+    func testOfflineCachedBodyOnANonDocs6ServerShowsOpenFailed() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        fixture.model.saveCoordinator.noteServerConfig(ServerConfig(releaseVersion: "5.0.0"))
+        DocumentContentCacheStore(directory: fixture.directory).save(
+            CachedDocumentContent(
+                documentID: fixture.model.documentID, title: "Cached", markdown: "Cached body",
+                syncedAt: Date()))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: true)
+        guard case .unavailable(.openFailed) = open.route else {
+            return XCTFail("a cached non-Docs 6 config must show the retryable error: \(open.route)")
+        }
+    }
+
     func testDeletionQueuedDuringRawFetchPreventsNativeInstallation() async {
         let fixture = makeFixture()
         defer {

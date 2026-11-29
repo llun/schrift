@@ -271,7 +271,8 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         var record = try XCTUnwrap(env.creates.create(for: local.id))
         record.syncedServerID = env.documentID
         env.creates.save(record)
-        let relaunched = env.relaunch()
+        // The screen holds the true local id, registered read-only as the shell's onAppear does.
+        let relaunched = env.relaunch(documentID: local.id)
         relaunched.noteEditorAppeared()
 
         let open = NativeEditorOpen()
@@ -289,6 +290,14 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         guard case .native(let session) = open.route else {
             return XCTFail("the create replay must finish the migration and open natively, got \(open.route)")
         }
+        XCTAssertEqual(session.scope?.documentID, env.documentID, "the screen must reopen on the server id")
+        // The create posted while the screen was still open: only a writable hold defers it.
+        XCTAssertTrue(
+            relaunched.saveCoordinator.hasOpenEditorForTesting(documentID: local.id),
+            "the read-only screen is still registered under the local id")
+        XCTAssertFalse(
+            relaunched.saveCoordinator.hasWritableOpenEditorForTesting(documentID: local.id),
+            "the waiting screen holds only the non-writable hold")
         XCTAssertFalse(relaunched.saveCoordinator.hasCheckpointedCreate(forServerID: env.documentID))
         XCTAssertEqual(server.log.count(ofMethod: "POST", urlContaining: "attachment-upload"), 1)
         XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
@@ -1304,7 +1313,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let coordinator: DocumentSaveCoordinator
         let model: EditorViewModel
 
-        func relaunch() -> EditorViewModel {
+        func relaunch(documentID: UUID? = nil) -> EditorViewModel {
             let coordinator = DocumentSaveCoordinator(
                 client: model.client,
                 draftStore: PendingDraftStore(userDefaults: defaults),
@@ -1321,7 +1330,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             coordinator.nativeEditorEnabled = { true }
             return EditorViewModel(
                 client: model.client,
-                documentID: documentID,
+                documentID: documentID ?? self.documentID,
                 title: model.title,
                 saveCoordinator: coordinator,
                 signedInUser: model.signedInUser,
