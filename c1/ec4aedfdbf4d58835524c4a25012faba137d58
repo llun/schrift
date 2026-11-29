@@ -1,0 +1,33 @@
+Schrift/Core/Collaboration/DocumentCollaborationSession.swift
+  s_f193227df3df34::t_46573e5f639572 5,7,9,11,14-15,22
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_f193227df3df34::t_c8ec669ec1c4a0 55,2109,2123,2178
+SchriftTests/Core/Collaboration/DocumentCollaborationManagerLifecycleTests.swift
+  s_f193227df3df34::t_3328a3bf476909 5-13,38-107
+SchriftTests/Features/Editor/DocumentSaveCoordinatorNativeRetryTests.swift
+  s_f193227df3df34::t_6ba21a536d9bdf 57,297-298,310,319,323,330,336
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplicaOwnershipTests.swift
+  s_f193227df3df34::t_c5dfc0e72404e8 54,284,384,462,623,674,729
+SchriftTests/Features/Editor/Native/NativeEditUnavailableReasonTests.swift
+  s_f193227df3df34::t_eabd7bb3ec83cb 152,169,184,189,195,201,207,213,219,227,271,378,421,446,856
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_f193227df3df34::t_d4771b1a92ba1d 131,133,135-138,2465,2489
+SchriftTests/Features/Editor/Native/ReplicaSaveAdapterTests.swift
+  s_f193227df3df34::t_fe544bb701fe5d 24,53,324-325,339,367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1ec4aedfdbf4d58835524c4a25012faba137d58",
+  "prompts": {},
+  "sessions": {
+    "s_f193227df3df34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dbe81370-1886-4254-8a96-847487f9d822",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
