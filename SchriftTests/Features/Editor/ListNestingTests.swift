@@ -247,37 +247,4 @@ final class ListNestingTests: XCTestCase {
 
         XCTAssertEqual(viewModel.blocks.map(\.indent), [0, 1, 1])
     }
-
-    // MARK: - Live editing
-
-    /// `BlockNoteWrite` diffs a flat block list, so a nested list must take the
-    /// classic save and keep the screen off the live stream from then on.
-    func testANestedListTakesTheClassicPathAndLeavesLiveEditing() {
-        let a = bullet("a")
-        let b = bullet("b")
-        let viewModel = makeViewModel(blocks: [a, b])
-        let live = NestingLiveWriteSpy()
-        viewModel.liveWrite = live
-
-        viewModel.updateText(blockID: a.id, text: "a!")
-        XCTAssertEqual(live.forwardCount, 1, "a flat list still edits live")
-        XCTAssertFalse(viewModel.isDirty)
-
-        viewModel.indentListItem(blockID: b.id)
-
-        XCTAssertEqual(live.forwardCount, 1, "the indent is never forwarded")
-        XCTAssertTrue(viewModel.isDirty)
-        XCTAssertTrue(viewModel.hasUnmodelableLocalEdit)
-    }
-}
-
-@MainActor
-private final class NestingLiveWriteSpy: EditorLiveWriteCoordinating {
-    var isHandlingLocalEditsLive: Bool { true }
-    private(set) var forwardCount = 0
-    func forwardLocalEdit() -> Bool {
-        forwardCount += 1
-        return true
-    }
-    func flushPendingLiveSnapshot() {}
 }

@@ -2,24 +2,24 @@ import Foundation
 
 /// The live-collaboration session for one document.
 ///
-/// **Pure transport/state machine — the manager owns the replica (C2a).** This
+/// **Pure transport/state machine — its owner owns the replica.** This
 /// class never decodes or applies a CRDT itself; it carries the real Yjs sync
-/// protocol over the wire and hands the manager everything it needs to do so.
+/// protocol over the wire and hands its owner everything it needs to do so.
 /// It joins the selected collaboration room, sends SyncStep1 with the state vector the
-/// manager supplies (`initialSyncStep1` — the real replica's state once one
+/// owner supplies (`initialSyncStep1` — the real replica's state once one
 /// exists, else the signal-only one-byte empty vector), answers a peer's own
-/// SyncStep1 with a SyncStep2 diff the manager computes (`onStateRequest`; nil for a
+/// SyncStep1 with a SyncStep2 diff the owner computes (`onStateRequest`; nil for a
 /// reader, which sends nothing), and
 /// signals initial sync completion (`onInitialSync`) on the first inbound
-/// SyncStep2. Inbound sync bytes (`.step2`/`.update`) are handed to the manager
-/// via `onSyncUpdate`, and `broadcast(update:)` sends the manager's own local
+/// SyncStep2. Inbound sync bytes (`.step2`/`.update`) are handed to the owner
+/// via `onSyncUpdate`, and `broadcast(update:)` sends the owner's own local
 /// edits (encoded upstream by B6) out to the room. `onRemoteChange` also still
 /// fires on every inbound sync frame, as a change-signal fallback independent of
 /// whether the replica integrates it. Presence tracks peers' awareness into
 /// `peers`; writers announce flat `{name, color}` on Hocuspocus, nested `user`
 /// on y-websocket. Readers never announce awareness or broadcast local edits.
 /// Disconnects are classified into terminal vs. reconnect-eligible states so the
-/// manager can decide whether to retry.
+/// owner can decide whether to retry.
 ///
 /// `@MainActor @Observable` like every view-adjacent store: a screen observes
 /// `state`/`peers`, and `onRemoteChange` is delivered on the main actor.

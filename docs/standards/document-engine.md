@@ -4,7 +4,7 @@ The layer the native reader sits on. The native editor is always on; only the
 UI-test host forces the classic editor, through the injected `nativeEditorEnabled` flag.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
-  `NativeEditorOpen` picks the route before starting classic tasks or the live bridge; a
+  `NativeEditorOpen` picks the route before starting classic tasks; a
   reappearing mounted classic route keeps running its tasks. For an online
   Docs 6 document with no pending local content, `NativeEditorOpen` fetches
   `collaborationYDocState`. The classic editor is selected only for a
@@ -116,13 +116,11 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   capture from raw (`prepare()`). `saveNow` retries a raw-owned `.failed`/
   `.pendingSync` draft through `retryReplicaDraft`, never the refused classic enqueue.
   `PendingDraft.replica` is optional-on-decode and stamps scope/format/generation/
-  revision plus canonical shadow digest. Classic/live enqueues cannot overwrite
+  revision plus canonical shadow digest. Classic enqueues cannot overwrite
   such drafts. Conflict/title/finish rewrites preserve the reference; old-draft
   adoption, Markdown attachment rewrites and pending-create migration refuse it.
   Raw replay shares `draftSyncDecision` and title adoption but never deletes a raw
-  draft on discard/403/404. A5's `isLiveReplicaHeld` skip stays before replay reads
-  and is rechecked after account/fetch awaits; held native requests resume through
-  the existing release funnel after that hold clears.
+  draft on discard/403/404.
   `NativeEditorSession.restore` replays checkpoint+journal into a fresh non-colliding
   author client and initializes the engine from the durable revision. Server-state
   integration journals remote bytes before releasing display patches, including
@@ -133,8 +131,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   and stops input with the storage-failed notice. Backspace at a block start is
   structural (PR04a below); at the document end (after the last separator, which
   no block owns) it is refused with a notice, like typing there.
-  Still open: a total shadow for opaque/rich documents and old Markdown-draft migration
-  (clean-replica removal on sign-out and local-create key migration landed in PR15). No live socket.
+  Still open: a total shadow for opaque/rich documents and old Markdown-draft migration.
 
 - **Native typing activation.** `NativeEditorOpen.open(
   viewModel:isOffline:canUpdate:)` enables typing only when the server
@@ -190,8 +187,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   treats an unparseable id as unknown, never as a failed sign-in.
   `SignedInUserStore.epoch` moves at every clear, and the Home/Profile `/users/me/`
   writers drop answers whose epoch moved. Close cancels `NativeEditorOpen.reopen`/
-  `refreshInBackground`; the native cache refresh checks currency and discard. Native live content is its own socket (PR09a bullet below); a native session never takes the
-  live write path. `NativeEditorActivationTests` covers these; the native host's
+  `refreshInBackground`; the native cache refresh checks currency and discard. Native live
+  content is its own socket. `NativeEditorActivationTests` covers these; the native host's
   `--native-open` fixture runs the real `EditorView` route offline over an owned
   replica (`--reset` clears it) and its UI test types, relaunches and checks the text.
 
@@ -326,7 +323,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   `NativeBlockProjection`; snapshots, `.replaceBlock`,
   `.reset`, `nativeSnapshot`): every stored mark stays in the runs, known or not, and none
   makes a block lossy, because the native save writes raw Yjs. The default (`false`) still
-  scrubs what Markdown cannot spell for the classic live path, the save shadow and
+  scrubs what Markdown cannot spell for the save shadow and
   `BlockNotePreservation`; never flip it there. `BlockIndex.projectsAsText` therefore accepts
   any mark key (an unreadable link stays opaque), and `canType` is the native projection's
   `isFullyModeled` plus a classic-projection Markdown shadow, as `ReplicaSaveAdapter`
@@ -769,9 +766,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   `record`; the engine never names `UndoManager`), journals it, then delivers. Refused before
   anything runs while composing, until a composition's rebuild is delivered, after a write
   failure or with a stale revision; the coordinator also refuses while marked text exists or
-  the view is not editable (`canUndo`/`canRedo`). A native session has no live socket, so the
-  journal's outbox is the one path an undo leaves by: saved by `NativeReplicaSaveScheduler`
-  exactly once, like typing; the manager's replica and its nil-origin broadcast are untouched.
+  the view is not editable (`canUndo`/`canRedo`). An undo leaves by the journal's outbox:
+  saved by `NativeReplicaSaveScheduler` exactly once, like typing.
   **Grouping:** typing merges within `captureTimeout` (500 ms) while it continues from where
   typing left the caret (`typingCaret`; a tap or arrow first is a boundary); every
   `applyStructural` command (split, join, indent, outdent, moves, duplicate, delete, insert,
@@ -1870,7 +1866,7 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   nil when nothing answered), the session's `canType` required, then the journal (`installJournal`,
   shared with `installTyping`) installed only when this is the scope's only surface **and**
   `mayWrite` holds — the coordinator's async `nativeMayWrite`, the editor open's typing gate: the
-  injected `nativeEditorEnabled` flag, no pending create or delete, no live owner, no classic
+  injected `nativeEditorEnabled` flag, no pending create or delete, no classic
   draft, and `abilities.update` asked of the server once (`documents/{id}/`, under the run's
   sign-in generation, so a document opened from a folder or a deep link commits too); a reader
   answer, or an editor's (`becomeReader` → `noteNativeReader`), is remembered per scope
@@ -2263,8 +2259,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   with projection is intentionally suspended for deferred content, and restored
   on commit/cancel. The engine stays headless; the native IME surface is the
   PR03 composition session above.
-- **The engine borrows the replica; it never owns it.** `DocumentCollaborationManager`
-  (classic) and `DocumentReplicaSession` (native, PR08b) keep the one-owner rule. `YDoc.onDestroy` fires at the start of `destroy()`
+- **The engine borrows the replica; it never owns it.** `DocumentReplicaSession` keeps the
+  one-owner rule. `YDoc.onDestroy` fires at the start of `destroy()`
   and the engine detaches there — hooks cleared, buffered patches dropped (even
   mid-delivery, if a surface destroys the replica from `applyPatch`), and every
   later intent throws `DocumentEngineError.detached`. Releasing the engine

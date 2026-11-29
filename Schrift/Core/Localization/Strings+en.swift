@@ -588,8 +588,6 @@ enum Strings_en {
             "Waiting for this document to finish syncing — reopen it to edit",
         .native_editor_read_only_classic_draft:
             "Read-only: waiting for an offline draft to finish syncing — reopen it to edit",
-        .native_editor_read_only_live_held:
-            "Waiting for live collaboration changes to sync — reopen it to edit",
         .editor_read_only_account_unconfirmed: "Checking your account…",
         .editor_read_only_another_account:
             "This page has unsent changes from another account on this device. You can edit it after they sync.",

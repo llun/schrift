@@ -76,7 +76,7 @@ struct AttachmentCardView: View {
     @Environment(\.attachmentPreview) private var attachmentPreview
 
     /// Both are keyed to `display.urlString` by the `.task(id:)` below and reset
-    /// when it changes: `applyLiveRemoteChange` reuses a surviving block's
+    /// when it changes: a content refresh reuses a surviving block's
     /// `EditorBlock.id`, so this view — and this `@State` — outlives a content
     /// change that swaps the attachment underneath it. A stale thumbnail would
     /// picture the wrong file; a stale `previewURL` would open it.

@@ -569,8 +569,6 @@ enum Strings_de {
             "Warten auf den Abschluss der Synchronisierung dieses Dokuments — zum Bearbeiten erneut öffnen",
         .native_editor_read_only_classic_draft:
             "Schreibgeschützt: Warten auf die Synchronisierung eines Offline-Entwurfs — zum Bearbeiten erneut öffnen",
-        .native_editor_read_only_live_held:
-            "Warten auf die Synchronisierung von Änderungen aus der Live-Zusammenarbeit — zum Bearbeiten erneut öffnen",
         .native_editor_block_callout: "Hinweis",
         .native_editor_block_table: "Tabelle",
         .native_editor_block_columns: "Spalten",

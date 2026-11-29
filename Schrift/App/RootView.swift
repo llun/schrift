@@ -28,23 +28,6 @@ func collaborationScenePhaseAction(_ phase: ScenePhase) -> CollaborationScenePha
     }
 }
 
-/// What a sign-in change should do to live collaboration sessions. A handover's cookies are not
-/// confirmed yet, so the page is read-only and every session closes — the previous account's
-/// socket must not stay writable. A confirmed account closes every session opened for another (or
-/// before any was known); a confirmation that named nobody closes them all. The same account
-/// silently re-logging in keeps its sessions — dropping a mounted socket there would be a routine
-/// launch-time teardown — and a screen that lost one re-asks once the account is confirmed.
-enum CollaborationSignInAction: Equatable {
-    case closeOthers(UUID)
-    case closeAll
-}
-
-func collaborationSignInAction(isAwaitingConfirmation: Bool, account: UUID?) -> CollaborationSignInAction {
-    if isAwaitingConfirmation { return .closeAll }
-    guard let account else { return .closeAll }
-    return .closeOthers(account)
-}
-
 private struct AuthenticatedHomeContainer: View {
     @State private var viewModel: HomeViewModel
     @State private var collaboration: DocumentCollaborationManager
@@ -111,9 +94,6 @@ private struct AuthenticatedHomeContainer: View {
             socketFactory: URLSessionWebSocket.factory())
         let saveCoordinator = DocumentSaveCoordinator(
             client: client, serverOrigin: origin,
-            isLiveReplicaHeld: { [weak collaborationManager] documentID in
-                collaborationManager?.hasHeldLiveReplica(for: documentID) ?? false
-            },
             isOnline: { [weak connectivity] in connectivity?.isReachable ?? true },
             // Not foregrounded until `.onAppear` reads the real scene phase, so a cold launch
             // in the background never arms a save retry.
@@ -125,10 +105,6 @@ private struct AuthenticatedHomeContainer: View {
         saveCoordinator.nativeSessions = nativeSessions
         saveCoordinator.signInIsCurrent = { sessionStore.generationClock.isCurrent() }
         _nativeSessions = State(initialValue: nativeSessions)
-        // A draft skipped while its replica was held replays once that replica is gone.
-        collaborationManager.onHeldReplicaReleased = { [weak saveCoordinator] in
-            Task { await saveCoordinator?.syncPendingDrafts() }
-        }
         _viewModel = State(
             initialValue: HomeViewModel(
                 client: client, saveCoordinator: saveCoordinator, serverOrigin: origin, diagnostics: diagnostics,
@@ -201,7 +177,6 @@ private struct AuthenticatedHomeContainer: View {
             // Drain pending native saves, then close every replica before purging clean ones.
             await nativeSessions.drainAll().value
             await nativeSessions.closeAll().value
-            collaboration.closeAll()
             guard sessionStore.signInGeneration == expectedGeneration, sessionStore.isAuthenticated else {
                 return
             }
@@ -314,19 +289,6 @@ private struct AuthenticatedHomeContainer: View {
             NativeEditorDiagnosticsStore.shared.reset()
             // Nothing announces the previous account; `reauthenticated` learns the new one.
             collaboration.forgetLocalAwareness()
-            // Live replicas and sockets opened for another account go once this one is known.
-            switch collaborationSignInAction(
-                isAwaitingConfirmation: sessionStore.isAwaitingConfirmation,
-                account: SignedInUserStore().userID)
-            {
-            case .closeOthers(let account): collaboration.closeSessions(otherThan: account)
-            case .closeAll: collaboration.closeAll()
-            }
-        }
-        // The account can also be learned without a re-login (a `/users/me/` retried after a failed
-        // confirmation); `pins.revision` moves when it is.
-        .onChange(of: viewModel.saveCoordinator.pins.revision) { _, _ in
-            if let account = SignedInUserStore().userID { collaboration.closeSessions(otherThan: account) }
         }
         .environment(collaboration)
         .environment(nativeSessions)

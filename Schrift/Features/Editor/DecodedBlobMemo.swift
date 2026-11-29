@@ -5,8 +5,7 @@ import Foundation
 ///
 /// `PendingDraftStore` and `DocumentChildrenCacheStore` each keep everything in a single blob
 /// (every draft body; up to 100 parents' children lists), and every read used to decode all of
-/// it — several times per autosave on the main actor, and per keystroke in live mode, where
-/// `canEngageLiveEditing` reads the stored draft.
+/// it — several times per autosave on the main actor, and per keystroke while editing.
 ///
 /// **UserDefaults stays the only source of truth; this is a memo of `decode(bytes)`, never a
 /// copy of the store.** Every read still fetches the current bytes and reuses the cached value

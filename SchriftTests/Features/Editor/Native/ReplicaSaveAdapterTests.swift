@@ -21,9 +21,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
 
     /// `extraBlocks` follow the paragraph: an unknown node there leaves the
     /// document with no total Markdown shadow (`markdownShadow` nil).
-    private func fixture(
-        extraBlocks: [BlockNoteBlock] = [], isHeld: @escaping @MainActor (UUID) -> Bool = { _ in false }
-    ) throws -> Fixture {
+    private func fixture(extraBlocks: [BlockNoteBlock] = []) throws -> Fixture {
         let scope = ReplicaScope(
             serverOrigin: "https://docs.example.org", ownerUserID: owner, org: "docs", documentID: documentID)
         let checkpoint = BlockNoteYjs.encode(
@@ -52,7 +50,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: drafts, replicaStore: store, contentCache: contentCache,
-            listCache: listCache, backgroundTasks: .noop, isLiveReplicaHeld: isHeld, sleep: neverSleep)
+            listCache: listCache, backgroundTasks: .noop, sleep: neverSleep)
         return Fixture(
             client: client, coordinator: coordinator, drafts: drafts, listCache: listCache,
             contentCache: contentCache, store: store,
@@ -193,7 +191,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         stub(log: log)
         clock.beginSwitch()
         let other = UUID()
-        f.coordinator.enqueueLiveSnapshot(documentID: other, snapshot: Data([0]), projectedMarkdown: "x", title: "t")
+        f.coordinator.enqueue(documentID: other, title: "t", markdown: "x")
         await waitUntil { f.coordinator.state(for: other) == .pendingSync }
         XCTAssertEqual(log.count(ofMethod: "PATCH"), 0)
     }
@@ -323,9 +321,8 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 2)
     }
 
-    func testConflictsAndLiveReplicaHoldReuseExistingQueueWithoutSending() async throws {
-        var held = true
-        let f = try fixture(isHeld: { _ in held })
+    func testConflictsReuseExistingQueueWithoutSending() async throws {
+        let f = try fixture()
         let log = RequestRecorder()
         stub(log: log)
         f.coordinator.recordConflict(documentID: documentID, serverUpdatedAt: Date())
@@ -334,20 +331,15 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertEqual(log.count(ofMethod: "PATCH"), 0)
         XCTAssertNotNil(f.drafts.draft(for: documentID)?.conflictServerUpdatedAt)
         f.coordinator.resolveConflictKeepingLocal(documentID: documentID)
-        XCTAssertEqual(log.count(ofMethod: "PATCH"), 0, "a resolved conflict cannot bypass A5's live hold")
-        held = false
-        await f.coordinator.syncPendingDrafts()
         await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
         XCTAssertNil(try f.store.outbox(for: f.scope))
     }
 
-    func testClassicAndLiveWritersCannotReplaceNativeOwnedDraft() async throws {
-        let f = try fixture(isHeld: { _ in true })
+    func testClassicWriterCannotReplaceNativeOwnedDraft() async throws {
+        let f = try fixture()
         try enqueue(f)
         let original = f.drafts.draft(for: documentID)
         f.coordinator.enqueue(documentID: documentID, title: "Classic", markdown: "flattened")
-        f.coordinator.enqueueLiveSnapshot(
-            documentID: documentID, snapshot: Data([0, 0]), projectedMarkdown: "flattened", title: "Live")
         XCTAssertEqual(f.drafts.draft(for: documentID), original)
         XCTAssertNotNil(f.coordinator.pendingSave(documentID: documentID)?.replicaRequest)
         XCTAssertNil(MockURLProtocol.lastRequest)
@@ -372,7 +364,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
     }
 
     func testCorruptDiskCannotReachNetworkAndShadowMismatchCannotReplay() async throws {
-        let f = try fixture(isHeld: { _ in true })
+        let f = try fixture()
         try enqueue(f)
         let draft = try XCTUnwrap(f.drafts.draft(for: documentID))
         let reference = try XCTUnwrap(draft.replica)

@@ -6,7 +6,6 @@ struct ClassicEditorView: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: EditorViewModel
     let reach: LinkReach
-    private let canUpdateLiveDocument: Bool
     let serverHost: String
     /// Origin the reading/editing surfaces gate embedded images against
     /// (`imageLoadPolicy`) — off-origin images are tap-to-load.
@@ -33,7 +32,6 @@ struct ClassicEditorView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LocalizationStore.self) private var loc
-    @Environment(DocumentCollaborationManager.self) private var collaboration
     @State private var isPresentingShareSheet = false
     @State private var isPresentingOptionsSheet = false
     /// The "In this document" outline sheet. Reached from Options (which hands off through
@@ -100,15 +98,6 @@ struct ClassicEditorView: View {
     @State private var optionsViewModel: OptionsViewModel
     @State private var shareViewModel: ShareViewModel
     @State private var selectedPhotoItem: PhotosPickerItem?
-    /// Our claim on this document's live-collaboration session, so the request/release stays
-    /// one-shot and balanced even as availability flips. A claim the manager dropped (an
-    /// account change) is no longer `holds(_:)` and is re-acquired.
-    @State private var collaborationHold: CollaborationSessionHold?
-    /// C1's live-write coordinator. `nil` until the first collaboration-session
-    /// request, because it needs the `collaboration` manager, which only becomes
-    /// available from `@Environment` once the view has been installed — not in
-    /// `init`. Built once and retained in `@State` alongside the session hold.
-    @State private var liveEditingBridge: LiveEditingBridge?
 
     init(
         viewModel: EditorViewModel,
@@ -128,7 +117,6 @@ struct ClassicEditorView: View {
         self.reach = reach
         // Both navigation surfaces pass the server Document as pinRow. Missing
         // metadata fails closed; linkRole is not an authorization decision.
-        self.canUpdateLiveDocument = pinRow?.abilities.update == true
         self.serverHost = serverHost
         self.serverOrigin = serverOrigin
         self.linkRole = linkRole
@@ -266,13 +254,7 @@ struct ClassicEditorView: View {
             .onChange(of: viewModel.readOnlyNoteKey) { _, key in
                 if key != nil, viewModel.isEditing { viewModel.finishEditing() }
             }
-            // Presence: request a live session while this document is on screen, so
-            // our avatar shows to peers and theirs to us. Reference-counted + balanced
-            // with `release` on disappear; the manager owns the socket lifecycle
-            // (linger, suspend, reconnect), so a background/foreground cycle is handled
-            // there.
             .onAppear {
-                requestCollaborationSessionIfNeeded()
                 // Tell the save coordinator a screen is writing under this id. The create
                 // replay re-keys a document's draft, coordinator maps and caches from the
                 // local id onto the server id — and `EditorViewModel.documentID` is a `let`
@@ -287,54 +269,12 @@ struct ClassicEditorView: View {
                 // guards protecting it are keyed on the server id too.
                 viewModel.noteEditorAppeared()
             }
-            // Availability can resolve *after* the editor is already on screen — the
-            // `/config/` fetch that decides server support runs concurrently with
-            // navigation — so re-request when it flips to available; the one-shot hold
-            // keeps this from double-counting.
-            .onChange(of: collaboration.availability) { _, _ in
-                requestCollaborationSessionIfNeeded()
-            }
-            // The manager dropped our session (an account change closed it) and bumped this:
-            // the claim is gone, so ask again under the account now known.
-            .onChange(of: collaboration.sessionsRevision) { _, _ in
-                guard let hold = collaborationHold, !collaboration.holds(hold) else { return }
-                collaborationHold = nil
-                requestCollaborationSessionIfNeeded()
-            }
-            // The account was confirmed (or changed) under this mounted screen: a session the
-            // manager dropped for the handover is asked for again under the account now known.
-            .onChange(of: viewModel.signedInUserID) { _, _ in
-                // This screen's abilities belong to the account it loaded for; EditorScreen
-                // replaces it when another account is named, so it never asks as that account.
-                guard !viewModel.loadedSession.isAnotherAccount(than: viewModel.saveCoordinator.signedInSession)
-                else { return }
-                requestCollaborationSessionIfNeeded()
-            }
-            // Backstop for the synchronous replica observer: both notifications share
-            // one display-frame projection/apply of the latest replica state.
-            .onChange(of: collaboration.replicaVersion(for: viewModel.documentID)) { _, _ in
-                liveEditingBridge?.replicaDidChange()
-            }
-            .onChange(of: collaboration.initialSyncVersion(for: viewModel.documentID)) { _, _ in
-                liveEditingBridge?.initialSyncDidChange()
-            }
-            // Live refresh: a peer touched the document (a change signal on the socket
-            // bumps this token), so debounce a silent revalidation. Suppressed while the
-            // bridge is actively applying live content — the stream is already newer than
-            // a REST re-fetch would be, and installing a REST body over it would reset the
-            // caret the bridge just preserved.
-            .onChange(of: collaboration.remoteChangeToken(for: viewModel.documentID)) { _, _ in
-                if liveEditingBridge?.isApplyingLiveContent != true {
-                    viewModel.noteRemoteChange()
-                }
-            }
             .onDisappear {
                 // The editor registration is deliberately *not* released here: `onDisappear`
                 // means "not visible" (a tab switch, a pushed sub-document), and the replay
                 // must not re-key a document whose screen is about to come back. It is
                 // released when the view model is deallocated — see `noteEditorAppeared`.
                 viewModel.flushPendingChanges()
-                liveEditingBridge?.stopRemoteApplies()
                 persistReadingPosition()
                 // Leaving ends the Back to top offer (it never auto-dismisses under VoiceOver) and
                 // drops a restore announcement still waiting for the transition to settle.
@@ -346,10 +286,6 @@ struct ClassicEditorView: View {
                 for task in checklistSettleTasks.values { task.cancel() }
                 checklistSettleTasks = [:]
                 viewModel.clearChecklistSettling()
-                if let hold = collaborationHold {
-                    collaboration.release(hold)
-                    collaborationHold = nil
-                }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background || phase == .inactive {
@@ -690,7 +626,7 @@ struct ClassicEditorView: View {
             // and its height never changes under the user mid-keystroke.
             EditorDocumentHeader(
                 title: viewModel.title, onEditTitle: { viewModel.updateTitle($0) }, reach: reach,
-                peers: headerPeers, onConsumeInitialTitleFocus: viewModel.consumeInitialTitleFocus,
+                peers: [], onConsumeInitialTitleFocus: viewModel.consumeInitialTitleFocus,
                 onTitleFocusChange: { viewModel.isTitleFocused = $0 }
             ) {
                 editingStatus
@@ -1200,57 +1136,6 @@ struct ClassicEditorView: View {
         .padding(.top, DocsSpacing.spaceLG)
     }
 
-    /// Peers present in this document, read through the manager so the value
-    /// tracks both a peer joining/leaving and the manager swapping in a fresh
-    /// session — the view never caches a stale session reference. `[]` (bar
-    /// hidden) whenever live collaboration is unavailable or nobody else is here.
-    private var collaborationPeers: [CollaborationPeer] {
-        collaboration.peers(for: viewModel.documentID)
-    }
-
-    /// Opens a live-collaboration session once, if we don't already hold one and
-    /// live editing is available. A no-op when unavailable (`acquireSession(for:)`
-    /// returns nil), so it can be retried when availability later flips.
-    ///
-    /// Also builds the C1 bridge on first call — lazily, because it needs the
-    /// `collaboration` manager from `@Environment`, which isn't available in
-    /// `init`. Built regardless of whether a session actually opens this call
-    /// (retrying availability later must not mint a second bridge instance and
-    /// lose the first's identity map / seed state).
-    private func requestCollaborationSessionIfNeeded() {
-        // First, before the bridge is even built: a document the server has never seen has no
-        // collaboration room to join — the socket dials a URL containing its id. A document
-        // queued for deletion is the same shape for a different reason: it is on its way out,
-        // and "no requests for a tombstoned document" has to include the socket.
-        guard !viewModel.isLocalDocument, !viewModel.isDocumentPendingDelete,
-            !viewModel.saveCoordinator.isNativeOwned(documentID: viewModel.documentID),
-            !viewModel.saveCoordinator.hasCheckpointedCreate(forServerID: viewModel.documentID)
-        else { return }
-        if liveEditingBridge == nil {
-            let bridge = LiveEditingBridge(
-                documentID: viewModel.documentID, viewModel: viewModel, collaboration: collaboration,
-                serverOrigin: "https://\(serverHost)")
-            liveEditingBridge = bridge
-            // Thread the outbound write path in (C2c). Weak on the VM side, so no cycle.
-            // The gate inside `forwardLocalEdit` keeps this a no-op until live-write mode
-            // is actually engaged, so classic-only documents are unaffected.
-            viewModel.liveWrite = bridge
-        }
-        guard collaborationHold == nil else { return }
-        if let hold = collaboration.acquireSession(
-            for: viewModel.documentID, canUpdate: canUpdateLiveDocument)
-        {
-            collaborationHold = hold
-            // Register the bridge's synchronous read-apply observer on every session
-            // (re)acquisition, NOT once at bridge construction. The manager drops it when
-            // this document's entry is torn down after linger, but the bridge (held in
-            // `@State`) outlives that, so a reopen must re-register or the C2c stale-baseline
-            // race reopens. Keying it to acquisition also means a document that never opens a
-            // session (feature off / unsupported / offline) never registers one — no leak.
-            liveEditingBridge?.registerReplicaObserver()
-        }
-    }
-
     /// The reading canvas's document header: the title as a large content
     /// header (moved out of the nav bar to match the handoff — the bar keeps
     /// only the back button and trailing actions), then the reach pill and the
@@ -1261,7 +1146,7 @@ struct ClassicEditorView: View {
     /// two surfaces moves nothing.
     private var readingHeader: some View {
         EditorDocumentHeader(
-            title: viewModel.title, onEditTitle: nil, reach: reach, peers: headerPeers
+            title: viewModel.title, onEditTitle: nil, reach: reach, peers: []
         ) {
             syncCaptionLabel
         }
@@ -1332,20 +1217,4 @@ struct ClassicEditorView: View {
         }
     }
 
-    /// The peers the shared header's `PresenceBar` draws.
-    ///
-    /// The Options button used to carry a presence *count badge* while editing,
-    /// because the reading surface's avatar stack had no editing counterpart —
-    /// "the same information, in the space a toolbar has". The document header is
-    /// shared now and draws `PresenceBar` in both modes, so that badge became a
-    /// second copy of the same fact one row above it, and it is gone. Presence
-    /// has one home again, and `presentedPeerCount` — with its tests — becomes
-    /// the one rule for whether peer state is fresh enough to show at all,
-    /// applied on **both** surfaces. Before, only the badge honoured it: the
-    /// reading surface drew its avatars offline, where they are whatever the
-    /// socket last said.
-    private var headerPeers: [CollaborationPeer] {
-        presentedPeerCount(peerCount: collaborationPeers.count, isOffline: isOffline) == nil
-            ? [] : collaborationPeers
-    }
 }

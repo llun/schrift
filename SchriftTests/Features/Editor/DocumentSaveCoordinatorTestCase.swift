@@ -59,7 +59,6 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
 
     func makeCoordinator(
         backgroundTasks: BackgroundTaskProvider = .noop,
-        isLiveReplicaHeld: @escaping @MainActor (UUID) -> Bool = { _ in false },
         sleep: @escaping @Sendable (Duration) async throws -> Void = neverSleep,
         accountScopedCache: Bool = false
     ) -> (DocumentSaveCoordinator, PendingDraftStore, DocumentContentCacheStore) {
@@ -86,7 +85,6 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
             replicaStore: replicaStore,
             contentCache: contentCache,
             backgroundTasks: backgroundTasks,
-            isLiveReplicaHeld: isLiveReplicaHeld,
             sleep: sleep
         )
         // Pinned off: the default reads `UserDefaults.standard`, where the native editor is on,

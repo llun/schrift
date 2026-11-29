@@ -562,8 +562,6 @@ enum Strings_it {
             "In attesa che questo documento completi la sincronizzazione — riaprilo per modificare",
         .native_editor_read_only_classic_draft:
             "Sola lettura: in attesa della sincronizzazione di una bozza offline — riaprilo per modificare",
-        .native_editor_read_only_live_held:
-            "In attesa della sincronizzazione delle modifiche della collaborazione dal vivo — riaprilo per modificare",
         .native_editor_block_callout: "Riquadro",
         .native_editor_block_table: "Tabella",
         .native_editor_block_columns: "Colonne",

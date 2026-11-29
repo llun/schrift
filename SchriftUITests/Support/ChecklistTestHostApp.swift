@@ -97,10 +97,7 @@ struct ChecklistTestHostApp: App {
                                 let index = updated.firstIndex(where: { $0.id == item.id })!
                                 updated[index].kind = .checklistItem(checked: false)
                                 updated[index].text = "Reopened remotely"
-                                model.applyLiveRemoteChange(
-                                    LiveChangeSet(changes: [
-                                        .update(id: item.id, kind: updated[index].kind, text: updated[index].text)
-                                    ]), projectedMarkdown: serializeMarkdown(updated))
+                                model.blocks = updated
                             }
                             .accessibilityIdentifier("fixture.remoteChange")
                         }

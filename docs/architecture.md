@@ -71,7 +71,7 @@ A native SwiftUI iOS/iPadOS app that acts as a client for [La Suite Numérique D
 
 ## Non-goals (v1)
 
-- Real-time collaborative *writing* (typing that other clients see live) — the two-way write path is now **fully wired end to end** (C2a's sync engine + C2b's snapshot-save mechanism + **C2c**'s editor wiring: a keystroke forwards to the replica and broadcasts, a peer's edit applies caret-preservingly, and a ~60 s debounce PATCHes a full-state snapshot), and it is **always on**: a Docs 6 server that advertises a collaboration socket gets live writing. The owner's on-device check in TestFlight passed. A document nested deeper than `YTransaction.maxTypeNestingDepth` (256 type levels, measured to fit the 512 KB concurrency-thread stack) falls back to classic saving. Presence avatars are live. See "The Yjs CRDT core" → "Live editing (C1)", "Two-way sync engine (C2a)", "Live-snapshot save (C2b)", and "Editor wiring — the write path complete (C2c)". A pre-Docs 6 server, or one that advertises no socket, keeps the existing HTTP save route: a full-overwrite PATCH before Docs 6, or a GET plus incremental PATCH on Docs 6.
+- Real-time collaborative *writing* (typing that other clients see live) — the native editor's two-way sync is wired end to end: a keystroke forwards to the replica and broadcasts, a peer's edit applies caret-preservingly, and a debounced save PATCHes a full-state snapshot. It is **always on**: a Docs 6 server that advertises a collaboration socket gets live writing. Presence avatars are live. The classic Markdown editor never goes live; it saves over HTTP (a full-overwrite PATCH before Docs 6, or a GET plus incremental PATCH on Docs 6). See "The Yjs CRDT core" and "Live editing: the native editor only".
 - ~~Offline editing/sync queue.~~ **Superseded.** Offline *reading* of
   previously-opened documents was added 2026-07-03; the sync queue (write-ahead
   drafts, `.pendingSync`, conflict-checked replay on reconnect/foreground/launch)
@@ -113,7 +113,7 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 ├── Core/
 │   ├── Networking/       — DocsAPIClient (URLSession + async/await), endpoint definitions, Codable models mirroring DRF serializers, error types
 │   ├── Auth/             — SessionStore (Keychain-backed session-cookie + server URL persistence, re-auth flag), SessionCookies (Codable HTTPCookie snapshot), WebLogin free functions (login-URL/completion detection, cookie sync), KeychainStore
-│   ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, and — C1 — a manager-owned per-document Yjs replica fed by inbound updates + the `LiveEditingBridge` that reflects it into the editor), always on when the server advertises a socket
+│   ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, and the native editor's transport), always on when the server advertises a socket
 │   └── Yjs/              — the Yjs layer, two halves: the on-device Markdown→BlockNote→Yjs *encoder* (hand-written lib0/Yjs-v1 wire format) that builds the base64 content payload for saves, and the *CRDT core* (lib0 decoder, update decoder, struct store + YATA integration, the B3 store encoder `YStateEncoder`, and the B5 replica→editor projection `YBlockProjection`/`InlineMarkdownWriter`) — see "The Yjs CRDT core"
 ├── Features/
 │   ├── Connect/          — server URL entry, recent servers, WebLoginView (WKWebView OIDC login sheet), session-expiry re-login sheet
@@ -146,8 +146,7 @@ replica back into the editor's block/markdown vocabulary (B5), turn a **local**
 editor edit into local Yjs operations plus the incremental update they mint (B6),
 and capture/resolve **relative positions** so a caret or selection survives local
 and remote edits (B2). The
-replica runs with **gc on by default** (`YDoc(gc: true)`, matching a real yjs client
-and the live write path):
+replica runs with **gc on by default** (`YDoc(gc: true)`, matching a real yjs client):
 each transaction, `tryGcDeleteSet` sweeps the replica's *own* deleted items —
 replacing a deleted item's content with a `ContentDeleted` tombstone and a deleted
 type's children with `GC` structs (`Item.gc`). gc is still overridable to `false` for
@@ -230,7 +229,7 @@ that document graph back into something the editor can show, in two pure stages.
   caller supplies the server origin** — exact parity with the server's markdown export,
   which flattens it the same way — and is `.opaque` otherwise (the pure projection has
   no origin by default, and a lossy flatten would let a later classic save drop the
-  link). C1 supplies the origin.
+  link). The caller supplies the origin.
 - **Stage 2 — `projectedMarkdown(_:)`** renders those blocks to the editor's markdown
   via `InlineMarkdownWriter` (runs → markdown) and then **self-verifies**: it re-parses
   its own output and, block by block, escalates escaping until the round trip holds,
@@ -250,55 +249,13 @@ and oracle fixtures captured from real yjs for the shapes the app can't author �
 incrementally-typed split strings, concurrent two-client formatting, gc'd documents,
 `mergeUpdates` output (Skip structs), nested lists.
 
-### Live editing: applying remote updates (C1)
+### Live editing: the native editor only
 
-B5's projection is the read side; **C1 wires it into the open editor caret-preservingly.**
-The pieces live across `Core/Collaboration` and `Features/Editor`:
-
-- **The manager owns one replica per document.** `DocumentCollaborationManager` already
-  owns per-document collaboration state (ref-counted sessions, a monotonic
-  `remoteChangeToken`); C1 adds a per-document `YDoc` replica beside it. The session now
-  delivers inbound sync update bytes through an `onSyncUpdate` callback (previously it
-  discarded them and only signalled); the manager decodes and `applyUpdate`s them, bumps a
-  monotonic `replicaVersion(for:)`, and exposes `projectedReplica(for:interlinkingOrigin:)`.
-  It is the **single owner that touches the `YDoc`** — the editor receives only value-type
-  projections — and it calls `YDoc.destroy()` when the entry is torn down. A decode/apply
-  throw latches a per-document **`failSafe`**: the replica is destroyed and the document
-  reverts to signal-only (the `remoteChangeToken` fallback still fires — a corrupt replica
-  never drives the editor). `projectedReplica` returns nil until the first update is applied
-  and while `pendingStructs` are outstanding.
-- **`LiveEditingBridge`** (`@MainActor`, one per editor) owns the BlockNote-id ⇄
-  `EditorBlock.id` identity map. On each `replicaVersion` change the view calls
-  `replicaDidChange()`, which coalesces notifications to one display-frame apply. That
-  apply — only when the editor is engageable — resolves the latest replica to
-  `(rendered blocks, markdown)` via `YBlockProjection.renderedEditorDocument` (the escalated
-  rendering `projectedMarkdown` settled on, so the applied blocks and the baseline are
-  consistent by construction), diffs it against the current blocks by BlockNote id
-  (`liveChangeSet`), and applies the change through the editor's surgical funnel. Surviving
-  blocks keep their `EditorBlock.id`, so SwiftUI identity, focus, and scroll survive.
-- **`EditorViewModel.applyLiveRemoteChange` is the one content-swap funnel that is NOT
-  `install(...)`.** `install` re-parses the whole body, keeps only the ids of blocks whose
-  content is unchanged (`reusingBlockIDs`), and nulls the caret (correct for a full
-  server-wins swap); the live funnel instead mutates blocks in place, recomputes the
-  focused block's caret with the pure UTF-16 `transformedCaret` rule, and advances the dirty
-  baseline (`savedMarkdown`/`serverBaseline`) to the projected content — so a later
-  tap-to-edit never false-dirties. It **never** enqueues a save, never sets `isDirty`, and
-  never calls `install`.
-- **Engagement is clean-session-only.** `canEngageLiveEditing` is true only while the editor
-  is loaded, not dirty, not discarded/unavailable, and the coordinator reports no pending
-  save, no stored draft, no recorded conflict, and an idle/saved state. On the first
-  keystroke the bridge pauses and the existing A5 signal → refetch → #76 detect-and-ask
-  machinery resumes unchanged. While the bridge is applying live content, the A5 REST
-  refetch is **suppressed** (`isApplyingLiveContent`, evaluated fresh from the same
-  engagement condition the apply uses) — the stream is newer than the 60 s REST snapshot, so
-  installing a stale REST body would reset the caret and regress content.
-- **Read-only in C1 — the write path is now wired on top of it (C2a/C2b/C2c, below).**
-  At C1, nothing was encoded, broadcast, or PATCHed, and a peer's inbound `.step1` was
-  ignored outright. **C2a** built the two-way sync *engine* one layer down (the session
-  answers a peer's `.step1` with a real `.step2` diff, and the manager's `applyLocalEdit`
-  turns a local edit into a broadcast update); **C2b** added the save *mechanism*
-  (`enqueueLiveSnapshot`/`saveLiveSnapshot`); **C2c** is what finally calls both from the
-  editor — see "Editor wiring — the write path complete (C2c)".
+Live writing belongs to the native editor (see "Native live content over the same replica"
+below). The classic Markdown editor never opens a collaboration session: it saves over HTTP
+only, exactly as it does whenever live is unavailable. `DocumentCollaborationManager` keeps
+the native transport, awareness and lifecycle plumbing; it no longer owns a per-document
+replica for the classic editor.
 
 ### Intent-based native writer (B5a)
 
@@ -312,7 +269,7 @@ outer call returns the combined update. A group is not atomic: each intent
 validates before it mutates, but when a later intent throws, the earlier ones stay
 in the store and the transaction's observers still deliver them, while the call
 throws and returns no bytes — yjs has no rollback, so after a throw the replica is
-the truth. Replica ownership/lifetime stays with the caller, which destroys the replica on any throw (as with `applyReplicaUpdate`): a throw out of transaction cleanup leaves it unusable. Since B5b it is the reconcile the **live** path uses (`BlockNoteWrite.applyEdit`); the Docs 6 save still calls `applyEditLegacy` (see "Local-edit transactions").
+the truth. Replica ownership/lifetime stays with the caller, which destroys the replica on any throw (as with `applyReplicaUpdate`): a throw out of transaction cleanup leaves it unusable. `BlockNoteWrite.applyEdit` is the writer-based reconcile; the Docs 6 save calls `applyEditLegacy` (see "Local-edit transactions").
 
 Ranges use UTF-16 text positions and one unit per atomic inline element (mentions,
 interlinks, math and hard breaks — BlockNote's Shift+Enter is an empty `hardBreak`
@@ -333,7 +290,7 @@ elements rather than flattening them, and copied runs go through the existing
 text blocks paragraph, heading, bullet/numbered/check list item and code block
 (`BlockNoteWriter.propSchemas`, which also holds BlockNote 0.56's prop order and
 defaults). The native engine's writer uses `nativePropSchemas`, which adds `quote` and
-Docs' `callout` in their schema order; the classic live reconcile keeps the narrower table.
+Docs' `callout` in their schema order; the Docs 6 save's reconcile keeps the narrower table.
 
 The block intents reproduce BlockNote 0.56's own commands, captured in node/jsdom
 against real BlockNote + yjs 13.6.33 and inlined in `BlockNoteWriterCaptures`:
@@ -376,11 +333,10 @@ nested block) stay with the caller.
 
 ### Local-edit transactions (B6)
 
-C1 wires the *read* side into the editor; **B6 is the write side** — a pure `Core/Yjs`
-layer that turns an editor edit (old blocks → new blocks) into local Yjs operations
-against a replica and encodes only the incremental update those operations minted. C2a
-threads it through the collaboration session and transport (`applyLocalEdit`); the
-Docs 6 save reaches it through `BlockNoteIncrementalSave`.
+**B6 is the write side** — a pure `Core/Yjs` layer that turns an editor edit (old
+blocks → new blocks) into local Yjs operations against a replica and encodes only the
+incremental update those operations minted. The Docs 6 save reaches it through
+`BlockNoteIncrementalSave`.
 
 **The single writer, gated in two parts (B5b, plan decision 6).** Insertion is shared
 by both entry points — `insertBlock`/`insertContentElement` — so from-empty and
@@ -388,7 +344,7 @@ new-block insertion stay byte-identical to the golden encoder on either path. A
 *surviving* block is reconciled by one of two paths, chosen explicitly at the call
 site:
 
-- `applyEdit` — the **live** path (`DocumentCollaborationManager.applyLocalEdit`) —
+- `applyEdit` — the writer-based reconcile —
   reconciles through `BlockNoteWriter`'s intents: text through `replaceText` (one
   intent per run of the span `TextSpanDiff` chose, with explicit marks so the span
   never inherits a mark open at the caret), props and kind changes through
@@ -405,13 +361,13 @@ site:
   manager's fail-safe contract depends on the throw; the guard is skipped for
   inline-node blocks, which never take the writer path. Two kinds of survivor fall
   back to the legacy reconcile: a block type the writer does not edit (`quote`,
-  `divider`, `image` — the projection models them, so the live path can reach them),
+  `divider`, `image` — the projection models them),
   and a block whose element holds an inline node — exact for `interlinkingLinkInline`,
   which the projection folds into a run whose text is the link title while the live
-  element counts the node as one unit, so run-space offsets do not map to live offsets;
+  element counts the node as one unit, so run-space offsets do not map to element offsets;
   defensive for mention/math/hard break, which the projection does not fold (it returns
-  non-text inline content, so the block is `.opaque` and the live bridge never writes
-  it). Both fallbacks are the code the live path ran before; the
+  non-text inline content, so the block is `.opaque`). Both fallbacks are the code the
+  incremental save ran before; the
   alternative is a throw the manager turns into a fail-safe and a permanent
   downgrade to classic.
 - `applyEditLegacy` — the **Docs 6 incremental save** (`BlockNoteIncrementalSave`) —
@@ -469,7 +425,7 @@ them, which is BlockNote's own rule. No incremental byte pin moved.
   `id` — and each `YWrite` primitive mints sequentially, so clocks/origins/parents (and
   therefore the encoded bytes) coincide. Children are only ever *inserted*, and only when the
   caller opts in with `allowsNestedInserts: true` (the Docs 6 save, which writes nested
-  lists that way; the live path keeps the default `false` and throws): `old` must be flat, and a survivor whose new block
+  lists that way; the default keeps `false` and throws): `old` must be flat, and a survivor whose new block
   has children is rebuilt rather than reconciled. On the legacy path a text change is
   spliced in place only when the element's sole child is one `xmlText`; an element with
   none (y-prosemirror's empty paragraph) or several (text split by an inline node) is
@@ -541,8 +497,8 @@ read-only TextKit 2 surface.
 - **`HeadlessSurface`** — an in-memory surface that only ever changes through
   `applyPatch`, so a test can assert it equals the replica's projection after
   every step.
-- **`DocumentEngine`** (no actor annotation: confined to the domain that creates it, PR08a) — borrows the replica from
-  `DocumentCollaborationManager` or the native route's `DocumentReplicaSession` actor (PR08b; never owns it), exposes block-relative intents
+- **`DocumentEngine`** (no actor annotation: confined to the domain that creates it) — borrows the replica from
+  the native route's `DocumentReplicaSession` actor (never owns it), exposes block-relative intents
   (`replaceText`, `formatRange`, `splitBlock`, `joinBlocks`, `setBlockType`)
   that resolve through `BlockNoteWriter` in one `.localUser` transaction and
   return the update bytes for broadcast, and turns the change signal into
@@ -569,7 +525,7 @@ replica and no cached copy shows "Go online to open this page" (Retry appears on
 device is back online). There is no prefetch deadline: the loading state stays until
 the fetch answers or fails, and URLSession's own timeouts apply. A superseded open
 (generation, account or availability moved) leaves the route to the newer open rather
-than selecting classic. Its tasks, controls and live bridge
+than selecting classic. Its tasks and controls
 are not mounted alongside a native session.
 
 Successful native selection also refreshes the existing offline cache before
@@ -632,7 +588,7 @@ never touching open, dirty, provisional, drafted, conflicted, or unreadable repl
 and only of the signed-in owner's replica (another account's replica and native draft
 survive a discard or deletion made in another session).
 A durable owner marker (`ReplicaOwnershipStore`), written before any replica file,
-keeps the classic and live writers off a native-owned document even after its draft
+keeps the classic writer off a native-owned document even after its draft
 is gone; the open route restores it, and unknown ownership is read-only. The caller must author a checkpoint for the exact revision,
 restore into a fresh non-colliding client, and stop writing after a disk failure.
 The store does not validate Yjs semantics or perform a network request.
@@ -676,7 +632,7 @@ verified journal bytes for `DocumentSaveCoordinator.enqueueReplica`. The coordin
 reuses its existing save slots, enqueue holds, conflict/title logic, error states
 and background lifetime. A native request verifies the same server, Docs 6 org and
 current account, then uses the existing collaboration-ydoc PATCH directly. It never
-invokes the legacy live-snapshot fallback or a Markdown encoder/diff. Only a fully
+invokes a Markdown encoder/diff. Only a fully
 confirmed captured body batch is durably acknowledged; title follows, with the
 same half-land contract as classic saves. Newer outbox revisions keep honest
 pending state and their draft even when their Markdown shadow did not change.
@@ -728,15 +684,14 @@ activation is below.
 **Native typing activation.** `NativeEditorOpen`
 enables durable typing only for a signed-in user whose document metadata grants
 `abilities.update`, on a Docs 6 server, for a document that is not a pending create
-or delete, has no classic draft or queued save, has no live owner (A5's
-`isLiveReplicaHeld`) and is typable (`NativeBlockProjection.typability`: a canonical root, no
+or delete, has no classic draft or queued save and is typable (`NativeBlockProjection.typability`: a canonical root, no
 unsupported auxiliary root, every block id addressable, no opaque block that is not a locked card,
 and a total Markdown shadow of the blocks the locked cards leave behind). A locked preserved card is a leaf block of an
 unknown type and is not a reason to stop authoring; a `.lossy` block (styled-only or
 locked text, `ProjectionFidelity.lossyKind`) is not one either. Any other opaque block is. An owned replica is restored offline-first, then
 the fetched raw state is integrated into the same durable owner; a converted
 response is never installed. Every fetched Docs 6 document that reaches native with an
-account and scope — including readers and non-typeable documents, but not while typing is held (pending delete, checkpointed create, classic draft, live owner) —
+account and scope — including readers and non-typeable documents, but not while typing is held (pending delete, checkpointed create, classic draft) —
 is seeded into a new replica from the fetched raw state (`ReplicaStore.create` writes
 the marker first) and restored (with typing and live collaboration enabled only when
 writable; otherwise read-only with no journal and no live socket, so it restores offline
@@ -768,8 +723,7 @@ corrupt or lost marker data from the scoped manifests on disk and native drafts
 cannot be read or two scopes claim a document with no draft or single outbox to
 choose by; the alert can then set the unreadable folders aside (bytes kept in
 `ReplicaDraftsSetAside`, never read) and repair again. A native draft owns its document
-even without a marker entry. Native live content has its own socket (PR09a, below),
-and a native session never takes the live write path. The isolated host's
+even without a marker entry. Native live content has its own socket. The isolated host's
 `--native-open` fixture runs the real `EditorView` route offline over an owned
 replica; its UI test types, relaunches and finds the text restored.
 
@@ -874,7 +828,7 @@ text, in BlockNote 0.56's vocabulary (`{}` for bold, italic, underline, strike a
 characters in it. The engine reads the replica with `YBlockProjection`'s `nativeMarks`
 option, which keeps every stored mark — including ones this build does not know — in the
 snapshots, so a rebuild never normalises one away and no mark makes a document read-only;
-the classic projection (live path, Markdown shadow, save preservation) still scrubs them.
+the classic projection (Markdown shadow, save preservation) still scrubs them.
 A formatting action is one durable `.marks(NativeMarkCommand)` through `applyStructural`,
 validated over every block it touches before arming, and written as one grouped
 `formatRange` per block that changes only the named keys; the patch is `.text` deltas that
@@ -1471,396 +1425,19 @@ destroyed store.
 values, and `BlockNoteWriter` carries `Range<Int>` overloads so the engine never
 spells `NSRange`.
 
-### Two-way sync engine (C2a)
+### Two-way sync and live-snapshot save
 
-C1 wires the *read* side into the editor; B6 can turn an edit into bytes but has zero
-runtime callers. **C2a wires the two together into a real bidirectional sync engine,
-entirely inside `Core/Collaboration` (`DocumentCollaborationSession` +
-`DocumentCollaborationManager`) — no editor or save-path code calls any of it yet.** It
-replaces the earlier milestones' signal-only, empty-state-vector handshake with a real
-one and adds the outbound write path on top of it.
+The native editor's live path is described under "Native live content over the same
+replica", "Reconnect, background and mid-session changes" and "Awareness and relative
+cursors" below. The classic Markdown editor has no live path: it never forwards an edit to
+a replica, never applies a remote change, and never PATCHes a snapshot. Its saves are the
+HTTP routes described under "Editing & save mechanism".
 
-- **A real handshake, in both directions.** `DocumentCollaborationSession.start()` no
-  longer always sends the one-byte empty state vector for its own SyncStep1 — it calls
-  the manager-supplied `initialSyncStep1()` closure, which returns
-  `YStateEncoder.encodeStateVector(replica)` once a replica exists (still the empty
-  vector before that), so a peer's `.step2` reply becomes an actual diff of what we
-  lack, not a full-document dump. Symmetrically, the session answers a **peer's** own
-  `.step1` through `onStateRequest`, which the manager wires to `stateReply(to:for:)`:
-  decode the peer's state vector, `YStateEncoder.encodeStateAsUpdate(replica, since:)` a
-  diff of everything they're missing, and send it back as a `.step2` frame. `stateReply`
-  is deliberately **ungated on replica health** (only readers, without `abilities.update`, send no reply) — offering a subset of our own
-  monotonic CRDT state is always safe, even mid-sync, so the room keeps converging
-  regardless; only the save-snapshot path needs the stronger gate (below). Because an
-  entry's replica survives session rebuilds, `stateReply` re-offers a reconnecting peer
-  *everything accumulated so far* — including edits made while the app was suspended.
-- **`initialSyncApplied` has exactly one setter.** The session's `onInitialSync` fires
-  once per session, on the *first* inbound `.step2` — the reply to our own SyncStep1 —
-  and only that callback (`markInitialSyncApplied`) flips the flag. An `.update` arriving
-  before that reply still builds the replica and bumps `replicaVersion` (so the
-  change-signal fallback keeps firing), but must leave `initialSyncApplied` false: a
-  replica assembled from a partial incremental update is not the room's full state and
-  is not yet safe to project, write to, or snapshot.
-- **`DocumentCollaborationManager.applyLocalEdit(old:new:for:)` is the outbound write
-  path.** It wraps B6's `BlockNoteWrite.applyEdit(old:new:to:)` on the manager-owned
-  replica (inside that call's own local transaction), encodes only that finished
-  transaction's structs and deletes with `YTransactionEncoder`, broadcasts the returned
-  incremental update via the session's `broadcast(update:)`, and bumps a counter that is
-  **deliberately separate from the inbound signals**: `localEditVersion`, never
-  `replicaVersion`/`remoteChangeToken`. Those two are what a future editor integration
-  would read as "a remote peer changed the document" — bumping them for our own edit
-  would make something read-apply the keystroke we just made ourselves. This is
-  local-echo suppression, and it is the load-bearing rule of the whole write path.
-- **Presence is bounded and account-scoped.** `DocumentCollaborationSession.peers` folds
-  inbound awareness through `updatedPeers`, which applies the native controller's bounds
-  (`NativeAwarenessController.maxStateBytes`, `maxPeers`, and a monotonic per-client clock):
-  an oversized state is skipped, a new client is refused at the cap, and a replayed or
-  reordered entry is stale. A session belongs to the account signed in when it was opened:
-  `acquireSession` refuses to dial while the account is unknown and replaces an entry opened
-  for another, `applyLocalEdit` throws `notWritable` for it, and a re-login's cookie
-  handover closes every classic socket until the account is confirmed (the screen re-asks
-  once it is). A stale login discarded after a sign-out forgets the account without that
-  close, but the socket can no longer write.
-- **The replica also broadcasts the formatting-cleanup update it makes on its own.**
-  yjs emits `'update'` for every transaction with content, including the second, local
-  transaction `cleanupTransactions` opens with origin `null` when a remote update touches
-  a formatted text (B4), and a provider broadcasts every update whose origin is not
-  itself. `YDoc.onUpdate` mirrors that event at the yjs emit point (@3388-3392), with
-  the origin and a lazy `encode` (`YTransactionEncoder.encodeUpdate(..., duringCleanup:
-  true)`) so ignored origins are never encoded; the manager wires it per
-  replica and sends origin-`nil` updates through the entry's session, re-reading the
-  entry at fire time (it must still hold that replica, writable and not fail-safed). `.remote` is an echo and `.localUser` is already broadcast by
-  `applyLocalEdit`, so neither is re-sent; a reader (`canUpdate == false`) never
-  publishes; and the cleanup bumps none of `replicaVersion`/`remoteChangeToken`/
-  `localEditVersion` — it is derived from an inbound update, not a new remote change or
-  a local edit. A nil hook runs nothing, so every existing golden output is unchanged.
-- **One health gate, shared by read and write.** `canProjectReplica` — a
-  replica exists, its initial sync has landed, it carries no unintegrated
-  `pendingStructs`/`pendingDs`, and it hasn't fail-safed — already gated
-  `projectedReplica` (C1/B5); C2a reuses the identical predicate for `applyLocalEdit`
-  (throws `CollaborationWriteError.notWritable`, mutating nothing, when it fails) and for
-  `encodeSnapshotForSave(for:)` (returns `nil` instead of a snapshot); those two
-  write paths also require the document's `abilities.update` (`canWriteReplica(for:)`),
-  which projection does not. A
-  `BlockNoteWrite.applyEdit` throw — a malformed replica — is handled exactly like an
-  inbound decode/apply failure: the replica is destroyed, `replicaFailSafe` latches
-  permanently (so this document's replica is never rebuilt or trusted again this
-  session), and the error is rethrown, never trapped — clocks are peer/edit-influenced
-  and this store must not crash on them.
-- **A survivor whose content element holds an inline node is rebuilt, not spliced.**
-  On the **legacy** path (`applyEditLegacy`, the Docs 6 save) `reconcileBlockLegacy`
-  text-splices a changed block in place only when its content element holds exactly one
-  `xmlText`; otherwise — a web document-link node (its text split around the inline
-  node), or a web-created empty paragraph (y-prosemirror writes no `xmlText` for it) —
-  it rebuilds the content element from the new runs. The **live** path (`applyEdit`)
-  does not inherit that: an empty paragraph keeps its element and the writer creates the
-  `xmlText`, and an element with several `xmlText` children but no inline node is
-  spliced through `BlockNoteWriter.inline()`'s part walk. Only an element holding an
-  inline node (whose run-space offsets do not map to live offsets) and the block types
-  the writer does not edit (`quote`, `divider`, `image`) fall back to the legacy
-  rebuild. So editing a block that holds a web document-link node here still
-  **flattens that node to a plain markdown link** for every peer. `applyEdit` also
-  refuses a nested `new` block on this path (`allowsNestedInserts` defaults to `false`;
-  only the Docs 6 save opts in), so a nested list downgrades to classic rather than
-  broadcasting a subtree.
-- **`encodeSnapshotForSave(for:)`** is the other half of the eventual live-snapshot save
-  path: a full `YStateEncoder.encodeStateAsUpdate(replica, since: [:])` of the document
-  when `canWriteReplica(for:)` holds, `nil` otherwise ("no trustworthy snapshot"). Nothing
-  calls it yet — the classic full-overwrite markdown-encode save is completely unchanged
-  until C2c wires this in as its replacement source of truth.
-- **Verification.** Deterministic two-peer integration tests (`LiveSyncConvergenceTests`)
-  drive two real `DocumentCollaborationManager`s through a paired fake-socket relay and
-  assert convergence at the **projected-document** level (never store bytes) across the
-  handshake, one-way edit propagation, and concurrent edits from both peers. A
-  differential-fuzz harness run once out of tree (per the zero-dependency
-  rule) additionally drove roughly 25,000 seeds / 162,000 document-level comparisons
-  against node yjs 13.6.31 across handshake-diff (including merged/gc'd-peer state
-  vectors), broadcast/concurrent, and producer-shape lanes, with **0 divergences**; the
-  harness itself was mutation-verified — a deliberately reintroduced bug in the
-  diff-slicing path was confirmed to fail it before the real fix was restored.
-- **Dormant only behind the flag, not behind missing callers.** At C2a, no
-  `Features/Editor` or save-path code called any of this — that was the C2a boundary.
-  C2b then added the save mechanism (`enqueueLiveSnapshot`/`saveLiveSnapshot`) with
-  still no caller. **C2c is what closes the loop**: the editor now calls
-  `applyLocalEdit` (via `LiveEditingBridge.forwardLocalEdit`) and `enqueueLiveSnapshot`
-  (via `EditorViewModel.persistLiveSnapshot`) for real. Everything runs whenever the
-  server advertises a socket — see "Editor wiring — the write path complete (C2c)".
-
-### Live-snapshot save (C2b)
-
-C2a produced `DocumentCollaborationManager.encodeSnapshotForSave(for:)` — a full-state
-Yjs snapshot of a write-eligible replica — but nothing carried those bytes to the server.
-**C2b adds the save *mechanism*: a new networking primitive and a new save-coordinator
-entry point, both routed through the existing full-overwrite save pipeline so a live save
-inherits every reconcile/baseline/hold invariant.** At C2b this was still dormant — no
-editor or collaboration code bridged `encodeSnapshotForSave`'s bytes into it. **C2c
-bridges it**: `LiveEditingBridge`'s ~60 s debounce calls `encodeSnapshotForSave` and, when
-it succeeds, `EditorViewModel.persistLiveSnapshot` calls `enqueueLiveSnapshot` — see
-"Editor wiring — the write path complete (C2c)" below.
-
-- **`DocsAPIClient.saveLiveSnapshot(documentID:title:yjsUpdate:)`** mirrors
-  `saveDocumentContent` exactly — two requests, the same half-land `DocsAPIError?` contract
-  (throws ⇒ content unconfirmed; non-nil ⇒ content landed / title failed; nil ⇒ both landed)
-  — but the content write sends the caller's snapshot **bytes verbatim** (never
-  `MarkdownYjs.encode`). It routes exactly like the classic body save (`ContentSaveRoute`,
-  `saveContentViaRoute`): on Docs 6 the bytes are PATCHed to yhub as `{"update": base64}` — a
-  full-state Yjs update is a valid incremental update, and the bytes are already the replica's
-  own state, so no GET/diff is needed — while a pre-Docs 6 server takes the legacy
-  `documents/{id}/content/` PATCH tagged **`"websocket": true`**, which the docs backend uses
-  to distinguish a live-collab snapshot from a REST full-overwrite. With nothing known the
-  legacy route is tried first and only its `.routeNotFound` falls back, learning the org from
-  config; the route is memoized once the collaboration PATCH succeeds. Docs 6 live sessions
-  use the enabled y-websocket transport, and snapshot saves use this route. Its PATCH carries
-  the whole snapshot and is subject to the deployment's request-size limit. With `viaWebSocket`
-  false (the default) the classic content body is byte-identical to before.
-- **`DocumentSaveCoordinator.enqueueLiveSnapshot(documentID:snapshot:projectedMarkdown:title:baseline:)`**
-  queues that save. A live snapshot pushes CRDT **bytes**, but the reconcile machinery is
-  markdown-based, so the coordinator carries the **projected markdown** (our replica's
-  render of the snapshot) as the `PendingSave.markdown` and the draft body. That single
-  choice makes `finish` unable to tell the two paths apart: the write-ahead draft, the
-  enqueue-hold + single-writer conflict rule, latest-wins coalescing, the
-  `lastConfirmedPushMarkdown` stamp, the content-cache write, and `.pendingSync`/`.failed`
-  classification are all **reused unchanged**. The only branch is in `start`, which sees a
-  non-nil `PendingSave.liveSnapshot` and calls `saveLiveSnapshot` instead of
-  `saveDocumentContent`. On success the projected markdown is stamped as
-  `lastConfirmedPushMarkdown`, so a later **downgrade to a classic markdown save of the same
-  body** reconciles via rule 1 (or rule 2's body fallback), never a false conflict against
-  pre-live state. **Revised 2026-11-04:** markdown-only drafts are today's behaviour, not a rule
-  to preserve; persisting the raw replica bytes in the draft is approved and planned. Its
-  constraints live in [`standards/editor-save.md`](standards/editor-save.md) ("Drafts will carry the replica bytes").
-
-### Editor wiring — the write path complete (C2c)
-
-C2a built the sync engine, C2b built the save mechanism; **C2c is what actually calls
-either from the editor.** It is the last PR of the write path — after it, two-way live
-editing (forward → broadcast → remote caret-preserving apply → periodic snapshot save →
-graceful downgrade) is wired end to end, whenever the server advertises a socket.
-
-- **An id-stable `[BlockNoteBlock]` builder is the prerequisite.** `applyLocalEdit`
-  diffs an `old`/`new` BlockNote block pair by id, so `old` must be the replica's
-  current projection expressed with the *same* ids the editor is about to diff against
-  — and those ids must survive across keystrokes, or every edit would look like a
-  whole-document replace. `MarkdownYjs.blockNoteBlocks(from: [EditorBlock])` is that
-  builder: it maps each `EditorBlock` straight to a `BlockNoteBlock` reusing
-  `EditorBlock.id` as the BlockNote id, bypassing `parseEditorBlocks`'s markdown
-  re-parse entirely (which mints a fresh id per call and would make every keystroke
-  diff as insert-everything/remove-everything). The existing `blockNoteBlocks(from:
-  markdown)` — used by the classic save — is unchanged; this is an additional overload,
-  not a replacement.
-- **The write-delegate seam mirrors C1's read seam.** `EditorLiveWriteCoordinating`
-  (`forwardLocalEdit() -> Bool`, `flushPendingLiveSnapshot()`) is a small `@MainActor`
-  protocol `LiveEditingBridge` conforms to; `EditorViewModel` holds it as `weak var
-  liveWrite: EditorLiveWriteCoordinating?`, set once by `EditorView` after it lazily
-  builds the bridge (the same call site that builds the C1 bridge — there is only one
-  bridge instance, and it plays both roles). The manager itself never enters
-  `EditorViewModel` — only this protocol does, exactly as C1 kept `LiveReplicaProviding`
-  as the only seam for reads. `LiveReplicaProviding` gained the write-side members
-  (`applyLocalEdit`, `encodeSnapshotForSave`, `replicaIsFailSafe`, `hasPendingStructs`)
-  that `DocumentCollaborationManager` already exposed from C2a — no new adapter code was
-  needed.
-- **`canEngageLiveWrite` extends the C1 read gate with one more requirement.**
-  `canEngageLiveEditing` (loaded, clean, no dirty/pending-save/draft/conflict,
-  idle/saved) is necessary but not sufficient for writing: a `nil` projection already
-  folds in "no replica / not initial-synced / pending structs / fail-safed" (the
-  manager only returns a projection when `canProjectReplica` holds), and on top of that
-  the write path additionally requires `canWriteReplica(for:)` (the update ability) and
-  `projection.isFullyModeled` — a document with
-  any lossy or opaque block (an `.unknown` block, a prop type mismatch, …) stays
-  **read**-live but never engages the write path, because such a projection can't
-  round-trip back through `blockNoteBlocks(from:)` without the tracked `old` baseline
-  silently drifting from what the replica actually holds.
-- **The mode split lives in `EditorViewModel.markDirty()`.** Every mutator already
-  calls `markDirty()` after mutating `blocks` in place. Its first line is now `if
-  liveWrite?.forwardLocalEdit() == true { … ; return }`: when live-write is engaged,
-  the edit is forwarded to the replica (integrated + broadcast + a snapshot
-  scheduled) and `markDirty` returns **without** touching `isDirty`, `dirtySince`, or
-  the autosave timer — durability now belongs to the replica and the periodic
-  snapshot, and staying clean is exactly what keeps `canEngageLiveEditing` true so
-  the document *stays* live across a run of keystrokes. When `forwardLocalEdit()`
-  returns `false` — `liveWrite` is `nil` (every existing test, and any screen
-  without a bridge), the write gate declined, or the replica fail-safed —
-  `markDirty` falls straight through to the classic body, byte-for-byte as before
-  C2c. `nil?.forwardLocalEdit() == true` is `false` by Swift's optional-chain
-  semantics, so the classic path needed no test changes to stay green.
-- **The live branch still runs the conflict-aware stash drop.** A REST "Updated"
-  stash (`pendingFreshContent`) can exist even while a live session is engaged — a
-  pull-to-refresh is not suppressed by `isApplyingLiveContent` the way the A5
-  change-signal is, and the stash may hold a co-author's REST-originated edit the
-  live replica never saw (a classic client saving without joining the
-  collaboration room). So the live branch calls the same `abandonPendingFreshContent()`
-  the classic branch calls, not a bare `pendingFreshContent = nil`: a stash that
-  diverges from `serverBaseline` records a conflict exactly as it would on the
-  classic path, which flips `canEngageLiveEditing` false so the *next*
-  `persistLiveSnapshot` is parked behind the coordinator's enqueue-hold instead of
-  full-overwriting the co-author's edit, and the document downgrades to classic. A
-  stash that turns out not to have diverged is still dropped silently, with no
-  conflict — the common case is unchanged. This is the one piece of
-  draft/conflict machinery the live branch *does* touch; everything else
-  (`isDirty`, `dirtySince`, the autosave timer, the draft store) stays untouched,
-  exactly as the paragraph above describes.
-- **The mutate-then-`markDirty` order is what makes the downgrade lossless.** Every
-  call site mutates `blocks` first and calls `markDirty()` after, so by the time
-  `forwardLocalEdit()` declines, the on-screen edit is already there — the classic
-  path that runs next persists exactly that content. No edit is ever lost to a
-  declined live forward; at worst it takes one extra classic autosave cycle.
-- **`LiveEditingBridge.forwardLocalEdit()`** re-checks `isHandlingLocalEditsLive`: the
-  engagement and fully-modeled flags the last frame apply set, no pending frame, the
-  update ability, and fresh fail-safe/pending-struct reads. It builds `new` from
-  `viewModel.blocks` via the id-stable builder, and calls
-  `collaboration.applyLocalEdit(old:new:for:)` with the bridge's tracked
-  `lastAppliedBlocks` as `old`. A thrown `applyLocalEdit` (a malformed replica
-  fail-safing) is swallowed and reported as `false` — downgrade, not a crash. On
-  success the bridge advances `lastAppliedBlocks = new`, marks a snapshot pending, and
-  (re)schedules the ~60 s debounce; it deliberately does **not** bump the inbound
-  `replicaVersion`/`remoteChangeToken` (C2a's local-echo suppression), so the forward
-  never loops back through `replicaDidChange()` and re-applies the user's own edit to
-  themselves.
-- **The `old` baseline (`lastAppliedBlocks`) is captured only when the editor is known
-  to equal the projection**, and nowhere else: on every successful remote frame
-  (including a no-op empty diff) and again after every `applyLiveRemoteChange`. A local
-  forward advances it itself (to `new`). This is why a peer's edit landing between two
-  of the user's own keystrokes never desyncs the next local diff — the baseline is
-  re-synced the moment the remote change is folded in, before the next keystroke can
-  read it.
-- **Remote UI work is frame-coalesced; baseline protection is synchronous.**
-  `DocumentCollaborationManager.applyReplicaUpdate` integrates every inbound update
-  immediately, bumps `replicaVersion`, and fires its per-document observer in that same
-  main-actor turn. The bridge synchronously invalidates `lastAppliedBlocks` and marks a
-  frame pending: a pre-update baseline is never eligible for forwarding. The expensive
-  projection/render, diff and `applyLiveRemoteChange` wait for one display-frame callback,
-  reading the latest replica rather than capturing each message's intermediate state.
-  `LiveRemoteApplyScheduling` is injected: a one-shot `CADisplayLink` in common run-loop
-  modes in production, immediate/manual delivery in tests. No sleep or timer debounce is
-  used. The observer and SwiftUI `.onChange` share a pending callback; a late duplicate
-  for the applied version is ignored. UI/read-write gates use the last applied fidelity
-  plus fresh safety flags, without projecting again. While a frame is pending the REST
-  fallback is held; if that frame cannot render, the bridge requests A5 revalidation so
-  an opaque update cannot strand the editor without either path.
-- **A local mutation flushes a pending frame before it changes content.** The protocol's
-  `prepareForLocalEdit` hook runs before local block/index/range mutations and composition
-  publication. It is the only exception to waiting for the next frame. This restores the
-  editor and `lastAppliedBlocks` to the integrated replica before `BlockNoteWrite` uses
-  its positional alignment. `forwardLocalEdit` runs *after* mutation and must never flush
-  there: a server-wins fold at that point would overwrite the un-forwarded keystroke.
-  A UIKit text callback can still carry its pre-frame buffer; `rebasedLiveInput` replays
-  its local replacement onto the flushed peer text while retaining concurrent peer
-  insertions/replacements, using Characters for edits and UTF-16 for the caret. Return
-  similarly transforms its offset. Pending-input and correction probes that decline
-  leave the frame pending for the actual text callback. Composition (#226) retains its
-  existing hold/rebase policy: a frame updates the held peer base, never the marked
-  characters; a commit before the frame flushes before publishing from that base.
-  Local forwards advance only `localEditVersions`, never inbound `replicaVersion` or
-  `remoteChangeTokens`, preserving local-echo suppression.
-- **The observer belongs to the per-document entry; the pending frame belongs to the
-  editor bridge.** The weak observer is registered on every session (re)acquisition,
-  never at construction, and removed at manager teardown. On disappearance, after
-  flushing local durability work, `stopRemoteApplies` cancels the callback, invalidates
-  its generation, clears the write baseline, and ignores notifications until
-  reacquisition. It leaves the manager's observer slot alone, since another screen on
-  the same document may already have registered there. This also neutralizes an
-  already-delivered obsolete callback. Registration also schedules catch-up for a lingered replica without waiting for a new
-  version edge. The retained SwiftUI bridge can therefore reopen after teardown without leaking
-  observers for documents that never acquired sessions or losing its synchronous hook.
-  Manual-frame tests pin burst/across-frame projection counts, cancellation, buffered
-  text and marked-text commits; the real-replica structural-removal race test holds the
-  frame until a local edit and checks the merged replica and local/inbound counters.
-- **The snapshot debounce is bridge-owned, cancel-and-reschedule, ~60 s** (injectable
-  for tests), mirroring the autosave debounce pattern elsewhere in the editor. When it
-  fires (`fireSnapshot`) it re-derives everything fresh from the replica rather than
-  trusting state captured at schedule time: `encodeSnapshotForSave` (nil ⇒ **skip, no
-  PATCH** — the un-snapshotted edit is still safely on screen and a later classic save
-  will persist it), a fresh `projectedReplica` re-checked for `isFullyModeled` (the
-  projection can have gone lossy between the forward and the fire), and
-  `YBlockProjection.projectedMarkdown` for the reconcile-facing body. Only when all
-  three succeed does it call `EditorViewModel.persistLiveSnapshot`, which enqueues
-  through `saveCoordinator.enqueueLiveSnapshot` (C2b) exactly as a classic save would,
-  and advances the local dirty baseline (`savedMarkdown`, `serverBaseline`,
-  `lastSyncedAt`) so a subsequent downgrade to a classic save reconciles via rule 1 —
-  never a false conflict against the app's own live-pushed content.
-  `flushPendingLiveSnapshot()` fires the same path immediately (Done / background /
-  view teardown) instead of waiting out the debounce, and is a no-op when nothing is
-  pending.
-- **Verification.** An end-to-end integration test drives a scripted `LiveReplicaProviding`
-  fake through a full session — engage, forward a local edit, apply a remote change,
-  let the debounce fire a snapshot, then force a fail-safe and confirm the next edit
-  downgrades to the classic autosave path — alongside the existing C2a differential
-  fuzz (unchanged; C2c adds no new sync-engine surface, only editor callers of it).
-  A separate deterministic **stale-baseline race regression** drives the *real* stack
-  (`FakeWebSocket → session → manager → real replica → bridge → view model`): it delivers
-  a remote update that removes a block (shifting the one the user edits), withholds the
-  display frame and deferred `.onChange`, then mutates locally and asserts the manager's
-  replica projects to the correctly merged document — no corruption reaching peers.
-  A pending frame must flush before mutation; an unprotected stale baseline would produce
-  editor `[Doc, First, Second!]` and replica `[Doc, Second, Second!]`. Manager tests pin
-  same-turn observer delivery and silence on fail-safe; bridge tests pin synchronous
-  baseline invalidation, pre-mutation flushing and one latest-state apply per frame. Every pre-existing `EditorViewModel*Tests` test passes unchanged, which is the
-  standing proof that the classic path is untouched when `liveWrite` is `nil`.
-
-**Docs 6 transport enabled (A5).** Docs 6 replaced Hocuspocus with yhub.
-`CollaborationWireProtocol(config:)` selects plain y-websocket for
-`usesCollaborationYDocServer`; all other servers retain Hocuspocus framing. The transport
-uses `varUint(type) + payload` with no document-name prefix for yhub; the same session
-handles sync step1/step2/update and awareness payloads. There is no auth message.
-Hocuspocus's `SyncReply` type 4 remains Hocuspocus-only. yhub's empty awareness keepalive
-is accepted without changing the replica or clearing known peers.
-
-`CollaborationEndpoint` builds
-`ws(s)://{API host}[:port]/collaboration/ws/v1/{org}/{lowercase document UUID}`, no trailing
-slash, with the existing explicit origin and cookie headers. Only the validated org is
-read from `COLLABORATION_WS_URL`; its host never determines the socket destination.
-Awareness for yhub reads/writes `{"user":{"name":…, "color":…}}` (cursor fields are
-ignored); the legacy Hocuspocus shape stays flat. A writer re-publishes its awareness every 15 s with a strictly higher clock (peers drop a state not renewed within 30 s); renewal stops on any disconnect. The editor supplies the document's
-`abilities.update` from its existing metadata. Readers can receive/project updates but
-never publish awareness, broadcast local edits, produce save snapshots, or report local
-edits handled live. Replica read safety remains independent of write authorization.
-Permission and replica survive suspension; a reconnect's step2 diff includes deletions,
-even when a deletion-only edit left the state vector unchanged.
-After a socket drop the session does not reconnect by itself; a network reachability
-change or foreground resume is required. Until then peer edits stop arriving, while
-local edits still reach yhub through the ~60 s HTTP snapshot.
-
-**The production server gate is enabled:** `ServerConfig.yWebSocketLiveCollaborationEnabled`
-is true, so a Docs 6 config with an advertised collaboration URL supports live collaboration.
-Session availability needs that advertised socket and a connection. Saves continue through the
-incremental HTTP collaboration-server
-route for snapshots. Tests can still override the manager's support seam for isolated yhub
-transport cases.
-When `runSyncPass` sees a draft for a document whose live replica is held (a writable entry
-whose replica has not fail-safed; checked before and after the GET), it skips replaying that
-markdown so the same edits are not inserted again as new Yjs items. After the session's
-initial step2 exchange, the bridge re-persists the replica snapshot through the normal save
-coordinator path only when the draft's markdown is canonically equal to the replica's
-projection and its title passes the classic replay's title rule (a co-author's rename the
-user never made, two different renames, or no known server title leave the draft). Success
-clears the write-ahead draft. `knownServerTitle` is session-only and updated by editor fetches
-and landed saves; a co-author's title-only rename changes no Yjs content, so it does not refresh
-over the live socket and the gate can still approve the old local title. This pre-existing
-live-title gap is narrowed by the gate but not closed. `canonicalMarkdown` ignores leaf nesting,
-so a draft differing
-only by a leaf's indentation is re-persisted flat: content is kept and leaf structure follows
-the replica. A draft that differs holds edits the
-replica lacks, so it is left alone. Tearing down an idle held entry (`teardownIfIdle`, or the
-idle drop in `suspend()`) fires `onHeldReplicaReleased`, wired to `syncPendingDrafts()`, so
-that draft then replays through the classic path. A replica fail-safe does not fire
-`onHeldReplicaReleased`, so a draft skipped while it was held waits for the next normal sync
-trigger (reconnect, foreground, launch). Until then it waits while the editor holds
-the replica, and classic saves outside `runSyncPass` (retry, autosave after live mode
-disengages) can still race the socket, as on legacy servers. Details live in [`standards/editor-save.md`](standards/editor-save.md).
-
-**Switch-on evidence (S4/S5):** on the real yhub server,
-snapshot and live sync for a document filled with every web block were byte-identical.
-Schrift's core re-encoded them identically to yjs 13.6.33. The web cursor arrived as
-y-prosemirror relative-position JSON and resolved correctly, and off-main decode passed.
-The on-device end-to-end check is not yet verified with a TestFlight build.
-Rollback is reverting `ServerConfig.yWebSocketLiveCollaborationEnabled` to `false`.
-
-**Live collaboration is always on.** `RootView` builds the collaboration manager with
-`featureEnabled: { true }`; sessions need the advertised socket and a connection.
-In classic live editing, leaving the page or going to the background flushes the pending
-live snapshot first, and a socket that ends rejoins on the next open, reconnect or resume
-(native sockets redial on their own; see the native live paragraph). Still open as a follow-up: live-mode
-header/status refinements (e.g. the "Synced X ago" caption is not yet advanced by a
-landed live snapshot).
+`DocumentCollaborationSession` remains the shared transport/state machine: it carries the
+Yjs sync protocol over the wire and hands inbound frames to its owner (the native binding),
+which owns the replica. `DocumentCollaborationManager` dials the native socket, tracks
+availability and awareness, and suspends/resumes/reconnects it; it owns no replica of its
+own.
 
 ### Two Yjs models, deliberately
 
@@ -2001,7 +1578,7 @@ the full 64-bit range because its encoder half must round-trip Swift's `UInt`;
 `decodeStructs` guards the one place that arithmetic can overflow.)
 
 A trap is not the only fatal fault the wire can trigger — **unbounded recursion**
-is another, and the fail-safe `catch` in `DocumentCollaborationManager.applyReplicaUpdate`
+is another, and the fail-safe `catch` in the replica's update path
 cannot intercept a stack overflow (it is a machine fault, not a Swift error).
 `Lib0Decoder.readAny`'s object/array tags nest, so a few KB of nested-container
 bytes was thousands of stack frames; `Lib0Decoder.maxAnyNestingDepth` (64) now caps
@@ -2038,10 +1615,8 @@ The item graph is a mesh of strong cycles — `item.left ⇄ item.right`, and
 `type.start`/`type.map` ⇄ `item.parent` — because yjs assumes a tracing collector.
 ARC collects none of it, so **releasing a `YDoc` frees nothing**; a live session
 opens one replica per document. `YDoc.destroy()` breaks the cycles and must be
-called by the replica's owner — the main actor, through
-`DocumentCollaborationManager` (C1), or `DocumentReplicaSession` for the
-native route — whenever it drops a replica (entry teardown or a
-fail-safe). No edge can be
+called by the replica's owner — `DocumentReplicaSession` for the native
+route — whenever it drops a replica (entry teardown or a fail-safe). No edge can be
 `unowned` instead: the algorithm reads all of them in both directions, and none has
 a target that provably outlives its source.
 
@@ -2093,12 +1668,9 @@ reachable from real documents, not theoretical: BlockNote's schema is `XmlFragme
 blockContainer > XmlText`, bold/italic/link are `ContentFormat` items inside those
 texts, and nested `XmlText` types arrive as real `YText` subclasses — so the trigger
 (`YText._callObserver`, gated on `!transaction.local && _hasFormatting`) fires. **B4
-was a prerequisite for the live write path (C2), not an optimization**, and it lands
-together with gc (`YTextCleanup.swift`, `cleanupTransactions`'s observer phase). The
-cleanup transaction is local with origin `null`, so yjs's `'update'` event fires for it
-too and a provider broadcasts it; `YDoc.onUpdate` + the manager's origin-`nil` broadcast
-do the same (see "Live editing (C1)" above), so peers delete the same redundant
-`ContentFormat` items instead of each keeping their own copy.
+lands together with gc** (`YTextCleanup.swift`, `cleanupTransactions`'s observer phase).
+The cleanup transaction is local with origin `null`, so yjs's `'update'` event fires for
+it too.
 
 Two subtleties the transliteration had to get right, both proven against the yjs
 oracle by the differential fuzz's dedicated formatting lane (nested text, concurrent
@@ -2384,9 +1956,8 @@ decides between scrolling and dragging; the canvas does not auto-scroll during a
 drag, so a long move is several drags or VoiceOver's Move up / Move down actions.
 The drop position comes from the pure `blockReorderDestination` over the rows'
 recorded frames, and `EditorViewModel.moveBlock` applies it as an ordinary edit:
-the block keeps its id, the full-overwrite save serializes the new order (no new
-markdown or Yjs shape), and the live write path sends it as `BlockNoteWrite`'s
-coarse delete + re-insert.
+the block keeps its id, and the full-overwrite save serializes the new order (no new
+markdown or Yjs shape).
 
 The same drag also nests. Sliding an **image or attachment** sideways (a divider
 never nests, `blockNestsAsLeaf`) shifts its level by `round(dx / listIndentStep)`
@@ -2428,7 +1999,7 @@ the content element as the group's left origin — byte-identical to
 `blocksToYXmlFragment` (`YjsEncoderTests.testNestedListChildrenGoInANestedBlockGroup`).
 This **changed saved bytes** for documents with nested lists, which used to be written
 back as literal-text paragraphs (flattening every web-made outline on the first in-app
-save); signed off for this change. Nesting has no live-write spelling — `BlockNoteWrite`
+save); signed off for this change. Nesting has no incremental spelling — `BlockNoteWrite`
 diffs a flat list and `YBlockProjection` reads a nested `blockGroup` as opaque — so
 a nested document stays on the classic save path: `markDirty` sets
 `hasUnmodelableLocalEdit` and never forwards an edit while any item is nested.
@@ -2570,9 +2141,9 @@ This is the part with no direct backend support, so it's called out explicitly:
    and stays. The run ends at the first block that is not flat media, a queued photo
    placeholder is never hidden, not even inside a subtree (its card carries
    Retry/Remove), and the hidden count reports items only. A hidden count and Show completed action remain when every checklist
-   item is completed. Editing, serialization, drafts and the live replica always
-   retain the full array. Preference changes never enter a dirty/save/live-write
-   path, and remote updates recompute the projection instead of updating a second
+   item is completed. Editing, serialization and drafts always retain the full
+   array. Preference changes never enter a dirty/save path, and remote updates
+   recompute the projection instead of updating a second
    cached collection. Checklist reading/editing swaps restore a measured visible
    block ID because filtered and full layouts cannot share raw content offsets.
 2. **Save** (full content replace, since v1 explicitly excludes real-time merge):
@@ -2725,8 +2296,7 @@ owns the whole path: disk cache first, then one GET through
 `DocsAPIClient.mediaData(path:)`, which re-checks `isSameOriginPath` before
 issuing it. It is app-scoped so two cards showing the same attachment
 de-duplicate one download instead of racing two writers over one cache file, and
-its state is keyed by **url string** — `applyLiveRemoteChange` reuses a
-surviving `EditorBlock.id`, so a live edit can swap the url under a card that
+its state is keyed by **url string** — an edit can swap the url under a card that
 never re-rendered from scratch.
 
 Four rules in that loader are less obvious than they look, and each was a real
@@ -2935,17 +2505,6 @@ gated by its own pure function — `canOfferPhotoInsertion` and
 menu — so a future bar affordance still has to remember. Any file type is
 accepted: the server sniffs the content and stores e.g. a zip under an
 `-unsafe` key rather than rejecting it. Only one upload runs at a time.
-
-**An attachment insert always takes the classic save path**
-(`markDirty(forcesClassicPath:)`). `canEngageLiveWrite` inspects the projection
-*before* an edit, so an insert that introduces a `file` node — which the
-projection does not model — would otherwise pass the gate, integrate into the
-replica, broadcast to peers, and then find the snapshot's own `isFullyModeled`
-re-check false and never PATCH; the live branch also leaves `isDirty` false, so
-no classic save would run either. Forcing the classic path downgrades the
-document out of live editing, which is where a document holding a `file` node
-belongs anyway — the read side already refuses to engage on one.
-
 ## Screens
 
 From the design handoff (`ui_kits/docs-ios/`), implemented as SwiftUI views using the DesignSystem components, not copied HTML/JS:

@@ -128,10 +128,14 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         }
         XCTAssertTrue(reopenSamples.isEmpty)
 
-        // 3. First open (inspect-only path when live-held) with collection enabled: records all three under sessionSeq.
+        // 3. First open (inspect-only path for another account's draft) with collection enabled: records all three under sessionSeq.
         NativeEditorDiagnosticsStore.shared.reset()
-        let inspectEnv = makeEnvironment(isLiveHeld: { _ in true })
+        let inspectEnv = makeEnvironment()
         defer { inspectEnv.clean() }
+        PendingDraftStore(userDefaults: inspectEnv.defaults).save(
+            PendingDraft(
+                documentID: inspectEnv.model.documentID, title: "Theirs", markdown: "Unsynced elsewhere",
+                updatedAt: Date(), ownerUserID: UUID()))
         ServerStub(owner: owner, state: state).install()
         let inspectOpen = NativeEditorOpen()
         defer { inspectOpen.close() }
@@ -911,17 +915,6 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         }
         XCTAssertNil(MockURLProtocol.lastRequest, "offline waiting route must not issue network calls")
         XCTAssertEqual(env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .none)
-    }
-
-    func testLiveOwnerKeepsTheRestoredReplicaReadOnly() async throws {
-        let env = makeEnvironment(isLiveHeld: { _ in true })
-        defer { env.clean() }
-        try seedReplica(env, typed: "x")
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
-        guard case .native(let session) = open.route else { return XCTFail("owned document must restore") }
-        XCTAssertNil(session.input, "a native session never authors while the live owner holds the document")
     }
 
     // MARK: - Saves
@@ -2469,8 +2462,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
     private func makeEnvironment(
         autosaveInterval: Duration = .seconds(10),
-        serverOrigin: String = "",
-        isLiveHeld: @escaping @MainActor (UUID) -> Bool = { _ in false }
+        serverOrigin: String = ""
     ) -> Environment {
         MockURLProtocol.reset()
         let suite = "NativeEditorActivationTests.\(UUID())"
@@ -2494,7 +2486,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 attachmentStore: PendingAttachmentStore(
                     userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
                 listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
-                serverOrigin: serverOrigin, backgroundTasks: .noop, isLiveReplicaHeld: isLiveHeld, sleep: neverSleep)
+                serverOrigin: serverOrigin, backgroundTasks: .noop, sleep: neverSleep)
             return EditorViewModel(
                 client: client, documentID: documentID, title: "List title", saveCoordinator: coordinator,
                 signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content,

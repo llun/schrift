@@ -825,26 +825,6 @@ final class EditorPhotoInsertionTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .editor_error_add_photo)
     }
 
-    func testALiveEditingSessionRefusesToQueueRatherThanBroadcastAPlaceholder() async {
-        stubUploadPipeline()
-        let (viewModel, attachments) = makeQueueingViewModel()
-        await viewModel.load()
-        viewModel.startEditing()
-        let live = FakePhotoLiveWrite()
-        live.handleLive = true
-        viewModel.liveWrite = live
-
-        await viewModel.insertPhoto(isOffline: true, loadingData: { testPNGData(width: 8, height: 8) })
-
-        // `markDirty` forwards to the bridge and returns without enqueuing, so a placeholder
-        // inserted here would be broadcast to peers and never become a save the coordinator's
-        // gates could hold. Refusing is the only thing that keeps it a local artefact.
-        XCTAssertNil(queuedPlaceholder(in: viewModel))
-        XCTAssertTrue(attachments.allAttachments().isEmpty)
-        XCTAssertEqual(viewModel.errorKey, .editor_error_add_photo)
-        XCTAssertEqual(live.forwardCount, 0, "nothing may reach the replica")
-    }
-
     func testQueueingIsRefusedWithNoKnownAccount() async {
         stubUploadPipeline()
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
@@ -1062,18 +1042,4 @@ final class EditorPhotoInsertionTests: XCTestCase {
         XCTAssertTrue(filteredSlashItems(query: "").contains { $0.action == .insertPhoto })
         XCTAssertEqual(filteredSlashItems(query: "photo").map(\.id), ["photo"])
     }
-}
-
-/// A scripted live-write delegate for the photo path — only `isHandlingLocalEditsLive` matters
-/// here, but `forwardCount` proves nothing reached the replica.
-@MainActor
-private final class FakePhotoLiveWrite: EditorLiveWriteCoordinating {
-    var handleLive = false
-    private(set) var forwardCount = 0
-    var isHandlingLocalEditsLive: Bool { handleLive }
-    func forwardLocalEdit() -> Bool {
-        forwardCount += 1
-        return handleLive
-    }
-    func flushPendingLiveSnapshot() {}
 }

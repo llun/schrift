@@ -19,8 +19,6 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
     case pendingDelete
     /// Document has an un-migrated classic draft.
     case classicDraft
-    /// Document is held by a live collaboration session.
-    case liveHeld
     /// The session's account is not confirmed yet (a re-login `/users/me/` has not named).
     case accountUnconfirmed
     /// Another account on this device has unsent classic edits here; only it can sync them.
@@ -54,7 +52,7 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
         switch self {
         case .unfamiliarContent: return .info
         case .noEditAccess, .accountUnconfirmed, .anotherAccountsEdits: return .lock
-        case .pendingSync, .classicDraft, .liveHeld: return .sync
+        case .pendingSync, .classicDraft: return .sync
         case .pendingDelete: return .delete
         case .preservedUnavailable: return .warning
         }
@@ -76,8 +74,6 @@ enum NativeEditUnavailableReason: Equatable, Sendable {
             return loc[.editor_pending_delete]
         case .classicDraft:
             return loc[.native_editor_read_only_classic_draft]
-        case .liveHeld:
-            return loc[.native_editor_read_only_live_held]
         case .accountUnconfirmed:
             return loc[.editor_read_only_account_unconfirmed]
         case .anotherAccountsEdits:
@@ -2110,7 +2106,7 @@ final class NativeEditorOpen {
     }
 
     /// Recomputes `editUnavailableReason` after a state/refresh change so transient
-    /// reasons (`pendingSync`, `classicDraft`, `liveHeld`) do not remain stale.
+    /// reasons (`pendingSync`, `classicDraft`) do not remain stale.
     private func recomputeUnavailableReason(
         for session: NativeEditorSession, viewModel: EditorViewModel, hasEditAccess: Bool
     ) {
@@ -2124,7 +2120,7 @@ final class NativeEditorOpen {
         // Typing is only installed on open, so a cleared hold still needs a reopen: keep the
         // transient note (it says "reopen it to edit") rather than leaving Edit disabled silently.
         switch editUnavailableReason {
-        case .pendingSync?, .classicDraft?, .liveHeld?:
+        case .pendingSync?, .classicDraft?:
             editUnavailableReason = next ?? editUnavailableReason
         default:
             editUnavailableReason = next
@@ -2144,7 +2140,6 @@ final class NativeEditorOpen {
             hasAccount: hasAccount,
             isPendingDelete: viewModel.isDocumentPendingDelete,
             hasCheckpointedCreate: coordinator.hasCheckpointedCreate(forServerID: documentID),
-            isLiveHeld: coordinator.isLiveHeld(documentID: documentID),
             hasClassicDraft: hasClassicDraft,
             hasAnotherAccountsEdits: coordinator.hasClassicDraftOfAnotherAccount(documentID: documentID),
             session: session)
@@ -2156,7 +2151,6 @@ final class NativeEditorOpen {
         hasAccount: Bool,
         isPendingDelete: Bool,
         hasCheckpointedCreate: Bool,
-        isLiveHeld: Bool,
         hasClassicDraft: Bool,
         hasAnotherAccountsEdits: Bool = false,
         session: NativeEditorSession
@@ -2168,7 +2162,6 @@ final class NativeEditorOpen {
         if !enabled { return .noEditAccess }
         if isPendingDelete { return .pendingDelete }
         if hasCheckpointedCreate { return .pendingSync }
-        if isLiveHeld { return .liveHeld }
         if hasClassicDraft { return .classicDraft }
         if hasAnotherAccountsEdits { return .anotherAccountsEdits }
         if !session.canType {
@@ -2182,15 +2175,13 @@ final class NativeEditorOpen {
         return nil
     }
 
-    /// Typing also needs no live owner (a native session never takes the live
-    /// write path), no pending create or delete and no classic draft — any account's: the
+    /// Typing also needs no pending create or delete and no classic draft — any account's: the
     /// seed's ownership marker would take the document from that account's classic writer.
     private func mayType(_ viewModel: EditorViewModel) -> Bool {
         let coordinator = viewModel.saveCoordinator
         let documentID = viewModel.documentID
         return !viewModel.isDocumentPendingDelete
             && !coordinator.hasCheckpointedCreate(forServerID: documentID)
-            && !coordinator.isLiveHeld(documentID: documentID)
             && !coordinator.hasClassicDraftOfAnyAccount(documentID: documentID)
     }
 
