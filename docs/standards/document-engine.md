@@ -966,9 +966,8 @@ UI-test host forces the classic editor, through the injected `nativeEditorEnable
   collaboration socket (`ServerConfig.supportsNativeLiveCollaboration`, same org as the scope)
   and the document's `abilities.update` all hold, on a session that types
   (`nativeLiveCollaborationEligible`;
-  `NativeEditorOpen.startLive` after the open's server-state integration or seed). It never
-  reads `ServerConfig.yWebSocketLiveCollaborationEnabled` (A5's switch for the current
-  editor), and a reader never opens a socket. **The ability is the server's:** the
+  `NativeEditorOpen.startLive` after the open's server-state integration or seed), and a
+  reader never opens a socket. **The ability is the server's:** the
   navigation row can be stale (an account switch reuses the screen, a cached row predates a
   permission change), so an online open asks `documents/{id}/` (`serverSaysReader`). Only an
   explicit `update: false` answer fails closed: the seeded route asks beside the state fetch

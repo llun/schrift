@@ -472,7 +472,7 @@ final class YItem: YStruct {
     /// `YType.deleteChildren` → `Item.delete`), one native stack frame per
     /// `ContentType` nesting level. That depth is attacker-controlled on an inbound
     /// update, and a deep chain overflows the native stack — an uncatchable machine
-    /// fault, not a throw, so it slips past `applyReplicaUpdate`'s fail-safe `catch`.
+    /// fault, not a throw, so it slips past `DocumentReplicaSession.integrate`'s fail-safe `catch`.
     /// Bound the descent: past `maxTypeNestingDepth`, stop descending and flag the
     /// transaction. `cleanupTransactions` — the one site every transaction is
     /// drained through — converts the flag into a thrown `recursionLimitExceeded`,

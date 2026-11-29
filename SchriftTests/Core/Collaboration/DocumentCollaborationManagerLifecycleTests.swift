@@ -13,7 +13,7 @@ private final class LifecycleObserverSpy: CollaborationLifecycleObserver {
 
 @MainActor
 final class DocumentCollaborationManagerLifecycleTests: DocumentCollaborationManagerTestCase {
-    /// The inert preview manager relies on its feature gate to never dial.
+    /// The inert preview manager is gated off and offline, so it never dials.
     func testInertManagerNeverDials() {
         let manager = DocumentCollaborationManager.inert()
         XCTAssertNil(manager.nativeTransport(for: docID, config: ServerConfig(releaseVersion: "6.0.0")))

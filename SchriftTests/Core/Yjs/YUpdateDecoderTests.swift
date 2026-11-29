@@ -230,7 +230,7 @@ final class YUpdateDecoderTests: XCTestCase {
         // peer would send — a ContentAny struct holding 20k nested single-element
         // arrays. Unguarded, decoding recurses once per level and the stack
         // overflows: a fatal fault that would kill the process straight through
-        // `applyReplicaUpdate`'s fail-safe catch.
+        // `DocumentReplicaSession.integrate`'s fail-safe catch.
         assertThrows(Lib0DecodingError.anyNestingTooDeep) {
             _ = try YUpdateDecoder.decode(NestedAnyFixtures.contentAnyUpdate(depth: 20_000))
         }

@@ -2797,8 +2797,8 @@ final class EditorViewModel {
     ///
     /// The block keeps its id, so its input row and any focus survive the move.
     /// A move is an ordinary edit: the full-overwrite save serializes the new
-    /// order, and the live write path sends it as `BlockNoteWrite`'s coarse
-    /// delete + re-insert.
+    /// order, and the native editor's replica moves it in place
+    /// (`BlockNoteTreeCommands.moveBlock`).
     ///
     /// A nestable leaf (`blockNestsAsLeaf`) also picks its level where it lands
     /// (`movedLeafIndent`): dropped among a list item's nested children it joins

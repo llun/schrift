@@ -127,7 +127,7 @@ final class EditorViewModelCompositionTests: EditorViewModelTestCase {
 
     /// Another edit mid-composition (a format change, a checklist toggle) publishes every
     /// block; the composing one goes out with the text it had before the composition.
-    func testAnUnrelatedEditDuringACompositionForwardsThePublishedText() async {
+    func testAnUnrelatedEditDuringACompositionKeepsThePublishedTextOutOfTheSave() async {
         let (viewModel, _, blockID) = await makeEditingEnvironment(log: RequestRecorder())
         compose("Alphaに", marked: true, in: blockID, of: viewModel)
 
@@ -219,7 +219,7 @@ final class EditorViewModelCompositionTests: EditorViewModelTestCase {
     }
 
     /// The text views moved focus: the composition left behind on the old block is published
-    /// now rather than waiting for a timer live editing does not have.
+    /// now rather than waiting for the autosave timer.
     func testAFocusChangeNotificationPublishesTheLeftBehindComposition() async {
         let (viewModel, _, blockID) = await makeEditingEnvironment(log: RequestRecorder())
         let other = EditorBlock(kind: .paragraph, text: "Beta")

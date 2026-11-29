@@ -8,7 +8,7 @@ import Foundation
 /// Owns no replica lifetime: its caller must destroy `doc` when finished, and on
 /// any throw. A throw out of transaction cleanup leaves `transactionCleanups`
 /// non-empty, after which no later edit is cleaned up or encoded, exactly the
-/// hazard `docs/standards/yjs-core.md` documents for `applyReplicaUpdate`.
+/// hazard `docs/standards/yjs-core.md` documents for `DocumentReplicaSession.integrate`.
 /// Each intent opens a local-user transaction and returns its incremental update.
 /// `transaction` groups intents; nested intents return the empty update and the
 /// outer call returns the combined update. **A group is not atomic**: each
@@ -16,10 +16,9 @@ import Foundation
 /// ones stay in the store, the transaction's observers still deliver them, and
 /// the call throws without returning bytes (yjs has no rollback). Treat the
 /// replica, not the missing return value, as the truth after a throw.
-/// The **live** path uses this writer: `BlockNoteWrite.applyEdit` (the
-/// `DocumentCollaborationManager.applyLocalEdit` reconcile) authors a surviving
-/// block's in-place edit as these intents. The Docs 6 incremental save still
-/// uses the legacy `TextSpanDiff` + `YWrite` reconcile (`applyEditLegacy`).
+/// The native editor's replica writes through this writer (`BlockNoteTreeCommands`,
+/// `BlockNoteSubtreePayload`). The Docs 6 incremental save still uses the legacy
+/// `TextSpanDiff` + `YWrite` reconcile (`applyEditLegacy`).
 /// Block intents follow BlockNote 0.56's own commands (Enter's split,
 /// `mergeBlocksCommand`, `updateBlock`); keyboard-level choices made before
 /// those commands run (Backspace resetting a list item to a paragraph, Enter

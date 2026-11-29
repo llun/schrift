@@ -36,8 +36,7 @@ enum BlockNoteWrite {
     /// stay byte-identical to the golden encoder on either path.
     enum Reconcile {
         /// The intent writer (`BlockNoteWriter`): text through `replaceText`, props
-        /// and kind changes through `setBlockType`. The **live** path
-        /// (`DocumentCollaborationManager.applyLocalEdit`).
+        /// and kind changes through `setBlockType`.
         case writer
         /// The hand-authored reconcile (`TextSpanDiff` + `YWrite`): the **Docs 6
         /// incremental save** (`BlockNoteIncrementalSave`), which is not re-pointed

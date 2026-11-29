@@ -127,7 +127,7 @@ that are easy to violate and expensive to discover:
   fail-safe `catch` in `DocumentReplicaSession`'s remote integration — the
   thing that exists so malformed wire data can never take the app down — cannot
   intercept. `Lib0Decoder.maxAnyNestingDepth` (64) bounds it, throwing
-  `anyNestingTooDeep` instead. A regression test in `Lib0DecoderTests` decodes
+  `anyNestingTooDeep` instead. A regression test in `YUpdateDecoderTests` decodes
   such a frame — before
   the cap it crashed the whole test process, and a regression will read as
   `Restarting after unexpected exit` rather than a normal failure, so don't
