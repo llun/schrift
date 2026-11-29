@@ -193,12 +193,6 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             NativeEditorOpen.resolveUnavailableReason(
                 hasEditAccess: true, hasAccount: true, isPendingDelete: true,
                 hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
-            .noEditAccess)
-
-        XCTAssertEqual(
-            NativeEditorOpen.resolveUnavailableReason(
-                hasEditAccess: true, hasAccount: true, isPendingDelete: true,
-                hasCheckpointedCreate: true, hasClassicDraft: true, session: typeableSession),
             .pendingDelete)
 
         XCTAssertEqual(

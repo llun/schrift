@@ -59,6 +59,7 @@ class HomeViewModelTestCase: XCTestCase {
         cachedUser: CurrentUserCacheStore? = nil,
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability? = nil,
+        docs6Config: Bool = false,
         now: @escaping () -> Date = { Date() }
     ) -> HomeViewModel {
         // The client records into the same log the view model reads, exactly as RootView
@@ -103,6 +104,10 @@ class HomeViewModelTestCase: XCTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        // A device that has talked to this Docs 6 server: the cached config is what gives a
+        // local mint a collaboration org to seed its replica from (`localCreateNeedsServerSetup`).
+        // The store lives in the isolated `listCache` above, never `UserDefaults.standard`.
+        if docs6Config { coordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0")) }
         return HomeViewModel(
             client: client,
             cache: cache ?? makeCache(),
