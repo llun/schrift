@@ -1,28 +1,20 @@
 # Editor & the on-device save (`Core/Yjs`)
 
 - **Hide completed is a reading presentation preference, off by default and local
-  to the editor session.** `ChecklistReadingPresentation` derives visible rows,
-  hidden count and original source indices from the current full `blocks`; everything
-  nested under a hidden item (its `indent` subtree: list items and the nested
-  image/attachment/link leaves among them) and the *flat* (indent-zero)
-  image/attachment leaves directly after it are hidden along with it (up to the first
-  non-media block — the server export flattens a nested photo to exactly that shape;
-  a nested leaf after the subtree is a sibling under another parent and stays; a
-  queued-photo placeholder always stays visible, even inside a hidden subtree, without
-  ending it), while the count stays items-only; never
-  replace the model array or feed that projection to the serializer or save
-  coordinator. Toggling must not enter a save path.
-  A tick made on the reading surface while hiding stays on screen, checked, for a
-  short beat (`ChecklistSettling`, honoured by the presentation's `settling` ids) and
-  only then hides inside the collapse animation — never tick and hide in one
-  transaction, or the row animates out still drawn unticked.
-  Editing always exposes every block. The reading controls remain reachable when
-  all items are hidden; an all-hidden list is not an empty document. Preserve
-  `EditorBlockAdornment`'s first-line alignment and dense hit-target rules.
+  to the editor session.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
+  hides checked items and everything nested under them presentation-only — no Yjs
+  write, no model change — recomputed after a non-text patch or fold change.
+  `ChecklistReadingControls` is the header toggle, the hidden count and "Show
+  completed"; it stays reachable when every item is hidden, and an all-hidden list
+  is not an empty document. A tick made while hiding stays on screen, checked, for a
+  short beat (`ChecklistSettlingStore`, 300 ms, 150 ms under Reduce Motion) and only then
+  hides inside the collapse animation — never tick and hide in one transaction, or
+  the row animates out still drawn unticked. Editing always exposes every block.
+  Preserve `EditorBlockAdornment`'s first-line alignment and dense hit-target rules.
   Verify production reading scrolling and reveal at default/accessibility sizes,
   beyond pure projection tests.
 - **List items and media leaves nest through `EditorBlock.indent`, never a tree.**
-  The editor's `blocks` stay flat; a block is a child of the nearest earlier list
+  The Markdown model's `blocks` stay flat; a block is a child of the nearest earlier list
   item one level shallower. Two kinds nest: bullet/numbered/checklist items, and
   **leaves** (`blockNestsAsLeaf`: an image, an attachment, or a paragraph that is
   nothing but one `[label](url)` link — the origin-less spelling of an attachment,
@@ -114,7 +106,7 @@
   leaf is invisible to those comparisons, which is why only the tree's verdict moves
   it. A first open with no cached copy and an `.unknown` read still shows the flat
   export, exactly as before the overlay.
-- **The reading surface draws every block through `EditorBlockStyle`.** The
+- **The reading surface draws every block through `BlockTextAppearance`.** The
   reading surface is SwiftUI `Text` (`MarkdownBlockView`); the native editor draws
   its own text. Never reach for a `DocsFont`/`DocsSpacing`/`DocsColor` token
   directly to decide how a block's *text* is drawn, or how the row around it is
@@ -1032,7 +1024,7 @@ markdown write endpoint**. Understand this before touching the save path:
   its in-flight fetch** — invariant 0b: one issued before the DELETE landed completes after it
   and writes the row, and the cache entry, straight back.
   **An editor whose own document is announced goes terminal**, not merely discarded. Latching
-  `isDocumentDiscarded` while leaving `hasLoadedContent` true and no message meant every
+  `isDocumentDiscarded` with no message meant every
   keystroke afterwards reached neither disk, nor server, nor an error — a live Save button that
   did nothing. The revive is the one completion that runs with an editor open, so it is
   reachable.
@@ -1596,7 +1588,7 @@ markdown write endpoint**. Understand this before touching the save path:
   is dismissed when availability disappears.
   Two decisions ride with this. (a) **`isOffline` never gates durability or a save
   decision** — it gates chrome (the banner, the `.pendingSync` retry affordance,
-  and the document header's `PresenceBar`, via `headerPeers`/`presentedPeerCount`
+  and the document header's `PresenceBar`, via `presentedPeerCount`
   — that was the Options button's presence *badge* until the shared header gave
   both surfaces a bar, and note the gate now reaches the reading surface too)
   and the Home `+` and editor Add-subpage
@@ -1621,7 +1613,7 @@ markdown write endpoint**. Understand this before touching the save path:
   covered — cleared by any HTTP response or any path callback) for **status display
   only** — the editor's offline banner and sync caption wording; controls and
   `permitsResponse` keep `isOffline`, and the pending-sync **retry stays a control**
-  (`syncCaption`'s `isPathOffline`), since a control disabled on failure evidence would
+  (`syncCaption`'s `controlsOffline`), since a control disabled on failure evidence would
   make no request and never recover. **The offline *banners* (editor, Home, Shared)
   additionally debounce that evidence** through `DebouncedStatus`
   (`OnlineAvailability.transportOfflineEvidence`, shown after ~1.5s of continuous evidence
@@ -1637,8 +1629,8 @@ markdown write endpoint**. Understand this before touching the save path:
   sends saves). Draft sync fires on `appearsOffline`'s true→false edge; live sockets
   reconnect on the real path edge only.
   Cache/draft restoration precedes the editor's read guard. Uncached offline
-  content explains that it must first be opened online; never show Empty document
-  or Start writing without `hasLoadedContent`. A cached empty body is valid content.
+  content explains that it must first be opened online (`.unavailable(.offlineNeverOpened)`);
+  never show Empty document or Start writing without a loaded body. A cached empty body is valid content.
   The Shared tab follows the same signal: `SharedViewModel` takes Home's
   `OnlineAvailability`, serves its cache with no request or error while
   offline, discards a response whose token no longer permits it, and

@@ -121,7 +121,7 @@ before any network: it restores the replica (read-only when the user cannot edit
 preserved-unavailable state when the replica is quarantined or missing (re-seeded; see below), the marker data
 is corrupt, or the replica belongs to another account. Corrupt marker data, or a
 replica directory without any marker data, answers "owned" for every document: ownership
-is unknown, so nothing is classic-editable. One document has one owner; another
+is unknown, so no document falls back to a classic draft replay. One document has one owner; another
 scope's mark is refused and its clear is a no-op.
 
 `PendingDraftStore` now quarantines unreadable blobs before **both** mutating
@@ -221,7 +221,7 @@ shows "Go online to open this page".
 - **Marker without a replica** (a crash between the marker and the first manifest):
   the marker is cleared only when no manifest, quarantine, draft
   or queued/in-flight save exists, and the unowned route then re-seeds it from the
-  server (or, offline, shows the cached classic copy or "Go online to open this page").
+  server (or, offline, shows the cached copy or "Go online to open this page").
   Otherwise it stays read-only.
 - **Corrupt or lost marker data:** Profile's "Recover unreadable drafts" row also
   appears and rebuilds the marker from the scoped manifests on disk and the scopes
@@ -256,7 +256,7 @@ through the coordinator's per-document replay with bounded exponential backoff
 offline and background, and reset on success, a new edit, sign-out, conflict,
 terminal failure or delete), honouring all holds and conflicts, coalescing into another
 sync pass when one is running, and cancelling (even mid-replay) on offline, background,
-sign-out or delete. The native view shows the classic
+sign-out or delete. The native view shows the
 `SaveStatusIndicator`: unsent journal bytes offer a tappable "Save" that sends them now
 while online (not during a held conflict or after a failure), and read "Saved on this
 device" offline; then the
@@ -372,7 +372,7 @@ stays classic and syncs through the classic replay.
   When the Docs 6 org is known,
   `createLocalDocument` seeds an empty native replica under `localScope` (`documentID: record.localID`)
   alongside a `PendingDraft` carrying `ReplicaDraftReference`. `NativeEditorOpen.canOpen` admits
-  local documents and `hasPendingNewDocumentEntry` opens online new documents/subpages in Editing
+  local documents and `consumeNativeNewDocumentEntryIfNeeded` opens online new documents/subpages in Editing
   mode with title focus; `enqueueReplica` parks local-document saves under `pendingCreates`
   without transmitting `localID` over HTTP or WebSocket. When the `POST` returns `serverID`,
   `migrateNativeCreatedDocument` verifies `record.ownerUserID`, copies `localScope` → `serverScope`
@@ -456,7 +456,7 @@ stays classic and syncs through the classic replay.
 > button and `.insertAttachment` in the slash menu, is still withheld.) Offline **creation** was out of scope in *this* change — the "Add a subpage"
 > and Pages-drawer "New page" buttons stayed gated here — and is **superseded**: it
 > landed 2026-08-02, and those buttons now fall back to a local document rather than
-> gating on `isOffline` (with the native editor on and no saved server setup they create nothing:
+> gating on `isOffline` (with no saved server setup they create nothing:
 > "Add a subpage" offline, or any create under an unsent parent, shows `create.needs_online`, and a failed
 > POST keeps its own error). See "Documents created on this device". That rule describes the
 > editor, **not the whole app**: Home's `+` now creates locally when the network cannot take the POST, and
@@ -531,7 +531,7 @@ amendment above; when this was written, editing offline was still blocked.)
   no server id has nothing for the draft pipeline to PATCH) was answered by giving such
   a document a client-minted id, a record, and a replay that POSTs it and migrates the
   draft onto the real id. Home's `+`, "Add a subpage" and the drawer's "New page" all
-  create locally when the network cannot take the POST (with the native editor on and no saved server setup they create nothing: Home's `+` and "Add a subpage"
+  create locally when the network cannot take the POST (with no saved server setup they create nothing: Home's `+` and "Add a subpage"
   offline, or any create under an unsent parent, show `create.needs_online`, and a failed POST keeps
   its own error). The last gate — the *parent*
   being unsynced — went on **2026-08-06**: the replay now orders two dependent creates,
@@ -577,7 +577,7 @@ amendment above; when this was written, editing offline was still blocked.)
   state the app cannot safely
   diff (undecodable, incomplete, non-canonical) fails the save as `.decoding` — not
   retryable, so it lands on `.failed` with the draft kept, never on a guess.
-- No live cursors. Classic saves remain full-overwrite / last-write-wins. The native
+- No live cursors on the classic replay path. Its saves remain full-overwrite / last-write-wins. The native
   editor's live collaboration is its own socket and save path (see
   `docs/architecture.md`); a document with a recorded conflict, `.pendingSync` state,
   stored draft, or pending save never enters live editing.

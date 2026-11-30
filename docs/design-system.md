@@ -408,8 +408,8 @@
 > there is no mutable process-wide theme. `DocsColor` remains the White compatibility
 > wrapper for fixed preview specimens; live views use `DocsColors`.
 >
-> The editor row observes `docsTheme` and includes it in `BlockTextStyling`, so the
-> existing coordinator restyles the same `UITextView` and inline link attributes.
+> The native editor observes `docsTheme` and restyles its existing text view, block
+> controls and inline chips in place.
 > Theme selection never calls a document intent, dirty/save funnel, collaboration
 > broadcast or navigation reset. No `.id(theme)` is used. Native navigation, tabs,
 > keyboards, alerts, authentication web content and Liquid Glass keep their native
@@ -1719,7 +1719,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > - `blockTextAppearance(for:text:)` → a `BlockTextAppearance` of raw tokens
 >   (`TypographySpec`, `Font.Design?`, italic, struck-through, light/dark hex),
 >   converted to `Font`/`Color` by the reading surface and to
->   `UIFont`/`UIColor` by `blockTextStyling` — the same raw-value split the
+>   `UIFont`/`UIColor` by `BlockTextAppearance.uiFont` — the same raw-value split the
 >   design-system style resolvers use.
 > - `editorBlockDecoration(_:)` — one `ViewModifier` for the quote bar and the
 >   verbatim panel, so the `Text` and the `UITextView` cannot be decorated
