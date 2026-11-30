@@ -1,8 +1,20 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import XCTest
 
 @testable import Schrift
+
+/// A long press whose state and location the test sets, to drive the editor's drag handler.
+private final class FakePress: UILongPressGestureRecognizer {
+    var fakeState: UIGestureRecognizer.State = .possible
+    var point: CGPoint = .zero
+    override var state: UIGestureRecognizer.State {
+        get { fakeState }
+        set { fakeState = newValue }
+    }
+    override func location(in view: UIView?) -> CGPoint { point }
+}
 
 /// PR11a: the native table editor over a durable replica. A table surface
 /// (`NativeEditorSession.openTable`) types into a web-authored table's cells
@@ -334,6 +346,63 @@ final class TableEditorTests: NativeEditingTestCase {
         let frozen = await harness.engine { $0.nativeWriteFailed }
         XCTAssertEqual(frozen, false)
         XCTAssertTrue(table.input?.composition.pendingRecoveries.isEmpty == true)
+    }
+
+    /// The first cell takes over when a peer deletes the active one, but its text must not be
+    /// selected: the next key would replace a cell nobody was editing.
+    func testAPeerDeletingTheActiveRowLeavesACaretNotASelection() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let before = await cellText(harness, 0, 0)
+        let first = try XCTUnwrap(before)
+        XCTAssertFalse(first.isEmpty, "the fixture's first cell has text to lose")
+        editor.activate(TableGrid.CellRef(row: 1, index: 1))
+        let update = try peerUpdate("styled") { _, tx, table in
+            let row = try XCTUnwrap(YBlockProjection.children(of: table, includeFormats: false)[safe: 1])
+            row.delete(tx)
+        }
+        try await harness.session.integrateServerState(update)
+        await table.settle()
+        for _ in 0..<300 where editor.active != TableGrid.CellRef(row: 0, index: 0) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(editor.active, TableGrid.CellRef(row: 0, index: 0))
+        XCTAssertEqual(table.textView.selectedRange.length, 0, "a caret, not the cell's text selected")
+        table.textView.insertText("x")
+        await table.settle()
+        let after = await cellText(harness, 0, 0)
+        XCTAssertEqual(after, first + "x", "the key was typed into the cell, not over it")
+    }
+
+    /// A drag selection remembers the cell it started in. A peer removing that cell's row swaps
+    /// the grid under the drag, and the next movement looked the old cell up in the new grid:
+    /// an out-of-range trap.
+    func testADragSelectionSurvivesAPeerRemovingItsAnchorRow() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let press = FakePress(target: nil, action: nil)
+        func drag(_ state: UIGestureRecognizer.State, to ref: TableGrid.CellRef) throws {
+            let frame = try XCTUnwrap(editor.frame(of: ref))
+            press.point = CGPoint(x: frame.midX, y: frame.midY)
+            press.fakeState = state
+            editor.perform(NSSelectorFromString("dragged:"), with: press)
+        }
+        try drag(.began, to: TableGrid.CellRef(row: 2, index: 0))
+        XCTAssertEqual(editor.selection?.anchor, TableSlot(row: 2, column: 0), "the drag started a selection")
+        let update = try peerUpdate("styled") { _, tx, table in
+            let row = try XCTUnwrap(YBlockProjection.children(of: table, includeFormats: false)[safe: 2])
+            row.delete(tx)
+        }
+        try await harness.session.integrateServerState(update)
+        await table.settle()
+        for _ in 0..<300 where editor.grid?.rows.count != 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(editor.grid?.rows.count, 2)
+        try drag(.changed, to: TableGrid.CellRef(row: 0, index: 0))
+        XCTAssertNil(editor.selection, "the drag's anchor row is gone, so it selects nothing")
     }
 
     func testCellTextSurvivesRelaunchOffline() async throws {

@@ -52,7 +52,8 @@ struct TableGrid: Equatable, Sendable {
             }
             return values.prefix(colspan).map { value in
                 guard let width = TableGrid.number(value), width >= 1 else { return nil }
-                return Int(width.rounded())
+                // Bounded before the conversion: `Int` traps on a finite width past its range.
+                return Int(min(width, Double(TableGrid.maxColumnWidth)).rounded())
             }
         }
 
@@ -92,6 +93,8 @@ struct TableGrid: Equatable, Sendable {
 
     /// BlockNote's `EMPTY_CELL_WIDTH`: a column with no `colwidth`.
     static let defaultColumnWidth = 120
+    /// The widest column the editor lays out: a larger `colwidth` reads as this. The ceiling `MediaBlock.widths` uses.
+    static let maxColumnWidth = 10_000
     /// The largest table the native editor reads in full and edits (PR11a):
     /// a larger one is unfamiliar (no shadow, read-only).
     static let maxCells = 1_000

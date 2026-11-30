@@ -120,6 +120,19 @@ final class ColumnLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(model.columns[0].textView.frame.size, frames[0].size, "each text view fills its column")
     }
 
+    /// A column's weight only has to be finite and positive. Weights near the largest double made
+    /// each column's share infinite, and a view cannot take an infinite frame.
+    func testAbsurdColumnWeightsStillLayOutFiniteColumns() async throws {
+        let (_, model) = try await editor(try fixture("widths"))
+        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        container.show(model.columns.map(\.textView), widths: [1e306, 1e306, 1e306], active: model.active)
+        for _ in 0..<3 { container.layoutIfNeeded() }
+        let frames = container.frames.map(\.frame)
+        XCTAssertEqual(frames.count, 3)
+        XCTAssertTrue(frames.allSatisfy { $0.width.isFinite && $0.width > 0 && $0.minX.isFinite }, "\(frames)")
+        XCTAssertLessThanOrEqual(frames.map(\.maxX).max() ?? .infinity, 1024, "inside the container")
+    }
+
     /// Compact width (and regular width too narrow for the narrowest column)
     /// stacks the columns, one after the other, in one scroll.
     func testCompactWidthStacksTheColumns() async throws {

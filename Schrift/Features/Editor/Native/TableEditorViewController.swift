@@ -143,7 +143,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     /// Applied once the grid a command changes is read again.
     private var pendingSelection: CellSelection?
     private var pendingActive: TableSlot?
-    private var dragAnchor: TableGrid.CellRef?
+    /// A slot, not a cell ref: a peer's change can swap the grid mid-drag, and a ref indexes the grid it came from.
+    private var dragAnchor: TableSlot?
 
     // MARK: Collaborators (PR11c)
 
@@ -572,14 +573,14 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         guard grid?.isFamiliar == true, let ref = cell(atPoint: recognizer.location(in: gridView)) else { return }
         switch recognizer.state {
         case .began:
-            dragAnchor = ref
+            dragAnchor = slot(ref)
             // The drag selects; the grid must not scroll under it.
             scrollView.panGestureRecognizer.isEnabled = false
             scrollView.panGestureRecognizer.isEnabled = true
             select(CellSelection(anchor: slot(ref), head: slot(ref)))
         case .changed:
-            guard let anchor = dragAnchor else { return }
-            select(CellSelection(anchor: slot(anchor), head: slot(ref)))
+            guard let anchor = dragAnchor, isValid(anchor) else { return }
+            select(CellSelection(anchor: anchor, head: slot(ref)))
         default:
             dragAnchor = nil
         }
@@ -995,7 +996,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             } else if let ref = self.order.first(where: { grid.cell($0).itemID == keep }) {
                 self.activate(ref, selecting: false)
             } else if let ref = self.order.first {
-                self.activate(ref)
+                // A caret, not the cell's text selected: the next key must not replace a cell nobody was editing.
+                self.activate(ref, caret: .end)
             } else {
                 self.active = nil
             }

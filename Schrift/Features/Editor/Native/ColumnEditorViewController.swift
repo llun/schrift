@@ -661,6 +661,9 @@ final class ColumnTextContainer: UIScrollView {
     static let spacing = DocsSpacing.spaceSM
     /// The narrowest column side by side, at the default text size.
     static let minimumColumnWidth: CGFloat = 220
+    /// A heavier weight lays out as this one. A peer's weight only has to be finite, and two near the largest
+    /// double make each column's share of the width infinite.
+    static let maxWeight: Double = 1_000
 
     fileprivate var presentations: [ObjectIdentifier: NativeTextPresentation] = [:]
     private(set) var shown: NativeTextView?
@@ -733,7 +736,7 @@ final class ColumnTextContainer: UIScrollView {
         frames = next
         self.widths = views.indices.map { index in
             let width = widths.indices.contains(index) ? widths[index] : 1
-            return width.isFinite && width > 0 ? CGFloat(width) : 1
+            return width.isFinite && width > 0 ? CGFloat(min(width, Self.maxWeight)) : 1
         }
         relabel()
         setNeedsLayout()
