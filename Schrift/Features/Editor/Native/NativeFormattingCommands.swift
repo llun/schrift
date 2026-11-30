@@ -155,4 +155,6 @@ struct NativeLinkTarget: Identifiable, Equatable {
     let range: NSRange
     let label: String
     let href: String?
+    /// The document revision `range` was read at.
+    let revision: UInt64
 }

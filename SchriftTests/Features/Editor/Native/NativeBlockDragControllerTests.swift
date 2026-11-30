@@ -1895,6 +1895,56 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
     /// Done makes the page read-only at once. Keys held behind a step that is still in flight were
     /// typed while editing, so they are typed when that step answers instead of being dropped.
     func testKeysHeldWhenEditingEndsAreStillTyped() async throws {
+        let (harness, gate) = try await harnessHoldingKeysAtDone {
+            // Every kind of held key: text, Return (a step of its own, so the rest waits again), Backspace.
+            $0.insertText("!")
+            $0.insertText("\n")
+            $0.insertText("xy")
+            $0.deleteBackward()
+        }
+        let view = harness.session.textView
+
+        gate.open()
+        await harness.settle()
+
+        XCTAssertEqual(texts(harness.session), ["Task", "First!", "x"], "the keys typed before Done are in the page")
+        XCTAssertFalse(view.isEditable, "and the page is still read-only")
+        XCTAssertNil(harness.input.noticeKey)
+        XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), [])
+    }
+
+    /// A word the reader selects after Done is not where those keys go: typing them would replace it.
+    /// Their text is offered back instead.
+    func testAReadersSelectionAfterDoneKeepsHeldKeysOutOfIt() async throws {
+        let (harness, gate) = try await harnessHoldingKeysAtDone { $0.insertText("!") }
+        let view = harness.session.textView
+        setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 5))
+
+        gate.open()
+        await harness.settle()
+
+        XCTAssertEqual(texts(harness.session), ["Task", "First"], "the selected word is untouched")
+        XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["!"])
+        XCTAssertFalse(view.isEditable)
+    }
+
+    /// Editing again before that step answers is ordinary editing: the keys are typed once and the page
+    /// stays editable.
+    func testKeysHeldAtDoneAreTypedOnceWhenEditingStartsAgain() async throws {
+        let (harness, gate) = try await harnessHoldingKeysAtDone { $0.insertText("!") }
+        let view = harness.session.textView
+        harness.session.setEditing(true)
+
+        gate.open()
+        await harness.settle()
+
+        XCTAssertEqual(texts(harness.session), ["Task", "First!"])
+        XCTAssertTrue(view.isEditable)
+    }
+
+    /// A page with the caret at the end of "First", `keys` held behind a checkbox toggle that waits on
+    /// the returned gate, and Done tapped.
+    private func harnessHoldingKeysAtDone(_ keys: (NativeTextView) -> Void) async throws -> (Harness, Latch) {
         let gate = Latch(open: true)
         let harness = try await makeHarness(
             [check("c1", "Task", checked: false), paragraph("p1", "First")],
@@ -1908,16 +1958,12 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
         gate.close()
         XCTAssertTrue(harness.input.toggleCheckbox(blockID: "c1"))
-        _ = harness.input.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "!")
+        keys(view)
+        XCTAssertEqual(texts(harness.session), ["Task", "First"], "the keys wait behind the checkbox")
+        XCTAssertTrue(harness.input.hasInFlightWork)
         harness.session.setEditing(false)
         XCTAssertFalse(view.isEditable, "Done is immediate")
-
-        gate.open()
-        await harness.settle()
-
-        let typed = harness.session.surface.blocks.first { $0.id == "p1" }?.runs.map(\.text).joined()
-        XCTAssertEqual(typed, "First!", "the key typed before Done is in the page")
-        XCTAssertFalse(view.isEditable, "and the page is still read-only")
+        return (harness, gate)
     }
 
     /// Finding 2 (part 2): `endEditingMode()` drops queued `.moveBlock` intents

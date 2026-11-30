@@ -301,8 +301,62 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertEqual(linked.map(\.text), ["First"], "the selected word, not the text now at its old offsets")
     }
 
-    /// The selection is how a moved target is found. When it has gone elsewhere and the document has not
-    /// changed, the sheet's own range still holds its text and saving works as it always did.
+    /// The sheet's other paths read the same range: a label typed in the sheet, a new link at a caret,
+    /// and Remove link. A collaborator's text in the block above moves all three.
+    func testTheSheetsOtherPathsFollowAPeerEditToo() async throws {
+        func linkedRuns(_ session: NativeEditorSession) throws -> [String] {
+            try block(session, Self.secondID).runs.filter { $0.marks.contains { $0.key == "link" } }.map(\.text)
+        }
+        func peerTypesAbove(_ harness: Harness) async throws {
+            let peer = try makeDoc(clientID: 2)
+            defer { peer.destroy() }
+            try await harness.session.integrateServerState(
+                try BlockNoteWriter(doc: peer).replaceText(block: Self.firstID, range: 0..<0, with: "Peer "))
+            await harness.settle()
+        }
+
+        let edited = try await makeHarness()
+        addTeardownBlock { await edited.close() }
+        try select(edited, from: (Self.secondID, 0), to: (Self.secondID, 6))
+        let word = try XCTUnwrap(edited.input.linkTarget())
+        try await peerTypesAbove(edited)
+        let relabelled = await edited.run { edited.input.applyLink(label: "Start", url: "example.com/a", to: word) }
+        XCTAssertTrue(relabelled)
+        XCTAssertEqual(
+            Array(texts(edited.session).prefix(2)),
+            [
+                "Peer First paragraph.", "Start paragraph has bold words inside it.",
+            ])
+        XCTAssertEqual(try linkedRuns(edited.session), ["Start"])
+
+        let caret = try await makeHarness()
+        addTeardownBlock { await caret.close() }
+        setSelection(caret, NSRange(location: try location(caret.session, Self.secondID, 6), length: 0))
+        let point = try XCTUnwrap(caret.input.linkTarget())
+        XCTAssertEqual(point.range.length, 0)
+        try await peerTypesAbove(caret)
+        let inserted = await caret.run { caret.input.applyLink(label: "site", url: "example.com/a", to: point) }
+        XCTAssertTrue(inserted)
+        XCTAssertEqual(texts(caret.session)[1], "Secondsite paragraph has bold words inside it.")
+        XCTAssertEqual(try linkedRuns(caret.session), ["site"])
+
+        let removed = try await makeHarness()
+        addTeardownBlock { await removed.close() }
+        try select(removed, from: (Self.secondID, 0), to: (Self.secondID, 6))
+        let plain = try XCTUnwrap(removed.input.linkTarget())
+        let linked = await removed.run { removed.input.applyLink(label: "Second", url: "example.com/a", to: plain) }
+        XCTAssertTrue(linked)
+        let link = try XCTUnwrap(removed.input.linkTarget())
+        XCTAssertEqual(link.href, "https://example.com/a")
+        try await peerTypesAbove(removed)
+        let unlinked = await removed.run { removed.input.removeLink(link) }
+        XCTAssertTrue(unlinked)
+        XCTAssertEqual(try linkedRuns(removed.session), [], "the whole link, not the letters at its old place")
+        XCTAssertEqual(texts(removed.session)[1], "Second paragraph has bold words inside it.")
+    }
+
+    /// The selection is only how a moved target is found. While the document has not changed, the
+    /// sheet's own range is exact, wherever the selection has gone.
     func testSavingALinkWithoutTheSelectionUsesTheSheetsRange() async throws {
         let harness = try await makeHarness()
         addTeardownBlock { await harness.close() }
@@ -336,6 +390,28 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertEqual(texts(session).first, "Other paragraph.")
         XCTAssertFalse(try block(session, Self.firstID).runs.contains { $0.marks.contains { $0.key == "link" } })
         XCTAssertEqual(harness.log.commands.count, 0, "nothing was written")
+    }
+
+    /// Equal text at the sheet's old offsets is not the text it opened on: the second "the" was
+    /// rewritten, and what moved into its place is the first one.
+    func testSavingALinkDoesNotTakeEqualTextThatMovedIntoItsPlace() async throws {
+        let blocks = [paragraph("p1", "the the")]
+        let harness = try await makeHarness(blocks)
+        addTeardownBlock { await harness.close() }
+        try select(harness, from: ("p1", 4), to: ("p1", 7))
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        let peer = try makeDoc(blocks, clientID: 2)
+        defer { peer.destroy() }
+        let writer = BlockNoteWriter(doc: peer)
+        try await harness.session.integrateServerState(try writer.replaceText(block: "p1", range: 4..<7, with: "a"))
+        try await harness.session.integrateServerState(try writer.replaceText(block: "p1", range: 0..<0, with: "zzzz"))
+        await harness.settle()
+        XCTAssertEqual(texts(harness.session), ["zzzzthe a"])
+
+        let closed = await harness.run { harness.input.applyLink(label: "the", url: "example.com/a", to: opened) }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
+        XCTAssertFalse(try block(harness.session, "p1").runs.contains { $0.marks.contains { $0.key == "link" } })
     }
 
     // MARK: - Typing

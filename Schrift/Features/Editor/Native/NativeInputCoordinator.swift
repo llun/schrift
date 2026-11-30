@@ -1113,8 +1113,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     private func replayIntents() {
         // Keys held when editing ended were typed while the view was editable: they still apply once
-        // Done has made it read-only, so it is editable for exactly as long as this replay runs.
-        let reopens = replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached
+        // Done has made it read-only, so it is editable for exactly as long as this replay types them.
+        let reopens =
+            replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !isBusy
+            && !compositionOwnsView
         if reopens { view?.isEditable = true }
         defer {
             if reopens { view?.isEditable = false }
@@ -1141,6 +1143,17 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         intents.append(intent)
         return true
+    }
+
+    /// Held keys that are no longer typed where they were meant: their text is kept as a recovery entry.
+    private func recoverKeysHeldAfterEditing() {
+        var held = ""
+        for case .insert(let typed) in intents { held += typed }
+        intents = []
+        replaysKeysAfterEditing = false
+        if !held.isEmpty, let block = blockSelection()?.start.0 ?? surface.blocks.first?.id {
+            composition.recover(held, blockID: block)
+        }
     }
 
     private func settleDroppedMoveIntents(_ dropped: [Intent]) {
@@ -1401,6 +1414,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             if barrier != nil, directInsertion == nil, !selection.isRestoring {
                 userSelection = blockSelection().map { ($0, barrierShown.count) }
             }
+            // A selection made after Done is the reader's: keys still held are not typed over it.
+            if replaysKeysAfterEditing, !view.isEditable, !selection.isRestoring { recoverKeysHeldAfterEditing() }
         }
         lastCaret = view.selectedRange.location
         selection.selectionDidChange()
@@ -2381,7 +2396,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             let href = (NativeMarkSelection.common(in: surface.blocks, index: surface.rangeIndex, range: range) ?? [])
                 .first { $0.key == NativeMark.link }.flatMap { YBlockProjection.linkHref(from: $0.valueJSON) }
             let label = NativeClipboard.plainText(for: range, surface: surface, serverOrigin: serverOrigin) ?? ""
-            return NativeLinkTarget(range: range, label: label, href: href)
+            return NativeLinkTarget(range: range, label: label, href: href, revision: canonicalRevision)
         }
         guard let entry = surface.rangeIndex.entry(atUTF16: range.location),
             let position = surface.rangeIndex.position(for: entry.blockID),
@@ -2389,21 +2404,20 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         else { return nil }
         let offset = range.location - entry.textRange.location
         guard let link = NativeMarkSelection.linkRange(surface.blocks[position].runs, at: offset) else {
-            return NativeLinkTarget(range: range, label: "", href: nil)
+            return NativeLinkTarget(range: range, label: "", href: nil, revision: canonicalRevision)
         }
         let linkRange = NSRange(location: entry.textRange.location + link.range.lowerBound, length: link.range.count)
         let label = NativeClipboard.plainText(for: linkRange, surface: surface, serverOrigin: serverOrigin) ?? ""
-        return NativeLinkTarget(range: linkRange, label: label, href: link.href)
+        return NativeLinkTarget(range: linkRange, label: label, href: link.href, revision: canonicalRevision)
     }
 
     /// What the sheet opened on, as the document has it now. A peer's edit while the sheet was open moves
     /// or rewrites the text, and the sheet's range is from before.
-    private func current(_ target: NativeLinkTarget) -> NativeLinkTarget? {
+    private func relocated(_ target: NativeLinkTarget) -> NativeLinkTarget? {
+        // Nothing changed while the sheet was open: its range is exact.
+        if target.revision == canonicalRevision { return target }
         // The selection follows a peer's edits, so it names the same text wherever that text is now.
         if let now = linkTarget(), now.label == target.label, now.href == target.href { return now }
-        // The selection went elsewhere: the sheet's own range, while it still holds the text it opened on.
-        let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
-        if NSMaxRange(target.range) <= surface.storage.length, text == target.label { return target }
         noticeKey = .native_editor_range_unavailable
         return nil
     }
@@ -2414,7 +2428,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @discardableResult
     func applyLink(label: String, url: String, to target: NativeLinkTarget) -> Bool {
         guard canFormat, let href = sanitizedLinkURL(url) else { return false }
-        guard let target = current(target) else { return true }
+        guard let target = relocated(target) else { return true }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = trimmed.isEmpty ? href : trimmed
         let mark = TextMark(key: NativeMark.link, valueJSON: NativeMark.linkValue(href))
@@ -2441,7 +2455,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     @discardableResult
     func removeLink(_ target: NativeLinkTarget) -> Bool {
-        guard canFormat, target.range.length > 0, let target = current(target) else { return false }
+        guard canFormat, target.range.length > 0, let target = relocated(target) else { return false }
         return applyMarks([TextMark(key: NativeMark.link, valueJSON: "null")], over: target.range)
     }
 
