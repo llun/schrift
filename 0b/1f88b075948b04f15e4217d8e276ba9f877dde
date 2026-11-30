@@ -1,0 +1,21 @@
+Schrift/Core/Yjs/BlockNoteWriter.swift
+  s_1e3c10bb1bb080::t_35f5813b5507c0 580-585
+docs/standards/document-engine.md
+  s_1e3c10bb1bb080::t_4cb860f60c0fb9 277,279-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b1f88b075948b04f15e4217d8e276ba9f877dde",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
