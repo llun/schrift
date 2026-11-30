@@ -1,0 +1,22 @@
+SchriftTests/Features/Editor/Native/ColumnLayoutTests.swift
+  s_1e3c10bb1bb080::t_7e2aec7b6b80a3 123-135
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_1e3c10bb1bb080::t_c9b343740439cf 736
+  s_1e3c10bb1bb080::t_0698bb93d6f245 737
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8dbe2aad189e590d82d538cddb593e8d22f3493b",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
