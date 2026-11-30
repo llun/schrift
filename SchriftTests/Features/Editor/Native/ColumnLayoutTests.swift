@@ -283,20 +283,21 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// realises only a screen of each column, scrolls, and types far down
     /// within the provisional budget. Debug-simulator numbers are printed.
     func testA2000BlockGroupRealisesOnlyTheScreenAndTypesWithinBudget() async throws {
-        let clock = ContinuousClock()
         let state = try Self.groupState(columns: 2, perColumn: 1_000)
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
         XCTAssertTrue(harness.session.canType, "a group at the bound is familiar")
-        var start = clock.now
+        // CPU time on this thread, like the per-step budgets below: wall-clock time also
+        // counts the CI machine pausing the simulator.
+        var start = ThreadCPUClock.now
         let model = ColumnEditorModel(document: harness.session, groupID: "cl")
         addTeardownBlock { model.close() }
         await model.load()
-        let load = clock.now - start
+        let load = ThreadCPUClock.now - start
         XCTAssertEqual(model.columns.count, 2)
-        start = clock.now
+        start = ThreadCPUClock.now
         let container = container(model, size: CGSize(width: 390, height: 844), regular: false)
-        let firstFrame = clock.now - start
+        let firstFrame = ThreadCPUClock.now - start
         for (session, frame) in zip(model.columns, container.frames) {
             XCTAssertLessThan(realised(frame.textView, session), 60, "a screen of the column, not 1,000 blocks")
         }
