@@ -248,4 +248,62 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertTrue(stored.isEmpty, "the new login's cookies must not be snapshotted")
         XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
     }
+
+    /// Two logins overlap: L1 announces its cookie write, L2 announces its own, then L1's
+    /// handover is noted. Ending L1's switch must not end L2's, or L1's confirmation would pass
+    /// its clock check and sign in L1's id with L2's cookies.
+    func testASecondLoginsAnnouncedSwitchSurvivesTheFirstLoginsHandover() async throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let account = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200, headers: [:],
+                body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil, releasedBy: gate)
+        }
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-first-session",
+            ])!)
+
+        // L1's web view announces its write; L2's announces its own before L1's handover is noted.
+        viewModel.cookiesWillChange()
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+        let login = Task { await viewModel.handleLoginComplete() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertNil(viewModel.errorKey, "superseded, not failed")
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertTrue(stored.isEmpty, "the later login's cookies must not be snapshotted")
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
+    }
+
+    /// One login, announced and handed over: the clock is clear again and the confirmation signs in.
+    func testASingleAnnouncedLoginStillSignsIn() async throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        let account = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { _ in
+            .init(statusCode: 200, headers: [:], body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil)
+        }
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+            ])!)
+
+        viewModel.cookiesWillChange()
+        let signedIn = await viewModel.handleLoginComplete()
+
+        XCTAssertTrue(signedIn)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()())
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertEqual(stored.map(\.value), ["fake-fresh-session"])
+    }
 }

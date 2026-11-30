@@ -336,6 +336,9 @@ final class SessionStore {
         // Before the write: a process death between it and the counter bump would otherwise
         // leave nothing to trigger the forget on the next launch.
         userDefaults.set(true, forKey: Self.forgetAccountAtLaunchKey)
+        // The cookies about to be written may be another account's, so the background refresh
+        // must not persist them in the gap before `noteSessionCookiesReplaced` runs.
+        cookiesAwaitingConfirmation = true
         generationClock.beginSwitch()
     }
 
@@ -346,7 +349,8 @@ final class SessionStore {
         // The identity may have changed under screens that survived the sheet, exactly as at
         // `signIn` — clearing the stores is only half of scoping the account row to the session.
         signInGeneration += 1
-        generationClock.advance()
+        // Ends only this login's announced switch: a later login's still holds the clock.
+        generationClock.endSwitch()
     }
 
     /// Everything that answers *whose session is this*, forgotten together. One body, so a
@@ -384,6 +388,9 @@ final class SessionStore {
     /// at `noteSessionCookiesReplaced`, without the generation bump that would cancel a
     /// sign-out under way. Signed out, they are deleted.
     func discardStaleLoginCookies() {
+        // This login announced a switch and will not confirm it: end it, or the clock would
+        // stay blocked for every later login.
+        generationClock.endSwitch()
         guard isAuthenticated else {
             // Landed after the sign-out: undo what it wrote, in the web view's store too. Even
             // if a new sign-in is under way: it fails and is retried, which beats keeping a
@@ -556,19 +563,28 @@ final class SessionStore {
 final class SignInGenerationClock: Sendable {
     private struct State {
         var tick = 0
-        var switching = false
+        /// Logins that announced a cookie write and have not ended it yet. A count, not a flag:
+        /// an earlier login's handover must not end a later one's announced switch.
+        var pendingSwitches = 0
     }
 
     private let state = Mutex(State())
     var current: Int { state.withLock { $0.tick } }
     /// A `signInGeneration` bump: the handover (if any) is over.
-    func advance() { state.withLock { $0 = State(tick: $0.tick + 1, switching: false) } }
+    func advance() { state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: 0) } }
     /// New cookies are about to be written (W1): every earlier request is
-    /// stale, and nothing passes until the next `advance`.
-    func beginSwitch() { state.withLock { $0 = State(tick: $0.tick + 1, switching: true) } }
+    /// stale, and nothing passes until every announced switch has ended.
+    func beginSwitch() {
+        state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: $0.pendingSwitches + 1) }
+    }
+    /// This login's cookies are in place: its own switch ends, but a later login's still holds
+    /// the clock. Never below zero, so a stray end cannot unblock a switch it did not announce.
+    func endSwitch() {
+        state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: max(0, $0.pendingSwitches - 1)) }
+    }
     /// True while nothing moved the clock since this was made and no switch is under way.
     func isCurrent() -> @Sendable () -> Bool {
         let start = current
-        return { [self] in state.withLock { $0.tick == start && !$0.switching } }
+        return { [self] in state.withLock { $0.tick == start && $0.pendingSwitches == 0 } }
     }
 }

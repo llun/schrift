@@ -61,6 +61,34 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertTrue(store.generationClock.isCurrent()(), "the new session's requests pass")
     }
 
+    /// Two logins can overlap: the first's handover must end only its own announced switch, or
+    /// its confirmation would pass the clock check and sign in with the second's cookies.
+    func testAnEarlierHandoverDoesNotEndALaterLoginsAnnouncedSwitch() {
+        let clock = SignInGenerationClock()
+        clock.beginSwitch()
+        clock.beginSwitch()
+        clock.endSwitch()
+        XCTAssertFalse(clock.isCurrent()(), "the second login's switch still holds the clock")
+        clock.endSwitch()
+        XCTAssertTrue(clock.isCurrent()())
+        clock.endSwitch()
+        XCTAssertTrue(clock.isCurrent()(), "a stray end never goes below zero")
+    }
+
+    /// A login that announced its write and is then discarded must end its switch, or every
+    /// later login would stay blocked.
+    func testDiscardingAStaleLoginEndsItsAnnouncedSwitch() throws {
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
+        try store.signIn(serverURL: serverURL)
+        store.noteSessionCookiesWillChange()
+        XCTAssertFalse(store.generationClock.isCurrent()())
+
+        store.discardStaleLoginCookies()
+
+        XCTAssertTrue(store.generationClock.isCurrent()())
+    }
+
     /// Sign-in is the moment a possibly-different account takes over, and the cached profile
     /// is shown *before* any fetch — so a kept entry would put the previous user's name and
     /// email on the new user's Profile screen, indefinitely if they are offline.

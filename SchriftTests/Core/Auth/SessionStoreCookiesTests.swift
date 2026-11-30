@@ -274,6 +274,27 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         XCTAssertEqual(stored.map(\.value), ["fake-sign-in-session"])
     }
 
+    /// A cancelled sheet's pending cookie copy: between the web view's write and the handover
+    /// note, a background transition must not persist cookies that may be another account's —
+    /// nor clear the launch-forget flag that protects them.
+    func testRefreshSkipsCookiesBetweenTheWebLoginsWriteAndItsHandover() throws {
+        let forgetAccountAtLaunchKey = "dev.llun.Schrift.forgetAccountAtLaunch"
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        cookieStorage.setCookie(makeCookie(value: "fake-sign-in-session"))
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
+        try store.signIn(serverURL: serverURL)
+        store.noteSessionCookiesWillChange()
+        cookieStorage.setCookie(makeCookie(value: "fake-unconfirmed-session"))
+
+        store.refreshPersistedSessionCookies()
+
+        let data = try XCTUnwrap(try keychain.load(forKey: cookiesKeychainKey))
+        let stored = try JSONDecoder().decode([StoredCookie].self, from: data)
+        XCTAssertEqual(stored.map(\.value), ["fake-sign-in-session"])
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey), "the unconfirmed cookies stay protected")
+    }
+
     /// The confirming `signIn` must re-enable the refresh, or the snapshot would freeze again
     /// and every cold launch would go back to logging in.
     func testSigningInAfterAHandoverReenablesTheRefresh() throws {
