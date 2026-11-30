@@ -126,6 +126,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         case moveBlock(id: String, destination: NativeMoveDestination, onSettled: ((Bool) -> Void)?)
     }
     @ObservationIgnored private var intents: [Intent] = []
+    /// Editing ended with typed keys still held (see `replayIntents`).
+    @ObservationIgnored private var replaysKeysAfterEditing = false
     /// Body focus asked to seed an empty document while input was busy or resetting.
     @ObservationIgnored private var pendingSeed = false
     /// Blocks whose predictions the session refused: typing there is a barrier.
@@ -1110,6 +1112,14 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     private func replayIntents() {
+        // Keys held when editing ended were typed while the view was editable: they still apply once
+        // Done has made it read-only, so it is editable for exactly as long as this replay runs.
+        let reopens = replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached
+        if reopens { view?.isEditable = true }
+        defer {
+            if reopens { view?.isEditable = false }
+            if intents.isEmpty { replaysKeysAfterEditing = false }
+        }
         // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
         while !isBusy, !compositionOwnsView, !intents.isEmpty {
             switch intents.removeFirst() {
@@ -2181,6 +2191,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             }
         }
         intents = keptIntents
+        replaysKeysAfterEditing = !keptIntents.isEmpty
         view?.blockDragController?.invalidatePendingDropFeedback()
         view?.blockDragController?.cancelDrag()
         view?.blockDragController?.updateHandle()

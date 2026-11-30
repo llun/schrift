@@ -1892,6 +1892,34 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         XCTAssertTrue(announcements.isEmpty)
     }
 
+    /// Done makes the page read-only at once. Keys held behind a step that is still in flight were
+    /// typed while editing, so they are typed when that step answers instead of being dropped.
+    func testKeysHeldWhenEditingEndsAreStillTyped() async throws {
+        let gate = Latch(open: true)
+        let harness = try await makeHarness(
+            [check("c1", "Task", checked: false), paragraph("p1", "First")],
+            hooks: .init(beforeMessage: { await gate.passing() }))
+        addTeardownBlock {
+            gate.open()
+            await harness.close()
+        }
+        let view = harness.session.textView
+        _ = mount(view)
+        setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
+        gate.close()
+        XCTAssertTrue(harness.input.toggleCheckbox(blockID: "c1"))
+        _ = harness.input.textView(view, shouldChangeTextIn: view.selectedRange, replacementText: "!")
+        harness.session.setEditing(false)
+        XCTAssertFalse(view.isEditable, "Done is immediate")
+
+        gate.open()
+        await harness.settle()
+
+        let typed = harness.session.surface.blocks.first { $0.id == "p1" }?.runs.map(\.text).joined()
+        XCTAssertEqual(typed, "First!", "the key typed before Done is in the page")
+        XCTAssertFalse(view.isEditable, "and the page is still read-only")
+    }
+
     /// Finding 2 (part 2): `endEditingMode()` drops queued `.moveBlock` intents
     /// while preserving held typing keys, and `onSettled` suppresses haptic and
     /// VoiceOver feedback if editing ended or the controller was torn down.
