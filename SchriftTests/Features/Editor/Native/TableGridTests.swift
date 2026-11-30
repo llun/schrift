@@ -148,6 +148,35 @@ final class TableGridTests: XCTestCase {
         XCTAssertTrue(first.hasPrefix("| x\u{85} "), String(first))
     }
 
+    private static func float(_ value: Double) -> YAnyValue {
+        var bits = value.bitPattern.bigEndian
+        return .float64(Data(bytes: &bits, count: 8))
+    }
+
+    /// A peer's `colwidth` only has to be a finite number. One past `Int`'s range trapped the
+    /// conversion as the table opened, so it reads as the widest column the editor lays out.
+    func testAColumnWidthPastIntsRangeReadsAsTheWidestColumn() throws {
+        let grid = try grid([
+            Self.row([
+                Self.cell("a", extra: [("colwidth", .array([Self.float(1e30)]))]),
+                Self.cell("b", extra: [("colwidth", .array([.int(Int.max)]))]),
+                Self.cell("c", extra: [("colwidth", .array([Self.float(.greatestFiniteMagnitude)]))]),
+            ])
+        ])
+        XCTAssertEqual(grid.familiarity, .familiar)
+        XCTAssertEqual(grid.columnWidths, Array(repeating: TableGrid.maxColumnWidth, count: 3))
+    }
+
+    /// Copying spells a spanned cell's widths as JavaScript prints numbers: whole digits up to
+    /// 1e21. Past `Int`'s range, converting to print them trapped.
+    func testCopyingAColumnWidthPastIntsRangePrintsItsDigits() throws {
+        let grid = try grid([
+            Self.row([Self.cell("a", colspan: 2, extra: [("colwidth", .array([Self.float(1e20), .int(120)]))])])
+        ])
+        let html = TableClipboard.html(grid)
+        XCTAssertTrue(html.contains("colwidth=\"100000000000000000000,120\""), html)
+    }
+
     /// Web widths (PR11b): a drag writes fractional pixels, BlockNote's JSON
     /// round trip leaves `[undefined, undefined]` on a spanned cell; both read.
     func testWebColumnWidthsAreFamiliar() throws {
