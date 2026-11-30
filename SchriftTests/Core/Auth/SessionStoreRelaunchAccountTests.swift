@@ -7,6 +7,8 @@ import XCTest
 final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
     private let accountA = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
     private let accountB = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+    private let forgetAccountAtLaunchKey = "dev.llun.Schrift.forgetAccountAtLaunch"
+    private let webLoginsSinceConfirmKey = "dev.llun.Schrift.webLoginsSinceConfirm"
 
     /// Signed in as A, then a web login handed over B's cookies and Home learned B before any
     /// confirmation; the app quits.
@@ -68,14 +70,74 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
     }
 
     /// The forget is one-shot: a launch that already forgot must not forget again, or an offline
-    /// launch stays read-only for good even though the restored cookies are valid.
+    /// launch stays read-only for good even though the restored cookies are valid. The launch is
+    /// the forget plus the store that restores the snapshot, which consumes the flag.
     func testTheForgetIsOneShot() throws {
-        try unfinishedHandover(keychain: FakeKeychainStore())
+        let keychain = FakeKeychainStore()
+        try unfinishedHandover(keychain: keychain)
         SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
         SignedInUserStore(userDefaults: userDefaults).remember(accountB)
 
         SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
 
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountB)
+    }
+
+    /// An earlier build recorded an unfinished handover only in the counter. The first launch of
+    /// this build must still forget, then keep the account it re-learns from the restored cookies.
+    func testALegacyCounterWithNoFlagForgetsOnceThenKeeps() throws {
+        let keychain = FakeKeychainStore()
+        try unfinishedHandover(keychain: keychain)
+        userDefaults.removeObject(forKey: forgetAccountAtLaunchKey)
+        XCTAssertGreaterThan(userDefaults.integer(forKey: webLoginsSinceConfirmKey), 0)
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "the legacy counter still forgets")
+
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+        SignedInUserStore(userDefaults: userDefaults).remember(accountB)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountB, "the next launch keeps it")
+    }
+
+    /// The clear forgets the account before the snapshot is read. A transient Keychain read
+    /// failure must not consume the flag, or the next launch would pair the new account with the
+    /// previous one's cookies.
+    func testAFailedSnapshotReadKeepsTheFlagPending() throws {
+        let keychain = FakeKeychainStore()
+        try unfinishedHandover(keychain: keychain)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        keychain.failingLoadKeys = [cookiesKeychainKey]
+
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey), "the warning survives the failed read")
+        SignedInUserStore(userDefaults: userDefaults).remember(accountB)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "the next launch still forgets")
+    }
+
+    /// A sign-in whose snapshot write failed leaves the flag set. The background refresh saving
+    /// the confirmed session's cookies later must clear it, or the next launch forgets a confirmed
+    /// account.
+    func testABackgroundRefreshThatSavesTheCookiesClearsTheFlag() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        try unfinishedHandover(keychain: keychain, storage: storage)
+        keychain.failingSaveKeys = [cookiesKeychainKey]
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+        try store.signIn(serverURL: serverURL, userID: accountB)
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey), "the failed snapshot keeps the warning")
+
+        keychain.failingSaveKeys = []
+        storage.setCookie(makeCookie(value: "fake-rotated-session"))
+        store.refreshPersistedSessionCookies()
+
+        XCTAssertFalse(userDefaults.bool(forKey: forgetAccountAtLaunchKey), "the saved snapshot clears it")
+        SignedInUserStore(userDefaults: userDefaults).remember(accountB)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
         XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountB)
     }
 

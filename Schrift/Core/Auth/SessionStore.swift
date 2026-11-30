@@ -23,9 +23,11 @@ final class SessionStore {
     /// still be the same account's. Persisted, because an unconfirmed handover outlives a relaunch.
     private static let webLoginConfirmedUserKey = "dev.llun.Schrift.webLoginConfirmedUser"
     private static let webLoginsSinceConfirmKey = "dev.llun.Schrift.webLoginsSinceConfirm"
-    /// Raised when a web login starts handing over cookies, cleared by the launch-time forget, a
-    /// sign-in that saved the cookies, or a sign-out. One-shot, unlike the counter: a launch that
-    /// already forgot must not forget again, or an offline launch stays read-only for good.
+    /// Raised when a web login starts handing over cookies; consumed (set `false`) once the
+    /// restored snapshot is known to be the current session's — by `init` after a successful
+    /// restore, by a sign-in or background refresh that saved the cookies — and removed by a
+    /// sign-out. One-shot, unlike the counter: a launch that already forgot must not forget
+    /// again, or an offline launch stays read-only for good.
     private static let forgetAccountAtLaunchKey = "dev.llun.Schrift.forgetAccountAtLaunch"
 
     private let userDefaults: UserDefaults
@@ -136,13 +138,24 @@ final class SessionStore {
     /// Once per launch, from `SchriftApp.init`: a store SwiftUI constructs again mid-session
     /// must not drop an account learned from the live cookies.
     ///
-    /// One-shot: the flag is cleared here, so a later launch keeps the account it re-learned
-    /// from the restored cookies instead of staying read-only until the next sign-in.
+    /// One-shot: the flag stays pending here and is consumed by `init` once the cookie snapshot
+    /// restores (or by `signIn`/the background refresh when they save it), so a transient
+    /// Keychain read failure does not drop the warning. A later launch then keeps the account it
+    /// re-learned from the restored cookies instead of staying read-only until the next sign-in.
     static func forgetAccountAfterUnconfirmedHandover(userDefaults: UserDefaults = .standard) {
-        guard userDefaults.bool(forKey: forgetAccountAtLaunchKey) else { return }
+        guard isForgetPending(userDefaults) else { return }
         SignedInUserStore(userDefaults: userDefaults).clear()
         CurrentUserCacheStore(userDefaults: userDefaults).clear()
-        userDefaults.removeObject(forKey: forgetAccountAtLaunchKey)
+    }
+
+    /// Whether an unconfirmed handover is on record. A build that predates the flag recorded it
+    /// only in the counter, so an absent flag with a non-zero counter is pending too; an explicit
+    /// `false` is not, whatever the counter says.
+    private static func isForgetPending(_ userDefaults: UserDefaults) -> Bool {
+        if userDefaults.object(forKey: forgetAccountAtLaunchKey) != nil {
+            return userDefaults.bool(forKey: forgetAccountAtLaunchKey)
+        }
+        return userDefaults.integer(forKey: webLoginsSinceConfirmKey) > 0
     }
 
     init(
@@ -204,7 +217,11 @@ final class SessionStore {
             // until sign-out or a 401. Best-effort and idempotent.
             keychain.upgradeAccessibility(forKey: Self.authenticatedKeychainKey)
             keychain.upgradeAccessibility(forKey: Self.sessionCookiesKeychainKey)
-            restoreSessionCookies()
+            // Consume the forget flag only once the snapshot is back: a transient read failure
+            // must leave it pending so the next launch forgets again.
+            if restoreSessionCookies(), Self.isForgetPending(userDefaults) {
+                userDefaults.set(false, forKey: Self.forgetAccountAtLaunchKey)
+            }
         }
     }
 
@@ -240,9 +257,7 @@ final class SessionStore {
         // The forget flag goes only with the cookies it was raised for: a failed snapshot leaves
         // the previous account's cookies in the Keychain, so the next launch must still forget
         // this id rather than pair it with them.
-        if cookiesPersisted {
-            userDefaults.removeObject(forKey: Self.forgetAccountAtLaunchKey)
-        }
+        userDefaults.set(!cookiesPersisted, forKey: Self.forgetAccountAtLaunchKey)
         self.serverURL = serverURL
         self.isAuthenticated = true
         // Serves a fresh login, a completed re-login sheet and a completed silent re-login.
@@ -496,7 +511,11 @@ final class SessionStore {
         let stored = (try? keychain.load(forKey: Self.sessionCookiesKeychainKey))
             .flatMap { try? JSONDecoder().decode([StoredCookie].self, from: $0) }
         guard stored.map(Set.init) != Set(cookies) else { return }
-        _ = persistSessionCookies(for: serverURL)
+        // A confirmed session's cookies are now saved, so the launch forget has nothing left to
+        // protect: a sign-in whose snapshot failed is covered by this later write.
+        if persistSessionCookies(for: serverURL) {
+            userDefaults.set(false, forKey: Self.forgetAccountAtLaunchKey)
+        }
     }
 
     // MARK: - Session cookie persistence
@@ -517,12 +536,16 @@ final class SessionStore {
 
     /// Restores the Keychain cookie snapshot into the cookie storage. Any
     /// failure (missing entry, undecodable data) restores nothing — the first
-    /// request then 401s and the normal re-login path takes over.
-    private func restoreSessionCookies() {
+    /// request then 401s and the normal re-login path takes over. Returns
+    /// whether the snapshot was read, so `init` only consumes the forget flag
+    /// once the cookies it protects are actually back.
+    @discardableResult
+    private func restoreSessionCookies() -> Bool {
         guard let data = try? keychain.load(forKey: Self.sessionCookiesKeychainKey),
             let stored = try? JSONDecoder().decode([StoredCookie].self, from: data)
-        else { return }
+        else { return false }
         syncCookies(validStoredCookies(stored).compactMap(\.httpCookie), into: cookieStorage)
+        return true
     }
 
 }
