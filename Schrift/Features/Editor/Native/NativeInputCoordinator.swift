@@ -2396,12 +2396,25 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return NativeLinkTarget(range: linkRange, label: label, href: link.href)
     }
 
-    /// Saves the sheet with the classic editor's URL rules; false keeps it
-    /// open. An unchanged label is one mark command; a new or edited label
-    /// is typed with the link (one block only).
+    /// What the sheet opened on, as the document has it now. A peer's edit while the sheet was open moves
+    /// or rewrites the text, and the sheet's range is from before.
+    private func current(_ target: NativeLinkTarget) -> NativeLinkTarget? {
+        // The selection follows a peer's edits, so it names the same text wherever that text is now.
+        if let now = linkTarget(), now.label == target.label, now.href == target.href { return now }
+        // The selection went elsewhere: the sheet's own range, while it still holds the text it opened on.
+        let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
+        if NSMaxRange(target.range) <= surface.storage.length, text == target.label { return target }
+        noticeKey = .native_editor_range_unavailable
+        return nil
+    }
+
+    /// Saves the sheet. False keeps it open (the address is not a link); a refusal closes it with a
+    /// notice. An unchanged label is one mark command; a new or edited label is typed with the link
+    /// (one block only).
     @discardableResult
     func applyLink(label: String, url: String, to target: NativeLinkTarget) -> Bool {
         guard canFormat, let href = sanitizedLinkURL(url) else { return false }
+        guard let target = current(target) else { return true }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = trimmed.isEmpty ? href : trimmed
         let mark = TextMark(key: NativeMark.link, valueJSON: NativeMark.linkValue(href))
@@ -2428,7 +2441,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     @discardableResult
     func removeLink(_ target: NativeLinkTarget) -> Bool {
-        guard canFormat, target.range.length > 0 else { return false }
+        guard canFormat, target.range.length > 0, let target = current(target) else { return false }
         return applyMarks([TextMark(key: NativeMark.link, valueJSON: "null")], over: target.range)
     }
 
