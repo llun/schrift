@@ -10,12 +10,17 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
 
     /// Signed in as A, then a web login handed over B's cookies and Home learned B before any
     /// confirmation; the app quits.
-    private func unfinishedHandover(keychain: FakeKeychainStore) throws {
-        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+    @discardableResult
+    private func unfinishedHandover(
+        keychain: FakeKeychainStore, storage: FakeCookieStorage = FakeCookieStorage()
+    ) throws -> SessionStore {
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+        storage.setCookie(makeCookie())
         try store.signIn(serverURL: serverURL, userID: accountA)
         store.noteSessionCookiesReplaced()
         SignedInUserStore(userDefaults: userDefaults).remember(accountB)
         CurrentUserCacheStore(userDefaults: userDefaults).remember(CurrentUser(id: accountB, email: "b@example.org"))
+        return store
     }
 
     func testRelaunchAfterAnUnconfirmedHandoverForgetsTheAccount() throws {
@@ -60,5 +65,90 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
 
         XCTAssertNil(drafts.draft(for: documentID), "hidden until the account is confirmed")
         XCTAssertTrue(drafts.allDraftsOfEveryAccount().contains { $0.documentID == documentID }, "never deleted")
+    }
+
+    /// The forget is one-shot: a launch that already forgot must not forget again, or an offline
+    /// launch stays read-only for good even though the restored cookies are valid.
+    func testTheForgetIsOneShot() throws {
+        try unfinishedHandover(keychain: FakeKeychainStore())
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        SignedInUserStore(userDefaults: userDefaults).remember(accountB)
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountB)
+    }
+
+    /// The flag is raised before the cookie write, so a process death between the write and the
+    /// counter bump still leaves something to trigger the forget.
+    func testTheFlagAloneTriggersTheForget() throws {
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
+        store.noteSessionCookiesWillChange()
+        SignedInUserStore(userDefaults: userDefaults).remember(accountB)
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID)
+    }
+
+    /// A sign-in whose cookie snapshot write fails leaves A's cookies in the Keychain, so the
+    /// flag must stay set and the next launch must forget B rather than pair it with them.
+    func testAFailedCookieSnapshotKeepsTheFlagSoTheNextLaunchForgets() throws {
+        let keychain = FakeKeychainStore()
+        try unfinishedHandover(keychain: keychain)
+        keychain.failingSaveKeys = [cookiesKeychainKey]
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+
+        try store.signIn(serverURL: serverURL, userID: accountB)
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountB)
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID)
+    }
+
+    func testSignOutClearsTheFlag() throws {
+        let store = try unfinishedHandover(keychain: FakeKeychainStore())
+
+        try store.signOut()
+        SignedInUserStore(userDefaults: userDefaults).remember(accountA)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountA)
+    }
+
+    /// The app builds its one store at launch (`SchriftApp`), after the forget, and hands it to
+    /// `RootView` — whose initializer now requires one, so the compiler is what stops a view
+    /// building its own. This is why: construction itself restores the Keychain snapshot, so a
+    /// store built mid-session puts the previous account's cookies back over the live ones.
+    func testASecondConstructionRestoresTheSnapshotOverLiveCookies() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+        storage.setCookie(makeCookie(value: "account-a"))
+        try store.signIn(serverURL: serverURL, userID: accountA)
+        storage.setCookie(makeCookie(value: "account-b"))
+
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+
+        XCTAssertEqual(storage.cookies(for: serverURL)?.first?.value, "account-a")
+    }
+
+    /// The launch path — forget, then build the store — restores the cookies without re-learning
+    /// the account the forget just dropped.
+    func testTheLaunchStoreRestoresCookiesWithoutRelearningTheForgottenAccount() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        try unfinishedHandover(keychain: keychain, storage: storage)
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        let coldStorage = FakeCookieStorage()
+
+        let launched = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: coldStorage)
+
+        XCTAssertTrue(launched.isAuthenticated)
+        XCTAssertEqual(coldStorage.cookies(for: serverURL)?.first?.value, "fake-session-value")
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID)
     }
 }

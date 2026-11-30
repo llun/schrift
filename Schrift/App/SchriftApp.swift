@@ -6,6 +6,11 @@ struct SchriftApp: App {
     @State private var themeStore = ThemeStore()
     @State private var localizationStore = LocalizationStore()
     @State private var connectivity = ConnectivityMonitor()
+    /// The one session store per process, built here and handed to `RootView`. A store built in
+    /// a view's initializer runs again whenever SwiftUI re-evaluates this body (a theme,
+    /// appearance or language change) and restores the Keychain cookie snapshot over the live
+    /// session's — the previous account's cookies under the new account's id.
+    @State private var sessionStore: SessionStore
 
     init() {
         NativeMediaDropPaste.removeStagingRoot()
@@ -17,6 +22,9 @@ struct SchriftApp: App {
         // Before anything reads the account: an unfinished re-login must not pair the new
         // account with the previous one's restored cookies.
         SessionStore.forgetAccountAfterUnconfirmedHandover()
+        // After the forget, so the restored cookies are never paired with an account learned
+        // from an unconfirmed handover.
+        _sessionStore = State(initialValue: SessionStore())
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
         // account, so they go to the one signed in now, and nobody's when none is known.
         PendingDraftStore().assignOwnersToEarlierDrafts()
@@ -31,7 +39,7 @@ struct SchriftApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(sessionStore: sessionStore)
                 .environment(appearanceStore)
                 .environment(themeStore)
                 .environment(\.docsTheme, themeStore.selected)

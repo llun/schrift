@@ -23,6 +23,10 @@ final class SessionStore {
     /// still be the same account's. Persisted, because an unconfirmed handover outlives a relaunch.
     private static let webLoginConfirmedUserKey = "dev.llun.Schrift.webLoginConfirmedUser"
     private static let webLoginsSinceConfirmKey = "dev.llun.Schrift.webLoginsSinceConfirm"
+    /// Raised when a web login starts handing over cookies, cleared by the launch-time forget, a
+    /// sign-in that saved the cookies, or a sign-out. One-shot, unlike the counter: a launch that
+    /// already forgot must not forget again, or an offline launch stays read-only for good.
+    private static let forgetAccountAtLaunchKey = "dev.llun.Schrift.forgetAccountAtLaunch"
 
     private let userDefaults: UserDefaults
     private let keychain: KeychainStoring
@@ -131,10 +135,14 @@ final class SessionStore {
     /// the session the restored cookies belong to; nothing is deleted, only hidden until then.
     /// Once per launch, from `SchriftApp.init`: a store SwiftUI constructs again mid-session
     /// must not drop an account learned from the live cookies.
+    ///
+    /// One-shot: the flag is cleared here, so a later launch keeps the account it re-learned
+    /// from the restored cookies instead of staying read-only until the next sign-in.
     static func forgetAccountAfterUnconfirmedHandover(userDefaults: UserDefaults = .standard) {
-        guard userDefaults.integer(forKey: webLoginsSinceConfirmKey) > 0 else { return }
+        guard userDefaults.bool(forKey: forgetAccountAtLaunchKey) else { return }
         SignedInUserStore(userDefaults: userDefaults).clear()
         CurrentUserCacheStore(userDefaults: userDefaults).clear()
+        userDefaults.removeObject(forKey: forgetAccountAtLaunchKey)
     }
 
     init(
@@ -229,6 +237,12 @@ final class SessionStore {
         forgetSignedInIdentity()
         signedInUser.remember(userID)
         let cookiesPersisted = persistSessionCookies(for: serverURL)
+        // The forget flag goes only with the cookies it was raised for: a failed snapshot leaves
+        // the previous account's cookies in the Keychain, so the next launch must still forget
+        // this id rather than pair it with them.
+        if cookiesPersisted {
+            userDefaults.removeObject(forKey: Self.forgetAccountAtLaunchKey)
+        }
         self.serverURL = serverURL
         self.isAuthenticated = true
         // Serves a fresh login, a completed re-login sheet and a completed silent re-login.
@@ -304,6 +318,9 @@ final class SessionStore {
     /// completes no request bound to the previous session passes, and none
     /// bound while switching does either.
     func noteSessionCookiesWillChange() {
+        // Before the write: a process death between it and the counter bump would otherwise
+        // leave nothing to trigger the forget on the next launch.
+        userDefaults.set(true, forKey: Self.forgetAccountAtLaunchKey)
         generationClock.beginSwitch()
     }
 
@@ -366,6 +383,7 @@ final class SessionStore {
     }
 
     private func noteWebLoginHandedOver() {
+        userDefaults.set(true, forKey: Self.forgetAccountAtLaunchKey)
         userDefaults.set(
             userDefaults.integer(forKey: Self.webLoginsSinceConfirmKey) + 1, forKey: Self.webLoginsSinceConfirmKey)
     }
@@ -386,6 +404,7 @@ final class SessionStore {
         cookieStorage.removeCookies(since: .distantPast)
         userDefaults.removeObject(forKey: Self.webLoginConfirmedUserKey)
         userDefaults.removeObject(forKey: Self.webLoginsSinceConfirmKey)
+        userDefaults.removeObject(forKey: Self.forgetAccountAtLaunchKey)
         // A session change like any other: a native editor still mounted closes and reopens
         // (read-only, no account) instead of typing on under a forgotten identity.
         signInGeneration += 1
