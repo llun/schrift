@@ -989,7 +989,17 @@ named them yet) every open page is read-only with the note "Checking your accoun
 An edit open at that moment ends, kept for the account it belongs to. Editing comes back by itself
 once the account is named — in place for the same account; a page loaded while unconfirmed is
 reloaded as the named account. Pull to refresh, reconnect, foreground and a relaunch retry the
-check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). Nothing is written or
+check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). A relaunch after a
+re-login that was never confirmed forgets any account learned meanwhile before the previous
+cookies are restored (`SessionStore.forgetAccountAfterUnconfirmedHandover`), so the restored
+session is checked again rather than paired with the new account's id. The forget is one-shot:
+its own persisted flag is raised when a handover starts and consumed only once the restored
+snapshot is back — by the launch store after a successful restore, by a sign-in or background
+refresh that saved the cookies — and removed by a sign-out, so a transient Keychain read failure
+keeps it pending and a later launch keeps the account it re-learned from the restored cookies
+instead of staying read-only until the next sign-in. A build that predates the flag recorded the
+handover only in the web-login counter, so an absent flag with a non-zero counter is pending too.
+Nothing is written or
 sent for an unknown account. On a shared page where another account on this device has unsent
 classic edits, the page is read-only for this one with a note saying so
 (`hasClassicDraftOfAnotherAccount`, `.anotherAccountsEdits`); those edits stay safe until their
