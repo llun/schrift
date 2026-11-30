@@ -421,7 +421,8 @@ enum TableClipboard {
             guard let number = TableGrid.number(value) ?? float32(value) else { return "NaN" }
             if number.isNaN { return "NaN" }
             if number.isInfinite { return number > 0 ? "Infinity" : "-Infinity" }
-            // Whole numbers print their digits up to 1e21, which is past `Int`: format, never convert.
+            // Whole numbers below 1e21 print as digits. That range passes `Int`'s, so format rather than convert.
+            if number == 0 { return "0" }  // `%.0f` would print negative zero as "-0"
             if number == number.rounded(), abs(number) < 1e21 { return String(format: "%.0f", number) }
             return String(number)
         case .string(let string): return string

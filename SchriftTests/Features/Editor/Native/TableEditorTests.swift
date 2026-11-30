@@ -373,7 +373,7 @@ final class TableEditorTests: NativeEditingTestCase {
         table.textView.insertText("x")
         await table.settle()
         let after = await cellText(harness, 0, 0)
-        XCTAssertEqual(after, "x" + first, "the key was typed into the cell, not over it")
+        XCTAssertEqual(after, first + "x", "the key was typed into the cell, not over it")
     }
 
     /// A drag selection remembers the cell it started in. A peer removing that cell's row swaps

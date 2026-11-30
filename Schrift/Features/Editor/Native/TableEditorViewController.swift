@@ -997,7 +997,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
                 self.activate(ref, selecting: false)
             } else if let ref = self.order.first {
                 // A caret, not the cell's text selected: the next key must not replace a cell nobody was editing.
-                self.activate(ref, caret: .start)
+                self.activate(ref, caret: .end)
             } else {
                 self.active = nil
             }
