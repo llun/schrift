@@ -229,8 +229,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             autosaveInterval: .milliseconds(50),
-            availability: OnlineAvailability(userDefaults: env.defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(userDefaults: env.defaults))
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: model, isOffline: false, canUpdate: true)
@@ -276,8 +275,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             autosaveInterval: .milliseconds(50),
-            availability: OnlineAvailability(userDefaults: env.defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(userDefaults: env.defaults))
 
         let offlineOpen = NativeEditorOpen()
         defer { offlineOpen.close() }
@@ -348,7 +346,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
 
     // MARK: - 5. Stale Cached Responses & Offline Docs-6 Guard
 
-    func testStaleFormattedContentAndOfflineDocs6Guard() async throws {
+    func testOfflineDocs6CachedBodyOpensReadOnlyWithoutFetching() async throws {
         let offlineConnectivity = ConnectivityMonitor(
             monitoring: NetworkPathMonitoring { onChange in
                 onChange(false)
@@ -369,32 +367,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         guard case .readOnly(.offlineCached) = offlineOpen.route else {
             return XCTFail("offline with a cached Docs 6 body must be read-only, got \(offlineOpen.route)")
         }
-        XCTAssertTrue(env.model.isNativeRouteActive)
         XCTAssertNil(MockURLProtocol.lastRequest, "a cached offline open must not fetch")
-        offlineOpen.close()
-
-        // Active native session resists late formatted-content clobber.
-        let onlineEnv = makeAcceptanceEnvironment()
-        defer { onlineEnv.clean() }
-        let server = AcceptanceServerStub(owner: owner, state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: 1))
-        server.serverContent = "Stale server export"
-        server.install()
-        let open = NativeEditorOpen()
-        defer { open.close() }
-        await open.open(viewModel: onlineEnv.model, isOffline: false, canUpdate: true)
-        guard case .native = open.route else { return XCTFail("expected native session") }
-        await waitUntil { onlineEnv.model.contentCache.content(for: onlineEnv.documentID) != nil }
-        open.updateTitle("Fresh Native Title", viewModel: onlineEnv.model)
-        onlineEnv.model.rawMarkdown = "Initial native shadow"
-        let formattedCountBefore = server.log.count(ofMethod: "GET", urlContaining: "formatted-content")
-        await onlineEnv.model.load()
-        await onlineEnv.model.refresh()
-        XCTAssertTrue(onlineEnv.model.isNativeRouteActive)
-        XCTAssertEqual(onlineEnv.model.title, "Fresh Native Title")
-        XCTAssertEqual(onlineEnv.model.rawMarkdown, "Initial native shadow")
-        XCTAssertEqual(
-            server.log.count(ofMethod: "GET", urlContaining: "formatted-content"), formattedCountBefore)
-        XCTAssertFalse(onlineEnv.model.isEditing)
     }
 
     // MARK: - 6. Reading <-> Editing Mode Handoff & All-Hidden Checklist Settling
@@ -1193,7 +1166,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     private func makeAcceptanceEnvironment(
         autosaveInterval: Duration = .seconds(10),
         connectivity: ConnectivityMonitor? = nil,
-        nativeEditorEnabled: (@MainActor () -> Bool)? = nil
     ) -> AcceptanceEnv {
         MockURLProtocol.reset()
         let suite = "NativeEditorAcceptanceTests.\(UUID())"
@@ -1222,7 +1194,6 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
                 attachmentStore: attachmentStore,
                 listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = nativeEditorEnabled ?? { true }
             coordinator.nativeSessions = nativeSessions
             let availability =
                 connectivity.map { OnlineAvailability(connectivity: $0, userDefaults: defaults) }
@@ -1231,8 +1202,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
                 client: client, documentID: documentID, title: "Acceptance Title", saveCoordinator: coordinator,
                 signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content,
                 childrenCache: children, listCache: DocumentCacheStore(userDefaults: defaults),
-                autosaveInterval: autosaveInterval, availability: availability,
-                nativeEditorEnabled: nativeEditorEnabled)
+                autosaveInterval: autosaveInterval, availability: availability)
         }
         let model = makeModel()
         return AcceptanceEnv(

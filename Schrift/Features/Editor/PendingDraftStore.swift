@@ -26,11 +26,11 @@ struct PendingDraft: Codable, Equatable, Sendable {
     ///
     /// It has to be persisted, not merely re-derivable. The in-memory record alone meant a
     /// conflict the app had already *detected and shown the user* evaporated on process death:
-    /// on the next launch `restoreLocalContent` puts the draft on screen synchronously and
-    /// `hasLoadedContent` unblocks editing **before** any revalidation returns, so a Done tap
-    /// or an autosave could reach `enqueue` with `conflicts` still empty — and push a full
-    /// overwrite over the co-author's body the user had literally just been warned about. Rule
-    /// 1 and the baseline are persisted for the same reason; the hold is no different.
+    /// on the next launch the native open restores the draft and mounts a typeable session
+    /// **before** any revalidation returns, so a save could reach `enqueue` with `conflicts`
+    /// still empty — and push a full overwrite over the co-author's body the user had literally
+    /// just been warned about. Rule 1 and the baseline are persisted for the same reason; the
+    /// hold is no different.
     let conflictServerUpdatedAt: Date?
     /// Presence reserves this draft for raw replay, even with the switch off.
     /// Missing on older drafts; never silently migrate those into a replica.

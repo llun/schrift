@@ -77,7 +77,10 @@ final class APIDiagnosticsLogTests: XCTestCase {
         log.record(RequestFailure(method: "GET", path: "documents/0/formatted-content/", statusCode: 410, body: Data()))
 
         XCTAssertEqual(log.failure(after: marker)?.statusCode, 403, "unfiltered, the first is the list's")
-        XCTAssertEqual(log.failure(after: marker, where: isBodyReadFailure)?.statusCode, 404)
-        XCTAssertNil(log.failure(after: log.marker(), where: isBodyReadFailure))
+        let notTheList = { (failure: RequestFailure) in
+            !(failure.method == "GET" && failure.path.hasSuffix("/children/"))
+        }
+        XCTAssertEqual(log.failure(after: marker, where: notTheList)?.statusCode, 404)
+        XCTAssertNil(log.failure(after: log.marker(), where: notTheList))
     }
 }

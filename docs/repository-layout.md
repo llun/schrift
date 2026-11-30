@@ -95,7 +95,7 @@ Schrift/
 │   │                    in the content cache, no request of its own — docs has no
 │   │                    attachments listing API)
 │   ├── Options/ Share/
-│   └── Editor/          block editor, save coordinator, drafts, content cache,
+│   └── Editor/          native editor, save coordinator, drafts, content cache,
 │                        file attachments (AttachmentDisplay classifier +
 │                        AttachmentLoader + AttachmentCacheStore + AttachmentCardView),
 │                        Pages tree drawer (PagesTreeDrawer + PagesTreeViewModel,
@@ -112,15 +112,15 @@ Schrift/
 │                        photo insert (ImagePreparation),
 │                        leaf nesting restored from the block tree (LeafNestingOverlay),
 │                        in-app document links (DocumentLink),
-│                        inline rendering (BlockTextView glyph suppression, HiddenSyntaxSelection,
-│                        InlineTextStyle) + link authoring (MarkdownLinkEditing, LinkEditorSheet,
-│                        the `[[` page picker: PageLinkPicker + PageLinkPickerView),
-│                        the one style table BOTH surfaces draw from (EditorBlockStyle:
+│                        inline rendering (InlineTextStyle, AttributedDocumentProjection) + link
+│                        authoring (LinkEditorSheet, the `[[` page picker: PageLinkPicker +
+│                        PageLinkPickerView) and link URL validation (MarkdownLinkEditing),
+│                        the reading surface's style table (EditorBlockStyle:
 │                        EditorBlockMetrics, blockTextAppearance, editorBlockDecoration,
 │                        EditorBlockAdornment) + the shared EditorDocumentHeader and the
 │                        EditorScrollAnchorStore that carries scroll position across the
-│                        reading ↔ editing swap (EditorScrollTarget names the editing
-│                        canvas's rows for its own ScrollViewReader, nothing more),
+│                        reading ↔ editing swap (EditorScrollTarget names a block for the
+│                        native canvas's jump),
 │                        "continue reading" (ReadingPositionStore, ReadingPositionSession,
 │                        BackToTopPill — see Persistence),
 │                        read-only version history (VersionHistoryViewModel,

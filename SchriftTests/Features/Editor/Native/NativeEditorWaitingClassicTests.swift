@@ -26,7 +26,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         guard case .waitingClassicEdits = open.route else {
             return XCTFail("an offline classic draft must route to .waitingClassicEdits, got \(open.route)")
         }
-        XCTAssertTrue(env.model.isNativeRouteActive)
         XCTAssertEqual(env.model.title, "Offline Title")
         XCTAssertEqual(server.log.methods, [], "offline open must issue zero network requests")
         XCTAssertEqual(env.coordinator.nativeOwnership(documentID: env.documentID), .none)
@@ -973,7 +972,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             return XCTFail(
                 "post-Discard offline reopen must settle on .unavailable(.offlineNeverOpened), got \(open.route)")
         }
-        XCTAssertTrue(env.model.isNativeRouteActive)
     }
 
     func testReconnectWhileOpenAwaitsClosingStartsDrainAndReopensNatively() async throws {
@@ -1017,8 +1015,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             contentCache: env.model.contentCache,
             childrenCache: env.model.childrenCache,
             listCache: env.model.listCache,
-            availability: env.model.availability,
-            nativeEditorEnabled: { true })
+            availability: env.model.availability)
 
         env.defaults.set(true, forKey: "schrift.workOffline")
         waitingModel.availability.preferencesChanged()
@@ -1029,7 +1026,9 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let openTask = Task {
             await open.open(viewModel: waitingModel, isOffline: true, canUpdate: true)
         }
-        await waitUntil { closeGate.waiting == 1 && waitingModel.isNativeRouteActive }
+        // `isOpen` flips at the top of `open()`, before it awaits `closing`: waiting on it
+        // proves the open has begun and is suspended there, not merely that the close is.
+        await waitUntil { closeGate.waiting == 1 && open.isOpen }
 
         // 4. Reconnect while `open()` is still awaiting `closing` (`.loading`).
         env.defaults.set(false, forKey: "schrift.workOffline")
@@ -1110,8 +1109,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             PendingDraft(
                 documentID: env.documentID, title: "Doc A", markdown: "Waiting body", updatedAt: Date()))
         // Document B: another local document whose create POST runs first in the shared pass.
-        // Disable native conversion so Document B stays a classic create that POSTs cleanly.
-        env.coordinator.nativeEditorEnabled = { false }
+        // No Docs 6 config is cached, so Document B stays a classic create that POSTs cleanly.
         let otherLocal = env.coordinator.createLocalDocument(
             title: "Other Local Doc", parentID: nil, ownerUserID: owner, seedMarkdown: "Other body")
         // Retain a writable open editor on `createdServerID` so `replayCreate` POSTs and checkpoints
@@ -1338,7 +1336,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         host.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         host.view.layoutIfNeeded()
         XCTAssertEqual(host.view.bounds.size, CGSize(width: 390, height: 844))
-        XCTAssertFalse(env.model.isEditing, "waiting route must stay read-only")
         XCTAssertNil(pasted)
 
         // Trigger the shell's Copy text action path and verify the formatted payload reaches the pasteboard.
@@ -1375,7 +1372,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 childrenCache: model.childrenCache,
                 serverOrigin: model.client.serverOrigin,
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             return EditorViewModel(
                 client: model.client,
                 documentID: documentID ?? self.documentID,
@@ -1385,8 +1381,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
                 contentCache: model.contentCache,
                 childrenCache: model.childrenCache,
                 listCache: model.listCache,
-                availability: model.availability,
-                nativeEditorEnabled: { true })
+                availability: model.availability)
         }
 
         func clean() {
@@ -1433,7 +1428,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             childrenCache: childrenCache,
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
         let documentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
         let model = EditorViewModel(
             client: client,
@@ -1444,8 +1438,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             contentCache: contentCache,
             childrenCache: childrenCache,
             listCache: listCache,
-            availability: availability,
-            nativeEditorEnabled: { true })
+            availability: availability)
         return Env(
             documentID: documentID, defaults: defaults, suite: suite, directory: directory,
             drafts: drafts, creates: creates, deletes: deletes, replicaStore: replicaStore,

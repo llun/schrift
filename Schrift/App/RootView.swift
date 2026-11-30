@@ -328,8 +328,15 @@ private struct AuthenticatedHomeContainer: View {
 
 struct RootView: View {
     @Environment(ConnectivityMonitor.self) private var connectivity
-    @State private var sessionStore = SessionStore()
+    /// The app's one store (`SchriftApp`), never one built here: this view's initializer runs
+    /// again whenever the app's body re-evaluates, and a fresh store restores the Keychain
+    /// cookie snapshot over the live session's.
+    @State private var sessionStore: SessionStore
     @State private var recentServers = RecentServersStore()
+
+    init(sessionStore: SessionStore) {
+        _sessionStore = State(initialValue: sessionStore)
+    }
 
     var body: some View {
         if sessionStore.isAuthenticated, let serverURL = sessionStore.serverURL {
@@ -373,7 +380,7 @@ struct RootView: View {
 }
 
 #Preview {
-    RootView()
+    RootView(sessionStore: SessionStore())
         .environment(LocalizationStore())
         .environment(AppearanceStore())
         .environment(ThemeStore())

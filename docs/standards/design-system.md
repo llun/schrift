@@ -43,12 +43,10 @@
   Live views read `@Environment(\.docsTheme)` and use `theme.colors`; pure style
   resolvers receive `theme: AppTheme = .white` explicitly and use `DocsPalette`.
   Never remap raw hex numbers globally (page and on-brand can both be white), use a
-  mutable global palette, or reset identity with `.id(theme)`. The UIKit editor row
-  passes its theme into the shared block/inline resolvers and `BlockTextStyling`,
-  restyling in place without dirty/save/content/selection changes. A theme change
-  that lands while UIKit owns marked (IME) text repaints only after commit:
-  `reconcile` returns before the styling comparison, and #159's composition
-  handoff styling must carry the row's theme too. Container chrome White's light
+  mutable global palette, or reset identity with `.id(theme)`. The native editor's
+  UIKit surface takes the theme through `NativeBlockControls.theme` and the inline
+  chip attachments; a change only redraws chrome, never storage or selection.
+  Container chrome White's light
   page hid is easy to miss: `HomeSplitView` paints `surfacePage` behind the whole
   `NavigationSplitView`, or the status-bar strip and the margin around the
   floating sidebar show the system white/black (`ThemeFlowTests
@@ -116,8 +114,8 @@
     **`.docsScaledFont(size:weight:relativeTo:)`**, which keeps the exact
     reference size and still scales. Everything else uses `DocsFont.*` — a bare
     `Font.system(size:)` is the thing both helpers exist to avoid;
-  - the block editor's UIKit fonts (`blockTextStyling`, the one place the app
-    builds `UIFont`s) go through **`scaledUIFont(_:for:dynamicTypeSize:)`**
+  - the block editor's UIKit fonts (`BlockTextAppearance.uiFont(dynamicTypeSize:)`)
+    go through **`scaledUIFont(_:for:dynamicTypeSize:)`**
     (`UIFontMetrics`). Scaling changes only the rendered size, never the buffer,
     so every `NSRange` stays the source offset it always was — see the
     zero-width-syntax rule under [Editor](editor-save.md#editor--the-on-device-save-coreyjs).
@@ -161,8 +159,8 @@
   render it with `MaterialSymbol(_:size:fill:)` — **never** `Image(systemName:)`.
   It **scales with Dynamic Type by default** (relative to `.body`), so a glyph
   stays proportionate to the text beside it; pass `scales: false` for a glyph in
-  a hard-bounded box that would crop it instead — `IconButton`, whose row of
-  up to seven in the formatting bar scrolls inside a fixed width budget, and `DocIcon`,
+  a hard-bounded box that would crop it instead — `IconButton`, whose glyph sits in
+  a hard-bounded 44pt circle, and `DocIcon`,
   which scales its glyph and box together from one value.
   `IconButton(icon:)` takes a `MaterialIcon`; a `ToolbarItem`'s icon-only label
   uses `ToolbarIcon` (template image) and `.buttonBorderShape(.circle)`, with fixed
@@ -202,39 +200,12 @@
   floor; text controls may grow with Dynamic Type. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and the 44pt buttons don't grow with Dynamic
-  Type. The formatting bar's five square actions (240pt) fit every supported iPhone
-  column, even under Display Zoom. The seven on a list item (adding Outdent and
-  Indent, 332pt) fit the standard 343pt-or-wider column but overflow narrower ones:
-  a screen Display Zoom narrows to 320pt (leaving a 288pt column) and narrow
-  iPad containers (Slide Over, ⅓ split). There `EditorFormattingBar` scrolls
-  horizontally inside the editor's offered width, preserving 44pt squares and screen
-  geometry, and a ~24pt gradient (`mask`) fades the edge with hidden buttons
-  (`scrollFadeEdges`, fed by `onScrollGeometryChange`; none when the row fits).
-  `EditorFormattingBarTests` covers both the width containment and row height.
-  **Family buttons: one text-style button for bold/italic/link (`TextStyleFormat`),
-  one list button for all three list kinds (`ListFormat`) and one for quote/code
-  (`QuoteFormat`)**, in the order add, text style, list, [outdent, indent], quote/code,
-  attach. All three are `FormattingBarChoice`s; the list and quote ones are also
-  `FormattingBarFormat`s (block kinds). A text-style tap applies the default (bold
-  `**`, italic `_`, or the link editor) and the whole family, button and choices, is
-  disabled exactly when `canEditLink` is false, the one case none of its members can
-  act (as `canOfferAttach` does for attach); the default is remembered in
-  `schrift.editor.defaultTextStyle`. A list or quote tap applies
-  the family's remembered default (`…defaultListFormat` / `…defaultQuoteFormat`, local preferences), toggling a block already of that
-  kind — checked or not, any code language — back to a paragraph
-  (`blockKindAfterTapping`), and a long press (`IconButton.longPressAction`, also
-  exposed as a named VoiceOver action) swaps the row in place for Close + the
-  family's members. A pick applies that kind and becomes the default, and is *not*
-  a toggle (`blockKindAfterChoosing`): picking the kind a block already has leaves
-  it, checked state and code language included. A new family is a new conforming
-  enum (a `FormattingBarChoice`, or a `FormattingBarFormat` for block kinds) plus a `Family` case in the bar — not another choices view. The
-  choices replace the row rather than opening a system `Menu`, so nothing but the
-  bar's own plain buttons competes with the text view mid-edit.
-  **Attach is the one *tap*-to-choose slot**: the bar's last button
-  (`attach_file`) swaps the row for Close + Photo + File on a tap, because neither
-  upload is a sensible default — it shares the `Family` swap rather than adding a
-  `Menu`. It is disabled only when neither choice can be offered; offline it opens
-  with File disabled (Photo queues, File has no queue).
+  Type. `NativeFormattingBar` is a horizontal `ScrollView` of 44pt circles — block
+  menu, attach, bold, italic, underline, strike, code, link, text colour, background
+  colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
+  every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
+  marks a mark that is on. Attach is a `Menu` of the media blocks the slash menu
+  offers; the block menu opens `NativeBlockMenu` in a popover.
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest
@@ -268,7 +239,7 @@
   **stack in a
   height-bounded container** hands its children a concrete proposal, which is
   what `editingSurface`'s
-  `VStack(spacing: 0)` did (the editing canvas is a bare `BlockEditorView` now
+  `VStack(spacing: 0)` did (the editing canvas is a bare `NativeTextView` now
   and the status lives inside its `ScrollView` — but the rule is about the
   container shape, not that one call site, and any stack you put in a
   height-bounded container behaves this way), and there `SaveStatusIndicator`'s
@@ -309,8 +280,7 @@
   which is why it survived a whole design refresh on `Delete document`,
   `Sign out` and both conflict-resolution rows — check that by tapping the
   *padding*, not the text. The *geometry* a fill-the-row label demands is not
-  invisible: host the view and measure it (`SaveStatusIndicatorTests`,
-  `EditorFormattingBarTests`), because a control that claims the height or width
+  invisible: host the view and measure it (`SaveStatusIndicatorTests`), because a control that claims the height or width
   it is offered takes it out of whatever it shares a stack with. Three things
   about measuring a label *inside* a row, which cost `PagesTreeDrawerTests` a red
   CI round to learn. `sizeThatFits` reports the row and **cannot see this class

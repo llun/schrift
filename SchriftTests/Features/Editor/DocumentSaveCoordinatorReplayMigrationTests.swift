@@ -1041,7 +1041,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                 serverOrigin: client.serverOrigin,
                 mediaCheckRetryInterval: .milliseconds(10),
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             coordinator.nativeSessions = registry
             coordinator.nativeCommitInterval = .milliseconds(10)
             return coordinator
@@ -1238,7 +1237,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let local = coord.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: user)
         let localScope = ReplicaScope(
@@ -1285,7 +1283,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        relaunched.nativeEditorEnabled = { true }
         await relaunched.syncPendingDrafts()
 
         XCTAssertNil(creates.create(for: local.id))
@@ -1321,7 +1318,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let local = coord.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: user)
         let localScope = ReplicaScope(
@@ -1354,7 +1350,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        relaunched.nativeEditorEnabled = { true }
         await relaunched.syncPendingDrafts()
 
         XCTAssertNil(creates.create(for: local.id))
@@ -1403,7 +1398,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                 serverOrigin: client.serverOrigin,
                 mediaCheckRetryInterval: .milliseconds(10),
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             coordinator.nativeSessions = registry
             coordinator.nativeCommitInterval = .milliseconds(10)
             _ = availability
@@ -1424,8 +1418,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: offlineCoord,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let open = NativeEditorOpen()
         open.registry = registry
         await open.open(viewModel: viewModel, isOffline: true, canUpdate: true)
@@ -1543,7 +1536,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         // Simulates reviveAsLocalDocument seeding non-empty markdown into checkpoint with outbox: [].
         let localDoc = coord.createLocalDocument(
@@ -1626,7 +1618,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let local = coord.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: user)
         let localScope = ReplicaScope(
@@ -1665,7 +1656,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        relaunched.nativeEditorEnabled = { true }
         await relaunched.syncPendingDrafts()
 
         XCTAssertNil(creates.create(for: local.id))
@@ -1718,7 +1708,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                 serverOrigin: client.serverOrigin,
                 mediaCheckRetryInterval: .milliseconds(10),
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             coordinator.nativeSessions = registry
             coordinator.nativeCommitInterval = .milliseconds(10)
             return coordinator
@@ -1739,8 +1728,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: offlineCoord,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let localOpen = NativeEditorOpen()
         localOpen.registry = registry
         await localOpen.open(viewModel: localModel, isOffline: true, canUpdate: true)
@@ -1821,8 +1809,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: onlineCoord,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let serverOpen = NativeEditorOpen()
         serverOpen.registry = registry
         await serverOpen.open(viewModel: serverModel, isOffline: false, canUpdate: true)
@@ -1904,7 +1891,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                 serverOrigin: client.serverOrigin,
                 mediaCheckRetryInterval: .milliseconds(10),
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             coordinator.nativeSessions = registry
             coordinator.nativeCommitInterval = .milliseconds(10)
             return coordinator
@@ -1925,8 +1911,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: offlineCoord,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let localOpen = NativeEditorOpen()
         localOpen.registry = registry
         await localOpen.open(viewModel: localModel, isOffline: true, canUpdate: true)
@@ -2026,8 +2011,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: relaunchedCoord,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let serverOpen = NativeEditorOpen()
         serverOpen.registry = registry
         await serverOpen.open(viewModel: serverModel, isOffline: false, canUpdate: true)
@@ -2096,7 +2080,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let localDoc = coord.createLocalDocument(
             title: "Offline Seed", parentID: nil, ownerUserID: user, seedMarkdown: "Must survive empty server replica")
@@ -2153,7 +2136,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
-        relaunched.nativeEditorEnabled = { true }
         await relaunched.syncPendingDrafts()
 
         await waitUntil {
@@ -2208,7 +2190,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                 childrenCache: childrenCache,
                 serverOrigin: client.serverOrigin,
                 backgroundTasks: .noop, sleep: neverSleep)
-            coordinator.nativeEditorEnabled = { true }
             return coordinator
         }
 
@@ -2292,8 +2273,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             saveCoordinator: relaunched,
             signedInUser: SignedInUserStore(userDefaults: defaults),
             contentCache: contentCache, childrenCache: childrenCache, listCache: listCache,
-            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults),
-            nativeEditorEnabled: { true })
+            availability: OnlineAvailability(connectivity: nil, userDefaults: defaults))
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: serverModel, isOffline: false, canUpdate: true)
@@ -2337,7 +2317,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        failingCoord.nativeEditorEnabled = { true }
 
         let local1 = failingCoord.createLocalDocument(
             title: "Failed Create", parentID: nil, ownerUserID: user, seedMarkdown: "Fallback body")
@@ -2384,10 +2363,12 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
                      "depth":1,"numchild":0,"path":"0001","link_reach":"restricted","link_role":"reader","user_role":"owner"}
                     """.utf8), error: nil)
         }
+        // A failing replica create is what leaves this page a classic draft with no replica,
+        // the shape the manifest-less marker below is about.
         let classicCoord = DocumentSaveCoordinator(
             client: client,
             draftStore: drafts,
-            replicaStore: healthyStore,
+            replicaStore: failingStore,
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
@@ -2395,7 +2376,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        classicCoord.nativeEditorEnabled = { false }
         let local2 = classicCoord.createLocalDocument(
             title: "Revived Classic", parentID: nil, ownerUserID: user, seedMarkdown: "Revived classic body")
         let scope2 = ReplicaScope(
@@ -2421,7 +2401,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        relaunched.nativeEditorEnabled = { true }
         await relaunched.syncPendingDrafts()
 
         await waitUntil { creates.create(for: local2.id) == nil && drafts.draft(for: self.serverID) == nil }
@@ -2478,7 +2457,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let localDoc = coord.createLocalDocument(title: "Quarantined", parentID: nil, ownerUserID: user)
         var record = try XCTUnwrap(creates.create(for: localDoc.id))
@@ -2539,7 +2517,6 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: client.serverOrigin,
             backgroundTasks: .noop, sleep: neverSleep)
-        coord.nativeEditorEnabled = { true }
 
         let localDoc = coord.createLocalDocument(title: "Account A Doc", parentID: nil, ownerUserID: user)
         var record = try XCTUnwrap(creates.create(for: localDoc.id))

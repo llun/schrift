@@ -148,7 +148,8 @@ final class DocumentActionsMoveTests: DocumentActionsTestCase {
         record.syncedServerID = serverID
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
-            client: env.client, draftStore: env.drafts, contentCache: env.contentCache,
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
             createStore: env.creates, deleteStore: env.deletes,
             listCache: DocumentCacheStore(userDefaults: env.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),

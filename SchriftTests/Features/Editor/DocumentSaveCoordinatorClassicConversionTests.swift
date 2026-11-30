@@ -4,8 +4,8 @@ import XCTest
 
 /// Converting a page this device created but never POSTed from a classic Markdown draft to a
 /// native replica, so it opens in the native editor instead of waiting for its classic draft to
-/// sync. Every test pins the switch and the cached server config explicitly: both decide whether
-/// anything runs at all.
+/// sync. Every test pins the cached server config explicitly: it decides whether anything runs
+/// at all.
 @MainActor
 final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
     private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!
@@ -140,7 +140,6 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults), serverOrigin: origin,
             mediaCheckMaxAttempts: 1, mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop,
             sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { true }
         return Environment(
             coordinator: coordinator, drafts: drafts, attachments: attachments, creates: creates,
             replicaStore: replicaStore, defaults: defaults)
@@ -255,18 +254,6 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
     }
 
     // MARK: - Skips
-
-    func testSkipsWhenTheSwitchIsOff() {
-        let defaults = makeDefaults()
-        seedClassicCreate(defaults, markdown: "# Notes")
-        cacheDocs6(defaults)
-        let env = makeEnvironment(sharing: defaults)
-        env.coordinator.nativeEditorEnabled = { false }
-
-        env.coordinator.convertUnsentClassicCreates()
-
-        assertStaysClassic(env, markdown: "# Notes")
-    }
 
     func testSkipsWithoutACachedDocs6Config() {
         let defaults = makeDefaults()
@@ -573,9 +560,10 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
     // MARK: - Crash order
 
     /// A death between re-keying the records and creating the replica leaves native records on a
-    /// classic page with no replica. If the next pass migrates it classically (here: the switch
-    /// is off), the records must go back to classic so the photo uploads through the classic
-    /// replay; left native, their commit finds no replica, answers `.gone` and deletes the bytes.
+    /// classic page with no replica. If the next pass migrates it classically (here: no cached
+    /// Docs 6 config), the records must go back to classic so the photo uploads through the
+    /// classic replay; left native, their commit finds no replica, answers `.gone` and deletes
+    /// the bytes.
     func testANativeRecordOnAClassicallyMigratedPageUploadsAsClassic() async throws {
         try await assertNativeRecordUploadsAsClassic(withOwnershipMarker: false)
     }
@@ -593,7 +581,6 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
         let photo = seedPhoto(defaults)
         let markdown = "![](\(photo.placeholder))"
         seedClassicCreate(defaults, markdown: markdown)
-        cacheDocs6(defaults)
         let blockID = photo.localID.uuidString.lowercased()
         let store = PendingAttachmentStore(userDefaults: defaults, directory: attachmentDirectory)
         let classic = try XCTUnwrap(store.attachment(for: photo.localID))
@@ -609,7 +596,6 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
             XCTAssertEqual(env.replicaStore.ownershipStore?.mark(scope), true)
             XCTAssertNil(try env.replicaStore.manifest(for: scope))
         }
-        env.coordinator.nativeEditorEnabled = { false }
         stubPipeline(log: log, bodies: BodyRecorder())
 
         await env.coordinator.syncPendingDrafts()

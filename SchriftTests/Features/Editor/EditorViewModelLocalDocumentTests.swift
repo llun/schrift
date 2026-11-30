@@ -39,7 +39,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// synchronously — so persisting a synthetic there hands the previous user's draft, title
     /// and body, to whoever signs in next, who can then edit or delete it.
     func testALocalSubpageIsNeverPersistedIntoTheSharedChildrenCache() async throws {
-        let env = makeEnvironment()
+        let env = makeEnvironment(docs6Config: true)
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
             saveCoordinator: env.coordinator, signedInUser: makeSignedInUser(),
@@ -71,7 +71,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// never seen. Without the read-time merge it simply disappears, and if its replay parks
     /// it is unreachable from every list in the app while its body sits on disk.
     func testALocalSubpageSurvivesASuccessfulChildrenFetch() async throws {
-        let env = makeEnvironment()
+        let env = makeEnvironment(docs6Config: true)
         let signedIn = makeSignedInUser()
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
@@ -100,7 +100,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// `subpages` itself. That is what makes it removable: the merge withholds it the instant
     /// its record dies, while a row pushed into the fetched array is one nothing can take back.
     func testAnOfflineSubpageNeverEntersTheFetchedChildrenArray() async throws {
-        let env = makeEnvironment()
+        let env = makeEnvironment(docs6Config: true)
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
             saveCoordinator: env.coordinator, signedInUser: makeSignedInUser(),
@@ -131,7 +131,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// (`guard !local.isEmpty`) and hands back `subpages` unfiltered, and offline nothing
     /// refetches the level to correct it.
     func testDeletingAnOfflineSubpageUnderAServerParentRemovesItsRow() async throws {
-        let env = makeEnvironment()
+        let env = makeEnvironment(docs6Config: true)
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
             saveCoordinator: env.coordinator, signedInUser: makeSignedInUser(),
@@ -240,7 +240,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         MockURLProtocol.stubHandler = { _ in
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
-        let env = makeEnvironment()
+        let env = makeEnvironment(docs6Config: true)
         let signedIn = makeSignedInUser()
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
@@ -260,7 +260,6 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
         let env = makeEnvironment()
-        env.coordinator.nativeEditorEnabled = { true }
         let viewModel = EditorViewModel(
             client: env.viewModel.client, documentID: documentID, title: "Doc",
             saveCoordinator: env.coordinator, signedInUser: makeSignedInUser())
@@ -299,7 +298,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             log.record(request)
             return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
         }
-        let env = makeLocalEnvironment()
+        let env = makeLocalEnvironment(docs6Config: true)
 
         let added = await env.viewModel.addSubpage()
         let child = try XCTUnwrap(added)
@@ -313,7 +312,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         XCTAssertEqual(env.viewModel.mergedSubpages?.map(\.id), [child.id], "and it shows immediately")
     }
 
-    /// With the native editor on and no cached server config there is no collaboration org to
+    /// With no cached server config there is no collaboration org to
     /// seed a replica from, so "Add a subpage" asks the user to go online instead of minting a
     /// classic draft.
     func testAddSubpageAsksToGoOnlineWhenTheNativeEditorHasNoCachedConfig() async {
@@ -321,7 +320,6 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             .init(statusCode: 404, headers: [:], body: Data(), error: nil)
         }
         let env = makeLocalEnvironment()
-        env.coordinator.nativeEditorEnabled = { true }
 
         let child = await env.viewModel.addSubpage()
 
@@ -343,7 +341,7 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
             log.record(request)
             return .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
-        let env = makeLocalEnvironment()
+        let env = makeLocalEnvironment(docs6Config: true)
         env.viewModel.handleDidDelete()
 
         let child = await env.viewModel.addSubpage()
@@ -384,70 +382,11 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
     /// account-scoped nor cleared on sign-out, so a level keyed by a local parent id would
     /// serve the previous user's document to the next one.
     func testAddSubpageUnderALocalParentWritesNoChildrenCacheLevel() async {
-        let env = makeLocalEnvironment()
+        let env = makeLocalEnvironment(docs6Config: true)
 
         _ = await env.viewModel.addSubpage()
 
         XCTAssertNil(env.children.children(for: env.document.id))
     }
 
-    /// Opening a locally-created document must issue **no** request. Its id is client-minted,
-    /// so every fetch 404s — and `revalidate`'s catch calls `becomeUnavailable`, which clears
-    /// `hasLoadedContent` and leaves a document the user is writing in reading "no longer
-    /// available". Nothing is lost when that happens, but the screen is unusable, which is the
-    /// whole feature.
-    func testOpeningALocalDocumentRendersItsDraftAndIssuesNoRequest() async {
-        let log = RequestRecorder()
-        MockURLProtocol.stubHandler = { request in
-            log.record(request)
-            return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
-        }
-        let env = makeLocalEnvironment()
-        env.coordinator.enqueue(documentID: env.document.id, title: "Notes", markdown: "# Written offline")
-
-        await env.viewModel.load()
-
-        XCTAssertEqual(log.methods.count, 0, "no request may name a client-minted id")
-        XCTAssertTrue(env.viewModel.hasLoadedContent, "and the screen is usable")
-        XCTAssertFalse(env.viewModel.isUnavailable)
-        XCTAssertEqual(env.viewModel.currentMarkdown(), "# Written offline")
-    }
-
-    /// Pull-to-refresh is the other way in, and it must not tear the screen down either.
-    func testRefreshingALocalDocumentDoesNotTearTheScreenDown() async {
-        let log = RequestRecorder()
-        MockURLProtocol.stubHandler = { request in
-            log.record(request)
-            return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
-        }
-        let env = makeLocalEnvironment()
-        env.coordinator.enqueue(documentID: env.document.id, title: "Notes", markdown: "# Written offline")
-        await env.viewModel.load()
-
-        await env.viewModel.refresh()
-        await env.viewModel.loadChildren()
-
-        XCTAssertEqual(log.methods.count, 0)
-        XCTAssertFalse(env.viewModel.isUnavailable)
-        XCTAssertEqual(env.viewModel.currentMarkdown(), "# Written offline")
-    }
-
-    /// File has nothing to upload against on a local document: selecting it must not open the importer, and
-    /// must leave the typed "/file" alone rather than eat it.
-    func testSelectingTheFileSlashItemOnALocalDocumentDoesNotPresentTheImporter() async throws {
-        let env = makeLocalEnvironment()
-        let viewModel = env.viewModel
-        await viewModel.load()
-        viewModel.startEditing()
-        let block = try XCTUnwrap(viewModel.blocks.first)
-        viewModel.focusedBlockID = block.id
-        viewModel.updateText(blockID: block.id, text: "/file")
-
-        XCTAssertTrue(viewModel.isLocalDocument)
-        XCTAssertFalse(viewModel.canInsertAttachment)
-        viewModel.applySlashSelection(try XCTUnwrap(allSlashMenuItems.first { $0.action == .insertAttachment }))
-
-        XCTAssertFalse(viewModel.isAttachmentImporterPresented)
-        XCTAssertEqual(viewModel.blocks.first?.text, "/file")
-    }
 }

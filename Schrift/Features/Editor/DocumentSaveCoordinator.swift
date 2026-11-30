@@ -233,16 +233,6 @@ final class DocumentSaveCoordinator {
     /// Bumped on every mutation, so an `@Observable` consumer (the image leaf's pending/failed
     /// state) re-reads. Same role `pendingCreatesVersion` plays for local documents.
     private(set) var pendingAttachmentsVersion = 0
-    /// Callbacks that rewrite an *open editor's* in-memory copy in the same turn the draft is
-    /// rewritten. See `commitResolvedAttachment` for why that turn must not be split.
-    ///
-    /// Keyed by document **and** by a per-registration token, so several editors on one document
-    /// (two tabs, iPad split view) each get called. A single slot per document was last-write-
-    /// wins: the second screen's registration silently disabled the first, and a pop-then-push
-    /// could have the first screen's deferred teardown clear the second's — after which that
-    /// editor's next flush would reintroduce a placeholder whose record is gone, which is
-    /// precisely the wedge this observer exists to prevent.
-    private var attachmentRewriteObservers: [UUID: [UUID: @MainActor (String, String) -> Void]] = [:]
     /// Fired after a locally-created document has been re-keyed onto its server id.
     ///
     /// The list that was showing it needs to *refetch*, not merely re-derive: the local row is
@@ -810,7 +800,7 @@ final class DocumentSaveCoordinator {
 
     /// True when a local create would have no collaboration org to seed a native replica from,
     /// so the caller must ask the user to go online rather than mint a classic draft.
-    var localCreateNeedsServerSetup: Bool { nativeEditorEnabled() && cachedDocs6Org() == nil }
+    var localCreateNeedsServerSetup: Bool { cachedDocs6Org() == nil }
 
     private func cachedDocs6Org() -> String? {
         guard let config = cachedServerConfig(), config.usesCollaborationYDocServer else { return nil }
@@ -1153,7 +1143,7 @@ final class DocumentSaveCoordinator {
             documentID: record.localID, title: title, markdown: seedMarkdown,
             updatedAt: record.createdAt, ownerUserID: ownerUserID)
         var createdScope: ReplicaScope?
-        if nativeEditorEnabled(), !client.serverOrigin.isEmpty, let org = cachedDocs6Org() {
+        if !client.serverOrigin.isEmpty, let org = cachedDocs6Org() {
             let scope = ReplicaScope(
                 serverOrigin: client.serverOrigin, ownerUserID: ownerUserID, org: org,
                 documentID: record.localID)
@@ -1196,7 +1186,7 @@ final class DocumentSaveCoordinator {
     /// single form is called by the open route itself, which is about to replace that screen's
     /// content with the replica.
     func convertUnsentClassicCreates() {
-        guard nativeEditorEnabled(), cachedDocs6Org() != nil else { return }
+        guard cachedDocs6Org() != nil else { return }
         for documentID in Array(pendingCreates.keys) where !hasOpenEditor(documentID: documentID) {
             convertUnsentClassicCreate(documentID: documentID)
         }
@@ -1218,7 +1208,7 @@ final class DocumentSaveCoordinator {
     /// path finishes from the existing replica rather than re-encoding it — a replica with journal
     /// entries beyond its checkpoint is never overwritten.
     func convertUnsentClassicCreate(documentID: UUID) {
-        guard nativeEditorEnabled(), let org = cachedDocs6Org() else { return }
+        guard let org = cachedDocs6Org() else { return }
         guard let record = pendingCreates[documentID], record.syncedServerID == nil,
             record.serverOrigin == client.serverOrigin,
             let ownerUserID = record.ownerUserID, ownerUserID == signedInUser.userID,
@@ -1872,9 +1862,6 @@ final class DocumentSaveCoordinator {
     /// The headless commit's retry budget while the block is busy (tests shorten it).
     var nativeCommitAttempts = 50
     var nativeCommitInterval: Duration = .milliseconds(100)
-    /// Whether the native editor is on for this screen, one input of the headless typing gate
-    /// (review X2; tests and the classic UI-test host set it).
-    var nativeEditorEnabled: @MainActor () -> Bool = { true }
     /// The largest replayed file (review X4): the picker's own limit, so bytes on disk are never
     /// read past what a pick could have stored (tests shorten it).
     var nativeAttachmentByteLimit = attachmentImportByteLimit
@@ -2062,7 +2049,7 @@ final class DocumentSaveCoordinator {
     private func nativeMayWrite(_ scope: ReplicaScope, isCurrent: (@Sendable () -> Bool)?) async -> Bool {
         let documentID = scope.documentID
         func holds() -> Bool {
-            nativeEditorEnabled() && signedInUser.userID == scope.ownerUserID
+            signedInUser.userID == scope.ownerUserID
                 && !isPendingCreate(documentID: documentID)
                 && !isPendingDelete(documentID: documentID)
                 && (draftStore.draft(for: documentID).map { $0.replica != nil } ?? true)
@@ -2257,26 +2244,6 @@ final class DocumentSaveCoordinator {
             writableOpenEditors[documentID] = nil
         } else {
             writableOpenEditors[documentID] = held - 1
-        }
-    }
-
-    /// Registered by an editor while it is on screen, so a replay can rewrite its in-memory
-    /// blocks in the same turn it rewrites the draft.
-    ///
-    /// `token` identifies this registration: passing nil removes only that one, so a screen
-    /// tearing down cannot clear an observer another screen installed for the same document.
-    func setPendingAttachmentRewriteObserver(
-        _ observer: (@MainActor (_ placeholderURL: String, _ resolvedURL: String) -> Void)?,
-        for documentID: UUID,
-        token: UUID
-    ) {
-        if let observer {
-            attachmentRewriteObservers[documentID, default: [:]][token] = observer
-        } else {
-            attachmentRewriteObservers[documentID]?[token] = nil
-            if attachmentRewriteObservers[documentID]?.isEmpty == true {
-                attachmentRewriteObservers[documentID] = nil
-            }
         }
     }
 
@@ -3716,18 +3683,16 @@ final class DocumentSaveCoordinator {
     }
 
     /// The markdown this coordinator last confirmed pushing for a document — i.e. what the
-    /// server holds if we were its most recent writer. Exposed so the **editor** can run
-    /// `draftSyncDecision` rule 1 for itself: without it, a decision taken while no draft
-    /// exists (the state right after a save lands) has no stamp to match, and the fetched
-    /// body — which is *our own* write — reads as a diverged server and raises a false
-    /// conflict against the user. Falls back to the persisted draft stamp so it survives a
-    /// relaunch, exactly as `enqueue` does.
+    /// server holds if we were its most recent writer. Kept for tests only until draft replay
+    /// is removed; the editor no longer reads it. Falls back to the persisted draft stamp so it
+    /// survives a relaunch, exactly as `enqueue` does.
     func lastConfirmedPush(documentID: UUID) -> String? {
         lastConfirmedPushMarkdown[documentID] ?? draftStore.draft(for: documentID)?.lastPushedMarkdown
     }
 
     /// The editor fetched a server body while a save was in flight, so it could not run the
-    /// decision. Hand it over; `finish` re-decides once the save settles.
+    /// decision. Hand it over; `finish` re-decides once the save settles. Kept for tests only
+    /// until draft replay is removed — no production caller, so that check never runs in the app.
     func noteServerObservedDuringSave(documentID: UUID, serverUpdatedAt: Date, markdown: String) {
         guard hasSaveInFlight(documentID: documentID) else { return }
         serverObservedDuringSave[documentID] = (serverUpdatedAt: serverUpdatedAt, markdown: markdown)
@@ -3831,7 +3796,7 @@ final class DocumentSaveCoordinator {
         let session = session ?? now
         let owner = save.replicaRequest?.reference.scope.ownerUserID ?? session.userID
         // A compatibility writer must never replace a raw-owned draft, even
-        // if its Markdown shadow is identical or the native switch is off.
+        // if its Markdown shadow is identical.
         if draftStore.draft(for: documentID, owner: owner)?.replica != nil, save.replicaRequest == nil {
             if inFlight[documentID] == nil { states[documentID] = .pendingSync }
             return
@@ -3902,10 +3867,10 @@ final class DocumentSaveCoordinator {
         // Write-ahead and latest-wins still apply; only `start` is withheld.
         //
         // And a fourth: a **queued deletion**. The screen that deleted the document pops and
-        // every fresh editor for it is gated at `load()`, but neither closes this off — a
-        // *second, already-loaded* editor never goes through `load()` again. Push a document
+        // every fresh editor for it is gated at the native open, but neither closes this off — a
+        // *second, already-open* editor never re-opens. Push a document
         // from Home and again from Search (each tab owns its `NavigationStack`), delete it in
-        // one, switch to the other: that view model still has `hasLoadedContent`, has never
+        // one, switch to the other: that view model still has a live native session, has never
         // seen `isDocumentDiscarded`, and its next keystroke would PATCH a document the user
         // deleted. Holding here is what makes `handleDidQueueDelete`'s "nothing can enqueue
         // for a tombstoned id" true rather than merely usually-true. The draft is still
@@ -3932,8 +3897,8 @@ final class DocumentSaveCoordinator {
             queued[documentID] = save
             syncBackupExclusion(for: documentID, scope: save.replicaRequest?.reference.scope)
             // **A held save is not a saved save.** Nothing else moves the state on this
-            // path (`start` is never called), so it kept whatever it was — usually `.idle`
-            // — while `isDirty` flipped to false on the flush. The save indicator then
+            // path (`start` is never called), so it kept whatever it was — usually `.idle`.
+            // The save indicator then
             // rendered exactly as it does after a successful save, telling the user their
             // work was safely synced while it was in fact parked behind a conflict they
             // had not answered. It *is* on the device (the write-ahead draft above), so
@@ -4731,12 +4696,6 @@ final class DocumentSaveCoordinator {
                 queued[documentID] = PendingSave(title: held.title, markdown: rewritten)
             }
         }
-        // The open editor's own copy, so its next flush cannot reintroduce what was just cleared.
-        let placeholderURL = pendingAttachmentPlaceholderURL(for: localID)
-        for observer in attachmentRewriteObservers[documentID]?.values ?? [:].values {
-            observer(placeholderURL, resolvedURL)
-        }
-
         removePendingAttachment(localID: localID)
 
         // Hand the clean body back to the ordinary machinery. Re-`enqueue` rather than
@@ -4955,9 +4914,9 @@ final class DocumentSaveCoordinator {
         return retryableSaveFailure(docsError) || docsError == .sessionExpired || docsError == .routeNotFound
     }
 
-    /// Record a conflict the editor's own revalidation (`reconcileDraft`, or `apply`'s dirty
-    /// branch) detected, so the pill/sheet and the enqueue-hold apply just as they do for a
-    /// conflict found by `syncPendingDrafts`.
+    /// Record a conflict detected by the draft replay or by the create migration, so the
+    /// pill/sheet and the enqueue-hold apply just as they do for a conflict found by
+    /// `syncPendingDrafts`.
     func recordConflict(documentID: UUID, serverUpdatedAt: Date) {
         resetNativeSaveRetry(documentID: documentID)
         conflicts[documentID] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
@@ -5079,14 +5038,13 @@ final class DocumentSaveCoordinator {
     }
 
     /// **Invariant both resolvers rely on: while a conflict is recorded, no save for
-    /// that document is in flight.** Nothing can record one during a save — `apply`
-    /// diverts to `cacheServerCopy` whenever `pendingSave(documentID:) != nil`, so
-    /// `reconcileDraft` is unreachable then, and `syncPendingDrafts` guards on both
-    /// `inFlight` and `queued` — and nothing can *start* one afterwards, because the
-    /// enqueue-hold below only ever fills the queued slot. So a resolver never has to
-    /// reason about a save landing underneath it and resurrecting the losing body.
+    /// that document is in flight.** The two production recording sites hold it: the draft
+    /// replay (`syncPendingDrafts`) guards on both `inFlight` and `queued`, and the create
+    /// migration holds by an explicit check (below). Nothing can *start* a save afterwards,
+    /// because the enqueue-hold below only ever fills the queued slot. So a resolver never has
+    /// to reason about a save landing underneath it and resurrecting the losing body.
     ///
-    /// The create migration is a third recording site, and it holds by an explicit check
+    /// The create migration is the other recording site, and it holds by an explicit check
     /// rather than by an argument about the id. "Nothing has ever addressed that id" is
     /// **not** true and must not be relied on: it only records on the **resume** path — the
     /// fresh-POST path is guarded by `!canonicalServer.isEmpty` and `""` is proven there — so
@@ -5094,8 +5052,7 @@ final class DocumentSaveCoordinator {
     /// fetch since, and be carrying a save this process started. What actually holds the
     /// invariant is `finishMigration`'s `guard inFlight[serverID] == nil, queued[serverID] ==
     /// nil`, followed by `recordConflict` with no await in between. **Do not delete that
-    /// guard on the strength of the id being freshly learned.** (`finish`'s deferred
-    /// re-decision is a fourth site, and holds because it runs from the settling save itself.)
+    /// guard on the strength of the id being freshly learned.**
     ///
     /// Keep-mine: clear the record and push the held work (unchecked, last-writer-
     /// wins — an accepted race, recoverable from the server's version history).

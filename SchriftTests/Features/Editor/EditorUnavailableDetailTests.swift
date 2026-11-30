@@ -40,13 +40,27 @@ final class EditorUnavailableDetailTests: XCTestCase {
         let draftStore = signedInDraftStore(userDefaults)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore, contentCache: contentCache, backgroundTasks: .noop,
+            client: client, draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: userDefaults)),
+            contentCache: contentCache, backgroundTasks: .noop,
             sleep: neverSleep)
         return EditorViewModel(
             client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator,
             contentCache: contentCache,
             childrenCache: DocumentChildrenCacheStore(userDefaults: userDefaults),
             diagnostics: diagnostics)
+    }
+
+    /// Issues the body read the native session issues, then reports its failure the way the
+    /// session does — the marker is what keeps an older failure's detail out of this one.
+    private func readBodyAndReportUnavailable(
+        _ viewModel: EditorViewModel, diagnostics: APIDiagnosticsLog
+    ) async {
+        let marker = diagnostics.marker()
+        _ = try? await viewModel.client.formattedContent(documentID: documentID)
+        viewModel.recordNativeUnavailableError(after: marker)
     }
 
     func testUnavailableDocumentQuotesTheServersOwnResponse() async {
@@ -57,7 +71,7 @@ final class EditorUnavailableDetailTests: XCTestCase {
             .init(statusCode: 404, headers: [:], body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
         }
 
-        await viewModel.load()
+        await readBodyAndReportUnavailable(viewModel, diagnostics: diagnostics)
 
         XCTAssertTrue(viewModel.isUnavailable)
         XCTAssertNotNil(viewModel.errorKey)
@@ -74,40 +88,19 @@ final class EditorUnavailableDetailTests: XCTestCase {
             .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
         }
 
-        await viewModel.load()
+        let marker = diagnostics.marker()
+        _ = try? await viewModel.client.formattedContent(documentID: documentID)
+        viewModel.recordNativeRefreshError(after: marker)
 
         XCTAssertFalse(viewModel.isUnavailable)
         XCTAssertNil(viewModel.errorDetail)
     }
 
-    /// A missing route (or a proxy serving HTML for a path it swallowed) is no evidence about
-    /// any document. It must not tear the editor down or purge the cache the way a real 404
-    /// does — the screen stays, with a transient message and its pull-to-refresh.
-    func testAnHTML404DoesNotDeclareTheDocumentDeleted() async {
-        let viewModel = makeViewModel(diagnostics: APIDiagnosticsLog())
-        MockURLProtocol.stubHandler = { request in
-            // Route absent for the document, present for the confirmation probe -> the HTML
-            // came from in front of the server.
-            if request.url?.path.contains("00000000") == true {
-                return .init(
-                    statusCode: 404, headers: ["Content-Type": "application/json"],
-                    body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
-            }
-            return .init(
-                statusCode: 404, headers: ["Content-Type": "text/html"],
-                body: Data("<html>404</html>".utf8), error: nil)
-        }
-
-        await viewModel.load()
-
-        XCTAssertFalse(viewModel.isUnavailable, "a route 404 must not read as a deletion")
-        XCTAssertNotNil(viewModel.errorKey)
-    }
-
     /// The detail must quote the document's own response, not the confirmation probe's — the
     /// probe asks about an id the user never opened.
     func testTheDetailQuotesTheDocumentsResponseNotTheProbes() async {
-        let viewModel = makeViewModel(diagnostics: APIDiagnosticsLog())
+        let diagnostics = APIDiagnosticsLog()
+        let viewModel = makeViewModel(diagnostics: diagnostics)
         MockURLProtocol.stubHandler = { request in
             if request.url?.path.contains("00000000") == true {
                 return .init(
@@ -119,50 +112,23 @@ final class EditorUnavailableDetailTests: XCTestCase {
                 body: Data("the document's own reason".utf8), error: nil)
         }
 
-        await viewModel.load()
+        await readBodyAndReportUnavailable(viewModel, diagnostics: diagnostics)
 
         XCTAssertEqual(viewModel.errorDetail, "HTTP 404: the document's own reason")
-    }
-
-    /// The sub-page list is read alongside the body, so its failure can be recorded first. The
-    /// detail must still quote the body's response — the one whose failure tore the screen down.
-    func testTheDetailQuotesTheBodysResponseNotTheConcurrentSubpageList() async {
-        let diagnostics = APIDiagnosticsLog()
-        let viewModel = makeViewModel(diagnostics: diagnostics)
-        let body = MockURLProtocol.ResponseGate()
-        MockURLProtocol.stubHandler = { request in
-            // `URL.path` drops the trailing slash, so match the segment, not the suffix.
-            if request.url?.path.hasSuffix("/children") == true {
-                return .init(
-                    statusCode: 404, headers: ["Content-Type": "application/json"],
-                    body: Data(#"{"detail":"children: wrong reason"}"#.utf8), error: nil)
-            }
-            return .init(
-                statusCode: 404, headers: ["Content-Type": "application/json"],
-                body: Data(#"{"detail":"Not found."}"#.utf8), error: nil, releasedBy: body)
-        }
-
-        let loading = Task { await viewModel.load() }
-        // The list's failure is on record before the body has answered.
-        await waitUntil { diagnostics.recentFailures.count == 1 }
-        body.open()
-        await loading.value
-
-        XCTAssertTrue(viewModel.isUnavailable)
-        XCTAssertEqual(viewModel.errorDetail, "HTTP 404: Not found.")
     }
 
     /// `errorDetail` is only ever rendered beneath `errorKey`'s message, so a detail that
     /// outlives its message is invisible right up until an unrelated later message adopts it —
     /// the user then reads a stale "HTTP 404" under "Couldn't add the subpage."
     func testANewErrorMessageNeverInheritsThePreviousDetail() async {
-        let viewModel = makeViewModel(diagnostics: APIDiagnosticsLog())
+        let diagnostics = APIDiagnosticsLog()
+        let viewModel = makeViewModel(diagnostics: diagnostics)
         MockURLProtocol.stubHandler = { _ in
             .init(
                 statusCode: 404, headers: ["Content-Type": "application/json"],
                 body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
         }
-        await viewModel.load()
+        await readBodyAndReportUnavailable(viewModel, diagnostics: diagnostics)
         XCTAssertEqual(viewModel.errorDetail, "HTTP 404: Not found.")
 
         // A different failure, from a code path that carries no detail of its own. It must be

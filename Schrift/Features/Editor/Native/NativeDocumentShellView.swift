@@ -1076,7 +1076,6 @@ struct NativeDocumentShellView: View {
     }
 
     private func dismissFocusForConflictSheet() {
-        viewModel.dismissFocusForSheet()
         if case .native(let session) = route {
             session.textView.resignFirstResponder()
         }

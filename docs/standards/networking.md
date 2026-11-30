@@ -70,7 +70,7 @@
 - **Docs 6 moved document content to the collaboration server ("yhub"), and every
   content save picks its route per server** (`ContentSaveRoute`,
   `CollaborationYDocEndpoints.swift`, memoized as `DocsAPIClient.contentSaveRoute`;
-  `saveContentViaRoute` is the one routing helper, used by the classic body save).
+  `saveContentViaRoute` is the one routing helper, used by the legacy body save).
   Docs 6 removed `GET`/`PATCH documents/{id}/content/` (Django HTML 404 →
   `.routeNotFound`); `formatted-content/` (the read path) and the title `PATCH
   documents/{id}/` still work. Content now lives at
@@ -150,7 +150,7 @@
   request and read `failure(after:)` in the catch — without the marker, an
   offline `.network` failure would quote an unrelated earlier response. A caller
   that issues a second request *concurrently* (the editor reads the sub-page list
-  beside the body) passes `failure(after:where:)` a filter (`isBodyReadFailure`),
+  beside the body) passes `failure(after:where:)` a filter,
   because the other request's failure can be recorded first.
   `HomeViewModel.errorDetail` surfaces it under the error message; RootView wires
   the one shared client and the one log together.
@@ -161,13 +161,13 @@
   which embeds the server's values) or a fixed phrase naming the refused guard
   (`ReplicaSaveError.otherServerOrAccount`, `.quarantinedDrafts`, `.pendingCreate`, …).
   `failureReport(for:)` joins that reason with the save's own `RequestFailure` detail
-  (`EditorViewModel.saveFailureDetail`), so `SaveStatusIndicator` (classic and native)
+  (`EditorViewModel.saveFailureDetail`), so `SaveStatusIndicator` (native)
   shows the "Couldn't save" alert, with Retry and Cancel, for every `.failed` state. The
   reason, request and no-retry flag are cleared by `clearFailure` on every reset or drop of a
   document's state (a save starting or landing, keep-server, a delete, a discarded create), not just
   when a save runs. `markFailed` replaces the request with the `detail` it is given (nil for every
   failure that is not a save run), so a newer failure never quotes an older request. A rejected
-  create and a frozen native capture pass `offersRetry: false` (`saveNow` is a no-op there), so
+  create and a frozen native capture pass `offersRetry: false` (`NativeEditorOpen.saveNow` is a no-op there), so
   `failureOffersRetry(for:)` hides Retry and the alert offers Cancel only. Never put a raw `\(error)` or a
   `.network` payload (it can hold a URL) into a reason; `DocsAPIError.decoding`'s payload is
   already a `safeErrorSummary`.

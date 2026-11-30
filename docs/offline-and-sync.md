@@ -115,13 +115,13 @@ and is replaced by the next write.
 map from `origin|documentID` to the owning scope. `create` writes it before any replica
 file or directory exists, so a crash leaves a marker without a replica (read-only),
 never the reverse. Once marked, `DocumentSaveCoordinator.enqueue` refuses every classic
-save for the document even after a successful save removed its draft, and
-`EditorViewModel.canStartEditing` is false. `NativeEditorOpen` checks the marker
+save for the document even after a successful save removed its draft, and the
+document opens on the native route. `NativeEditorOpen` checks the marker
 before any network: it restores the replica (read-only when the user cannot edit), and shows a
 preserved-unavailable state when the replica is quarantined or missing (re-seeded; see below), the marker data
 is corrupt, or the replica belongs to another account. Corrupt marker data, or a
 replica directory without any marker data, answers "owned" for every document: ownership
-is unknown, so nothing is classic-editable. One document has one owner; another
+is unknown, so no document falls back to a classic draft replay. One document has one owner; another
 scope's mark is refused and its clear is a no-op.
 
 `PendingDraftStore` now quarantines unreadable blobs before **both** mutating
@@ -189,13 +189,13 @@ Docs 6, the signed-in user has `abilities.update`, the document is not a pending
 create or delete, it projects fully (fully modeled with a
 Markdown shadow), and there is no classic draft or queued classic save. A server document with waiting classic edits (a classic `PendingDraft`, a queued classic save,
 or a checkpointed create's classic draft) opens on the read-only `.waitingClassicEdits` route
-inside `NativeDocumentShellView` rather than `ClassicEditorView`: the title and formatted blocks
+inside `NativeDocumentShellView`: the title and formatted blocks
 render read-only (with selectable text and queued photos), a notice card under the title reports
 waiting offline, syncing, or failed (offering Retry, Copy text, and confirmed Discard), conflicts
 use the existing pill and `ConflictSheetView`, online open and reconnect kick the serialized
 classic replay without blocking checkpointed-create migration, and once acknowledged the route
-reopens natively from the server's Yjs state. On a pre-Docs 6 server,
-classic drafts keep the classic route. An unsent local create (no server id yet) whose draft
+reopens natively from the server's Yjs state. On a pre-Docs 6 server the native surface shows
+its error state instead; the classic replay still runs in the background. An unsent local create (no server id yet) whose draft
 and queued photos can carry over safely converts to a native replica at the start of each replay
 pass, before the create pass, and on open, so it lands on the native route; a local create whose
 Markdown `MarkdownYjs` would flatten (an `.unknown` block) stays classic. Every fetched Docs 6 document
@@ -207,8 +207,8 @@ automatically if a reader is later promoted to writer. Only a signed-out open (n
 account/scope) stays in the in-memory read-only view without a replica; legacy servers,
 pending local work, and local documents are unchanged.
 A failed config or raw-state fetch, an unreadable fetched state
-and a failed seed show the native error state with Retry; they never mount the
-classic editor. An offline or unreachable open with no replica and no cached copy
+and a failed seed show the native error state with Retry; they never fall back to a
+cached read-only page. An offline or unreachable open with no replica and no cached copy
 shows "Go online to open this page".
 
 - **Owned replica:** restored offline-first, with no request (read-only when the user
@@ -221,7 +221,7 @@ shows "Go online to open this page".
 - **Marker without a replica** (a crash between the marker and the first manifest):
   the marker is cleared only when no manifest, quarantine, draft
   or queued/in-flight save exists, and the unowned route then re-seeds it from the
-  server (or, offline, shows the cached classic copy or "Go online to open this page").
+  server (or, offline, shows the cached copy or "Go online to open this page").
   Otherwise it stays read-only.
 - **Corrupt or lost marker data:** Profile's "Recover unreadable drafts" row also
   appears and rebuilds the marker from the scoped manifests on disk and the scopes
@@ -238,11 +238,11 @@ shows "Go online to open this page".
 - **A native draft owns its document** even when the marker does not name it:
   `nativeOwnership` answers its scope (another server's origin answers unreadable).
   Seeding never falls back to classic when replica data for the scope is already on
-  disk (corrupt, quarantined, newer format or existing), and the classic editor's
-  local phase never shows a native draft's or native save's Markdown shadow.
+  disk (corrupt, quarantined, newer format or existing), and a native draft's or
+  native save's Markdown shadow is never shown as a cached body.
 
-**Saves.** Every persisted command arms `NativeReplicaSaveScheduler`: the classic
-autosave interval (10 s trailing, capped at 30 s of continuous typing). It hands the
+**Saves.** Every persisted command arms `NativeReplicaSaveScheduler`: a 10 s trailing
+interval, capped at 30 s of continuous typing. It hands the
 verified outbox to `enqueueReplica`, with the cached server copy as title and
 baseline (a stored draft keeps its own baseline). Close and the app going inactive
 or to the background flush it; if a flush's hand-over returns false (for example,
@@ -256,7 +256,7 @@ through the coordinator's per-document replay with bounded exponential backoff
 offline and background, and reset on success, a new edit, sign-out, conflict,
 terminal failure or delete), honouring all holds and conflicts, coalescing into another
 sync pass when one is running, and cancelling (even mid-replay) on offline, background,
-sign-out or delete. The native view shows the classic
+sign-out or delete. The native view shows the
 `SaveStatusIndicator`: unsent journal bytes offer a tappable "Save" that sends them now
 while online (not during a held conflict or after a failure), and read "Saved on this
 device" offline; then the
@@ -372,7 +372,7 @@ stays classic and syncs through the classic replay.
   When the Docs 6 org is known,
   `createLocalDocument` seeds an empty native replica under `localScope` (`documentID: record.localID`)
   alongside a `PendingDraft` carrying `ReplicaDraftReference`. `NativeEditorOpen.canOpen` admits
-  local documents and `hasPendingNewDocumentEntry` opens online new documents/subpages in Editing
+  local documents and `consumeNativeNewDocumentEntryIfNeeded` opens online new documents/subpages in Editing
   mode with title focus; `enqueueReplica` parks local-document saves under `pendingCreates`
   without transmitting `localID` over HTTP or WebSocket. When the `POST` returns `serverID`,
   `migrateNativeCreatedDocument` verifies `record.ownerUserID`, copies `localScope` → `serverScope`
@@ -384,11 +384,12 @@ stays classic and syncs through the classic replay.
   offline or under an unsent parent they show `create.needs_online`, and a failed POST keeps its own
   error (`reviveAsLocalDocument` is exempt: it
   must never drop content).
-- **Offline Docs-6 Markdown-cache guard & stale-cache checks.** When the cached server config is
-  Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`,
-  `EditorViewModel.canStartEditing` stays `false` while offline (`isNativeLimitedOfflineRead`
-  banner explains the read-only state until online raw Yjs fetch succeeds; existing classic
-  `PendingDraft`s remain editable/replayable on classic). Delayed `formattedContent` revalidations
+- **Offline Docs-6 open with no replica.** When the cached server config is
+  Docs 6, `nativeOwnership == .none`, and `storedDraft == nil`, an offline open has no
+  replica to restore: with a cached body it shows the read-only `.offlineCached` page, and
+  with none it shows `.unavailable(.offlineNeverOpened)` ("Go online to open this page")
+  until the online raw Yjs fetch succeeds. Existing classic `PendingDraft`s open on the
+  read-only `.waitingClassicEdits` route and replay. Delayed `formattedContent` refreshes
   never clobber an active native route's edited title or state.
 - **Clean-replica sign-out purge & backup exclusion.** After `nativeSessions.drainAll()` and
   `closeAll()` in `RootView.onSignOut`, `saveCoordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID:)`
@@ -444,26 +445,18 @@ stays classic and syncs through the classic replay.
 > draft-sync work landed: `enqueue` persists the draft **before** it attempts
 > the PATCH, a transport failure classifies to `.pendingSync` rather than
 > `.failed`, and `syncPendingDrafts` replays on the reconnect edge, on
-> foreground, and at launch, reconciled by `draftSyncDecision`. The pipeline
-> was already exercised whenever connectivity dropped *mid-session*; all that
-> was missing was a way to *enter* an editing session offline. So the three
-> reading-surface edit gates are gone — the block tap, "Start writing", and the
-> toolbar's Edit action (`editorToolbarActions` now reads `isOffline` only to
-> hide Share; Edit/Done never use it as an editing gate). What still guards Edit on a document
-> whose content never loaded is `startEditing`'s `hasLoadedContent`, exactly as
-> it already did online. **Within the editor's surfaces the dividing line is
-> whether the action POSTs**, and it now cuts through the editing surface
-> itself: every block transformation is a local edit the draft pipeline queues,
-> but **inserting a photo** uploads a multipart attachment for which there is no
-> queue, so it is withheld offline too (disabled in `EditorFormattingBar`,
-> dropped from the slash menu by `filteredSlashItems(query:isOffline:isLocalDocument:)`) —
-> otherwise it would open the picker and re-encode the chosen image only to
-> fail. (**Superseded** for photos: a photo now queues offline — see "A photo
-> queued on this device". Only File, behind the bar's Attach button and
-> `.insertAttachment` in the slash menu, is still withheld.) Offline **creation** was out of scope in *this* change — the "Add a subpage"
+> foreground, and at launch, reconciled by `draftSyncDecision`. The native route
+> adds the durable replica on top: a document with one types offline and saves
+> through the coordinator when the network returns. **Within the editor's
+> surfaces the dividing line is whether the action POSTs**, and it cuts through
+> the editing surface itself: every block transformation is a local edit the
+> replica or the draft pipeline queues, while **inserting a photo** uploads a
+> multipart attachment — (**superseded** for photos: a photo now queues offline
+> — see "A photo queued on this device". Only File, behind the bar's Attach
+> button and `.insertAttachment` in the slash menu, is still withheld.) Offline **creation** was out of scope in *this* change — the "Add a subpage"
 > and Pages-drawer "New page" buttons stayed gated here — and is **superseded**: it
 > landed 2026-08-02, and those buttons now fall back to a local document rather than
-> gating on `isOffline` (with the native editor on and no saved server setup they create nothing:
+> gating on `isOffline` (with no saved server setup they create nothing:
 > "Add a subpage" offline, or any create under an unsent parent, shows `create.needs_online`, and a failed
 > POST keeps its own error). See "Documents created on this device". That rule describes the
 > editor, **not the whole app**: Home's `+` now creates locally when the network cannot take the POST, and
@@ -490,16 +483,6 @@ stays classic and syncs through the classic replay.
 > (unlike `DocumentContentCacheStore`, which is backup-excluded and cleared on
 > sign-out). The decision predates this change; the exposure profile is what
 > moved.
->
-> **Revised (2026-07-10):** the Markdown editing mode was removed — the block
-> editor is the only editing surface. `install(...)` no longer computes
-> `openInMarkdownMode` or a mode-dependent baseline; it sets
-> `savedMarkdown = serializeMarkdown(blocks)` unconditionally, so opening and
-> closing a non-round-trippable document without an edit still enqueues no save.
-> `rawMarkdown` is retained as the authoritative reading-mode source: a fetch
-> installs it, and `finishEditing` re-syncs it to the edited blocks **only when
-> they diverged** from that source, so a photo upload that lands after the
-> editing session still preserves an untouched non-round-tripping document.
 
 Date: 2026-07-03
 Status: Implemented (shipped 2026-07-03, PR #36; rev 2 — revised the same day
@@ -514,13 +497,12 @@ opened, its content renders immediately from the cache and the server copy is
 revalidated **in the background** (stale-while-revalidate). Only a document that
 has never been loaded on this device still shows a loading spinner. A
 **"Synced X ago"** caption under the title reflects when the local copy last
-matched the server and updates live as syncs complete. When a revalidation —
-passive or an explicit pull-to-refresh — finds a newer server copy while the user
-is viewing **clean** content, the fresh body is **installed directly**: there is
-no local work to protect, so remote edits simply appear. The one exception is an
-open **editing session**, where swapping the document out from under the caret
-would be destructive: there the fresh body is stashed behind a subtle, tappable
-**"Updated"** banner that surfaces once editing ends.
+matched the server and updates live as syncs complete. When a background
+revalidation finds a newer server copy while the user is viewing **clean**
+content, the fresh body is **installed directly**: there is
+no local work to protect, so remote edits simply appear. A revalidation that lands
+while the native editor holds unsaved work caches the body silently and leaves the
+edits untouched; a diverged server records a conflict rather than overwriting it.
 
 As a direct consequence, previously-opened documents become **readable offline**
 for the first time, and the editor's offline chrome is gated on an actual local
@@ -535,8 +517,8 @@ amendment above; when this was written, editing offline was still blocked.)
 - Only a document with no local copy shows a loading indicator.
 - Keep the content current: revalidate against the server in the background on
   open, and surface a newer server copy without disrupting the user.
-- Give pull-to-refresh real semantics: an explicit refresh awaits the fetch and
-  surfaces failures rather than swallowing them.
+- Surface a fetch failure rather than swallowing it, with a retry on the native
+  open route.
 - Show, under the title, the time the local copy last synced to the server, and
   update it live when a sync completes.
 - Read previously-opened documents offline (natural consequence of the cache).
@@ -549,7 +531,7 @@ amendment above; when this was written, editing offline was still blocked.)
   no server id has nothing for the draft pipeline to PATCH) was answered by giving such
   a document a client-minted id, a record, and a replay that POSTs it and migrates the
   draft onto the real id. Home's `+`, "Add a subpage" and the drawer's "New page" all
-  create locally when the network cannot take the POST (with the native editor on and no saved server setup they create nothing: Home's `+` and "Add a subpage"
+  create locally when the network cannot take the POST (with no saved server setup they create nothing: Home's `+` and "Add a subpage"
   offline, or any create under an unsent parent, show `create.needs_online`, and a failed POST keeps
   its own error). The last gate — the *parent*
   being unsynced — went on **2026-08-06**: the replay now orders two dependent creates,
@@ -595,7 +577,7 @@ amendment above; when this was written, editing offline was still blocked.)
   state the app cannot safely
   diff (undecodable, incomplete, non-canonical) fails the save as `.decoding` — not
   retryable, so it lands on `.failed` with the draft kept, never on a guess.
-- No live cursors. Classic saves remain full-overwrite / last-write-wins. The native
+- No live cursors on the classic replay path. Its saves remain full-overwrite / last-write-wins. The native
   editor's live collaboration is its own socket and save path (see
   `docs/architecture.md`); a document with a recorded conflict, `.pendingSync` state,
   stored draft, or pending save never enters live editing.
@@ -799,523 +781,73 @@ see the caption precedence in §4.)
   decision, not an accident. Drafts are account-scoped instead (see
   [Drafts belong to an account](#drafts-belong-to-an-account)).
 
-### 2. Reworked load flow in `EditorViewModel`
+### 2. Open flow: the native route and the content cache
 
-Split loading into an **instant, synchronous local phase** and an **awaited
-revalidation phase**. The local phase never awaits and never shows a spinner. The
-"instant" behavior comes from the local phase setting blocks and
-`isLoading = false` **before the first await** — not from detaching the fetch.
-Revalidation is the structured tail of `load()`: because `load()` is invoked from
-`.task {}` and `refresh()` from `.refreshable {}`, the fetch is cancelled
-naturally on disappear, and the pull-to-refresh spinner correctly persists until
-revalidation resolves. This matches the repo rule reserving unstructured
-`Task {}` for work that must outlive its trigger (the save-success cache write,
-which must survive dismissal, already lives in the coordinator — §3).
+`EditorView`'s `.task` hands the open to `NativeEditorOpen`, which selects one route
+and keeps it for the life of the screen: `.native` (an owned replica restored
+offline-first, or the fetched server state seeded into a new one), `.waitingClassicEdits`
+(a classic draft, queued classic save or checkpointed create, rendered read-only until it
+replays), `.readOnly(.offlineCached)` (offline with a cached body and no replica),
+`.readOnly(.pendingDelete)`, `.unavailable(...)` (a failed or unreadable fetch, a failed
+seed, or a page never opened on this device) and `.preservedUnavailable` (the marker
+names a replica that is missing or unreadable). There is no classic editing canvas to
+fall back to.
 
-#### One shared installation routine
+The content cache is no longer the display source for an editable screen; it is the
+**read-only** source and the native baseline's seed:
 
-All content installation goes through a single private helper, extracted from
-today's `load()` body (`EditorViewModel.swift:104–130`):
+- `.readOnly(.offlineCached)` renders the cached body, and `hasLocalCopy`/`lastSyncedAt`
+  come from the entry.
+- A native open seeds `nativeServerBaseline` from the cached entry when it has no draft
+  of its own, so the first save has a baseline to compare against.
+- `refreshOfflineCacheForNativeReader` fetches `formatted-content` for a native reader,
+  passes it through the leaf-nesting overlay, and writes it with `cacheServerCopy`; it
+  never touches the on-screen replica, and it refuses while a save is in flight, a save
+  is parked, the document is discarded or pending delete, or the open is no longer
+  current. `applyNativeServerContent` advances the baseline and the clean title only
+  when no local work protects an earlier ancestor.
+- A save success writes the just-saved markdown and title with `syncedAt = now` (§3).
 
-```swift
-private func install(markdown: String, title: String?, syncedAt: Date?)
-```
+A definitive 404/403 (`becomeUnavailable`) purges the content and children caches,
+suppresses the in-flight save's write-through, and shows the terminal state; a queued
+deletion latches `isDocumentDiscarded` instead and keeps the caches for the undo.
 
-It must: set `title`/`savedTitle` (when a title is provided), set `rawMarkdown`
-(the authoritative reading-mode source), set `blocks = parseEditorBlocks(markdown)`,
-set the dirty baseline `savedMarkdown = serializeMarkdown(blocks)`, set
-`hasLoadedContent = true`, record `displayedSourceMarkdown = markdown` (see
-below), and set `lastSyncedAt = syncedAt` when one is provided. **Every** path
-that puts content on screen — initial fetch, cache hit, draft hit,
-`applyPendingUpdate()`, refresh — routes through it. Skipping it (e.g. merely
-swapping `blocks`) would bypass the dirty baseline and the authoritative source
-and risk a destructive full-overwrite save of non-round-trippable cached content.
+#### Conflict hold
 
-#### Local phase (synchronous, no network, on `load()` entry)
+A conflict is detected and asked about, never auto-merged. `draftSyncDecision` returns
+`.conflict` when the server body moved past the draft's `DraftBaseline`; the coordinator
+records a `SyncConflict` (the server's `updated_at` only, so "keep the server" must
+re-fetch) and `enqueue` **holds** the push: it writes the draft and the queued slot but
+starts no save, so nothing can overwrite the conflicting server copy unasked.
+`syncPendingDrafts` skips a conflicted draft. Detection runs in the replay, in
+`enqueue`'s own decision when the native route opens a stored draft (including its
+`.pendingSync`/`.failed` early return), and in the create migration's resume path.
+`resolveConflictKeepingLocal` releases the held push and advances the baseline to the
+server state the user chose to overwrite; `resolveConflictKeepingServer` fetches before
+it discards. The record is persisted on the draft and rehydrated at launch. Every purge
+path clears it, or the hold wedges the document's saves permanently. The full rules,
+including the invariant that a conflict is only recorded with no save in flight, live in
+[`standards/editor-save.md`](standards/editor-save.md).
 
-Choose the display source by precedence:
+#### Draft replay
 
-1. In-flight pending save (`saveCoordinator.pendingSave`) — dirty local content.
-   Install with the pending markdown/title; no `syncedAt`.
-2. Stored draft (`saveCoordinator.storedDraft`) — dirty, trusted local edits.
-   Install with the draft markdown/title; no `syncedAt`. *(Showing this without a
-   prior successful fetch is new; it fixes the current "drafts unreachable
-   offline" gap. Revalidation, below, decides whether the draft pushes or asks with
-   a conflict; it is never discarded.)*
-3. **Cached content** (`contentCache.content(for:)`) — clean, previously synced.
-   Install with the entry's markdown/title and `syncedAt` from the entry.
-4. **None of the above** — set `isLoading = true` and go straight to the fetch
-   (this is the **only** path that shows the loading placeholder,
-   `EditorLoadingPlaceholder`: a full-page skeleton of the header and first lines).
-   One exception: a screen opened with an unconsumed creation intent for a
-   **server** document seeds a clean empty body instead
-   (`seedNewlyCreatedDocument` — baseline `""` with no server clock, `isLoading`
-   and `hasLocalCopy` stay false) and enters editing at once; the fetch still
-   revalidates it.
-
-For sources 1–3, content renders immediately: `isLoading` never becomes true and
-`hasLocalCopy = true`.
-
-On `load()` entry, always reset `updateAvailable = false` and
-`pendingFreshContent = nil` — the local phase re-reads the cache (which may
-already contain a previously stashed fresh copy), so banner state must never
-outlive the display it was computed against.
-
-*Implementation note (2026-07-03, as shipped):* the local phase and this
-banner-state reset run **once per installed document** — `load()` guards them
-on `!hasLoadedContent`, because a `.task` re-fire on pop-back would otherwise
-clobber a dirty editing session with the cached copy. After the first install,
-`load()` is revalidate-only; banner state is instead cleared by
-`startEditing()`/the first dirtying edit and by the 404/403 terminal path.
-
-#### Staleness comparison basis
-
-The VM keeps the exact raw markdown string the current display was installed
-from: `private var displayedSourceMarkdown: String`, set by `install(...)` and,
-when a save is enqueued, set to the enqueued markdown (matching §3). "Server
-changed" means:
-
-```
-fetched.content != displayedSourceMarkdown
-  && serializeMarkdown(parseEditorBlocks(fetched.content))
-     != serializeMarkdown(parseEditorBlocks(displayedSourceMarkdown))
-```
-
-The canonical-form fallback prevents a phantom banner when the server's markdown
-export differs only cosmetically (raw differs, canonical equal → treat as synced:
-bump `syncedAt`, update the cache and `displayedSourceMarkdown` to the fetched
-raw so comparisons converge, no banner). **Never compare the fetched markdown
-against `serializeMarkdown(blocks)` / `currentMarkdown()`** — the serializer
-canonicalizes (`*`→`-`, blank-line collapsing, renumbering), which would give
-every non-byte-round-tripping document an unfixable do-nothing "Updated" banner
-on every open.
-
-`canonicalMarkdown` is also **leaf-nesting insensitive**. It parses, runs the
-blocks through `flattenedLikeServerExport` and serializes. That function models what
-the server's export does to such a document: BlockNote prints a nested leaf at column
-zero and restarts the interrupted list at the top level, keeping the depth of the
-items after the break relative to the first of them. So a draft or cached body that
-the app wrote with nested leaves (`- a\n  ![p](u)\n- b`) compares equal to the flat
-export of the same content. (Just zeroing leaf indents and renormalizing would
-re-attach a second sibling after the leaf, so `T{img, Sub, Sub2}` would read as
-changed.) Without that, every save of a nested leaf would read back as a server
-change (an "Updated" banner, or a flat reinstall over the nested screen) and every
-replayed draft as a conflict. The cost is that a change that *only* nests or
-un-nests a leaf is invisible to these comparisons.
-
-Nesting comes back on a read through the **JSON read overlay**
-(`EditorViewModel.recoveringLeafNesting`, see `docs/architecture.md`): when the
-fetched markdown could hide nesting, the editor also reads the document's BlockNote
-tree and, if it matches all-or-nothing, installs the markdown with the nesting
-restored. Every fetched body passes through it before the outcome is classified,
-so the "server changed" test, the cache write-through, the baseline and
-`draftSyncDecision` all see the same body. Any failure installs the flat export.
-Because the comparisons cannot see nesting, one clean-branch rule is added: a fetch
-whose only difference from the screen is that it *adds* leaf nesting is installed on
-a clean screen outside an editing session (`fetchedMarkdownRevealsLeafNesting`), so
-a body cached flat shows its structure on the first revalidation instead of the next
-open. It compares against the blocks on screen, not the last fetched body: a reveal
-that lands mid-edit waits, and the first read after Done installs it (comparing
-against the fetched basis lost it for good, and the next edit's save un-nested the
-server). The other way takes positive evidence: the overlay answers `.recovered`,
-`.confirmedFlat` or `.unknown`, and only `.confirmedFlat` (the tree was read and
-nests no leaf) installs a flat body over a nested screen, again only clean and
-outside an editing session. An `.unknown` flat read (any failure) leaves a nested
-screen alone, and `serverCopyKeepingLeafNesting` keeps the nested spelling of the
-same content in the cache write-through and the baseline too — and in the body "Keep
-the server version" installs, checked against the cached copy — so a failed tree read
-never strands the next offline open with a flat copy.
-
-#### Revalidation phase (awaited tail of `load()`/`refresh()`, for sources 1–3 and after 4)
-
-Fetch `formatted-content`. Classification happens **when the fetch completes**
-(`guard !Task.isCancelled`, then inspect current dirty/draft state), not when
-revalidation starts — edits begun mid-fetch route to the silent-cache-update
-branch instead of popping a banner. Outcomes:
-
-- **Transient failure** (`.network`, `.server`, `.rateLimited`, and
-  `.sessionExpired` — cookie expiry must **not** purge the cache, or offline
-  reading dies on every re-login): keep the display; `lastSyncedAt` unchanged; no
-  `errorMessage` when local content is shown. (Only source 4 — no local copy —
-  surfaces the load error, as today.) This is the offline-reading path.
-- **Definitive failure** (`.notFound`, `.forbidden` — mirroring the existing
-  `recoverDrafts` pattern, `DocumentSaveCoordinator.swift:115–116`): the document
-  is gone or access was revoked. Call `contentCache.remove(documentID:)`, clear
-  `hasLocalCopy`/`lastSyncedAt`, set `updateAvailable = false`, and show a
-  terminal state: `errorMessage = "This document is no longer available."` with
-  editing disabled (no "Synced" caption, no enqueueable saves that can only 404).
-  The `.forbidden` purge is also a privacy requirement: revoked-access content
-  must not remain readable in the durable cache. Draft lifecycle stays with the
-  coordinator (`recoverDrafts` keeps drafts on 404/403 and marks them `.failed`).
-- **Displayed source was a stored draft (source 2) and the user has NOT edited
-  this session:** reconcile via `draftSyncDecision`. A waiting draft is never
-  discarded automatically: when the server moved on (`.conflict`, or legacy
-  `.discardServerWins`), keep the draft on screen, record a conflict so the user
-  chooses Keep mine / Keep server, and cache the server copy. Otherwise (`.push`),
-  adopt any server rename, cache the server copy, and enqueue the draft.
-- **On-screen content is dirty** (in-flight save, a within-tolerance draft, or
-  any edit made this session): update the cache silently for next time; **never**
-  show a banner or disturb the edits. Conflict handling stays with the save
-  coordinator, unchanged.
-- **Clean, and the comparison above says unchanged:** bump `syncedAt` to now in
-  the cache and refresh `lastSyncedAt` (caption becomes "Synced just now"). No
-  banner.
-- **Clean, and the comparison says the server changed:** install the fetched
-  body (`install(...)`, so the round-trip check and the dirty baseline are never
-  bypassed) and clear any stash. Update the cache entry so future opens are
-  instant. **Exception — an editing session is open** (`isEditing`, but still
-  clean): swapping blocks under the caret is destructive, so stash the fresh body
-  in `pendingFreshContent`, set `updateAvailable = true` (drives the banner), and
-  leave the displayed blocks alone; the banner renders once editing ends.
-  `markDirty()` drops the stash — and **records a conflict as it does**; `startEditing()`
-  only hides the banner and **keeps** the stash, or the first real keystroke would have
-  nothing left to detect. See §Conflict detection & resolution.
-- **Displayed source was an in-flight save (source 1) that has since settled:**
-  reaching this branch proves the save is no longer pending (the dirty rule above
-  intercepts the in-flight case) *and* that this fetch postdates it (the
-  raced-fetch rule below intercepts the rest), so the screen holds an ordinary
-  clean copy — a failed save's draft is caught by the draft rule above. Leaving
-  the source pinned at `.pendingSave` strands the screen: every later
-  revalidation *and* every pull-to-refresh no-ops in silence and remote edits can
-  never appear.
-- **A stored draft outlives the save that wrote it** (the save failed): it is
-  unsaved work regardless of which source installed the screen — a mid-session
-  failure leaves `.clean` on screen with the draft behind it. `apply` therefore
-  consults `storedDraft(...)` *before* switching on `displaySource`.
-  `hasUnsavedLocalContent` follows the same rule (gated on `hasLoadedContent`,
-  since `becomeUnavailable` deliberately keeps the draft — a 403 is revoked
-  access, not a deletion), so the "Synced X ago" caption never lies about a
-  failed save. That draft only survives because `becomeUnavailable` **flushes the
-  live edit first** (`enqueue` is write-ahead, so the user's text reaches disk
-  before any PATCH), then **ends the editing session** (cancels the autosave, clears
-  `isDirty`, drops to `.reading`), and `flushPendingChanges` refuses to run without
-  `hasLoadedContent` — otherwise a 404/403 landing mid-edit would flush the emptied
-  block list and replace the draft with an empty document. It also calls
-  `suppressLocalWriteThrough`, or an in-flight save landing after the purge would
-  write the full body back into the content cache (on a 403: revoked content
-  reappearing on disk). A failed save also **pins** the
-  document (every revalidation and pull-to-refresh no-ops while its draft is on
-  screen), so the reading surface's "Couldn't save · tap to retry" caption is
-  load-bearing: it is the only affordance that unpins such a document. (Tap-to-edit
-  reaches `saveNow` too, and works offline since 2026-08-01, but it is not a *retry* —
-  it re-enters the session rather than resending.)
-  **`pendingDraftClockTolerance` never discards a waiting draft.** Because
-  `syncPendingDrafts` is the repeatable funnel for launch (`recoverDrafts`),
-  reconnect, and foreground triggers, it runs on documents the user may be
-  looking at. It **skips a `.failed` draft**
-  (`if case .failed = state(for:) { continue }`), which is owned by the
-  "Couldn't save" retry affordance. A transient/transport save failure (offline,
-  5xx, rate limit) is classified as **`.pendingSync`** rather than `.failed`
-  (see the save states below), and `.discardServerWins` records a
-  **`SyncConflict`** for both `.pendingSync` and idle legacy drafts so a queued
-  edit the server has moved past becomes a *question*, never a silent deletion
-  or overwrite. `reconcileDraft`'s early return covers `.failed` **and**
-  `.pendingSync` so a pull-to-refresh does not re-enqueue behind those
-  affordances while still **recording a conflict on the way out**, because
-  keeping the draft is not the same as staying blind to the server.
-  An *idle* stranded (legacy, baseline-less) draft beyond the window is never deleted by
-  `runSyncPass`: `.discardServerWins` records a conflict on both launch and mid-session
-  passes so the user chooses Keep mine / Keep server, and `reconcileDraft` does the
-  same when the editor opens it first.
-  Overlapping triggers are **coalesced, not dropped**: a reconnect landing during an
-  in-progress (failing) pass would otherwise be lost until the next foreground cycle.
-  The comparison mixes clocks — `draft.updatedAt` is the device's,
-  `formatted.updatedAt` the server's **last write** — so a slow device shrinks the
-  window from the draft's side, and even the user's own partially-landed save
-  (content PATCH applied, title PATCH failed) can then read as "newer than the
-  draft". (`pendingDraftClockTolerance`'s own doc comment states the intent:
-  losing the user's typed content is worse than replaying it over a
-  near-simultaneous web edit.)
-- **The fetch raced one of our own saves** (a save was in flight when it was
-  issued, or one settled while it awaited — `DocumentSaveCoordinator.saveMarker`
-  / `mayPredateSave`): the server may have answered from its **pre-save** state.
-  Never install and never cache that body: it resurrects exactly the content the
-  save replaced, and because saves are a full overwrite the next save pushes it
-  back to the server. Only `displaySource` is unpinned, so the next fetch — which
-  postdates the save — reconciles normally. A boolean "was a save pending?" is
-  insufficient: a save can start *and* settle inside a single await, which is why
-  the marker carries a monotonic settled-save count.
-- **Title reconciliation** (in every clean branch): a changed server title
-  applies **silently and immediately** — set `title` and `savedTitle` (so
-  `flushPendingChanges`' title comparison doesn't enqueue a spurious save) and
-  persist it to the cache entry, in *both* the unchanged and changed branches.
-  Renames are non-destructive, and today's load already overwrites the title on
-  every fetch. Only **body** differences drive the "Updated" banner, so
-  `pendingFreshContent` carries markdown only. While dirty, never touch the
-  displayed title (the user may have edited it); the silent cache update includes
-  the fetched title.
-
-After a successful **source-4** fetch (first-ever load), install the content and
-write the cache entry so the next open is instant.
-
-#### Re-entrancy
-
-`load()` is re-entrant by design (`.task` re-fires on pop-back; the VM is
-retained in `@State` on `EditorScreen`). The VM keeps a monotonically increasing
-`private var revalidationGeneration: Int`; each `load()`/`refresh()` entry
-increments and captures it, and a completing fetch applies its outcome **only if
-its captured generation is still current** (latest-wins). No unstructured task,
-no stale banner from a superseded revalidation. Content turning dirty while a
-fetch is in flight is handled by completion-time classification (above).
-
-#### Banner state machine
-
-- `startEditing()` (and, belt-and-braces, the first dirtying edit) sets
-  `updateAvailable = false` and `pendingFreshContent = nil`. Once the user edits,
-  freshness conflicts belong to the save coordinator — exactly as in the dirty
-  revalidation branch — and the fresh copy is already persisted to the cache, so
-  nothing is lost by dropping the stash.
-- `applyPendingUpdate()` guards:
-  `guard !isEditing, !isDirty, let pending = pendingFreshContent else { return }`
-  — a stray tap can never replace blocks mid-edit. It routes the stashed body
-  through `install(...)` (recomputing the `savedMarkdown` baseline and the
-  authoritative `rawMarkdown` source — never a bare `blocks` swap), bumps `lastSyncedAt`,
-  and clears `updateAvailable`/`pendingFreshContent`.
-
-New VM state and intents (summary):
-
-```swift
-var lastSyncedAt: Date?            // drives the "Synced X ago" caption
-var hasLocalCopy: Bool             // drives offline chrome
-var updateAvailable: Bool          // drives the "Updated" banner
-private var pendingFreshContent: (markdown: String, syncedAt: Date)?   // stashed body only
-private var displayedSourceMarkdown: String      // staleness comparison basis
-private var revalidationGeneration: Int
-
-func load() async                  // SWR open flow (local phase + awaited revalidation)
-func refresh() async               // explicit pull-to-refresh (below)
-func applyPendingUpdate()
-func handleDidDelete()             // §6
-```
-
-#### Conflict detection & resolution
-
-The whole point of carrying `DraftBaseline` on a draft is this: when a queued
-offline edit is reconciled against the server (by `syncPendingDrafts` on a
-reconnect/foreground/launch trigger, or by the editor's own `reconcileDraft`
-revalidation) and `draftSyncDecision` returns **`.conflict`** — the server body
-moved on *and* it no longer matches the baseline the edit descended from — the app
-**detects and asks** rather than silently picking a winner. There is no on-device
-Yjs *decoder* and no CRDT merge, by design (Non-goals); a conflict is resolved by
-choosing one whole version.
-
-- **Record.** `DocumentSaveCoordinator` keeps `conflicts: [UUID: SyncConflict]`.
-  `SyncConflict` carries only `serverUpdatedAt` — which the sheet shows ("The server
-  copy changed *\<when\>*"), the one fact the user needs to choose a winner — and
-  deliberately **no server markdown**, so "Keep the server version" re-fetches
-  through the editor's guarded funnel rather than installing a body the coordinator
-  squirreled away. Every detection site records the same way — through
-  `recordConflict(...)`, never a direct write (see the single-writer rule below), and `conflict(for:)` is read
-  by the VM's `syncConflict` so the pill appears/disappears live (`@Observable`).
-  **The record is persisted, not just in-memory** — mirrored onto the draft as
-  `PendingDraft.conflictServerUpdatedAt`, and rehydrated into `conflicts` in the
-  coordinator's `init` (which runs at app start, before any editor exists). It has to be:
-  on launch the editor renders a stored draft *synchronously* and unblocks editing before
-  any revalidation returns, so with an in-memory-only record a Done tap could reach
-  `enqueue` with no hold in force and full-overwrite the co-author's body the user had
-  already been warned about. The baseline and rule 1's stamp are persisted for the same
-  reason; the hold is no different.
-  **`reconcileDraft` records a conflict even in its `.pendingSync`/`.failed` early
-  return.** That branch exists so the tolerance rule can't discard content the retry
-  affordance is holding — but skipping *detection* there left the hole this whole
-  feature exists to close: the fetch has just proved the server moved on, and with no
-  record the enqueue-hold never engages, so the user's next "tap to retry"
-  (`saveNow` enqueues straight through) full-overwrites the web edit the app had
-  already fetched. Recording is non-destructive — nothing is installed, the draft
-  stays — and strictly more protective.
-- **Superseded plan decision — conflict detection is NOT limited to the draft-replay path.**
-  The approved plan locked "the online 10 s autosave loop stays last-write-wins; the conflict
-  check runs only on the draft replay path". That decision does not survive contact with the
-  code, and review found the data loss it permits, twice: `apply` diverts to
-  `cacheServerCopy` the moment the screen is dirty, so **a single keystroke landing while a
-  revalidation is in flight** skipped detection entirely and the ensuing autosave
-  full-overwrote a web edit the app had *already fetched*; and the "Updated" stash — a server
-  body the app fetched **and showed the user a banner for** — was thrown away on the first
-  keystroke with nothing recorded. In both cases whether the destructive push got checked was
-  decided by *when the user's finger landed*, which is not a policy anyone chose. Detection
-  therefore also runs in `apply`'s dirty branch and in `abandonPendingFreshContent`. It is
-  still **not** a live-collaboration feature: the app never merges, and a conflict only ever
-  arises from a body the app has already fetched.
-- **Lifecycle: a conflict record is meaningful only while local work exists.** Record it
-  when such work appears (`markDirty`, a queued draft, a dirty revalidation); release it when
-  it is gone (`reconcileClean`, which `apply` reaches only with no pending save, no draft and
-  not dirty — so a record there cannot be live). Get the first half wrong and a *phantom*
-  conflict wedges a document with no unsaved changes; get the second wrong and a conflict
-  that has become moot parks every future save behind a question with nothing left to ask.
-  Only a `.push` decision releases it: `.discardServerWins` is **not** "no conflict" — it is
-  rule 3 firing for a legacy draft the server has moved past, which is exactly the state
-  `runSyncPass` records a conflict for.
-- **Hold the push.** While a conflict is recorded, `enqueue` writes the draft and
-  the queued slot (write-ahead, so `pendingSave()`/`hasUnsavedLocalContent` keep
-  working) but does **not** start a save — an autosave flush must never overwrite
-  the conflicting server copy unasked. `syncPendingDrafts` likewise skips a
-  conflicted draft entirely. Together these give the **invariant both resolvers rely
-  on: while a conflict is recorded, no save for that document is in flight** (nothing
-  can record one *during* a save either — `apply` diverts to `cacheServerCopy`
-  whenever `pendingSave != nil`, so `reconcileDraft` is unreachable then). The create
-  migration is a **third** recording site, and it holds by an explicit check rather
-  than by that argument: it records only on the *resume* path, where the id can be
-  hours old and may already carry a save this process started, so what holds the
-  invariant there is `finishMigration`'s `guard inFlight[serverID] == nil,
-  queued[serverID] == nil` with no await before `recordConflict`. No save can
-  land underneath a resolver and resurrect the losing body.
-- **Keep mine** (`resolveConflictKeepingLocal`): clear the record and release the
-  held push — an unchecked, last-writer-wins overwrite the user chose (the
-  overwritten server version is recoverable from the web's version history). The VM
-  wrapper `flushPendingChanges()` first, so the push captures the newest content.
-  **It also advances the baseline** — on the stored draft *and* on the editor's
-  in-memory `serverBaseline` — to the server timestamp the user chose to overwrite.
-  Both halves are load-bearing: the released push very often fails (the conflict is
-  usually reviewed on the connection that caused it), and a surviving draft with its
-  original baseline would make the next sync re-detect the identical conflict and hold
-  the push again — the answer evaporating, forever. Advancing only the draft is not
-  enough either, because `enqueue` rebuilds the draft from the baseline its *caller*
-  passes and the next autosave flush passes the editor's.
-- **Keep the server version** (`resolveConflictKeepingServer`): the one sanctioned
-  discard — and it **fetches before it discards**. The VM ends the editing session,
-  fetches the server body, and only once that body is *in hand* (generation still
-  current, `mayPredateSave` false) drops the draft/queued work and installs it.
-  Discarding first and refreshing after was a real data-loss path: a conflict is
-  usually reviewed on the same flaky connection that caused it, and a failed fetch
-  then left the discarded body still on screen with nothing backing it on disk, the
-  conflict record cleared and the stale baseline intact — so the next keystroke
-  full-overwrote the server copy the user had just chosen to keep. On failure the
-  draft *and* the conflict both survive, so the pill and sheet stay available and
-  everything on screen is still backed by disk.
-- **A remote rename is merged, not reverted and not dialogued.** A save PATCHes content
-  **and** title, so the title needs a rule of its own — and it is a *merge*, because
-  title and body are independent fields. `DraftBaseline` therefore carries the server's
-  `title` alongside its `markdown`, and `draftSyncDecision` resolves **which title a
-  `.push` PATCHes** (`draftTitleOutcome`), rather than leaving the caller to reach for
-  `draft.title`. With `b` = the baseline's title, `d` = the draft's, `s` = the server's:
-
-  | | |
-  |---|---|
-  | `b` or `s` unknown, or the server is no newer than the baseline | push `d` |
-  | `s == d` (already agree) | push `d` |
-  | `d == b` — only the server renamed | **adopt `s`** |
-  | `s == b` — only the user renamed | push `d` |
-  | all three differ — two different renames | **`.conflict`** |
-
-  Without this, a web rename left the body untouched, so it *was* rule 2's body-equality
-  `.push` — correctly, since a rename must not raise a conflict dialog — and the replay's
-  title PATCH then quietly reverted it to the title the draft was made with. The
-  co-author's rename disappeared with no prompt. A titleless baseline (`b == nil`: a
-  draft or cache entry written before the field existed) keeps the old behavior exactly:
-  nothing to compare against, so nothing is adopted and no conflict is invented. The
-  `.push`'s `PushEvidence` rides through the title resolution untouched — a one-sided
-  rename is a fact about the title, not the body, so it can't weaken the body evidence a
-  standing conflict is released on.
-
-  **Adopting a title advances the baseline's title with it** (`adoptedBaseline`). The
-  draft now descends from that server title, and a baseline left on the old one would
-  make the adopted title look like a *local* rename to the next reconcile — so a
-  **second** remote rename would read as "both renamed, differently" and raise a
-  `.conflict` the user never created. A push that keeps the draft's own title advances
-  nothing: writing the *user's* rename into the baseline would make the next reconcile
-  mistake the server's older title for a rename they never made and adopt it back over
-  theirs.
-
-  The date short-circuit in the first row is also what makes a **"keep mine" answer
-  stick**: that resolution advances the draft's baseline to the server state the user
-  chose to overwrite, so the retry after a failed push sees a server no newer than the
-  baseline and pushes their title — rather than re-raising the identical title conflict
-  they just answered, forever.
-- **The editor must not push a title behind the replay's back.** The editor **never
-  refetches on foreground** — it only flushes — and foreground/reconnect is exactly when
-  `syncPendingDrafts` runs. So a background replay can adopt a co-author's rename into a
-  document's queued work, push it, and land it entirely behind an open screen still
-  showing the pre-rename title; the next keystroke's flush PATCHes `title` and would put
-  the old name straight back. Three things close that, and each has a named regression
-  test:
-  - `reconcileDraft` adopts a resolved title onto the screen **and** onto the stored
-    draft (`DocumentSaveCoordinator.adoptServerTitle`, which rewrites the draft without
-    starting a save). It does this in its `.pendingSync`/`.failed` early return too, and
-    in `apply`'s **dirty** branch — that state's funnel is the user's retry (`saveNow`)
-    or the next flush, both of which PATCH `savedTitle` with no reconcile of their own.
-  - `DocumentSaveCoordinator.knownServerTitles` records the newest title anything knows
-    the server holds — written by a landed save (the server now holds *our* title) and by
-    every editor fetch that clears `mayPredateSave` (`noteServerTitle`, called in **both**
-    `apply` and `installFetched`; the latter covers the one install that does not go
-    through `apply`, `resolveConflictKeepingServer`, which is also the one that drops the
-    draft — a stale entry there would be exactly what the next flush PATCHed).
-  - `EditorViewModel.adoptQueuedTitleIfUnseen` runs in both save funnels
-    (`flushPendingChanges`, `saveNow`) and takes the newest of: the queued save's title,
-    the stored draft's, then the known server title — in that order, because unsaved local
-    work holds a title the server does not have yet. An **unflushed local rename**
-    (`title != savedTitle`) outranks all of them: that is the user's own edit, and it is
-    what makes a reconcile call two titles a conflict rather than a merge.
-- **Detection also runs in `apply`'s dirty branch** — it must, or the whole safety net
-  turns on **keystroke timing**. That branch (`pendingSave != nil || isDirty` →
-  `cacheServerCopy`) used to return without consulting the decision, so a queued offline
-  draft whose revalidation proved the server had moved on got its push held — *unless* the
-  user happened to type one character while that fetch was in flight, in which case
-  `isDirty` diverted here, nothing was recorded, and the next autosave full-overwrote the
-  web edit the app had just fetched. Whether a destructive push is checked cannot hinge on
-  a race with the user's fingers. Recording there is non-destructive (nothing is installed;
-  the edits and the draft stay put) and it engages the enqueue-hold, so the pending autosave
-  parks and the pill — which renders **while editing** — asks. Two constraints make it safe:
-  it is gated on `pendingSave == nil`, preserving the "no conflict while a save is in
-  flight" invariant; and rule 1 is fed from `lastConfirmedPush(documentID:)` rather than the
-  stored draft, which is nil right after a save lands and would otherwise make **our own
-  just-pushed body** read as a diverged server and raise a false conflict against the user.
-- **No false conflicts against our own writes.** After a confirmed save the
-  coordinator remembers what it pushed (`lastConfirmedPushMarkdown`) and stamps it
-  onto the next edit's draft as `lastPushedMarkdown`, so `draftSyncDecision` rule 1
-  recognises "the server's most recent writer was us" — even across a relaunch —
-  and pushes instead of flagging a conflict. A web title-only rename (body still
-  equals the baseline) is rule 2's body-equality push, also not a conflict.
-
-#### Pull-to-refresh (explicit refresh)
-
-`.refreshable` stops calling `load()` and calls a distinct intent
-`func refresh() async` (`EditorView.swift:257–259`):
-
-- It **awaits** the revalidation fetch, so the system refresh spinner reflects
-  real work.
-- It applies the **same content rules** as a passive revalidation — `apply(...)`
-  takes no "user initiated" flag. A clean copy gets the fetched body installed
-  either way, so a refresh can never be the only way to see a remote edit.
-- Its one difference is **loudness**: a failure sets `errorMessage` instead of
-  being swallowed. A user who explicitly asked deserves to know it didn't work.
-- When the displayed content is **dirty**, the dirty rules above hold (silent
-  cache update, edits untouched) — the visual no-op is deliberate.
-- On failure it **sets `errorMessage` even when local content is shown**
-  (`"Couldn't refresh. Please try again."`) — an explicit refresh must not fail
-  silently, unlike passive revalidation. The definitive-failure (404/403)
-  handling is the same as passive revalidation. This keeps the retained
-  source-4 error copy ("Pull to refresh to try again.") truthful.
-- Re-entrancy uses the same generation counter — repeated pulls are latest-wins.
+`syncPendingDrafts()` is the repeatable funnel for the reconnect, foreground and launch
+triggers (`recoverDrafts()` is the once-per-process launch wrapper). An overlapping
+trigger is coalesced, not dropped. It skips a `.failed` draft (the user's retry owns it),
+records a conflict for a `.pendingSync` draft beyond the clock window and for a legacy
+baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
+than deleting it. A baseline-carrying draft is never silently discarded.
 
 #### Subpages
 
-`loadChildren()` (a network call) moves out of the instant path into the
-revalidation phase; the local phase never blocks on it. Revised 2026-10: the open/revalidate
-and pull-to-refresh paths issue it **concurrently** with the content fetch (`async let`), so
-opening a document costs the slower read rather than the sum. That is safe because
-`loadChildren` keeps its own latest-wins `childrenGeneration`, which every purge bumps: a list
-landing after a 404/403 teardown is dropped, one landing before it is purged with the rest,
-and a body read that throws or is superseded cancels a list read still in flight. The error
-detail filters the list's failure out (`isBodyReadFailure`), since it can be recorded first.
-The conflict "keep the server" path still loads children after it installs. `subpages` becomes optional
-(`[Document]?`, nil = not fetched this session): the subpages empty-state copy
-("Organize this document by creating subpages.") is suppressed until a fetch has
-succeeded this session — render nothing (or just the eyebrow) in the meantime, so
-the instant/offline path doesn't falsely claim "no subpages". The **one exception** is a
-document created on this device: the server provably holds nothing under an id it has never
-seen, so `mergedSubpages` reports that level as known-**empty** and the empty-state copy is
-right rather than premature (2026-08-06 — before it, such a document showed a bare
-"Subpages" eyebrow with no rows and no copy). The "Add a subpage" button is now **ungated**:
-it was hidden when `isOffline` until 2026-08-02 and when the parent was local until
-2026-08-06, and today `addSubpage` mints locally in both cases (with the native editor on
-and no saved server setup it creates nothing: offline or under an unsent parent it shows
-`create.needs_online`, and an online failure keeps `editor_error_add_subpage`). A failure on the
-synced-parent path still surfaces `editor_error_add_subpage`, "Couldn't add the subpage.
-Please try again."
-Caching the subpage list is deferred (Non-goals): if
-it were added to `CachedDocumentContent`, the coordinator's save-success cache
-write would have to preserve the prior entry's subpages, so the fetched-flag
-approach is the baseline.
+`loadChildren()` runs concurrently with the open (`async let`), so opening costs the
+slower read rather than the sum. It keeps its own latest-wins `childrenGeneration`, which
+every purge bumps. `subpages` is optional (`[Document]?`, nil = not fetched this
+session), so the empty-state copy is suppressed until a fetch has succeeded; a document
+created on this device reports its level as known-empty. `mergedSubpages` folds the
+session-scoped local creates in at read time. "Add a subpage" is ungated: `addSubpage`
+mints locally when the POST cannot be taken, and shows `create.needs_online` when there
+is no saved server setup to mint against.
 
 ### 3. Cache stays consistent on save
 
@@ -1326,48 +858,34 @@ requests (`setContent`, `updateTitle`) are void PATCHes with no response body, s
 `serverUpdatedAt: nil` (truthfully "unknown after a void save"; §1), i.e.
 `(documentID, title, markdown, syncedAt: Date(), serverUpdatedAt: nil)`, written
 whether or not a prior entry existed (a save after eviction recreates the entry).
-Fetch-sourced writes (`installFetched`, `reconcileClean`, `cacheServerCopy`) do
+Fetch-sourced writes (`cacheServerCopy`, `applyResolvedServerMetadataForNative`) do
 record the fetched `updated_at`, so a later open can build a draft baseline from
 the cache. The coordinator owns
 the reliable save-success point (saves can complete after the editor is
 dismissed), so the write lives there, not in the view. The coordinator gains a
 `DocumentContentCacheStore` dependency (injected, with a production default),
 used only on save success. Draft/`PendingDraftStore` lifecycle is otherwise
-unchanged. The VM also updates `displayedSourceMarkdown` to the enqueued markdown
-when it enqueues a save, keeping the staleness comparison anchored to what the
-server is about to hold.
+unchanged.
 
-### 4. UI changes in `EditorView`
+### 4. UI: the sync caption, the conflict pill and the offline banner
 
-- **Loading placeholder only for source 4.** `if viewModel.isLoading` stays, but `isLoading`
-  is now true only when there is no local copy. Cached opens render immediately —
-  satisfying "no loading progress at all if loaded at least once."
-- **Header subtitle → real sync status** (`syncCaption`, `EditorView.swift`).
-  Replace the hard-coded line with, in precedence order:
+- **Header subtitle → real sync status** (`syncCaption`, `EditorView.swift`), in
+  precedence order:
   0. a **recorded sync conflict** (`hasConflict`) outranks everything, including
      "Synced X ago": a passive "Saved on this device" with no affordance, because
      the push is held and nothing here can send it (see the conflict-pill bullet
      below).
-  1. content is **dirty** — displayed source was a draft/in-flight save
-     (sources 1–2), *or* the user has edited this session (a source-3 display
-     dirtied before the autosave enqueues counts) → the save-oriented wording
-     wins **regardless of `lastSyncedAt`**. Within this tier, in order:
+  1. **unsaved local content** — a stored draft, a parked save, or journaled native
+     edits the debounce has not handed over yet → the save-oriented wording wins
+     **regardless of `lastSyncedAt`**. Within this tier, in order:
      - `.failed` → "Couldn't save · tap to retry", **offline included** — the
-       only affordance that unpins a document `reconcileDraft` has pinned;
+       only affordance that unpins a document whose save failed;
      - `.pendingSync` → "Saved on this device · syncs when online", doubling as a
        manual retry only when the device is actually online (where the
        reconnect/foreground triggers can't fire);
-     - `.dirty` → "Edited just now", **above** the offline wording (2026-08-01):
-       dirty means the content is not on disk until the flush writes the draft,
-       while "Saved on this device" asserts durability. It is the same truth
-       `saveStatusDisplay` keeps on the editing surface. In normal operation
-       nothing renders `.dirty` here — it needs reading mode, and the
-       reading-mode photo insert flushes in the same turn it dirties — so the
-       tier is near-defensive. The one exception is a **discarded** document:
-       `flushPendingChanges` returns on `isDocumentDiscarded` before it clears
-       `isDirty`, and `markDirty` has no such guard, so a keystroke landing
-       after a delete but before the screen pops reaches reading mode still
-       dirty — and there this wording is the truthful one;
+     - `.dirty` → "Edited just now", above the offline wording: dirty means the
+       content is not on disk until the flush writes the draft, while "Saved on
+       this device" asserts durability;
      - then, and only then, offline → "Saved on this device";
      - otherwise the coordinator's state as the VM maps it (`saveState`):
        "Saving…" / "Saved" / "Edited just now" for `.idle`.
@@ -1379,53 +897,44 @@ server is about to hold.
      (or empty).
 
   The precedence selection lives in the view (driven by VM state), per the
-  navigation-in-view convention; the pure formatter below produces only the
-  rule-2 copy.
+  navigation-in-view convention; the pure formatter produces only the rule-2 copy.
 
   Mechanism for "live": wrap the caption in
   `TimelineView(.periodic(from: .now, by: 60))` and pass the timeline's
   `context.date` into a **pure** formatter
-  `syncStatusCaption(lastSyncedAt: Date, now: Date) -> String` (note
-  `documentRowDate` is *not* pure — it reads `Date()` internally; the new
-  formatter takes `now` as a parameter, which is what makes it unit-testable).
-  "Live" covers both: the immediate jump to "Synced just now" when a sync
-  completes (state-driven via `@Observable`), and the minute-by-minute tick-over
-  while the screen stays open (TimelineView). (`Text(_, style: .relative)` was
-  rejected: it renders bare counting text without the "Synced … ago" copy and
-  defeats the pure formatter.)
-- **"Updated" banner.** Render the pill only when
-  `viewModel.updateAvailable && !viewModel.isEditing` — a subtle, tappable
-  "Document updated · tap to refresh" below the nav/offline banner and above the
-  content; tapping calls `viewModel.applyPendingUpdate()`.
+  `syncStatusCaption(lastSyncedAt:now:locale:)` (note `documentRowDate` is *not*
+  pure — it reads `Date()` internally; the new formatter takes `now` as a
+  parameter, which is what makes it unit-testable). "Live" covers both: the
+  immediate jump to "Synced just now" when a sync completes (state-driven via
+  `@Observable`), and the minute-by-minute tick-over while the screen stays open
+  (TimelineView).
 - **Sync-conflict pill & sheet.** Render a `danger`-tinted "Sync conflict · tap
-  to review" pill (mirroring the "Updated" banner's placement/structure) whenever
-  `viewModel.syncConflict != nil` — **including while editing**, unlike the "Updated"
-  banner: the enqueue-hold parks an editing session's autosave, so a typist would
-  otherwise have no signal *and* no way out. For the same reason `syncCaption` takes
-  `hasConflict` and degrades to a passive "Saved on this device": while the push is held,
-  `.pendingSync`'s "syncs when online · tap to retry" would promise a sync that cannot
-  happen and offer a retry that re-enqueues straight back into the hold.
+  to review" pill whenever `viewModel.syncConflict != nil` — **including while
+  editing**: the enqueue-hold parks the save, so a typist would otherwise have no
+  signal *and* no way out. For the same reason `syncCaption` takes `hasConflict`
+  and degrades to a passive "Saved on this device": while the push is held,
+  `.pendingSync`'s "syncs when online · tap to retry" would promise a sync that
+  cannot happen and offer a retry that re-enqueues straight back into the hold.
   **The editing surface applies the identical precedence** — `saveStatusDisplay`
-  (`SaveStatusIndicator.swift`), the pure resolver behind its save-status row: it is the surface
-  the user is actually looking at while typing, and detection on the dirty branch means a
-  save can now be held *mid-session*, where the raw state would render as "Saving…"/"Saved"
-  (a sync that is not happening) or offer a `.failed` "tap to retry" that only re-parks. Under
-  a held conflict it shows a passive "Saved on this device" (`cloud_off`) and offers nothing,
-  leaving the pill as the sole affordance. `.dirty` keeps its **Save** funnel: the newest
-  keystrokes are not on disk until the flush writes the draft, so "Saved on this device"
-  would be a lie there — and the tap still persists them (held, but safe). Tapping the pill presents
+  (`SaveStatusIndicator.swift`), the pure resolver behind its save-status row: it
+  is the surface the user is actually looking at while typing, and a save can be
+  held *mid-session*, where the raw state would render as "Saving…"/"Saved" (a
+  sync that is not happening) or offer a `.failed` "tap to retry" that only
+  re-parks. Under a held conflict it shows a passive "Saved on this device"
+  (`cloud_off`) and offers nothing, leaving the pill as the sole affordance.
+  `.dirty` keeps its **Save** funnel: the newest keystrokes are not on disk until
+  the flush writes the draft, so "Saved on this device" would be a lie there — and
+  the tap still persists them (held, but safe). Tapping the pill presents
   `ConflictSheetView` — a flat `SheetHeader` list (per the design system) offering
   **Keep my version** (`resolveConflictKeepingMine()`) and a destructive,
   confirmation-gated **Keep the server version** (`resolveConflictKeepingServer()`),
   plus a footnote that overwritten versions are restorable from the web's version
-  history. See *Conflict detection & resolution* above.
+  history. See *Conflict hold* above.
 - **`OfflineBanner` gated on a real copy.** Show **"Working on the copy saved on
   this device"** only when `isOffline && viewModel.hasLocalCopy`. Offline with
   nothing cached falls through to the normal error/empty state. The wording is
-  mode-neutral deliberately: the banner sits above *both* surfaces, and since
-  2026-08-01 the surface below it may be the editing one, so the earlier
-  "Reading the copy…" would be wrong mid-edit — as the still-earlier
-  "Editing…" was wrong while offline was read-only.
+  mode-neutral deliberately: the banner sits above both the read-only cached page
+  and the native editor.
 
 ### 5. Navigation / wiring
 
@@ -1469,18 +978,28 @@ and purges nothing — its reads go through the live session, so it would otherw
 account's draft for its own or delete that account's cached body. `EditorScreen` replaces its
 view model when a known account other than its own is signed in under it — including any, for
 one loaded while the account was unconfirmed (`SignedInSession.isAnotherAccount`, checked again
-when an off-screen editor comes back): the old one finishes editing first, so its last flush (an
-IME composition included) is kept for its own account rather than sent as this one, and a
-document only this device holds closes instead, having nothing to reload as.
+when an off-screen editor comes back): the old one disappears, flushing its pending native
+save under the account it loaded for rather than sending it as this one, and a document only
+this device holds closes instead, having nothing to reload as.
 
 **Read-only while the account is unconfirmed, or another account has unsent edits here.** While
 the session has no known account (a re-login's cookies are handed over and `/users/me/` has not
-named them yet) every open page is read-only with the note "Checking your account…", classic
-and native alike (`EditorViewModel.readOnlyNoteKey`, `NativeEditUnavailableReason.accountUnconfirmed`).
+named them yet) every open page is read-only with the note "Checking your account…"
+(`NativeEditUnavailableReason.accountUnconfirmed`).
 An edit open at that moment ends, kept for the account it belongs to. Editing comes back by itself
 once the account is named — in place for the same account; a page loaded while unconfirmed is
 reloaded as the named account. Pull to refresh, reconnect, foreground and a relaunch retry the
-check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). Nothing is written or
+check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). A relaunch after a
+re-login that was never confirmed forgets any account learned meanwhile before the previous
+cookies are restored (`SessionStore.forgetAccountAfterUnconfirmedHandover`), so the restored
+session is checked again rather than paired with the new account's id. The forget is one-shot:
+its own persisted flag is raised when a handover starts and consumed only once the restored
+snapshot is back — by the launch store after a successful restore, by a sign-in or background
+refresh that saved the cookies — and removed by a sign-out, so a transient Keychain read failure
+keeps it pending and a later launch keeps the account it re-learned from the restored cookies
+instead of staying read-only until the next sign-in. A build that predates the flag recorded the
+handover only in the web-login counter, so an absent flag with a non-zero counter is pending too.
+Nothing is written or
 sent for an unknown account. On a shared page where another account on this device has unsent
 classic edits, the page is read-only for this one with a note saying so
 (`hasClassicDraftOfAnotherAccount`, `.anotherAccountsEdits`); those edits stay safe until their
@@ -1544,9 +1063,9 @@ the key prefix.
   `PendingDraftStore.remove(documentID:)`). Without this, a deleted document
   remains reachable from retained Search/Shared results (and, historically, the
   since-removed `DocTreePanel`), renders its full cached content instantly, and —
-  because transient revalidation
-  failures are swallowed — reads as alive indefinitely. The revalidation-404
-  purge (§2) is defense-in-depth for deletes performed on other devices.
+  because a transient fetch failure leaves the cached body readable — reads as
+  alive indefinitely. The 404/403 purge (§2) is defense-in-depth for deletes
+  performed on other devices.
 - **Sign-out**: the sign-out flow calls `contentCache.removeAll()`, which removes
   every account's folder (threaded through the existing sign-out path — e.g. alongside where `SessionStore.signOut`
   is invoked in the root flow). Full document bodies must not survive sign-out on
@@ -2906,9 +2425,9 @@ is withheld from `pendingLocalDocuments` and the user meets the document under i
 server id, where `isPendingCreate` answers false.
 
 **The queued path clears nothing local.** `EditorView` routes on the flag to
-`EditorViewModel.handleDidQueueDelete()`, the sibling of `handleDidDelete`: it cancels
-autosave, bumps both fetch generations and latches `isDocumentDiscarded`, but keeps the
-draft, the create record and the cached body, because those are what the undo restores.
+`EditorViewModel.handleDidQueueDelete()`, the sibling of `handleDidDelete`: it bumps the
+children generation and latches `isDocumentDiscarded`, but keeps the draft, the create
+record and the cached body, because those are what the undo restores.
 This is a deliberate exception to "every purge path clears the record" — it is a
 *deferral*, discharged by exactly two terminals (the undo, or `completePendingDelete`)
 — and it cannot wedge the save pipeline, because nothing can enqueue for a tombstoned
@@ -3037,14 +2556,14 @@ predicate reads `pendingDeletesVersion` first, so a row calling it from a view b
 re-renders the moment a deletion is queued or undone rather than at the next list fetch,
 which offline never comes.
 
-The editor gates `load`, `revalidate` and `refresh` on the tombstone — and, for the same
+The native open gates on the tombstone — and, for the same
 reason, the Pages drawer's level fetch, the live-collaboration socket, and "Add a subpage"
 (a child filed into a doomed parent is held by the create pass and then re-rooted by the
 probe: a document the user never asked for, from a parent they threw away). So a document
 reached by an in-document link, a stale `NavigationPath` value or the iPad detail column
-says what is waiting, carries its own undo, and asks the server nothing. `hasLoadedContent` stays false, so
-`startEditing` can never fire. It is not terminal like `becomeUnavailable`: the next
-load after an undo proceeds normally, and reading the expected 404 as terminal would
+opens on the read-only `.pendingDelete` page, says what is waiting, carries its own undo,
+and asks the server nothing. It is not terminal like `becomeUnavailable`: the next
+open after an undo proceeds normally, and reading the expected 404 as terminal would
 bury an undoable state under a permanent one.
 
 ### The undo, and the race it can lose
@@ -3090,9 +2609,9 @@ old one still point at something gone.
   root and inbound links break.
 - **A screen open on a revived document's dead id goes terminal** when the deletion is
   announced — content cleared, editing blocked, "no longer available" on screen, exactly as a
-  404 revalidation leaves it. Ending the session *without* that was worse than doing nothing:
-  `isDocumentDiscarded` alone left the body on screen and editable while `flushPendingChanges`
-  and `saveNow` both returned on the latch, so every keystroke reached neither disk nor server
+  404 open leaves it. Ending the session *without* that was worse than doing nothing:
+  `isDocumentDiscarded` alone left the body on screen and editable while every save
+  returned on the latch, so every keystroke reached neither disk nor server
   nor an error. The body as of the undo is safe in the revived document; edits made on that
   screen between the undo and the announcement are not carried across.
 - **A gated editor's undo is unscoped.** The row annotations are account-scoped, so a
@@ -3280,11 +2799,11 @@ an idempotent rewrite. The reverse order would both POST a dead local id *and* l
 read the removed local draft as "unreferenced" and delete the photo. The placeholder names
 the *attachment's* id, so no markdown needs rewriting there — the hold follows the content.
 
-**Photo insertion** is no longer gated on connectivity. `canOfferPhotoInsertion` lost its
-`isOffline`/`isLocalDocument` *parameters* (rather than merely ignoring them, so that gate cannot
-quietly return), and `insertPhoto` routes three ways: offline or a document the server has never
-seen queues directly, a retryable failure mid-upload falls back to the queue, and anything else
-is a rejection on the merits — friendly copy, nothing inserted, exactly as before.
+**Photo insertion** is no longer gated on connectivity. The native editor's slash
+menu and media inspector insert the block and queue its bytes at once, online or
+offline (`NativeMediaUploads` → `DocumentSaveCoordinator.queueNativeAttachment`);
+the coordinator uploads when it can. A local document (no server id) is refused
+with a notice, since there is no document to upload against.
 
 **File insertion is still gated, and the asymmetry is the point.** `filteredSlashItems` keeps
 its parameters and filters on `SlashMenuAction.requiresImmediateUpload`, which is now true for
@@ -3294,12 +2813,13 @@ recognises it, and a replay branch that uploads it — the three pieces this pho
 of. Until they exist, the narrower predicate is what keeps "offered offline" from meaning
 "opens the picker, reads the file, and fails".
 
-`insertImageBlock` reports whether the document actually gained the image, so a queued photo
-whose line was swallowed by a fenced code block drops its record rather than leaving bytes that
-no draft references — work and disk spent on a document that never had the image.
+**The block exists before its upload**, as the web does it: the slash menu inserts
+an empty media block, and the upload records the block's slot (kind and url) when it
+starts. A block deleted, retyped or filled before the commit refuses it and drops the
+record, so a queued photo never lands in a block that no longer wants it.
 
-**Rendering** branches ahead of `MarkdownImageView` at both surfaces (the reading `ForEach` in
-`EditorView`, and `BlockEditorRow.imageLeaf`), because a placeholder can never match an http(s)
+**Rendering** branches ahead of `MarkdownImageView` on the read-only waiting-classic
+page (`NativeDocumentShellView`), because a placeholder can never match an http(s)
 server origin and `imageLoadPolicy` would otherwise fail closed to a tap-to-load card whose host
 is a UUID. `PendingAttachmentImageView` renders the bytes from disk and never issues a request.
 Its `.missing` state is an affordance as much as a state: a placeholder whose record or bytes are
@@ -3321,27 +2841,16 @@ sees "missing" rather than user A's photo.
 open document
       │
       ▼
-load() ── local phase (sync, no network; reset banner state) ─────────┐
-      │  in-flight save? ──▶ install (dirty)                           │
-      │  stored draft?   ──▶ install (dirty; staleness checked later)  │
-      │  cached content? ──▶ install (clean) + lastSyncedAt            │
-      │  new server doc  ──▶ install "" (clean) + enter editing        │
-      │  none            ──▶ isLoading=true ─▶ page skeleton           │
-      ▼                                                                │
-revalidate (awaited tail; classify at completion; latest-wins) ◀───────┘
-      │  transient fail (network/5xx/429/401) ─▶ keep display (offline reading)
-      │  definitive fail (404/403) ─▶ purge entry, "no longer available"
-      │  stale draft (beyond tolerance, no session edits)
-      │                        ─▶ keep draft on screen, record a conflict, cache the server copy
-      │  dirty on screen       ─▶ update cache silently, no banner
-      │  clean & unchanged     ─▶ bump syncedAt ("Synced just now")
-      │  clean & body changed  ─▶ install it (editing? stash + banner instead)
-      │  clean & title changed ─▶ apply title silently (both branches)
-      │  fetch raced our save  ─▶ discard the response; unpin .pendingSave only
-      │  save settled          ─▶ .pendingSave reclassifies: draft (failed) / clean
+NativeEditorOpen.open() ── one route, kept for the life of the screen
+      │  owned replica?       ──▶ .native (restored offline-first; fetched state integrated)
+      │  classic work?        ──▶ .waitingClassicEdits (read-only; the replay drains it)
+      │  cached body, offline ──▶ .readOnly(.offlineCached)
+      │  pending delete?      ──▶ .readOnly(.pendingDelete)
+      │  fetch/seed failed?   ──▶ .unavailable(...) with Retry
+      │  nothing, offline     ──▶ .unavailable(.offlineNeverOpened)
       ▼
-refresh() (pull) ─▶ same rules, awaited by the spinner; a failure additionally
-      │             sets errorMessage instead of being swallowed
+native reader refresh (online, foreground) ──▶ formatted-content ──▶ cacheServerCopy
+      │                                        └─▶ applyNativeServerContent (baseline/title)
       ▼
 save success (coordinator) ──▶ write cache (markdown+title, syncedAt = now)
 delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ removeAll()
@@ -3349,18 +2858,16 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
 
 ## Error handling
 
-- Local content shown → **passive** revalidation failure is swallowed (no error
+- A cached body shown read-only → a failed refresh is swallowed (no error
   banner); the stale copy stays readable. This is the offline-read path.
-- **Explicit refresh** failure sets `errorMessage` even with local content shown
-  — a user-requested refresh never fails silently.
-- `.notFound`/`.forbidden` on revalidate → terminal "This document is no longer
+- `.notFound`/`.forbidden` on open or refresh → terminal "This document is no longer
   available." state with the cache entry purged (§2).
 - No local content and unavailable connectivity/Work Offline (or a transport
-  failure) → "Not available offline" plus "Open this document online first to
-  save a copy on this device." This is an explanatory state, not a generic load
-  error, and it never presents Empty document or Start writing. A genuinely empty
-  cached document still has loaded content and remains editable. A transport
-  failure on a still-reachable path offers Retry, since no reconnect edge need occur.
+  failure) → "Go online to open this page" plus "This page hasn't been opened on
+  this device yet, so there's nothing to show offline." This is an explanatory
+  state, not a generic load error, and it never presents an empty document or an
+  editing surface. A transport failure on a still-reachable path offers Retry,
+  since no reconnect edge need occur.
 - **A satisfied path that black-holes requests (plane Wi-Fi without a purchase) is
   invisible to `NWPath`.** A captive portal is *not* covered: HTTPS through an intercepting
   portal fails with TLS errors, which `isConnectivityFailure` deliberately excludes.
@@ -3389,10 +2896,10 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
   bounded by real network outcomes. Also accepted: a `.timedOut` from a slow-but-reachable
   server shows offline status until the next response, and after a same-value path callback a
   dead request's timeout is stale, so "Saving…" can show for one more timeout.
-- `EditorViewModel.load` restores drafts/cache before withholding unavailable
+- The native open restores drafts/cache before withholding unavailable
   reads. Reconnect revalidates the same model without reinstalling a disk copy
   over editing or clearing unrelated action/save errors. Physical disconnect or
-  Work Offline immediately ends an uncached spinner. The load's tail is guarded
+  Work Offline immediately ends an uncached spinner. The open's tail is guarded
   so an old response cannot stop a newer reconnect spinner.
 - Home's iPhone search shortcut, pushed Search field and iPad inline field are
   unavailable offline with visible and accessibility explanations. Search is
@@ -3420,56 +2927,39 @@ XCTest, mirroring the source tree. New/updated:
   newest N by `syncedAt`, returns oldest beyond the limit, empty result at/under
   the limit.
 - `EditorViewModel*Tests` (split by concern over a shared `EditorViewModelTestCase`):
-  - cache present → `isLoading` never becomes true; content on screen before any
-    network call resolves (delayed/failing `MockURLProtocol` stub);
-  - no cache → `isLoading` toggles true then false; content cached afterward;
-  - offline (fetch throws) with cache → content stays, no `errorMessage`,
-    `hasLocalCopy == true`; offline with no cache → open-online explanation;
-  - cached markdown that fails byte round-trip (e.g. `*` bullets) → opening and
-    closing the editor without an edit enqueues **no** save (the `savedMarkdown`
-    baseline equals `serializeMarkdown(blocks)`), both on cached open and after
-    `applyPendingUpdate()` (destructive-save regression);
-  - revalidate, server identical → `lastSyncedAt` advances, no banner; server
-    export differing **only in canonicalization** → no banner (phantom-banner
-    regression); same after a save success;
-  - revalidate, body changed, clean & **not** editing → body installed, no banner
-    (the "only the title updates" regression); clean & editing →
-    `updateAvailable == true`, blocks unchanged until `applyPendingUpdate()`;
-  - revalidate whose fetch raced a local save → body neither installed nor
-    cached; the screen keeps the just-saved content and is not stranded;
-  - revalidate with a draft left behind by a failed save → draft survives
-    regardless of `displaySource`; a draft the server has passed beyond the clock
-    tolerance is discarded and the server copy installed;
-  - revalidate, **title** changed, body identical → title + cache + `savedTitle`
-    updated silently (no spurious save), no banner;
-  - revalidate while dirty → the fetched body is cached silently and the edits are
-    untouched, but the **decision still runs** (`pendingSave == nil`): a diverged server
-    records a `SyncConflict`, so the ensuing autosave is *held* rather than overwriting a
-    web edit the app has just fetched. Whether a destructive push gets checked must not
-    depend on whether a keystroke landed before or after the fetch resolved;
-  - a stored draft is reconciled by **`draftSyncDecision`**, not the bare tolerance rule:
-    a baseline-carrying draft is never silently discarded — it either pushes or becomes a
-    `.conflict`. The tolerance rule survives only as rule 3, for legacy baseline-less drafts;
-  - banner then edit: `updateAvailable == true`, then `startEditing()` / the first keystroke
-    → `updateAvailable == false`, blocks unchanged — **and the abandoned stash records a
-    conflict**, because it is a server body the app fetched and *showed the user*, which the
-    next autosave would otherwise full-overwrite unasked; `applyPendingUpdate()` while
-    dirty/editing is a no-op;
-  - second `load()` during an in-flight revalidation → latest-wins, no stale
-    banner; content turning dirty mid-fetch → no banner;
-  - revalidation 404 → cache entry removed, "no longer available" shown, editing
-    disabled; 403 → same; 401 → cache kept, content readable;
-  - `refresh()`: applies newer server content directly (no banner) when clean;
-    sets `errorMessage` on failure even with cached content; leaves edits
-    untouched when dirty; reclassifies a completed `.pendingSave` so it can
-    apply remote content instead of no-oping forever;
-  - stored draft with no cache renders offline (regression for the current gap);
-  - `handleDidDelete()` → cache entry and draft removed;
-  - subpages: empty-state suppressed until a successful fetch this session.
+  - `EditorViewModelSubpagesTests` — `handleDidDelete()` purges the cache entry and
+    drafts; `handleDidQueueDelete()` ends the session without purging; a landed
+    deletion of this document ends the session;
+  - `EditorViewModelChildrenTests` — children fetches write through to the cache, a
+    failed fetch leaves `subpages` nil, and a delete purges the children cache and
+    strips the document from its parents' cached lists;
+  - `EditorViewModelLinkTests` — `openLinkedDocument(_:)` reuses a listed subpage
+    without a request, fetches otherwise, and a failed link leaves the open document
+    available;
+  - `EditorViewModelLocalDocumentTests` — local subpages never enter the shared
+    children cache and survive a successful fetch.
+- `NativeEditorLifecycleTests` — the native open route: offline never opened shows
+  "Go online" and retries on reconnect; offline with a cached body is read-only
+  `.offlineCached`; a pending deletion is read-only without fetching; a slow fetch
+  stays loading then opens native; a fetch failure is retryable; a local draft
+  arriving before a failed fetch routes to waiting classic; a cache-refresh failure
+  still installs the native session.
+- `NativeEditorWaitingClassicTests` — an offline classic draft routes to waiting
+  classic without a request; reconnect drains it and transitions to native; conflict
+  keep-server/keep-mine, retry and discard.
+- `NativeEditorActivationTests` — first open shows native without waiting for the
+  offline cache refresh; a late refresh does not advance the baseline or clobber a
+  pending title; a deferred refresh skips the cache write while a save is in flight.
+- `DocumentSaveCoordinatorConflictTests` / `…ReplayTests` / `…NativeRetryTests` —
+  the conflict hold, draft replay and native retry/backoff.
+- `EditorViewTests` — the sync-caption precedence (offline, pending sync, conflict,
+  failed save).
+- `EditorUnavailableDetailTests` — the unavailable screen quotes the server's own
+  response and never inherits a previous detail.
 - `DocumentSaveCoordinatorTests` — content cache updated on save success
   (including when no prior entry exists); not updated on save failure.
-- Sign-out flow test — signing out invokes `removeAll()`; afterwards
-  `content(for:)` returns nil for previously cached documents (§6).
+- Sign-out clears the content cache (`RootView` calls
+  `DocumentContentCacheStore().removeAll()`); no dedicated test.
 - Pure `syncStatusCaption(lastSyncedAt:now:)` unit test (rule-2 copy only; the
   precedence selection is exercised via the view-model state tests above).
 

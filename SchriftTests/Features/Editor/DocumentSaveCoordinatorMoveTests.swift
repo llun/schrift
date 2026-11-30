@@ -29,6 +29,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let listCache: DocumentCacheStore
         let childrenCache: DocumentChildrenCacheStore
         let contentCache: DocumentContentCacheStore
+        let cacheDirectory: URL
         let defaults: UserDefaults
     }
 
@@ -48,6 +49,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let childrenCache = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: contentCache, createStore: creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             // The attachment store too: it defaults onto `UserDefaults.standard` *and* the real
@@ -57,10 +61,10 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("attachments")),
             listCache: listCache, childrenCache: childrenCache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
         return Environment(
             coordinator: coordinator, creates: creates, listCache: listCache,
-            childrenCache: childrenCache, contentCache: contentCache, defaults: defaults)
+            childrenCache: childrenCache, contentCache: contentCache, cacheDirectory: cacheDirectory,
+            defaults: defaults)
     }
 
     private func document(id: UUID, title: String = "Q3 Planning", depth: Int = 1) -> Document {
@@ -114,11 +118,13 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             listCache: env.listCache, childrenCache: env.childrenCache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
 
         XCTAssertFalse(coordinator.moveLocalDocument(documentID: child.id, newParentID: parent.id))
         XCTAssertNil(env.creates.create(for: child.id)?.parentID, "unchanged")
@@ -165,11 +171,13 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             listCache: env.listCache, childrenCache: env.childrenCache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
 
         XCTAssertFalse(
             coordinator.moveLocalDocument(documentID: root.id, newParentID: grandchild.id),
@@ -428,6 +436,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             attachmentStore: PendingAttachmentStore(
@@ -435,7 +446,6 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
                 directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)),
             listCache: env.listCache, childrenCache: env.childrenCache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
 
         async let pass: Void = coordinator.syncPendingDrafts()
         await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
@@ -498,6 +508,9 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: PendingDraftStore(userDefaults: env.defaults),
+            replicaStore: ReplicaStore(
+                directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
             contentCache: env.contentCache, createStore: env.creates,
             deleteStore: PendingDocumentDeleteStore(userDefaults: env.defaults),
             attachmentStore: PendingAttachmentStore(
@@ -505,7 +518,6 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
                 directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)),
             listCache: env.listCache, childrenCache: env.childrenCache,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        coordinator.nativeEditorEnabled = { false }  // classic: the standard default is native-on
 
         async let pass: Void = coordinator.syncPendingDrafts()
         await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }

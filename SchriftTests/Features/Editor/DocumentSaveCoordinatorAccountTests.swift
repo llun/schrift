@@ -50,7 +50,7 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
 
     /// A fresh sign-in builds the coordinator before `/users/me/` names the account; the hold
     /// must already be in force when the account is learned and the draft is shown again.
-    func testAConflictHoldIsRehydratedWhileTheAccountIsStillUnknown() {
+    func testAConflictHoldIsRehydratedWhileTheAccountIsStillUnknown() throws {
         let (_, draftStore, _) = makeCoordinator()
         draftStore.save(
             PendingDraft(
@@ -58,9 +58,14 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
                 conflictServerUpdatedAt: Date(timeIntervalSince1970: 1_800_000_000)))
         signIn(nil)
 
+        let suite = try XCTUnwrap(draftSuiteNames.last)
         let relaunched = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: draftStore, contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            draftStore: draftStore,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: UserDefaults(suiteName: suite)!)),
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             backgroundTasks: .noop, sleep: neverSleep)
         signIn(signedInUserID)
 
@@ -152,6 +157,13 @@ final class DocumentSaveCoordinatorAccountTests: DocumentSaveCoordinatorTestCase
                 documentID: documentID, title: "Doc", markdown: "# Theirs", updatedAt: Date(),
                 ownerUserID: otherAccount))
         XCTAssertTrue(coordinator.hasClassicDraftOfAnyAccount(documentID: documentID))
+    }
+
+    /// A draft set aside for nobody would never sync, so it locks nobody out.
+    func testADraftSetAsideForNobodyLocksNobodyOut() {
+        let (coordinator, draftStore, _) = makeCoordinator()
+        draftStore.save(PendingDraft(documentID: documentID, title: "Doc", markdown: "# Set aside", updatedAt: Date()))
+        XCTAssertFalse(coordinator.hasClassicDraftOfAnotherAccount(documentID: documentID))
     }
 
     /// A save that settles after a switch drains its own account's parked follow-up, not the

@@ -76,9 +76,6 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
             createStore: creates, deleteStore: deletes, attachmentStore: attachments,
             listCache: lists, childrenCache: children,
             serverOrigin: serverOrigin ?? origin, appBuild: "1", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off: the default reads `UserDefaults.standard`, where the native editor is on,
-        // so these classic tests would otherwise run the native path.
-        coordinator.nativeEditorEnabled = { false }
         return Environment(
             coordinator: coordinator,
             drafts: drafts, creates: creates, deletes: deletes, attachments: attachments,

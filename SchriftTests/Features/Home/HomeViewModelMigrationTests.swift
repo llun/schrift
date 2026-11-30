@@ -9,7 +9,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// those two would keep serving the previous user's documents to the new one.
     func testTheMergedListReDerivesWhenTheAccountChanges() async {
         let signedIn = makeSignedInUser()
-        let viewModel = makeViewModel(signedInUser: signedIn)
+        let viewModel = makeViewModel(signedInUser: signedIn, docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
         _ = await viewModel.createDocument()
         XCTAssertEqual(viewModel.recentDocuments.count, 1)
@@ -26,16 +26,17 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// migration, and a resume whose cosmetic fetch failed carries no document. Pinning the
     /// callback to the last statement skipped both — the record goes, the local row is
     /// withheld, and nothing refetches. `defer` is what makes every exit fire.
-    func testAnAdoptedMigrationStillTriggersARefetch() async {
+    func testAnAdoptedMigrationStillTriggersARefetch() async throws {
         let log = RequestRecorder()
         let serverID = "88888888-8888-4888-8888-888888888888"
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
-        let local = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let local = try XCTUnwrap(created)
         preferences.set(false, forKey: "schrift.workOffline")
         // A checkpointed record whose resume finds a server body: the local seed body is
         // canonically empty, so the migration adopts the server and returns early.
-        var record = viewModel.saveCoordinator.pendingCreateForTesting(localID: local!.id)!
+        var record = try XCTUnwrap(viewModel.saveCoordinator.pendingCreateForTesting(localID: local.id))
         record.syncedServerID = UUID(uuidString: serverID)!
         viewModel.saveCoordinator.savePendingCreateForTesting(record)
 
@@ -61,7 +62,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
         }
 
         await viewModel.syncPendingDrafts()
-        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local!.id) == false }
+        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local.id) == false }
 
         await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
     }
@@ -71,12 +72,13 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// `insertIntoListCaches` correctly declines to write a cache that was never fetched, so
     /// a bare `fetchedRecentDocuments = cachedRecents ?? []` dropped the document that had
     /// just synced out of every list, with no way back while the toggle stayed on.
-    func testWorkOfflineDoesNotClobberAJustMigratedRow() async {
+    func testWorkOfflineDoesNotClobberAJustMigratedRow() async throws {
         let serverID = "99999999-9999-4999-8999-999999999999"
         let cache = makeCache()
-        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser())
+        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
-        let local = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let local = try XCTUnwrap(created)
         XCTAssertNil(cache.loadRecentDocuments(), "never fetched")
 
         // The toggle stays ON, and the network is actually up.
@@ -103,7 +105,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
         }
 
         await viewModel.syncPendingDrafts()
-        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local!.id) == false }
+        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local.id) == false }
 
         await waitUntil { viewModel.recentDocuments.map { $0.id.uuidString.lowercased() } == [serverID] }
     }
@@ -112,12 +114,13 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// recents cache, so `insertIntoListCaches` correctly declines to fabricate one — and if
     /// the refetch that follows fails, the document is in no list at all. The real row is
     /// swapped into memory before the refetch, so it never blinks out.
-    func testAMigratedDocumentSurvivesAFailedRefetchOnAFreshInstall() async {
+    func testAMigratedDocumentSurvivesAFailedRefetchOnAFreshInstall() async throws {
         let serverID = "77777777-7777-4777-8777-777777777777"
         let cache = makeCache()
-        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser())
+        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
-        let local = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let local = try XCTUnwrap(created)
         preferences.set(false, forKey: "schrift.workOffline")
         XCTAssertNil(cache.loadRecentDocuments(), "never fetched — nothing to re-seed from")
 
@@ -145,7 +148,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
         }
 
         await viewModel.syncPendingDrafts()
-        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local!.id) == false }
+        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local.id) == false }
 
         await waitUntil { viewModel.recentDocuments.map { $0.id.uuidString.lowercased() } == [serverID] }
         XCTAssertNil(cache.loadRecentDocuments(), "and no cache entry was fabricated")
@@ -159,12 +162,13 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// the row on screen, which is the shape an earlier version of this test had — it passed
     /// with the refetch deleted, with the gate inverted, and with `load()` swapped for
     /// `refresh()`, because no migration ever happened.
-    func testAMigratedDocumentIsRefetchedRatherThanDisappearing() async {
+    func testAMigratedDocumentIsRefetchedRatherThanDisappearing() async throws {
         let log = RequestRecorder()
         let serverID = "66666666-6666-4666-8666-666666666666"
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
-        let local = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let local = try XCTUnwrap(created)
         XCTAssertEqual(viewModel.recentDocuments.count, 1)
         preferences.set(false, forKey: "schrift.workOffline")
 
@@ -192,7 +196,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
         }
 
         await viewModel.syncPendingDrafts()
-        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local!.id) == false }
+        await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local.id) == false }
 
         // The migration itself must have driven a refetch — not the caller, since two of the
         // four things that start a create pass never come through `syncPendingDrafts()`.
@@ -203,7 +207,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// the never-fetched placeholder. `isCurrentListKnown` gates the empty state, and a local
     /// document *is* a real answer about what this device holds.
     func testALocalDocumentMakesTheListKnownWithoutAnyFetch() async {
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
         XCTAssertFalse(viewModel.isCurrentListKnown, "nothing fetched, nothing local")
 
@@ -215,14 +219,15 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
     /// The row must leave a live Home the moment the replay migrates it — not at the next
     /// successful fetch. That is what reading `pendingCreatesVersion` in the computed property
     /// buys, and what the coordinator's counter exists for.
-    func testAMigratedRowLeavesTheListWithoutARefetch() async {
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+    func testAMigratedRowLeavesTheListWithoutARefetch() async throws {
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(), docs6Config: true)
         preferences.set(true, forKey: "schrift.workOffline")
-        let document = await viewModel.createDocument()
+        let created = await viewModel.createDocument()
+        let document = try XCTUnwrap(created)
         XCTAssertEqual(viewModel.recentDocuments.count, 1)
 
         // What the migration ends with: the record is dropped.
-        viewModel.saveCoordinator.discardPendingWork(documentID: document!.id)
+        viewModel.saveCoordinator.discardPendingWork(documentID: document.id)
 
         XCTAssertTrue(viewModel.recentDocuments.isEmpty, "no fetch needed")
     }

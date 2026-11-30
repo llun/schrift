@@ -31,6 +31,7 @@ class DocumentActionsTestCase: XCTestCase {
         let creates: PendingDocumentCreateStore
         let deletes: PendingDocumentDeleteStore
         let contentCache: DocumentContentCacheStore
+        let replicaStore: ReplicaStore
         let client: DocsAPIClient
         let defaults: UserDefaults
         let signedIn: SignedInUserStore
@@ -51,21 +52,25 @@ class DocumentActionsTestCase: XCTestCase {
             .appendingPathComponent("DocumentActionsTests/\(UUID().uuidString)", isDirectory: true)
         cacheDirectories.append(cacheDirectory)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
+        // Its own replica store too: the ownership marker is suite-scoped, so an empty marker
+        // beside the real Application Support directory would read every document as
+        // native-owned and keep its draft on delete.
+        let replicaStore = ReplicaStore(
+            directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+            ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: drafts, contentCache: contentCache,
+            client: client, draftStore: drafts, replicaStore: replicaStore, contentCache: contentCache,
             createStore: creates, deleteStore: deletes,
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
-        // Pinned off: the default reads `UserDefaults.standard`, where the native editor is on,
-        // so these classic tests would otherwise run the native path.
-        coordinator.nativeEditorEnabled = { false }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(signedInUserID ?? ownerID)
         return Environment(
             actions: DocumentActions(client: client, saveCoordinator: coordinator, signedInUser: signedIn),
             coordinator: coordinator, drafts: drafts, creates: creates, deletes: deletes,
-            contentCache: contentCache, client: client, defaults: defaults, signedIn: signedIn)
+            contentCache: contentCache, replicaStore: replicaStore, client: client, defaults: defaults,
+            signedIn: signedIn)
     }
 
     func stubNoContent(_ log: RequestRecorder? = nil) {

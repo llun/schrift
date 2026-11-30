@@ -123,19 +123,6 @@ struct PageLinkPickerView: View {
     }
 }
 
-/// Shows the picker while the view model has one. Reads `pageLinkPicker` in its own body
-/// so a caret move — which can open or close the card — re-renders only this, not the
-/// editing surface around it.
-struct PageLinkPickerHost: View {
-    let viewModel: EditorViewModel
-
-    var body: some View {
-        if let picker = viewModel.pageLinkPicker {
-            PageLinkPickerView(picker: picker, onSelect: { viewModel.selectPageLink($0) })
-        }
-    }
-}
-
 #Preview {
     pageLinkPickerPreview
 }

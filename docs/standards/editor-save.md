@@ -1,31 +1,20 @@
 # Editor & the on-device save (`Core/Yjs`)
 
 - **Hide completed is a reading presentation preference, off by default and local
-  to the editor session.** `ChecklistReadingPresentation` derives visible rows,
-  hidden count and original source indices from the current full `blocks`; everything
-  nested under a hidden item (its `indent` subtree: list items and the nested
-  image/attachment/link leaves among them) and the *flat* (indent-zero)
-  image/attachment leaves directly after it are hidden along with it (up to the first
-  non-media block — the server export flattens a nested photo to exactly that shape;
-  a nested leaf after the subtree is a sibling under another parent and stays; a
-  queued-photo placeholder always stays visible, even inside a hidden subtree, without
-  ending it), while the count stays items-only; never
-  replace the model array or feed that projection to the serializer, save coordinator
-  or save coordinator. Toggling must not call a dirty/save funnel.
-  A tick made on the reading surface while hiding stays on screen, checked, for a
-  short beat (`ChecklistSettling`, honoured by the presentation's `settling` ids) and
-  only then hides inside the collapse animation — never tick and hide in one
-  transaction, or the row animates out still drawn unticked.
-  Editing always exposes every block. The reading controls remain reachable when
-  all items are hidden; an all-hidden list is not an empty document. Preserve
-  `EditorBlockAdornment`'s first-line alignment and dense hit-target rules.
-  Reading checklist chrome and hidden rows make the two canvases unequal, so their
-  mode handoff snapshots measured visible block IDs, preferring the next visible
-  survivor (then previous) when Done hides the anchor. Ordinary documents retain
-  the offset handoff below. Verify production EditorView scrolling and reveal at
-  default/accessibility sizes, beyond pure projection tests.
+  to the editor session.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
+  hides checked items and everything nested under them presentation-only — no Yjs
+  write, no model change — recomputed after a non-text patch or fold change.
+  `ChecklistReadingControls` is the header toggle, the hidden count and "Show
+  completed"; it stays reachable when every item is hidden, and an all-hidden list
+  is not an empty document. A tick made while hiding stays on screen, checked, for a
+  short beat (`ChecklistSettlingStore`, 300 ms, 150 ms under Reduce Motion) and only then
+  hides inside the collapse animation — never tick and hide in one transaction, or
+  the row animates out still drawn unticked. Editing always exposes every block.
+  Preserve `EditorBlockAdornment`'s first-line alignment and dense hit-target rules.
+  Verify production reading scrolling and reveal at default/accessibility sizes,
+  beyond pure projection tests.
 - **List items and media leaves nest through `EditorBlock.indent`, never a tree.**
-  The editor's `blocks` stay flat; a block is a child of the nearest earlier list
+  The Markdown model's `blocks` stay flat; a block is a child of the nearest earlier list
   item one level shallower. Two kinds nest: bullet/numbered/checklist items, and
   **leaves** (`blockNestsAsLeaf`: an image, an attachment, or a paragraph that is
   nothing but one `[label](url)` link — the origin-less spelling of an attachment,
@@ -33,43 +22,24 @@
   invariant: each nesting block is clamped to `nestingBase` of the block above
   (one level under a list item, level with a nested leaf — a leaf never has
   children — zero after anything else), at most `maxListIndent`; everything else is
-  zero. A document with no nested leaves normalizes exactly as before. `markDirty`
-  re-applies it after every edit — so no mutator has to reason about the items
-  around it, and a new mutator must keep funnelling through `markDirty`.
-  Indent/outdent (`shiftingListItem`) moves an item **with its subtree**, nested
-  leaves included (`listSubtreeEnd`). A leaf has its own pure indent/outdent
-  (`leafIndentRange`, `indentingLeaf`, `outdentingLeaf`, behind
-  `EditorViewModel.indentLeaf`/`outdentLeaf`): its range's lower bound is the next
-  block's indent when that block is a nested sibling (leaf or item), so a leaf
-  never orphans the siblings after it — outdenting past that bound moves the leaf
-  to just after its parent's subtree instead. `moveBlock` re-levels a moved leaf
-  (`movedLeafIndent`: it joins nested children it lands among, otherwise keeps its
-  level where the block above allows it; an optional `indent:` is clamped). Tab is
-  consumed on every list item even when it can't move, so a list
-  never gets a literal tab. Both surfaces inset a row — leaf rows included, on both
-  reading and editing surfaces and the queued-photo card — by
-  `EditorBlockMetrics.listIndentInset(indent)` **unconditionally** (zero at the top),
-  so indenting never changes the row's structure or recreates its `UITextView`.
+  zero. A document with no nested leaves normalizes exactly as before. The parser
+  and serializer apply it, so no caller has to reason about the items around it.
+  The native editor's indent/outdent is the document engine's own command (see
+  `docs/standards/document-engine.md`); the flat model only normalizes. The reading
+  surface insets a row — leaf rows included, and the queued-photo card — by
+  `EditorBlockMetrics.listIndentInset(indent)` **unconditionally** (zero at the top).
   `numberedIndex` counts per level, skipping deeper items and deeper nested
   leaves (a photo under item 1 does not restart item 2). Nesting has **no
   incremental spelling** (`BlockNoteWrite` can *insert* a nested subtree — the Docs 6
   save opts in with `allowsNestedInserts: true`; the default refuses one —
   but diffs only a flat list; the projection reads a
-  nested `blockGroup` as opaque), so `markDirty` sets `hasUnmodelableLocalEdit` and
-  takes the classic path while any block is nested (`nestsBlocks`, keyed on
-  `indent > 0`, so a nested leaf latches it too) — keep that if you touch it.
-  **A nested link line that an edit leaves unable to nest steps out *past* its
-  nested siblings** (`detachingUnnestableBlocks`, via the editor's
-  `detachBlocksThatNoLongerNest` before `markDirty`): typing past the link, cutting
-  it with Return, merging prose into it, an inline marker, removing the link, or
-  converting it to a heading. Normalization would otherwise zero it *in place*, end
-  the list there and flatten every nested sibling after it — a photo under the same
-  item. An edit that keeps it a link line keeps its level; Return at its end puts the
-  new empty line past the nested run (a nested paragraph has no markdown spelling);
-  backspace at its start outdents it (`outdentingLeaf`) before it merges into
-  anything, the way a nested list item steps out first. `convertBlock` detaches only
-  a block that *was* a nested leaf — a nested list item converted to a paragraph
-  keeps its old in-place behaviour.
+  nested `blockGroup` as opaque), so the markdown-diff save path treats a nested
+  document as a whole.
+  **A nested link line that stops being a link is zeroed in place** by
+  normalization: typing past the link, cutting it with Return, merging prose into
+  it, an inline marker, removing the link, or converting it to a heading ends the
+  list there and flattens every nested sibling after it — a photo under the same
+  item. A line that keeps it a link line keeps its level.
 - **The server's markdown export flattens nested leaves; a JSON read overlay
   restores them.** BlockNote 0.51.4's `blocksToMarkdownLossy` prints a photo
   or file nested under a list item as a column-zero line after a blank one — and
@@ -84,9 +54,10 @@
   **The editor's content reads put the nesting back** from the document's BlockNote
   tree (`DocsAPIClient.formattedContentTree` → `formatted-content/?content_format=json`,
   whose `content` is the block array with `children`): `EditorViewModel
-  .recoveringLeafNesting` runs between the content fetch and `apply`/`installFetched`
-  at all three fetch sites (open/revalidate, pull-to-refresh, keep-the-server), so
-  install, cache, baseline and every comparison see one body. It asks only when
+  .recoveringLeafNesting` runs between the content fetch and the cache/baseline
+  update in the native reader's deferred offline-cache refresh and in the native
+  conflict-resolution fetch, so the cache, baseline and every comparison see one
+  body. It asks only when
   `markdownMayHideLeafNesting` (a leaf directly after a list item — the only shape the
   flattening produces) and the read is still permitted, and every failure — transport,
   decode, a tree whose `updated_at` differs from the markdown's, a tree that does not
@@ -110,24 +81,20 @@
   this server's declines the whole overlay. The tree decode is minimal, defensive and
   **depth-capped** (`BlockNoteTreeNode.maxNestingDepth`, 64 → `.decoding`), the
   `Lib0Decoder` lesson. Because a body cached flat compares equal to its restored
-  revalidation, `reconcileClean` installs a fetch that *adds* leaf nesting
-  (`fetchedMarkdownRevealsLeafNesting`) on a clean, non-editing screen even though
-  `serverChanged` says no. That check compares against **`serializeMarkdown(blocks)`,
-  never `displayedSourceMarkdown`**: a reveal that lands mid-edit is deferred, but the
-  clean branch's fallthrough still converges the comparison basis on the nested
-  spelling while the blocks stay flat, so a basis-keyed check short-circuited on every
-  later fetch — the nesting was never shown and the next edit's save un-nested it on the
-  server. Keyed on the blocks, the first read after Done installs it (and it reveals
-  `serverCopy`, so a follow-up read whose tree fails still carries it). The reverse
-  needs **positive evidence**: only
+  revalidation, a clean read installs a fetch that *adds* leaf nesting
+  (`fetchedMarkdownRevealsLeafNesting`) even though the body otherwise matches. That
+  check compares against **`serializeMarkdown(blocks)`**: a basis-keyed check
+  short-circuited on every later fetch — the nesting was never shown and the next
+  save un-nested it on the server. Keyed on the blocks, the first read installs it
+  (and it reveals `serverCopy`, so a follow-up read whose tree fails still carries
+  it). The reverse needs **positive evidence**: only
   `.confirmedFlat` installs a flat body over a screen that nests a leaf (a co-author
-  un-nested it on the web), again only clean and outside an editing session. An
+  un-nested it on the web). An
   `.unknown` flat read is *not* evidence — it is what a transient failure, a server
   without the JSON format and a stale pairing all produce — so it never un-nests the
   screen, and `serverCopyKeepingLeafNesting` keeps the nested spelling of the same
-  content in the cache and the baseline too (`reconcileClean`, `cacheServerCopy`, and
-  `installFetched` against the cached copy — which is what "Keep the server version"
-  installs through); without that, one failed tree read rewrote
+  content in the cache and the baseline too (`cacheServerCopy` and the cached copy
+  "Keep the server version" installs through); without that, one failed tree read rewrote
   the cached nesting flat and the next (offline) open showed it flat. Because the two spellings differ, `canonicalMarkdown` is
   **leaf-nesting insensitive**: it runs both sides through `flattenedLikeServerExport`,
   the model of exactly what the export does (verified against
@@ -139,278 +106,96 @@
   leaf is invisible to those comparisons, which is why only the tree's verdict moves
   it. A first open with no cached copy and an `.unknown` read still shows the flat
   export, exactly as before the overlay.
-- **Only leaf blocks are draggable in edit mode.** A long press on a divider,
-  image or attachment (`blockIsReorderable`) picks it up; on a text row the same
-  press belongs to `UITextView`, so don't extend the gesture there without a
-  separate handle. The gesture is a UIKit long press (`BlockReorderGesture`), not
-  a SwiftUI `DragGesture`, for the same scroll-arbitration reason as
-  `SwipeRevealGesture`. The drop index is the pure `blockReorderDestination`
-  (a row the lazy canvas hasn't realized keeps its original side), applied by
-  `EditorViewModel.moveBlock`, an ordinary edit that keeps the block's id. The
-  drop math reads the dragged row's centre once, at `.began`, and skips that row
-  when counting: its recorded frame *does* follow the drag offset, so reading
-  `blockFrames[draggedID]` at drop time would count the translation twice.
-  **The drag has a horizontal component for images and attachments only** (a
-  divider never nests — `blockNestsAsLeaf`): the recognizer reports a `CGSize`
-  (window-space, like the vertical), `leafDragIndentSteps` turns the width into
-  whole levels of `EditorBlockMetrics.listIndentStep` (flipped under right-to-left —
-  unit-tested only; the RTL drag still needs on-device verification),
-  and `leafDragPreviewIndent` adds them to the level a plain move to the *live*
-  destination gives (`movedLeafIndent`), clamped into `leafIndentRange` **evaluated
-  in the array after the move** — never the range where the leaf stood. The row
-  previews the level with an x offset and a `.selection` tick; drop calls
-  `moveBlock(blockID:to:indent:)` (a slide alone moves to the same index). Keep
-  the clamp: an unclamped level strands the leaf or orphans its later siblings.
-  VoiceOver reaches the same edit through Indent / Outdent actions on the row
-  (`indentLeaf` / `outdentLeaf`, gated by `canIndentLeaf` / `canOutdentLeaf`).
-- **The editor draws every document twice, and `EditorBlockStyle` is the only
-  thing keeping the two drawings the same.** The reading surface is SwiftUI
-  `Text` (`MarkdownBlockView`) and the editing surface a UIKit `UITextView`
-  (`BlockTextView`); those are different frameworks with different font and
-  layout APIs, so each used to carry its own copy of what a block looks like —
-  and the copies drifted until tapping a paragraph re-laid-out the entire page
-  (22pt vs 16pt gutter, so every line re-wrapped and slid 6pt left; 12pt vs 6pt
-  between blocks, cumulative; a whole header metadata row with no editing
-  counterpart; a quote losing its panel and its brand bar; a prose `.unknown`
-  block turning into monospace in a panel; a 20pt checkbox shrinking to 17pt; a
-  completed to-do losing its strikethrough), and then jumped *again* on the first
-  keystroke when the save-status strip appeared above the canvas.
-  **So: never reach for a `DocsFont`/`DocsSpacing`/`DocsColor` token directly to
-  decide how a block's *text* is drawn, or how the row around it is spaced.**
-  That is the part that drifted, and it goes through
+- **The reading surface draws every block through `BlockTextAppearance`.** The
+  reading surface is SwiftUI `Text` (`MarkdownBlockView`); the native editor draws
+  its own text. Never reach for a `DocsFont`/`DocsSpacing`/`DocsColor` token
+  directly to decide how a block's *text* is drawn, or how the row around it is
+  spaced — that goes through
   `Schrift/Features/Editor/EditorBlockStyle.swift`. (The leaf arms — divider,
   image, attachment, and the two "this url is not ours" text fallbacks — do name
-  tokens directly, in both surfaces, and that is fine precisely because *both*
-  name the same ones and `testLeafRowsOccupyTheSameHeightOnBothSurfaces`
-  measures those rows on both surfaces — a claim that was false when first
-  written, because the parity fixtures were built from "every kind that carries
-  text" and so contained no leaf at all. If you add a leaf kind, add it there. A token in a
-  leaf is a shared constant; a token deciding a text row's font is a second copy
-  of the table.)
+  tokens directly, and that is fine: a token in a leaf is a shared constant; a
+  token deciding a text row's font is a second copy of the table. If you add a
+  leaf kind, add it there.)
   - `EditorBlockMetrics` — gutter (`DocsSpacing.gutter`, the app-wide page inset
-    the editor's own error banner and formatting bar already used), inter-block
-    gap, adornment gap, checkbox size + hit padding, quote/panel padding,
-    divider padding, header spacings.
+    the editor's own error banner already used), inter-block gap, adornment gap,
+    checkbox size + hit padding, quote/panel padding, divider padding, header
+    spacings.
   - `blockTextAppearance(for:text:)` → raw tokens, converted to `Font`/`Color`
-    by the reading surface and to `UIFont`/`UIColor` by `blockTextStyling` (the
-    raw-value split the design-system style resolvers use). It takes the
-    **text**, not just the kind, because `.unknown` is the one kind whose
-    appearance depends on it — a paragraph that merely spilled across lines is
-    body prose on both surfaces, and only a table/HTML fragment is verbatim
-    monospace in a panel. `blockTextStyling` therefore takes the whole
-    `EditorBlock`; its `isCodeLike`/`allowsNewlines` deliberately stay keyed to
-    the **kind**, because a prose `.unknown` is still literal multi-line text
-    however it is drawn.
-  - `editorBlockDecoration(_:)` — the quote bar and the verbatim panel, as **one
-    modifier both surfaces apply**. It varies only padding/background/overlay
-    *values*; a structural branch there would recreate the `UITextView` and drop
-    the keyboard on every `- `/slash/toolbar conversion (the standing rule that
-    every editable kind shares one structural shape).
+    by the reading surface. It takes the **text**, not just the kind, because
+    `.unknown` is the one kind whose appearance depends on it — a paragraph that
+    merely spilled across lines is body prose, and only a table/HTML fragment is
+    verbatim monospace in a panel.
+  - `editorBlockDecoration(_:)` — the quote bar and the verbatim panel.
   - `EditorBlockAdornment` — bullet, number, checkbox. The checkbox is a
-    `Button` where a toggle closure is supplied, including both production
-    surfaces; reading has a separate text tap to enter editing. The symmetric
-    positive/negative padding pairs grow the target and give every point back,
-    so callers without a toggle callback occupy identical space. It is 24pt — larger than either
-    surface used to draw it, since it is the document's one touchable adornment.
-    Horizontal growth uses `checkboxHitPadding`; vertical growth uses
-    `checkboxVerticalHitPadding`, half the block gap, so targets fit the row
-    pitch without overlap. Check real taps near adjacent-row boundaries, not
-    just the dimensions of an isolated padded glyph. The normal scheme includes
+    `Button` where a toggle closure is supplied. The symmetric positive/negative
+    padding pairs grow the target and give every point back, so callers without a
+    toggle callback occupy identical space. It is 24pt — the document's one
+    touchable adornment. Horizontal growth uses `checkboxHitPadding`; vertical
+    growth uses `checkboxVerticalHitPadding`, half the block gap, so targets fit
+    the row pitch without overlap. Check real taps near adjacent-row boundaries,
+    not just the dimensions of an isolated padded glyph. The normal scheme includes
     `SchriftChecklistUITests/ChecklistHitTests` for those actual row-edge taps.
     Checklist rows use `checklistFirstLine`, centering the Material glyph's
-    actual font bounds on the first text line's capital-height center. Reading
-    uses SwiftUI's first baseline; editing uses the zero-inset text view's
-    ascender. These metrics live in `EditorBlockStyle` and scale with Dynamic
-    Type. Do not substitute top alignment or a fixed 44pt box: equal row heights
-    do not prove first-line alignment. `ChecklistPresentationTests` measures
-    visible glyph/text pixels on both real surfaces for checked/unchecked,
-    single/wrapped, default/accessibility cases, and exercises the hosted editor
-    through toggle, end typing, formatting, and mode transitions.
-    A non-scrolling `BlockTextView` must hide its own four `UIScrollEdgeEffect`s;
-    the enclosing document scroll view owns scroll-edge chrome. On iOS 27,
-    disabling scrolling alone leaves automatic edge blur active in isolated
-    hosted rows. It obscures capital glyphs and can hide the first line entirely,
-    making a pixel test report the second line as a displaced first line. This
-    is an edge-effect rendering failure, not changed checkbox alignment metrics;
-    the normal dense outer-scroll fixture was already sharp. Keep the 1pt
-    alignment assertion, check complete capital-glyph ink height, and compare
-    visible editing line count with TextKit's laid-out lines before interpreting
-    an alignment failure. Do not fix this by shifting the checkbox or relaxing
-    tolerances. The document's outer scroll effects remain enabled.
-  - `EditorDocumentHeader` — the title plus the reach/status/presence row, drawn
-    by **both** surfaces (`readingHeader` and the header `BlockEditorView` is
-    handed). An untitled document shows the same "Untitled" placeholder on both;
-    rendering an empty `Text` on one side and a placeholder on the other made the
-    body move by a title's height on the swap.
-- **The save status lives in that shared header's status slot, not in a strip
+    actual font bounds on the first text line's capital-height center. These
+    metrics live in `EditorBlockStyle` and scale with Dynamic Type. Do not
+    substitute top alignment or a fixed 44pt box: equal row heights do not prove
+    first-line alignment.
+  - `EditorDocumentHeader` — the title plus the reach/status/presence row. An
+    untitled document shows an "Untitled" placeholder.
+- **The save status lives in the shared header's status slot, not in a strip
   above the canvas.** `saveStatusDisplay`'s precedence is untouched — a recorded
   conflict still refuses to claim a sync or to offer a retry that would only
-  re-park — but `.none` now falls through to the reading sync caption instead of
-  collapsing, so the slot is never empty and never changes height mid-keystroke.
-  The trade is deliberate and worth knowing: the status **scrolls with the
+  re-park — and `.none` falls through to the reading sync caption instead of
+  collapsing, so the slot is never empty. The status **scrolls with the
   document** rather than staying pinned. Nothing becomes unreachable — the
-  toolbar keeps **Done**, which flushes exactly as tapping **Save** does. Don't
-  reintroduce a pinned strip without giving the reading surface an identically
-  sized one, or the jump comes straight back.
-- **Scroll position must survive the mode swap, and three separate things had to
-  be right before it did.** The two surfaces are different `ScrollView`s, so the
-  offset was simply discarded: tapping a paragraph three screens down opened the
-  editor at the very top with the tapped block nowhere on screen. Every part of
-  the fix below was **disproved on a device first** — each looked correct and did
-  nothing:
-  1. **Not `.scrollPosition(id:)`.** It reports the id of the item the scroll
-     view is *aligned* to, and free-scrolling content is almost never aligned to
-     one, so the binding stayed nil. The handoff is a raw **content offset**
-     (`onScrollGeometryChange`), which is meaningful only *because* the two
-     layouts are now the same.
-  2. **Snapshot the offset at the swap, never track it continuously.** A
-     `ScrollView` being torn down reports a final geometry of **zero**, which
-     overwrote the anchor with "the top" at exactly the moment it was needed.
-     `snapshotForSwap()` is called from the reading row's tap and from the
-     toolbar's Edit/Done, before the surfaces exchange.
-  3. **Re-apply the restore as the lazy rows realize.** The editing canvas is a
-     `LazyVStack`, so at `onAppear` it has realized one screenful and the scroll
-     **clamps** to it — measured ~108pt shy on a two-screen document. A bounded
-     re-apply across a few runloop turns lets each pass realize what the last one
-     scrolled past. The reading surface needs none of this (plain `VStack`), and
-     it must **stay** non-lazy for a different reason: `AttachmentCardView`'s
-     cache revalidation depends on off-screen rows still running their `.task`.
-
-  `EditorScrollAnchorStore` is deliberately **not `@Observable`**: the offset
-  changes every scroll frame, and there is no reason for any of that to
-  invalidate `EditorView`. Note the cost this avoids is smaller than it looks —
-  a probe counting `markdownInlineText` calls recorded **none** across a scroll,
-  because `MarkdownBlockView`'s inputs are all `Equatable` and SwiftUI skips its
-  body. Keep the store non-observable anyway; the point is that nothing needs
-  invalidating, not that the alternative was measured to be catastrophic.
-
-  The residual after all three is ~37pt on a two-screen document — the same
-  cumulative line-box drift documented below, not a fourth bug.
-- **A block-level attribute in the editing text view belongs in
-  `baseTextAttributes`, nowhere else.** `applyInlineStyling` calls
-  `textStorage.setAttributes(...)` over the whole range on every keystroke's
-  restyle, so an attribute applied to the marked spans — or only to
-  `typingAttributes` — is wiped a character later. That function takes the whole
-  `BlockTextStyling` rather than the two or three fields it happens to need, so a
-  new appearance field cannot be silently dropped at that call site.
-- **Presence is drawn once, in the shared header, on both surfaces.** The
-  Options button used to carry a count badge while editing because the editing
-  canvas had no `PresenceBar`; it has one now, so the badge was a duplicate and
-  is gone. `presentedPeerCount` (renamed from `presenceBadgeCount`) stays as the freshness rule (peer state is only
-  as fresh as the last socket message, so offline suppresses it) and now gates
-  the header's bar on **both** surfaces — the reading one previously drew its
-  avatars offline. Don't re-add a second presence affordance to one mode only:
-  that asymmetry is what the shared header exists to prevent.
-- **The scroll anchor degrades, it never corrupts.** `install(...)` gives every
-  block whose content changed a fresh `EditorBlock.id` (only unchanged blocks keep
-  theirs — see the next bullet), so an anchor naming an edited block can go stale
-  after a remote change; an unresolvable id simply scrolls nowhere and the surface
-  opens where it is. `.header` and `.trailer` are stable across that, and the
-  reading surface's own `.refreshable` is only reachable from the top, where the
-  anchor is `.header`. Worth knowing before "fixing" a report of the editor
-  opening at the top after a co-author's edit.
-- **`install(...)` keeps the id of every unchanged block** (`reusingBlockIDs`,
-  `EditorBlock.swift`): an LCS of old and new blocks under content equality (kind,
-  text, indent), after trimming the common prefix and suffix. Re-minting every id
-  made a one-paragraph revalidation re-identify the whole document — every row of
-  the reading surface and the editing canvas rebuilt (a flash) and every block
-  anchor stranded. Matching is **content equality only**: a changed, inserted or
-  moved block still gets a fresh id, never a positional reuse, because an id is
-  also the canvas's native text-view identity (`inputRowID`) and a surviving
-  `UITextView` must not be handed a block whose text changed under it. A body with
-  identical content leaves `blocks` unassigned. Everything else `install` does is
-  unchanged — caret/focus/selection still clear, the dirty baseline and the
-  round-trip source are still reset — and `inputRowIDs` is now **kept** rather than
-  reset, so a surviving block keeps its row and a dead id stays reserved.
-- **Known, accepted residual — an `.unknown` block can restyle mid-keystroke.**
-  Its appearance follows its *text* (`unknownRendersAsProse`, per-line), so
-  indenting the first line of a prose `.unknown`, or starting one with `|`/`<`,
-  flips it to monospace in a panel under the caret. The alternative is what
-  `main` did — style every `.unknown` as code unconditionally — which is what
-  made tapping *any* prose `.unknown` reflow it, the defect this whole change
-  exists to remove. A rare flip while typing a structural character beats a
-  certain one on every tap, and the reading surface has always worked this way.
-- **A table is drawn as a grid while reading, and edited as markdown.** A GFM
+  toolbar keeps **Done**, which flushes the native session.
+- **Presence is drawn once, in the shared header.** `presentedPeerCount` stays as
+  the freshness rule (peer state is only as fresh as the last socket message, so
+  offline suppresses it) and gates the header's bar. Don't re-add a second
+  presence affordance.
+- **The scroll anchor degrades, it never corrupts.** A remote change can re-mint
+  the id of a block whose content changed, so an anchor naming an edited block can
+  go stale; an unresolvable id simply scrolls nowhere and the surface opens where
+  it is. `.header` and `.trailer` are stable across that, and the reading
+  surface's own `.refreshable` is only reachable from the top, where the anchor is
+  `.header`. Worth knowing before "fixing" a report of the editor opening at the
+  top after a co-author's edit.
+- **A table is drawn as a grid while reading.** A GFM
   table stays one `.unknown` block (its source is saved back verbatim); only
   `MarkdownBlockView` reinterprets it, via `parseMarkdownTable` and
   `MarkdownTableView` (`MarkdownTable.swift`), when the block's text is cleanly a
-  table — anything else keeps the verbatim panel. Tapping it enters the editor,
-  which shows the source in the panel, so a table is the one block whose height
-  changes between surfaces — accepted, since editing it is editing its markdown.
+  table — anything else keeps the verbatim panel.
   Columns share the width like a web table's and scroll sideways once they
   can't each keep `MarkdownTableColumnWidths.minimumColumnWidth`.
-- **Known, accepted residual — the two frameworks' line boxes.** A SwiftUI
-  `Text` carries slightly more leading than the same font in a `UITextView` with
-  `lineFragmentPadding` and `textContainerInset` zeroed: measured at the Large
-  content size, ~3.7pt at body 17 and ~7.3pt at title1 28, **per wrapped line**.
-  So a paragraph is a hair shorter while editing. Single-line *adorned* rows
-  (bullet, number, checklist) are equal because the SwiftUI adornment sets their
-  height on both sides; wrapped rows can still accumulate the text-leading
-  residual. Checklist first-line alignment is tested separately from row height.
-  `EditorSurfaceParityTests
-  .testEveryBlockOccupiesTheSameHeightOnBothSurfaces` hosts the real
-  `MarkdownBlockView` against the real `BlockEditorRow` (which is internal for
-  exactly this) and bounds the residual at `0.35 × the block's font size × its
-  line count`, with a hard `delta >= 0` on the other side — an editing row that
-  is *taller* means it has grown chrome the reading one lacks. Both historical
-  offenders are caught by that band and were mutation-checked: reverting the
-  quote's panel reds it at 19.7pt against a 5.95pt allowance, and reverting the
-  `.unknown` prose treatment reds the `>= 0` side at −14.7pt. Closing the
-  residual would mean reverse-engineering SwiftUI's line metrics into the text
-  container's insets; don't, without evidence.
-- **Known, accepted difference:** the reading surface autolinks bare URLs
-  (`NSDataDetector`) and the editing surface does not, so a bare `https://…` is
-  brand-coloured while reading and plain while editing. Closing it would mean
+- **The reading surface autolinks bare URLs.** `NSDataDetector` makes a bare
+  `https://…` brand-coloured. Closing the gap with the native editor would mean
   teaching `InlineMarkdown` — the scanner the full-overwrite save re-parses — a
   construct it does not model, which is not worth a colour difference on one run
   with no reflow — `styleLinks` paints every link run, autolinked ones included,
   so the bare URL differs by an underline as well as a colour, and neither moves
   a glyph. Explicit `[label](url)` links *do* match: `markdownInlineText` paints
   them `textBrand` + single-underlined, as `InlineTextStyleResolver` does — except
-  a link to another document on this server, which is a page chip on both
-  surfaces (next bullet). A bare *document* URL is never a chip: a link run
+  a link to another document on this server, which is a page chip (next bullet). A bare *document* URL is never a chip: a link run
   whose visible text is its own URL is never chip-marked (the system parser may
   autolink it before we do), so only an explicit link can add the chip's icon width.
-- **A document link is a "page chip" on both surfaces, and it is display only.**
+- **A document link is a "page chip" while reading, and it is display only.**
   `Features/Editor/DocumentLinkChip.swift`: rounded `brandFillSubtle` background,
   `textBrand` ink, **no underline**, a `description` (page) glyph before the title;
   external links keep the underline. Which links qualify is `isDocumentLink`, the
   exact rule `documentLinkAction` opens in-app (`DocumentLink.swift` — one rule,
   not two); the host comes from the required `serverOrigin` via
-  `documentLinkHost(forOrigin:)`. The markdown never changes. **Reading** splits
-  `markdownInlineText`'s output (`DocumentLinkChipAttribute`) into
+  `documentLinkHost(forOrigin:)`. The markdown never changes. The reading surface
+  splits `markdownInlineText`'s output (`DocumentLinkChipAttribute`) into
   `inlineTextSegments`, composes icon image + word joiner + title by
   interpolation, and a `TextRenderer` (`DocumentLinkChipRenderer`, applied only
-  to blocks with a chip) fills the backgrounds. **Editing** keeps the buffer
-  byte-identical: the link's hidden `[` becomes a `.controlCharacter` glyph laid
-  out as `.whitespace` `slotWidth` wide (`boundingBoxForControlGlyphAt`), and
-  `DocumentLinkChipLayoutManager` paints the background and draws the icon into
-  that slot — no character inserted, no offset map. Both reserve exactly
-  `DocumentLinkChipMetrics.slotWidth` (whole points) and place the icon in
-  `DocumentLinkChipIconBand` (inside the font's line box), so a line wraps at the
-  same word and stays the same height on the swap
-  (`EditorSurfaceParityTests`, `BlockTextRenderingTests`). While an IME is
-  composing, `applyInlineStyling` restyles nothing (marked characters,
-  attributes and selection are UIKit's) but recomputes the glyph pass's state
-  from the current buffer (`refreshHiddenSyntaxWhileComposing`): `hiddenRanges`
-  becomes the current syntax minus any range the marked text intersects (a
-  composed character is never hidden; an adjacent `](url)` stays hidden), and a
-  chip is kept only where its link does not overlap the marked text and its `[`
-  is in that new hidden syntax. It then invalidates glyphs and layout for the
-  whole block — glyph properties only, never text, attributes or selection — so
-  nothing depends on whether TextKit shifted or regenerated glyphs after the
-  edit, and syntax and chips before or after the composition stay hidden at
-  their shifted indexes instead of re-wrapping the line on every CJK keystroke.
-  A dropped chip returns on the first restyle after commit. A block with no chip
-  before or after the keystroke skips all of this and composes exactly as it did
-  before chips existed. Accepted residuals:
-  the reading icon is not itself tappable (the title is); the trailing padding
-  overlaps the next character on both surfaces rather than reserving width; two
-  *adjacent* links to the same document merge into one chip while reading; and a
-  link glued to the preceding letter (`x[Page](…)`) may break before the icon
-  while reading but not while editing; and an explicit link whose label is its own
-  URL (`[https://…/docs/<id>/](same url)`) is not a chip while reading, because it
-  cannot be told apart from a bare URL the parser autolinked, but it is one while editing.
+  to blocks with a chip) fills the backgrounds. Accepted residuals:
+  the icon is not itself tappable (the title is); the trailing padding
+  overlaps the next character rather than reserving width; two
+  *adjacent* links to the same document merge into one chip; a
+  link glued to the preceding letter (`x[Page](…)`) may break before the icon;
+  and an explicit link whose label is its own
+  URL (`[https://…/docs/<id>/](same url)`) is not a chip, because it
+  cannot be told apart from a bare URL the parser autolinked.
 
 The backend stores content as an opaque base64 **Yjs CRDT** blob and has **no
 markdown write endpoint**. Understand this before touching the save path:
@@ -565,26 +350,22 @@ markdown write endpoint**. Understand this before touching the save path:
   `undefined` (`YAnyValue.undefined` → lib0 `writeAny` 127), not omitted. In the
   editor an image renders as a **non-editable leaf** (like a divider): it deletes
   as a unit, is never converted, and never receives inline markers. Photos are
-  inserted through that same block: the slash-menu "Photo" item and the
-  formatting-bar button run `prepare → upload → bounded media-check poll →
-  insert`, and on that path the `.image` block is created **only on success** — a
-  cancelled pick is a silent no-op, every failure sets `"Couldn't add the photo. Please try
-  again."`, and no half-uploaded block reaches the server. If
-  readiness can't be confirmed within the poll budget, the URL derived from the
-  upload key is used rather than losing an upload that already succeeded.
-  `PhotosPicker` is the out-of-process system picker — **no** photo-library usage
-  description and **no** `project.yml` change (never pass `photoLibrary:`, which
-  makes it in-process and *would* need one). `preparedJPEGData` rebuilds the upload
-  from a bare `CGImage`, passing only the compression quality, so the original
-  photo's EXIF — **including GPS coordinates** — is dropped: never copy the source
-  properties into `CGImageDestinationAddImage` (locked by
-  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`). **Both** insert
-  paths (blocks, reading) must verify the edit actually *added* an
-  `.image` block before committing it — there were three until the Markdown source
-  tab was removed (#52), which took the raw-markdown path and its guard with it — a fenced code block, open at the tail,
-  wrapping the caret, or formed by a neighbouring block on serialization, swallows
-  the image line, and `MarkdownYjs.encode` re-parses the same markdown the save
-  sends. Never rewrite the source to make room; surface the friendly error. Anything
+  inserted through that same block. The native editor's slash menu and media
+  inspector insert an empty `.image` block first (as the web does) and hand the
+  bytes to `NativeMediaUploads`, which queues them at once — online or offline —
+  and lets the coordinator upload and commit the block's props through a headless
+  lease of the document's replica, so the upload lands whether the editor is
+  still open or not. A block deleted, retyped or filled meanwhile refuses the
+  commit and drops the record; the URL written is always the server's own media
+  URL for this document. A local document (no server id) is refused with a
+  notice. `PhotosPicker` is the out-of-process system picker — **no**
+  photo-library usage description and **no** `project.yml` change (never pass
+  `photoLibrary:`, which makes it in-process and *would* need one).
+  `preparedJPEGData` rebuilds the upload from a bare `CGImage`, passing only the
+  compression quality, so the original photo's EXIF — **including GPS
+  coordinates** — is dropped: never copy the source properties into
+  `CGImageDestinationAddImage` (locked by
+  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`). Anything
   ambiguous stays `.unknown` and renders **verbatim**: a relative url, an
   indented line, trailing text, a `]` in the alt, or a url with whitespace or
   unbalanced parens. The last one is load-bearing — `URL(string:)` accepts `(`
@@ -609,13 +390,14 @@ markdown write endpoint**. Understand this before touching the save path:
   IPv6, case-insensitive) and deliberately **stricter** than `documentLinkAction`,
   which ignores the port — a request is at stake here, not just tap interception.
   `serverOrigin` is derived once in `RootView` (`siteOrigin(for: serverURL)`) and
-  threaded, required (non-defaulted), to **both** render sites — the reading
-  `MarkdownImageView` and the editing `BlockEditorRow.imageLeaf` — so a new image
-  render path is a compile error until it passes the gate; route any such path
-  through `MarkdownImageView`. `ImageLoader` owns requests across mode swaps,
+  threaded, required (non-defaulted), to the reading `MarkdownImageView` and to
+  the native editor's image previews — so a new image render path is a compile
+  error until it passes the gate; route any such path through `MarkdownImageView`
+  or, in the native editor, through `ImageLoader` with the same policy.
+  `ImageLoader` owns requests across the reading/editing handoff,
   joins duplicates, and checks persistent disk even offline. Consent is
-  memory-only and keyed by exact URL plus session namespace; it survives modes,
-  never a changed URL or replaced session. Cached external bytes render without
+  memory-only and keyed by exact URL plus session namespace; it survives the
+  handoff, never a changed URL or replaced session. Cached external bytes render without
   another tap because no request is issued. Retry never bypasses consent.
   `ImageTransport` delegates to `ImageDataClient`, whose ephemeral session has no ambient cookies,
   credential storage or URLCache; only same-origin requests receive an explicit
@@ -694,39 +476,25 @@ markdown write endpoint**. Understand this before touching the save path:
   it. Landing this **changed saved bytes** for documents holding a standalone
   attachment link and required sign-off, exactly as the `_`-emphasis change did;
   all pre-existing goldens are unmoved because they parse origin-less.
-- **`.attachment` is a leaf like `.image`**: deletes as a unit
-  (`mergeBlockWithPrevious`), never converted (`convertBlock` refuses), never
-  receives inline markers, `rendersInlineMarkdown` false, no `BlockTextView`. Both
-  surfaces render the same `AttachmentCardView`, and both fall back to plain link
-  text when the url no longer matches this server (a document opened after
-  switching servers) rather than drawing a card that could never load.
-- **Inserting an attachment mirrors the photo path exactly** — `.fileImporter`
-  (out of process; no usage description, no `project.yml` change) → the same
-  `attachment-upload` + media-check poll → `insertAttachmentBlock`, which is a
-  structural twin of `insertImageBlock` down to verifying against the **saved**
-  markdown before committing and never re-parsing the document (a parse mints
-  fresh block ids, which would make a live forward diff as delete-all + reinsert).
+- **`.attachment` is a leaf like `.image`**: deletes as a unit, is never
+  converted, never receives inline markers, `rendersInlineMarkdown` false, no
+  text view. Both surfaces render the same `AttachmentCardView`, and both fall
+  back to plain link text when the url no longer matches this server (a document
+  opened after switching servers) rather than drawing a card that could never
+  load.
+- **Inserting an attachment mirrors the photo path exactly.** The native
+  editor's slash menu and media inspector insert an empty file block and hand the
+  picked bytes to `NativeMediaUploads` (`.file`), which queues them at once —
+  online or offline — and lets the coordinator upload and commit the block's
+  props through a headless lease of the document's replica. `.fileImporter` is
+  out of process; no usage description, no `project.yml` change.
   `sanitizedAttachmentFileName` enforces the union of two unrelated requirements,
   because the picked name is interpolated into both: multipart-header safety (no
   quote, CR, LF) *and* markdown-label safety (no brackets or parens, or the
   block's own `[name](url)` line stops parsing back as one link). Size is refused
-  from the file system's answer **before** the bytes are read. File insertion is
-  withheld offline and on a local document (Photo queues instead — see
-  `PendingAttachmentStore` below); the **slash menu**
-  routes that through `SlashMenuAction.requiresImmediateUpload`, while the formatting
-  bar's **Attach** button (one slot, a tap swaps the row for Close + Photo + File)
-  gates each choice with its own pure function — `canOfferPhotoInsertion` and
-  `canOfferAttachmentInsertion`, the latter pinned to agree with the slash menu
-  by `EditorFormattingBarTests`. Any file type is accepted (zip included): the
-  server sniffs and stores it under an `-unsafe` key rather than refusing it.
-  Only one upload runs at a time.
-  **A file attachment has no offline queue.** Photos have the machinery for one
-  (`PendingAttachmentStore`, the `schrift-attachment://` placeholder and the
-  save hold — see the offline rules further down), and Photo is offered offline
-  through it. To offer File offline too, follow that same
-  path rather than growing a parallel one: the placeholder scheme, the hold and
-  the replay are all type-agnostic, and only `parseImageLine`'s allowlist and
-  the resolve step assume an image.
+  from the file system's answer **before** the bytes are read. Any file type is
+  accepted (zip included): the server sniffs and stores it under an `-unsafe` key
+  rather than refusing it. One upload per block at a time.
 - **Attachment bytes go through `AttachmentLoader`, and its file names are the
   server's, never the author's.** The loader is app-scoped (built in `RootView`
   beside the collaboration manager, injected through the environment) so two
@@ -774,23 +542,19 @@ markdown write endpoint**. Understand this before touching the save path:
   (`blockSpecs/Pdf.ts` → emit the `<a>` variant it already builds for
   `showPreview: false`), after which those PDFs classify here with no app change.
   Don't add a Yjs-content read path to chase them; see `docs/architecture.md`.
-- Two view-model invariants protect the full-overwrite save: editing may only
-  begin once `hasLoadedContent` is true (`startEditing` guards on it —
-  otherwise autosave would overwrite the whole server document with an empty
-  draft), and every path that puts content on screen must route through
-  `EditorViewModel.install(...)` so the markdown round-trip safety check and
-  the dirty baseline are never bypassed.
+- **The native route never writes a body it did not load.** `NativeEditorOpen`
+  restores the document's replica (read-only when the user cannot edit) and the
+  reading surface renders the cached copy; the deferred offline-cache refresh
+  updates the cache and baseline only, never the on-screen replica. A save is
+  enqueued from the replica the editor holds, so an empty or unloaded body is
+  never pushed over the server's.
 - **Only a creation action opens editing automatically.** `DocumentEditorRoute(createdDocument:)`
   carries a reference-backed `NewDocumentEntryIntent`; ordinary routes carry none. Home's
   compact push, regular-width selection, Subpages add, and Pages drawer create all use it.
-  `EditorViewModel` consumes it only after content is installed, through `canStartEditing` /
-  `startEditing`. A just-created **server** document has no loading screen: its body is empty by
-  construction, so when the local phase finds nothing and the intent is unconsumed,
-  `seedNewlyCreatedDocument` installs `""` with a baseline that claims an empty body and **no**
-  server clock (a clock would let a timestamp alone prove a push), and the screen enters editing
-  at once.
-  The fetch that follows still runs the ordinary rules: a server body it did not expect is stashed
-  behind the "Updated" banner and the first edit records a conflict rather than overwriting it.
+  `EditorViewModel.consumeNativeNewDocumentEntryIfNeeded(canEdit:)` consumes it once so the
+  native editor opens directly in Editing mode and arms the one-shot title focus request
+  (`consumeNativeInitialTitleFocus`). A just-created **server** document has no loading
+  screen: its body is empty by construction, so the native editor opens on an empty replica.
   This is the **one** sanctioned seed of a body not read from the server or the disk — it is
   keyed on the creation intent alone; never seed from an empty-looking fetch, a failed load or a
   default title. An ordinary open still waits for content, behind `EditorLoadingPlaceholder` (a
@@ -809,7 +573,7 @@ markdown write endpoint**. Understand this before touching the save path:
   protections read `allDraftsOfEveryAccount()`. The editor passes the sign-in it loaded under
   (`loadedSession`) to every enqueue, so its edits are filed under that account and sent only
   while it is signed in; a page is read-only while the account is unconfirmed or another
-  account has unsent classic edits on it (`readOnlyNoteKey`); `EditorScreen` replaces the view
+  account has unsent classic edits on it (the native route's read-only reason); `EditorScreen` replaces the view
   model when another account signs in under a mounted screen (see
   [`docs/offline-and-sync.md`](../offline-and-sync.md#drafts-belong-to-an-account)).
   View models **enqueue** on the coordinator — they never call the client to
@@ -854,8 +618,7 @@ markdown write endpoint**. Understand this before touching the save path:
   `createLocalDocument(title:parentID:ownerUserID:)` mints the record **plus a
   seed draft** (so the editor's existing draft precedence renders it unchanged)
   and sets `.pendingSync` — nothing is syncing, but the work is on the device.
-  **With the native editor on and no cached Docs 6 config there is no org to seed
-  a replica from**, so the create affordances mint nothing (offline or under an
+  **With no cached Docs 6 config there is no org to seed a replica from**, so the create affordances mint nothing (offline or under an
   unsent parent they show `create.needs_online`; a failed POST keeps its own error); `reviveAsLocalDocument` is exempt because it
   must never drop the content it carries.
   `discardPendingWork` drops the record with the draft, or a replay would resurrect
@@ -1130,7 +893,7 @@ markdown write endpoint**. Understand this before touching the save path:
   consulted: it decodes `?? false`, so absent and denied are indistinguishable, and both
   reach the same terminal outcome anyway. Anything else rejected
   on the merits goes `.failed`, which stops the retry loop but is **not** reachable
-  by the reading surface's "tap to retry" (`saveNow` no-ops while `pendingSave` is
+  by the reading surface's "tap to retry" (`NativeEditorOpen.saveNow` no-ops while `pendingSave` is
   non-nil, which a local document with content always has), so a relaunch is the
   escape until the UI offers a create-specific one. **The one rejection that is
   persisted is `.decoding`**, which arrives *after* a 2xx: the server very likely
@@ -1261,7 +1024,7 @@ markdown write endpoint**. Understand this before touching the save path:
   its in-flight fetch** — invariant 0b: one issued before the DELETE landed completes after it
   and writes the row, and the cache entry, straight back.
   **An editor whose own document is announced goes terminal**, not merely discarded. Latching
-  `isDocumentDiscarded` while leaving `hasLoadedContent` true and no message meant every
+  `isDocumentDiscarded` with no message meant every
   keystroke afterwards reached neither disk, nor server, nor an error — a live Save button that
   did nothing. The revive is the one completion that runs with an editor open, so it is
   reachable.
@@ -1492,8 +1255,8 @@ markdown write endpoint**. Understand this before touching the save path:
     account after every await (slice B); classic drafts still have no owner stamp.
   - **The owner marker outlives the draft.** `ReplicaOwnershipStore` (UserDefaults,
     versioned and checksummed, `origin|documentID` → scope) is written before any replica
-    file. While it names a document, `enqueue` refuses every classic save,
-    `canStartEditing` is false and `NativeEditorOpen` restores the replica (read-only when
+    file. While it names a document, `enqueue` refuses every classic save and
+    `NativeEditorOpen` restores the replica (read-only when
     the user cannot edit). A
     quarantined replica, another account's replica, corrupt marker data, or replica files
     without marker data all open read-only; never "not owned". `ReplicaStore.remove`
@@ -1599,17 +1362,11 @@ markdown write endpoint**. Understand this before touching the save path:
   - **Native records (PR13b) are not this pass's:** they carry `native` and no placeholder, so the
     classic collection would delete them; the pass hands each one whose owner is the signed-in
     account to `runNativeAttachment` (the PR13b bullet) and moves on.
-  - **Photo insertion is un-gated; File insertion is not, and the asymmetry is
-    deliberate.** `canOfferPhotoInsertion(hasTarget:canInsertPhoto:)` dropped
-    `isOffline`/`isLocalDocument` (the `editorToolbarActions` discipline), while
-    `filteredSlashItems` keeps them and filters on
-    `SlashMenuAction.requiresImmediateUpload` — true for `.insertAttachment` alone. A
-    photo has somewhere to go when the network doesn't; a file does not yet, and giving it
-    one means a placeholder shape the parser classifies, a hold that recognises it, and a
-    replay branch that uploads it. `insertPhoto` queues directly when offline or local,
-    falls back to the queue on a retryable failure, and errors on a rejection on the
-    merits. `insertImageBlock` now **reports** whether the image landed, so a queued photo
-    swallowed by a fenced code block drops its record instead of stranding bytes.
+  - **Photo and File insertion are both un-gated.** The native editor's slash
+    menu and media inspector insert the block and queue its bytes at once, online
+    or offline (`NativeMediaUploads`); the coordinator uploads when it can. A
+    local document (no server id) is refused with a notice, since there is no
+    document to upload against.
   - **Rendering branches ahead of `MarkdownImageView`** at both surfaces: a placeholder
     can never match an http(s) origin, so `imageLoadPolicy` would fail closed to a
     tap-to-load card whose host is a UUID. `PendingAttachmentImageView` reads the bytes
@@ -1651,8 +1408,8 @@ markdown write endpoint**. Understand this before touching the save path:
   is never deleted by `runSyncPass` — `.discardServerWins` records a conflict on both
   launch and mid-session passes so the user chooses Keep mine / Keep server, and a
   404/403 marks a waiting classic draft `.failed` rather than deleting it (matching native
-  drafts). `EditorViewModel.reconcileDraft` records the same conflict when the editor
-  opens the draft first.
+  drafts). The native route records the same conflict through `enqueue` when it
+  opens a stored draft first.
 - **A failed save is classified, not just failed.** `retryableSaveFailure` routes a
   transient/transport failure (offline, 5xx, rate limit) to **`.pendingSync`**
   ("Saved on this device · syncs when online") rather than the hard `.failed` reserved
@@ -1673,9 +1430,9 @@ markdown write endpoint**. Understand this before touching the save path:
   `updated_at` only — no server markdown, so "keep the server" must re-fetch), which
   makes `enqueue` **hold** the push: it writes the draft and the queued slot but starts
   no save, so an autosave can never overwrite the conflicting server copy unasked. Both
-  detection sites record it — `syncPendingDrafts` and the editor's `reconcileDraft`,
-  *including* `reconcileDraft`'s `.pendingSync`/`.failed` early return, or a "tap to
-  retry" would push over a web edit the app had already fetched. `resolveConflictKeeping‐
+  detection sites record it — `syncPendingDrafts` and `enqueue`'s own decision when the
+  native route opens a stored draft, *including* the `.pendingSync`/`.failed` early
+  return, or a "tap to retry" would push over a web edit the app had already fetched. `resolveConflictKeeping‐
   Local` releases the held push **and advances the draft's baseline** to the server state
   the user chose to overwrite (or a failed push would re-detect the identical conflict
   forever); `resolveConflictKeepingServer` is the one sanctioned discard and **fetches
@@ -1686,14 +1443,14 @@ markdown write endpoint**. Understand this before touching the save path:
   `completePendingDelete`, which runs `discardPendingWork` first for exactly this reason)
   clears the record, or the enqueue-hold
   wedges the document's save pipeline permanently. **`handleDidQueueDelete` is the one
-  sanctioned non-clearing sibling** — a *deferral*, not a purge: it ends the editing
-  session for a deletion that is queued and still cancellable, keeping the draft, the
+  sanctioned non-clearing sibling** — a *deferral*, not a purge: it makes the screen
+  terminal for a deletion that is queued and still cancellable, keeping the draft, the
   record and the caches because those are what the undo restores. It cannot wedge
   anything, because nothing can enqueue for a tombstoned id (the sync pass skips it, the
   create pass will not resume onto it, and the screen is on its way out), and it is
   discharged by exactly two terminals: the undo, or the completion. **Invariant: a conflict is only ever recorded with no save in
-  flight** (`apply` diverts whenever `pendingSave != nil`, so `reconcileDraft` is
-  unreachable during a save; `syncPendingDrafts` guards on both; the **create
+  flight** (`enqueue` holds whenever `pendingSave != nil`, so the native route cannot
+  record during a save; `syncPendingDrafts` guards on both; the **create
   migration** holds by an explicit check, *not* by the tempting argument that the
   id was just minted — it only records on the **resume** path, where the id may
   come from a previous process, may have returned in an ordinary list fetch since,
@@ -1721,36 +1478,33 @@ markdown write endpoint**. Understand this before touching the save path:
   has become moot (the co-author reverted, the user discarded, our own push landed) **parks
   every future save for that document forever** behind a question with nothing left to ask,
   and leaves a destructive "Keep the server version" armed against unrelated new work. So:
-  `markDirty` records (local work is being created) but `startEditing` does **not** (it only
-  hides the banner — and it must *keep* the stash, or the first real keystroke has nothing
-  left to detect); `reconcileClean` **clears**, because `apply` only reaches it with no
-  pending save, no draft and not dirty, i.e. no local work by construction. Only a `.push`
+  `enqueue` records only when the draft carries local work that would overwrite the
+  observed body; `clearResolvedConflict` clears when the user answers; and a `.push`
   decision clears at the other sites — `.discardServerWins` is **not** "no conflict", it is
   rule 3 firing for a legacy draft the server has moved past, which `runSyncPass` records.
-- **Detection runs in `apply`'s dirty branch too**, not only via `reconcileDraft`. That
-  branch (`pendingSave != nil || isDirty` → `cacheServerCopy`) used to return without
-  consulting the decision, which made the whole safety net depend on **keystroke timing**:
-  a queued offline draft whose revalidation proved the server had moved on got its push
-  held — *unless* the user happened to type one character while that fetch was in flight,
-  in which case nothing was recorded and the next autosave full-overwrote the web edit the
-  app had just fetched. Detection there is gated on `pendingSave == nil` (preserving the
-  no-save-in-flight invariant) and feeds rule 1 from
-  `DocumentSaveCoordinator.lastConfirmedPush(documentID:)` — **not** from the stored draft,
-  which is nil right after a save lands and would make our own just-pushed body read as a
-  diverged server and raise a false conflict against the user.
-- **A held save must never read as a saved save — while editing either.** Detection
-  on the dirty branch means a push can now be held *mid-session*, so the surface the user is
-  actually looking at while typing is the editing surface's save-status row
-  (`SaveStatusIndicator`), not the reading caption. Its pure
-  resolver `saveStatusDisplay` therefore applies the same precedence rule 0 as `syncCaption`:
+- **Detection runs when a save settles too**, not only in the replay. A revalidation
+  that lands while a save is on the wire is observed, and `finish` decides on it once
+  the save settles — before anything can push — so a queued offline draft whose
+  revalidation proved the server had moved on cannot be full-overwritten by the next
+  save. Detection there is gated on the content not having landed (if it did, the
+  server holds our body and comparing would manufacture a false conflict against the
+  user's own writing) and feeds rule 1 from
+  `DocumentSaveCoordinator.lastConfirmedPush(documentID:)` — **not** from the stored
+  draft, which is nil right after a save lands and would make our own just-pushed body
+  read as a diverged server and raise a false conflict against the user.
+- **A held save must never read as a saved save — while editing either.** A push can be
+  held *mid-session*, so the surface the user is actually looking at while typing is the
+  native editor's save-status row (`SaveStatusIndicator`), not the reading caption. Its
+  pure resolver `saveStatusDisplay` applies the same precedence rule 0 as `syncCaption`:
   a recorded conflict outranks the save state, because nothing is being sent and **no
-  affordance here can send it** (`saveNow` re-enqueues straight back into the hold). It shows
-  a passive "Saved on this device" (`cloud_off`) rather than "Saving…"/"Saved" — which would
-  claim a sync that is not happening — and offers no `.failed` "tap to retry", which would
-  only re-park. The conflict pill (rendered during editing too) stays the sole affordance.
-  The one carve-out is `.dirty`, which keeps its **Save** funnel: the newest keystrokes are
-  not on disk until the flush writes the draft, so "Saved on this device" would be a lie
-  there, and the tap is exactly what persists them.
+  affordance here can send it** (`NativeEditorOpen.saveNow` re-enqueues straight back into
+  the hold). It shows a passive "Saved on this device" (`cloud_off`) rather than
+  "Saving…"/"Saved" — which would claim a sync that is not happening — and offers no
+  `.failed` "tap to retry", which would only re-park. The conflict pill (rendered during
+  editing too) stays the sole affordance. `nativeSaveStatusDisplay` adds the native
+  route's own unsent-edits case: journaled edits the debounce has not handed over yet
+  offer the tap that sends them now while online, and read as saved on this device
+  offline.
 - **A save PATCHes the title too, so the title gets its own rule — a *merge*, not a
   dialog.** Title and body are independent fields, so `DraftBaseline` carries the server's
   **`title`** next to its `markdown`, and `draftSyncDecision` returns
@@ -1771,53 +1525,43 @@ markdown write endpoint**. Understand this before touching the save path:
   foreground** (it only flushes) — and foreground/reconnect is exactly when
   `syncPendingDrafts` runs — so a background replay can adopt a rename, push it, and land it
   entirely behind an open screen still showing the old title, whose next flush would PATCH the
-  old name straight back. So: `reconcileDraft` **and** `apply`'s dirty branch adopt a resolved
-  title onto the screen and the stored draft (`adoptServerTitle`, which rewrites the draft
-  without starting a save); the coordinator tracks `knownServerTitles` (a landed save, plus
-  every fetch that clears `mayPredateSave`, via `noteServerTitle` in both `apply` and
-  `installFetched`); and `adoptQueuedTitleIfUnseen` runs in **both** save funnels, preferring
-  the queued save's title, then the draft's, then the known server title — unsaved local work
-  holds a title the server doesn't have yet. An **unflushed local rename** (`title !=
-  savedTitle`) outranks all of them; it is what makes a reconcile call two titles a conflict
-  rather than a merge.
+  old name straight back. So the native route adopts a resolved title onto the screen and the
+  stored draft (`adoptServerTitle`, which rewrites the draft without starting a save) in
+  `applyNativeServerContent` and `applyNativeOpenMetadata`; the coordinator tracks
+  `knownServerTitles` (a landed save, plus every fetch that clears `mayPredateSave`, via
+  `noteServerTitle`); and `nativeEnqueueInputs` prefers the pending title, then the draft's,
+  then the known server title — unsaved local work holds a title the server doesn't have yet.
+  An **unflushed local rename** (`hasPendingNativeTitleEdit`) outranks all of them; it is what
+  makes a reconcile call two titles a conflict rather than a merge.
 - Content is cached on-device in **`DocumentContentCacheStore`** (one JSON per
   document in the signed-in account's folder under Application Support, backup-excluded,
-  ≤50 entries per account by most-recent `syncedAt` via file mtime): `load()` shows a local copy
-  **synchronously** (precedence: in-flight save → stored draft → cached copy →
-  network-with-spinner), then revalidates silently as the awaited structured
-  tail of `load()` (deliberately no unstructured `Task`; a generation counter
-  makes superseded fetches no-ops) — content equality (never re-serialized
-  blocks) decides whether the fetched body counts as a change at all.
+  ≤50 entries per account by most-recent `syncedAt` via file mtime): the cached copy
+  backs the reading surface and the native baseline, and the deferred offline-cache
+  refresh revalidates silently — content equality (never re-serialized blocks) decides
+  whether the fetched body counts as a change at all.
   The coordinator write-throughs the cache on save success; delete and 404/403
   revalidation purge the entry; sign-out clears the store. See
   [`docs/offline-and-sync.md`](../offline-and-sync.md).
-- **Offline is editable, and since the create UI landed a document can be created
-  offline too.** The three reading-surface edit gates (the block tap,
-  "Start writing", and the toolbar's Edit action) were lifted 2026-08-01;
-  `editorToolbarActions(isEditing:isLocal:isOffline:)` gates only Share on availability;
-  Edit/Done stay reachable offline when content has loaded. What makes this safe is that the save
-  pipeline was already built for it: `enqueue` persists the draft **before** it
-  attempts the PATCH, `retryableSaveFailure` routes a transport failure to
-  `.pendingSync` rather than `.failed`, and `syncPendingDrafts` replays through
-  `draftSyncDecision` on reconnect/foreground/launch. The one entry guard left is
-  `startEditing`'s `hasLoadedContent` — **do not add an offline check back**; a
-  document with nothing loaded is the case that guard exists for, online or off.
-  **Within the editor's own surfaces the dividing line is whether the action
-  POSTs**, and it cuts through the editing surface itself: every block
-  transformation is a local edit the draft pipeline queues, and so is **inserting a
-  photo** (it becomes a placeholder `PendingAttachmentStore` uploads later), but
-  **inserting a file** uploads a multipart attachment that has no queue, so it stays gated
-  offline in *both* entry points — the File choice behind the bar's Attach button is
-  disabled (via `canOfferAttachmentInsertion`), and `.insertAttachment` is dropped from the
-  slash menu by the pure `filteredSlashItems(query:isOffline:isLocalDocument:)`
-  (`requiresImmediateUpload`). Offering it would open the picker only to fail. **File also
-  gates on `isLocalDocument`** at both entry points: a create that 500s with the network fine
-  mints a local document while `isOffline` reads false, and the upload would POST a
-  client-minted id for a 404 and an impossible retry.
+- **Offline is editable, and a document can be created offline too.** The reading
+  surface's edit gates are lifted; `editorToolbarActions(isEditing:isLocal:isOffline:)`
+  gates only Share on availability; Edit/Done stay reachable offline when content has
+  loaded. What makes this safe is that the save pipeline was already built for it:
+  `enqueue` persists the draft **before** it attempts the PATCH, `retryableSaveFailure`
+  routes a transport failure to `.pendingSync` rather than `.failed`, and
+  `syncPendingDrafts` replays through `draftSyncDecision` on reconnect/foreground/launch.
+  The one entry guard left is the native route's own: a document with nothing loaded
+  opens read-only (`.readOnly(.offlineCached)`), never an empty editor — **do not add an
+  offline check back**; a document with nothing loaded is the case that guard exists for,
+  online or off.
+  **Within the editor's own surfaces the dividing line is whether the action POSTs**,
+  and it cuts through the editing surface itself: every block transformation is a local
+  edit the draft pipeline queues, and so are **photo and file insertion** — the native
+  editor inserts the block and queues its bytes at once, online or offline
+  (`NativeMediaUploads`). A local document (no server id) refuses the upload with a
+  notice, since there is no document to upload against.
   The editor's two **create** buttons are **ungated** — neither on `isOffline` (a failed
-  POST falls back to a local document the replay sends later) nor on the parent (2026-08-06:
-  the replay orders two dependent creates). With the native editor on and no saved server
-  setup they create nothing: "Add a subpage" offline, or either button under
+  POST falls back to a local document the replay sends later) nor on the parent (the
+  replay orders two dependent creates). With no saved server setup they create nothing: "Add a subpage" offline, or either button under
   an unsent parent, shows `create.needs_online`, and a failed POST keeps its own error. Where the parent is itself local,
   `EditorViewModel.addSubpage` and `PagesTreeViewModel.addPage` mint **directly, issuing no
   request** — the POST would address `documents/{local-uuid}/children/` and take a 404, which
@@ -1831,8 +1575,7 @@ markdown write endpoint**. Understand this before touching the save path:
   not read it as an inventory.** Several POSTing affordances elsewhere are
   deliberately ungated: Home's **`+`** now creates *locally* under Work Offline or on a
   retryable failure, and errors with `home_error_create` only on a rejection the server
-  actually made (or when no account id is known). With the native editor on and no saved
-  server setup it shows `create.needs_online` offline and keeps `home_error_create` on an
+  actually made (or when no account id is known). With no saved server setup it shows `create.needs_online` offline and keeps `home_error_create` on an
   online failure. The three create buttons (Home `+`,
   Add subpage, Pages "New page") are disabled while their create is in flight
   (`isCreatingDocument` / `isAddingSubpage` / `isAddingPage`; a second call returns nil
@@ -1845,10 +1588,10 @@ markdown write endpoint**. Understand this before touching the save path:
   is dismissed when availability disappears.
   Two decisions ride with this. (a) **`isOffline` never gates durability or a save
   decision** — it gates chrome (the banner, the `.pendingSync` retry affordance,
-  and the document header's `PresenceBar`, via `headerPeers`/`presentedPeerCount`
+  and the document header's `PresenceBar`, via `presentedPeerCount`
   — that was the Options button's presence *badge* until the shared header gave
   both surfaces a bar, and note the gate now reaches the reading surface too)
-  plus the POST-only File affordance, and the Home `+` and editor Add-subpage
+  and the Home `+` and editor Add-subpage
   create paths, which read `availability.isOffline` only to skip straight to the
   local mint they would fall back to anyway (durability is unchanged).
   Nothing about whether an edit is kept, queued, or replayed reads it.
@@ -1870,7 +1613,7 @@ markdown write endpoint**. Understand this before touching the save path:
   covered — cleared by any HTTP response or any path callback) for **status display
   only** — the editor's offline banner and sync caption wording; controls and
   `permitsResponse` keep `isOffline`, and the pending-sync **retry stays a control**
-  (`syncCaption`'s `isPathOffline`), since a control disabled on failure evidence would
+  (`syncCaption`'s `controlsOffline`), since a control disabled on failure evidence would
   make no request and never recover. **The offline *banners* (editor, Home, Shared)
   additionally debounce that evidence** through `DebouncedStatus`
   (`OnlineAvailability.transportOfflineEvidence`, shown after ~1.5s of continuous evidence
@@ -1886,8 +1629,8 @@ markdown write endpoint**. Understand this before touching the save path:
   sends saves). Draft sync fires on `appearsOffline`'s true→false edge; live sockets
   reconnect on the real path edge only.
   Cache/draft restoration precedes the editor's read guard. Uncached offline
-  content explains that it must first be opened online; never show Empty document
-  or Start writing without `hasLoadedContent`. A cached empty body is valid content.
+  content explains that it must first be opened online (`.unavailable(.offlineNeverOpened)`);
+  never show Empty document or Start writing without a loaded body. A cached empty body is valid content.
   The Shared tab follows the same signal: `SharedViewModel` takes Home's
   `OnlineAvailability`, serves its cache with no request or error while
   offline, discards a response whose token no longer permits it, and
@@ -1909,232 +1652,62 @@ markdown write endpoint**. Understand this before touching the save path:
   availability. With that preference on, a save may PATCH successfully while reads
   are withheld. The pending-sync retry caption stays passive under Work Offline;
   foreground/reconnect replay and the editing Save action retain their behavior.
-- **A clean copy always ends up showing the server's body.** `apply` takes no
-  "user initiated" flag: passive `load()` and pull-to-refresh apply identical
-  content rules, and `refresh()` differs only in surfacing failures (and in its
-  `hasLoadedContent` fallback to `load()`). Applying the fetched **title** while
-  stashing the fetched **body** is exactly what produced "remote edits never
-  arrive, only the title does" — don't reintroduce it. The **"Updated" banner**
-  (`updateAvailable`/`pendingFreshContent`) is reserved for the destructive case
-  in the *clean* branch: a revalidation landing while an **editing session**
-  holds the caret (the user taps into the synchronously-rendered local copy
-  while the fetch is still in flight). It surfaces when editing ends, and
-  `markDirty` drops the stash — and **records a conflict as it does** (a server body the app
-  fetched *and showed the user* cannot be silently overwritten by the next autosave);
-  `startEditing` only hides the banner and deliberately **keeps** the stash, or the first
-  real keystroke would have nothing left to detect.
-  Every content swap (initial load, clean revalidation, explicit "Keep the server
-  version") routes through `install(...)`, which clears
-  `focusedBlockID`/`cursorRequest`/`selection` because every swap re-identifies the blocks.
+- **A clean copy always ends up showing the server's body.** The native route's
+  deferred offline-cache refresh takes no "user initiated" flag: it applies the
+  same content rules whether it runs on open, reconnect or a conflict-resolution
+  fetch, and only surfaces failures. Applying the fetched **title** while stashing
+  the fetched **body** is exactly what produced "remote edits never arrive, only
+  the title does" — don't reintroduce it. While local work owns the screen the
+  refresh updates the cache and the baseline only (`cacheServerCopy`), never the
+  on-screen replica; an explicit "Keep the server version" installs the fetched
+  body through `applyResolvedServerMetadataForNative`, which re-seeds the baseline
+  and cache.
 - **Four invariants keep the full-overwrite save from eating content.** Every one
   was learned the hard way; each has a named regression test.
-  0. **Never enqueue a save for content that isn't loaded.** `startEditing` guards
-     the *entry* to an editing session on `hasLoadedContent`; `flushPendingChanges`
-     guards the *exit* on it and on `isDiscarded`, and
-     `becomeUnavailable`/`handleDidDelete` end the session (cancel the autosave,
-     clear `isDirty`) before dropping the content. Without that, a 404/403 landing
-     mid-edit cleared `blocks` while the autosave timer kept ticking — the next
-     flush serialized `[]`, enqueued an **empty document**, and overwrote the user's
-     draft with it; a *transient* 404 then let `recoverDrafts()` replay that
-     emptiness onto the server. `becomeUnavailable` **flushes first**, while the
-     blocks still hold the edit: `enqueue` is write-ahead, so the user's text lands
-     on disk and `recoverDrafts()` replays it if the 404/403 was transient.
+  0. **Never enqueue a save for content that isn't loaded.** The native route opens
+     read-only when nothing is loaded; `becomeUnavailable`/`handleDidDelete` end the
+     screen before dropping the content. Without that, a 404/403 landing mid-edit
+     could enqueue an **empty document** and overwrite the user's draft with it; a
+     *transient* 404 then let `recoverDrafts()` replay that emptiness onto the
+     server. `becomeUnavailable` **flushes first**, while the replica still holds
+     the edit: `enqueue` is write-ahead, so the user's text lands on disk and
+     `recoverDrafts()` replays it if the 404/403 was transient.
   0b. **A purge must survive its own in-flight save.** Both purge sites tell the
      coordinator, or `finish`'s success path write-throughs the content cache and
      recreates what was just removed — on a 403 that is *revoked content
      reappearing on disk*. `handleDidDelete` → `discardPendingWork` (drops the
      draft too); `becomeUnavailable` → `suppressLocalWriteThrough` (**keeps** the
      draft — a 403 revokes access, it doesn't delete the user's unsaved work).
-     **A purge must equally survive its own in-flight *revalidation*.** A content
-     GET issued before the purge can be answered with a 200 after it — and before
-     SwiftUI cancels the editor's `.task` — reaching `apply` → `reconcileClean`,
-     which write-throughs the cache unconditionally and re-caches the body just
-     removed; it then renders from retained Search/Shared results until eviction.
-     So `handleDidDelete` bumps `revalidationGeneration` exactly as it already
-     bumps `childrenGeneration`. Every `revalidate`/`refresh` path re-checks its
-     captured generation before `apply` **and** before `becomeUnavailable`, so
-     this also stops a delete racing a fetch that then 404s from tearing down a
-     document already being deleted. `becomeUnavailable` needs no such bump: it
-     is only ever reached *from* a generation-checked catch, so it is by
-     construction the **newest** fetch — an older one may well still be in
-     flight (nothing serializes `load()` against a pull-to-refresh `refresh()`,
-     and the synchronous local phase sets `hasLoadedContent` before `refresh()`
-     reads it), but an older fetch already fails that same guard on resume and
-     returns before it can re-cache. Bumping there would invalidate nothing.
   0c. **A delete is terminal; a 404/403 is not.** Deleting pops the screen, so
      `isDocumentDiscarded` is a latch and gates the save funnels. A 404/403 leaves
-     the screen mounted with its pull-to-refresh, and every 404 maps to
-     `.notFound` — including a proxy hiccup — so `isUnavailable` must **not** gate
-     them. Gating a save on it made every funnel silently return on a recovered
-     document while the caption still read "Edited just now".
-     **It is discharged by a fetch whose body actually reached the screen** —
-     `markAvailableAgain()`, called *after* `apply` and gated on `hasLoadedContent`.
-     Both weaker rules stranded a real screen: discharging inside `install(...)`
-     misses `reconcileDraft`'s draft-wins exits (which never install), leaving the
-     document dead with pull-to-refresh no-oping; discharging *before* `apply` clears
-     the terminal message for a response `apply` declines (`mayPredateLocalSave` is
-     true whenever a save was in flight when the fetch was issued — and this
-     teardown's own flush starts one), leaving a blank body, no error and no spinner.
-     For the same reason `reconcileDraft` re-installs the draft when
-     `!hasLoadedContent`.
-  1b. **A stored draft that wins the tolerance rule with `saveState == .idle` and no
-     pending save has no funnel at all** — `flushPendingChanges` needs `isDirty`,
-     `saveNow` and the retry caption need `.failed`, `recoverDrafts` runs once per
-     process — and the draft would sit unpushed (or conflict once the server moves past the
-     tolerance window). So `reconcileDraft`
-     **hands it back to the save pipeline**, keyed off *that state*, never off which
-     screen instance recovered it: a fresh view model (pop back, reopen — the natural
-     reaction to "no longer available") restores the draft locally and recovers
-     nothing. Two paths produce the state: `becomeUnavailable` (`suppressLocalWriteThrough`
-     drops the queued save; `finish`'s discarded branch resets to `.idle`, not
-     `.failed`) and an offline launch where `recoverDrafts` gives up. Symmetrically,
-     `finish`'s discarded branch **removes a draft the PATCH confirmed** — saved work
-     is not unsaved work, and replaying it would clobber a co-author.
-     While `isUnavailable` holds, `load()` skips the local phase
-     (or the purged body — or the draft the teardown just wrote — is re-rendered with
-     the warning cleared) and shows **no spinner**: `readingSurface` owns the only
-     `.refreshable`.
-  1. **A stored draft is unsaved work regardless of `displaySource`.** A save
-     failing mid-session leaves `.clean` on screen with the user's only copy in
-     `PendingDraftStore`. So `apply` consults `saveCoordinator.storedDraft(...)`
-     *before* it switches on `displaySource`. `hasUnsavedLocalContent` follows the
-     same rule, gated on `hasLoadedContent` (a torn-down document claims nothing)
-     — its two guarded draft reads are exhaustive only because `enqueue` is the
-     sole **creator** of a draft and sets `pendingSave` synchronously; add another
-     creator and it must read the draft unconditionally. (`finish` and
-     `resolveConflictKeepingLocal` also *write* the store, but only ever refresh an
-     **existing** draft in place — the stamp and the baseline — so they create nothing
-     the guarded reads could miss.) A failed save pins the
-     document (every revalidation and pull-to-refresh no-ops while its draft is on
-     screen), so the reading surface's **"Couldn't save · tap to retry" caption is
-     load-bearing** — it is the only affordance that unpins such a document,
-     which is why it outranks the offline wording (tap-to-edit reaches `saveNow`
-     too, and now works offline, but it is not a *retry* — it re-enters the
-     session rather than resending). **Waiting drafts are never discarded automatically.**
-     A draft whose save failed *this* session or is queued for sync is owned by the
-     on-screen retry/pending affordance, so `reconcileDraft` returns early on
-     `saveState == .failed` **and `.pendingSync`** without re-enqueueing behind it.
-     That early return still **records a conflict** on the way out if
-     the fetch shows the server diverged — detection is non-destructive, and skipping it
-     let a "tap to retry" overwrite an already-fetched web edit. The comparison mixes clocks — `draft.updatedAt` is the device's,
-     `formatted.updatedAt` the server's **last write** — so a slow device shrinks
-     the window from the draft's side, and even the user's own partially-landed
-     save (content PATCH applied, title PATCH failed) can read as "newer".
-  2. **Never install or cache a response that may predate one of our own saves.**
-     A revalidation issued while a save was in flight can be answered from the
-     server's pre-save state; installing it resurrects exactly what the save
-     replaced, and the next full-overwrite save pushes that back to the server.
-     Snapshot `saveCoordinator.saveMarker(documentID:)` *before* issuing the
-     fetch and check `mayPredateSave(_:)` after — a boolean "was a
-     save pending?" is not enough (a save can start *and* settle during the
-     await), hence the coordinator's monotonic settled-save count.
-- `displaySource` must never stay pinned at `.pendingSave` once that save has
-  settled — pinning it stranded the screen: every later revalidation **and**
-  every pull-to-refresh no-oped in silence. Reclassify (a surviving draft ⇒
-  `.draft`, otherwise `.clean`). See
-  [`docs/offline-and-sync.md`](../offline-and-sync.md).
-- **The block editor draws its markdown syntax at zero width — it never removes
-  it.** `BlockTextView`'s buffer *is* `block.text`, the raw markdown the
-  full-overwrite save re-parses, and it always will be. Inline marks render as
-  rich text (`[a](b)` shows a blue underlined `a`) because `EditorUITextView` is
-  a **TextKit 1** view (`EditorUITextView.textKit1()`; the default TextKit 2 has
-  no equivalent) whose `NSLayoutManagerDelegate` marks the syntax characters'
-  glyphs `NSGlyphProperty.null` — not drawn, zero advance, **indexes intact**.
-  So `UITextView.text.length == block.text.length` at all times, and every
-  `NSRange` in the editor (`splitBlock`, `mergeBlockWithPrevious`,
-  `applyInlineMarker`, `detectMarkdownShortcut`, `cursorRequest`, `selection`)
-  stays a *source* offset. **Never introduce a display↔source offset map**: a
-  rich in-memory run model (or `NSTextAttachment` link chips) needs one at six
-  call sites, in the one subsystem whose defining rule is that a full-overwrite
-  save must never eat content. `BlockTextRenderingTests` pins the width collapse
-  and the buffer length; if TextKit 1 ever stops honouring `.null`, fall back to
-  drawing the syntax dimmed but visible — not to an offset map. (The page chip is
-  the one glyph that is *not* `.null`: a document link's hidden `[` is a
-  `.controlCharacter` laid out as fixed-width whitespace for the chip's icon —
-  still never drawn, still one glyph per character; see the page-chip bullet.)
-  The corollary is a property worth keeping: **any edit that breaks a mark's
-  syntax simply makes it render as literal text.** Backspacing `[R](url)` down to
-  `[](url)` stops it being a link and reveals it. Nothing is silently lost,
-  because the buffer is the content. That is why there is no atomic
-  "delete the whole link" rule — only `caretBeforeBackspace`, which skips the
-  caret back over a hidden run so backspace deletes the label's last letter
-  rather than a lone `)`. Its sibling `snappedSelection` keeps the caret out of
-  the interior of a hidden run and stops a selection bisecting one.
-- **Focus must be retried when a block's text view joins a window.** A lazy row
-  can consume its cursor request and finish both model updates while detached.
-  `EditorUITextView.didMoveToWindow` rechecks the coordinator's latest focus
-  intent synchronously, with delegate echoes suppressed by the existing focus
-  funnel. Do not rely on cursor-request clearing to cause an update after
-  attachment, or defer a captured focus intent that could steal focus later.
-  During a block-to-block handoff, the old row must keep its keyboard recipient
-  until the new row takes first responder; resigning before attachment drops
-  keystrokes without any delegate callback. A cleared focus or leaving blocks mode
-  still resigns normally.
-  The row's text, focus, and cursor readers must resolve current intent by ID during UIKit updates,
-  while explicit body-time focus/cursor reads register SwiftUI observation so
-  focus-only and cursor-only changes still update an unchanged row.
-  bypassing SwiftUI's cached Binding value as well as its captured
-  `EditorBlock` value: a queued row snapshot can otherwise overwrite a newer
-  keystroke and move the caret backward. Return and prefix shortcuts can also
-  move the model caret before UIKit applies it: pending keyboard deltas go
-  through `applyPendingKeyboardInput` to the current block/selection, gated by
-  stable identity and the coordinator's consumed cursor token. Never forward
-  the old row's whole buffer to the new block. Ignore obsolete selection echoes
-  until the pending token is applied. Ranged source corrections must remain
-  deltas against the retained source block, never restoring a moved suffix;
-  validate the old UIKit buffer's correspondence and recognize consumed
-  shortcuts before translating prefix coordinates. After a handled source correction,
-  reject further old-buffer ranges until UIKit reconciles; repeated prefixes cannot
-  establish valid coordinates after a length change. Publish typed text before
-  restyling. While that publication is active, defer both text and caret
-  reconciliation: Observation notifies before the write finishes. Reconcile
-  after the outermost publication, never consuming a token against old text. `BlockTextFocusTests` covers these races,
-  cancellation, repeated Return/backspace, identity, Unicode, and caret retention.
-- **Marked input after a row transition belongs to the destination.** Keep model
-  block IDs stable. The canvas uses session-local input row IDs so a split or
-  merge can give the destination the existing native keyboard view; the retained
-  source receives a separate row. Stored scroll anchors and recorded frames still
-  name model block IDs; the editing canvas resolves them to direct input-row scroll
-  targets so lazy rows remain reachable without replacing the native text view.
-  Before native `setMarkedText`, prepare the pending destination's buffer, styling,
-  and UTF-16 selection, then bind all callbacks to that destination until SwiftUI
-  adopts it. Keep this binding through commit and immediate corrections; restoring
-  the source buffer on commit corrupts subsequent correction coordinates. Never
-  replace marked characters, attributes, or selection during model reconciliation.
-  Process shortcuts and slash queries on commit even when the committed characters
-  equal the provisional model text. Retired input row IDs stay reserved for the
-  view model's lifetime (a content install keeps them too, since it now keeps
-  unchanged block ids), and stale row callbacks/focus requests cannot reclaim them.
-  Native regression tests must include commit, cancel, unchanged commits, ranged
-  corrections after commit, same-row pending carets, and real canvas reconciliation
-  with the same native view, marked range, and first responder.
-- **Uncommitted marked text is never published.** While an input method holds marked
-  text (`markedTextBlockID`), the model may hold those characters so the row can lay
-  them out (`updateComposition(isMarked: true)`, or `updateText` on a block reported
-  marked), but nothing calls `markDirty` for them: no live push to peers, no autosave,
-  no draft. The commit's stale buffer would otherwise overwrite a peer's concurrent
-  edit. The first marked write records the block's last published text in
-  `compositionBaseText`, and `publishableBlocks` swaps it back in. Everything that
-  serializes the document reads that, never `blocks`: `currentMarkdown()` (so every
-  save and draft). An unrelated edit or a flush mid-composition therefore
-  cannot carry the marked characters out, and the flush itself is not skipped.
-  - The commit (`updateText(..., committingComposition: true)`, or the first
-    `updateText` after `noteMarkedText(false)`) publishes **even when its text equals
-    the last marked text**, clears the base text and runs the markdown shortcuts then
-    (never while marked). The autosave timer drops its attempt while the composition is
-    held (`holdsUnpublishedComposition`: editing mode, focused, still marked), and the
-    commit re-arms it.
-  - An unmark with no text event after it (a selection change) is settled on the next
-    main-actor turn (`settleComposition`); `flushPendingChanges` and `finishEditing`
-    settle too, and Done mid-composition counts as committed. `startEditing` and
-    `install` reset the state.
-  - A composition whose block lost focus without an unmark is also settled by the next
-    `markDirty` and by `noteFocusChange()`, which `BlockEditorView` calls when the text
-    views move focus.
-  - Nesting detachment still runs on marked text. Cover marked updates (no dirty, no
-    push, no save, no draft), the commit, an unchanged commit, a flush, an unrelated
-    edit, Done, a selection-only unmark and a lost focus in
-    `EditorViewModelCompositionTests`.
+     the screen mounted, and every 404 maps to `.notFound` — including a proxy
+     hiccup — so `isUnavailable` must **not** gate them. Gating a save on it made
+     every funnel silently return on a recovered document while the caption still
+     read "Edited just now". **It is discharged by a fetch whose body actually
+     reached the screen** — `markAvailableAgain()`, called after the native
+     metadata/content application.
+  1. **A stored draft is unsaved work.** A save failing mid-session leaves the
+     user's only copy in `PendingDraftStore`. `isNativeLocalContentUnsaved` reads
+     the draft (and a pending title edit, and a pending save), so the status and
+     the reading surface's **"Couldn't save · tap to retry" caption is
+     load-bearing** — it is the only affordance that unpins such a document, which
+     is why it outranks the offline wording. **Waiting drafts are never discarded
+     automatically.** A draft whose save failed *this* session or is queued for
+     sync is owned by the on-screen retry/pending affordance, so `syncPendingDrafts`
+     skips a `.failed` draft and records a conflict rather than discarding a
+     beyond-window `.pendingSync` one. The comparison mixes clocks —
+     `draft.updatedAt` is the device's, `formatted.updatedAt` the server's **last
+     write** — so a slow device shrinks the window from the draft's side, and even
+     the user's own partially-landed save (content PATCH applied, title PATCH
+     failed) can read as "newer".
+  2. **Never cache a response that may predate one of our own saves.** A
+     revalidation issued while a save was in flight can be answered from the
+     server's pre-save state; caching it resurrects exactly what the save
+     replaced, and the next save pushes that back to the server. Snapshot
+     `saveCoordinator.saveMarker(documentID:)` *before* issuing the fetch and
+     check `mayPredateSave(_:)` after — a boolean "was a save pending?" is not
+     enough (a save can start *and* settle during the await), hence the
+     coordinator's monotonic settled-save count.
 - **One inline scanner, not two.** `InlineMarkdown.layout(of:)` partitions a
   block's source into visible `spans` (styled) and hidden `syntax` (the
   complement of the spans, so the two cannot drift), plus its `links`.
@@ -2194,16 +1767,14 @@ markdown write endpoint**. Understand this before touching the save path:
   bold/italic/strike, so `** a**` = ` **a**` and `2 * 3 * 4` = `2  _3_  4` — different runs,
   a missed conflict — and the writer returns nil for intraword/CJK `*x*`, disabling the
   compare for the whole block. **Everything else stays on strict `canonicalMarkdown`**:
-  `serverChanged`/`reconcileClean` must reinstall a spelling-only server change, or the
-  screen keeps `[bold, italic]` under an `[italic, bold]` baseline and the next Docs 6 save
-  reads those blocks as user-touched (`BlockNotePreservation.sameContent` is
-  order-sensitive) and drops their preserved props; and `projectionDigest` is persisted, so
-  changing its form would strand stored native drafts. No saved byte moves — both save
-  routes encode runs (`MarkdownYjs`). Pinned by `DraftSyncDecisionTests`
+  the native baseline (`EditorViewModel.nativeServerBaseline`) holds the server's raw
+  markdown and a fresh fetch replaces it wholesale, so a spelling-only server change is
+  installed as-is; and `ReplicaManifest.projectionDigest` is persisted (computed from
+  `canonicalMarkdown`), so changing its form would strand stored native drafts. No saved
+  byte moves — both save routes encode runs (`MarkdownYjs`). Pinned by `DraftSyncDecisionTests`
   (`testSyncCanonicalMarkdown…`, `testOurItalicPushReadBack…`),
   `NativeShadowExportParityTests.testTheRealCapturesMarksParagraphMatchesTheServerExport`
   (skips without `.review/`) and
-  `EditorViewModelBaselineTests.testReconcileCleanInstallsASpellingOnlyServerChange` and
   `DocumentSaveCoordinatorReplayMigrationTests.testAnItalicSpellingOnlyServerBodyIsNotADivergence`. The
   parser still misreads `***x***` (bold `*x` + `*`) and `**a *b***`; if the server spells
   bold+italic that way, that is a parser bug this does not cover.
@@ -2236,20 +1807,18 @@ markdown write endpoint**. Understand this before touching the save path:
   Add Foundation as a third binary for an independent oracle. It earns its keep:
   it caught the code-span precedence bug above, on inputs no one would think to
   write.
-- **Authoring a link is the only asymmetric inline edit.** `wrapInlineMarker`
-  can only wrap a selection in the same token on both sides, so it can never
-  emit `[text](url)`; `MarkdownLinkEditing.swift` does that instead
-  (`insertMarkdownLink`/`replaceMarkdownLink`/`removeMarkdownLink`, all pure).
-  Tapping a link's *visible label* opens a `UIEditMenuInteraction` with Edit and
-  Remove — hit-tested with our own `UITapGestureRecognizer`, because an editable
-  `UITextView` does not deliver the iOS 17 `UITextItem` callbacks (a tap there
-  means "place the caret"). `sanitizedLinkURL` is the gate: an allowlist of
+- **Authoring a link is the only asymmetric inline edit.** The formatting bar's link
+  button, and the text view's `nativeLink` edit-menu action, resolve the link at the
+  caret through `NativeInputCoordinator.linkTarget()` — `NativeMarkSelection.linkRange`
+  finds the run's `link` mark — into a `NativeLinkTarget`, then present `LinkEditorSheet`.
+  Saving calls `applyLink(label:url:to:)`, which replaces the target range with the label
+  text and applies the `link` mark; Remove calls `removeLink`, which applies a null link
+  mark over the range. `sanitizedLinkURL` is the gate: an allowlist of
   `http`/`https`/`mailto`/`tel`, `https://` prepended when scheme-less, and
   **`(`, `)` and `\` rejected outright** — `matchLink` ends the destination at
   the first `)`, does not balance parens, and never unescapes it, so no
-  parenthesised URL survives the round trip. Removal re-inserts the **raw**
-  label substring, escapes and all: re-inserting the *displayed* label would turn
-  a `\*text\*` into italics. An input that can't be made safe inserts nothing.
+  parenthesised URL survives the round trip. An input that can't be made safe inserts
+  nothing; the sheet stays open with the field marked.
 - **A link to another document is just a markdown link.** The web editor stores
   one as a custom `interlinkingLinkInline` BlockNote node, but the server's
   markdown export flattens it to `[Title](https://<serverHost>/docs/<uuid>/)` —
@@ -2283,53 +1852,57 @@ markdown write endpoint**. Understand this before touching the save path:
   along with any unsaved edit — over a dead link. `.sessionExpired` stays
   silent, because the shared client's `onSessionExpired` hook has already raised
   the re-login sheet.
-- **Typing `[[` links a page; the editor has two typed triggers, not one.** The slash
-  menu opens on a *paragraph that starts with* `/` with the caret right after a
+- **Typing `[[` links a page; the native editor has three inline pickers, not one.** The
+  slash menu opens on a *paragraph that starts with* `/` with the caret right after a
   whitespace-free "/query" (`slashQuery(text:kind:caret:)`, the native editor's rule;
-  `refreshSlashQuery` closes it when the caret moves out, and never opens it); a choice
-  (`applySlashSelection`) removes only that token and keeps the text after it, inline
+  `slashMenuQuery` is recomputed from the caret on every selection change, so it closes
+  when the caret moves out and never opens on its own); a choice
+  (`applySlashItem`) removes only that token and keeps the text after it, inline
   markdown included, with the caret at its start (a Divider goes above kept text, Photo
-  and File insert after it); the page
-  picker opens wherever the caret sits right after `[[` plus a query
-  (`pageLinkTrigger(in:caret:)`, `Features/Editor/PageLinkPicker.swift` — pure, UTF-16,
-  tested) in any block that renders inline markdown, and never while the slash menu is
-  up. It is **derived, not stored**: `EditorViewModel.pageLinkPicker` recomputes from the
-  focused block's text and `selection`, so backspacing past the `[[`, typing `]`, moving
-  the caret out of the query, a ranged selection, or leaving the block closes it with
-  no state to unwind. The only stored state is an Escape dismissal keyed to that `[[`'s
-  offset (lapses once those brackets are gone) and the arrow-key highlight (reset by any
-  new query). A query that has grown a space and matches nothing closes it too — the
-  user is typing literal brackets. Choosing a row (tap, Return, or a hardware Up/Down
-  then Return — `EditorUITextView` claims Escape as a key command **only while the card
-  is up**, and Up/Down only while it also has rows (`pageLinkPickerClaims`), so caret
-  movement is otherwise untouched, the empty state included) replaces `[[query` with
-  `[Title](https://<host>/docs/<uuid>/)` built by `documentShareURL` +
-  `insertMarkdownLink` — byte-for-byte the shape `isDocumentLink` matches, so it draws
-  as a page chip — with the caret after it. Return with nothing to pick still splits.
-  **Never during input-method composition**: while the focused block's text view holds
-  marked text (reported by `BlockTextView.onMarkedTextChange`, and by
-  `updateComposition`'s `isMarked` on the hand-off path, into `markedTextBlockID`) the
-  card is hidden and nothing can be picked — `reconcile` leaves UIKit's buffer alone
-  until commit, and the commit would overwrite an inserted link.
+  and File insert after it). The page picker opens wherever the caret sits right after
+  `[[` plus a query (`nativeInlineTrigger(in:caret:slashSessionAnchor:activeMarks:)`,
+  `Features/Editor/Native/NativeInlinePicker.swift` — pure, UTF-16, tested) in any
+  editable inline block, respecting inline-object (`\u{FFFC}`), `code`/`link` marks and
+  line-break barriers, and never while the slash menu is up; the slash menu's "Link page"
+  item starts the same picker as a `.slashPageLink` session. The `@` mention picker is
+  the third. It is **derived, not stored**: `NativeInputCoordinator.inlinePicker`
+  recomputes from `activeInlineTrigger` and `inlinePickerSource`, so backspacing past the
+  `[[`, typing `]`, moving the caret out of the query, a ranged selection, or leaving the
+  block closes it with no state to unwind. The only stored state is an Escape dismissal
+  keyed to that opener (`InlineTriggerKey`: block, kind, anchor; lapses once
+  `hasInlineOpener` no longer finds the brackets) and the arrow-key highlight (reset by
+  any new query). A query that has grown a space and matches nothing closes it too
+  (`shouldAutoCloseInlinePicker`) — the user is typing literal brackets. Choosing a row
+  (tap, Return, or a hardware Up/Down then Return — `NativeTextView.keyCommands` registers
+  Escape whenever an inline picker source exists, and `handleInlinePickerKey(.escape)`
+  dismisses the card only while it is up (otherwise Escape exits the editor); Up/Down are
+  claimed only while the card also has rows (`claimsInlinePickerKey`), so caret movement
+  is otherwise untouched, the empty state included) replaces `[[query` with a
+  `NativeInlineObject.interlink` chip
+  (`selectPageLink`), recording the title so it renders immediately. Return with nothing
+  to pick still splits (`nativePickerReturn`). **Never during input-method composition**:
+  while `compositionOwnsView` (the composition session is active, or the text view holds
+  `markedTextRange`) the card is hidden and nothing can be picked — the commit would
+  overwrite an inserted chip.
   **Candidates are this device's caches only, and only what this account is known to
   see** — neither metadata cache is cleared on sign-out and the children cache is not
   account- or server-scoped, so reading them wholesale would offer the previous user's
-  titles (and write a dangling link into this account's document). So: `subpages`; Home's
-  cached lists (`DocumentCacheStore`, injected as `listCache`) only where a fetch for the
-  signed-in account wrote them — each list carries a `fetchedFor` stamp, set by Home's and
-  Shared's successful loads, cleared by a save without an account or a local insertion,
-  read via `documents(fetchedFor:)`. A Home load captures the owner when it *starts*, so a
-  load started before the signed-in id is known saves both lists unstamped; therefore
-  `HomeViewModel.refreshSignedInUser()` runs `load()` whenever the id changes (`refresh()` and
-  `reauthenticated()` then pay one redundant fetch). And the cached children
-  (`children(ofParents:)`) of exactly those pages plus this document. No children list under any other parent is
-  read. It works offline and makes no request; the cache reads are memoized per `[[` so a
-  keystroke never decodes `UserDefaults`. The current document, untitled documents,
-  pending creates (their id is re-keyed when the create syncs, so a link would dangle)
-  and pending deletes are never offered. Ranking (`rankedPageLinkCandidates`) folds
-  case and diacritics, requires every query word, and orders title-prefix, word-prefix,
-  then contains, newest first within each, six rows at most. The card
-  (`PageLinkPickerView`) is the slash menu's glass sibling in the same
-  `GlassEffectContainer`, hosted by `PageLinkPickerHost` so a caret move re-renders only
-  the card; VoiceOver hears "Link a page" when it opens and "No matching pages" when the
-  query stops matching.
+  titles (and write a dangling link into this account's document). So
+  `EditorViewModel.nativePageLinkCandidates()` returns `subpages`; Home's cached lists
+  (`DocumentCacheStore`, injected as `listCache`) only where a fetch for the signed-in
+  account wrote them — each list carries a `fetchedFor` stamp, set by Home's and Shared's
+  successful loads, cleared by a save without an account or a local insertion, read via
+  `documents(fetchedFor:)`. A Home load captures the owner when it *starts*, so a load
+  started before the signed-in id is known saves both lists unstamped; therefore
+  `HomeViewModel.refreshSignedInUser()` runs `load()` whenever the id changes (`refresh()`
+  and `reauthenticated()` then pay one redundant fetch). And the cached children
+  (`children(ofParents:)`) of exactly those pages plus this document. No children list
+  under any other parent is read. It works offline and makes no request. The current
+  document, pending creates (their id is re-keyed when the create syncs, so a link would
+  dangle) and pending deletes are never offered. Ranking (`rankedPageLinkCandidates`)
+  folds case and diacritics, requires every query word, and orders title-prefix,
+  word-prefix, then contains, newest first within each, six rows at most. The card
+  (`NativeInlinePickerCard`, rendering `PageLinkPickerView` or `NativeMentionPickerView`)
+  is the slash menu's glass sibling in the same `GlassEffectContainer`, hosted by
+  `NativeInlinePickerHost` so a caret move re-renders only the card; VoiceOver hears
+  "Link a page" when it opens and "No matching pages" when the query stops matching.

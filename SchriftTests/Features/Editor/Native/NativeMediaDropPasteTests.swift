@@ -154,7 +154,6 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
             backgroundTasks: .noop, sleep: neverSleep)
         let registry = NativeSessionRegistry()
         coordinator.nativeSessions = registry
-        coordinator.nativeEditorEnabled = { true }
         coordinator.nativeCommitAttempts = 3
         coordinator.nativeCommitInterval = .milliseconds(10)
 
