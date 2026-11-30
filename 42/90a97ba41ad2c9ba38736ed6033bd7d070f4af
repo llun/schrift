@@ -1,0 +1,27 @@
+Schrift/Core/Auth/SessionStore.swift
+  s_4fb28ab57323fe::t_4f6cc4e8cea535 339-341,352-353,391-393,566-568,574,576-584,588
+SchriftTests/Core/Auth/SessionStoreCookiesTests.swift
+  s_4fb28ab57323fe::t_72c11c85d3d25a 277-297
+SchriftTests/Core/Auth/SessionStoreIdentitySideEffectsTests.swift
+  s_4fb28ab57323fe::t_e83f5507a6ce1d 64-91
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_4fb28ab57323fe::t_ee84935b955699 251-308
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_72d0c75be246b7 286-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4290a97ba41ad2c9ba38736ed6033bd7d070f4af",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
