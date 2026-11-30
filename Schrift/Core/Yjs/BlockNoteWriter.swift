@@ -577,11 +577,12 @@ struct BlockNoteWriter {
     /// takes `end`'s content after `endOffset`. Every block between is removed,
     /// and `end` when it is not `start`, so one empty line joins `end` into
     /// `start`. The first line takes `marks` (nil inherits the marks at
-    /// `startOffset`); new lines are unmarked. Both targets must be live siblings in one group with `start`
-    /// first. The caller validates every block between (this writer removes
-    /// them whatever they hold) and that `newIDs` are unused. Code, toggles
-    /// (their split depends on view state) and nested children that would move
-    /// or be removed throw before anything is written.
+    /// `startOffset`); new lines are unmarked. Both targets must be live
+    /// siblings in one group with `start` first. The caller validates every
+    /// block between (this writer removes them whatever they hold) and that
+    /// `newIDs` are unused. Code, toggles (their split depends on view state)
+    /// and nested children that would move or be removed throw before anything
+    /// is written.
     @discardableResult
     func replaceRange(
         from start: Target, at startOffset: Int, to end: Target, at endOffset: Int, lines: [String],
