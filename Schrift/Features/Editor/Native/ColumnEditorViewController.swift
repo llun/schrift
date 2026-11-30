@@ -733,7 +733,8 @@ final class ColumnTextContainer: UIScrollView {
         frames = next
         self.widths = views.indices.map { index in
             let width = widths.indices.contains(index) ? widths[index] : 1
-            return width.isFinite && width > 0 ? CGFloat(width) : 1
+            // A peer's weight only has to be finite and positive: bounded so the columns' shares stay finite.
+            return width.isFinite && width > 0 ? CGFloat(min(max(width, 0.001), 1_000)) : 1
         }
         relabel()
         setNeedsLayout()
