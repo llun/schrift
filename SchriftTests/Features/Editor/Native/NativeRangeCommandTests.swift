@@ -396,6 +396,27 @@ final class NativeRangeCommandTests: NativeEditingTestCase {
 
     /// Deleting from one paragraph's end to the next one's start is the same
     /// write as BlockNote's Backspace merge.
+    /// A link does not grow from its end. Text pasted there with a line break is one range command,
+    /// and its first line stays out of the link, as a typed character does.
+    func testAMultiLinePasteAfterALinkStaysOutOfTheLink() async throws {
+        let harness = try await makeHarness()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        try select(harness, from: (Self.firstID, 0), to: (Self.firstID, 5))
+        let target = try XCTUnwrap(harness.input.linkTarget())
+        let linked = await harness.run { harness.input.applyLink(label: "First", url: "example.com/a", to: target) }
+        XCTAssertTrue(linked)
+
+        setSelection(harness, NSRange(location: 5, length: 0))
+        let pasted = await harness.run {
+            harness.input.replace(range: NSRange(location: 5, length: 0), with: "one\ntwo")
+        }
+        XCTAssertTrue(pasted)
+        XCTAssertEqual(Array(texts(session).prefix(2)), ["Firstone", "two paragraph."])
+        let inLink = try block(session, Self.firstID).runs.filter { $0.marks.contains { $0.key == "link" } }
+        XCTAssertEqual(inLink.map(\.text), ["First"], "the pasted line is not part of the link")
+    }
+
     func testRangeDeleteAcrossOneSeparatorConvergesToTheMergeOracle() async throws {
         try await assertOracle(
             BlockNote056MergeParagraphsTests.checkpoints, blockID: "p-d-first",
