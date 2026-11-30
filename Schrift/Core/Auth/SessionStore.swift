@@ -125,6 +125,18 @@ final class SessionStore {
         return false
     }
 
+    /// A web login handed over cookies and no confirmation accepted them before the app quit:
+    /// the Keychain still holds the previous account's cookies, so an account learned from the
+    /// new login's `/users/me/` must not outlive the launch. Forget it until `/users/me/` names
+    /// the session the restored cookies belong to; nothing is deleted, only hidden until then.
+    /// Once per launch, from `SchriftApp.init`: a store SwiftUI constructs again mid-session
+    /// must not drop an account learned from the live cookies.
+    static func forgetAccountAfterUnconfirmedHandover(userDefaults: UserDefaults = .standard) {
+        guard userDefaults.integer(forKey: webLoginsSinceConfirmKey) > 0 else { return }
+        SignedInUserStore(userDefaults: userDefaults).clear()
+        CurrentUserCacheStore(userDefaults: userDefaults).clear()
+    }
+
     init(
         userDefaults: UserDefaults = .standard,
         keychain: KeychainStoring = KeychainStore(),

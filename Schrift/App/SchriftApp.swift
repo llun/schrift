@@ -14,6 +14,9 @@ struct SchriftApp: App {
         // Every launch, not only after the upgrade: the login web view caches pages on each sign-in,
         // and a cold login page costs nothing outside one. Its cookies stay.
         clearWebLoginCache()
+        // Before anything reads the account: an unfinished re-login must not pair the new
+        // account with the previous one's restored cookies.
+        SessionStore.forgetAccountAfterUnconfirmedHandover()
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
         // account, so they go to the one signed in now, and nobody's when none is known.
         PendingDraftStore().assignOwnersToEarlierDrafts()

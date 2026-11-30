@@ -989,7 +989,10 @@ named them yet) every open page is read-only with the note "Checking your accoun
 An edit open at that moment ends, kept for the account it belongs to. Editing comes back by itself
 once the account is named — in place for the same account; a page loaded while unconfirmed is
 reloaded as the named account. Pull to refresh, reconnect, foreground and a relaunch retry the
-check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). Nothing is written or
+check (`HomeViewModel.refreshSignedInUserIfUnknown`, `ProfileViewModel`). A relaunch after a
+re-login that was never confirmed forgets any account learned meanwhile before the previous
+cookies are restored (`SessionStore.forgetAccountAfterUnconfirmedHandover`), so the restored
+session is checked again rather than paired with the new account's id. Nothing is written or
 sent for an unknown account. On a shared page where another account on this device has unsent
 classic edits, the page is read-only for this one with a note saying so
 (`hasClassicDraftOfAnotherAccount`, `.anotherAccountsEdits`); those edits stay safe until their
