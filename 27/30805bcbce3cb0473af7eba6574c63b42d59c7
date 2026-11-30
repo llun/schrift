@@ -1,0 +1,25 @@
+SchriftTests/Features/Editor/Native/TableGridTests.swift
+  s_1e3c10bb1bb080::t_4ac6677b33196f 151-179
+Schrift/Core/Yjs/TableGridModel.swift
+  s_1e3c10bb1bb080::t_0698bb93d6f245 56
+  s_1e3c10bb1bb080::t_c9b343740439cf 55,96-97
+Schrift/Core/Yjs/BlockNoteTableClipboard.swift
+  s_1e3c10bb1bb080::t_0698bb93d6f245 425
+  s_1e3c10bb1bb080::t_c9b343740439cf 424
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2730805bcbce3cb0473af7eba6574c63b42d59c7",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
