@@ -371,6 +371,21 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertEqual(linked.map(\.text), ["First"])
     }
 
+    /// The same when what is selected now is equal text: the sheet opened on the first "the".
+    func testSavingALinkKeepsToItsRangeWhenEqualTextIsSelected() async throws {
+        let harness = try await makeHarness([paragraph("p1", "the the")])
+        addTeardownBlock { await harness.close() }
+        try select(harness, from: ("p1", 0), to: ("p1", 3))
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        try select(harness, from: ("p1", 4), to: ("p1", 7))
+
+        let saved = await harness.run { harness.input.applyLink(label: "the", url: "example.com/a", to: opened) }
+        XCTAssertTrue(saved)
+        let runs = try block(harness.session, "p1").runs
+        XCTAssertEqual(runs.map(\.text), ["the", " the"])
+        XCTAssertEqual(runs.map { $0.marks.contains { $0.key == "link" } }, [true, false])
+    }
+
     /// A collaborator rewrote the very text the sheet opened on: saving changes nothing and says so.
     func testSavingALinkOverTextAPeerRewroteIsRefused() async throws {
         let harness = try await makeHarness()
