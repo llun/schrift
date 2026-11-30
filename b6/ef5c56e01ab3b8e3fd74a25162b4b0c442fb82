@@ -1,0 +1,47 @@
+Schrift/Features/Connect/ConnectView.swift
+  s_859645dc2f69a5::t_a46fef84b92115 76-77
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_859645dc2f69a5::t_06038198c17ae6 74-76,80,87
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_859645dc2f69a5::t_c2be41a6e0c0d3 38,40
+Schrift/Features/Connect/ReauthenticationViewModel.swift
+  s_859645dc2f69a5::t_96ececcc41d7f8 37-39,47,49,56,75
+Schrift/Features/Connect/SilentReauthenticationView.swift
+  s_859645dc2f69a5::t_61d7690f530ead 38,40
+SchriftTests/Core/Auth/SessionStoreCookiesTests.swift
+  s_859645dc2f69a5::t_cdaeeb79dafc4a 267,307
+SchriftTests/Core/Auth/SessionStoreRelaunchAccountTests.swift
+  s_859645dc2f69a5::t_36963f09133dcd 22
+SchriftTests/Features/Editor/ImageLoaderTests.swift
+  s_859645dc2f69a5::t_4f08bfc983ebdf 274
+Schrift/Core/Auth/SessionStore.swift
+  s_859645dc2f69a5::t_f4fa13c62f2c9e 335-336,343,346,354,391,393-395,566-573,576-579,581,586-594,597-604,607-613,618
+Schrift/Features/Connect/WebLoginView.swift
+  s_859645dc2f69a5::t_7d1079675fcc43 24-28,58,60,74,76,158-160,163
+SchriftTests/Core/Auth/SessionStoreIdentitySideEffectsTests.swift
+  s_859645dc2f69a5::t_bd7fd05404939d 21,40,55,59,68-70,72,74,84,87,92-113,260,276,304,330,377,380,383,386,391,403,405,410,424,430,459,470,489,530,532,535,598,652-656,728
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_859645dc2f69a5::t_9de9c1bd74cef4 106,120,142,169,188,206,221,242,261,323
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_859645dc2f69a5::t_304f4c5270cae7 62,76,98,117,134,146,162,187,202,209,236,271,273,299-300
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_859645dc2f69a5::t_c8fc87ae2bdacf 19,25,35-36,38-42,48,50,55,65,77,88,98,108,124,136,147,156,167,179
+docs/standards/document-engine.md
+  s_859645dc2f69a5::t_42e7eaaaef5f64 1765-1770
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b6ef5c56e01ab3b8e3fd74a25162b4b0c442fb82",
+  "prompts": {},
+  "sessions": {
+    "s_859645dc2f69a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "57f109af-83cc-46d5-baea-4569d222f804",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
