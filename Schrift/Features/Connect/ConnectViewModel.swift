@@ -71,20 +71,25 @@ final class ConnectViewModel {
         }
     }
 
-    /// The web login is about to write its cookies (PR13a review W1).
-    func cookiesWillChange() {
+    /// The web login is about to write its cookies (PR13a review W1). The returned token is
+    /// this login's alone, so its handover can end only the switch it announced.
+    func cookiesWillChange() -> SignInGenerationClock.Token {
         sessionStore.noteSessionCookiesWillChange()
     }
 
-    func handleLoginComplete() async {
+    func handleLoginComplete(token: SignInGenerationClock.Token) async {
         isPresentingWebLogin = false
         // The same handover the re-login sheet makes: this login's cookies are already live in
         // the shared storage, whatever the confirmation below does. A sign-out has normally
         // emptied the identity stores long before anyone reaches this screen, so there is
         // usually nothing to forget — but the rule belongs to the cookie handover, not to
         // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced()
+        sessionStore.noteSessionCookiesReplaced(token)
         guard let serverURL = pendingServerURL else { return }
+        // A later login's cookie write moves the clock without moving `signInGeneration`, so the
+        // generation alone cannot tell this confirmation its cookies are gone. Captured after this
+        // flow's own handover, the last move it owns.
+        let isCurrent = sessionStore.generationClock.isCurrent()
 
         isSigningIn = true
         errorKey = nil
@@ -93,11 +98,15 @@ final class ConnectViewModel {
         let client = apiClientFactory(serverURL)
         do {
             let userID = try await client.confirmSession()
+            // A later login's cookies are live now: this answer is about the session they
+            // replaced, so it must not sign in, remember or snapshot anything.
+            guard isCurrent() else { return }
             // Schrift supports only Docs 6+ servers, so learn the capability before signing in:
             // a pre-Docs 6 server is refused here rather than failing request by request later.
             // A fetch that proves nothing (offline, 5xx, undecodable) is *unknown*, never
             // legacy — it signs in normally and the launch gate re-checks next time.
             let configResult = await fetchServerConfig(client)
+            guard isCurrent() else { return }
             let capability = serverCapability(from: configResult)
             if let origin = siteOrigin(for: serverURL) {
                 // Keep the whole config, not just the capability: the native editor's offline
@@ -123,6 +132,7 @@ final class ConnectViewModel {
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             recentServers.addServer(serverURL)
         } catch {
+            guard isCurrent() else { return }
             errorKey = .connect_error_sign_in_failed
         }
     }

@@ -278,7 +278,17 @@ change of `SessionStore.signInGeneration` closes (flushing under the account che
 account's replica is preserved-unavailable. The confirming `/users/me/` of both login
 flows passes its id to `signIn(serverURL:userID:)`, which remembers it before the
 generation moves, so the reopen at that bump already knows the owner; the same account
-re-authenticating types again. A flush while the account is unknown (the cookie-handover
+re-authenticating types again. Each confirmation is also bound to the sign-in clock
+captured when its cookies were handed over, and re-checks it after every await and
+immediately before `signIn`: a later login's cookie write moves the clock without moving
+`signInGeneration`, so an earlier confirmation still on the wire does nothing — no
+sign-in, no remembered account, no cookie snapshot — and leaves the newer login to
+confirm itself. The clock counts announced cookie writes rather than flagging one, so
+overlapping logins end only their own: the earlier handover cannot clear the later
+login's switch and let its own confirmation through. From the moment a web view
+announces its write the cookies on hand count as unconfirmed, so a background
+transition in the gap before the handover note cannot persist them or clear the
+launch-forget flag. A flush while the account is unknown (the cookie-handover
 bump, or a sign-out the view has not reacted to) neither fails nor freezes and leaves
 the save pending, so the status keeps offering "Save"; the reopen or a status
 tap under the known owner hands the outbox over. `signOut` bumps `signInGeneration` too,

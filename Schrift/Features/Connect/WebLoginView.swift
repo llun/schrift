@@ -21,9 +21,11 @@ struct WebLoginView: UIViewRepresentable {
     let serverHost: String
     /// Called on the main actor just before the login's cookies are written
     /// into the shared storage (PR13a review W1): the session store stops every
-    /// request bound to the previous session before the new cookies exist.
-    var onCookiesWillChange: (@MainActor () -> Void)? = nil
-    let onLoginComplete: @MainActor () -> Void
+    /// request bound to the previous session before the new cookies exist, and
+    /// returns the token that lets this login — and only this login — end its
+    /// own switch.
+    let onCookiesWillChange: @MainActor () -> SignInGenerationClock.Token
+    let onLoginComplete: @MainActor (SignInGenerationClock.Token) -> Void
     /// Where the login has got to (`WebLoginProgress`). The interactive sheet ignores it; the
     /// silent re-login uses it to decide when to stop waiting and hand over to the sheet, since
     /// a hidden login form can never be filled in.
@@ -53,9 +55,9 @@ struct WebLoginView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         private let serverHost: String
-        private let onLoginComplete: @MainActor () -> Void
+        private let onLoginComplete: @MainActor (SignInGenerationClock.Token) -> Void
         private let onProgress: (@MainActor (WebLoginProgress) -> Void)?
-        private let onCookiesWillChange: (@MainActor () -> Void)?
+        private let onCookiesWillChange: @MainActor () -> SignInGenerationClock.Token
         /// Syncs the web view's cookies into `HTTPCookieStorage.shared` (so the
         /// native API client inherits the freshly authenticated session), then
         /// runs `completion` on the main actor. Injected as a seam so tests can
@@ -69,9 +71,9 @@ struct WebLoginView: UIViewRepresentable {
 
         init(
             serverHost: String,
-            onLoginComplete: @escaping @MainActor () -> Void,
+            onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void,
             onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
-            onCookiesWillChange: (@MainActor () -> Void)? = nil,
+            onCookiesWillChange: @escaping @MainActor () -> SignInGenerationClock.Token,
             captureCookies: @escaping (_ completion: @escaping @MainActor () -> Void) -> Void = { completion in
                 WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
                     syncCookies(cookies, into: HTTPCookieStorage.shared)
@@ -153,11 +155,12 @@ struct WebLoginView: UIViewRepresentable {
             // can give up on it in the gap between arriving and confirming.
             onProgress?(.reachedServer)
             didComplete = true
-            // Before the cookie write, never after it (W1).
-            onCookiesWillChange?()
+            // Before the cookie write, never after it (W1). The token is this login's alone:
+            // only it may end the switch announced here.
+            let token = onCookiesWillChange()
 
             captureCookies { [onLoginComplete] in
-                onLoginComplete()
+                onLoginComplete(token)
             }
         }
     }

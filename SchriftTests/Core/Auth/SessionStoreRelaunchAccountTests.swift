@@ -19,7 +19,7 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
         let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
         storage.setCookie(makeCookie())
         try store.signIn(serverURL: serverURL, userID: accountA)
-        store.noteSessionCookiesReplaced()
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
         SignedInUserStore(userDefaults: userDefaults).remember(accountB)
         CurrentUserCacheStore(userDefaults: userDefaults).remember(CurrentUser(id: accountB, email: "b@example.org"))
         return store
