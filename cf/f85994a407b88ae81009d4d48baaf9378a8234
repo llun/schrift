@@ -1,0 +1,31 @@
+Schrift/Core/Yjs/BlockNoteWriter.swift
+  s_df513914f9b8f7::t_200f43029a93e8 579-580,588,634
+Schrift/Features/Editor/Engine/DocumentEngine.swift
+  s_df513914f9b8f7::t_a11f08f152ee0b 641-653,658
+SchriftTests/Features/Editor/Native/NativeRangeCommandTests.swift
+  s_d1ebcbd4fb2c15::t_bf059ada76f480 399-419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cff85994a407b88ae81009d4d48baaf9378a8234",
+  "prompts": {},
+  "sessions": {
+    "s_d1ebcbd4fb2c15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "039c3ca8-751a-4659-be33-1116e33ef5b5",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_df513914f9b8f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d160e85a-3a6b-4288-ae7d-5cd9b00155e4",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
