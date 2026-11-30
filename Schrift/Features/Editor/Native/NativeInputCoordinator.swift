@@ -2414,8 +2414,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// What the sheet opened on, as the document has it now. A peer's edit while the sheet was open moves
     /// or rewrites the text, and the sheet's range is from before.
     private func relocated(_ target: NativeLinkTarget) -> NativeLinkTarget? {
-        // Nothing changed while the sheet was open: its range is exact.
-        if target.revision == canonicalRevision { return target }
+        // Nothing changed while the sheet was open and its range still reads the same: it is exact.
+        // (A prediction rolled back or typed meanwhile moves text without a new revision.)
+        let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
+        if target.revision == canonicalRevision, text == target.label { return target }
         // The selection follows a peer's edits, so it names the same text wherever that text is now.
         if let now = linkTarget(), now.label == target.label, now.href == target.href { return now }
         noticeKey = .native_editor_range_unavailable

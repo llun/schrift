@@ -386,6 +386,54 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertEqual(runs.map { $0.marks.contains { $0.key == "link" } }, [true, false])
     }
 
+    /// Once the document has changed, the selection is the only way to find where the text went.
+    /// With the selection elsewhere, Save refuses instead of trusting offsets from before, even when
+    /// the edit was below and they happen to be right.
+    func testSavingALinkAfterAPeerEditWithoutTheSelectionIsRefused() async throws {
+        let harness = try await makeHarness()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        try select(harness, from: (Self.secondID, 0), to: (Self.secondID, 6))
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        setSelection(harness, NSRange(location: try location(session, Self.thirdID, 3), length: 0))
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        try await session.integrateServerState(
+            try BlockNoteWriter(doc: peer).replaceText(block: Self.thirdID, range: 0..<0, with: "Peer "))
+        await harness.settle()
+
+        let closed = await harness.run { harness.input.applyLink(label: "Second", url: "example.com/a", to: opened) }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
+        XCTAssertEqual(harness.log.commands.count, 0, "nothing was written")
+    }
+
+    /// Text can move with no new revision: a key shown before its answer, or one rolled back. The
+    /// sheet's range is only exact while it still reads what the sheet opened on.
+    func testSavingALinkChecksItsRangeStillReadsTheSameAtTheSameRevision() async throws {
+        let gate = Latch(open: true)
+        let harness = try await makeHarness(hooks: .init(beforeMessage: { await gate.passing() }))
+        addTeardownBlock {
+            gate.open()
+            await harness.close()
+        }
+        let session = harness.session
+        try select(harness, from: (Self.secondID, 0), to: (Self.secondID, 6))
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        gate.close()
+        let caret = NSRange(location: try location(session, Self.firstID, 3), length: 0)
+        setSelection(harness, caret)
+        XCTAssertTrue(harness.input.replace(range: caret, with: "x"))
+        XCTAssertEqual(texts(session).first, "Firxst paragraph.", "shown before its answer")
+
+        XCTAssertTrue(harness.input.applyLink(label: "Second", url: "example.com/a", to: opened))
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
+        gate.open()
+        await harness.settle()
+        XCTAssertEqual(harness.log.commands.count, 1, "only the typed key was written")
+        XCTAssertFalse(try block(session, Self.secondID).runs.contains { $0.marks.contains { $0.key == "link" } })
+    }
+
     /// A collaborator rewrote the very text the sheet opened on: saving changes nothing and says so.
     func testSavingALinkOverTextAPeerRewroteIsRefused() async throws {
         let harness = try await makeHarness()
@@ -427,6 +475,7 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertTrue(closed)
         XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
         XCTAssertFalse(try block(harness.session, "p1").runs.contains { $0.marks.contains { $0.key == "link" } })
+        XCTAssertEqual(harness.log.commands.count, 0, "nothing was written")
     }
 
     // MARK: - Typing

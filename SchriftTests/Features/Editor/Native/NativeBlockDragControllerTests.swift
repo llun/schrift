@@ -1961,6 +1961,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         keys(view)
         XCTAssertEqual(texts(harness.session), ["Task", "First"], "the keys wait behind the checkbox")
         XCTAssertTrue(harness.input.hasInFlightWork)
+        XCTAssertNil(harness.input.noticeKey, "held, not refused")
         harness.session.setEditing(false)
         XCTAssertFalse(view.isEditable, "Done is immediate")
         return (harness, gate)
