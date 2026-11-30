@@ -332,17 +332,18 @@ final class SessionStore {
     /// into the shared storage (PR13a review W1): from now until the handover
     /// completes no request bound to the previous session passes, and none
     /// bound while switching does either.
-    func noteSessionCookiesWillChange() {
+    @discardableResult
+    func noteSessionCookiesWillChange() -> SignInGenerationClock.Token {
         // Before the write: a process death between it and the counter bump would otherwise
         // leave nothing to trigger the forget on the next launch.
         userDefaults.set(true, forKey: Self.forgetAccountAtLaunchKey)
         // The cookies about to be written may be another account's, so the background refresh
         // must not persist them in the gap before `noteSessionCookiesReplaced` runs.
         cookiesAwaitingConfirmation = true
-        generationClock.beginSwitch()
+        return generationClock.beginSwitch()
     }
 
-    func noteSessionCookiesReplaced() {
+    func noteSessionCookiesReplaced(_ token: SignInGenerationClock.Token) {
         noteWebLoginHandedOver()
         cookiesAwaitingConfirmation = true
         forgetSignedInIdentity()
@@ -350,7 +351,7 @@ final class SessionStore {
         // `signIn` — clearing the stores is only half of scoping the account row to the session.
         signInGeneration += 1
         // Ends only this login's announced switch: a later login's still holds the clock.
-        generationClock.endSwitch()
+        generationClock.endSwitch(token)
     }
 
     /// Everything that answers *whose session is this*, forgotten together. One body, so a
@@ -387,10 +388,11 @@ final class SessionStore {
     /// Signed in, they are treated as an unconfirmed handover — the identity is forgotten, as
     /// at `noteSessionCookiesReplaced`, without the generation bump that would cancel a
     /// sign-out under way. Signed out, they are deleted.
-    func discardStaleLoginCookies() {
+    func discardStaleLoginCookies(_ token: SignInGenerationClock.Token) {
         // This login announced a switch and will not confirm it: end it, or the clock would
-        // stay blocked for every later login.
-        generationClock.endSwitch()
+        // stay blocked for every later login. A token a reset already ended is a no-op, so a
+        // login landing after a sign-out cannot end the switch a later login announced.
+        generationClock.endSwitch(token)
         guard isAuthenticated else {
             // Landed after the sign-out: undo what it wrote, in the web view's store too. Even
             // if a new sign-in is under way: it fails and is retried, which beats keeping a
@@ -561,30 +563,58 @@ final class SessionStore {
 /// (`SessionStore.generationClock`): an upload started under one generation
 /// is never sent under another (PR13a review V1).
 final class SignInGenerationClock: Sendable {
+    /// One login's announced cookie write. Only the login that announced a switch may end it,
+    /// and only while the clock has not been reset since: the epoch names the reset generation
+    /// the switch belongs to, the id tells two logins in the same generation apart.
+    struct Token: Hashable, Sendable {
+        let epoch: Int
+        let id: UUID
+    }
+
     private struct State {
         var tick = 0
-        /// Logins that announced a cookie write and have not ended it yet. A count, not a flag:
+        /// Bumped by every `advance()`, so a token minted before a reset can never match one
+        /// minted after it.
+        var epoch = 0
+        /// Logins that announced a cookie write and have not ended it yet. A set, not a count:
         /// an earlier login's handover must not end a later one's announced switch.
-        var pendingSwitches = 0
+        var pendingSwitches: Set<Token> = []
     }
 
     private let state = Mutex(State())
     var current: Int { state.withLock { $0.tick } }
-    /// A `signInGeneration` bump: the handover (if any) is over.
-    func advance() { state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: 0) } }
+    /// A `signInGeneration` bump: the handover (if any) is over, and every switch announced
+    /// before it is ended — a login that lands after this can no longer end a later one's.
+    func advance() {
+        state.withLock {
+            $0.tick += 1
+            $0.epoch += 1
+            $0.pendingSwitches.removeAll()
+        }
+    }
     /// New cookies are about to be written (W1): every earlier request is
     /// stale, and nothing passes until every announced switch has ended.
-    func beginSwitch() {
-        state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: $0.pendingSwitches + 1) }
+    @discardableResult
+    func beginSwitch() -> Token {
+        state.withLock {
+            $0.tick += 1
+            let token = Token(epoch: $0.epoch, id: UUID())
+            $0.pendingSwitches.insert(token)
+            return token
+        }
     }
     /// This login's cookies are in place: its own switch ends, but a later login's still holds
-    /// the clock. Never below zero, so a stray end cannot unblock a switch it did not announce.
-    func endSwitch() {
-        state.withLock { $0 = State(tick: $0.tick + 1, pendingSwitches: max(0, $0.pendingSwitches - 1)) }
+    /// the clock. A token that is not pending — a reset already ended it — is a no-op, so a
+    /// stale login cannot unblock a switch it did not announce.
+    func endSwitch(_ token: Token) {
+        state.withLock {
+            guard $0.pendingSwitches.remove(token) != nil else { return }
+            $0.tick += 1
+        }
     }
     /// True while nothing moved the clock since this was made and no switch is under way.
     func isCurrent() -> @Sendable () -> Bool {
         let start = current
-        return { [self] in state.withLock { $0.tick == start && $0.pendingSwitches == 0 } }
+        return { [self] in state.withLock { $0.tick == start && $0.pendingSwitches.isEmpty } }
     }
 }

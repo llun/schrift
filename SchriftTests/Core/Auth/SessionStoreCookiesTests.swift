@@ -264,7 +264,7 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         try store.signIn(serverURL: serverURL)
         store.noteSessionExpired()
         cookieStorage.setCookie(makeCookie(value: "fake-unconfirmed-session"))
-        store.noteSessionCookiesReplaced()
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
         store.cancelReauthentication()
 
         store.refreshPersistedSessionCookies()
@@ -304,7 +304,7 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
         try store.signIn(serverURL: serverURL)
         store.noteSessionExpired()
-        store.noteSessionCookiesReplaced()
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
         try store.signIn(serverURL: serverURL)
         cookieStorage.setCookie(makeCookie(value: "fake-rotated-session"))
 

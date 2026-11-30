@@ -1762,9 +1762,12 @@ classic-editor fallback.
   **Round 3.** W1: the clock moves **before** a web login writes cookies: `WebLoginView`'s
   `onCookiesWillChange` (called on the main actor just before `captureCookies`; the three login
   views pass their view model's `cookiesWillChange`) calls `SessionStore.noteSessionCookiesWillChange`,
-  which `beginSwitch`es the clock: every earlier `isCurrent` closure is false from then on, and one
-  made while switching stays false; the next `signInGeneration` bump `advance`s it and ends the
-  switch. W2: the paste check that keeps tables and media at the top level (`nestsTable`) now walks a
+  which `beginSwitch`es the clock and returns a per-login token: every earlier `isCurrent` closure is
+  false from then on, and one made while switching stays false. The token travels with the login to
+  `noteSessionCookiesReplaced`/`discardStaleLoginCookies`, which end only that login's switch; a
+  `signInGeneration` bump `advance`s the clock and clears every pending switch, so a login landing
+  after a reset cannot end a later one's.
+  W2: the paste check that keeps tables and media at the top level (`nestsTable`) now walks a
   pasted column group's columns (their blocks at the column's top level), so a pdf nested under a
   paragraph in a pasted group is refused instead of leaving a document without a shadow. W3: a
   submitted name or caption is **pending** (`NativeMediaTextDraft.pendingName`/`pendingCaption`),

@@ -103,7 +103,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertFalse(viewModel.isPresentingWebLogin)
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
@@ -117,7 +117,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
@@ -139,7 +139,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
         XCTAssertNil(signedIn.userID)
@@ -166,7 +166,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertNil(viewModel.errorKey)
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
@@ -185,7 +185,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -203,7 +203,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         let config = configs.config(forServerOrigin: "https://docs.llun.dev")
         XCTAssertEqual(config?.releaseVersion, "6.0.0")
@@ -218,7 +218,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(viewModel.errorKey, .server_unsupported)
@@ -239,7 +239,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -258,7 +258,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete()
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -320,7 +320,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        let login = Task { await viewModel.handleLoginComplete() }
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // A second login's web view writes its cookies before its own completion runs.
         viewModel.sessionStore.noteSessionCookiesWillChange()

@@ -71,19 +71,20 @@ final class ConnectViewModel {
         }
     }
 
-    /// The web login is about to write its cookies (PR13a review W1).
-    func cookiesWillChange() {
+    /// The web login is about to write its cookies (PR13a review W1). The returned token is
+    /// this login's alone, so its handover can end only the switch it announced.
+    func cookiesWillChange() -> SignInGenerationClock.Token {
         sessionStore.noteSessionCookiesWillChange()
     }
 
-    func handleLoginComplete() async {
+    func handleLoginComplete(token: SignInGenerationClock.Token) async {
         isPresentingWebLogin = false
         // The same handover the re-login sheet makes: this login's cookies are already live in
         // the shared storage, whatever the confirmation below does. A sign-out has normally
         // emptied the identity stores long before anyone reaches this screen, so there is
         // usually nothing to forget — but the rule belongs to the cookie handover, not to
         // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced()
+        sessionStore.noteSessionCookiesReplaced(token)
         guard let serverURL = pendingServerURL else { return }
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this

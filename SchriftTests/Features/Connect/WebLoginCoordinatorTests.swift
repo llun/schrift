@@ -16,12 +16,13 @@ final class WebLoginCoordinatorTests: XCTestCase {
     private func makeCoordinator(
         serverHost: String = "docs.llun.dev",
         onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
-        onLoginComplete: @escaping @MainActor () -> Void
+        onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void
     ) -> WebLoginView.Coordinator {
         WebLoginView.Coordinator(
             serverHost: serverHost,
             onLoginComplete: onLoginComplete,
             onProgress: onProgress,
+            onCookiesWillChange: { SignInGenerationClock.Token(epoch: 0, id: UUID()) },
             // Skip the live WebKit cookie store; just run the completion.
             captureCookies: { completion in Task { @MainActor in completion() } }
         )
@@ -31,22 +32,27 @@ final class WebLoginCoordinatorTests: XCTestCase {
     /// the cookies are written, never after.
     func testTheCookieChangeIsAnnouncedBeforeTheCookiesAreWritten() async {
         var events: [String] = []
-        var completed = false
+        let token = SignInGenerationClock.Token(epoch: 0, id: UUID())
+        var completedWith: SignInGenerationClock.Token?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { completed = true },
-            onCookiesWillChange: { events.append("willChange") },
+            serverHost: "docs.llun.dev", onLoginComplete: { completedWith = $0 },
+            onCookiesWillChange: {
+                events.append("willChange")
+                return token
+            },
             captureCookies: { completion in
                 events.append("write")
                 Task { @MainActor in completion() }
             })
         coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
-        await waitUntil { completed }
+        await waitUntil { completedWith != nil }
         XCTAssertEqual(events, ["willChange", "write"])
+        XCTAssertEqual(completedWith, token, "the login's own token reaches its completion")
     }
 
     func testCommittedNavigationBackToAppReportsCompletion() async {
         var completed = false
-        let coordinator = makeCoordinator { completed = true }
+        let coordinator = makeCoordinator { _ in completed = true }
 
         coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
 
@@ -56,7 +62,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testLandingOnBareServerRootReportsCompletion() async {
         var completed = false
-        let coordinator = makeCoordinator { completed = true }
+        let coordinator = makeCoordinator { _ in completed = true }
 
         // The docs backend's default LOGIN_REDIRECT_URL is the bare host with no
         // trailing slash (`https://docs.llun.dev`), whose path is "".
@@ -68,7 +74,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testNavigationStillOnIdentityProviderDoesNotComplete() async {
         var completed = false
-        let coordinator = makeCoordinator { completed = true }
+        let coordinator = makeCoordinator { _ in completed = true }
 
         coordinator.handleNavigation(
             to: URL(string: "https://idp.example.com/realms/docs/login-actions/authenticate?execution=OTP"))
@@ -79,7 +85,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testNavigationOnApiCallbackDoesNotComplete() async {
         var completed = false
-        let coordinator = makeCoordinator { completed = true }
+        let coordinator = makeCoordinator { _ in completed = true }
 
         coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/api/v1.0/callback/?code=abc&state=xyz"))
 
@@ -89,7 +95,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testNilNavigationURLDoesNotComplete() async {
         var completed = false
-        let coordinator = makeCoordinator { completed = true }
+        let coordinator = makeCoordinator { _ in completed = true }
 
         coordinator.handleNavigation(to: nil)
 
@@ -99,7 +105,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testReportsCompletionOnlyOnceAcrossMultipleNavigations() async {
         var completionCount = 0
-        let coordinator = makeCoordinator { completionCount += 1 }
+        let coordinator = makeCoordinator { _ in completionCount += 1 }
 
         // A real post-login landing fires both didCommit and didFinish (and the
         // SPA then client-redirects `/` -> `/home/`); completion must fire once.
@@ -115,7 +121,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testAPageFinishingOnTheIdentityProviderReportsStopped() {
         var progress: [WebLoginProgress] = []
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) {}
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleFinishedNavigation(to: URL(string: "https://idp.example.org/login"))
 
@@ -127,7 +133,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
     func testReachingTheServerIsReportedBeforeCompletion() async {
         var progress: [WebLoginProgress] = []
         var progressAtCompletion: [WebLoginProgress]?
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { progressAtCompletion = progress }
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in progressAtCompletion = progress }
 
         coordinator.handleFinishedNavigation(to: URL(string: "https://docs.llun.dev/home/"))
 
@@ -138,7 +144,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testANewLoadReportsNavigating() {
         var progress: [WebLoginProgress] = []
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) {}
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleNavigationStarted()
 
@@ -147,7 +153,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
     func testAFailedLoadReportsStopped() {
         var progress: [WebLoginProgress] = []
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) {}
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleFailedNavigation(error: URLError(.notConnectedToInternet))
 
@@ -158,7 +164,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
     /// moving on, not stopping.
     func testALoadSupersededByAnotherIsNotAStop() {
         var progress: [WebLoginProgress] = []
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) {}
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleFailedNavigation(error: URLError(.cancelled))
         coordinator.handleFailedNavigation(error: NSError(domain: "WebKitErrorDomain", code: 102))
@@ -170,7 +176,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
     func testNothingIsReportedAfterReachingTheServer() async {
         var progress: [WebLoginProgress] = []
         var completed = false
-        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { completed = true }
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in completed = true }
         coordinator.handleFinishedNavigation(to: URL(string: "https://docs.llun.dev/"))
         await waitUntil { completed }
 

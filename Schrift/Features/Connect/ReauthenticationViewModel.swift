@@ -34,8 +34,9 @@ final class ReauthenticationViewModel {
         self.apiClientFactory = apiClientFactory
     }
 
-    /// The web login is about to write its cookies (PR13a review W1).
-    func cookiesWillChange() {
+    /// The web login is about to write its cookies (PR13a review W1). The returned token is
+    /// this login's alone, so its handover can end only the switch it announced.
+    func cookiesWillChange() -> SignInGenerationClock.Token {
         sessionStore.noteSessionCookiesWillChange()
     }
 
@@ -43,16 +44,16 @@ final class ReauthenticationViewModel {
     /// is under way or the session changed hands while the confirmation was on the wire (a
     /// sign-out, another login): this login is stale and must not undo that.
     @discardableResult
-    func handleLoginComplete() async -> Bool {
+    func handleLoginComplete(token: SignInGenerationClock.Token) async -> Bool {
         guard sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
-            sessionStore.discardStaleLoginCookies()
+            sessionStore.discardStaleLoginCookies(token)
             return false
         }
         // Before the confirmation, not after it. The web view has already put this login's
         // cookies in the shared storage, so whoever was signed in a moment ago may no longer be
         // whose session this is — and the confirmation below can fail, leaving a perfectly
         // valid session that never 401s again to correct it. See `noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced()
+        sessionStore.noteSessionCookiesReplaced(token)
         let generation = sessionStore.signInGeneration
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this
@@ -71,7 +72,7 @@ final class ReauthenticationViewModel {
             else {
                 // Signed out meanwhile: the confirmation may have set cookies after the delete.
                 // (Signed in, a newer login owns the identity; leave it be.)
-                if !sessionStore.isAuthenticated { sessionStore.discardStaleLoginCookies() }
+                if !sessionStore.isAuthenticated { sessionStore.discardStaleLoginCookies(token) }
                 return true
             }
             return false
