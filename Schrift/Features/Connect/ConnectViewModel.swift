@@ -85,6 +85,10 @@ final class ConnectViewModel {
         // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
         sessionStore.noteSessionCookiesReplaced()
         guard let serverURL = pendingServerURL else { return }
+        // A later login's cookie write moves the clock without moving `signInGeneration`, so the
+        // generation alone cannot tell this confirmation its cookies are gone. Captured after this
+        // flow's own handover, the last move it owns.
+        let isCurrent = sessionStore.generationClock.isCurrent()
 
         isSigningIn = true
         errorKey = nil
@@ -93,11 +97,15 @@ final class ConnectViewModel {
         let client = apiClientFactory(serverURL)
         do {
             let userID = try await client.confirmSession()
+            // A later login's cookies are live now: this answer is about the session they
+            // replaced, so it must not sign in, remember or snapshot anything.
+            guard isCurrent() else { return }
             // Schrift supports only Docs 6+ servers, so learn the capability before signing in:
             // a pre-Docs 6 server is refused here rather than failing request by request later.
             // A fetch that proves nothing (offline, 5xx, undecodable) is *unknown*, never
             // legacy — it signs in normally and the launch gate re-checks next time.
             let configResult = await fetchServerConfig(client)
+            guard isCurrent() else { return }
             let capability = serverCapability(from: configResult)
             if let origin = siteOrigin(for: serverURL) {
                 // Keep the whole config, not just the capability: the native editor's offline
@@ -123,6 +131,7 @@ final class ConnectViewModel {
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             recentServers.addServer(serverURL)
         } catch {
+            guard isCurrent() else { return }
             errorKey = .connect_error_sign_in_failed
         }
     }

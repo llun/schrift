@@ -212,4 +212,40 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(cookieStorage.cookies(for: serverURL) ?? [], [])
     }
+
+    /// A second login's web view writes its cookies while this confirmation is still on the
+    /// wire. `noteSessionCookiesWillChange` moves the clock but not `signInGeneration`, so the
+    /// generation check alone let the earlier confirmation sign in — snapshotting the *new*
+    /// login's live cookies under the *earlier* account and clearing the relaunch flag.
+    func testALaterLoginsCookieWriteStopsAnEarlierConfirmationFromSigningIn() async throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let account = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200, headers: [:],
+                body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil, releasedBy: gate)
+        }
+        // The first login's fresh cookie is live in the shared storage.
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-first-session",
+            ])!)
+
+        let login = Task { await viewModel.handleLoginComplete() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        // A second login's web view writes its cookies before its own completion runs.
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertNil(viewModel.errorKey, "superseded, not failed")
+        XCTAssertFalse(viewModel.isConfirming)
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertTrue(stored.isEmpty, "the new login's cookies must not be snapshotted")
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
+    }
 }

@@ -54,6 +54,10 @@ final class ReauthenticationViewModel {
         // valid session that never 401s again to correct it. See `noteSessionCookiesReplaced`.
         sessionStore.noteSessionCookiesReplaced()
         let generation = sessionStore.signInGeneration
+        // A later login's cookie write moves the clock without moving `signInGeneration`, so the
+        // generation alone cannot tell this confirmation its cookies are gone. Captured after this
+        // flow's own handover, the last move it owns.
+        let isCurrent = sessionStore.generationClock.isCurrent()
         isConfirming = true
         errorKey = nil
         defer { isConfirming = false }
@@ -63,7 +67,7 @@ final class ReauthenticationViewModel {
         // makes this login stale, and a stale one shows no error.
         func isStale() -> Bool {
             guard sessionStore.isAuthenticated, !sessionStore.isSigningOut,
-                sessionStore.signInGeneration == generation
+                sessionStore.signInGeneration == generation, isCurrent()
             else {
                 // Signed out meanwhile: the confirmation may have set cookies after the delete.
                 // (Signed in, a newer login owns the identity; leave it be.)
