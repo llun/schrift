@@ -1,0 +1,25 @@
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_1e3c10bb1bb080::t_4ac6677b33196f 8-18,351-357,360-406
+  s_1e3c10bb1bb080::t_7e2aec7b6b80a3 3
+  s_1e3c10bb1bb080::t_c9b343740439cf 358-359
+  s_1e3c10bb1bb080::t_1283256bad85bc 407
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_1e3c10bb1bb080::t_0698bb93d6f245 582,1000
+  s_1e3c10bb1bb080::t_c9b343740439cf 146-147,576,583,999
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d38cc773b0b1968e10704694265731781faa3a3e",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
