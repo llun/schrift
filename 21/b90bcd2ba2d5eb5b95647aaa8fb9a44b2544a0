@@ -1,0 +1,30 @@
+Schrift/Core/Yjs/BlockNoteTableClipboard.swift
+  s_1e3c10bb1bb080::t_1cd524dc23feb4 424-425
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_1e3c10bb1bb080::t_854033e5200835 664-666
+  s_1e3c10bb1bb080::t_1cd524dc23feb4 739
+SchriftTests/Features/Editor/Native/TableGridTests.swift
+  s_1e3c10bb1bb080::t_854033e5200835 168-175,178-179,182-185,188
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_1e3c10bb1bb080::t_854033e5200835 376
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_1e3c10bb1bb080::t_1cd524dc23feb4 1000
+Schrift/Core/Yjs/TableGridModel.swift
+  s_1e3c10bb1bb080::t_854033e5200835 55,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21b90bcd2ba2d5eb5b95647aaa8fb9a44b2544a0",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
