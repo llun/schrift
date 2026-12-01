@@ -1,0 +1,79 @@
+Schrift/DesignSystem/Components/AccessibilityAnnouncement.swift
+  s_6549cfd49d198f::t_52fe26e1a1b4f9 1-28
+Schrift/DesignSystem/Components/ListRow.swift
+  s_1e3c10bb1bb080::t_75baef921573c1 19,53
+Schrift/DesignSystem/Components/ListSection.swift
+  s_1e3c10bb1bb080::t_97316412fc388d 21
+Schrift/DesignSystem/Components/OfflineBanner.swift
+  s_1e3c10bb1bb080::t_fe10c01ae000f8 49
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_1e3c10bb1bb080::t_56be166d8e0705 27,38-40
+Schrift/DesignSystem/Components/SheetHeader.swift
+  s_1e3c10bb1bb080::t_166ed6d6f5ef9e 25
+Schrift/Features/Connect/ConnectView.swift
+  s_6549cfd49d198f::t_c2b1fd276e65cc 9-33,35-50,52-57,59-61,63-67,69-70,72,97
+Schrift/Features/Documents/MoveDocumentSheetView.swift
+  s_6549cfd49d198f::t_7ac33b899c88ef 130
+Schrift/Features/Editor/LinkEditorSheet.swift
+  s_6549cfd49d198f::t_9d36bee3401741 78-79
+Schrift/Features/Editor/MarkdownImageView.swift
+  s_6549cfd49d198f::t_82afd64b28d784 146,148-154,159-166
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_1e3c10bb1bb080::t_522c886a0ca061 708,820-829
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_1e3c10bb1bb080::t_e785391104acef 502-503,511,529-535,792-794,827-834
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_1e3c10bb1bb080::t_eb4d5a55378761 41,55,69,85,100,186-187,1169,1245,1257,1279
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_1e3c10bb1bb080::t_63f922831ad9d1 667-684,686-693
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_1e3c10bb1bb080::t_5fbdb2c71d5433 3845,3847-3852
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_1e3c10bb1bb080::t_77a3f690229287 228,246
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_6549cfd49d198f::t_c319a80b6a23f1 56,181-182,245-247
+Schrift/Features/Editor/PendingAttachmentImageView.swift
+  s_6549cfd49d198f::t_556627b9aca9f8 45
+Schrift/Features/Editor/SubpageRow.swift
+  s_6549cfd49d198f::t_e8bf76c1d1e4bc 13,47-48
+Schrift/Features/Home/DocumentListView.swift
+  s_6549cfd49d198f::t_f2509e2789bf12 82-83,269,279-280
+Schrift/Features/Profile/ProfileRows.swift
+  s_6549cfd49d198f::t_89f83e87c40e62 8,24
+Schrift/Features/Search/SearchScreen.swift
+  s_6549cfd49d198f::t_bc659ee4d24bcc 167,187,240,251-252
+Schrift/Features/Shared/SharedRow.swift
+  s_6549cfd49d198f::t_9fa44d87a05352 5,46-48
+Schrift/Features/Shared/SharedScreen.swift
+  s_6549cfd49d198f::t_9a0b22b2b18931 71
+SchriftTests/Features/Editor/Native/NativeAccessibilityTests.swift
+  s_1e3c10bb1bb080::t_ff4e72eb9dd0d9 343-388
+SchriftUITests/Native/NativeEditorUITests.swift
+  s_6549cfd49d198f::t_acfda03373f9b6 801,853
+Schrift/Features/Share/ShareSheetView.swift
+  s_6549cfd49d198f::t_63a6ab18e4327d 67,133,193-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20a2c133982d280492ba4801867bdede9c963b05",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_6549cfd49d198f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d072f9db-eaea-4744-9daa-3d68f97e4b55",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
