@@ -1,0 +1,25 @@
+Schrift/Features/Search/SearchScreen.swift
+  s_98d8c730269695::t_a25b6264258bfd 118-120,142,178-187,310-338,343-345,355
+Schrift/Features/Search/SearchViewModel.swift
+  s_98d8c730269695::t_49918c287f2544 89-95
+SchriftTests/Features/Search/FlowLayoutTests.swift
+  s_98d8c730269695::t_894a8bc556d592 1-23
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_98d8c730269695::t_05c32d46663bb4 310-331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5e4db0ba5cda6d468f6a5f9927015e8965ea7acc",
+  "prompts": {},
+  "sessions": {
+    "s_98d8c730269695": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_98d8c730269695",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
