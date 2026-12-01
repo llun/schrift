@@ -329,6 +329,21 @@ final class NativeEditorUITests: XCTestCase {
         let restored = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label CONTAINS %@", "Harbour at dawn"), object: card)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, "the journal restores the caption")
+
+        // The sheet has no Cancel: closing it with a swipe keeps the edit, as Done does.
+        focusFirstParagraph(of: app.textViews["nativeEditor.text"], in: app)
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
+        caption.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        caption.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "dusk")
+        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: caption)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "the swipe closed the inspector")
+        let swiped = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label CONTAINS %@", "Harbour at dusk"), object: card)
+        XCTAssertEqual(XCTWaiter.wait(for: [swiped], timeout: 5), .completed, "the swiped-away caption is kept")
     }
 
     /// The formatting bar's Attach menu inserts a media block at the caret and

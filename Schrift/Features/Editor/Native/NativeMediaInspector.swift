@@ -30,6 +30,8 @@ struct NativeMediaInspector: View {
     @State private var linkRefused = false
     @State private var photo: PhotosPickerItem?
     @State private var isImporting = false
+    /// Done already wrote the fields: closing must not post them a second time before they are delivered.
+    @State private var closedByDone = false
 
     /// The widths offered (BlockNote stores any: a web resize keeps its own).
     static let widths: [Int] = [240, 360, 480, 640]
@@ -63,6 +65,7 @@ struct NativeMediaInspector: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(loc[.editor_action_done]) {
                         commitText()
+                        closedByDone = true
                         onClose()
                     }
                     .accessibilityIdentifier("nativeMedia.done")
@@ -70,6 +73,8 @@ struct NativeMediaInspector: View {
             }
         }
         .onAppear { draft.follow(block?.props ?? []) }
+        // The sheet has no Cancel: a swipe-down keeps what was typed, as Done does.
+        .onDisappear { if !closedByDone { commitText() } }
         // A peer's or an upload's name or caption reaches every field the user has not touched.
         .onChange(of: session.revision) { _, _ in draft.follow(block?.props ?? []) }
         .onChange(of: photo) { _, item in
