@@ -32,6 +32,8 @@ struct ShareSheetView: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: ShareViewModel
     var shareURL: URL? = nil
+    /// The signed-in account, so its own row reads "(you)".
+    var currentUserID: UUID? = nil
     /// Called when the link reached the pasteboard — the presenter confirms it,
     /// since this sheet dismisses itself.
     var onLinkCopied: (() -> Void)? = nil
@@ -191,11 +193,13 @@ struct ShareSheetView: View {
 
     private var membersSection: some View {
         VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
-            sectionLabel(
-                loc.plural(
-                    viewModel.members.count, one: .share_members_one, other: .share_members_other,
-                    two: .share_members_two, few: .share_members_few)
-            )
+            if viewModel.showsMemberCount {
+                sectionLabel(
+                    loc.plural(
+                        viewModel.members.count, one: .share_members_one, other: .share_members_other,
+                        two: .share_members_two, few: .share_members_few)
+                )
+            }
             // Bounded so a long members list scrolls on its own — the invite
             // field stays pinned above, and the link section + Copy link
             // button (outside this inner scroll) stay reachable below it.
@@ -207,6 +211,7 @@ struct ShareSheetView: View {
                         // the subtitle to avoid printing the email twice.
                         email: member.displayName == member.email ? "" : member.email,
                         role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
+                        isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
                         onTapRole: { memberPendingRoleChange = member }
                     )
                 }

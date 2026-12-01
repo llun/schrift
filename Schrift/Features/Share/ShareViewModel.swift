@@ -11,6 +11,12 @@ final class ShareViewModel {
     var isLoading = false
     var errorKey: L10nKey?
 
+    /// Whether the members section has a count to show: not while the first load is still
+    /// running, when "Shared with 0 people" would claim a list it has not read yet.
+    var showsMemberCount: Bool {
+        !(isLoading && members.isEmpty)
+    }
+
     private let client: DocsAPIClient
     private let documentID: UUID
 
@@ -39,6 +45,8 @@ final class ShareViewModel {
     }
 
     func search() async {
+        // A new question: the previous one's failure is not its answer.
+        errorKey = nil
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchResults = []
@@ -93,6 +101,7 @@ final class ShareViewModel {
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
+        errorKey = nil
         do {
             let result = try await client.setLinkConfiguration(documentID: documentID, linkReach: reach, linkRole: role)
             linkReach = result.linkReach
