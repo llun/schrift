@@ -1,0 +1,21 @@
+Schrift/Features/Editor/VideoPreparation.swift
+  s_1e3c10bb1bb080::t_788128a0e49acb 7-8,10,12-16,65-68
+SchriftTests/Features/Editor/VideoPreparationTests.swift
+  s_1e3c10bb1bb080::t_d35df084a9aad2 82-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c1f11f5c1822656f8afdf2abcfd78142b5838603",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
