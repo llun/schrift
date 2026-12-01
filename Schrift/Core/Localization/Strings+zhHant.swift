@@ -536,7 +536,7 @@ enum Strings_zhHant {
         .theme_footer: "適用於整個 Schrift，支援淺色與深色配色。你的文件與匯出內容保持不變。",
         .theme_specimen_title: "會議記錄",
         .theme_specimen_chip: "路線圖",
-        .versions_web_only: "此伺服器在網頁上保存版本歷史。",
+        .versions_web_only: "此伺服器在網頁上儲存版本歷史。",
         .native_editor_input_busy: "仍在儲存先前的輸入。請稍後再試該按鍵。",
         .profile_native_editor_diagnostics: "複製編輯器診斷資訊",
         .toast_diagnostics_copied: "診斷資訊已複製",

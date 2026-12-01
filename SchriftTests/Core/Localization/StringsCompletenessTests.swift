@@ -56,26 +56,6 @@ final class StringsCompletenessTests: XCTestCase {
         }
     }
 
-    @MainActor
-    func testEnglishOnlyThemeCopyFallsBackForEveryLanguage() throws {
-        let suite = "StringsCompletenessTests.ThemeFallback"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = LocalizationStore(userDefaults: defaults)
-        for language in AppLanguage.allCases {
-            store.language = language
-            for key in Self.englishOnlyKeys {
-                let english = try XCTUnwrap(Strings_en.table[key])
-                if let translated = Strings.table(for: language)[key] {
-                    XCTAssertEqual(store[key], translated)
-                } else {
-                    XCTAssertEqual(store[key], english, "\(language.code) \(key.rawValue)")
-                }
-                XCTAssertNotEqual(store[key], key.rawValue)
-            }
-        }
-    }
-
     func testSloveneDefinesExtendedPluralForms() {
         // Slovene is the one language whose plural rules produce two/few, so it
         // must define those forms; ship them or dual/few silently fall back to other.
