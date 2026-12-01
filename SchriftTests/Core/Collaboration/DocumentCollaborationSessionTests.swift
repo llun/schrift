@@ -562,9 +562,10 @@ final class DocumentCollaborationSessionTests: XCTestCase {
         // Ada, plus entries the fold would skip one by one (each over `maxStateBytes`).
         let padding = String(repeating: "x", count: NativeAwarenessController.maxStateBytes + 1)
         let skipped = (100..<230).map { AwarenessEntry(clientID: UInt($0), clock: 1, stateJSON: padding) }
-        let oversized = awarenessFrame([peerEntry(1, "Ada")] + skipped)
-        XCTAssertGreaterThan(oversized.count, DocumentCollaborationSession.maxAwarenessPayloadBytes)
-        fake.deliver(message: oversized)
+        let entries = [peerEntry(1, "Ada")] + skipped
+        XCTAssertGreaterThan(
+            AwarenessCodec.encodePayload(entries).count, DocumentCollaborationSession.maxAwarenessPayloadBytes)
+        fake.deliver(message: awarenessFrame(entries))
         fake.deliver(message: awarenessFrame([peerEntry(2, "Bob")]))
         await waitUntil { session.peers.count >= 1 }
         XCTAssertEqual(session.peers.map(\.clientID), [2], "Ada's oversized message was dropped whole")
