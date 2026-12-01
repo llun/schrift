@@ -27,7 +27,7 @@ final class MockURLProtocol: URLProtocol {
         /// a response gate opens for gated stubs, never merely when the request arrives.
         let onCompletion: (@Sendable () -> Void)?
         /// Set by `redirect(to:)`. A stubbed 3xx status alone is delivered as the final response.
-        private(set) var redirect: URL?
+        fileprivate(set) var redirect: URL?
 
         init(
             statusCode: Int,
@@ -335,13 +335,14 @@ final class MockURLProtocol: URLProtocol {
     /// to fire into the next test's session than an unexpired timer is.
     private func hold(_ stub: Stub, until gate: ResponseGate) {
         // The delivery captures a **gate-free** copy. `deliver` reads only the status,
-        // headers, body and error, and carrying the gate would close a retain cycle
+        // headers, body, error and redirect, and carrying the gate would close a retain cycle
         // (`gate → held → item → stub → gate`) that `cancel()` does not break — so a gate
         // nothing ever opens would leak itself, the work item, this `URLProtocol` instance
         // and the body `Data`, for as long as the process lives.
-        let payload = Stub(
+        var payload = Stub(
             statusCode: stub.statusCode, headers: stub.headers, body: stub.body, error: stub.error,
             onCompletion: stub.onCompletion)
+        payload.redirect = stub.redirect
         // `self` is captured strongly on purpose, as on the delayed path: a dropped delivery
         // would strand the awaiting `session.data(for:)` until URLSession's own 60s request
         // timeout releases it as an opaque `-1001`.
@@ -427,6 +428,10 @@ final class MockURLProtocol: URLProtocol {
     /// The redirect decision is made here, by asking the task's delegate directly: URLSession never
     /// finishes a `URLProtocol`-backed task whose redirect its delegate refuses, so
     /// `urlProtocol(_:wasRedirectedTo:redirectResponse:)` would leave a refusal to the 60 s timeout.
+    ///
+    /// shortcut: only the task's own delegate is asked (never a session delegate), and the landing
+    /// stub's delay, gate and further redirect are ignored. Upgrade when a test needs a redirect chain
+    /// or a session-wide policy.
     private func redirect(to target: URL, from response: HTTPURLResponse) {
         var next = request
         next.url = target
@@ -436,11 +441,15 @@ final class MockURLProtocol: URLProtocol {
                 return loading.respond(response, Data())
             }
             let stub = handler(allowed)
+            if let error = stub.error {
+                loading.client?.urlProtocol(loading, didFailWithError: error)
+                return
+            }
             let landed = HTTPURLResponse(
                 url: target, statusCode: stub.statusCode, httpVersion: "HTTP/1.1", headerFields: stub.headers)
             loading.respond(landed ?? response, stub.body)
         }
-        // A task with no delegate of its own follows, as URLSession does by default.
+        // A task with no delegate of its own follows, as a session with no delegate does.
         guard let task,
             task.delegate?.urlSession?(
                 .shared, task: task, willPerformHTTPRedirection: response, newRequest: next,

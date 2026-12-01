@@ -399,7 +399,7 @@ final class DocsAPIClientTests: XCTestCase {
 
     /// The URL is embedded in a document every collaborator reads. An address stored before the
     /// address field refused credentials must not put them there.
-    func testAbsoluteServerURLNeverCarriesTheAddresssCredentials() async {
+    func testAbsoluteServerURLNeverCarriesCredentials() async {
         let client = DocsAPIClient(
             baseURL: URL(string: "https://alice:secret@docs.example.org/api/v1.0/")!,
             session: MockURLProtocol.makeSession(), cookieProvider: { [] })

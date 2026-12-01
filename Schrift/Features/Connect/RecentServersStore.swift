@@ -19,7 +19,12 @@ final class RecentServersStore {
     init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
         if let raw = userDefaults.array(forKey: Self.key) as? [String] {
-            self.servers = raw.compactMap(URL.init(string:))
+            // An address stored before `normalizedServerURL` refused credentials is dropped here, and
+            // from the plain-text list on disk.
+            self.servers = raw.compactMap(normalizedServerURL(from:))
+            if servers.map(\.absoluteString) != raw {
+                userDefaults.set(servers.map(\.absoluteString), forKey: Self.key)
+            }
         } else {
             self.servers = []
         }
