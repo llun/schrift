@@ -41,22 +41,25 @@ final class ConnectViewModelTests: XCTestCase {
         serverCapabilities: ServerCapabilityStore? = nil,
         serverConfigStore: ServerConfigStore? = nil,
         keychain: FakeKeychainStore = FakeKeychainStore(),
+        cookieStorage: FakeCookieStorage = FakeCookieStorage(),
         pendingWebDataClear: @escaping () -> Task<Void, Never>? = { nil },
         stub: @escaping @Sendable (URLRequest) -> MockURLProtocol.Stub
     ) -> ConnectViewModel {
         MockURLProtocol.stubHandler = stub
-        let sessionStore = SessionStore(userDefaults: userDefaults, keychain: keychain)
+        let sessionStore = SessionStore(
+            userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
         let recentServers = RecentServersStore(userDefaults: userDefaults)
         return ConnectViewModel(
             sessionStore: sessionStore,
             recentServers: recentServers,
             serverCapabilities: serverCapabilities ?? ServerCapabilityStore(userDefaults: userDefaults),
             serverConfigStore: serverConfigStore ?? ServerConfigStore(userDefaults: userDefaults),
-            apiClientFactory: { serverURL in
+            apiClientFactory: { serverURL, cookies in
                 DocsAPIClient(
                     baseURL: serverURL.appendingPathComponent("api/v1.0/"),
                     session: MockURLProtocol.makeSession(),
-                    cookieProvider: { [] }
+                    cookieProvider: { cookies },
+                    handlesCookiesExplicitly: true
                 )
             },
             pendingWebDataClear: pendingWebDataClear
@@ -332,5 +335,32 @@ final class ConnectViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.recentServers.servers.isEmpty)
         XCTAssertNil(try keychain.load(forKey: cookiesKeychainKey), "the new login's cookies must not be snapshotted")
         XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
+    }
+
+    /// The confirmation's own `Set-Cookie` is installed only after the config fetch, and only
+    /// while this login is still current.
+    func testACurrentConfirmationsSetCookieIsInstalledAfterTheConfigFetch() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let viewModel = makeViewModel(
+            cookieStorage: cookieStorage,
+            stub: signInStub(
+                identity: .init(
+                    statusCode: 200,
+                    headers: ["Set-Cookie": "docs_sessionid=fake-rotated-session; Path=/"],
+                    body: Data("{}".utf8), error: nil),
+                config: docs6ConfigStub))
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+            ])!)
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
+        XCTAssertEqual(
+            cookieStorage.cookies(for: URL(string: "https://docs.llun.dev")!)?.map(\.value),
+            ["fake-rotated-session"])
     }
 }

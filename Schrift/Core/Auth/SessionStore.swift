@@ -357,6 +357,18 @@ final class SessionStore {
         generationClock.endSwitch(token)
     }
 
+    /// The cookies the login web view just handed over, for the confirmation client to send
+    /// explicitly instead of through the shared store.
+    func sessionCookies(for serverURL: URL) -> [HTTPCookie] {
+        cookieStorage.cookies(for: serverURL) ?? []
+    }
+
+    /// Installs the confirmation's own `Set-Cookie`. Call it only once the login is known to
+    /// be current: a stale confirmation's cookie must never replace a later login's session.
+    func installConfirmationCookies(_ cookies: [HTTPCookie]) {
+        syncCookies(cookies, into: cookieStorage)
+    }
+
     /// Everything that answers *whose session is this*, forgotten together. One body, so a
     /// later piece of account-scoped state has one place to be added rather than three.
     private func forgetSignedInIdentity() {

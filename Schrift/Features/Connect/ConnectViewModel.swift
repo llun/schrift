@@ -13,7 +13,7 @@ final class ConnectViewModel {
     let recentServers: RecentServersStore
     private let serverCapabilities: ServerCapabilityStore
     private let serverConfigStore: ServerConfigStore
-    private let apiClientFactory: (URL) -> DocsAPIClient
+    private let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
     private let pendingWebDataClear: () -> Task<Void, Never>?
     private var presentWebLoginTask: Task<Void, Never>?
 
@@ -22,8 +22,11 @@ final class ConnectViewModel {
         recentServers: RecentServersStore,
         serverCapabilities: ServerCapabilityStore = ServerCapabilityStore(),
         serverConfigStore: ServerConfigStore = ServerConfigStore(),
-        apiClientFactory: @escaping (URL) -> DocsAPIClient = { serverURL in
-            DocsAPIClient(baseURL: serverURL.appendingPathComponent("api/v1.0/"))
+        apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = { serverURL, cookies in
+            // Its own cookie store keeps a stale confirmation's `Set-Cookie` out of the
+            // shared one; the handover's cookies are sent explicitly.
+            DocsAPIClient.confirmation(
+                baseURL: serverURL.appendingPathComponent("api/v1.0/"), cookies: cookies)
         },
         pendingWebDataClear: @escaping () -> Task<Void, Never>? = { pendingWebLoginDataClear }
     ) {
@@ -95,7 +98,7 @@ final class ConnectViewModel {
         errorKey = nil
         defer { isSigningIn = false }
 
-        let client = apiClientFactory(serverURL)
+        let client = apiClientFactory(serverURL, sessionStore.sessionCookies(for: serverURL))
         do {
             let userID = try await client.confirmSession()
             // A later login's cookies are live now: this answer is about the session they
@@ -129,6 +132,11 @@ final class ConnectViewModel {
                 errorKey = .server_unsupported
                 return
             }
+            let cookies = await client.responseCookies
+            guard isCurrent() else { return }
+            // Only a current confirmation may install its own `Set-Cookie`: a stale one's
+            // belongs to a session a later login has already replaced.
+            sessionStore.installConfirmationCookies(cookies)
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             recentServers.addServer(serverURL)
         } catch {

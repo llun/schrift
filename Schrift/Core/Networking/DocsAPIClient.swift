@@ -4,6 +4,13 @@ actor DocsAPIClient {
     private let baseURL: URL
     private let session: URLSession
     private let cookieProvider: @Sendable () -> [HTTPCookie]
+    /// The sign-in confirmation's client: it sends `cookieProvider`'s cookies explicitly and
+    /// keeps the server's `Set-Cookie` in `responseCookies` instead of the shared store, so a
+    /// stale confirmation cannot replace a later login's live session. See `confirmation`.
+    private let handlesCookiesExplicitly: Bool
+    /// Cookies the server set on this client's responses, in arrival order. Only collected
+    /// when `handlesCookiesExplicitly`; the caller installs them once the login is current.
+    private(set) var responseCookies: [HTTPCookie] = []
     /// Fired on every real 401 (before `.sessionExpired` is thrown) so the app
     /// can raise its re-login flow. Consumers must be idempotent — concurrent
     /// requests can all 401 at once. Production default is a no-op.
@@ -66,10 +73,37 @@ actor DocsAPIClient {
         return URLSession(configuration: configuration)
     }()
 
+    /// The sign-in confirmation's session: no shared cookie store, so a `Set-Cookie` on a
+    /// stale confirmation's response is never installed before the view model discards it.
+    /// `HTTPCookieStorage` has no public initializer for a fresh in-memory store, so the
+    /// client sends the handover's cookies explicitly instead (see `performRequest`).
+    static func confirmationConfiguration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        return configuration
+    }
+
+    /// A client for the login flows' confirming `GET users/me/` (and Connect's `config/`).
+    /// `cookies` are the handover's live session cookies, sent explicitly; any `Set-Cookie`
+    /// the server answers with is left in `responseCookies` for the caller to install only
+    /// if the confirmation is still current.
+    static func confirmation(baseURL: URL, cookies: [HTTPCookie]) -> DocsAPIClient {
+        DocsAPIClient(
+            baseURL: baseURL,
+            session: URLSession(configuration: confirmationConfiguration()),
+            cookieProvider: { cookies },
+            handlesCookiesExplicitly: true
+        )
+    }
+
     init(
         baseURL: URL,
         session: URLSession = DocsAPIClient.uncachedSession,
         cookieProvider: (@Sendable () -> [HTTPCookie])? = nil,
+        handlesCookiesExplicitly: Bool = false,
         onSessionExpired: @escaping @Sendable (ContinuousClock.Instant) -> Void = { _ in },
         onRequestFailure: @escaping @Sendable (RequestFailure) -> Void = { _ in },
         onTransportOutcome: @escaping @Sendable (TransportOutcome, ContinuousClock.Instant) -> Void = { _, _ in },
@@ -78,6 +112,7 @@ actor DocsAPIClient {
         self.baseURL = baseURL
         self.session = session
         self.cookieProvider = cookieProvider ?? { HTTPCookieStorage.shared.cookies(for: baseURL) ?? [] }
+        self.handlesCookiesExplicitly = handlesCookiesExplicitly
         self.onSessionExpired = onSessionExpired
         self.onRequestFailure = onRequestFailure
         self.onTransportOutcome = onTransportOutcome
@@ -232,6 +267,18 @@ actor DocsAPIClient {
             }
         }
 
+        if handlesCookiesExplicitly {
+            // The confirmation's session has no cookie store: send the handover's cookies
+            // ourselves, and never let URLSession install the answer's `Set-Cookie`.
+            request.httpShouldHandleCookies = false
+            let cookies = cookieProvider()
+            if !cookies.isEmpty {
+                for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
+                    request.setValue(value, forHTTPHeaderField: name)
+                }
+            }
+        }
+
         if method != "GET" {
             if let token = csrfToken(from: cookieProvider()) {
                 request.setValue(token, forHTTPHeaderField: "X-CSRFToken")
@@ -267,6 +314,14 @@ actor DocsAPIClient {
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw DocsAPIError.network("Response was not an HTTP response")
+        }
+        if handlesCookiesExplicitly {
+            var headers: [String: String] = [:]
+            for (key, value) in httpResponse.allHeaderFields {
+                if let key = key as? String, let value = value as? String { headers[key] = value }
+            }
+            responseCookies += HTTPCookie.cookies(
+                withResponseHeaderFields: headers, for: httpResponse.url ?? url)
         }
         // Any status proves the server answered; only the status handling below differs.
         onTransportOutcome(.reachedServer, startedAt)

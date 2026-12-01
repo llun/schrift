@@ -448,4 +448,31 @@ final class DocsAPIClientTests: XCTestCase {
         XCTAssertTrue(configuration.httpCookieStorage === HTTPCookieStorage.shared, "sign-in cookies still apply")
         XCTAssertTrue(configuration.httpShouldSetCookies)
     }
+
+    /// The confirmation's session keeps no shared cookie store: a stale confirmation's
+    /// `Set-Cookie` must never be installed before the view model discards it.
+    func testTheConfirmationSessionKeepsNoSharedCookieStore() {
+        let configuration = DocsAPIClient.confirmationConfiguration()
+        XCTAssertNil(configuration.httpCookieStorage)
+        XCTAssertFalse(configuration.httpShouldSetCookies)
+        XCTAssertNil(configuration.urlCache)
+    }
+
+    /// The confirmation client sends the handover's cookies itself and leaves the answer's
+    /// `Set-Cookie` in `responseCookies` for the caller to install only if it is still current.
+    func testTheConfirmationClientCollectsSetCookieInsteadOfInstallingIt() async throws {
+        MockURLProtocol.stubHandler = { _ in
+            .init(
+                statusCode: 200, headers: ["Set-Cookie": "sessionid=fake-rotated; Path=/"],
+                body: Data("{}".utf8), error: nil)
+        }
+        let client = DocsAPIClient(
+            baseURL: baseURL, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] }, handlesCookiesExplicitly: true)
+        struct Empty: Decodable {}
+        _ = try await client.get("users/me/") as Empty
+
+        let cookies = await client.responseCookies
+        XCTAssertEqual(cookies.map(\.value), ["fake-rotated"])
+    }
 }

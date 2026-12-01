@@ -2,6 +2,24 @@ import XCTest
 
 @testable import Schrift
 
+/// Records the `Cookie` header a stub handler saw, off the main actor.
+private final class CookieHeaderBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: String?
+
+    func record(_ request: URLRequest) {
+        lock.lock()
+        defer { lock.unlock() }
+        value = request.value(forHTTPHeaderField: "Cookie")
+    }
+
+    var cookie: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
 // Cookie fixtures use obviously fake values; no test prints cookie values.
 @MainActor
 final class ReauthenticationViewModelTests: XCTestCase {
@@ -37,11 +55,12 @@ final class ReauthenticationViewModelTests: XCTestCase {
         return ReauthenticationViewModel(
             serverURL: serverURL,
             sessionStore: sessionStore,
-            apiClientFactory: { serverURL in
+            apiClientFactory: { serverURL, cookies in
                 DocsAPIClient(
                     baseURL: serverURL.appendingPathComponent("api/v1.0/"),
                     session: MockURLProtocol.makeSession(),
-                    cookieProvider: { [] }
+                    cookieProvider: { cookies },
+                    handlesCookiesExplicitly: true
                 )
             }
         )
@@ -305,5 +324,75 @@ final class ReauthenticationViewModelTests: XCTestCase {
         let stored = try JSONDecoder().decode(
             [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
         XCTAssertEqual(stored.map(\.value), ["fake-fresh-session"])
+    }
+
+    /// The confirmation's own `Set-Cookie` must not reach the shared store when a later login
+    /// has already replaced the session: it belongs to the login this confirmation is about.
+    func testAStaleConfirmationsSetCookieNeverReachesTheSharedStore() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200,
+                headers: ["Set-Cookie": "docs_sessionid=fake-stale-session; Path=/"],
+                body: Data("{}".utf8), error: nil, releasedBy: gate)
+        }
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+            ])!)
+
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        // A later login's web view writes its cookies while this confirmation is on the wire.
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertEqual(
+            cookieStorage.cookies(for: serverURL)?.map(\.value), ["fake-fresh-session"],
+            "a stale confirmation's Set-Cookie must not replace the live session")
+    }
+
+    /// A current confirmation's `Set-Cookie` is installed: the server may rotate the session
+    /// cookie on the confirming request, and the app must keep the one it was given.
+    func testACurrentConfirmationsSetCookieIsInstalled() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200,
+                headers: ["Set-Cookie": "docs_sessionid=fake-rotated-session; Path=/"],
+                body: Data("{}".utf8), error: nil)
+        }
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+            ])!)
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(cookieStorage.cookies(for: serverURL)?.map(\.value), ["fake-rotated-session"])
+    }
+
+    /// The confirmation still authenticates: the handover's cookies are sent explicitly, since
+    /// its session has no shared cookie store to read them from.
+    func testTheConfirmationSendsTheHandoverCookies() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let box = CookieHeaderBox()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { request in
+            box.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        cookieStorage.setCookie(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+            ])!)
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(box.cookie, "docs_sessionid=fake-fresh-session")
     }
 }

@@ -17,16 +17,18 @@ final class ReauthenticationViewModel {
 
     let serverURL: URL
     let sessionStore: SessionStore
-    private let apiClientFactory: (URL) -> DocsAPIClient
+    private let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
 
     init(
         serverURL: URL,
         sessionStore: SessionStore,
-        apiClientFactory: @escaping (URL) -> DocsAPIClient = { serverURL in
+        apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = { serverURL, cookies in
             // Deliberately the default client (no onSessionExpired hook): a
             // still-401 confirmation shows the inline error below instead of
-            // re-poking the reauthentication flag mid-flow.
-            DocsAPIClient(baseURL: serverURL.appendingPathComponent("api/v1.0/"))
+            // re-poking the reauthentication flag mid-flow. Its own cookie store
+            // keeps a stale confirmation's `Set-Cookie` out of the shared one.
+            DocsAPIClient.confirmation(
+                baseURL: serverURL.appendingPathComponent("api/v1.0/"), cookies: cookies)
         }
     ) {
         self.serverURL = serverURL
@@ -63,7 +65,7 @@ final class ReauthenticationViewModel {
         errorKey = nil
         defer { isConfirming = false }
 
-        let client = apiClientFactory(serverURL)
+        let client = apiClientFactory(serverURL, sessionStore.sessionCookies(for: serverURL))
         // Checked after the confirmation, failed or not: a sign-out or another login meanwhile
         // makes this login stale, and a stale one shows no error.
         func isStale() -> Bool {
@@ -79,7 +81,11 @@ final class ReauthenticationViewModel {
         }
         do {
             let userID = try await client.confirmSession()
+            let cookies = await client.responseCookies
             if isStale() { return false }
+            // Only a current confirmation may install its own `Set-Cookie`: a stale one's
+            // belongs to a session a later login has already replaced.
+            sessionStore.installConfirmationCookies(cookies)
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             return true
         } catch {
