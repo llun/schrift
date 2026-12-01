@@ -18,8 +18,11 @@ func documentsListPath(
     return "documents/" + queryStringSuffix(items)
 }
 
-func documentsSearchPath(query: String) -> String {
-    "documents/search/" + queryStringSuffix([URLQueryItem(name: "q", value: query)])
+/// `page` is sent only past the first page, so page 1 keeps the path it always had.
+func documentsSearchPath(query: String, page: Int? = nil) -> String {
+    var items = [URLQueryItem(name: "q", value: query)]
+    if let page, page > 1 { items.append(URLQueryItem(name: "page", value: String(page))) }
+    return "documents/search/" + queryStringSuffix(items)
 }
 
 private func queryStringSuffix(_ items: [URLQueryItem]) -> String {
@@ -119,8 +122,8 @@ extension DocsAPIClient {
         return page
     }
 
-    func searchDocuments(query: String) async throws -> PaginatedResponse<Document> {
-        try await get(documentsSearchPath(query: query))
+    func searchDocuments(query: String, page: Int? = nil) async throws -> PaginatedResponse<Document> {
+        try await get(documentsSearchPath(query: query, page: page))
     }
 
     func setFavorite(documentID: UUID, isFavorite: Bool) async throws {

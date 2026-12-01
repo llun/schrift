@@ -24,6 +24,14 @@ final class DocumentEndpointsPathTests: XCTestCase {
         XCTAssertTrue(path.contains("page=2"))
         XCTAssertTrue(path.contains("page_size=20"))
     }
+
+    func testSearchPathSendsPageOnlyPastTheFirst() {
+        XCTAssertEqual(documentsSearchPath(query: "Road map"), "documents/search/?q=Road%20map")
+        XCTAssertEqual(
+            documentsSearchPath(query: "Road map", page: 1), "documents/search/?q=Road%20map",
+            "page 1 keeps the path it always had")
+        XCTAssertEqual(documentsSearchPath(query: "Road map", page: 2), "documents/search/?q=Road%20map&page=2")
+    }
 }
 
 final class DocumentEndpointsClientTests: DocumentEndpointsClientTestCase {
@@ -53,6 +61,20 @@ final class DocumentEndpointsClientTests: DocumentEndpointsClientTestCase {
         XCTAssertEqual(
             MockURLProtocol.lastRequest?.url?.absoluteString,
             "https://docs.example.org/api/v1.0/documents/search/?q=Q3%20Planning")
+    }
+
+    func testSearchDocumentsRequestsTheNextPage() async throws {
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: Self.paginatedFixture, error: nil)
+        }
+        let client = makeClient()
+
+        _ = try await client.searchDocuments(query: "Q3 Planning", page: 3)
+
+        XCTAssertEqual(MockURLProtocol.lastRequest?.httpMethod, "GET")
+        XCTAssertEqual(
+            MockURLProtocol.lastRequest?.url?.absoluteString,
+            "https://docs.example.org/api/v1.0/documents/search/?q=Q3%20Planning&page=3")
     }
 
     func testSetFavoriteTrueSendsPostToFavoriteRoute() async throws {
