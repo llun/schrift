@@ -1,12 +1,20 @@
 import AVFoundation
 import Foundation
 
-/// Whether a picked file goes through `preparedVideoData`: a QuickTime or MPEG-4 movie (by its
-/// extension) in a video block, or in any block unless it is typed as audio. Other containers
-/// (WebM, AVI, MKV), which iOS cannot rewrite, and a renamed or extensionless video go up as picked.
-func isVideoUpload(slotNode: String, fileName: String, contentType: String) -> Bool {
-    guard rewritableVideoType(forExtension: (fileName as NSString).pathExtension) != nil else { return false }
-    return slotNode == "video" || (slotNode != "audio" && !contentType.lowercased().hasPrefix("audio/"))
+/// The container `preparedVideoData` rewrites a picked file as, or nil when it goes up as picked:
+/// QuickTime or MPEG-4 by its extension, or by its content type when the extension says neither
+/// (a renamed or extensionless iPhone video is still rewritten). Other containers (WebM, AVI, MKV),
+/// which iOS cannot rewrite, and anything in an audio block go up as picked.
+func videoUploadExtension(slotNode: String, fileName: String, contentType: String) -> String? {
+    guard slotNode != "audio" else { return nil }
+    let ext = (fileName as NSString).pathExtension.lowercased()
+    if rewritableVideoType(forExtension: ext) != nil { return ext }
+    switch contentType.lowercased() {
+    case "video/quicktime": return "mov"
+    case "video/mp4": return "mp4"
+    case "video/x-m4v": return "m4v"
+    default: return nil
+    }
 }
 
 private func rewritableVideoType(forExtension ext: String) -> AVFileType? {
@@ -30,7 +38,7 @@ private var videoPreparationRoot: URL {
 
 /// The video as picked, without the metadata that says where and on what it was recorded.
 ///
-/// Only its video and audio tracks are copied, sample data byte for byte into a new movie, so
+/// Only its video and audio tracks are copied (an audio-only MPEG-4 is rewritten too), sample data byte for byte into a new movie, so
 /// nothing is re-encoded: the codecs, quality and each track's orientation stay, and so does the
 /// container (`fileExtension`), so the upload still agrees with its file name.
 ///
@@ -67,7 +75,7 @@ func preparedVideoData(from data: Data, fileExtension: String) async -> Data? {
             guard try await track.load(.isSelfContained) else { return nil }
         }
         let kept = tracks.filter { $0.mediaType == .video || $0.mediaType == .audio }
-        guard kept.contains(where: { $0.mediaType == .video }) else { return nil }
+        guard !kept.isEmpty else { return nil }
         let movie = try AVMutableMovie(settingsFrom: source, options: nil)
         movie.metadata = []
         movie.defaultMediaDataStorage = AVMediaDataStorage(url: outputURL, options: nil)

@@ -71,22 +71,41 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(prepared)
     }
 
-    /// A QuickTime or MPEG-4 movie takes the video path in any block; a container iOS cannot rewrite,
-    /// an extensionless file and audio go up as picked.
-    func testOnlyRewritableMoviesArePrepared() {
-        XCTAssertTrue(isVideoUpload(slotNode: "video", fileName: "clip.mov", contentType: "video/quicktime"))
-        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.mov", contentType: "video/quicktime"))
-        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.MP4", contentType: "application/octet-stream"))
-        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.m4v", contentType: "video/x-m4v"))
-        for name in ["clip.webm", "clip.avi", "clip.mkv", "clip"] {
-            XCTAssertFalse(isVideoUpload(slotNode: "video", fileName: name, contentType: "video/webm"), name)
+    /// QuickTime and MPEG-4 are rewritten in any block but audio, named by extension or, failing that,
+    /// by content type; a container iOS cannot rewrite goes up as picked.
+    func testOnlyQuickTimeAndMPEG4AreRewritten() {
+        func ext(_ slot: String, _ name: String, _ type: String) -> String? {
+            videoUploadExtension(slotNode: slot, fileName: name, contentType: type)
         }
-        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "notes.pdf", contentType: "application/pdf"))
-        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.m4a", contentType: "audio/mp4"))
-        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.mp4", contentType: "audio/mp4"))
-        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "memo.mp4", contentType: "audio/mp4"))
+        XCTAssertEqual(ext("video", "clip.mov", "video/quicktime"), "mov")
+        XCTAssertEqual(ext("file", "clip.MP4", "application/octet-stream"), "mp4")
+        XCTAssertEqual(ext("file", "clip.m4v", "video/x-m4v"), "m4v")
+        // A .mov is rewritten whatever it claims to be.
+        XCTAssertEqual(ext("file", "clip.mov", "audio/mpeg"), "mov")
+        XCTAssertEqual(ext("file", "memo.mp4", "audio/mp4"), "mp4")
+        // A renamed or extensionless iPhone video is still rewritten, by its content type.
+        XCTAssertEqual(ext("video", "clip", "video/quicktime"), "mov")
+        XCTAssertEqual(ext("file", "clip.bin", "video/mp4"), "mp4")
+        for name in ["clip.webm", "clip.avi", "clip.mkv", "clip"] {
+            XCTAssertNil(ext("video", name, "video/webm"), name)
+        }
+        XCTAssertNil(ext("file", "notes.pdf", "application/pdf"))
+        XCTAssertNil(ext("audio", "memo.mp4", "audio/mp4"))
         // iOS types .wma as video/x-ms-wma; it is still audio.
-        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "song.wma", contentType: "video/x-ms-wma"))
+        XCTAssertNil(ext("file", "song.wma", "video/x-ms-wma"))
+    }
+
+    func testAnAudioOnlyMP4IsRewrittenWithoutItsMetadata() async throws {
+        let fixture = try await testAudioOnlyMP4DataWithSoftwareTag()
+        XCTAssertNotNil(fixture.range(of: Data("SecretOS 27".utf8)), "fixture must carry its software tag")
+        let preparedData = await preparedVideoData(from: fixture, fileExtension: "mp4")
+        let prepared = try XCTUnwrap(preparedData)
+        XCTAssertNil(prepared.range(of: Data("SecretOS 27".utf8)), "the software tag leaked into the upload")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try prepared.write(to: url)
+        let tracks = try await AVURLAsset(url: url).load(.tracks)
+        XCTAssertEqual(tracks.map(\.mediaType), [.audio])
     }
 
     func testUnreadableDataReturnsNil() async {

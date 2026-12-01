@@ -118,3 +118,51 @@ func testMOVDataWithLocationAndDeviceMetadata(fileType: AVFileType = .mov, frame
     }
     return try Data(contentsOf: outputURL)
 }
+
+/// A second of silent AAC in an MPEG-4 file with no video track, carrying a software tag, for the
+/// audio-only `.mp4` a file block can receive.
+func testAudioOnlyMP4DataWithSoftwareTag() async throws -> Data {
+    let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: outputURL) }
+    let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
+    let software = AVMutableMetadataItem()
+    software.identifier = .commonIdentifierSoftware
+    software.value = "SecretOS 27" as NSString
+    writer.metadata = [software]
+    let input = AVAssetWriterInput(
+        mediaType: .audio,
+        outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1])
+    writer.add(input)
+    guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    writer.startSession(atSourceTime: .zero)
+
+    var pcm = AudioStreamBasicDescription(
+        mSampleRate: 44_100, mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked, mBytesPerPacket: 2,
+        mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
+    var format: CMAudioFormatDescription?
+    CMAudioFormatDescriptionCreate(
+        allocator: nil, asbd: &pcm, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil,
+        extensions: nil, formatDescriptionOut: &format)
+    let frames = 44_100
+    var block: CMBlockBuffer?
+    CMBlockBufferCreateWithMemoryBlock(
+        allocator: nil, memoryBlock: nil, blockLength: frames * 2, blockAllocator: nil, customBlockSource: nil,
+        offsetToData: 0, dataLength: frames * 2, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+    var sample: CMSampleBuffer?
+    if let block, let format {
+        CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: frames * 2)
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: frames,
+            presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &sample)
+    }
+    guard let sample else { throw CocoaError(.fileWriteUnknown) }
+    while !input.isReadyForMoreMediaData {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    guard input.append(sample) else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    input.markAsFinished()
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    return try Data(contentsOf: outputURL)
+}
