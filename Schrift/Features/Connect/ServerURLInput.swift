@@ -20,7 +20,9 @@ func normalizedServerURL(from input: String) -> URL? {
     let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
     guard var components = URLComponents(string: candidate),
         let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
-        let host = components.host, !host.isEmpty
+        let host = components.host, !host.isEmpty,
+        // `user:password@` would be stored in plain text and copied into every media URL a document embeds.
+        components.user == nil, components.password == nil
     else {
         return nil
     }

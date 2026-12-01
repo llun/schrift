@@ -119,9 +119,13 @@ actor DocsAPIClient {
     /// to the same origin as `baseURL` and return nil otherwise.
     func absoluteServerURL(for path: String) -> URL? {
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
-            url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port
+            url.scheme == baseURL.scheme, url.host == baseURL.host, url.port == baseURL.port,
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
-        return url
+        // An address stored before `normalizedServerURL` refused them may hold credentials.
+        components.user = nil
+        components.password = nil
+        return components.url
     }
 
     /// `accept` sets the `Accept` header; nil (the default) sends none, exactly as every
