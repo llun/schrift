@@ -100,9 +100,10 @@ struct PageCursor: Equatable {
     }
 
     /// A re-check that did not `restart` the cursor (cut short, or superseded after its pages
-    /// landed) gives it back as it was: free, and still "Couldn't load more" if it said so. Call it
-    /// on every exit (`defer`); after a `restart`, or once anything else moved the generation, it
-    /// does nothing.
+    /// landed) frees it, and puts back "Couldn't load more" if it said so when this re-check began.
+    /// When two re-checks overlap, the second began after the first cleared it, so the end row
+    /// comes back idle instead and loads the next page again when seen. Call it on every exit
+    /// (`defer`); after a `restart`, or once anything else moved the generation, it does nothing.
     mutating func endRefetch(generation: Int) {
         guard generation == self.generation else { return }
         isLoadingMore = false

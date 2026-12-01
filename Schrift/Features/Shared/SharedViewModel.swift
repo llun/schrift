@@ -298,7 +298,8 @@ final class SharedViewModel {
             try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
         }
         // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
-        // or another account took over), the rows, cursor, cache and freshness stay as they were.
+        // or another account took over), the rows, cache and freshness stay as they were; a next
+        // page that was in flight when the re-check began was dropped and loads again when seen.
         guard let refetch = fetched else {
             if generation == loadGeneration { isLoading = false }
             return
