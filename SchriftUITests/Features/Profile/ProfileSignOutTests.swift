@@ -33,5 +33,6 @@ final class ProfileSignOutTests: XCTestCase {
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: alert)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed)
         XCTAssertTrue(app.buttons["profile.theme"].exists)
+        app.terminate()
     }
 }

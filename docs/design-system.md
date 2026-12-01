@@ -1260,6 +1260,7 @@ Final Profile structure (matches the screenshot exactly):
 1. **USER** — one static row: `account_circle` + email (no chevron, not tappable).
 2. **PREFERENCES** (footer: work-offline explainer) —
    - **Appearance** (`moon`) → value = current appearance → opens Appearance sheet.
+   - **Theme** (`contrast`) → value = current theme → opens Theme sheet.
    - **Language** (`translate`) → value = current language autonym → opens
      Language sheet.
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
