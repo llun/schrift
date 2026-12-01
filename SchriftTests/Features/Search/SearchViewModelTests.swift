@@ -319,6 +319,21 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.quickAccess.isEmpty)
     }
 
+    /// The error belongs to Quick access: a search typed meanwhile clears the shared message without
+    /// reloading it, and only a successful reload takes it away.
+    func testTheQuickAccessErrorOutlivesASearchAndGoesWithASuccessfulReload() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.loadQuickAccess()
+        viewModel.errorKey = nil
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+
+        let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        await viewModel.loadQuickAccess()
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
     func testAnEmptyQuickAccessLoadShowsTheEmptyHint() async {
         let viewModel = makeViewModel()
         let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!

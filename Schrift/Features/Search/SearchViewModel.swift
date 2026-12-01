@@ -90,8 +90,11 @@ final class SearchViewModel {
     /// section shows this instead of the empty hint, which would claim there are no pinned
     /// documents. A failed refresh that kept the previous rows still shows them.
     var quickAccessErrorKey: L10nKey? {
-        quickAccess.isEmpty && errorKey == .search_error_quick ? errorKey : nil
+        quickAccess.isEmpty && quickAccessFailed ? .search_error_quick : nil
     }
+    /// Set by a failed Quick access load and cleared by a successful one. Its own state: a search
+    /// typed meanwhile clears `errorKey` without having reloaded Quick access.
+    private var quickAccessFailed = false
 
     /// `SessionStore.signInGeneration` as the screen last reported it (`beginSession`, or the
     /// argument to `search`/`loadQuickAccess`).
@@ -265,9 +268,12 @@ final class SearchViewModel {
                 return row
             }
             saveCoordinator?.pins.didReadFlags(pinnedRows, ownerUserID: pinOwner, fetchedAt: pinRevision)
+            quickAccessFailed = false
+            if errorKey == .search_error_quick { errorKey = nil }
         } catch {
             guard generation == quickAccessGeneration, availability.permitsResponse(for: token), !Task.isCancelled
             else { return }
+            quickAccessFailed = true
             errorKey = .search_error_quick
         }
     }

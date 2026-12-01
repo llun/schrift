@@ -536,7 +536,11 @@ final class HomeViewModel {
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision
         let pinOwner = signedInUser.userID
-        guard !availability.isOffline else { return }
+        guard !availability.isOffline else {
+            // This call supersedes any search in flight, whose own reset no longer applies.
+            isSearching = false
+            return
+        }
         let availabilityToken = availability.token
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

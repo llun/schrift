@@ -951,7 +951,7 @@ struct NativeDocumentShellView: View {
         ShareSheetView(
             viewModel: shareViewModel,
             shareURL: documentShareURL(serverHost: serverHost, documentID: viewModel.documentID),
-            currentUserID: viewModel.signedInUser.userID,
+            currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) }
         )
         .presentationDetents([.large])

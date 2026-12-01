@@ -330,6 +330,19 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorKey)
     }
 
+    /// The sheet shows one message for every action, and a search runs on every keystroke: typing
+    /// must not wipe another action's error.
+    func testASearchLeavesAnotherActionsError() async {
+        let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader)
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_link)
+
+        viewModel.searchQuery = ""
+        await viewModel.search()
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_link)
+    }
+
     func testASuccessfulLinkUpdateClearsAnEarlierLinkError() async {
         let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }

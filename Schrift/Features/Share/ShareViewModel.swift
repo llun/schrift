@@ -45,8 +45,9 @@ final class ShareViewModel {
     }
 
     func search() async {
-        // A new question: the previous one's failure is not its answer.
-        errorKey = nil
+        // A new question: the previous search's failure is not its answer. Another action's error
+        // stays: the sheet shares one message, and this runs on every keystroke.
+        if errorKey == .share_error_search { errorKey = nil }
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchResults = []
@@ -101,7 +102,7 @@ final class ShareViewModel {
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
-        errorKey = nil
+        if errorKey == .share_error_update_link { errorKey = nil }
         do {
             let result = try await client.setLinkConfiguration(documentID: documentID, linkReach: reach, linkRole: role)
             linkReach = result.linkReach

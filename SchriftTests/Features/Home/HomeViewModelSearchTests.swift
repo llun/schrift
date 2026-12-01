@@ -32,6 +32,21 @@ final class HomeViewModelSearchTests: HomeViewModelTestCase {
         XCTAssertFalse(viewModel.isSearching)
     }
 
+    /// A search called while offline supersedes the one in flight, whose own reset then no longer
+    /// applies: it must end the in-flight state itself.
+    func testASearchWhileOfflineEndsTheSearchInFlight() async {
+        let viewModel = makeViewModel()
+        // Work offline turned on while a search was in flight.
+        viewModel.isSearching = true
+        preferences.set(true, forKey: "schrift.workOffline")
+        XCTAssertTrue(viewModel.availability.isOffline)
+        viewModel.searchQuery = ""
+
+        await viewModel.search()
+
+        XCTAssertFalse(viewModel.isSearching)
+    }
+
     /// Three keystrokes in quick succession are one question, so they send one request.
     func testThreeQuickKeystrokesSendOneRequest() async {
         let viewModel = makeViewModel()
