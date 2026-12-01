@@ -1,0 +1,87 @@
+Schrift/Core/Collaboration/CollaborationTransport.swift
+  s_f48ba5a834ba3b::t_b542b94532e57f 6-7
+Schrift/Core/Networking/Document.swift
+  s_f48ba5a834ba3b::t_fdb4ff6548bbf0 8-10,12
+Schrift/Core/Yjs/BlockNoteMarkdownPaste.swift
+  s_f48ba5a834ba3b::t_8d1ccc2e5c1652 1386-1387
+Schrift/DesignSystem/Components/SheetHeader.swift
+  s_f48ba5a834ba3b::t_33f1025f071036 11
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_f48ba5a834ba3b::t_70d673f5f00b17 123,127
+Schrift/Features/Editor/ConflictSheetView.swift
+  s_f48ba5a834ba3b::t_d463a4a4259c62 28
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_f48ba5a834ba3b::t_6a5b45110f126b 1176-1177,4480
+Schrift/Features/Editor/EditorBlockStyle.swift
+  s_f48ba5a834ba3b::t_c89e734933630f 8-12,14,60,259-261
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_f48ba5a834ba3b::t_547c01a08b1345 88
+Schrift/Features/Editor/EditorView.swift
+  s_f48ba5a834ba3b::t_c2e0312fd2aa60 149-156
+Schrift/Features/Editor/ImageLoadPolicy.swift
+  s_f48ba5a834ba3b::t_c005af895dc226 11-12
+Schrift/Features/Editor/MarkdownBlockView.swift
+  s_f48ba5a834ba3b::t_f303a32523a819 67-68,94,119,153-157,161-163,256-257
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_f48ba5a834ba3b::t_bf340c433b872f 63-65,85-86,701
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_f48ba5a834ba3b::t_9478517246e554 95-96
+Schrift/Features/Editor/Native/NativeCollaborationBinding.swift
+  s_f48ba5a834ba3b::t_7726c17ea4411b 325,327,356-357
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_f48ba5a834ba3b::t_26f8b995279e30 8,10,260,637,752-753,859
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_f48ba5a834ba3b::t_eb6b37382e3552 450,461,2677-2679,2688
+Schrift/Features/Editor/Native/NativeMediaDropPaste.swift
+  s_f48ba5a834ba3b::t_107a9f4c258f14 405,409,417,442,446,452,484,499,555
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_f48ba5a834ba3b::t_6af8b41ccc8329 167,169
+Schrift/Features/Editor/Native/NativeReplicaSaveScheduler.swift
+  s_f48ba5a834ba3b::t_2b1466e6358fae 4-7
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_f48ba5a834ba3b::t_b7515cbbd5207b 346
+Schrift/Features/Editor/PendingAttachmentStore.swift
+  s_f48ba5a834ba3b::t_94fb584d174f96 254
+Schrift/Features/Editor/ReadingPositionSession.swift
+  s_f48ba5a834ba3b::t_9bfd1ef2308da5 37
+Schrift/Features/Editor/SlashMenu.swift
+  s_f48ba5a834ba3b::t_e179ebffb1047e 10
+Schrift/Features/Editor/VersionHistorySheetView.swift
+  s_f48ba5a834ba3b::t_374f02b1bc03ef 34
+Schrift/Features/Options/OptionsSheetView.swift
+  s_f48ba5a834ba3b::t_36f689d03e0a8f 66
+Schrift/Features/Shared/SharedRow.swift
+  s_f48ba5a834ba3b::t_82111a33458490 91
+SchriftTests/Features/Editor/MarkdownBlockViewTests.swift
+  s_f48ba5a834ba3b::t_ed6611d524ffcb 60-61
+SchriftUITests/Native/NativeEditorUITests.swift
+  s_f48ba5a834ba3b::t_eb1d2a508fe809 4
+docs/architecture.md
+  s_f48ba5a834ba3b::t_1f650df3d8da05 2403
+docs/design-system.md
+  s_f48ba5a834ba3b::t_8cff94010f6cd8 645,649,655-657,1064-1065,1391-1392,1394,1406,1807
+docs/repository-layout.md
+  s_f48ba5a834ba3b::t_e063ef9cad0cdf 115,120-121
+docs/standards/design-system.md
+  s_f48ba5a834ba3b::t_df26c2063cb568 379-381,383,385-387,399,417
+docs/standards/document-engine.md
+  s_f48ba5a834ba3b::t_33471de11daf47 1764-1765
+docs/standards/editor-save.md
+  s_f48ba5a834ba3b::t_ba24cd048d3073 177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41733d86755ed86e5570390f06f72aeebe42272e",
+  "prompts": {},
+  "sessions": {
+    "s_f48ba5a834ba3b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ab9a2836aa6635475",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
