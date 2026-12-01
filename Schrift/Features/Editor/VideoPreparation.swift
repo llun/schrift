@@ -2,10 +2,10 @@ import AVFoundation
 import Foundation
 
 /// The container `preparedVideoData` rewrites a picked file as, or nil when it goes up as picked:
-/// QuickTime or MPEG-4 by its extension, or by its content type when the extension says neither
-/// (a renamed or extensionless iPhone video is still rewritten). Other containers (WebM, AVI, MKV),
+/// QuickTime or MPEG-4 by its extension, else by its content type, else by its first bytes (a
+/// renamed or extensionless iPhone video is still rewritten). Other containers (WebM, AVI, MKV),
 /// which iOS cannot rewrite, and anything in an audio block go up as picked.
-func videoUploadExtension(slotNode: String, fileName: String, contentType: String) -> String? {
+func videoUploadExtension(slotNode: String, fileName: String, contentType: String, data: Data = Data()) -> String? {
     guard slotNode != "audio" else { return nil }
     let ext = (fileName as NSString).pathExtension.lowercased()
     if rewritableVideoType(forExtension: ext) != nil { return ext }
@@ -13,6 +13,23 @@ func videoUploadExtension(slotNode: String, fileName: String, contentType: Strin
     case "video/quicktime": return "mov"
     case "video/mp4": return "mp4"
     case "video/x-m4v": return "m4v"
+    default: return sniffedMovieExtension(data)
+    }
+}
+
+/// QuickTime or MPEG-4 video by its header: an `ftyp` box with a movie brand, or a QuickTime movie
+/// that opens with a `moov`, `mdat` or `wide` atom. Audio (`M4A `) and image (`heic`, `avif`)
+/// brands of the same container are not videos and stay nil.
+private func sniffedMovieExtension(_ data: Data) -> String? {
+    guard data.count >= 12 else { return nil }
+    let bytes = [UInt8](data.prefix(12))
+    let box = String(decoding: bytes[4..<8], as: UTF8.self)
+    if ["moov", "mdat", "wide"].contains(box) { return "mov" }
+    guard box == "ftyp" else { return nil }
+    switch String(decoding: bytes[8..<12], as: UTF8.self) {
+    case "qt  ": return "mov"
+    case "M4V ", "M4VH", "M4VP": return "m4v"
+    case "isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "dash", "MSNV": return "mp4"
     default: return nil
     }
 }

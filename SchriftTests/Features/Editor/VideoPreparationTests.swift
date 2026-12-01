@@ -95,6 +95,27 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(ext("file", "song.wma", "video/x-ms-wma"))
     }
 
+    /// A video with no telling name or type is still recognised by its first bytes; a WebM, an
+    /// audio MPEG-4 and a HEIC image are not.
+    func testAnUnnamedVideoIsRecognisedByItsHeader() async throws {
+        func ext(_ data: Data) -> String? {
+            videoUploadExtension(
+                slotNode: "file", fileName: "clip", contentType: "application/octet-stream", data: data)
+        }
+        func ftyp(_ brand: String) -> Data { Data([0, 0, 0, 0x18]) + Data("ftyp\(brand)".utf8) + Data(count: 12) }
+        let mov = try await testMOVDataWithLocationAndDeviceMetadata()
+        let mp4 = try await testMOVDataWithLocationAndDeviceMetadata(fileType: .mp4)
+        XCTAssertEqual(ext(mov), "mov")
+        XCTAssertEqual(ext(mp4), "mp4")
+        XCTAssertEqual(ext(ftyp("M4V ")), "m4v")
+        XCTAssertNil(ext(ftyp("M4A ")))
+        XCTAssertNil(ext(ftyp("heic")))
+        XCTAssertNil(ext(Data([0x1A, 0x45, 0xDF, 0xA3]) + Data(count: 12)), "WebM goes as picked")
+        XCTAssertNil(
+            videoUploadExtension(
+                slotNode: "audio", fileName: "clip", contentType: "application/octet-stream", data: mov))
+    }
+
     func testAnAudioOnlyMP4IsRewrittenWithoutItsMetadata() async throws {
         let fixture = try await testAudioOnlyMP4DataWithSoftwareTag()
         XCTAssertNotNil(fixture.range(of: Data("SecretOS 27".utf8)), "fixture must carry its software tag")

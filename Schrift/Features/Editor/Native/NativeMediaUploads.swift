@@ -181,7 +181,7 @@ final class NativeMediaUploads {
                     let stem = (file.fileName as NSString).deletingPathExtension
                     (fileName, contentType, data) = ((stem.isEmpty ? "photo" : stem) + ".jpg", "image/jpeg", jpeg)
                 } else if let fileExtension = videoUploadExtension(
-                    slotNode: slot.node, fileName: file.fileName, contentType: file.contentType)
+                    slotNode: slot.node, fileName: file.fileName, contentType: file.contentType, data: file.data)
                 {
                     // A video's location and device details never leave the device, like a photo's.
                     guard
