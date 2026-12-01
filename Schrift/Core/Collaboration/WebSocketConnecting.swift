@@ -91,7 +91,18 @@ final class URLSessionWebSocket: WebSocketConnecting, @unchecked Sendable {
     static func factory() -> WebSocketFactory {
         let session = URLSession(
             configuration: .ephemeral, delegate: CollaborationWebSocketSessionDelegate(), delegateQueue: nil)
-        return { request in URLSessionWebSocket(task: session.webSocketTask(with: request)) }
+        return { request in URLSessionWebSocket(task: task(for: request, in: session)) }
+    }
+
+    /// The largest message the socket takes. The first sync answer carries a whole document, and
+    /// URLSession's default of 1 MiB fails the receive on a larger one: that reads as a dropped
+    /// connection, so the document reconnects for ever and never goes live.
+    static let maximumMessageSize = 64 * 1024 * 1024
+
+    static func task(for request: URLRequest, in session: URLSession) -> URLSessionWebSocketTask {
+        let task = session.webSocketTask(with: request)
+        task.maximumMessageSize = maximumMessageSize
+        return task
     }
 }
 
