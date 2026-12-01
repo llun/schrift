@@ -1269,7 +1269,7 @@ Final Profile structure (matches the screenshot exactly):
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row.
+5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static
