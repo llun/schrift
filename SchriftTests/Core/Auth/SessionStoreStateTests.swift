@@ -47,6 +47,25 @@ final class SessionStoreStateTests: SessionStoreTestCase {
         XCTAssertNil(userDefaults.url(forKey: key), "left signed out by an earlier version")
     }
 
+    /// A marker the Keychain cannot read (the device is locked at launch) is not a sign-out: the session
+    /// is restored at the next launch, and it needs its address then.
+    func testAnUnreadableSignInMarkerKeepsTheStoredAddress() throws {
+        let key = "dev.llun.Schrift.serverURL"
+        let credentialed = try XCTUnwrap(URL(string: "https://alice:secret@docs.example.org"))
+        let keychain = FakeKeychainStore()
+        try SessionStore(userDefaults: userDefaults, keychain: keychain).signIn(serverURL: credentialed)
+
+        keychain.failingLoadKeys = ["dev.llun.Schrift.isAuthenticated"]
+        let locked = SessionStore(userDefaults: userDefaults, keychain: keychain)
+        XCTAssertFalse(locked.isAuthenticated)
+        XCTAssertEqual(userDefaults.url(forKey: key), credentialed)
+
+        keychain.failingLoadKeys = []
+        let unlocked = SessionStore(userDefaults: userDefaults, keychain: keychain)
+        XCTAssertTrue(unlocked.isAuthenticated)
+        XCTAssertEqual(unlocked.serverURL, credentialed)
+    }
+
     func testStateReloadsFromStorageOnFreshInit() throws {
         let keychain = FakeKeychainStore()
         let first = SessionStore(userDefaults: userDefaults, keychain: keychain)

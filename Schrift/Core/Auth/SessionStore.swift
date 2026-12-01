@@ -194,7 +194,9 @@ final class SessionStore {
         self.serverURL = userDefaults.url(forKey: Self.serverURLKey)
         let marker = Result { try keychain.load(forKey: Self.authenticatedKeychainKey) }
         self.isAuthenticated = (try? marker.get()) != nil
-        if !isAuthenticated, let stored = serverURL, urlHasCredentials(stored) {
+        // Only a marker the Keychain says is absent: one it could not read (a locked device) may belong
+        // to a session that is signed in, and that session needs its address at the next launch.
+        if case .success(nil) = marker, let stored = serverURL, urlHasCredentials(stored) {
             self.serverURL = nil
             userDefaults.removeObject(forKey: Self.serverURLKey)
         }

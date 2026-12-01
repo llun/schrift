@@ -430,8 +430,8 @@ final class MockURLProtocol: URLProtocol {
     /// `urlProtocol(_:wasRedirectedTo:redirectResponse:)` would leave a refusal to the 60 s timeout.
     ///
     /// shortcut: only the task's own delegate is asked (never a session delegate), and the landing
-    /// stub's delay, gate and further redirect are ignored. Upgrade when a test needs a redirect chain
-    /// or a session-wide policy.
+    /// stub's delay, gate, completion callback and further redirect are ignored. Upgrade when a test
+    /// needs a redirect chain or a session-wide policy.
     private func redirect(to target: URL, from response: HTTPURLResponse) {
         var next = request
         next.url = target
