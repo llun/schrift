@@ -1,0 +1,21 @@
+Schrift/DesignSystem/Components/AccessibilityAnnouncement.swift
+  s_1e3c10bb1bb080::t_045c4cc548ec46 4-7,13-26,32-33,37-39
+SchriftTests/DesignSystem/Components/AccessibilityAnnouncementTests.swift
+  s_1e3c10bb1bb080::t_8931742c0cb0aa 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4f91d91ccaa9d4d40778dc3a744212ab2417f77",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
