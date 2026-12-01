@@ -77,10 +77,10 @@ Do **not** do any of the following without explicit human sign-off:
 - **Never add telemetry, analytics, crash reporting, or any network call to a
   third-party host.** The app only talks to the user's self-hosted server; no
   beacons, remote logging, or hardcoded external endpoints.
-- **Never upload a photo's original metadata.** `preparedJPEGData` re-encodes from a
-  bare `CGImage` so EXIF — **including GPS coordinates** — is stripped. Copying the
-  source properties into `CGImageDestinationAddImage` would silently geotag every
-  upload; `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata` locks it.
+- **Never upload original photo or video metadata.** `preparedJPEGData` re-encodes
+  a bare `CGImage` to strip EXIF/GPS (never copy source properties into
+  `CGImageDestinationAddImage`); `preparedVideoData` copies tracks, not metadata
+  (QuickTime/MPEG-4; other containers go as picked). Tests lock both.
 - **Never turn a server-supplied string into a request URL or an embedded document
   URL without pinning it to the server origin.** `URL(string:relativeTo:)` does not
   do this: `//evil.com/x` resolves to `https://evil.com/x`. `checkMedia(path:)` and
