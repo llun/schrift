@@ -1,0 +1,27 @@
+Schrift/Features/Connect/RecentServersStore.swift
+  s_1e3c10bb1bb080::t_8de16e85dca1f3 22-27
+SchriftTests/Core/Networking/DocsAPIClientTests.swift
+  s_1e3c10bb1bb080::t_8de16e85dca1f3 402
+SchriftTests/Features/Connect/RecentServersStoreTests.swift
+  s_1e3c10bb1bb080::t_8de16e85dca1f3 64-65,67,69,71-72,74
+  s_1e3c10bb1bb080::t_e89f60c1b832f3 66,68,70,73
+  s_1e3c10bb1bb080::t_bb9e7d45c9d74e 63
+SchriftTests/Core/Networking/MockURLProtocol.swift
+  s_1e3c10bb1bb080::t_8de16e85dca1f3 30,338,342,345,431-434,444-447,452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8cc7d8ba0357d64924e403bbb921e6501c8292e1",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
