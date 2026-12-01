@@ -1,0 +1,22 @@
+SchriftTests/Core/Networking/DocumentEndpointsTests.swift
+  s_1e3c10bb1bb080::t_f6699e7ee2bee5 27-34,66-78
+  s_1e3c10bb1bb080::t_41655e00f52789 79
+Schrift/Core/Networking/DocumentEndpoints.swift
+  s_1e3c10bb1bb080::t_9c95241d63e744 21-25,125-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c9a3634cd5f743bbacb2a36d526bdcdb892dcd3e",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
