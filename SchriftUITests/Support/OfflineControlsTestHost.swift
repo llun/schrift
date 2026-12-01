@@ -192,10 +192,17 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
             : "Cached readable body"
     }
 
-    /// `--long-list` adds enough rows for Home's large title to collapse on scroll.
+    /// `--long-list` adds enough rows for Home's large title to collapse on scroll. `--paged-list`
+    /// serves the list as two pages: 20 rows that say there is more, then 5 for `page=2`.
+    static let isPaged = ProcessInfo.processInfo.arguments.contains("--paged-list")
     static let page: Data = {
+        if isPaged { return listPage(1...20, count: 25, hasNext: true) }
         let count = ProcessInfo.processInfo.arguments.contains("--long-list") ? 31 : 1
-        let rows = (1...count).map { index in
+        return listPage(1...count, count: count, hasNext: false)
+    }()
+
+    static func listPage(_ indices: ClosedRange<Int>, count: Int, hasNext: Bool) -> Data {
+        let rows = indices.map { index in
             """
             {"id":"11111111-1111-4111-8111-\(String(format: "%012ld", index == 1 ? 111_111_111_111 : index))",
              "title":"\(index == 1 ? "Offline fixture" : "Long list row \(index)")",
@@ -204,8 +211,9 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
              "created_at":"2026-01-15T10:30:00Z","updated_at":"2026-01-15T10:30:00Z"}
             """
         }
-        return Data("{\"count\":\(count),\"results\":[\(rows.joined(separator: ","))]}".utf8)
-    }()
+        let next = hasNext ? "\"https://docs.example.org/api/v1.0/documents/?page=2\"" : "null"
+        return Data("{\"count\":\(count),\"next\":\(next),\"results\":[\(rows.joined(separator: ","))]}".utf8)
+    }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -265,6 +273,8 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
         } else if path.contains("favorite_list") || path.contains("favorites") {
             // Docs 5.7+ (this fixture's 6.0.0 config) lists pins at `documents/favorites/`.
             body = Data("{\"count\":0,\"results\":[]}".utf8)
+        } else if Self.isPaged, request.url?.query?.contains("page=2") == true {
+            body = Self.listPage(21...25, count: 25, hasNext: false)
         } else {
             body = Self.page
         }
