@@ -437,4 +437,85 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "evil.example"), 0)
         XCTAssertNil(box.cookie)
     }
+
+    /// A handover cookie scoped to `/api/` is not one of the server root's: the confirmation
+    /// must still send it, and mirroring its store back must not delete it.
+    func testAnAPIScopedHandoverCookieIsSentAndSurvives() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let box = CookieHeaderBox()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { request in
+            box.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        cookieStorage.setCookie(
+            try XCTUnwrap(
+                HTTPCookie(properties: [
+                    .domain: "docs.llun.dev", .path: "/api/", .name: "docs_sessionid", .value: "fake-api-session",
+                ])))
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(box.cookie, "docs_sessionid=fake-api-session")
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-api-session"])
+    }
+
+    /// A cookie the server deletes on the confirming answer (`Max-Age=0`) is deleted from the
+    /// shared store too once the confirmation is current.
+    func testACookieACurrentConfirmationDeletesIsRemovedFromTheSharedStore() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200, headers: ["Set-Cookie": "docs_flag=; Max-Age=0; Path=/"],
+                body: Data("{}".utf8), error: nil)
+        }
+        for (name, value) in [("docs_sessionid", "fake-fresh-session"), ("docs_flag", "fake-flag-value")] {
+            cookieStorage.setCookie(
+                try XCTUnwrap(
+                    HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: name, .value: value])))
+        }
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-fresh-session"])
+    }
+
+    /// A stale confirmation's deletion is not mirrored: the shared store is a later login's now.
+    func testACookieAStaleConfirmationDeletesStaysInTheSharedStore() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200, headers: ["Set-Cookie": "docs_flag=; Max-Age=0; Path=/"],
+                body: Data("{}".utf8), error: nil, releasedBy: gate)
+        }
+        for (name, value) in [("docs_sessionid", "fake-fresh-session"), ("docs_flag", "fake-flag-value")] {
+            cookieStorage.setCookie(
+                try XCTUnwrap(
+                    HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: name, .value: value])))
+        }
+
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        // A later login's web view writes its cookies while this confirmation is on the wire.
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-fresh-session", "fake-flag-value"])
+    }
+
+    /// The production factory confirms on a private cookie store, never the shared one.
+    func testTheDefaultFactoryConfirmsOnAPrivateCookieStore() async throws {
+        let viewModel = ReauthenticationViewModel(
+            serverURL: serverURL,
+            sessionStore: SessionStore(
+                userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage()))
+
+        let store = await viewModel.apiClientFactory(serverURL, []).confirmationCookieStore
+
+        XCTAssertFalse(try XCTUnwrap(store) === HTTPCookieStorage.shared)
+    }
 }

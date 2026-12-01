@@ -17,18 +17,17 @@ final class ReauthenticationViewModel {
 
     let serverURL: URL
     let sessionStore: SessionStore
-    private let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
+    /// Not private: a test proves the production default confirms on a private cookie store.
+    let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
 
     init(
         serverURL: URL,
         sessionStore: SessionStore,
-        apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = { serverURL, cookies in
-            // Deliberately the default client (no onSessionExpired hook): a
-            // still-401 confirmation shows the inline error below instead of
-            // re-poking the reauthentication flag mid-flow. Its own cookie store
-            // keeps a stale confirmation's `Set-Cookie` out of the shared one.
-            DocsAPIClient.confirmation(serverURL: serverURL, cookies: cookies)
-        }
+        // Deliberately no onSessionExpired hook: a still-401 confirmation shows the inline
+        // error below instead of re-poking the reauthentication flag mid-flow. Its own cookie
+        // store keeps a stale confirmation's `Set-Cookie` out of the shared one.
+        apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = DocsAPIClient.confirmation(
+            serverURL:cookies:)
     ) {
         self.serverURL = serverURL
         self.sessionStore = sessionStore
@@ -70,7 +69,8 @@ final class ReauthenticationViewModel {
             guard sessionStore.isAuthenticated, !sessionStore.isSigningOut,
                 sessionStore.signInGeneration == generation, isCurrent()
             else {
-                // Signed out meanwhile: the confirmation may have set cookies after the delete.
+                // Signed out meanwhile: the login web view may have written its cookies after
+                // the delete (the confirmation's own stay in its private store).
                 // (Signed in, a newer login owns the identity; leave it be.)
                 if !sessionStore.isAuthenticated { sessionStore.discardStaleLoginCookies(token) }
                 return true
@@ -78,14 +78,15 @@ final class ReauthenticationViewModel {
             return false
         }
         guard !isStale() else { return false }
-        let client = apiClientFactory(serverURL, sessionStore.sessionCookies(for: serverURL))
+        let handover = sessionStore.sessionCookies(for: serverURL)
+        let client = apiClientFactory(serverURL, handover)
         do {
             let userID = try await client.confirmSession()
-            let cookies = await client.confirmationCookies(for: serverURL)
+            let cookies = await client.confirmationCookies()
             if isStale() { return false }
             // Only a current confirmation may install its own `Set-Cookie`: a stale one's
             // belongs to a session a later login has already replaced.
-            sessionStore.installConfirmationCookies(cookies, for: serverURL)
+            sessionStore.installConfirmationCookies(cookies, replacing: handover, for: serverURL)
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             return true
         } catch {

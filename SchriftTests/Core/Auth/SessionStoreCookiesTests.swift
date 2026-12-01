@@ -316,16 +316,25 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
     }
 
     /// A confirmation's cookies go in with `setCookies(_:for:)`, so one for another domain (a
-    /// hostile `Domain=` on the server's answer) never reaches the shared store.
-    func testConfirmationCookiesForAnotherDomainAreNotInstalled() {
-        let cookieStorage = FakeCookieStorage()
+    /// hostile `Domain=` on the server's answer) never reaches the shared store, while one
+    /// scoped to `/api/` does. A real store, so Foundation's own domain rule is the one tested.
+    func testConfirmationCookiesForAnotherDomainAreNotInstalled() throws {
+        let cookieStorage = try XCTUnwrap(URLSessionConfiguration.ephemeral.httpCookieStorage)
         let store = SessionStore(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookieStorage)
+        let apiScoped = try XCTUnwrap(
+            HTTPCookie(properties: [
+                .domain: "docs.llun.dev", .path: "/api/", .name: "csrftoken", .value: "fake-csrf-value",
+            ]))
 
         store.installConfirmationCookies(
-            [makeCookie(value: "fake-rotated-session"), makeIdPCookie(name: "planted", value: "fake-foreign-value")],
-            for: serverURL)
+            [
+                makeCookie(value: "fake-rotated-session"), apiScoped,
+                makeIdPCookie(name: "planted", value: "fake-foreign-value"),
+            ],
+            replacing: [], for: serverURL)
 
-        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-rotated-session"])
+        XCTAssertEqual(
+            Set((cookieStorage.cookies ?? []).map(\.value)), ["fake-rotated-session", "fake-csrf-value"])
     }
 }

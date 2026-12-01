@@ -6,7 +6,7 @@ actor DocsAPIClient {
     private let cookieProvider: @Sendable () -> [HTTPCookie]
     /// The sign-in confirmation's private cookie store (`confirmation`); nil for every other
     /// client. Its requests also follow a redirect only within the server.
-    private let confirmationCookieStore: HTTPCookieStorage?
+    let confirmationCookieStore: HTTPCookieStorage?
     /// Fired on every real 401 (before `.sessionExpired` is thrown) so the app
     /// can raise its re-login flow. Consumers must be idempotent — concurrent
     /// requests can all 401 at once. Production default is a no-op.
@@ -79,13 +79,17 @@ actor DocsAPIClient {
         return configuration
     }
 
-    /// A client for the login flows' confirming `GET users/me/` (and Connect's `config/`).
-    /// Its store starts with the handover's `cookies` and takes the server's `Set-Cookie` as
-    /// URLSession normally would, so a stale confirmation's answer never reaches the shared
-    /// store; the caller copies `confirmationCookies(for:)` there only once it is current.
+    /// A client for the login flows' confirming `GET users/me/` (and Connect's `config/`), and
+    /// both view models' production `apiClientFactory`. Its store starts with the handover's
+    /// `cookies` and takes the server's `Set-Cookie` as URLSession normally would, so a stale
+    /// confirmation's answer never reaches the shared store; the caller copies
+    /// `confirmationCookies()` there only once it is current.
+    static func confirmation(serverURL: URL, cookies: [HTTPCookie]) -> DocsAPIClient {
+        confirmation(serverURL: serverURL, cookies: cookies, configuration: confirmationConfiguration())
+    }
+
     static func confirmation(
-        serverURL: URL, cookies: [HTTPCookie],
-        configuration: URLSessionConfiguration = confirmationConfiguration()
+        serverURL: URL, cookies: [HTTPCookie], configuration: URLSessionConfiguration
     ) -> DocsAPIClient {
         let store = configuration.httpCookieStorage
         store?.setCookies(cookies, for: serverURL, mainDocumentURL: nil)
@@ -98,9 +102,15 @@ actor DocsAPIClient {
         )
     }
 
-    /// The confirmation's cookies for `serverURL`: the handover's, as the server's answers left them.
-    func confirmationCookies(for serverURL: URL) -> [HTTPCookie] {
-        confirmationCookieStore?.cookies(for: serverURL) ?? []
+    /// Every cookie in the confirmation's store, whatever its path: the handover's, as the
+    /// server's answers left them. A cookie the server deleted is missing.
+    func confirmationCookies() -> [HTTPCookie] {
+        confirmationCookieStore?.cookies ?? []
+    }
+
+    deinit {
+        // The confirmation's session keeps its store, a copy of the session cookies, until invalidated.
+        if confirmationCookieStore != nil { session.finishTasksAndInvalidate() }
     }
 
     init(

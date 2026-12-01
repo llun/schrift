@@ -417,4 +417,44 @@ final class ConnectViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorKey)
         XCTAssertTrue(log.methods.isEmpty)
     }
+
+    /// A cookie the server deletes on the confirming answer is deleted from the shared store
+    /// too, once the login is still current after the config fetch.
+    func testACookieACurrentConfirmationDeletesIsRemovedFromTheSharedStore() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let viewModel = makeViewModel(
+            cookieStorage: cookieStorage,
+            stub: signInStub(
+                identity: .init(
+                    statusCode: 200, headers: ["Set-Cookie": "docs_flag=; Max-Age=0; Path=/"],
+                    body: Data(#"{"id":"11111111-1111-4111-8111-111111111111"}"#.utf8), error: nil),
+                config: docs6ConfigStub))
+        for (name, value) in [("docs_sessionid", "fake-fresh-session"), ("docs_flag", "fake-flag-value")] {
+            cookieStorage.setCookie(
+                try XCTUnwrap(
+                    HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: name, .value: value])))
+        }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+
+        try await completeLogin(viewModel)
+
+        XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-fresh-session"])
+    }
+
+    /// The production factory confirms on a private cookie store, never the shared one.
+    func testTheDefaultFactoryConfirmsOnAPrivateCookieStore() async throws {
+        let viewModel = ConnectViewModel(
+            sessionStore: SessionStore(
+                userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage()),
+            recentServers: RecentServersStore(userDefaults: userDefaults),
+            serverCapabilities: ServerCapabilityStore(userDefaults: userDefaults),
+            serverConfigStore: ServerConfigStore(userDefaults: userDefaults))
+        let serverURL = try XCTUnwrap(URL(string: "https://docs.llun.dev"))
+
+        let store = await viewModel.apiClientFactory(serverURL, []).confirmationCookieStore
+
+        XCTAssertFalse(try XCTUnwrap(store) === HTTPCookieStorage.shared)
+    }
 }

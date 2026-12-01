@@ -482,9 +482,7 @@ final class DocsAPIClientTests: XCTestCase {
         _ = try await client.get("users/me/") as Empty
 
         XCTAssertEqual(MockURLProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"), "sessionid=fake-handover")
-        let cookies = await client.confirmationCookies(for: serverURL)
+        let cookies = await client.confirmationCookies()
         XCTAssertEqual(cookies.map(\.value), ["fake-rotated"])
-        XCTAssertFalse(
-            (HTTPCookieStorage.shared.cookies(for: serverURL) ?? []).contains { $0.value == "fake-rotated" })
     }
 }
