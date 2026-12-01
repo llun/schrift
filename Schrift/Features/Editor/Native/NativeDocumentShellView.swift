@@ -657,10 +657,16 @@ struct NativeDocumentShellView: View {
         }
     }
 
+    /// The cached page's blocks. With the server's origin, a same-server attachment is a card that opens
+    /// through the attachment loader (signed in, cached), not a plain link to Safari.
+    nonisolated static func readOnlyBlocks(_ markdown: String, serverOrigin: String) -> [EditorBlock] {
+        parseEditorBlocks(markdown, serverOrigin: serverOrigin)
+    }
+
     private func readOnlyContent(
         title: String, markdown: String, note: String?, @ViewBuilder notice: () -> some View
     ) -> some View {
-        let blocks = parseEditorBlocks(markdown)
+        let blocks = Self.readOnlyBlocks(markdown, serverOrigin: serverOrigin)
         let numbering = numberedIndices(in: blocks)
         return ScrollView {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {

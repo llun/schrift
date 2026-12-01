@@ -336,7 +336,9 @@ final class PagesTreeViewModel {
             // sub-page is created offline under a synced document, which is the ordinary way
             // one is created at all.
             guard children[parentID] == nil, !hasLocalChildren(of: parentID) else { return }
-            failedLoads.insert(parentID)
+            // A cancelled load (the drawer closed mid-fetch) learned nothing: no error is shown for it
+            // the next time the drawer opens (see Home's `load`). It still collapses, below.
+            if !Task.isCancelled { failedLoads.insert(parentID) }
             // Collapse it again. Left expanded it would render as a node with no
             // children — indistinguishable from a leaf, and with no way back —
             // whereas collapsed it keeps its arrow, and tapping that is the retry.

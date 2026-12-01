@@ -166,6 +166,13 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @ObservationIgnored weak var session: NativeEditorSession?
     /// Durable PR13b media upload coordinator for dropped/pasted media.
     @ObservationIgnored var mediaUploads: NativeMediaUploads?
+
+    /// An edit of the user's reached the journal: the session saves, and "Couldn't upload" goes, as
+    /// this editor's own notice goes with the next edit (in a column too: it shares the uploads).
+    private func didJournal() {
+        onJournaled()
+        mediaUploads?.clearFailure()
+    }
     /// Invoked right before a drop applies so multi-column hosts activate the target column.
     @ObservationIgnored var onMediaDropActivate: (() -> Void)?
     /// An unpredicted IME composition commit (on a block containing inline
@@ -838,7 +845,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     private func handle(_ result: ReplicaResult, selection resolved: ReplicaSelection?) {
         switch result {
         case .applied(let id, let caret, let journaled):
-            if journaled { onJournaled() }
+            if journaled { didJournal() }
             surface.confirm(id)
             settleCopies(after: id, applied: true)
             if let pending = pendingSlashPageLink, pending.commandID == id {
@@ -1014,7 +1021,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             if let id { composition.finish(id) }
             switch result {
             case .committed:
-                onJournaled()
+                didJournal()
                 if let id { surface.confirm(id) }
                 if let pending = pendingCompositionCommit, pending.id == id {
                     pendingCompositionCommit = nil

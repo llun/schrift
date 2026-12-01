@@ -41,6 +41,14 @@ final class AttachmentBlockParsingTests: XCTestCase {
         XCTAssertEqual(stored, shouted)
     }
 
+    /// The offline page reads a cached page with the server's origin, so a same-server attachment is a
+    /// card there too, not a link that opens Safari signed out.
+    func testTheOfflinePageReadsAnAttachmentAsACard() {
+        XCTAssertEqual(
+            NativeDocumentShellView.readOnlyBlocks("[Q3 report.pdf](\(url()))", serverOrigin: serverOrigin).map(\.kind),
+            [.attachment(name: "Q3 report.pdf", url: url())])
+    }
+
     func testWithoutAnOriginTheSameLineStaysAParagraph() {
         let markdown = "[Q3 report.pdf](\(url()))"
         XCTAssertEqual(parseEditorBlocks(markdown).map(\.kind), [.paragraph])
