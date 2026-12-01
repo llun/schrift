@@ -28,17 +28,14 @@ final class LocalizationStoreTests: XCTestCase {
         XCTAssertEqual(store.locale.identifier, "fr")
     }
     /// A key a language table omits resolves to English; one absent from English too resolves to its raw
-    /// key, so a missing translation never renders as an empty string.
+    /// key, so a missing translation never renders as an empty string. Every key has a translation today,
+    /// so a table without one stands in for a new English-first string.
     func testAMissingKeyFallsBackToEnglishThenToItsRawKey() {
+        XCTAssertEqual(LocalizationStore.resolve(.theme_white, in: [:]), Strings_en.table[.theme_white])
+        XCTAssertEqual(LocalizationStore.resolve(.theme_white, in: [.theme_white: "stand-in"]), "stand-in")
+
         let store = LocalizationStore(userDefaults: defaults)
         store.language = .thai
-        guard Strings.table(for: .thai)[.theme_white] == nil else {
-            XCTFail("theme_white is now translated in Thai; pick another key that has no Thai translation")
-            return
-        }
-        XCTAssertEqual(store[.theme_white], Strings_en.table[.theme_white])
-        XCTAssertNotEqual(store[.theme_white], L10nKey.theme_white.rawValue)
-
         XCTAssertNil(Strings_en.table[.search_results_two])
         XCTAssertEqual(store[.search_results_two], L10nKey.search_results_two.rawValue)
     }

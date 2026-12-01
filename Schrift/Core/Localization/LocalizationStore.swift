@@ -41,7 +41,13 @@ final class LocalizationStore {
     }
 
     subscript(_ key: L10nKey) -> String {
-        Strings.table(for: language)[key] ?? Strings_en.table[key] ?? key.rawValue
+        Self.resolve(key, in: Strings.table(for: language))
+    }
+
+    /// A key `table` omits reads in English, and one English lacks too reads as its raw key, so a
+    /// missing translation never shows as an empty string.
+    static func resolve(_ key: L10nKey, in table: [L10nKey: String]) -> String {
+        table[key] ?? Strings_en.table[key] ?? key.rawValue
     }
 
     func format(_ key: L10nKey, _ args: CVarArg...) -> String {

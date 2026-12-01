@@ -167,7 +167,7 @@ enum Strings_th {
 
         // Share sheet
         .share_title: "แชร์",
-        .share_invite_placeholder: "เชิญด้วยชื่อหรืออีเมล",
+        .share_invite_placeholder: "เชิญด้วยชื่อ",
         .share_members_one: "แชร์กับ %d คน",
         .share_members_other: "แชร์กับ %d คน",
         .share_add_people: "เพิ่มบุคคล",
@@ -410,9 +410,9 @@ enum Strings_th {
         .native_editor_chip_mention: "การกล่าวถึง",
         .native_editor_chip_untitled: "หน้าไม่มีชื่อ",
         .native_editor_open_link: "เปิดลิงก์",
-        .native_editor_input_unavailable: "ตัวแก้ไขเนทีฟยังไม่รองรับการป้อนข้อมูลแบบนี้",
-        .native_editor_range_unavailable: "ส่วนที่เลือกมีเนื้อหาที่ตัวแก้ไขเนทีฟยังเปลี่ยนแปลงไม่ได้",
-        .native_editor_paste_too_large: "เนื้อหาที่วางใหญ่เกินไปสำหรับตัวแก้ไขเนทีฟ วางได้ครั้งละไม่เกิน 2,000 บรรทัด",
+        .native_editor_input_unavailable: "ยังไม่รองรับการป้อนข้อมูลแบบนี้",
+        .native_editor_range_unavailable: "ส่วนที่เลือกมีเนื้อหาที่ยังเปลี่ยนแปลงไม่ได้",
+        .native_editor_paste_too_large: "เนื้อหาที่วางใหญ่เกินไป วางได้ครั้งละไม่เกิน 2,000 บรรทัด",
         .native_editor_marked_unavailable: "ยังไม่รองรับการป้อนข้อมูลจากคีย์บอร์ดแบบนี้ เอกสารของคุณถูกเก็บรักษาไว้ในโหมดอ่านอย่างเดียว",
         .native_editor_composition_orphaned:
             "ไม่สามารถเพิ่มข้อความนี้ได้เนื่องจากย่อหน้าเปลี่ยนไป",
@@ -455,7 +455,8 @@ enum Strings_th {
         .native_editor_block_insert_below: "แทรกบล็อกด้านล่าง",
         .native_editor_paste_unavailable: "วางเนื้อหาที่คัดลอกนี้ที่นี่ไม่ได้ ไม่มีการเปลี่ยนแปลงใดๆ",
         .native_editor_preserved_title: "เอกสารถูกเก็บรักษาไว้",
-        .native_editor_preserved_body: "ตัวอ่านเนทีฟยังไม่สามารถแสดงโครงสร้างของเอกสารนี้ได้ เนื้อหาต้นฉบับยังคงถูกเก็บรักษาไว้",
+        .native_editor_preserved_body:
+            "เอกสารนี้มีโครงสร้างที่ Schrift ยังไม่สามารถแสดงได้ เนื้อหาต้นฉบับยังคงถูกเก็บรักษาไว้",
         .profile_server: "เซิร์ฟเวอร์",
         .profile_server_footer: "แอปเชื่อมต่อกับเซิร์ฟเวอร์ Schrift ใดก็ได้โดยใช้เซสชันเว็บที่มีอยู่ของคุณ",
         .profile_connected: "เชื่อมต่อแล้ว",
@@ -501,9 +502,9 @@ enum Strings_th {
             "ภาษาที่เซิร์ฟเวอร์ของคุณใช้สำหรับอีเมลและเนื้อหาที่แชร์ ภาษาของแอปเองอยู่ในการตั้งค่า",
         // Toast
         .toast_link_copied: "คัดลอกลิงก์แล้ว",
-        .native_editor_owned_unavailable_title: "เอกสารเนทีฟไม่พร้อมใช้งาน",
+        .native_editor_owned_unavailable_title: "เปิดหน้านี้ไม่ได้",
         .native_editor_owned_unavailable_body:
-            "เอกสารนี้เป็นของตัวแก้ไขเนทีฟ แต่ไม่สามารถอ่านสำเนาที่บันทึกไว้ได้ เอกสารจะอยู่ในโหมดอ่านอย่างเดียวเพื่อไม่ให้ตัวแก้ไขแบบคลาสสิกเขียนทับ",
+            "ไม่สามารถใช้สำเนาของหน้านี้บนอุปกรณ์นี้ได้ หน้านี้จึงยังคงเป็นโหมดอ่านอย่างเดียวเพื่อปกป้องข้อมูล",
         .profile_recover_drafts: "กู้คืนฉบับร่างที่อ่านไม่ได้",
         .profile_recover_drafts_footer: "ฉบับร่างที่บันทึกไว้บางส่วนอ่านไม่ได้ ลองกู้คืนดู หากกู้คืนไม่สำเร็จจะไม่มีข้อมูลถูกลบ",
         .profile_recover_drafts_title: "กู้คืนฉบับร่าง",
@@ -514,9 +515,9 @@ enum Strings_th {
         .profile_recover_drafts_set_aside_success: "แยกสำเนาที่อ่านไม่ได้ไว้แล้ว แก้ไขเอกสารอื่นได้อีกครั้ง",
         .profile_recover_drafts_failure: "ไม่สามารถกู้คืนฉบับร่างได้ ฉบับร่างยังคงบันทึกอยู่ในอุปกรณ์นี้",
         .native_editor_read_only_unfamiliar_block:
-            "อ่านอย่างเดียว: เอกสารนี้มีบล็อกที่ตัวแก้ไขเนทีฟยังไม่สามารถแก้ไขได้ (%@)",
+            "อ่านอย่างเดียว: เอกสารนี้มีบล็อกที่ยังไม่สามารถแก้ไขที่นี่ได้ (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "ประเภทบล็อกที่ตัวแก้ไขเนทีฟยังไม่รู้จัก",
+        .native_editor_unfamiliar_unknown_block_type: "ประเภทบล็อกที่ Schrift ยังไม่รู้จัก",
         .native_editor_unfamiliar_category_block_type: "ประเภทบล็อกที่ไม่รองรับ",
         .native_editor_unfamiliar_category_block_setting: "การตั้งค่าบล็อกที่ไม่รองรับ",
         .native_editor_unfamiliar_category_nested_content: "เนื้อหาที่ซ้อนกัน",
@@ -534,5 +535,53 @@ enum Strings_th {
         .native_editor_block_columns: "คอลัมน์",
         .native_editor_block_heading: "หัวข้อ",
         .native_editor_block_paragraph: "ย่อหน้า",
+        .profile_theme: "ธีม",
+        .theme_white: "ขาว",
+        .theme_mist: "หมอก",
+        .theme_paper: "กระดาษ",
+        .theme_white_description: "คมชัดและคุ้นเคย",
+        .theme_mist_description: "พื้นหลังโทนเย็นที่นุ่มนวลขึ้น",
+        .theme_paper_description: "สีงาช้างอุ่นและสีถ่าน",
+        .theme_footer:
+            "ใช้ทั่วทั้ง Schrift ทั้งโทนสีสว่างและสีมืด เอกสารและไฟล์ส่งออกของคุณยังคงเหมือนเดิม",
+        .theme_specimen_title: "บันทึกการประชุม",
+        .theme_specimen_chip: "แผนงาน",
+        .versions_web_only: "เซิร์ฟเวอร์นี้เก็บประวัติเวอร์ชันไว้บนเว็บ",
+        .native_editor_input_busy:
+            "ยังกำลังบันทึกข้อความที่พิมพ์ก่อนหน้า ลองกดปุ่มนั้นอีกครั้งในอีกสักครู่",
+        .profile_native_editor_diagnostics: "คัดลอกข้อมูลวินิจฉัยตัวแก้ไข",
+        .toast_diagnostics_copied: "คัดลอกข้อมูลวินิจฉัยแล้ว",
+        .server_unsupported: "เซิร์ฟเวอร์นี้ต้องใช้ Docs 6 ขึ้นไป",
+        .native_editor_open_failed_title: "เปิดเอกสารนี้ไม่ได้",
+        .native_editor_open_failed_body: "ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+        .native_editor_unreadable_title: "อ่านเอกสารนี้ไม่ได้",
+        .native_editor_unreadable_body:
+            "ไม่สามารถอ่านสำเนาบนเซิร์ฟเวอร์ได้ ไม่มีการเปลี่ยนแปลงใดๆ บนอุปกรณ์นี้",
+        .native_editor_seed_failed_title: "บันทึกเอกสารนี้บนอุปกรณ์นี้ไม่ได้",
+        .native_editor_seed_failed_body:
+            "พื้นที่จัดเก็บข้อมูลของอุปกรณ์ไม่พร้อมใช้งาน ไม่มีการเปลี่ยนแปลงใดๆ โปรดลองอีกครั้ง",
+        .native_editor_offline_never_opened_title: "เชื่อมต่ออินเทอร์เน็ตเพื่อเปิดหน้านี้",
+        .native_editor_offline_never_opened_body:
+            "หน้านี้ยังไม่เคยเปิดบนอุปกรณ์นี้มาก่อน จึงไม่มีเนื้อหาแสดงแบบออฟไลน์",
+        .toast_text_copied: "คัดลอกข้อความแล้ว",
+        .native_editor_waiting_classic_offline: "กำลังรอซิงค์การแก้ไขออฟไลน์ของคุณ",
+        .native_editor_waiting_classic_syncing: "กำลังซิงค์…",
+        .native_editor_waiting_classic_failed: "ซิงค์ไม่ได้",
+        .native_editor_waiting_classic_copy_text: "คัดลอกข้อความ",
+        .native_editor_waiting_classic_discard_title: "ละทิ้งการแก้ไขออฟไลน์หรือไม่",
+        .native_editor_waiting_classic_discard_message:
+            "การเปลี่ยนแปลงที่ยังไม่ได้ซิงค์บนอุปกรณ์นี้จะถูกลบอย่างถาวร",
+        .native_editor_paste_and_match_style: "วางและปรับให้เข้ากับรูปแบบ",
+        .native_editor_drag_handle: "ลากเพื่อจัดลำดับใหม่",
+        .native_editor_drag_moved_to_top: "ย้ายไปด้านบนสุดแล้ว",
+        .native_editor_drag_moved_before: "ย้ายไปก่อน %@ แล้ว",
+        .native_editor_drag_moved_after: "ย้ายไปหลัง %@ แล้ว",
+        .native_editor_drag_moved_inside: "ย้ายไปไว้ใน %@ แล้ว",
+        .native_editor_drag_nested_count: "+%d ซ้อนอยู่",
+        .native_editor_empty_hint: "พิมพ์ '/' เพื่อดูคำสั่ง",
+        .editor_read_only_account_unconfirmed: "กำลังตรวจสอบบัญชีของคุณ…",
+        .editor_read_only_another_account:
+            "หน้านี้มีการเปลี่ยนแปลงที่ยังไม่ได้ส่งจากบัญชีอื่นบนอุปกรณ์นี้ คุณสามารถแก้ไขได้หลังจากซิงค์เสร็จ",
+        .editor_offline_cached_read_only: "เชื่อมต่ออินเทอร์เน็ตเพื่อแก้ไขหน้านี้",
     ]
 }

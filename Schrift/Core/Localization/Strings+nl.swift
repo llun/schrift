@@ -171,7 +171,7 @@ enum Strings_nl {
 
         // Share sheet
         .share_title: "Delen",
-        .share_invite_placeholder: "Uitnodigen via naam of e-mail",
+        .share_invite_placeholder: "Uitnodigen op naam",
         .share_members_one: "Gedeeld met %d persoon",
         .share_members_other: "Gedeeld met %d personen",
         .share_add_people: "Personen toevoegen",
@@ -417,10 +417,9 @@ enum Strings_nl {
         .native_editor_chip_mention: "Vermelding",
         .native_editor_chip_untitled: "Naamloze pagina",
         .native_editor_open_link: "Link openen",
-        .native_editor_input_unavailable: "Deze invoer wordt nog niet ondersteund in de native editor.",
-        .native_editor_range_unavailable: "Deze selectie bevat inhoud die de native editor nog niet kan wijzigen.",
-        .native_editor_paste_too_large:
-            "Deze plakactie is te groot voor de native editor. Plak maximaal 2.000 regels tegelijk.",
+        .native_editor_input_unavailable: "Deze invoer wordt nog niet ondersteund.",
+        .native_editor_range_unavailable: "Deze selectie bevat inhoud die nog niet kan worden gewijzigd.",
+        .native_editor_paste_too_large: "Deze plakactie is te groot. Plak maximaal 2.000 regels tegelijk.",
         .native_editor_marked_unavailable:
             "Deze toetsenbordinvoer wordt nog niet ondersteund. Je document is behouden in alleen-lezenmodus.",
         .native_editor_composition_orphaned:
@@ -467,7 +466,7 @@ enum Strings_nl {
             "Deze gekopieerde inhoud kan hier niet worden geplakt. Er is niets gewijzigd.",
         .native_editor_preserved_title: "Document behouden",
         .native_editor_preserved_body:
-            "De native lezer kan de structuur van dit document nog niet weergeven. De oorspronkelijke inhoud blijft behouden.",
+            "Dit document heeft een structuur die Schrift nog niet kan weergeven. De oorspronkelijke inhoud blijft behouden.",
         .profile_server: "Server",
         .profile_server_footer: "De app maakt verbinding met elke Schrift-server via uw bestaande websessie.",
         .profile_connected: "Verbonden",
@@ -514,9 +513,9 @@ enum Strings_nl {
             "De taal die je server gebruikt voor e-mails en gedeelde inhoud. De taal van de app vind je bij Voorkeuren.",
         // Toast
         .toast_link_copied: "Link gekopieerd",
-        .native_editor_owned_unavailable_title: "Native document niet beschikbaar",
+        .native_editor_owned_unavailable_title: "Deze pagina kan niet worden geopend",
         .native_editor_owned_unavailable_body:
-            "Dit document hoort bij de native editor, maar de opgeslagen kopie kan niet worden gelezen. Het blijft alleen-lezen zodat de klassieke editor het niet kan overschrijven.",
+            "De kopie van deze pagina op dit apparaat kan niet worden gebruikt, dus de pagina blijft alleen-lezen om hem te beschermen.",
         .profile_recover_drafts: "Onleesbare concepten herstellen",
         .profile_recover_drafts_footer:
             "Sommige opgeslagen concepten konden niet worden gelezen. Probeer ze te herstellen; er wordt niets verwijderd als het herstellen mislukt.",
@@ -530,9 +529,9 @@ enum Strings_nl {
         .profile_recover_drafts_failure:
             "De concepten konden niet worden hersteld. Ze blijven op dit apparaat opgeslagen.",
         .native_editor_read_only_unfamiliar_block:
-            "Alleen-lezen: dit document bevat een blok dat de native editor nog niet kan bewerken (%@)",
+            "Alleen-lezen: dit document bevat een blok dat hier nog niet kan worden bewerkt (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "een bloktype dat de native editor niet kent",
+        .native_editor_unfamiliar_unknown_block_type: "een bloktype dat Schrift niet kent",
         .native_editor_unfamiliar_category_block_type: "niet-ondersteund bloktype",
         .native_editor_unfamiliar_category_block_setting: "niet-ondersteunde blokinstelling",
         .native_editor_unfamiliar_category_nested_content: "geneste inhoud",
@@ -550,5 +549,53 @@ enum Strings_nl {
         .native_editor_block_columns: "Kolommen",
         .native_editor_block_heading: "Kop",
         .native_editor_block_paragraph: "Alinea",
+
+        .profile_theme: "Thema",
+        .theme_white: "Wit",
+        .theme_mist: "Nevel",
+        .theme_paper: "Papier",
+        .theme_white_description: "Helder en vertrouwd",
+        .theme_mist_description: "Een koeler, zachter canvas",
+        .theme_paper_description: "Warm ivoor en houtskool",
+        .theme_footer:
+            "Geldt in heel Schrift, met lichte en donkere kleuren. Je documenten en exports blijven hetzelfde.",
+        .theme_specimen_title: "Vergadernotities",
+        .theme_specimen_chip: "Routekaart",
+        .versions_web_only: "Deze server bewaart de versiegeschiedenis op het web.",
+        .native_editor_input_busy: "Eerder getypte tekst wordt nog opgeslagen. Probeer die toets zo meteen opnieuw.",
+        .profile_native_editor_diagnostics: "Diagnostiek van de editor kopiëren",
+        .toast_diagnostics_copied: "Diagnostiek gekopieerd",
+        .server_unsupported: "Deze server vereist Docs 6 of nieuwer",
+        .native_editor_open_failed_title: "Kan dit document niet openen",
+        .native_editor_open_failed_body: "Controleer je verbinding en probeer het opnieuw.",
+        .native_editor_unreadable_title: "Kan dit document niet lezen",
+        .native_editor_unreadable_body:
+            "De kopie op de server kan niet worden gelezen. Er is niets op dit apparaat gewijzigd.",
+        .native_editor_seed_failed_title: "Kan dit document niet op dit apparaat opslaan",
+        .native_editor_seed_failed_body:
+            "De opslag van het apparaat is niet beschikbaar. Er is niets gewijzigd; probeer het opnieuw.",
+        .native_editor_offline_never_opened_title: "Ga online om deze pagina te openen",
+        .native_editor_offline_never_opened_body:
+            "Deze pagina is nog niet op dit apparaat geopend, dus er is offline niets om te tonen.",
+        .toast_text_copied: "Tekst gekopieerd",
+        .native_editor_waiting_classic_offline: "Wachten om je offline wijzigingen te synchroniseren",
+        .native_editor_waiting_classic_syncing: "Synchroniseren…",
+        .native_editor_waiting_classic_failed: "Synchroniseren mislukt",
+        .native_editor_waiting_classic_copy_text: "Tekst kopiëren",
+        .native_editor_waiting_classic_discard_title: "Offline wijzigingen weggooien?",
+        .native_editor_waiting_classic_discard_message:
+            "Je niet-gesynchroniseerde wijzigingen op dit apparaat worden permanent verwijderd.",
+        .native_editor_paste_and_match_style: "Plak en pas stijl aan",
+        .native_editor_drag_handle: "Sleep om te herordenen",
+        .native_editor_drag_moved_to_top: "Naar boven verplaatst",
+        .native_editor_drag_moved_before: "Verplaatst vóór %@",
+        .native_editor_drag_moved_after: "Verplaatst na %@",
+        .native_editor_drag_moved_inside: "Binnen %@ verplaatst",
+        .native_editor_drag_nested_count: "+%d genest",
+        .native_editor_empty_hint: "Typ \"/\" voor opdrachten",
+        .editor_read_only_account_unconfirmed: "Je account wordt gecontroleerd…",
+        .editor_read_only_another_account:
+            "Deze pagina heeft niet-verzonden wijzigingen van een ander account op dit apparaat. Je kunt hem bewerken zodra die zijn gesynchroniseerd.",
+        .editor_offline_cached_read_only: "Ga online om deze pagina te bewerken",
     ]
 }

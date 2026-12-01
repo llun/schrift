@@ -169,7 +169,7 @@ enum Strings_pt {
 
         // Share sheet
         .share_title: "Partilhar",
-        .share_invite_placeholder: "Convidar por nome ou e-mail",
+        .share_invite_placeholder: "Convidar por nome",
         .share_members_one: "Partilhado com %d pessoa",
         .share_members_other: "Partilhado com %d pessoas",
         .share_add_people: "Adicionar pessoas",
@@ -415,11 +415,9 @@ enum Strings_pt {
         .native_editor_chip_mention: "Menção",
         .native_editor_chip_untitled: "Página sem título",
         .native_editor_open_link: "Abrir link",
-        .native_editor_input_unavailable: "Esta entrada ainda não é suportada no editor nativo.",
-        .native_editor_range_unavailable:
-            "Esta seleção inclui conteúdo que o editor nativo ainda não consegue alterar.",
-        .native_editor_paste_too_large:
-            "Esta colagem é grande demais para o editor nativo. Cole até 2.000 linhas de cada vez.",
+        .native_editor_input_unavailable: "Esta entrada ainda não é suportada.",
+        .native_editor_range_unavailable: "Esta seleção inclui conteúdo que ainda não pode ser alterado.",
+        .native_editor_paste_too_large: "Esta colagem é grande demais. Cole até 2.000 linhas de cada vez.",
         .native_editor_marked_unavailable:
             "Esta entrada de teclado ainda não é suportada. O documento foi preservado em modo somente leitura.",
         .native_editor_composition_orphaned:
@@ -465,7 +463,7 @@ enum Strings_pt {
         .native_editor_paste_unavailable: "Não é possível colar aqui este conteúdo copiado. Nada foi alterado.",
         .native_editor_preserved_title: "Documento preservado",
         .native_editor_preserved_body:
-            "O leitor nativo ainda não consegue apresentar a estrutura deste documento. O conteúdo original está preservado.",
+            "Este documento tem uma estrutura que o Schrift ainda não consegue apresentar. O conteúdo original está preservado.",
         .profile_server: "Servidor",
         .profile_server_footer: "O aplicativo se conecta a qualquer servidor Schrift usando sua sessão web existente.",
         .profile_connected: "Conectado",
@@ -512,9 +510,9 @@ enum Strings_pt {
             "O idioma que seu servidor usa para e-mails e conteúdo compartilhado. O idioma do aplicativo está em Preferências.",
         // Toast
         .toast_link_copied: "Link copiado",
-        .native_editor_owned_unavailable_title: "Documento nativo indisponível",
+        .native_editor_owned_unavailable_title: "Não é possível abrir esta página",
         .native_editor_owned_unavailable_body:
-            "Este documento pertence ao editor nativo, mas a cópia guardada não pode ser lida. Permanece só de leitura para que o editor clássico não o possa substituir.",
+            "A cópia desta página neste dispositivo não pode ser usada, por isso a página fica só de leitura para a proteger.",
         .profile_recover_drafts: "Recuperar rascunhos ilegíveis",
         .profile_recover_drafts_footer:
             "Alguns rascunhos guardados não puderam ser lidos. Tente recuperá-los; nada é eliminado se a recuperação falhar.",
@@ -528,9 +526,9 @@ enum Strings_pt {
         .profile_recover_drafts_failure:
             "Não foi possível recuperar os rascunhos. Continuam guardados neste dispositivo.",
         .native_editor_read_only_unfamiliar_block:
-            "Só de leitura: este documento tem um bloco que o editor nativo ainda não consegue editar (%@)",
+            "Só de leitura: este documento tem um bloco que ainda não pode ser editado aqui (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "um tipo de bloco que o editor nativo não conhece",
+        .native_editor_unfamiliar_unknown_block_type: "um tipo de bloco que o Schrift não conhece",
         .native_editor_unfamiliar_category_block_type: "tipo de bloco não suportado",
         .native_editor_unfamiliar_category_block_setting: "definição de bloco não suportada",
         .native_editor_unfamiliar_category_nested_content: "conteúdo aninhado",
@@ -548,5 +546,52 @@ enum Strings_pt {
         .native_editor_block_columns: "Colunas",
         .native_editor_block_heading: "Título",
         .native_editor_block_paragraph: "Parágrafo",
+
+        .profile_theme: "Tema",
+        .theme_white: "Branco",
+        .theme_mist: "Névoa",
+        .theme_paper: "Papel",
+        .theme_white_description: "Nítido e familiar",
+        .theme_mist_description: "Uma tela mais suave e fria",
+        .theme_paper_description: "Marfim quente e carvão",
+        .theme_footer:
+            "Aplica-se a todo o Schrift, com paletas claras e escuras. Os seus documentos e exportações mantêm-se iguais.",
+        .theme_specimen_title: "Notas de reunião",
+        .theme_specimen_chip: "Roteiro",
+        .versions_web_only: "Este servidor guarda o histórico de versões na web.",
+        .native_editor_input_busy: "Ainda a guardar o que escreveu antes. Tente essa tecla novamente daqui a pouco.",
+        .profile_native_editor_diagnostics: "Copiar diagnósticos do editor",
+        .toast_diagnostics_copied: "Diagnósticos copiados",
+        .server_unsupported: "Este servidor requer o Docs 6 ou posterior",
+        .native_editor_open_failed_title: "Não foi possível abrir este documento",
+        .native_editor_open_failed_body: "Verifique a sua ligação e tente novamente.",
+        .native_editor_unreadable_title: "Não foi possível ler este documento",
+        .native_editor_unreadable_body: "Não é possível ler a cópia do servidor. Nada foi alterado neste dispositivo.",
+        .native_editor_seed_failed_title: "Não foi possível guardar este documento neste dispositivo",
+        .native_editor_seed_failed_body:
+            "O armazenamento do dispositivo não está disponível. Nada foi alterado; tente novamente.",
+        .native_editor_offline_never_opened_title: "Fique online para abrir esta página",
+        .native_editor_offline_never_opened_body:
+            "Esta página ainda não foi aberta neste dispositivo, por isso não há nada para mostrar offline.",
+        .toast_text_copied: "Texto copiado",
+        .native_editor_waiting_classic_offline: "A aguardar a sincronização das suas alterações offline",
+        .native_editor_waiting_classic_syncing: "A sincronizar…",
+        .native_editor_waiting_classic_failed: "Não foi possível sincronizar",
+        .native_editor_waiting_classic_copy_text: "Copiar texto",
+        .native_editor_waiting_classic_discard_title: "Descartar as alterações offline?",
+        .native_editor_waiting_classic_discard_message:
+            "As suas alterações não sincronizadas neste dispositivo serão eliminadas permanentemente.",
+        .native_editor_paste_and_match_style: "Colar e ajustar o estilo",
+        .native_editor_drag_handle: "Arraste para reordenar",
+        .native_editor_drag_moved_to_top: "Movido para o topo",
+        .native_editor_drag_moved_before: "Movido para antes de %@",
+        .native_editor_drag_moved_after: "Movido para depois de %@",
+        .native_editor_drag_moved_inside: "Movido para dentro de %@",
+        .native_editor_drag_nested_count: "+%d aninhados",
+        .native_editor_empty_hint: "Escreva \"/\" para ver os comandos",
+        .editor_read_only_account_unconfirmed: "A verificar a sua conta…",
+        .editor_read_only_another_account:
+            "Esta página tem alterações não enviadas de outra conta neste dispositivo. Poderá editá-la depois de serem sincronizadas.",
+        .editor_offline_cached_read_only: "Fique online para editar esta página",
     ]
 }
