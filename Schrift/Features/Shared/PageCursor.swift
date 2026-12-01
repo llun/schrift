@@ -30,7 +30,7 @@ struct PageCursor: Equatable {
     /// list it replaced is dropped when it lands (`land`, `fail` and `abandon` ignore it).
     private(set) var generation = 0
     /// False until a first page has landed this session. A list served from the cache at launch
-    /// has rows beyond page 1 but no cursor, which `applyFirstPage` then resumes.
+    /// has rows but no cursor; `pagesToRefetch` then counts the pages from the rows.
     private(set) var isEstablished = false
 
     func state(isOffline: Bool) -> LoadMoreState {
@@ -79,37 +79,19 @@ struct PageCursor: Equatable {
         isLoadingMore = false
     }
 
-    /// A fresh first page landed on a list that already holds `current`. When `keepsLoadedRows`
-    /// (the automatic re-check, for the same account) the list becomes the fresh page followed by
-    /// the rows `current` holds after the fresh page's last row it also holds (its anchor), in
-    /// their order, minus any the fresh page carries. So a row a new one pushed off page 1 stays
-    /// (it sits after the anchor), a row deleted from page 1 goes (the row that moved up to replace
-    /// it is the anchor, and sits after it), and a row an edit brought up from a later page keeps
-    /// everything before it (an `-updated_at` page puts it first, not last). With no row in common, the rows
-    /// past the first `pageSize` stay; with no next page, the fresh page is the whole list. The
-    /// cursor is kept, or, when the held rows came from the cache, resumed after the whole pages
-    /// they fill (`count / pageSize`, at least 1), so a part page is asked for again and its
-    /// repeats dropped rather than rows skipped. Otherwise the list starts again from `fresh`.
-    mutating func applyFirstPage(
-        _ fresh: [Document], to current: [Document], hasMore: Bool, keepsLoadedRows: Bool
-    ) -> [Document] {
-        guard keepsLoadedRows, hasMore else {
-            reset(hasMore: hasMore)
-            return fresh
-        }
-        let freshIDs = Set(fresh.map(\.id))
-        let position = Dictionary(current.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let anchor = fresh.last { position[$0.id] != nil }.flatMap { position[$0.id] }
-        let tailStart = anchor.map { $0 + 1 } ?? Self.pageSize
-        let tail = current.dropFirst(tailStart).filter { !freshIDs.contains($0.id) }
-        if tail.isEmpty {
-            reset(hasMore: hasMore)
-        } else if !isEstablished {
-            let pagesHeld = max(current.count / Self.pageSize, 1)
-            reset(hasMore: hasMore)
-            nextPage = pagesHeld + 1
-        }
-        return fresh + tail
+    /// How many pages the automatic re-check fetches again: the pages loaded this session, or, for
+    /// rows served from the cache, the whole pages `rowCount` fills (at least 1) — so a part page
+    /// is left for the next scroll to load, rather than a page skipped.
+    func pagesToRefetch(holding rowCount: Int) -> Int {
+        isEstablished ? nextPage - 1 : max(rowCount / Self.pageSize, 1)
+    }
+
+    /// The list is now `pages` pages, fetched just now: the next scroll asks for the one after
+    /// them, and a page in flight for the list they replaced is dropped. `hasMore` is the last
+    /// page's answer, or true when a later page failed and the rest is still to load.
+    mutating func restart(afterPages pages: Int, hasMore: Bool) {
+        reset(hasMore: hasMore)
+        nextPage = max(pages, 1) + 1
     }
 }
 
@@ -118,4 +100,28 @@ struct PageCursor: Equatable {
 func appendingPage(_ page: [Document], to current: [Document]) -> [Document] {
     var seen = Set(current.map(\.id))
     return current + page.filter { seen.insert($0.id).inserted }
+}
+
+/// Pages 2…`lastPage` of a list after its first, `first`, fetched in order and concatenated onto it
+/// (repeats dropped, as `appendingPage` does). What the automatic re-check uses so the pages
+/// loaded beyond the first stay and are current: no merging of a fresh first page into stale
+/// rows. It stops at the first page with no next page, when `isCurrent` says the list it was for
+/// is gone (a pull to refresh, another account), or at the first page that fails — the pages
+/// that landed are kept and there is still more to load, so the next scroll asks for the rest.
+@MainActor
+func fetchFollowingPages(
+    after first: PaginatedResponse<Document>, through lastPage: Int,
+    isCurrent: () -> Bool,
+    fetch: (Int) async throws -> PaginatedResponse<Document>
+) async -> (rows: [Document], pages: Int, hasMore: Bool) {
+    var rows = first.results
+    var pages = 1
+    var hasMore = first.next != nil
+    while hasMore, pages < lastPage, isCurrent(), !Task.isCancelled {
+        guard let page = try? await fetch(pages + 1) else { return (rows, pages, true) }
+        rows = appendingPage(page.results, to: rows)
+        pages += 1
+        hasMore = page.next != nil
+    }
+    return (rows, pages, hasMore)
 }

@@ -345,6 +345,23 @@ final class SearchViewModel {
         errorKey = nil
         do {
             let page = try await client.searchDocuments(query: trimmed)
+            // The same query asked again in the same session (Search reappearing, a reconnect, a
+            // typo backspaced within the debounce) fetches again every page it had loaded; another
+            // query starts again from page 1. Not reset when a search *starts*: `loadMoreState`
+            // hides the end row while the rows answer another query, and `loadMore` drops a page
+            // that lands for one.
+            let refetch = await fetchFollowingPages(
+                after: page,
+                through: serverResultsQuery == trimmed && serverResultsSession == session
+                    && belongsToSession(serverResultsSession, owner: serverResultsOwner)
+                    ? cursor.pagesToRefetch(holding: rawResults.count) : 1,
+                isCurrent: {
+                    generation == searchGeneration && session == self.signInGeneration
+                        && query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+                }
+            ) { next in
+                try await client.searchDocuments(query: trimmed, page: next)
+            }
             if generation == searchGeneration { isSearching = false }
             // The session's answer, even when its id was learned meanwhile (a re-login); but not
             // once a known account changed under it.
@@ -354,16 +371,9 @@ final class SearchViewModel {
             else { return }
             let landedOwner = signedInUser.userID
             resultsPinRevision = pinRevision
-            let fresh = page.results.filter { !deletedSinceLoad.contains($0.id) }
-            // The same query in the same session and account (Search reappearing, a reconnect, a
-            // typo backspaced within the debounce) replaces page 1's rows and keeps the pages loaded
-            // beyond them; another query starts again from page 1. Not reset when a search *starts*:
-            // `loadMoreState` already hides the end row while the rows answer another query, and
-            // `loadMore` drops a page that lands for one.
-            rawResults = cursor.applyFirstPage(
-                fresh, to: rawResults.filter { !deletedSinceLoad.contains($0.id) }, hasMore: page.next != nil,
-                keepsLoadedRows: serverResultsQuery == trimmed && serverResultsSession == session
-                    && serverResultsOwner == landedOwner)
+            let fresh = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
+            rawResults = fresh
+            cursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
             serverResultsQuery = trimmed
             serverResultsSession = session
             serverResultsOwner = landedOwner

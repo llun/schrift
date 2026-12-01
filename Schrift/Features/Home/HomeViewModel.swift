@@ -107,12 +107,21 @@ final class HomeViewModel {
         return searchCursor.state(isOffline: isOffline)
     }
     /// The sign-in the recents rows were fetched (or re-seeded from the cache) under: the account,
-    /// nil when it was unknown, and the identity epoch. An automatic re-check keeps the rows
-    /// loaded beyond the first page only for that same, known account; a next page joins them only
-    /// while they are still the signed-in account's (`SignedInSession.ownsList`) — so an unknown
-    /// account still pages (a cookie handover whose `/users/me/` failed), but not across a
-    /// re-login, which moves the epoch. The epoch -1 matches no sign-in.
+    /// nil when it was unknown, and the identity epoch. While they are still the signed-in
+    /// account's (`SignedInSession.ownsList`) a next page joins them and the automatic re-check
+    /// fetches every loaded page again — so an unknown account still pages (a cookie handover whose
+    /// `/users/me/` failed), but not across a re-login, which moves the epoch. Otherwise the
+    /// re-check starts again from page 1. The epoch -1 matches no sign-in.
     private var recentRows = SignedInSession(userID: nil, epoch: -1)
+    /// The sign-in rows re-seeded from the cache belong to. A stamped cache keeps its account. An
+    /// unstamped one owns nothing (epoch -1): it may be an earlier sign-in's — the rows of a
+    /// session whose id was never learned, re-seeded after a re-login to someone else — unless
+    /// it is the very rows already on screen, which keep the session they were loaded under.
+    private func reseededSession(for cachedRows: [Document]) -> SignedInSession {
+        if let owner = cache.recentDocumentsOwner() { return SignedInSession(userID: owner, epoch: signedInUser.epoch) }
+        if recentRows.userID == nil, cachedRows.map(\.id) == rawRecentDocuments.map(\.id) { return recentRows }
+        return SignedInSession(userID: nil, epoch: -1)
+    }
     /// The trimmed query the inline search rows answer, and the sign-in they were fetched under.
     private var searchResultsQuery: String?
     private var searchResultsSession = SignedInSession(userID: nil, epoch: -1)
@@ -335,8 +344,15 @@ final class HomeViewModel {
         }
         rawPinnedDocuments = cache.loadPinnedDocuments()
         if let recents = cache.loadRecentDocuments() {
+            // Not `reseededSession(for:)`: it reads observed state, and this initializer runs
+            // inside a view's body (`RootView`), where a read followed by a write of the same
+            // `@Observable` property invalidates that body and rebuilds everything under it.
+            // Nothing is on screen yet, so a stamped cache keeps its account and an unstamped
+            // one owns nothing.
+            recentRows =
+                cache.recentDocumentsOwner().map { SignedInSession(userID: $0, epoch: signedInUser.epoch) }
+                ?? SignedInSession(userID: nil, epoch: -1)
             rawRecentDocuments = recents
-            recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
             hasKnownFetchedList = true
         }
     }
@@ -387,8 +403,8 @@ final class HomeViewModel {
             // was never fetched, so this assignment would drop the document that just synced
             // out of every list, with no way back while the toggle is on.
             if let cachedRecents {
+                recentRows = reseededSession(for: cachedRecents)
                 rawRecentDocuments = cachedRecents
-                recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
             }
             hasKnownFetchedList = cachedRecents != nil
             loadFailedOffline = false
@@ -429,10 +445,26 @@ final class HomeViewModel {
                 isLoading = false
                 return
             }
+            // The automatic re-check fetches again every page Recent had loaded, in order, so the
+            // rows beyond the first 20 stay and are current. A pull to refresh, or rows that are not
+            // this sign-in's, start again from page 1. A pull or an account change part-way stops it.
+            let refetch = await fetchFollowingPages(
+                after: recentResponse,
+                through: !userInitiated && recentRows.ownsList(now: loadSession)
+                    ? recentCursor.pagesToRefetch(holding: rawRecentDocuments.count) : 1,
+                isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
+            ) { page in
+                try await client.listDocuments(isFavorite: nil, isCreatorMe: nil, ordering: "-updated_at", page: page)
+            }
+            guard generation == loadGeneration else { return }
+            guard availability.permitsResponse(for: availabilityToken) else {
+                isLoading = false
+                return
+            }
             // Anything deleted while this was in flight is dropped before it can be applied or
             // cached — the fetch predates the DELETE and cannot know.
             let pinned = stablePinnedOrder(fetchedPinned.filter { !deletedSinceLoad.contains($0.id) })
-            let recent = recentResponse.results.filter { !deletedSinceLoad.contains($0.id) }
+            let recent = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
             // …and a pin made here while this was in flight is folded back in, for the same
             // reason and by the same rule: filter, never cancel. Retiring the confirmed
             // overrides happens inside this guard, so only the winning fetch may retire one.
@@ -445,12 +477,8 @@ final class HomeViewModel {
             let moved = applyMoveOverrides(
                 recent: overlaid.recent, overrides: moveOverrides, generation: generation)
             for documentID in moved.confirmed { moveOverrides[documentID] = nil }
-            // A pull to refresh or another account starts Recent again from page 1; the automatic
-            // re-check replaces page 1's rows and keeps the ones loaded beyond them.
-            let recents = recentCursor.applyFirstPage(
-                moved.recent, to: rawRecentDocuments.filter { !deletedSinceLoad.contains($0.id) },
-                hasMore: recentResponse.next != nil,
-                keepsLoadedRows: !userInitiated && pinOwner != nil && recentRows.userID == pinOwner)
+            let recents = moved.recent
+            recentCursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
             recentRows = loadSession
             listPinRevision = pinRevision
             // Only assign what changed: an identical refresh must not invalidate every reader
@@ -492,8 +520,8 @@ final class HomeViewModel {
             // The cache already holds the answer; the only reason it was not being read is
             // that the online path re-seeds nowhere but `init`.
             if let cachedRecents = cache.loadRecentDocuments() {
+                recentRows = reseededSession(for: cachedRecents)
                 rawRecentDocuments = cachedRecents
-                recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
                 hasKnownFetchedList = true
             }
             // A transport failure can explain this failed load, but HTTP errors
@@ -683,10 +711,25 @@ final class HomeViewModel {
         let marker = diagnostics?.marker()
         do {
             let page = try await client.searchDocuments(query: trimmed)
-            guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken),
-                !Task.isCancelled, searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
-            else { return }
-            var results = page.results.filter { !deletedSinceLoad.contains($0.id) }
+            // The same query asked again for the same sign-in (a typo backspaced, a reconnect)
+            // fetches again every page it had loaded; another query starts again from page 1.
+            // Nothing is reset when a search starts: `searchLoadMoreState` hides the end row while
+            // the rows answer another query, and `loadMoreSearchResults` drops its page.
+            let isCurrent = {
+                generation == self.searchGeneration
+                    && self.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+            }
+            let refetch = await fetchFollowingPages(
+                after: page,
+                through: searchResultsQuery == trimmed && searchResultsSession.ownsList(now: searchSession)
+                    ? searchCursor.pagesToRefetch(holding: rawSearchResults.count) : 1,
+                isCurrent: isCurrent
+            ) { next in
+                try await client.searchDocuments(query: trimmed, page: next)
+            }
+            guard isCurrent(), availability.permitsResponse(for: availabilityToken), !Task.isCancelled else { return }
+            let fetched = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
+            var results = fetched
             // The inline results are the same documents the two lists above show, so a pin
             // made here has to reach them too or the same row reads as pinned in one section
             // and not in another on the same screen. Flags only — search results have no
@@ -695,22 +738,13 @@ final class HomeViewModel {
                 results = applyingFavoriteFlag(results, documentID: documentID, isFavorite: isFavorite)
             }
             searchPinRevision = pinRevision
-            // The same query for the same account (a typo backspaced, a reconnect) replaces page
-            // 1's rows and keeps the pages loaded beyond them; another query starts again from
-            // page 1. Nothing is reset when a search starts: `searchLoadMoreState` hides the end
-            // row while the rows answer another query, and `loadMoreSearchResults` drops its page.
-            rawSearchResults = searchCursor.applyFirstPage(
-                results, to: rawSearchResults.filter { !deletedSinceLoad.contains($0.id) },
-                hasMore: page.next != nil,
-                keepsLoadedRows: searchResultsQuery == trimmed && pinOwner != nil
-                    && searchResultsSession.userID == pinOwner)
+            rawSearchResults = results
+            searchCursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
             searchResultsQuery = trimmed
             searchResultsSession = searchSession
             // A search that succeeds retires its own earlier failure; other errors stay.
             if errorKey == .home_error_search { clearError() }
-            saveCoordinator.pins.didReadFlags(
-                page.results.filter { !deletedSinceLoad.contains($0.id) }, ownerUserID: pinOwner, fetchedAt: pinRevision
-            )
+            saveCoordinator.pins.didReadFlags(fetched, ownerUserID: pinOwner, fetchedAt: pinRevision)
         } catch {
             guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken),
                 !Task.isCancelled, searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed

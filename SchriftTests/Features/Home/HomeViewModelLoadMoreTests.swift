@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 
 @testable import Schrift
@@ -180,39 +181,6 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...30))
     }
 
-    func testTheAutomaticReCheckKeepsTheRowsBeyondThePageAndPullToRefreshDoesNot() async {
-        let firstPages = Counter()
-        let recorder = RequestRecorder()
-        stub(
-            recents: { page in
-                switch page {
-                case 1:
-                    // A new document on top pushes Doc 20 off the first page; it is kept.
-                    return firstPages.next() == 1
-                        ? ok(documentPageFixture(Array(1...20), hasNext: true))
-                        : ok(documentPageFixture([99] + Array(1...19), hasNext: true))
-                case 2: return ok(documentPageFixture(Array(21...40), hasNext: true))
-                default: return ok(documentPageFixture(Array(41...42), hasNext: false))
-                }
-            }, recorder: recorder)
-        let viewModel = makeOwnedViewModel()
-        await viewModel.load()
-        await viewModel.loadMoreRecent()
-
-        await viewModel.load()  // the automatic re-check (`loadIfStale`, a reconnect)
-
-        XCTAssertEqual(recentTitles(viewModel), ["Doc 99"] + pagedTitles(1...40))
-        // The cursor is kept: the next page is 3.
-        await viewModel.loadMoreRecent()
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
-
-        await viewModel.refresh()
-
-        XCTAssertEqual(recentTitles(viewModel), ["Doc 99"] + pagedTitles(1...19), "pull to refresh starts again")
-        await viewModel.loadMoreRecent()
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2)
-    }
-
     func testTheCacheKeepsEveryLoadedPageAndAColdStartResumesAfterIt() async {
         let cache = makeCache()
         let recorder = RequestRecorder()
@@ -229,49 +197,20 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         await first.loadMoreRecent()
         XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, pagedTitles(1...25))
 
-        // A relaunch: 25 cached rows fill one whole page, so once page 1 says there is more, page 2
-        // is asked for again (its repeats dropped) rather than skipping to page 3.
+        // A relaunch: all 25 cached rows show at once. 25 rows fill one whole page, so the re-check
+        // fetches page 1 only (a part page is the next scroll's), and scrolling then asks page 2.
         let relaunched = makeOwnedViewModel(cache: cache)
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
         XCTAssertEqual(relaunched.recentLoadMoreState, .hidden, "no cursor until the first page answers")
         await relaunched.load()
-        XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1, "page 1 only")
+        XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...20))
         await relaunched.loadMoreRecent()
 
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2)
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 0)
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
         await relaunched.loadMoreRecent()
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...27))
-    }
-
-    func testARowEditedFromALaterPageDoesNotTakeTheRowsBeforeItWithIt() async {
-        let firstPages = Counter()
-        let recorder = RequestRecorder()
-        stub(
-            recents: { page in
-                switch page {
-                case 1:
-                    // Doc 35 was edited, so it now leads the first page.
-                    return firstPages.next() == 1
-                        ? ok(documentPageFixture(Array(1...20), hasNext: true))
-                        : ok(documentPageFixture([35] + Array(1...19), hasNext: true))
-                case 2: return ok(documentPageFixture(Array(21...40), hasNext: true))
-                default: return ok(documentPageFixture(Array(41...42), hasNext: false))
-                }
-            }, recorder: recorder)
-        let cache = makeCache()
-        let viewModel = makeOwnedViewModel(cache: cache)
-        await viewModel.load()
-        await viewModel.loadMoreRecent()
-
-        await viewModel.load()
-
-        let expected = ["Doc 35"] + pagedTitles(1...34) + pagedTitles(36...40)
-        XCTAssertEqual(recentTitles(viewModel), expected, "Docs 20 to 34 stay")
-        XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, expected)
-        await viewModel.loadMoreRecent()
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
     }
 
     func testTwentyOneCachedRowsResumeAtPageTwo() async {
@@ -291,52 +230,6 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
 
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
-    }
-
-    func testTheLastRowOfThePageDeletedOnTheServerIsNotKept() async {
-        let firstPages = Counter()
-        let cache = makeCache()
-        stub(recents: { page in
-            switch page {
-            case 1:
-                // Doc 20 was deleted elsewhere, so Doc 21 moves up to end the first page.
-                return firstPages.next() == 1
-                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
-                    : ok(documentPageFixture(Array(1...19) + [21], hasNext: true))
-            default: return ok(documentPageFixture(Array(21...40), hasNext: true))
-            }
-        })
-        let viewModel = makeOwnedViewModel(cache: cache)
-        await viewModel.load()
-        await viewModel.loadMoreRecent()
-
-        await viewModel.load()
-        await viewModel.load()  // and on every re-check after it
-
-        let expected = pagedTitles(1...19) + pagedTitles(21...40)
-        XCTAssertEqual(recentTitles(viewModel), expected)
-        XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, expected)
-    }
-
-    func testARowDeletedFromThePageOnTheServerIsNotKept() async {
-        let firstPages = Counter()
-        stub(recents: { page in
-            switch page {
-            case 1:
-                // Doc 10 was deleted elsewhere, so Doc 21 moves up onto the first page.
-                return firstPages.next() == 1
-                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
-                    : ok(documentPageFixture(Array(1...9) + Array(11...21), hasNext: true))
-            default: return ok(documentPageFixture(Array(21...40), hasNext: true))
-            }
-        })
-        let viewModel = makeOwnedViewModel()
-        await viewModel.load()
-        await viewModel.loadMoreRecent()
-
-        await viewModel.load()
-
-        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...9) + pagedTitles(11...40))
     }
 
     func testLoadMoreForAnotherAccountsRowsRequestsNothing() async {
@@ -535,6 +428,208 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20), "another account's rows past page 1 go")
     }
 
+    // MARK: - The automatic re-check
+
+    /// Loads `pages` pages of `server`, applies `edit` on the server, and re-checks: Recent must be
+    /// exactly what the server's first `pages` pages say now, fetched with one request per page.
+    private func assertReCheck(
+        pages: Int = 2, _ edit: (PagedServer) -> Void, file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        MockURLProtocol.reset()
+        let server = PagedServer(Array(1...45))
+        let recorder = RequestRecorder()
+        stub(recents: { server.page($0) }, recorder: recorder)
+        let cache = makeCache()
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+        for _ in 1..<pages { await viewModel.loadMoreRecent() }
+        edit(server)
+        let lastPageAsks = recorder.count(ofMethod: "GET", urlContaining: "page=\(pages)")
+
+        await viewModel.load()  // the automatic re-check (`loadIfStale`, a reconnect)
+
+        XCTAssertEqual(recentTitles(viewModel), server.titles(pages: pages), file: file, line: line)
+        XCTAssertEqual(
+            cache.loadRecentDocuments()?.map { $0.title ?? "" }, server.titles(pages: pages), file: file, line: line)
+        XCTAssertEqual(
+            recorder.count(ofMethod: "GET", urlContaining: "page=\(pages)"), lastPageAsks + 1, file: file, line: line)
+        let serverHasMore = server.titles(pages: pages + 1).count > server.titles(pages: pages).count
+        XCTAssertEqual(viewModel.recentLoadMoreState, serverHasMore ? .idle : .hidden, file: file, line: line)
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(
+            recorder.count(ofMethod: "GET", urlContaining: "page=\(pages + 1)"), serverHasMore ? 1 : 0,
+            "the cursor resumes after them", file: file, line: line)
+    }
+
+    func testTheReCheckShowsEveryLoadedPageAsTheServerNowPagesIt() async {
+        await assertReCheck { $0.edit(99) }  // a new document pushes Doc 20 onto page 2
+        await assertReCheck { $0.edit(35) }  // a row from a later page edited to the top
+        await assertReCheck { $0.delete(20) }  // the last row of page 1 deleted elsewhere
+        await assertReCheck { $0.delete(10) }
+        await assertReCheck { server in  // more than a page of edits
+            server.edit(38)
+            for number in 1...19 { server.edit(number) }
+        }
+        await assertReCheck(pages: 3) { server in
+            for number in 21...45 { server.edit(number) }
+        }
+    }
+
+    func testTheReCheckStopsAtAPageWithNoNext() async {
+        let server = PagedServer(Array(1...45))
+        let recorder = RequestRecorder()
+        stub(recents: { server.page($0) }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+        await viewModel.loadMoreRecent()
+        server.set(Array(1...30))  // documents deleted elsewhere: two pages now
+
+        await viewModel.load()
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...30))
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "page 3 is not asked again")
+        XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
+    }
+
+    func testAFailedLaterPageKeepsThePagesThatLandedAndTheNextScrollLoadsTheRest() async {
+        let server = PagedServer(Array(1...45))
+        let failNextPage2 = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                if page == 2, failNextPage2.current == 1 {
+                    _ = failNextPage2.next()
+                    return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+                }
+                return server.page(page)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+        await viewModel.loadMoreRecent()
+        _ = failNextPage2.next()
+
+        await viewModel.load()
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20), "page 1 landed; the rest did not")
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "nothing after the failure")
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle, "no error row: the next scroll loads the rest")
+        XCTAssertNil(viewModel.errorKey)
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+    }
+
+    func testAReCheckCutOffByAPullToRefreshDropsTheRest() async {
+        let server = PagedServer(Array(1...45))
+        let gate = MockURLProtocol.ResponseGate()
+        let holdPage2 = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                guard page == 2, holdPage2.current == 1 else { return server.page(page) }
+                let answer = server.page(2)
+                return .init(
+                    statusCode: answer.statusCode, headers: [:], body: answer.body, error: nil, releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+        await viewModel.loadMoreRecent()
+        _ = holdPage2.next()
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        server.edit(99)
+        await viewModel.refresh()
+        gate.open()
+        await reCheck.value
+
+        XCTAssertEqual(recentTitles(viewModel), server.titles(pages: 1), "the pull's page 1 alone")
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "the re-check went no further")
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 3, "the next scroll asks page 2")
+    }
+
+    func testPullToRefreshFetchesThePageOnly() async {
+        let server = PagedServer(Array(1...45))
+        let recorder = RequestRecorder()
+        stub(recents: { server.page($0) }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+
+        await viewModel.refresh()
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle)
+    }
+
+    /// An unstamped cache re-seeded after a re-login is not this sign-in's, though the identity is
+    /// unknown on both sides: a failed load re-seeds it, and nothing may page from it.
+    func testAnUnstampedCacheReSeededAfterAReLoginOwnsNothing() async {
+        let failFirstPages = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                if page == 1, failFirstPages.current > 0 {
+                    return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+                }
+                return ok(documentPageFixture(Array((page - 1) * 20 + 1...page * 20), hasNext: true))
+            }, recorder: recorder)
+        let unknown = makeSignedInUser(userID: nil)
+        let cache = makeCache()
+        let viewModel = makeViewModel(cache: cache, signedInUser: unknown)
+        await viewModel.load()
+        XCTAssertNil(cache.recentDocumentsOwner())
+        unknown.clear()  // the re-login sheet answered by someone whose id is not learned either
+        _ = failFirstPages.next()
+
+        await viewModel.load()  // fails, re-seeding from the cache
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    func testAnUnknownAccountsRowsStillPageOnceTheIdIsLearnedInTheSameSignIn() async {
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in ok(documentPageFixture(Array((page - 1) * 20 + 1...page * 20), hasNext: true)) },
+            recorder: recorder)
+        let unknown = makeSignedInUser(userID: nil)
+        let viewModel = makeViewModel(signedInUser: unknown)
+        await viewModel.load()
+
+        unknown.remember(owner)  // `/users/me/` answers later, in the same sign-in
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+    }
+
+    /// Home is built inside a view's body (`RootView`). Reading observed state there and then
+    /// writing it invalidates that body and rebuilds everything under it, network monitor
+    /// included. Built from a stamped and an unstamped cache, it must not read the rows.
+    func testBuildingItFromTheCacheReadsNoRowsItWrites() {
+        for owner in [owner, nil] as [UUID?] {
+            let cache = makeCache()
+            cache.saveRecentDocuments(pagedDocuments(Array(1...20)), fetchedFor: owner)
+            let changes = Counter()
+            var built: HomeViewModel?
+            withObservationTracking {
+                built = makeOwnedViewModel(cache: cache)
+            } onChange: {
+                _ = changes.next()
+            }
+            // A row change the body would see only if building it had read the rows.
+            built?.fetchedRecentDocuments = []
+            XCTAssertEqual(changes.current, 0, "owner \(String(describing: owner))")
+        }
+    }
+
     // MARK: - Inline search results
 
     func testInlineSearchLoadsTheNextPageOfTheSameQuery() async {
@@ -597,13 +692,14 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
 
     func testInlineSearchTypoBackspacedKeepsTheLoadedPagesAndTheEndRow() async {
         let empty = Self.emptyFixture
+        let recorder = RequestRecorder()
         stub(
             recents: { _ in ok(empty) },
             search: { page in
                 page == 1
                     ? ok(documentPageFixture(Array(1...20), hasNext: true))
                     : ok(documentPageFixture(Array(21...40), hasNext: true))
-            })
+            }, recorder: recorder)
         let viewModel = makeOwnedViewModel()
         viewModel.searchQuery = "report"
         await viewModel.search()
@@ -619,6 +715,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
 
         XCTAssertEqual(viewModel.searchResults.map { $0.title ?? "" }, pagedTitles(1...40))
         XCTAssertEqual(viewModel.searchLoadMoreState, .idle)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2, "both pages asked again")
     }
 }
 

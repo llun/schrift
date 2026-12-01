@@ -59,15 +59,16 @@
   successful fetches write through. Recent and shared-with-me page (`PageCursor`), and their entry is the
   **whole list loaded so far**, every page concatenated, so offline shows all of it; the shared entry also
   stores the server's total (`loadSharedWithMeTotalCount`, written and cleared with the list, decremented by
-  `removeDocument`) for Shared's header. An automatic revalidation (`PageCursor.applyFirstPage`), for the
-  same known account only (`recentDocumentsOwner` / `sharedWithMeDocumentsOwner` after a cold start),
-  shows the fresh page followed by the rows held after the fresh page's last row the list also holds,
-  minus the fresh page's own rows; with no row in common, the rows past the first 20; with no next page,
-  the fresh page alone. After a cold start the cursor resumes after the whole pages the cached rows fill
-  (`count / 20`, at least 1), so a part page is asked for again and its repeats dropped rather than rows
-  skipped. Pull-to-refresh or another account starts again from page 1. A next page is only loaded while
-  the rows are still the signed-in account's (`SignedInSession.ownsList`: the same known account, or,
-  for rows loaded while it was unknown, the same identity epoch), and is cached under the rows' account.
+  `removeDocument`) for Shared's header. An automatic revalidation fetches again every page the list had
+  loaded, in order, and the list becomes those pages as the server has them now (`fetchFollowingPages`;
+  no fresh first page is merged into older rows): the pages loaded this session, or, after a cold start,
+  the whole pages the cached rows fill (`count / 20`, at least 1 — a part page is the next scroll's). It
+  stops at a page with no next page; if a later page fails, the pages that landed show and the next
+  scroll loads the rest; a pull-to-refresh or an account change part-way drops the rest. Pull-to-refresh,
+  a new query or rows that are not this sign-in's start again from page 1. Rows belong to a sign-in by
+  `SignedInSession.ownsList` (the same known account, or, for rows loaded while it was unknown, the same
+  identity epoch); a cache without an account stamp re-seeds as nobody's (epoch -1) unless it is the
+  rows already on screen. Every page is cached under the rows' account.
   Delete/404/403 purge the **children**
   store only (the document's own entry *and* its ghost in other parents'
   cached lists); the Home/Shared list caches have no purge path — a deleted

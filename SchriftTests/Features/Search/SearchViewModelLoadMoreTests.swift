@@ -163,30 +163,27 @@ final class SearchViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(serverTitles(viewModel), pagedTitles(1...25))
     }
 
-    func testSearchingTheSameQueryAgainKeepsTheLoadedPagesAndANewSessionDoesNot() async {
-        let firstPages = Counter()
-        stub { _, page in
-            if page == 1 {
-                return firstPages.next() == 1
-                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
-                    : ok(documentPageFixture([55] + Array(1...19), hasNext: true))
-            }
-            return ok(documentPageFixture(Array(21...30), hasNext: false))
-        }
+    func testSearchingTheSameQueryAgainFetchesEveryLoadedPageAndANewSessionDoesNot() async {
+        let server = PagedServer(Array(1...45))
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _, page in server.page(page) }
         let viewModel = makeViewModel()
         viewModel.query = "Road"
         await viewModel.search()
         await viewModel.loadMore()
+        server.edit(35)  // a later-page row edited to the top
+        server.delete(20)  // and the last row of page 1 deleted
 
         await viewModel.search()  // Search reappearing: the same query, asked again
 
-        // Doc 20, pushed off the first page by Doc 55, is kept.
-        XCTAssertEqual(serverTitles(viewModel), ["Doc 55"] + pagedTitles(1...30))
-        XCTAssertEqual(viewModel.loadMoreState, .hidden)
+        XCTAssertEqual(serverTitles(viewModel), server.titles(pages: 2), "both pages, as the server has them now")
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2)
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
 
         await viewModel.search(signInGeneration: 1)  // a re-login
 
-        XCTAssertEqual(serverTitles(viewModel), ["Doc 55"] + pagedTitles(1...19))
+        XCTAssertEqual(serverTitles(viewModel), server.titles(pages: 1))
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2, "page 1 only")
         XCTAssertEqual(viewModel.loadMoreState, .idle)
     }
 

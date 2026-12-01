@@ -106,10 +106,10 @@
     asked for only while the rows on screen are still the signed-in account's (`SignedInSession
     .ownsList`). For search, the rows must also answer the query on screen. A page is dropped if its
     list started again or changed hands meanwhile (`PageCursor.generation`, the rows' sign-in; for
-    search also the query and session). Repeats of rows
-    already listed are dropped. A search is not reset when it starts, so a typo backspaced inside the
-    debounce keeps its pages. Shared's header counts the
-    server's total (`documentCount`), not the rows loaded.
+    search also the query and session). Repeats of rows already listed are dropped. Asking the same
+    query again (a typo backspaced inside the debounce, Search reappearing) fetches its loaded pages
+    again, as the automatic re-check does for Recent and Shared (`docs/standards/persistence.md`).
+    Shared's header counts the server's total (`documentCount`), not the rows loaded.
   - Home (including Search) and Shared share one `editorScreen(for:path:)`
     builder. `.toolbar(.hidden, for: .tabBar)` hides the native bar while an
     editor is pushed and restores it on pop. Keep Profile's account destination.
