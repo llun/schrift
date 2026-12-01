@@ -80,10 +80,12 @@ struct PageCursor: Equatable {
     }
 
     /// A fresh first page landed on a list that already holds `current`. When `keepsLoadedRows`
-    /// (the automatic re-check, for the same account) the fresh page replaces the rows up to the
-    /// last one it still carries, and the rows after that stay, in their order: a row pushed off
-    /// page 1 by a new one stays, a row deleted from page 1 on the server goes (it sits before
-    /// that point). With no row in common, the rows past the first `pageSize` stay; with no next
+    /// (the automatic re-check, for the same account) the fresh page replaces the old first page's
+    /// rows up to the last one it still carries, and every row after that stays, in its order: a
+    /// row pushed off page 1 by a new one stays, a row deleted from page 1 on the server goes (it
+    /// sits before that point). Only the old first page is searched: a row from a later page that
+    /// an edit brought to the top must not mark everything before it as replaced. With no row in
+    /// common, the rows past the first `pageSize` stay; with no next
     /// page, the fresh page is the whole list. The cursor is kept, or, when the held rows came
     /// from the cache, resumed after the whole pages they fill (`count / pageSize`, at least 1),
     /// so a part page is asked for again and its repeats dropped rather than rows skipped.
@@ -96,7 +98,8 @@ struct PageCursor: Equatable {
             return fresh
         }
         let freshIDs = Set(fresh.map(\.id))
-        let tailStart = current.lastIndex { freshIDs.contains($0.id) }.map { $0 + 1 } ?? Self.pageSize
+        let tailStart =
+            current.prefix(Self.pageSize).lastIndex { freshIDs.contains($0.id) }.map { $0 + 1 } ?? Self.pageSize
         let tail = current.dropFirst(tailStart).filter { !freshIDs.contains($0.id) }
         if tail.isEmpty {
             reset(hasMore: hasMore)

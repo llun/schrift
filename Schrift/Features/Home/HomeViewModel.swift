@@ -106,16 +106,20 @@ final class HomeViewModel {
         else { return .hidden }
         return searchCursor.state(isOffline: isOffline)
     }
-    /// The account the recents rows were fetched for (or cached under). An automatic re-check
-    /// keeps the rows loaded beyond the first page only for that same, known account, and a next
-    /// page is only appended for it.
+    /// The account the recents rows were fetched for (or cached under), nil when it was unknown.
+    /// An automatic re-check keeps the rows loaded beyond the first page only for that same, known
+    /// account; a next page is appended for whoever the rows belong to (`rowsBelongToSignedInUser`).
     private var recentRowsOwner: UUID?
     /// The trimmed query the inline search rows answer, and the account they were fetched for.
     private var searchResultsQuery: String?
     private var searchResultsOwner: UUID?
 
+    /// The rows' account is the signed-in one as things stand: both known and equal, or both
+    /// unknown — the state after a cookie handover whose `/users/me/` failed, where refusing would
+    /// stop paging (and hide a fully pinned first page's Recent) until the id is learned. One
+    /// known and the other not is refused: that is a sign-out, a re-login, or another account.
     private func rowsBelongToSignedInUser(_ rowsOwner: UUID?) -> Bool {
-        rowsOwner != nil && rowsOwner == signedInUser.userID
+        rowsOwner == signedInUser.userID
     }
     var isLoading = false
     /// True from the first keystroke until the search that answers it lands, so the screen
@@ -521,13 +525,14 @@ final class HomeViewModel {
 
     /// The next page of Recent, when its end row scrolls into view or Try again is tapped.
     /// Nothing offline (Work Offline included), past the last page, while one is in flight, or
-    /// unless the rows were fetched for the signed-in, known account (checked again on landing). The
+    /// unless the rows belong to the signed-in account (`rowsBelongToSignedInUser`; both checked
+    /// again on landing). The
     /// new rows go through page 1's filters (deletions, pin and move overrides, pin flag reads),
     /// repeats are dropped, and the whole list is cached. A failure marks the end row, never
     /// `errorKey`; a page that lands after the list started again from page 1 is dropped.
     func loadMoreRecent() async {
-        guard !isOffline, let owner = recentRowsOwner, rowsBelongToSignedInUser(owner),
-            let cursorGeneration = recentCursor.begin()
+        let owner = recentRowsOwner
+        guard !isOffline, rowsBelongToSignedInUser(owner), let cursorGeneration = recentCursor.begin()
         else { return }
         let page = recentCursor.nextPage
         let generation = loadGeneration
@@ -541,7 +546,7 @@ final class HomeViewModel {
             recentCursor.fail(generation: cursorGeneration)
             return
         }
-        // Another account, or rows replaced by another account's, while it was in flight.
+        // The account, or the rows' account, changed while it was in flight.
         guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner,
             recentRowsOwner == owner
         else {
@@ -569,9 +574,8 @@ final class HomeViewModel {
     /// when another search began or the query changed while it was in flight.
     func loadMoreSearchResults() async {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard searchLoadMoreState != .hidden, let owner = searchResultsOwner,
-            let cursorGeneration = searchCursor.begin()
-        else { return }
+        let owner = searchResultsOwner
+        guard searchLoadMoreState != .hidden, let cursorGeneration = searchCursor.begin() else { return }
         let page = searchCursor.nextPage
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision

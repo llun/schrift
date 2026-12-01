@@ -60,13 +60,17 @@
   **whole list loaded so far**, every page concatenated, so offline shows all of it; the shared entry also
   stores the server's total (`loadSharedWithMeTotalCount`, written and cleared with the list, decremented by
   `removeDocument`) for Shared's header. An automatic revalidation (`PageCursor.applyFirstPage`) replaces
-  the rows up to the last one the fresh page still carries and keeps the rows after it — a row pushed off
-  page 1 stays, a row deleted from it goes; with nothing in common, the rows past the first 20 — and only
+  the old first page's rows up to the last one the fresh page still carries and keeps every row after it —
+  a row pushed off page 1 stays, a row deleted from it goes, and a row an edit brought up from a later page
+  takes nothing before it with it (only the old first page is searched); with nothing in common, the rows
+  past the first 20 — and only
   for the same known account (`recentDocumentsOwner` / `sharedWithMeDocumentsOwner` after a cold start);
   a fresh page with no next page is the whole list. After a cold start the cursor resumes after the whole
   pages the cached rows fill (`count / 20`, at least 1), so a part page is asked for again and its repeats
   dropped rather than rows skipped. Pull-to-refresh or another account starts again from page 1, and a
-  next page is only loaded and cached for rows fetched for the signed-in account. Delete/404/403 purge the **children**
+  next page is only loaded for rows whose account is the signed-in one as things stand (both known and
+  equal, or both unknown, as after a cookie handover whose `/users/me/` failed), and is cached under the
+  rows' account. Delete/404/403 purge the **children**
   store only (the document's own entry *and* its ghost in other parents'
   cached lists); the Home/Shared list caches have no purge path — a deleted
   document drops out of them on the next successful fetch. The children store

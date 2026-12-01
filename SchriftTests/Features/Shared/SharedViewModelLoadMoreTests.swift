@@ -37,16 +37,17 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         return store
     }
 
-    /// The account every view model here is signed in as; a next page is only loaded for rows
-    /// fetched for it.
+    /// The account the view models here are signed in as unless a test says otherwise; a next
+    /// page is only loaded for rows fetched for it.
     private lazy var signedIn = makeSignedInUser(owner)
 
     private func makeViewModel(
-        availability: OnlineAvailability? = nil, coordinator: DocumentSaveCoordinator? = nil
+        availability: OnlineAvailability? = nil, coordinator: DocumentSaveCoordinator? = nil,
+        signedInUser: SignedInUserStore? = nil
     ) -> SharedViewModel {
         SharedViewModel(
             client: makeClient(), cache: cache, userDefaults: preferences, saveCoordinator: coordinator,
-            signedInUser: signedIn, availability: availability)
+            signedInUser: signedInUser ?? signedIn, availability: availability)
     }
 
     /// Answers the list by page from `pages` and each row's accesses with none. Records every request.
@@ -240,6 +241,31 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(viewModel.documentCount, 41)
     }
 
+    func testARowEditedFromALaterPageDoesNotTakeTheRowsBeforeItWithIt() async {
+        let firstPages = Counter()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            switch page {
+            case 1:
+                return firstPages.next() == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture([35] + Array(1...19), hasNext: true))
+            case 2: return ok(documentPageFixture(Array(21...40), hasNext: true))
+            default: return ok(documentPageFixture(Array(41...42), hasNext: false))
+            }
+        }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        await viewModel.loadMore()
+
+        await viewModel.load()
+
+        XCTAssertEqual(titles(viewModel), ["Doc 35"] + pagedTitles(1...34) + pagedTitles(36...40))
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 40)
+        await viewModel.loadMore()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
+    }
+
     func testAnotherAccountsReCheckStartsAgainFromThePage() async {
         cache.saveSharedWithMeDocuments(pagedDocuments(Array(1...25)), fetchedFor: UUID())
         stub { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }
@@ -257,6 +283,39 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         await viewModel.load()
 
         signedIn.remember(UUID())  // the re-login sheet answered by someone else
+        await viewModel.loadMore()
+
+        XCTAssertEqual(viewModel.loadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    /// After a cookie handover whose `/users/me/` failed the account is unknown, and so is the
+    /// rows' owner: the list still pages (this screen's refresh does not re-learn the id).
+    func testWithTheAccountUnknownTheEndRowStillLoads() async {
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                : ok(documentPageFixture(Array(21...40), hasNext: false))
+        }
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(nil))
+        await viewModel.load()
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+
+        await viewModel.loadMore()
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...40))
+        XCTAssertNil(cache.sharedWithMeDocumentsOwner(), "cached as nobody's, as the first page was")
+    }
+
+    func testAKnownAccountsRowsWithTheAccountNowUnknownRequestNothing() async {
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+
+        signedIn.clear()  // a sign-out or a re-login under way
         await viewModel.loadMore()
 
         XCTAssertEqual(viewModel.loadMoreState, .hidden)

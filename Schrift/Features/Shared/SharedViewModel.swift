@@ -29,11 +29,14 @@ final class SharedViewModel {
     var loadMoreState: LoadMoreState {
         rowsBelongToSignedInUser ? cursor.state(isOffline: isOffline) : .hidden
     }
-    /// The account the rows were fetched for (or cached under). An automatic re-check keeps the
-    /// rows loaded beyond the first page only for that same, known account, and a next page is
-    /// only appended for it.
+    /// The account the rows were fetched for (or cached under), nil when it was unknown. An
+    /// automatic re-check keeps the rows loaded beyond the first page only for that same, known
+    /// account; a next page is appended for whoever the rows belong to.
     private var rowsOwner: UUID?
-    private var rowsBelongToSignedInUser: Bool { rowsOwner != nil && rowsOwner == signedInUser.userID }
+    /// Both known and equal, or both unknown (a cookie handover whose `/users/me/` failed, which
+    /// this screen's refresh does not re-learn); one known and the other not is refused. See
+    /// `HomeViewModel.rowsBelongToSignedInUser`.
+    private var rowsBelongToSignedInUser: Bool { rowsOwner == signedInUser.userID }
     /// A list load is in flight. Whether that shows as a placeholder is decided
     /// by `showsLoadingPlaceholder`.
     var isLoading = false
@@ -298,13 +301,13 @@ final class SharedViewModel {
     }
 
     /// The next page, when the end row scrolls into view or Try again is tapped. Nothing offline,
-    /// past the last page, while one is in flight, or unless the rows were fetched for the
-    /// signed-in, known account (checked again on landing). A failure keeps the rows and marks the end
+    /// past the last page, while one is in flight, or unless the rows belong to the signed-in
+    /// account (`rowsBelongToSignedInUser`; both checked again on landing). A failure keeps the rows and marks the end
     /// row (`loadMoreState`), never `errorKey`; a page that lands after the list started again
     /// (pull to refresh, another account) is dropped.
     func loadMore() async {
-        guard !isOffline, let owner = rowsOwner, rowsBelongToSignedInUser, let cursorGeneration = cursor.begin()
-        else { return }
+        let owner = rowsOwner
+        guard !isOffline, rowsBelongToSignedInUser, let cursorGeneration = cursor.begin() else { return }
         let page = cursor.nextPage
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
         let availabilityToken = availability.token
@@ -315,7 +318,7 @@ final class SharedViewModel {
             cursor.fail(generation: cursorGeneration)
             return
         }
-        // Another account, or rows replaced by another account's, while it was in flight.
+        // The account, or the rows' account, changed while it was in flight.
         guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner, rowsOwner == owner
         else {
             cursor.abandon(generation: cursorGeneration)

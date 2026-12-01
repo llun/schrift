@@ -245,6 +245,35 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...27))
     }
 
+    func testARowEditedFromALaterPageDoesNotTakeTheRowsBeforeItWithIt() async {
+        let firstPages = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                switch page {
+                case 1:
+                    // Doc 35 was edited, so it now leads the first page.
+                    return firstPages.next() == 1
+                        ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                        : ok(documentPageFixture([35] + Array(1...19), hasNext: true))
+                case 2: return ok(documentPageFixture(Array(21...40), hasNext: true))
+                default: return ok(documentPageFixture(Array(41...42), hasNext: false))
+                }
+            }, recorder: recorder)
+        let cache = makeCache()
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+
+        await viewModel.load()
+
+        let expected = ["Doc 35"] + pagedTitles(1...34) + pagedTitles(36...40)
+        XCTAssertEqual(recentTitles(viewModel), expected, "Docs 20 to 34 stay")
+        XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, expected)
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
+    }
+
     func testTwentyOneCachedRowsResumeAtPageTwo() async {
         let cache = makeCache()
         cache.saveRecentDocuments(pagedDocuments(Array(1...21)), fetchedFor: owner)
@@ -296,6 +325,75 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
 
         XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    /// After a cookie handover whose `/users/me/` failed the account is unknown, and so is the
+    /// rows' owner: the list still pages, so a fully pinned first page still reaches the rest.
+    func testWithTheAccountUnknownTheEndRowStillLoads() async {
+        let recorder = RequestRecorder()
+        let cache = makeCache()
+        stub(
+            recents: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(21...40), hasNext: false))
+            }, recorder: recorder)
+        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser(userID: nil))
+        await viewModel.load()
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle)
+
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+        XCTAssertNil(cache.recentDocumentsOwner(), "cached as nobody's, as the first page was")
+    }
+
+    func testAKnownAccountsRowsWithTheAccountNowUnknownRequestNothing() async {
+        let recorder = RequestRecorder()
+        stub(recents: { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+
+        signedIn.clear()  // a sign-out or a re-login under way
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    /// The rows change hands under a page in flight while the signed-in account does not: a failed
+    /// re-check re-seeds them from a cache a landed promotion left unstamped. The page was fetched
+    /// for the old rows' account and must not join these, nor stamp the cache as that account's.
+    func testRowsReplacedFromAnUnstampedCacheWhileAPageIsInFlightDropIt() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let firstPages = Counter()
+        let recorder = RequestRecorder()
+        let cache = makeCache()
+        stub(
+            recents: { page in
+                if page == 1 {
+                    return firstPages.next() == 1
+                        ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                        : .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+                }
+                return .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
+                    error: nil, releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+
+        let late = Task { await viewModel.loadMoreRecent() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        cache.insertRecentDocument(pagedDocuments([99])[0])  // clears the cache's account stamp
+        await viewModel.load()  // fails, and re-seeds from that cache
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(recentTitles(viewModel), ["Doc 99"] + pagedTitles(1...20))
+        XCTAssertNil(cache.recentDocumentsOwner())
+        XCTAssertEqual(cache.loadRecentDocuments()?.count, 21)
     }
 
     func testAnAccountChangeDuringLoadMoreDropsThePage() async {
