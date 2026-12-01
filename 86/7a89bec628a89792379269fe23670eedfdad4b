@@ -1,0 +1,37 @@
+SchriftTests/Core/Auth/SessionStoreStateTests.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 29-49
+SchriftTests/Features/Connect/ServerURLInputTests.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 73-74
+SchriftTests/Core/Networking/ImageDataClientTests.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 89-101
+Schrift/Features/Connect/ServerURLInput.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 25-26
+Schrift/Core/Networking/MediaDownload.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 33
+Schrift/Core/Networking/SiteOrigin.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 24-29
+Schrift/Core/Networking/ImageDataClient.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 67,119
+Schrift/Features/Editor/ImageTransport.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 5
+Schrift/Core/Auth/SessionStore.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 197-200,450-455
+SchriftTests/Core/Networking/AttachmentEndpointsClientTests.swift
+  s_1e3c10bb1bb080::t_81edae1bbe588f 450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "867a89bec628a89792379269fe23670eedfdad4b",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
