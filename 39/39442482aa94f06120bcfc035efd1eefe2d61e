@@ -1,0 +1,19 @@
+Schrift/Core/Collaboration/WebSocketConnecting.swift
+  s_1e3c10bb1bb080::t_e98cbb3054e82c 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3939442482aa94f06120bcfc035efd1eefe2d61e",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
