@@ -25,6 +25,14 @@ struct OfflineControlsTestHost: View {
         SignedInUserStore(userDefaults: defaults).remember(owner)
         // The editor screens MainTabView builds read the standard defaults, as in the app.
         SignedInUserStore().remember(owner)
+        // Recent searches live in the standard defaults, per account: each launch starts with none,
+        // or with two when a test asks.
+        let recentSearches = RecentSearchesStore()
+        recentSearches.clear()
+        if ProcessInfo.processInfo.arguments.contains("--recent-searches") {
+            recentSearches.add("Roadmap")
+            recentSearches.add("Meeting notes")
+        }
         self.defaults = defaults
         let path = OfflineFixturePath()
         self.path = path

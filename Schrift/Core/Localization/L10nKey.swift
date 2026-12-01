@@ -46,6 +46,8 @@ enum L10nKey: String, CaseIterable, Sendable {
     case search_title = "search.title"  // "Search"
     case search_placeholder = "search.placeholder"  // "Search all documents"
     case search_recent = "search.recent"  // "Recent searches"
+    case search_recent_clear = "search.recent_clear"  // "Clear"
+    case search_recent_clear_label = "search.recent_clear_label"  // "Clear recent searches"
     case search_quick = "search.quick"  // "Quick access"
     case search_quick_empty = "search.quick_empty"  // "Pinned documents will appear here."
     case search_empty_title = "search.empty.title"  // "No documents found"

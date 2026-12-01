@@ -77,6 +77,8 @@ enum Strings_sl {
         .search_title: "Iskanje",
         .search_placeholder: "Išči po vseh dokumentih",
         .search_recent: "Nedavna iskanja",
+        .search_recent_clear: "Počisti",
+        .search_recent_clear_label: "Počisti nedavna iskanja",
         .search_quick: "Hitri dostop",
         .search_quick_empty: "Pripeti dokumenti bodo prikazani tukaj.",
         .search_empty_title: "Ni najdenih dokumentov",

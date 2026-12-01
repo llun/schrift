@@ -73,6 +73,8 @@ enum Strings_nl {
         .search_title: "Zoeken",
         .search_placeholder: "Zoek in alle documenten",
         .search_recent: "Recente zoekopdrachten",
+        .search_recent_clear: "Wissen",
+        .search_recent_clear_label: "Recente zoekopdrachten wissen",
         .search_quick: "Snelle toegang",
         .search_quick_empty: "Vastgezette documenten verschijnen hier.",
         .search_empty_title: "Geen documenten gevonden",

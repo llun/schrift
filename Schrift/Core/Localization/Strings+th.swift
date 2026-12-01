@@ -71,6 +71,8 @@ enum Strings_th {
         .search_title: "ค้นหา",
         .search_placeholder: "ค้นหาเอกสารทั้งหมด",
         .search_recent: "การค้นหาล่าสุด",
+        .search_recent_clear: "ล้าง",
+        .search_recent_clear_label: "ล้างการค้นหาล่าสุด",
         .search_quick: "เข้าถึงด่วน",
         .search_quick_empty: "เอกสารที่ปักหมุดแล้วจะปรากฏที่นี่",
         .search_empty_title: "ไม่พบเอกสาร",

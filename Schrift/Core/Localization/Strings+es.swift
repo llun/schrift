@@ -72,6 +72,8 @@ enum Strings_es {
         .search_title: "Buscar",
         .search_placeholder: "Buscar en todos los documentos",
         .search_recent: "Búsquedas recientes",
+        .search_recent_clear: "Borrar",
+        .search_recent_clear_label: "Borrar búsquedas recientes",
         .search_quick: "Acceso rápido",
         .search_quick_empty: "Los documentos fijados aparecerán aquí.",
         .search_empty_title: "No se encontraron documentos",

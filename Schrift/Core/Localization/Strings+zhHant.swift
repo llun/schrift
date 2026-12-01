@@ -69,6 +69,8 @@ enum Strings_zhHant {
         .search_title: "搜尋",
         .search_placeholder: "搜尋所有文件",
         .search_recent: "最近的搜尋",
+        .search_recent_clear: "清除",
+        .search_recent_clear_label: "清除最近的搜尋",
         .search_quick: "快速存取",
         .search_quick_empty: "已釘選的文件會顯示在這裡。",
         .search_empty_title: "找不到文件",
