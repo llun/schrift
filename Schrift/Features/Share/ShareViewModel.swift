@@ -11,11 +11,12 @@ final class ShareViewModel {
     var isLoading = false
     var errorKey: L10nKey?
 
-    /// Whether the members section has a count to show: not while the first load is still
-    /// running, when "Shared with 0 people" would claim a list it has not read yet.
+    /// Whether the members section has a count to show: only once a load has read the list, so
+    /// "Shared with 0 people" never stands for a list still loading or one that failed to load.
     var showsMemberCount: Bool {
-        !(isLoading && members.isEmpty)
+        hasLoadedMembers || !members.isEmpty
     }
+    private var hasLoadedMembers = false
 
     private let client: DocsAPIClient
     private let documentID: UUID
@@ -36,6 +37,7 @@ final class ShareViewModel {
             let accesses = try await accessesList
             let invitations = try await invitationsPage.results
             members = shareMembers(accesses: accesses, invitations: invitations)
+            hasLoadedMembers = true
         } catch {
             // A cancelled load (a pull SwiftUI cancelled, or the sheet's `.task` as it closes)
             // learned nothing, so it must not claim the members couldn't be loaded.

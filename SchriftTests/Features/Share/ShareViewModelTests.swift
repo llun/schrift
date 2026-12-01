@@ -171,6 +171,17 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.showsMemberCount)
     }
 
+    /// A failed first load has read nothing either: the error shows, not "Shared with 0 people".
+    func testTheMemberCountIsHiddenAfterAFailedFirstLoad() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.errorKey, .share_error_load)
+        XCTAssertFalse(viewModel.showsMemberCount)
+    }
+
     // MARK: - Mutations: success reloads, failure surfaces a friendly key
 
     private func routing(
