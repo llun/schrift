@@ -72,6 +72,7 @@ final class RecentServersStorePersistenceTests: XCTestCase {
         XCTAssertEqual(store.servers.map(\.absoluteString), ["https://docs.example.org"])
         XCTAssertEqual(userDefaults.array(forKey: key) as? [String], ["https://docs.example.org"])
     }
+
     /// An older version kept a capital the keyboard put in the host. Both spellings are one server now,
     /// and one row: the list is shown with the address as each row's identity.
     func testTwoStoredSpellingsOfOneServerAreOneRow() {
