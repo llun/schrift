@@ -972,6 +972,24 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
         XCTAssertTrue(app.coordinator.nativeAttachments(scope: app.device.scope).isEmpty)
     }
 
+    /// "Couldn't upload" stays until the next edit, as the editor's own notice does: the editor view
+    /// hands `clearFailure` to the session's `onLocalEdit`, which every journaled edit calls.
+    func testTheUploadNoticeGoesWithTheNextEdit() async throws {
+        let app = launch(try makeDevice(), server: Server(), leases: false)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        editor.onLocalEdit = { [weak uploads] in uploads?.clearFailure() }
+        await uploads.start(.file { throw AttachmentImportError.tooLarge }, into: "mx", slot: slot, in: editor)?.value
+        XCTAssertEqual(uploads.failure?.key, .editor_error_file_too_large)
+
+        let edited = await editor.run {
+            editor.input!.setMediaProps("mx", [ProjectedProp(key: "caption", value: .string("Harbour"))])
+        }
+        XCTAssertTrue(edited)
+        XCTAssertNil(uploads.failure, "the next edit takes the notice away")
+        await editor.close().value
+    }
+
     /// Concurrent `uploads.start(...)` calls for multiple blocks mark all
     /// targets as preparing/uploading immediately, serialize off-main byte
     /// preparation so only one buffer is decoded at a time, and queue every

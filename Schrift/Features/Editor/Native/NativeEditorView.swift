@@ -355,7 +355,10 @@ struct NativeEditorView: View {
             // account) never inherits the previous one's.
             uploads = nil
             guard let mediaQueue else { return }
-            uploads = NativeMediaUploads(scope: uploadDocumentID == nil ? nil : session.scope, queue: mediaQueue)
+            let made = NativeMediaUploads(scope: uploadDocumentID == nil ? nil : session.scope, queue: mediaQueue)
+            uploads = made
+            // "Couldn't upload" goes with the next edit, as the editor's own notice does.
+            session.onLocalEdit = { [weak made] in made?.clearFailure() }
         }
         .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil)
         .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in

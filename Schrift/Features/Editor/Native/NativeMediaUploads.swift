@@ -97,7 +97,11 @@ final class NativeMediaUploads {
         documentID != nil && !preparing.contains(blockID) && record(blockID) == nil
     }
 
-    func clearFailure() { failure = nil }
+    /// Called on every edit: a needless write would update every view that shows the notice.
+    func clearFailure() {
+        guard failure != nil else { return }
+        failure = nil
+    }
 
     /// A failed upload goes again (its bytes are still queued).
     func retry(_ blockID: String) {
