@@ -96,9 +96,9 @@ final class URLSessionWebSocket: WebSocketConnecting, @unchecked Sendable {
 
     /// The largest message the socket takes. URLSession's default of 1 MiB is under one update this
     /// editor writes itself (a paste of up to `BlockNoteSubtreePayload.maxBytes`), and a sync answer
-    /// carries everything missed while away. Several times that, and no more: the whole message is
-    /// buffered and decoded. A larger one ends as `CollaborationDisconnect.messageTooLarge`.
-    static let maximumMessageSize = 16 * 1024 * 1024
+    /// carries everything missed while away. Four times that, and no more: decoded, an update costs
+    /// 30 to 40 times its size in memory. A larger one ends as `CollaborationDisconnect.messageTooLarge`.
+    static let maximumMessageSize = 4 * BlockNoteSubtreePayload.maxBytes
 
     static func task(for request: URLRequest, in session: URLSession) -> URLSessionWebSocketTask {
         let task = session.webSocketTask(with: request)

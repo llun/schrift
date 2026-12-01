@@ -42,7 +42,15 @@ final class CollaborationDisconnectTests: XCTestCase {
         let task = URLSessionWebSocket.task(for: request, in: session)
         XCTAssertEqual(task.maximumMessageSize, URLSessionWebSocket.maximumMessageSize)
         XCTAssertGreaterThanOrEqual(task.maximumMessageSize, 4 * BlockNoteSubtreePayload.maxBytes)
+        XCTAssertLessThanOrEqual(
+            task.maximumMessageSize, 8 * 1024 * 1024, "decoded, an update costs 30 to 40 times its size")
         task.cancel()
+    }
+
+    /// A server or proxy that refuses one of our messages as too large closes with 1009, and would
+    /// refuse it again on every new connection.
+    func testA1009CloseIsAMessageTooLarge() {
+        XCTAssertEqual(CollaborationDisconnect.classify(closeCode: .messageTooBig), .messageTooLarge)
     }
 
     /// What URLSession reports for a message over the limit (seen on a real socket: POSIX error 40).

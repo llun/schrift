@@ -551,6 +551,28 @@ final class DocumentCollaborationSessionTests: XCTestCase {
         await waitUntil { session.state == .ended(.closed) }
     }
 
+    /// The socket takes whole updates now, but a presence message is decoded on the main actor before
+    /// any per-entry cap: one over the bound is dropped whole, and later ones are read as before.
+    func testAPresenceMessageOverItsBoundIsDropped() async {
+        let fake = FakeWebSocket()
+        let session = makePresenceSession(fake, clientID: 42)
+        session.start()
+        await waitUntil { fake.sentFrames.count == 2 }
+
+        // Ada, plus entries the fold would skip one by one (each over `maxStateBytes`).
+        let padding = String(repeating: "x", count: NativeAwarenessController.maxStateBytes + 1)
+        let skipped = (100..<230).map { AwarenessEntry(clientID: UInt($0), clock: 1, stateJSON: padding) }
+        let oversized = awarenessFrame([peerEntry(1, "Ada")] + skipped)
+        XCTAssertGreaterThan(oversized.count, DocumentCollaborationSession.maxAwarenessPayloadBytes)
+        fake.deliver(message: oversized)
+        fake.deliver(message: awarenessFrame([peerEntry(2, "Bob")]))
+        await waitUntil { session.peers.count >= 1 }
+        XCTAssertEqual(session.peers.map(\.clientID), [2], "Ada's oversized message was dropped whole")
+
+        session.stop()
+        await waitUntil { session.state == .ended(.closed) }
+    }
+
     func testNullAwarenessRemovesAPeer() async {
         let fake = FakeWebSocket()
         let session = makePresenceSession(fake, clientID: 42)

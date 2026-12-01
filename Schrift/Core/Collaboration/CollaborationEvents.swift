@@ -31,7 +31,12 @@ enum CollaborationDisconnect: Equatable, Sendable {
     /// by the transport before this is consulted, never here (our 1001 and a
     /// server's 1001 are indistinguishable by close code alone).
     static func classify(closeCode: URLSessionWebSocketTask.CloseCode) -> CollaborationDisconnect {
-        closeCode == .normalClosure ? .permissionsReset : .transient
+        switch closeCode {
+        case .normalClosure: .permissionsReset
+        // 1009: the server (or a proxy) refused a message of ours as too large; it would again.
+        case .messageTooBig: .messageTooLarge
+        default: .transient
+        }
     }
 }
 
