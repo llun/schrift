@@ -1,0 +1,56 @@
+Schrift/Features/Home/HomeViewModel.swift
+  s_1e3c10bb1bb080::t_90d412af950b4d 463,714-732,741-742,747
+  s_1e3c10bb1bb080::t_a33c0ea0e8abf1 352-353
+  s_1e3c10bb1bb080::t_aea21ed7890e37 347-351,354
+  s_1e3c10bb1bb080::t_4e7c736f4a7ff2 451-458
+  s_1e3c10bb1bb080::t_d462a0c9001c87 110-114
+  s_1e3c10bb1bb080::t_c6cc37bd9b8e27 116-124,406,448-450,467,480-481,523
+  s_1e3c10bb1bb080::t_a13b60753bf455 459-462
+SchriftTests/Support/DocumentPageFixtures.swift
+  s_1e3c10bb1bb080::t_04763297a833c1 68-109
+docs/standards/views-and-view-models.md
+  s_1e3c10bb1bb080::t_1b5eb978bccb3c 109-112
+Schrift/Features/Shared/SharedViewModel.swift
+  s_1e3c10bb1bb080::t_aea21ed7890e37 120-121
+  s_1e3c10bb1bb080::t_a33c0ea0e8abf1 122-125
+  s_1e3c10bb1bb080::t_d462a0c9001c87 33-35
+  s_1e3c10bb1bb080::t_c34c86136abd8d 132-142,218,268-283,286-287,292,310-311
+docs/standards/persistence.md
+  s_1e3c10bb1bb080::t_d462a0c9001c87 62-71
+SchriftTests/Features/Search/SearchViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_d419508ccbefe2 166-169,174-175,179-181,185-186
+Schrift/Features/Search/SearchViewModel.swift
+  s_1e3c10bb1bb080::t_dabae5f511ec4d 348-364,374-376
+Schrift/Features/Shared/PageCursor.swift
+  s_1e3c10bb1bb080::t_b64c4acd0aa933 33,82-94,104-126
+  s_1e3c10bb1bb080::t_af3a0ceca24b22 127
+SchriftTests/Features/Home/HomeViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_76a3b4854ca4c5 614-615
+  s_1e3c10bb1bb080::t_05f05d685b0006 200-201,206-207,431-455,458-459,462-585,587,594-610,695,702,718
+  s_1e3c10bb1bb080::t_a33c0ea0e8abf1 1,611-613,617-620,622,624-626,629-631
+  s_1e3c10bb1bb080::t_c3e57807de7695 616,621,623,627-628
+  s_1e3c10bb1bb080::t_0c9d8314d43614 456-457,460-461,586,588-593
+  s_1e3c10bb1bb080::t_d6057acb8ca6a3 632
+SchriftTests/Features/Shared/SharedViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_a8d778ec08a7e0 61-62,338-345,347-460
+  s_1e3c10bb1bb080::t_ed9e584e519b27 346
+  s_1e3c10bb1bb080::t_a33c0ea0e8abf1 1,461-463,465-468,470,472-474,477-479
+  s_1e3c10bb1bb080::t_c3e57807de7695 464,469,471,475-476
+  s_1e3c10bb1bb080::t_4c599a75438b43 480
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a83758d3ea04ae89d538459a70f1945f9d0f3c7",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
