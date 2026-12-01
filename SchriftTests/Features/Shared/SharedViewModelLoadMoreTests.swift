@@ -192,11 +192,11 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(titles(viewModel), pagedTitles(1...24))
     }
 
-    func testTheHeaderTotalGoesDownWhenARowIsDeletedHere() async {
+    /// A coordinator of its own, for announcing a landed deletion.
+    private func makeCoordinator() -> DocumentSaveCoordinator {
         let defaults = makeDefaults("coordinator")
-        let client = makeClient()
-        let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+        return DocumentSaveCoordinator(
+            client: makeClient(), draftStore: PendingDraftStore(userDefaults: defaults),
             replicaStore: ReplicaStore(
                 directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
@@ -205,6 +205,10 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+    }
+
+    func testTheHeaderTotalGoesDownWhenARowIsDeletedHere() async {
+        let coordinator = makeCoordinator()
         stub { _ in ok(documentPageFixture(Array(1...20), count: 42, hasNext: true)) }
         let viewModel = makeViewModel(coordinator: coordinator)
         await viewModel.load()
@@ -214,6 +218,62 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         // A deletion of a document this list does not hold leaves the total alone.
         coordinator.announceDocumentDeletedForTesting(pagedID(500))
         XCTAssertEqual(viewModel.documentCount, 41)
+    }
+
+    /// A page in flight was counted by the server before a deletion made here landed: its total
+    /// must not count the deleted row again.
+    func testADeletionWhileAPageIsInFlightStaysOffTheTotal() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), count: 42, hasNext: true))
+                : .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), count: 42, hasNext: true),
+                    error: nil, releasedBy: gate)
+        }
+        let coordinator = makeCoordinator()
+        let viewModel = makeViewModel(coordinator: coordinator)
+        await viewModel.load()
+
+        let late = Task { await viewModel.loadMore() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        coordinator.announceDocumentDeletedForTesting(pagedID(3))
+        XCTAssertEqual(viewModel.documentCount, 41)
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(viewModel.documentCount, 41, "the page's count predates the deletion")
+        XCTAssertEqual(cache.loadSharedWithMeTotalCount(), 41)
+        XCTAssertEqual(titles(viewModel).count, 39)
+    }
+
+    func testADeletionWhileTheReCheckIsInFlightStaysOffTheTotal() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let holdFirstPage = Counter()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            let rows = page == 1 ? Array(1...20) : Array(21...40)
+            let body = documentPageFixture(rows, count: 42, hasNext: true)
+            guard page == 1, holdFirstPage.current == 1 else { return ok(body) }
+            return .init(statusCode: 200, headers: [:], body: body, error: nil, releasedBy: gate)
+        }
+        let coordinator = makeCoordinator()
+        let viewModel = makeViewModel(coordinator: coordinator)
+        await viewModel.load()
+        await viewModel.loadMore()
+        _ = holdFirstPage.next()
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "is_creator_me=false") == 3 }
+        // Doc 3 on the held page, Doc 25 on the page the re-check asks next: both counted at 42.
+        coordinator.announceDocumentDeletedForTesting(pagedID(3))
+        coordinator.announceDocumentDeletedForTesting(pagedID(25))
+        gate.open()
+        await reCheck.value
+
+        XCTAssertEqual(viewModel.documentCount, 40)
+        XCTAssertEqual(titles(viewModel).count, 38)
     }
 
     func testAnotherAccountsReCheckStartsAgainFromThePage() async {
@@ -373,7 +433,7 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         }
     }
 
-    func testAFailedLaterPageKeepsThePagesThatLandedAndTheNextScrollLoadsTheRest() async {
+    func testAFailedLaterPageLeavesTheListAsItWas() async {
         let server = PagedServer(Array(1...45))
         let failNextPage2 = Counter()
         stub { page in
@@ -386,15 +446,98 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         let viewModel = makeViewModel()
         await viewModel.load()
         await viewModel.loadMore()
+        server.edit(99)
         _ = failNextPage2.next()
 
         await viewModel.load()
 
-        XCTAssertEqual(titles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...40), "not shrunk to the page that landed")
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.map { $0.title ?? "" }, pagedTitles(1...40))
         XCTAssertEqual(viewModel.loadMoreState, .idle)
         XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// The passive re-check runs in the screen's `.task(id:)`, which a tab switch cancels mid-way.
+    func testACancelledReCheckLeavesTheListAsItWas() async {
+        let server = PagedServer(Array(1...45))
+        let gate = MockURLProtocol.ResponseGate()
+        let holdPage2 = Counter()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            guard page == 2, holdPage2.current == 1 else { return server.page(page) }
+            let answer = server.page(2)
+            return .init(statusCode: answer.statusCode, headers: [:], body: answer.body, error: nil, releasedBy: gate)
+        }
+        let viewModel = makeViewModel()
+        await viewModel.load()
         await viewModel.loadMore()
+        server.edit(99)
+        _ = holdPage2.next()
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        reCheck.cancel()
+        gate.open()
+        await reCheck.value
+
         XCTAssertEqual(titles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.map { $0.title ?? "" }, pagedTitles(1...40))
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+    }
+
+    /// One `/accesses/` GET per row: a re-check of every loaded page enriches the first page and
+    /// any row with nothing yet, not every row again.
+    func testAReCheckEnrichesTheFirstPageAndRowsWithNothingYet() async {
+        let server = PagedServer(Array(1...45))
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { server.page($0) }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        await viewModel.loadMore()
+        let asked = recorder.count(ofMethod: "GET", urlContaining: "/accesses/")
+        XCTAssertEqual(asked, 40)
+
+        await viewModel.load()
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "/accesses/"), asked + 20)
+    }
+
+    /// A next page in flight when a re-check starts would otherwise land mid-re-fetch and be
+    /// appended and cached, only to be dropped when the re-check restarts the cursor.
+    func testAReCheckDropsALoadMoreInFlight() async {
+        let server = PagedServer(Array(1...45))
+        let holdPage3 = MockURLProtocol.ResponseGate()
+        let holdPage2 = MockURLProtocol.ResponseGate()
+        let page2Asks = Counter()
+        let page3Asks = Counter()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            let answer = server.page(page)
+            if page == 3, page3Asks.next() == 1 {
+                return .init(statusCode: 200, headers: [:], body: answer.body, error: nil, releasedBy: holdPage3)
+            }
+            if page == 2, page2Asks.next() == 2 {
+                return .init(statusCode: 200, headers: [:], body: answer.body, error: nil, releasedBy: holdPage2)
+            }
+            return answer
+        }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        await viewModel.loadMore()
+        let loadMore = Task { await viewModel.loadMore() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=3") == 1 }
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        holdPage3.open()
+        await loadMore.value
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...40), "not appended")
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 40, "nor cached")
+        holdPage2.open()
+        await reCheck.value
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
     }
 
     func testAReCheckCutOffByAPullToRefreshDropsTheRest() async {

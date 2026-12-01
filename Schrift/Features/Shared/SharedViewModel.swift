@@ -89,6 +89,20 @@ final class SharedViewModel {
     /// id that named a deleted document can never name a live one. It grows by one `UUID` per
     /// landed deletion per process.
     private var deletedSinceLoad: Set<UUID> = []
+    /// The deletions above of rows this list was showing (the ones that lowered `totalCount`).
+    private var deletedListedRows: Set<UUID> = []
+
+    /// The server's `count` for a request issued when `deletedSinceLoad` was `deletedAtIssue`,
+    /// minus this list's rows deleted here since: the server counted them before their DELETE
+    /// landed, and `dropDeletedDocument` already took them off the total it replaces. A row counts
+    /// as this list's if it was showing when deleted or the response carries it (`rows`).
+    private func serverTotal(_ count: Int, deletedAtIssue: Set<UUID>, rows: [Document]) -> Int {
+        let carried = Set(rows.map(\.id))
+        let since = deletedSinceLoad.subtracting(deletedAtIssue).filter {
+            deletedListedRows.contains($0) || carried.contains($0)
+        }
+        return max(count - since.count, 0)
+    }
     /// True once a real local list exists (cached or fetched). An unknown list
     /// must never render as "0 documents"; nil ≠ empty.
     private var hasLoaded = false
@@ -141,8 +155,9 @@ final class SharedViewModel {
     }
 
     private func dropDeletedDocument(_ documentID: UUID) {
-        if rawDocuments.contains(where: { $0.id == documentID }), let totalCount {
-            self.totalCount = max(totalCount - 1, 0)
+        if rawDocuments.contains(where: { $0.id == documentID }) {
+            deletedListedRows.insert(documentID)
+            if let totalCount { self.totalCount = max(totalCount - 1, 0) }
         }
         rawDocuments.removeAll { $0.id == documentID }
         enrichment[documentID] = nil
@@ -229,6 +244,7 @@ final class SharedViewModel {
         let availabilityToken = availability.token
         let hadCache = hasLoaded
         isLoading = true
+        let deletedAtIssue = deletedSinceLoad
         let firstPage: PaginatedResponse<Document>
         do {
             firstPage = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at")
@@ -267,14 +283,23 @@ final class SharedViewModel {
         }
         // The automatic re-check fetches again every page loaded, in order, so the rows beyond
         // the first 20 stay and are current. A pull to refresh, or rows that are not this
-        // sign-in's, start again from page 1. A pull or an account change part-way stops it.
-        let refetch = await fetchFollowingPages(
-            after: firstPage,
-            through: !userInitiated && rowsSession.ownsList(now: loadSession)
-                ? cursor.pagesToRefetch(holding: rawDocuments.count) : 1,
+        // sign-in's, start again from page 1. It claims the cursor first, so a next page in
+        // flight is dropped rather than joining rows about to be replaced.
+        let isReCheck = !userInitiated && rowsSession.ownsList(now: loadSession)
+        let pages = isReCheck ? cursor.pagesToRefetch(holding: rawDocuments.count) : 1
+        let reCheckGeneration = isReCheck ? cursor.beginRefetch() : nil
+        let fetched = await fetchFollowingPages(
+            after: firstPage, through: pages,
             isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
         ) { page in
             try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+        }
+        // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
+        // or another account took over), the rows, cursor, cache and freshness stay as they were.
+        guard let refetch = fetched else {
+            if let reCheckGeneration { cursor.abandon(generation: reCheckGeneration) }
+            if generation == loadGeneration { isLoading = false }
+            return
         }
         guard generation == loadGeneration else { return }
         guard availability.permitsResponse(for: availabilityToken) else {
@@ -287,7 +312,7 @@ final class SharedViewModel {
         cursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
         pinRevision = fetchedPinRevision
         if rawDocuments != rows { rawDocuments = rows }
-        totalCount = firstPage.count
+        totalCount = serverTotal(firstPage.count, deletedAtIssue: deletedAtIssue, rows: refetch.rows)
         rowsSession = loadSession
         saveCoordinator?.pins.didReadFlags(rows, ownerUserID: pinOwner, fetchedAt: fetchedPinRevision)
         saveToCache(rows, owner: pinOwner, pinRevision: fetchedPinRevision)
@@ -307,8 +332,13 @@ final class SharedViewModel {
 
         // Enrichment runs *outside* the list-load do/catch above and never
         // throws — so a decorative accesses failure can never be caught there
-        // and misreported as a failed document list (offline / errorKey).
-        await enrich(documents: rows, generation: generation, availabilityToken: availabilityToken)
+        // and misreported as a failed document list (offline / errorKey). One `/accesses/` GET per
+        // row, so the first page and the rows with none yet: a re-check of many pages keeps
+        // what the rows past the first already have rather than asking again for every row.
+        let firstPageIDs = Set(firstPage.results.map(\.id))
+        await enrich(
+            documents: rows.filter { firstPageIDs.contains($0.id) || enrichment[$0.id] == nil },
+            generation: generation, availabilityToken: availabilityToken)
     }
 
     /// Every page loaded is cached, so offline shows all of them, with the server's total.
@@ -335,6 +365,7 @@ final class SharedViewModel {
         let page = cursor.nextPage
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
         let availabilityToken = availability.token
+        let deletedAtIssue = deletedSinceLoad
         let response: PaginatedResponse<Document>
         do {
             response = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
@@ -354,7 +385,7 @@ final class SharedViewModel {
         let rows = appendingPage(added, to: rawDocuments)
         let newRows = Array(rows.dropFirst(rawDocuments.count))
         rawDocuments = rows
-        totalCount = response.count
+        totalCount = serverTotal(response.count, deletedAtIssue: deletedAtIssue, rows: response.results)
         saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: fetchedPinRevision)
         saveToCache(rows, owner: owner, pinRevision: pinRevision)
         // Dropped only by a load that starts from here on; one that landed during the request

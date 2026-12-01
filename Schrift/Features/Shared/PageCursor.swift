@@ -86,9 +86,20 @@ struct PageCursor: Equatable {
         isEstablished ? nextPage - 1 : max(rowCount / Self.pageSize, 1)
     }
 
+    /// Claims the cursor for an automatic re-check: a next page in flight is dropped when it lands
+    /// (it would join the rows the re-check is about to replace, and be cached with them), and no
+    /// new one starts until the re-check `restart`s the cursor or, cut short, `abandon`s it with the
+    /// generation returned here.
+    mutating func beginRefetch() -> Int {
+        generation += 1
+        isLoadingMore = true
+        loadMoreFailed = false
+        return generation
+    }
+
     /// The list is now `pages` pages, fetched just now: the next scroll asks for the one after
     /// them, and a page in flight for the list they replaced is dropped. `hasMore` is the last
-    /// page's answer, or true when a later page failed and the rest is still to load.
+    /// page's answer.
     mutating func restart(afterPages pages: Int, hasMore: Bool) {
         reset(hasMore: hasMore)
         nextPage = max(pages, 1) + 1
@@ -105,20 +116,22 @@ func appendingPage(_ page: [Document], to current: [Document]) -> [Document] {
 /// Pages 2…`lastPage` of a list after its first, `first`, fetched in order and concatenated onto it
 /// (repeats dropped, as `appendingPage` does). What the automatic re-check uses so the pages
 /// loaded beyond the first stay and are current: no merging of a fresh first page into stale
-/// rows. It stops at the first page with no next page, when `isCurrent` says the list it was for
-/// is gone (a pull to refresh, another account), or at the first page that fails — the pages
-/// that landed are kept and there is still more to load, so the next scroll asks for the rest.
+/// rows. It stops early, complete, at a page with no next page. It is all or nothing: nil when it
+/// was cut short — cancelled (a tab switch cancels the passive re-check's task), `isCurrent` gone
+/// false (a pull to refresh, another account) or a page failed — so the caller leaves the rows,
+/// cursor, cache and freshness as they were rather than shrink the list to the pages that landed.
 @MainActor
 func fetchFollowingPages(
     after first: PaginatedResponse<Document>, through lastPage: Int,
     isCurrent: () -> Bool,
     fetch: (Int) async throws -> PaginatedResponse<Document>
-) async -> (rows: [Document], pages: Int, hasMore: Bool) {
+) async -> (rows: [Document], pages: Int, hasMore: Bool)? {
     var rows = first.results
     var pages = 1
     var hasMore = first.next != nil
-    while hasMore, pages < lastPage, isCurrent(), !Task.isCancelled {
-        guard let page = try? await fetch(pages + 1) else { return (rows, pages, true) }
+    while hasMore, pages < lastPage {
+        guard isCurrent(), !Task.isCancelled, let page = try? await fetch(pages + 1), !Task.isCancelled
+        else { return nil }
         rows = appendingPage(page.results, to: rows)
         pages += 1
         hasMore = page.next != nil

@@ -492,7 +492,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
     }
 
-    func testAFailedLaterPageKeepsThePagesThatLandedAndTheNextScrollLoadsTheRest() async {
+    func testAFailedLaterPageLeavesTheListAsItWas() async {
         let server = PagedServer(Array(1...45))
         let failNextPage2 = Counter()
         let recorder = RequestRecorder()
@@ -504,20 +504,100 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 }
                 return server.page(page)
             }, recorder: recorder)
-        let viewModel = makeOwnedViewModel()
+        let cache = makeCache()
+        let viewModel = makeOwnedViewModel(cache: cache)
         await viewModel.load()
         await viewModel.loadMoreRecent()
         await viewModel.loadMoreRecent()
+        server.edit(99)
         _ = failNextPage2.next()
+        viewModel.markListStale()
 
         await viewModel.load()
 
-        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20), "page 1 landed; the rest did not")
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...45), "not shrunk to the page that landed")
+        XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, pagedTitles(1...45))
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "nothing after the failure")
-        XCTAssertEqual(viewModel.recentLoadMoreState, .idle, "no error row: the next scroll loads the rest")
+        XCTAssertEqual(viewModel.recentLoadMoreState, .hidden, "the cursor as it was: page 3 was the last")
         XCTAssertNil(viewModel.errorKey)
+        // Nor marked fresh: the next passive re-check fetches again.
+        let asked = recorder.count(ofMethod: "GET", urlContaining: "ordering=")
+        await viewModel.loadIfStale()
+        XCTAssertGreaterThan(recorder.count(ofMethod: "GET", urlContaining: "ordering="), asked)
+        XCTAssertEqual(recentTitles(viewModel), server.titles(pages: 3))
+    }
+
+    /// The passive re-check runs in the list's `.task(id:)`, which a tab switch cancels mid-way.
+    func testACancelledReCheckLeavesTheListAsItWas() async {
+        let server = PagedServer(Array(1...45))
+        let gate = MockURLProtocol.ResponseGate()
+        let holdPage2 = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                guard page == 2, holdPage2.current == 1 else { return server.page(page) }
+                let answer = server.page(2)
+                return .init(
+                    statusCode: answer.statusCode, headers: [:], body: answer.body, error: nil, releasedBy: gate)
+            }, recorder: recorder)
+        let cache = makeCache()
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
         await viewModel.loadMoreRecent()
+        server.edit(99)
+        _ = holdPage2.next()
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        reCheck.cancel()
+        gate.open()
+        await reCheck.value
+
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, pagedTitles(1...40))
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle, "the cursor is free again")
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "it resumes where it was")
+    }
+
+    /// A next page in flight when a re-check starts would otherwise land mid-re-fetch and be
+    /// appended and cached, only to be dropped when the re-check restarts the cursor.
+    func testAReCheckDropsALoadMoreInFlight() async {
+        let server = PagedServer(Array(1...45))
+        let holdPage3 = MockURLProtocol.ResponseGate()
+        let holdPage2 = MockURLProtocol.ResponseGate()
+        let page2Asks = Counter()
+        let page3Asks = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                let answer = server.page(page)
+                if page == 3, page3Asks.next() == 1 {
+                    return .init(statusCode: 200, headers: [:], body: answer.body, error: nil, releasedBy: holdPage3)
+                }
+                if page == 2, page2Asks.next() == 2 {
+                    return .init(statusCode: 200, headers: [:], body: answer.body, error: nil, releasedBy: holdPage2)
+                }
+                return answer
+            }, recorder: recorder)
+        let cache = makeCache()
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+        let loadMore = Task { await viewModel.loadMoreRecent() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=3") == 1 }
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        holdPage3.open()  // the next page lands while the re-check is fetching page 2
+        await loadMore.value
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40), "not appended")
+        XCTAssertEqual(cache.loadRecentDocuments()?.count, 40, "nor cached")
+        holdPage2.open()
+        await reCheck.value
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle)
     }
 
     func testAReCheckCutOffByAPullToRefreshDropsTheRest() async {

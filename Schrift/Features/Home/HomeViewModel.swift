@@ -447,14 +447,23 @@ final class HomeViewModel {
             }
             // The automatic re-check fetches again every page Recent had loaded, in order, so the
             // rows beyond the first 20 stay and are current. A pull to refresh, or rows that are not
-            // this sign-in's, start again from page 1. A pull or an account change part-way stops it.
-            let refetch = await fetchFollowingPages(
-                after: recentResponse,
-                through: !userInitiated && recentRows.ownsList(now: loadSession)
-                    ? recentCursor.pagesToRefetch(holding: rawRecentDocuments.count) : 1,
+            // this sign-in's, start again from page 1. It claims the cursor first, so a next page in
+            // flight is dropped rather than joining rows about to be replaced.
+            let isReCheck = !userInitiated && recentRows.ownsList(now: loadSession)
+            let pages = isReCheck ? recentCursor.pagesToRefetch(holding: rawRecentDocuments.count) : 1
+            let reCheckGeneration = isReCheck ? recentCursor.beginRefetch() : nil
+            let fetched = await fetchFollowingPages(
+                after: recentResponse, through: pages,
                 isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
             ) { page in
                 try await client.listDocuments(isFavorite: nil, isCreatorMe: nil, ordering: "-updated_at", page: page)
+            }
+            // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
+            // or another account took over), the rows, cursor, cache and freshness stay as they were.
+            guard let refetch = fetched else {
+                if let reCheckGeneration { recentCursor.abandon(generation: reCheckGeneration) }
+                if generation == loadGeneration { isLoading = false }
+                return
             }
             guard generation == loadGeneration else { return }
             guard availability.permitsResponse(for: availabilityToken) else {
@@ -719,15 +728,18 @@ final class HomeViewModel {
                 generation == self.searchGeneration
                     && self.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
             }
-            let refetch = await fetchFollowingPages(
-                after: page,
-                through: searchResultsQuery == trimmed && searchResultsSession.ownsList(now: searchSession)
-                    ? searchCursor.pagesToRefetch(holding: rawSearchResults.count) : 1,
-                isCurrent: isCurrent
-            ) { next in
-                try await client.searchDocuments(query: trimmed, page: next)
-            }
-            guard isCurrent(), availability.permitsResponse(for: availabilityToken), !Task.isCancelled else { return }
+            // All or nothing, as for Recent: cut short, the rows already shown stay as they were.
+            guard
+                let refetch = await fetchFollowingPages(
+                    after: page,
+                    through: searchResultsQuery == trimmed && searchResultsSession.ownsList(now: searchSession)
+                        ? searchCursor.pagesToRefetch(holding: rawSearchResults.count) : 1,
+                    isCurrent: isCurrent
+                ) { next in
+                    try await client.searchDocuments(query: trimmed, page: next)
+                },
+                isCurrent(), availability.permitsResponse(for: availabilityToken), !Task.isCancelled
+            else { return }
             let fetched = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
             var results = fetched
             // The inline results are the same documents the two lists above show, so a pin

@@ -350,7 +350,7 @@ final class SearchViewModel {
             // query starts again from page 1. Not reset when a search *starts*: `loadMoreState`
             // hides the end row while the rows answer another query, and `loadMore` drops a page
             // that lands for one.
-            let refetch = await fetchFollowingPages(
+            let fetched = await fetchFollowingPages(
                 after: page,
                 through: serverResultsQuery == trimmed && serverResultsSession == session
                     && belongsToSession(serverResultsSession, owner: serverResultsOwner)
@@ -363,9 +363,11 @@ final class SearchViewModel {
                 try await client.searchDocuments(query: trimmed, page: next)
             }
             if generation == searchGeneration { isSearching = false }
-            // The session's answer, even when its id was learned meanwhile (a re-login); but not
-            // once a known account changed under it.
-            guard generation == searchGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
+            // All or nothing, as for Recent and Shared: cut short, the rows already shown stay as
+            // they were. The session's answer, even when its id was learned meanwhile (a re-login);
+            // but not once a known account changed under it.
+            guard let refetch = fetched, generation == searchGeneration, availability.permitsResponse(for: token),
+                !Task.isCancelled,
                 query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed, session == self.signInGeneration,
                 owner == nil || signedInUser.userID == owner
             else { return }

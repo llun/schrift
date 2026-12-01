@@ -163,6 +163,30 @@ final class SearchViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(serverTitles(viewModel), pagedTitles(1...25))
     }
 
+    func testTheSameQueryAgainWithALaterPageFailingLeavesTheRowsAsTheyWere() async {
+        let server = PagedServer(Array(1...45))
+        let failNextPage2 = Counter()
+        stub { _, page in
+            if page == 2, failNextPage2.current == 1 {
+                _ = failNextPage2.next()
+                return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+            }
+            return server.page(page)
+        }
+        let viewModel = makeViewModel()
+        viewModel.query = "Road"
+        await viewModel.search()
+        await viewModel.loadMore()
+        server.edit(99)
+        _ = failNextPage2.next()
+
+        await viewModel.search()
+
+        XCTAssertEqual(serverTitles(viewModel), pagedTitles(1...40), "not shrunk to the page that landed")
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+        XCTAssertNil(viewModel.errorKey)
+    }
+
     func testSearchingTheSameQueryAgainFetchesEveryLoadedPageAndANewSessionDoesNot() async {
         let server = PagedServer(Array(1...45))
         let recorder = RequestRecorder()

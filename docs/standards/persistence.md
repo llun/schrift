@@ -63,8 +63,13 @@
   loaded, in order, and the list becomes those pages as the server has them now (`fetchFollowingPages`;
   no fresh first page is merged into older rows): the pages loaded this session, or, after a cold start,
   the whole pages the cached rows fill (`count / 20`, at least 1 — a part page is the next scroll's). It
-  stops at a page with no next page; if a later page fails, the pages that landed show and the next
-  scroll loads the rest; a pull-to-refresh or an account change part-way drops the rest. Pull-to-refresh,
+  stops at a page with no next page, and is all or nothing: cancelled (a tab switch cancels the passive
+  re-check's task), a later page failed, or a pull-to-refresh or account change part-way, it leaves the
+  rows, cursor, cache and freshness as they were rather than shrink the list. It claims the cursor as it
+  starts (`PageCursor.beginRefetch`), so a next page already in flight is dropped rather than joining
+  rows about to be replaced. Shared enriches the first page and rows with no enrichment yet, not every
+  re-fetched row. A total from a request issued before a deletion here landed has that deletion taken
+  off again (`SharedViewModel.serverTotal`). Pull-to-refresh,
   a new query or rows that are not this sign-in's start again from page 1. Rows belong to a sign-in by
   `SignedInSession.ownsList` (the same known account, or, for rows loaded while it was unknown, the same
   identity epoch); a cache without an account stamp re-seeds as nobody's (epoch -1) unless it is the
