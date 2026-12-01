@@ -311,9 +311,6 @@ final class SearchViewModel {
         let token = availability.token
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         isSearching = false
-        // A new query starts again from page 1, and a page in flight for the previous one is
-        // dropped. The same query asked again (Search reappearing) keeps its pages; see below.
-        if trimmed != serverResultsQuery { cursor.reset(hasMore: false) }
         guard !trimmed.isEmpty else {
             results = []
             localResults = []
@@ -358,8 +355,11 @@ final class SearchViewModel {
             let landedOwner = signedInUser.userID
             resultsPinRevision = pinRevision
             let fresh = page.results.filter { !deletedSinceLoad.contains($0.id) }
-            // The same query in the same session and account (Search reappearing, a reconnect)
-            // replaces page 1's rows and keeps the pages loaded beyond them.
+            // The same query in the same session and account (Search reappearing, a reconnect, a
+            // typo backspaced within the debounce) replaces page 1's rows and keeps the pages loaded
+            // beyond them; another query starts again from page 1. Not reset when a search *starts*:
+            // `loadMoreState` already hides the end row while the rows answer another query, and
+            // `loadMore` drops a page that lands for one.
             rawResults = cursor.applyFirstPage(
                 fresh, to: rawResults.filter { !deletedSinceLoad.contains($0.id) }, hasMore: page.next != nil,
                 keepsLoadedRows: serverResultsQuery == trimmed && serverResultsSession == session
@@ -404,7 +404,8 @@ final class SearchViewModel {
             return
         }
         guard availability.permitsResponse(for: token), session == signInGeneration,
-            owner == signedInUser.userID, serverResultsQuery == trimmed,
+            owner == signedInUser.userID, belongsToSession(serverResultsSession, owner: serverResultsOwner),
+            serverResultsQuery == trimmed,
             query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
         else {
             cursor.abandon(generation: cursorGeneration)

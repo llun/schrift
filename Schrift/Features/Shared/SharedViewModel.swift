@@ -24,11 +24,16 @@ final class SharedViewModel {
     var documentCount: Int { totalCount ?? rawDocuments.count }
     /// The next page past the rows loaded (`loadMore`).
     private(set) var cursor = PageCursor()
-    /// The end row: nothing offline or past the last page.
-    var loadMoreState: LoadMoreState { cursor.state(isOffline: isOffline) }
+    /// The end row: nothing offline, past the last page, or for rows not fetched for the
+    /// signed-in account (the only list a next page may be appended to).
+    var loadMoreState: LoadMoreState {
+        rowsBelongToSignedInUser ? cursor.state(isOffline: isOffline) : .hidden
+    }
     /// The account the rows were fetched for (or cached under). An automatic re-check keeps the
-    /// rows loaded beyond the first page only for that same, known account.
+    /// rows loaded beyond the first page only for that same, known account, and a next page is
+    /// only appended for it.
     private var rowsOwner: UUID?
+    private var rowsBelongToSignedInUser: Bool { rowsOwner != nil && rowsOwner == signedInUser.userID }
     /// A list load is in flight. Whether that shows as a placeholder is decided
     /// by `showsLoadingPlaceholder`.
     var isLoading = false
@@ -293,14 +298,15 @@ final class SharedViewModel {
     }
 
     /// The next page, when the end row scrolls into view or Try again is tapped. Nothing offline,
-    /// past the last page or while one is in flight. A failure keeps the rows and marks the end
+    /// past the last page, while one is in flight, or unless the rows were fetched for the
+    /// signed-in, known account (checked again on landing). A failure keeps the rows and marks the end
     /// row (`loadMoreState`), never `errorKey`; a page that lands after the list started again
     /// (pull to refresh, another account) is dropped.
     func loadMore() async {
-        guard !isOffline, let cursorGeneration = cursor.begin() else { return }
+        guard !isOffline, let owner = rowsOwner, rowsBelongToSignedInUser, let cursorGeneration = cursor.begin()
+        else { return }
         let page = cursor.nextPage
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
-        let owner = signedInUser.userID
         let availabilityToken = availability.token
         let response: PaginatedResponse<Document>
         do {
@@ -309,7 +315,9 @@ final class SharedViewModel {
             cursor.fail(generation: cursorGeneration)
             return
         }
-        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner else {
+        // Another account, or rows replaced by another account's, while it was in flight.
+        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner, rowsOwner == owner
+        else {
             cursor.abandon(generation: cursorGeneration)
             return
         }
@@ -320,7 +328,7 @@ final class SharedViewModel {
         rawDocuments = rows
         totalCount = response.count
         saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: fetchedPinRevision)
-        saveToCache(rows, owner: rowsOwner, pinRevision: pinRevision)
+        saveToCache(rows, owner: owner, pinRevision: pinRevision)
         // Dropped only by a load that starts from here on; one that landed during the request
         // kept these rows (or the cursor generation would have dropped them above).
         await enrich(documents: newRows, generation: loadGeneration, availabilityToken: availabilityToken)

@@ -180,13 +180,63 @@ final class SearchViewModelLoadMoreTests: XCTestCase {
 
         await viewModel.search()  // Search reappearing: the same query, asked again
 
-        XCTAssertEqual(serverTitles(viewModel), ["Doc 55"] + pagedTitles(1...19) + pagedTitles(21...30))
+        // Doc 20, pushed off the first page by Doc 55, is kept.
+        XCTAssertEqual(serverTitles(viewModel), ["Doc 55"] + pagedTitles(1...30))
         XCTAssertEqual(viewModel.loadMoreState, .hidden)
 
         await viewModel.search(signInGeneration: 1)  // a re-login
 
         XCTAssertEqual(serverTitles(viewModel), ["Doc 55"] + pagedTitles(1...19))
         XCTAssertEqual(viewModel.loadMoreState, .idle)
+    }
+
+    func testATypoBackspacedInsideTheDebounceKeepsTheLoadedPagesAndTheEndRow() async {
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _, page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                : ok(documentPageFixture(Array(21...40), hasNext: true))
+        }
+        let viewModel = makeViewModel()
+        viewModel.query = "report"
+        await viewModel.search()
+        await viewModel.loadMore()
+
+        // "reports", backspaced before its request was sent: only "report" is asked again.
+        viewModel.query = "reports"
+        let typo = Task { await viewModel.search() }
+        await waitUntil { viewModel.isSearching }
+        viewModel.query = "report"
+        await viewModel.search()
+        await typo.value
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "q=reports"), 0)
+        XCTAssertEqual(serverTitles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+    }
+
+    func testAnAccountChangeDuringLoadMoreDropsThePage() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _, page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                : .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
+                    error: nil, releasedBy: gate)
+        }
+        let viewModel = makeViewModel()
+        viewModel.query = "Road"
+        await viewModel.search()
+
+        let late = Task { await viewModel.loadMore() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        signedIn.remember(me)
+        XCTAssertEqual(serverTitles(viewModel), pagedTitles(1...20), "the other account's page is not appended")
     }
 }
 

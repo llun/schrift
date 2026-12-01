@@ -7,21 +7,35 @@ import XCTest
 @MainActor
 final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
     private let owner = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+    /// The account every view model here is signed in as; a next page is only loaded for rows
+    /// fetched for it.
+    private lazy var signedIn = makeSignedInUser(userID: owner)
 
-    /// Answers the recents feed by page from `recents`, the search by page from `search`, and
-    /// everything else (favorites, config) with an empty page. Every request is recorded.
+    private func makeOwnedViewModel(
+        cache: DocumentCacheStore? = nil, availability: OnlineAvailability? = nil
+    ) -> HomeViewModel {
+        makeViewModel(cache: cache, signedInUser: signedIn, availability: availability)
+    }
+
+    /// Answers the recents feed by page from `recents`, the search by page from `search`, the
+    /// favorites list with `pinned`, a pin or unpin with success, and everything else (config,
+    /// `users/me`) with an empty page. Every request is recorded.
     private func stub(
         recents: @escaping @Sendable (Int) -> MockURLProtocol.Stub,
         search: @escaping @Sendable (Int) -> MockURLProtocol.Stub = { _ in ok(Data()) },
+        pinned: Data? = nil,
         recorder: RequestRecorder = RequestRecorder()
     ) {
         let empty = Self.emptyFixture
+        let pinned = pinned ?? empty
         MockURLProtocol.stubHandler = { request in
             recorder.record(request)
             // `URL.path` drops the trailing slash.
             let path = request.url?.path ?? ""
             if path.hasSuffix("/documents/search") { return search(requestedPage(request) ?? 1) }
             if path.hasSuffix("/documents") { return recents(requestedPage(request) ?? 1) }
+            if path.hasSuffix("/favorite") { return .init(statusCode: 204, headers: [:], body: Data(), error: nil) }
+            if path.hasSuffix("/favorite_list") || path.hasSuffix("/favorites") { return ok(pinned) }
             return ok(empty)
         }
     }
@@ -42,7 +56,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 default: ok(documentPageFixture(Array(41...45), count: 45, hasNext: false))
                 }
             }, recorder: recorder)
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
 
         await viewModel.load()
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20))
@@ -74,7 +88,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 ? .init(statusCode: 500, headers: [:], body: Data(), error: nil)
                 : ok(documentPageFixture(Array(21...25), hasNext: false))
         })
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
         await viewModel.load()
 
         await viewModel.loadMoreRecent()
@@ -105,7 +119,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                     statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: true),
                     error: nil, releasedBy: gate)
             }, recorder: recorder)
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
         await viewModel.load()
 
         let late = Task { await viewModel.loadMoreRecent() }
@@ -129,7 +143,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                     : ok(documentPageFixture(Array(21...40), hasNext: true))
             }, recorder: recorder)
         let path = FakeNetworkPath(userDefaults: preferences)
-        let viewModel = makeViewModel(availability: path.availability)
+        let viewModel = makeOwnedViewModel(availability: path.availability)
         await viewModel.load()
         await viewModel.loadMoreRecent()
 
@@ -158,7 +172,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 // Offset paging shifted: the page starts with rows the first already carried.
                 : ok(documentPageFixture(Array(18...30), hasNext: false))
         })
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
         await viewModel.load()
 
         await viewModel.loadMoreRecent()
@@ -173,7 +187,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
             recents: { page in
                 switch page {
                 case 1:
-                    // A new document on top pushes Doc 20 off the first page.
+                    // A new document on top pushes Doc 20 off the first page; it is kept.
                     return firstPages.next() == 1
                         ? ok(documentPageFixture(Array(1...20), hasNext: true))
                         : ok(documentPageFixture([99] + Array(1...19), hasNext: true))
@@ -181,13 +195,13 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 default: return ok(documentPageFixture(Array(41...42), hasNext: false))
                 }
             }, recorder: recorder)
-        let viewModel = makeViewModel(signedInUser: makeSignedInUser(userID: owner))
+        let viewModel = makeOwnedViewModel()
         await viewModel.load()
         await viewModel.loadMoreRecent()
 
         await viewModel.load()  // the automatic re-check (`loadIfStale`, a reconnect)
 
-        XCTAssertEqual(recentTitles(viewModel), ["Doc 99"] + pagedTitles(1...19) + pagedTitles(21...40))
+        XCTAssertEqual(recentTitles(viewModel), ["Doc 99"] + pagedTitles(1...40))
         // The cursor is kept: the next page is 3.
         await viewModel.loadMoreRecent()
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
@@ -210,28 +224,146 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                 default: ok(documentPageFixture(Array(26...27), hasNext: false))
                 }
             }, recorder: recorder)
-        let first = makeViewModel(cache: cache, signedInUser: makeSignedInUser(userID: owner))
+        let first = makeOwnedViewModel(cache: cache)
         await first.load()
         await first.loadMoreRecent()
         XCTAssertEqual(cache.loadRecentDocuments()?.map { $0.title ?? "" }, pagedTitles(1...25))
 
-        // A relaunch: 25 cached rows are two pages, so once page 1 says there is more, page 3 is next.
-        let relaunched = makeViewModel(cache: cache, signedInUser: makeSignedInUser(userID: owner))
+        // A relaunch: 25 cached rows fill one whole page, so once page 1 says there is more, page 2
+        // is asked for again (its repeats dropped) rather than skipping to page 3.
+        let relaunched = makeOwnedViewModel(cache: cache)
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
         XCTAssertEqual(relaunched.recentLoadMoreState, .hidden, "no cursor until the first page answers")
         await relaunched.load()
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
         await relaunched.loadMoreRecent()
 
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 2)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 0)
+        XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...25))
+        await relaunched.loadMoreRecent()
         XCTAssertEqual(recentTitles(relaunched), pagedTitles(1...27))
+    }
+
+    func testTwentyOneCachedRowsResumeAtPageTwo() async {
+        let cache = makeCache()
+        cache.saveRecentDocuments(pagedDocuments(Array(1...21)), fetchedFor: owner)
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(21...40), hasNext: false))
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+    }
+
+    func testARowDeletedFromThePageOnTheServerIsNotKept() async {
+        let firstPages = Counter()
+        stub(recents: { page in
+            switch page {
+            case 1:
+                // Doc 10 was deleted elsewhere, so Doc 21 moves up onto the first page.
+                return firstPages.next() == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(1...9) + Array(11...21), hasNext: true))
+            default: return ok(documentPageFixture(Array(21...40), hasNext: true))
+            }
+        })
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+
+        await viewModel.load()
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...9) + pagedTitles(11...40))
+    }
+
+    func testLoadMoreForAnotherAccountsRowsRequestsNothing() async {
+        let recorder = RequestRecorder()
+        stub(recents: { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+
+        signedIn.remember(UUID())  // the re-login sheet answered by someone else
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(viewModel.recentLoadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    func testAnAccountChangeDuringLoadMoreDropsThePage() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        let cache = makeCache()
+        stub(
+            recents: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : .init(
+                        statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
+                        error: nil, releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel(cache: cache)
+        await viewModel.load()
+
+        let late = Task { await viewModel.loadMoreRecent() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(cache.loadRecentDocuments()?.count, 20, "nor cached")
+    }
+
+    func testAPinnedRowOnALaterPageStaysInPinned() async {
+        stub(
+            recents: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(21...40), hasNext: false, favorites: [25]))
+            }, pinned: documentPageFixture([25], hasNext: false, favorites: [25]))
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+
+        await viewModel.loadMoreRecent()
+
+        XCTAssertEqual(viewModel.pinnedDocuments.map { $0.title ?? "" }, ["Doc 25"])
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...24) + pagedTitles(26...40))
+    }
+
+    func testAnUnpinMadeHereReachesALaterPage() async throws {
+        stub(
+            recents: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    // Read before the unpin reached the server: still flagged pinned.
+                    : ok(documentPageFixture(Array(21...40), hasNext: false, favorites: [25]))
+            }, pinned: documentPageFixture([25], hasNext: false, favorites: [25]))
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        let pinned = try XCTUnwrap(viewModel.pinnedDocuments.first)
+        await viewModel.toggleFavorite(pinned)
+        XCTAssertTrue(viewModel.pinnedDocuments.isEmpty)
+
+        await viewModel.loadMoreRecent()
+
+        let row = viewModel.recentDocuments.first { $0.id == pagedID(25) }
+        XCTAssertEqual(row?.isFavorite, false, "the unpin made here wins over the page's stale flag")
     }
 
     func testAnotherAccountStartsAgainFromThePage() async {
         let cache = makeCache()
         cache.saveRecentDocuments(pagedDocuments(Array(1...25)), fetchedFor: UUID())
         stub(recents: { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) })
-        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser(userID: owner))
+        let viewModel = makeOwnedViewModel(cache: cache)
 
         await viewModel.load()
 
@@ -250,7 +382,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                     ? ok(documentPageFixture(Array(1...20), hasNext: true))
                     : ok(documentPageFixture(Array(21...30), hasNext: false))
             }, recorder: recorder)
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
         viewModel.searchQuery = "Road map"
         await viewModel.search()
         XCTAssertEqual(viewModel.searchLoadMoreState, .idle)
@@ -277,7 +409,7 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
                     statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
                     error: nil, releasedBy: gate)
             }, recorder: recorder)
-        let viewModel = makeViewModel()
+        let viewModel = makeOwnedViewModel()
         viewModel.searchQuery = "Road"
         await viewModel.search()
 
@@ -295,6 +427,32 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
 
         XCTAssertEqual(
             viewModel.searchResults.map { $0.title ?? "" }, pagedTitles(1...20), "the old query's page is dropped")
+        XCTAssertEqual(viewModel.searchLoadMoreState, .idle)
+    }
+
+    func testInlineSearchTypoBackspacedKeepsTheLoadedPagesAndTheEndRow() async {
+        let empty = Self.emptyFixture
+        stub(
+            recents: { _ in ok(empty) },
+            search: { page in
+                page == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(21...40), hasNext: true))
+            })
+        let viewModel = makeOwnedViewModel()
+        viewModel.searchQuery = "report"
+        await viewModel.search()
+        await viewModel.loadMoreSearchResults()
+
+        // "reports", backspaced inside the debounce: only "report" is asked again.
+        viewModel.searchQuery = "reports"
+        let typo = Task { await viewModel.search() }
+        await waitUntil { viewModel.isSearching }  // "reports" is in its debounce
+        viewModel.searchQuery = "report"
+        await viewModel.search()
+        await typo.value
+
+        XCTAssertEqual(viewModel.searchResults.map { $0.title ?? "" }, pagedTitles(1...40))
         XCTAssertEqual(viewModel.searchLoadMoreState, .idle)
     }
 }

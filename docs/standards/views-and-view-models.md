@@ -103,8 +103,11 @@
     which call the view model's `loadMore…()` once scrolled into view, or "Couldn't load more" with Try
     again after a failure — never the screen's `errorKey` — and nothing past the last page or offline.
     The stacks are not lazy, so the trigger is `onScrollVisibilityChange`, not `onAppear`. A page is
-    dropped if its list started again meanwhile (`PageCursor.generation`; for Search also the query,
-    session and account), and repeats of rows already listed are dropped. Shared's header counts the
+    asked for only while the rows on screen were fetched for the signed-in account (and, for search,
+    answer the query on screen), and dropped if its list started again or changed hands meanwhile
+    (`PageCursor.generation`, the account; for search also the query and session). Repeats of rows
+    already listed are dropped. A search is not reset when it starts, so a typo backspaced inside the
+    debounce keeps its pages. Shared's header counts the
     server's total (`documentCount`), not the rows loaded.
   - Home (including Search) and Shared share one `editorScreen(for:path:)`
     builder. `.toolbar(.hidden, for: .tabBar)` hides the native bar while an

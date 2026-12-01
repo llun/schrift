@@ -8,9 +8,9 @@ func pagedID(_ number: Int) -> UUID {
 }
 
 /// One page of a paged document list, as the server sends it. `numbers` are the rows (`pagedID`,
-/// titled "Doc <n>"), `count` the server's total. With `hasNext` the page carries a `next` link on
+/// titled "Doc <n>", flagged pinned when in `favorites`), `count` the server's total. With `hasNext` the page carries a `next` link on
 /// **another host**, which the app must never request: paging asks for `page=N` on its own server.
-func documentPageFixture(_ numbers: [Int], count: Int? = nil, hasNext: Bool, isFavorite: Bool = false) -> Data {
+func documentPageFixture(_ numbers: [Int], count: Int? = nil, hasNext: Bool, favorites: Set<Int> = []) -> Data {
     let results = numbers.map { number in
         """
             {
@@ -29,7 +29,7 @@ func documentPageFixture(_ numbers: [Int], count: Int? = nil, hasNext: Bool, isF
                 "path": "0001",
                 "updated_at": "2026-01-15T10:30:00Z",
                 "user_role": "owner",
-                "is_favorite": \(isFavorite)
+                "is_favorite": \(favorites.contains(number))
             }
         """
     }.joined(separator: ",\n")

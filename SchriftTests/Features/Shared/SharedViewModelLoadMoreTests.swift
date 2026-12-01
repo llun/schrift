@@ -37,12 +37,16 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         return store
     }
 
+    /// The account every view model here is signed in as; a next page is only loaded for rows
+    /// fetched for it.
+    private lazy var signedIn = makeSignedInUser(owner)
+
     private func makeViewModel(
-        userID: UUID? = nil, availability: OnlineAvailability? = nil, coordinator: DocumentSaveCoordinator? = nil
+        availability: OnlineAvailability? = nil, coordinator: DocumentSaveCoordinator? = nil
     ) -> SharedViewModel {
         SharedViewModel(
             client: makeClient(), cache: cache, userDefaults: preferences, saveCoordinator: coordinator,
-            signedInUser: makeSignedInUser(userID), availability: availability)
+            signedInUser: signedIn, availability: availability)
     }
 
     /// Answers the list by page from `pages` and each row's accesses with none. Records every request.
@@ -125,7 +129,7 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
                 statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
                 error: nil, releasedBy: gate)
         }
-        let viewModel = makeViewModel(userID: owner)
+        let viewModel = makeViewModel()
         await viewModel.load()
 
         let late = Task { await viewModel.loadMore() }
@@ -195,15 +199,16 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
             }
             return ok(documentPageFixture(Array(21...30), hasNext: false))
         }
-        let viewModel = makeViewModel(userID: owner)
+        let viewModel = makeViewModel()
         await viewModel.load()
         await viewModel.loadMore()
 
         await viewModel.load()
 
-        XCTAssertEqual(titles(viewModel), ["Doc 77"] + pagedTitles(1...19) + pagedTitles(21...30))
+        // Doc 20, pushed off the first page by Doc 77, is kept.
+        XCTAssertEqual(titles(viewModel), ["Doc 77"] + pagedTitles(1...30))
         XCTAssertEqual(viewModel.loadMoreState, .hidden, "the cursor is kept: page 2 was the last")
-        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 30)
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 31)
 
         await viewModel.refresh()
 
@@ -233,6 +238,52 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         // A deletion of a document this list does not hold leaves the total alone.
         coordinator.announceDocumentDeletedForTesting(pagedID(500))
         XCTAssertEqual(viewModel.documentCount, 41)
+    }
+
+    func testAnotherAccountsReCheckStartsAgainFromThePage() async {
+        cache.saveSharedWithMeDocuments(pagedDocuments(Array(1...25)), fetchedFor: UUID())
+        stub { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }
+        let viewModel = makeViewModel()
+
+        await viewModel.load()
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...20), "another account's rows past page 1 go")
+    }
+
+    func testLoadMoreForAnotherAccountsRowsRequestsNothing() async {
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+
+        signedIn.remember(UUID())  // the re-login sheet answered by someone else
+        await viewModel.loadMore()
+
+        XCTAssertEqual(viewModel.loadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    func testAnAccountChangeDuringLoadMoreDropsThePage() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                : .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
+                    error: nil, releasedBy: gate)
+        }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+
+        let late = Task { await viewModel.loadMore() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 20, "nor cached")
     }
 
     func testWithoutAServerTotalTheHeaderCountsTheRowsLoaded() {

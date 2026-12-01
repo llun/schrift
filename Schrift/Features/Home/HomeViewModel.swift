@@ -92,13 +92,31 @@ final class HomeViewModel {
     private var rawSearchResults: [Document] = []
     /// The next page of Recent past the rows loaded (`loadMoreRecent`). Pinned is one page.
     private(set) var recentCursor = PageCursor()
-    /// The next page of the inline search results (`loadMoreSearchResults`); every search starts it again.
+    /// The next page of the inline search results (`loadMoreSearchResults`).
     private(set) var searchCursor = PageCursor()
-    var recentLoadMoreState: LoadMoreState { recentCursor.state(isOffline: isOffline) }
-    var searchLoadMoreState: LoadMoreState { searchCursor.state(isOffline: isOffline) }
+    /// The end rows. Hidden unless the rows on screen were fetched for the signed-in account
+    /// (and, for search, answer the query on screen), since that is the only list a next page
+    /// may be appended to.
+    var recentLoadMoreState: LoadMoreState {
+        rowsBelongToSignedInUser(recentRowsOwner) ? recentCursor.state(isOffline: isOffline) : .hidden
+    }
+    var searchLoadMoreState: LoadMoreState {
+        guard rowsBelongToSignedInUser(searchResultsOwner), let searchResultsQuery,
+            searchResultsQuery == searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        else { return .hidden }
+        return searchCursor.state(isOffline: isOffline)
+    }
     /// The account the recents rows were fetched for (or cached under). An automatic re-check
-    /// keeps the rows loaded beyond the first page only for that same, known account.
+    /// keeps the rows loaded beyond the first page only for that same, known account, and a next
+    /// page is only appended for it.
     private var recentRowsOwner: UUID?
+    /// The trimmed query the inline search rows answer, and the account they were fetched for.
+    private var searchResultsQuery: String?
+    private var searchResultsOwner: UUID?
+
+    private func rowsBelongToSignedInUser(_ rowsOwner: UUID?) -> Bool {
+        rowsOwner != nil && rowsOwner == signedInUser.userID
+    }
     var isLoading = false
     /// True from the first keystroke until the search that answers it lands, so the screen
     /// does not claim "No Results" before the server has answered.
@@ -502,16 +520,18 @@ final class HomeViewModel {
     }
 
     /// The next page of Recent, when its end row scrolls into view or Try again is tapped.
-    /// Nothing offline (Work Offline included), past the last page or while one is in flight. The
+    /// Nothing offline (Work Offline included), past the last page, while one is in flight, or
+    /// unless the rows were fetched for the signed-in, known account (checked again on landing). The
     /// new rows go through page 1's filters (deletions, pin and move overrides, pin flag reads),
     /// repeats are dropped, and the whole list is cached. A failure marks the end row, never
     /// `errorKey`; a page that lands after the list started again from page 1 is dropped.
     func loadMoreRecent() async {
-        guard !isOffline, let cursorGeneration = recentCursor.begin() else { return }
+        guard !isOffline, let owner = recentRowsOwner, rowsBelongToSignedInUser(owner),
+            let cursorGeneration = recentCursor.begin()
+        else { return }
         let page = recentCursor.nextPage
         let generation = loadGeneration
         let pinRevision = saveCoordinator.pins.revision
-        let owner = signedInUser.userID
         let availabilityToken = availability.token
         let response: PaginatedResponse<Document>
         do {
@@ -521,7 +541,10 @@ final class HomeViewModel {
             recentCursor.fail(generation: cursorGeneration)
             return
         }
-        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner else {
+        // Another account, or rows replaced by another account's, while it was in flight.
+        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner,
+            recentRowsOwner == owner
+        else {
             recentCursor.abandon(generation: cursorGeneration)
             return
         }
@@ -539,18 +562,19 @@ final class HomeViewModel {
         let cacheProjection = saveCoordinator.pins.resolve(
             pinned: rawPinnedDocuments, recent: rawRecentDocuments, ownerUserID: owner,
             fetchedAt: listPinRevision, includePending: false)
-        cache.saveRecentDocuments(cacheProjection.recent, fetchedFor: recentRowsOwner)
+        cache.saveRecentDocuments(cacheProjection.recent, fetchedFor: owner)
     }
 
     /// The next page of the inline search results, by the same rules as `loadMoreRecent`; dropped
     /// when another search began or the query changed while it was in flight.
     func loadMoreSearchResults() async {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isOffline, !trimmed.isEmpty, let cursorGeneration = searchCursor.begin() else { return }
+        guard searchLoadMoreState != .hidden, let owner = searchResultsOwner,
+            let cursorGeneration = searchCursor.begin()
+        else { return }
         let page = searchCursor.nextPage
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision
-        let owner = signedInUser.userID
         let availabilityToken = availability.token
         let response: PaginatedResponse<Document>
         do {
@@ -560,7 +584,7 @@ final class HomeViewModel {
             return
         }
         guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken),
-            signedInUser.userID == owner,
+            signedInUser.userID == owner, searchResultsOwner == owner, searchResultsQuery == trimmed,
             searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
         else {
             searchCursor.abandon(generation: cursorGeneration)
@@ -629,9 +653,6 @@ final class HomeViewModel {
     func search() async {
         searchGeneration += 1
         let generation = searchGeneration
-        // Every search starts its results again from page 1, and a page in flight for the
-        // previous one is dropped.
-        searchCursor.reset(hasMore: false)
         let pinRevision = saveCoordinator.pins.revision
         let pinOwner = signedInUser.userID
         guard !availability.isOffline else {
@@ -643,6 +664,7 @@ final class HomeViewModel {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             rawSearchResults = []
+            searchResultsQuery = nil
             isSearching = false
             if errorKey == .home_error_search { clearError() }
             return
@@ -670,8 +692,16 @@ final class HomeViewModel {
                 results = applyingFavoriteFlag(results, documentID: documentID, isFavorite: isFavorite)
             }
             searchPinRevision = pinRevision
-            rawSearchResults = results
-            searchCursor.reset(hasMore: page.next != nil)
+            // The same query for the same account (a typo backspaced, a reconnect) replaces page
+            // 1's rows and keeps the pages loaded beyond them; another query starts again from
+            // page 1. Nothing is reset when a search starts: `searchLoadMoreState` hides the end
+            // row while the rows answer another query, and `loadMoreSearchResults` drops its page.
+            rawSearchResults = searchCursor.applyFirstPage(
+                results, to: rawSearchResults.filter { !deletedSinceLoad.contains($0.id) },
+                hasMore: page.next != nil,
+                keepsLoadedRows: searchResultsQuery == trimmed && pinOwner != nil && searchResultsOwner == pinOwner)
+            searchResultsQuery = trimmed
+            searchResultsOwner = pinOwner
             // A search that succeeds retires its own earlier failure; other errors stay.
             if errorKey == .home_error_search { clearError() }
             saveCoordinator.pins.didReadFlags(
