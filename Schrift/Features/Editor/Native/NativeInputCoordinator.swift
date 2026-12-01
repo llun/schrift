@@ -1433,7 +1433,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 userSelection = blockSelection().map { ($0, barrierShown.count) }
             }
             // A selection made after Done is the reader's: keys still held are not typed over it, and
-            // a step from before is not retried at it.
+            // a step from before is no longer retried.
             if finishesInputAfterEditing, !view.isEditable, !selection.isRestoring { recoverKeysHeldAfterEditing() }
         }
         lastCaret = view.selectedRange.location
