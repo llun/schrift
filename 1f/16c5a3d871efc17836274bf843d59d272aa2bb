@@ -1,0 +1,19 @@
+SchriftTests/Features/Connect/RecentServersStoreTests.swift
+  s_1e3c10bb1bb080::t_98ad786ce81824 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f16c5a3d871efc17836274bf843d59d272aa2bb",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
