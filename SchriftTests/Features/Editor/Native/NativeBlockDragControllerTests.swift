@@ -1916,7 +1916,11 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
     /// A word the reader selects after Done is not where those keys go: typing them would replace it.
     /// Their text is offered back instead.
     func testAReadersSelectionAfterDoneKeepsHeldKeysOutOfIt() async throws {
-        let (harness, gate) = try await harnessHoldingKeysAtDone { $0.insertText("!") }
+        let (harness, gate) = try await harnessHoldingKeysAtDone {
+            $0.insertText("!")
+            $0.insertText("y")
+            $0.deleteBackward()
+        }
         let view = harness.session.textView
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 5))
 
@@ -1924,7 +1928,9 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         await harness.settle()
 
         XCTAssertEqual(texts(harness.session), ["Task", "First"], "the selected word is untouched")
-        XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["!"])
+        XCTAssertEqual(
+            harness.input.composition.pendingRecoveries.map(\.text), ["!"], "without the key a held Backspace took back"
+        )
         XCTAssertFalse(view.isEditable)
     }
 

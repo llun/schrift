@@ -1148,7 +1148,14 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// Held keys that are no longer typed where they were meant: their text is kept as a recovery entry.
     private func recoverKeysHeldAfterEditing() {
         var held = ""
-        for case .insert(let typed) in intents { held += typed }
+        for intent in intents {
+            switch intent {
+            case .insert(let typed): held += typed
+            // A Backspace takes back the key held before it. One aimed at the page's own text has nothing here.
+            case .deleteBackward: if !held.isEmpty { held.removeLast() }
+            case .moveBlock: break
+            }
+        }
         intents = []
         replaysKeysAfterEditing = false
         if !held.isEmpty, let block = blockSelection()?.start.0 ?? surface.blocks.first?.id {
