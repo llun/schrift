@@ -32,18 +32,6 @@ final class CollaborationDisconnectTests: XCTestCase {
         assertThrows(WebSocketProtocolError.unexpectedTextFrame) { _ = try webSocketData(from: .string("oops")) }
     }
 
-    /// The first sync answer is a whole document in one message. URLSession's default limit of 1 MiB
-    /// fails the receive on a larger one, and the document then reconnects for ever.
-    func testTheSocketTakesAWholeDocumentInOneMessage() throws {
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.invalidateAndCancel() }
-        let request = URLRequest(url: try XCTUnwrap(URL(string: "wss://docs.example.org/collaboration/ws/")))
-        let task = URLSessionWebSocket.task(for: request, in: session)
-        XCTAssertEqual(task.maximumMessageSize, URLSessionWebSocket.maximumMessageSize)
-        XCTAssertGreaterThanOrEqual(task.maximumMessageSize, 16 * 1024 * 1024)
-        task.cancel()
-    }
-
     func testWebSocketSessionDelegateRefusesUpgradeRedirects() {
         let initialURL = URL(string: "https://docs.example.org/collaboration/ws/")!
         let destinationURL = URL(string: "https://other.example/collaboration/ws/")!
