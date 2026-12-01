@@ -1948,13 +1948,42 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         XCTAssertTrue(view.isEditable)
     }
 
+    /// A step one of those keys takes (the Return here) comes back out of date when a collaborator's
+    /// edit lands first. Its retry is typing too: the line is still split, and the next key goes on
+    /// the new line, not onto the end of the old one.
+    func testAStepAHeldKeyTookIsRetriedAfterDone() async throws {
+        let (harness, gate) = try await harnessHoldingKeysAtDone {
+            $0.insertText("!")
+            $0.insertText("\n")
+            $0.insertText("x")
+        }
+        // Queued behind the checkbox, so the replica takes it before the keys the replay posts.
+        let peer = try makeDoc(heldKeysBlocks(), clientID: 2)
+        defer { peer.destroy() }
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "c1", range: 0..<0, with: "Peer ")
+        XCTAssertEqual(harness.session.replica?.mailbox.post(.integrate(edit, reply: nil)), true)
+        var outOfDate = 0
+        harness.session.onDelivery = { if case .stale? = $0.result { outOfDate += 1 } }
+
+        gate.open()
+        await harness.settle()
+
+        XCTAssertEqual(outOfDate, 1, "the Return's step was answered as out of date")
+        XCTAssertEqual(texts(harness.session), ["Peer Task", "First!", "x"])
+        XCTAssertFalse(harness.session.textView.isEditable)
+        XCTAssertNil(harness.input.noticeKey)
+    }
+
+    private func heldKeysBlocks() -> [BlockNoteBlock] {
+        [check("c1", "Task", checked: false), paragraph("p1", "First")]
+    }
+
     /// A page with the caret at the end of "First", `keys` held behind a checkbox toggle that waits on
     /// the returned gate, and Done tapped.
     private func harnessHoldingKeysAtDone(_ keys: (NativeTextView) -> Void) async throws -> (Harness, Latch) {
         let gate = Latch(open: true)
         let harness = try await makeHarness(
-            [check("c1", "Task", checked: false), paragraph("p1", "First")],
-            hooks: .init(beforeMessage: { await gate.passing() }))
+            heldKeysBlocks(), hooks: .init(beforeMessage: { await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()

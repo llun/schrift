@@ -569,9 +569,13 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         let stale = staleAfterDrain
         staleAfterDrain = []
-        if !stale.isEmpty { needsSelectionRefresh = true }
-        asOneKeyboardChange(if: !stale.isEmpty) {
-            for id in stale { handle(.stale(commandID: id), selection: nil) }
+        if !stale.isEmpty {
+            needsSelectionRefresh = true
+            whileTypingKeysHeldAfterEditing {
+                asOneKeyboardChange {
+                    for id in stale { handle(.stale(commandID: id), selection: nil) }
+                }
+            }
         }
         if needsSelectionRefresh { refreshSelectionMarks() }
         if pendingSeed, !isBusy, !compositionOwnsView {
@@ -1111,25 +1115,31 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return surface.predictions.contains { !answered.contains($0.commandID) }
     }
 
-    private func replayIntents() {
-        // Keys held when editing ended were typed while the view was editable: they still apply once
-        // Done has made it read-only, so it is editable for exactly as long as this replay types them.
+    /// Keys held when editing ended were typed while the view was editable. They, and the retry of a
+    /// step one of them took, still apply once Done has made it read-only: the view is editable for
+    /// exactly as long as `body` types them.
+    private func whileTypingKeysHeldAfterEditing(_ body: () -> Void) {
         let reopens =
-            replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !isBusy
-            && !compositionOwnsView
+            replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !compositionOwnsView
         if reopens { view?.isEditable = true }
-        defer {
-            if reopens { view?.isEditable = false }
-            if intents.isEmpty { replaysKeysAfterEditing = false }
-        }
-        // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
-        while !isBusy, !compositionOwnsView, !intents.isEmpty {
-            switch intents.removeFirst() {
-            case .insert(let text): typeKey(text)
-            case .deleteBackward: deleteKey()
-            case .moveBlock(let id, let destination, let onSettled):
-                if !moveBlock(id, to: destination, onSettled: onSettled) {
-                    onSettled?(false)
+        defer { if reopens { view?.isEditable = false } }
+        body()
+    }
+
+    private func replayIntents() {
+        // The flag outlives the last key by the step that key may have taken, whose retry is typing too.
+        defer { if intents.isEmpty, barrier == nil { replaysKeysAfterEditing = false } }
+        guard !isBusy, !compositionOwnsView, !intents.isEmpty else { return }
+        whileTypingKeysHeldAfterEditing {
+            // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
+            while !isBusy, !compositionOwnsView, !intents.isEmpty {
+                switch intents.removeFirst() {
+                case .insert(let text): typeKey(text)
+                case .deleteBackward: deleteKey()
+                case .moveBlock(let id, let destination, let onSettled):
+                    if !moveBlock(id, to: destination, onSettled: onSettled) {
+                        onSettled?(false)
+                    }
                 }
             }
         }
@@ -2431,8 +2441,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return nil
     }
 
-    /// Saves the sheet. False keeps it open (the address is not a link); a refusal closes it with a
-    /// notice. An unchanged label is one mark command; a new or edited label is typed with the link
+    /// Saves the sheet. False keeps it open (the address is not a link, or nothing can be formatted
+    /// now); a refusal closes it with a notice. An unchanged label is one mark command; a new or edited label is typed with the link
     /// (one block only).
     @discardableResult
     func applyLink(label: String, url: String, to target: NativeLinkTarget) -> Bool {

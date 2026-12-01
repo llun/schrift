@@ -276,8 +276,8 @@ classic-editor fallback.
   throws `.unsupportedNativeInput` (notice `native_editor_range_unavailable`, no write,
   never the freeze). `BlockNoteWriter.replaceRange(from:at:to:at:lines:newIDs:marks:)` takes
   indexed targets (no document walk) and writes one transaction, ProseMirror's replace:
-  the first block keeps id/type/props + the first line; in a block with no inline objects the
-  engine gives that line typing's marks at the range start (a link does not grow from its end); later lines are new blocks (list
+  the first block keeps id/type/props + the first line; when its content is a single text node
+  (`isSimpleText`) the engine gives that line typing's marks at the range start (a link does not grow from its end); later lines are new blocks (list
   item kind, else paragraph, default props, like Return); the last line takes the end
   block's tail; blocks between and the end block are removed. It never walks past the
   group's end (the end must follow the start) and refuses nested children that would move.
