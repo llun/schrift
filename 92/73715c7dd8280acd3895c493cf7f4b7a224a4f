@@ -1,0 +1,33 @@
+docs/standards/persistence.md
+  s_1e3c10bb1bb080::t_b46117a4e8fb5b 315-316
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_1e3c10bb1bb080::t_b46117a4e8fb5b 373-392
+Schrift/Features/Search/RecentSearchesStore.swift
+  s_1e3c10bb1bb080::t_b46117a4e8fb5b 39-44
+Schrift/Features/Search/SearchViewModel.swift
+  s_52786dbf61ad12::t_3197ca81b58b6e 478
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9273715c7dd8280acd3895c493cf7f4b7a224a4f",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_52786dbf61ad12": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a1a1c7c8d554bf560",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
