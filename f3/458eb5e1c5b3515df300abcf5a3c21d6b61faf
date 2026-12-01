@@ -1,0 +1,37 @@
+Schrift/Features/Search/SearchViewModel.swift
+  s_1e3c10bb1bb080::t_7be38a33087168 353,366-370
+SchriftTests/Features/Search/SearchViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_4abfd3c5d67bfd 166-189
+Schrift/Features/Shared/PageCursor.swift
+  s_1e3c10bb1bb080::t_4c95ed9372a5ae 89-99,102,119-122,128,132-134
+SchriftTests/Features/Shared/SharedViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_f653682e70d9f5 195-196,198-199,208-211,223-276
+  s_1e3c10bb1bb080::t_d6dad1c05fc65b 277,436,449,454-455,458-472,474-482,484-540
+  s_1e3c10bb1bb080::t_268c855aaad59e 278
+SchriftTests/Features/Home/HomeViewModelLoadMoreTests.swift
+  s_1e3c10bb1bb080::t_b503fdb2e6d544 495,507-508,512,514,518-519,521,523-545,547-598,600
+Schrift/Features/Home/HomeViewModel.swift
+  s_1e3c10bb1bb080::t_4447f4981ea3fc 450-456,461-467,731-742
+Schrift/Features/Shared/SharedViewModel.swift
+  s_1e3c10bb1bb080::t_f12190249fb43b 104
+  s_1e3c10bb1bb080::t_f87d58682037c9 92-103,105,158-160,247,315,368,388
+  s_1e3c10bb1bb080::t_7be38a33087168 286-292,297-303,335-341
+docs/standards/persistence.md
+  s_1e3c10bb1bb080::t_1d8ca9b9dc4fc6 66-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3458eb5e1c5b3515df300abcf5a3c21d6b61faf",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
