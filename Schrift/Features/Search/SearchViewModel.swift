@@ -15,6 +15,15 @@ final class SearchViewModel {
     private var serverResultsSession = 0
     private var serverResultsOwner: UUID?
     private var resultsPinRevision = -1
+    /// The next page of the server's rows (`loadMore`). On-device matches are not paged.
+    private(set) var cursor = PageCursor()
+    /// The end row under the server's rows: only while they answer exactly the query on screen.
+    var loadMoreState: LoadMoreState {
+        guard showsServerRows, let serverResultsQuery,
+            serverResultsQuery == query.trimmingCharacters(in: .whitespacesAndNewlines)
+        else { return .hidden }
+        return cursor.state(isOffline: availability.isOffline)
+    }
     /// The matches among the documents already on this device, the trimmed query they answered
     /// and the account whose documents they were found among. Set before the server is asked, so
     /// a keystroke has rows at once.
@@ -302,6 +311,9 @@ final class SearchViewModel {
         let token = availability.token
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         isSearching = false
+        // A new query starts again from page 1, and a page in flight for the previous one is
+        // dropped. The same query asked again (Search reappearing) keeps its pages; see below.
+        if trimmed != serverResultsQuery { cursor.reset(hasMore: false) }
         guard !trimmed.isEmpty else {
             results = []
             localResults = []
@@ -345,11 +357,17 @@ final class SearchViewModel {
             else { return }
             let landedOwner = signedInUser.userID
             resultsPinRevision = pinRevision
-            rawResults = page.results.filter { !deletedSinceLoad.contains($0.id) }
+            let fresh = page.results.filter { !deletedSinceLoad.contains($0.id) }
+            // The same query in the same session and account (Search reappearing, a reconnect)
+            // replaces page 1's rows and keeps the pages loaded beyond them.
+            rawResults = cursor.applyFirstPage(
+                fresh, to: rawResults.filter { !deletedSinceLoad.contains($0.id) }, hasMore: page.next != nil,
+                keepsLoadedRows: serverResultsQuery == trimmed && serverResultsSession == session
+                    && serverResultsOwner == landedOwner)
             serverResultsQuery = trimmed
             serverResultsSession = session
             serverResultsOwner = landedOwner
-            saveCoordinator?.pins.didReadFlags(rawResults, ownerUserID: landedOwner, fetchedAt: pinRevision)
+            saveCoordinator?.pins.didReadFlags(fresh, ownerUserID: landedOwner, fetchedAt: pinRevision)
         } catch {
             if generation == searchGeneration { isSearching = false }
             guard generation == searchGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
@@ -364,6 +382,38 @@ final class SearchViewModel {
                 serverResultsQuery = nil
             }
         }
+    }
+
+    /// The next page of the server's rows, when the end row scrolls into view or Try again is
+    /// tapped. Nothing offline, past the last page, while one is in flight, or while the rows on
+    /// screen answer another query. A failure marks the end row and never sets `errorKey`; a page
+    /// that lands for another query, session or account, or after the query started again, is dropped.
+    func loadMore() async {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard loadMoreState != .hidden, let cursorGeneration = cursor.begin() else { return }
+        let page = cursor.nextPage
+        let session = signInGeneration
+        let owner = signedInUser.userID
+        let pinRevision = saveCoordinator?.pins.revision ?? -1
+        let token = availability.token
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.searchDocuments(query: trimmed, page: page)
+        } catch {
+            cursor.fail(generation: cursorGeneration)
+            return
+        }
+        guard availability.permitsResponse(for: token), session == signInGeneration,
+            owner == signedInUser.userID, serverResultsQuery == trimmed,
+            query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+        else {
+            cursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard cursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        let added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        rawResults = appendingPage(added, to: rawResults)
+        saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: pinRevision)
     }
 
     /// Drops the on-device index, so the next search reads the caches again — and a build in
