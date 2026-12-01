@@ -168,6 +168,26 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .pages_error_load)
     }
 
+    /// Closing the drawer cancels its fetch. That learned nothing about the level, so the next opening
+    /// says nothing about it; the level still collapses, so its arrow comes back.
+    func testALoadCancelledByClosingTheDrawerIsNotAnError() async {
+        let (viewModel, cache) = makeViewModel()
+        let parent = document(childID, title: "Parent", numchild: 2)
+        cache.save([parent], for: rootID)
+        MockURLProtocol.stubHandler = { [childID] request in
+            request.url?.path.contains(childID.uuidString.lowercased()) == true
+                ? .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.cancelled))
+                : .init(statusCode: 200, headers: [:], body: Self.listFixture([]), error: nil)
+        }
+
+        let toggle = Task { await viewModel.toggle(parent) }
+        toggle.cancel()
+        await toggle.value
+
+        XCTAssertNil(viewModel.errorKey, "a cancelled load is not a failed one")
+        XCTAssertFalse(viewModel.expanded.contains(childID))
+    }
+
     /// One shared error flag would let a success anywhere in the tree wipe a
     /// message about a level the user is still looking at.
     func testASuccessElsewhereDoesNotClearAnotherLevelsError() async {
