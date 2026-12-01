@@ -1,0 +1,21 @@
+Schrift/Features/Shared/PageCursor.swift
+  s_1e3c10bb1bb080::t_5237173b366b58 83-90,94,99-100,104
+docs/standards/persistence.md
+  s_1e3c10bb1bb080::t_66d9871d8be0ae 62-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f39a5befe55d335452ab7f94d3aee76424b29b94",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
