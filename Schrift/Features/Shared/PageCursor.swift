@@ -80,16 +80,16 @@ struct PageCursor: Equatable {
     }
 
     /// A fresh first page landed on a list that already holds `current`. When `keepsLoadedRows`
-    /// (the automatic re-check, for the same account) the fresh page replaces the old first page's
-    /// rows up to the last one it still carries, and every row after that stays, in its order: a
-    /// row pushed off page 1 by a new one stays, a row deleted from page 1 on the server goes (it
-    /// sits before that point). Only the old first page is searched: a row from a later page that
-    /// an edit brought to the top must not mark everything before it as replaced. With no row in
-    /// common, the rows past the first `pageSize` stay; with no next
-    /// page, the fresh page is the whole list. The cursor is kept, or, when the held rows came
-    /// from the cache, resumed after the whole pages they fill (`count / pageSize`, at least 1),
-    /// so a part page is asked for again and its repeats dropped rather than rows skipped.
-    /// Otherwise the list starts again from `fresh`.
+    /// (the automatic re-check, for the same account) the list becomes the fresh page followed by
+    /// the rows `current` holds after the fresh page's last row it also holds (its anchor), in
+    /// their order, minus any the fresh page carries. So a row a new one pushed off page 1 stays
+    /// (it sits after the anchor), a row deleted from page 1 goes (the row that moved up to replace
+    /// it is the anchor, and sits after it), and a row an edit brought up from a later page keeps
+    /// everything before it (an `-updated_at` page puts it first, not last). With no row in common, the rows
+    /// past the first `pageSize` stay; with no next page, the fresh page is the whole list. The
+    /// cursor is kept, or, when the held rows came from the cache, resumed after the whole pages
+    /// they fill (`count / pageSize`, at least 1), so a part page is asked for again and its
+    /// repeats dropped rather than rows skipped. Otherwise the list starts again from `fresh`.
     mutating func applyFirstPage(
         _ fresh: [Document], to current: [Document], hasMore: Bool, keepsLoadedRows: Bool
     ) -> [Document] {
@@ -98,8 +98,9 @@ struct PageCursor: Equatable {
             return fresh
         }
         let freshIDs = Set(fresh.map(\.id))
-        let tailStart =
-            current.prefix(Self.pageSize).lastIndex { freshIDs.contains($0.id) }.map { $0 + 1 } ?? Self.pageSize
+        let position = Dictionary(current.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let anchor = fresh.last { position[$0.id] != nil }.flatMap { position[$0.id] }
+        let tailStart = anchor.map { $0 + 1 } ?? Self.pageSize
         let tail = current.dropFirst(tailStart).filter { !freshIDs.contains($0.id) }
         if tail.isEmpty {
             reset(hasMore: hasMore)

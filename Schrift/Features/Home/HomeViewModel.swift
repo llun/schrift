@@ -98,29 +98,24 @@ final class HomeViewModel {
     /// (and, for search, answer the query on screen), since that is the only list a next page
     /// may be appended to.
     var recentLoadMoreState: LoadMoreState {
-        rowsBelongToSignedInUser(recentRowsOwner) ? recentCursor.state(isOffline: isOffline) : .hidden
+        recentRows.ownsList(now: signedInUser.session) ? recentCursor.state(isOffline: isOffline) : .hidden
     }
     var searchLoadMoreState: LoadMoreState {
-        guard rowsBelongToSignedInUser(searchResultsOwner), let searchResultsQuery,
+        guard searchResultsSession.ownsList(now: signedInUser.session), let searchResultsQuery,
             searchResultsQuery == searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         else { return .hidden }
         return searchCursor.state(isOffline: isOffline)
     }
-    /// The account the recents rows were fetched for (or cached under), nil when it was unknown.
-    /// An automatic re-check keeps the rows loaded beyond the first page only for that same, known
-    /// account; a next page is appended for whoever the rows belong to (`rowsBelongToSignedInUser`).
-    private var recentRowsOwner: UUID?
-    /// The trimmed query the inline search rows answer, and the account they were fetched for.
+    /// The sign-in the recents rows were fetched (or re-seeded from the cache) under: the account,
+    /// nil when it was unknown, and the identity epoch. An automatic re-check keeps the rows
+    /// loaded beyond the first page only for that same, known account; a next page joins them only
+    /// while they are still the signed-in account's (`SignedInSession.ownsList`) — so an unknown
+    /// account still pages (a cookie handover whose `/users/me/` failed), but not across a
+    /// re-login, which moves the epoch. The epoch -1 matches no sign-in.
+    private var recentRows = SignedInSession(userID: nil, epoch: -1)
+    /// The trimmed query the inline search rows answer, and the sign-in they were fetched under.
     private var searchResultsQuery: String?
-    private var searchResultsOwner: UUID?
-
-    /// The rows' account is the signed-in one as things stand: both known and equal, or both
-    /// unknown — the state after a cookie handover whose `/users/me/` failed, where refusing would
-    /// stop paging (and hide a fully pinned first page's Recent) until the id is learned. One
-    /// known and the other not is refused: that is a sign-out, a re-login, or another account.
-    private func rowsBelongToSignedInUser(_ rowsOwner: UUID?) -> Bool {
-        rowsOwner == signedInUser.userID
-    }
+    private var searchResultsSession = SignedInSession(userID: nil, epoch: -1)
     var isLoading = false
     /// True from the first keystroke until the search that answers it lands, so the screen
     /// does not claim "No Results" before the server has answered.
@@ -341,7 +336,7 @@ final class HomeViewModel {
         rawPinnedDocuments = cache.loadPinnedDocuments()
         if let recents = cache.loadRecentDocuments() {
             rawRecentDocuments = recents
-            recentRowsOwner = cache.recentDocumentsOwner()
+            recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
             hasKnownFetchedList = true
         }
     }
@@ -377,7 +372,8 @@ final class HomeViewModel {
         loadGeneration += 1
         let generation = loadGeneration
         let pinRevision = saveCoordinator.pins.revision
-        let pinOwner = signedInUser.userID
+        let loadSession = signedInUser.session
+        let pinOwner = loadSession.userID
 
         // "Work offline" preference (Profile > Preferences): serve cached
         // documents and never hit the network.
@@ -392,7 +388,7 @@ final class HomeViewModel {
             // out of every list, with no way back while the toggle is on.
             if let cachedRecents {
                 rawRecentDocuments = cachedRecents
-                recentRowsOwner = cache.recentDocumentsOwner()
+                recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
             }
             hasKnownFetchedList = cachedRecents != nil
             loadFailedOffline = false
@@ -454,8 +450,8 @@ final class HomeViewModel {
             let recents = recentCursor.applyFirstPage(
                 moved.recent, to: rawRecentDocuments.filter { !deletedSinceLoad.contains($0.id) },
                 hasMore: recentResponse.next != nil,
-                keepsLoadedRows: !userInitiated && pinOwner != nil && recentRowsOwner == pinOwner)
-            recentRowsOwner = pinOwner
+                keepsLoadedRows: !userInitiated && pinOwner != nil && recentRows.userID == pinOwner)
+            recentRows = loadSession
             listPinRevision = pinRevision
             // Only assign what changed: an identical refresh must not invalidate every reader
             // of these arrays (and the `recentDocuments` memo with them) for no visible reason.
@@ -497,7 +493,7 @@ final class HomeViewModel {
             // that the online path re-seeds nowhere but `init`.
             if let cachedRecents = cache.loadRecentDocuments() {
                 rawRecentDocuments = cachedRecents
-                recentRowsOwner = cache.recentDocumentsOwner()
+                recentRows = SignedInSession(userID: cache.recentDocumentsOwner(), epoch: signedInUser.epoch)
                 hasKnownFetchedList = true
             }
             // A transport failure can explain this failed load, but HTTP errors
@@ -525,14 +521,15 @@ final class HomeViewModel {
 
     /// The next page of Recent, when its end row scrolls into view or Try again is tapped.
     /// Nothing offline (Work Offline included), past the last page, while one is in flight, or
-    /// unless the rows belong to the signed-in account (`rowsBelongToSignedInUser`; both checked
-    /// again on landing). The
+    /// unless the rows are still the signed-in account's (`SignedInSession.ownsList`; checked again
+    /// on landing, with the rows unchanged). The
     /// new rows go through page 1's filters (deletions, pin and move overrides, pin flag reads),
     /// repeats are dropped, and the whole list is cached. A failure marks the end row, never
     /// `errorKey`; a page that lands after the list started again from page 1 is dropped.
     func loadMoreRecent() async {
-        let owner = recentRowsOwner
-        guard !isOffline, rowsBelongToSignedInUser(owner), let cursorGeneration = recentCursor.begin()
+        let rows = recentRows
+        let owner = rows.userID
+        guard !isOffline, rows.ownsList(now: signedInUser.session), let cursorGeneration = recentCursor.begin()
         else { return }
         let page = recentCursor.nextPage
         let generation = loadGeneration
@@ -546,9 +543,9 @@ final class HomeViewModel {
             recentCursor.fail(generation: cursorGeneration)
             return
         }
-        // The account, or the rows' account, changed while it was in flight.
-        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner,
-            recentRowsOwner == owner
+        // The account, or the rows' sign-in, changed while it was in flight.
+        guard availability.permitsResponse(for: availabilityToken), recentRows == rows,
+            rows.ownsList(now: signedInUser.session)
         else {
             recentCursor.abandon(generation: cursorGeneration)
             return
@@ -574,7 +571,8 @@ final class HomeViewModel {
     /// when another search began or the query changed while it was in flight.
     func loadMoreSearchResults() async {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let owner = searchResultsOwner
+        let rows = searchResultsSession
+        let owner = rows.userID
         guard searchLoadMoreState != .hidden, let cursorGeneration = searchCursor.begin() else { return }
         let page = searchCursor.nextPage
         let generation = searchGeneration
@@ -588,7 +586,7 @@ final class HomeViewModel {
             return
         }
         guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken),
-            signedInUser.userID == owner, searchResultsOwner == owner, searchResultsQuery == trimmed,
+            searchResultsSession == rows, rows.ownsList(now: signedInUser.session), searchResultsQuery == trimmed,
             searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
         else {
             searchCursor.abandon(generation: cursorGeneration)
@@ -658,7 +656,8 @@ final class HomeViewModel {
         searchGeneration += 1
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision
-        let pinOwner = signedInUser.userID
+        let searchSession = signedInUser.session
+        let pinOwner = searchSession.userID
         guard !availability.isOffline else {
             // This call supersedes any search in flight, whose own reset no longer applies.
             isSearching = false
@@ -703,9 +702,10 @@ final class HomeViewModel {
             rawSearchResults = searchCursor.applyFirstPage(
                 results, to: rawSearchResults.filter { !deletedSinceLoad.contains($0.id) },
                 hasMore: page.next != nil,
-                keepsLoadedRows: searchResultsQuery == trimmed && pinOwner != nil && searchResultsOwner == pinOwner)
+                keepsLoadedRows: searchResultsQuery == trimmed && pinOwner != nil
+                    && searchResultsSession.userID == pinOwner)
             searchResultsQuery = trimmed
-            searchResultsOwner = pinOwner
+            searchResultsSession = searchSession
             // A search that succeeds retires its own earlier failure; other errors stay.
             if errorKey == .home_error_search { clearError() }
             saveCoordinator.pins.didReadFlags(

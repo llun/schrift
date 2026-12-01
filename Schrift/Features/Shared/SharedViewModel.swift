@@ -27,16 +27,14 @@ final class SharedViewModel {
     /// The end row: nothing offline, past the last page, or for rows not fetched for the
     /// signed-in account (the only list a next page may be appended to).
     var loadMoreState: LoadMoreState {
-        rowsBelongToSignedInUser ? cursor.state(isOffline: isOffline) : .hidden
+        rowsSession.ownsList(now: signedInUser.session) ? cursor.state(isOffline: isOffline) : .hidden
     }
-    /// The account the rows were fetched for (or cached under), nil when it was unknown. An
-    /// automatic re-check keeps the rows loaded beyond the first page only for that same, known
-    /// account; a next page is appended for whoever the rows belong to.
-    private var rowsOwner: UUID?
-    /// Both known and equal, or both unknown (a cookie handover whose `/users/me/` failed, which
-    /// this screen's refresh does not re-learn); one known and the other not is refused. See
-    /// `HomeViewModel.rowsBelongToSignedInUser`.
-    private var rowsBelongToSignedInUser: Bool { rowsOwner == signedInUser.userID }
+    /// The sign-in the rows were fetched (or read from the cache) under: the account, nil when it
+    /// was unknown, and the identity epoch. An automatic re-check keeps the rows loaded beyond the
+    /// first page only for that same, known account; a next page joins them only while they are
+    /// still the signed-in account's (`SignedInSession.ownsList`; see `HomeViewModel.recentRows`).
+    /// The epoch -1 matches no sign-in.
+    private var rowsSession = SignedInSession(userID: nil, epoch: -1)
     /// A list load is in flight. Whether that shows as a placeholder is decided
     /// by `showsLoadingPlaceholder`.
     var isLoading = false
@@ -121,7 +119,7 @@ final class SharedViewModel {
         if let withMe = cache.loadSharedWithMeDocuments() {
             rawDocuments = withMe
             totalCount = cache.loadSharedWithMeTotalCount()
-            rowsOwner = cache.sharedWithMeDocumentsOwner()
+            rowsSession = SignedInSession(userID: cache.sharedWithMeDocumentsOwner(), epoch: signedInUser.epoch)
             hasLoaded = true
         }
     }
@@ -193,7 +191,8 @@ final class SharedViewModel {
         loadGeneration += 1
         let generation = loadGeneration
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
-        let pinOwner = signedInUser.userID
+        let loadSession = signedInUser.session
+        let pinOwner = loadSession.userID
 
         // Offline (path down, or "Work offline" in Profile > Preferences): serve cache, never
         // hit the network, and say nothing — the banner reads `availability` live.
@@ -202,7 +201,7 @@ final class SharedViewModel {
                 pinRevision = -1
                 rawDocuments = withMe
                 totalCount = cache.loadSharedWithMeTotalCount()
-                rowsOwner = cache.sharedWithMeDocumentsOwner()
+                rowsSession = SignedInSession(userID: cache.sharedWithMeDocumentsOwner(), epoch: signedInUser.epoch)
                 hasLoaded = true
             }
             loadFailedOffline = false
@@ -258,11 +257,11 @@ final class SharedViewModel {
         let rows = cursor.applyFirstPage(
             surviving, to: rawDocuments.filter { !deletedSinceLoad.contains($0.id) },
             hasMore: firstPage.next != nil,
-            keepsLoadedRows: !userInitiated && pinOwner != nil && rowsOwner == pinOwner)
+            keepsLoadedRows: !userInitiated && pinOwner != nil && rowsSession.userID == pinOwner)
         pinRevision = fetchedPinRevision
         if rawDocuments != rows { rawDocuments = rows }
         totalCount = firstPage.count
-        rowsOwner = pinOwner
+        rowsSession = loadSession
         saveCoordinator?.pins.didReadFlags(surviving, ownerUserID: pinOwner, fetchedAt: fetchedPinRevision)
         saveToCache(rows, owner: pinOwner, pinRevision: fetchedPinRevision)
         hasLoaded = true
@@ -301,13 +300,15 @@ final class SharedViewModel {
     }
 
     /// The next page, when the end row scrolls into view or Try again is tapped. Nothing offline,
-    /// past the last page, while one is in flight, or unless the rows belong to the signed-in
-    /// account (`rowsBelongToSignedInUser`; both checked again on landing). A failure keeps the rows and marks the end
+    /// past the last page, while one is in flight, or unless the rows are still the signed-in
+    /// account's (`SignedInSession.ownsList`; checked again on landing, with the rows unchanged). A failure keeps the rows and marks the end
     /// row (`loadMoreState`), never `errorKey`; a page that lands after the list started again
     /// (pull to refresh, another account) is dropped.
     func loadMore() async {
-        let owner = rowsOwner
-        guard !isOffline, rowsBelongToSignedInUser, let cursorGeneration = cursor.begin() else { return }
+        let claimed = rowsSession
+        let owner = claimed.userID
+        guard !isOffline, claimed.ownsList(now: signedInUser.session), let cursorGeneration = cursor.begin()
+        else { return }
         let page = cursor.nextPage
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
         let availabilityToken = availability.token
@@ -318,8 +319,9 @@ final class SharedViewModel {
             cursor.fail(generation: cursorGeneration)
             return
         }
-        // The account, or the rows' account, changed while it was in flight.
-        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner, rowsOwner == owner
+        // The account, or the rows' sign-in, changed while it was in flight.
+        guard availability.permitsResponse(for: availabilityToken), rowsSession == claimed,
+            claimed.ownsList(now: signedInUser.session)
         else {
             cursor.abandon(generation: cursorGeneration)
             return

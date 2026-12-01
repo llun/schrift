@@ -102,4 +102,15 @@ struct SignedInSession: Equatable, Sendable {
         guard let userID else { return now.epoch == epoch }
         return userID == current
     }
+
+    /// Whether a list loaded under this session is still the account's in front of it `now`, so
+    /// a next page may join it: the same known account, or — loaded while none was known — the
+    /// same sign-in, whether or not its id has been learned since. That is `isStill`'s epoch
+    /// fallback (every `clear()` moves the epoch, and a re-login may be anyone), without
+    /// requiring the id to be known now: a cookie handover whose `/users/me/` failed leaves
+    /// it unknown, and the list should still page.
+    func ownsList(now: SignedInSession) -> Bool {
+        guard let userID else { return now.epoch == epoch }
+        return userID == now.userID
+    }
 }

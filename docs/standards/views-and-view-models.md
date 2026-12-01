@@ -103,10 +103,10 @@
     which call the view model's `loadMore…()` once scrolled into view, or "Couldn't load more" with Try
     again after a failure — never the screen's `errorKey` — and nothing past the last page or offline.
     The stacks are not lazy, so the trigger is `onScrollVisibilityChange`, not `onAppear`. A page is
-    asked for only while the rows on screen belong to the signed-in account as it stands (both unknown
-    counts; one known and one not does not) (and, for search,
-    answer the query on screen), and dropped if its list started again or changed hands meanwhile
-    (`PageCursor.generation`, the account; for search also the query and session). Repeats of rows
+    asked for only while the rows on screen are still the signed-in account's (`SignedInSession
+    .ownsList`). For search, the rows must also answer the query on screen. A page is dropped if its
+    list started again or changed hands meanwhile (`PageCursor.generation`, the rows' sign-in; for
+    search also the query and session). Repeats of rows
     already listed are dropped. A search is not reset when it starts, so a typo backspaced inside the
     debounce keeps its pages. Shared's header counts the
     server's total (`documentCount`), not the rows loaded.

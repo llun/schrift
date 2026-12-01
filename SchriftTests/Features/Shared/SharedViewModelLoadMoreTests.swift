@@ -291,6 +291,27 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
 
     /// After a cookie handover whose `/users/me/` failed the account is unknown, and so is the
     /// rows' owner: the list still pages (this screen's refresh does not re-learn the id).
+    func testTheLastRowOfThePageDeletedOnTheServerIsNotKept() async {
+        let firstPages = Counter()
+        stub { page in
+            switch page {
+            case 1:
+                return firstPages.next() == 1
+                    ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                    : ok(documentPageFixture(Array(1...19) + [21], hasNext: true))
+            default: return ok(documentPageFixture(Array(21...40), hasNext: true))
+            }
+        }
+        let viewModel = makeViewModel()
+        await viewModel.load()
+        await viewModel.loadMore()
+
+        await viewModel.load()
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...19) + pagedTitles(21...40))
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 39)
+    }
+
     func testWithTheAccountUnknownTheEndRowStillLoads() async {
         let recorder = RequestRecorder()
         stub(recorder: recorder) { page in
@@ -307,6 +328,46 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
         XCTAssertEqual(titles(viewModel), pagedTitles(1...40))
         XCTAssertNil(cache.sharedWithMeDocumentsOwner(), "cached as nobody's, as the first page was")
+    }
+
+    /// Rows loaded while the account was unknown belong only to that sign-in: a re-login clears
+    /// the identity (moving its epoch) and may be anyone, even before its id is learned.
+    func testAnUnknownAccountsRowsFromAnEarlierSignInRequestNothing() async {
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _ in ok(documentPageFixture(Array(1...20), hasNext: true)) }
+        let unknown = makeSignedInUser(nil)
+        let viewModel = makeViewModel(signedInUser: unknown)
+        await viewModel.load()
+
+        unknown.clear()  // a re-login whose `/users/me/` failed too
+        await viewModel.loadMore()
+
+        XCTAssertEqual(viewModel.loadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
+    }
+
+    func testAPageInFlightAcrossAReLoginWithTheAccountUnknownIsDropped() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { page in
+            page == 1
+                ? ok(documentPageFixture(Array(1...20), hasNext: true))
+                : .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture(Array(21...40), hasNext: false),
+                    error: nil, releasedBy: gate)
+        }
+        let unknown = makeSignedInUser(nil)
+        let viewModel = makeViewModel(signedInUser: unknown)
+        await viewModel.load()
+
+        let late = Task { await viewModel.loadMore() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 1 }
+        unknown.clear()
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(cache.loadSharedWithMeDocuments()?.count, 20, "nor cached")
     }
 
     func testAKnownAccountsRowsWithTheAccountNowUnknownRequestNothing() async {
