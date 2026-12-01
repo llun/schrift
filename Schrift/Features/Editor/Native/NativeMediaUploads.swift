@@ -190,7 +190,13 @@ final class NativeMediaUploads {
                             operation: { await preparedVideoData(from: file.data, fileExtension: fileExtension) }
                         ).value
                     else { return fail(blockID, .native_editor_media_upload_failed) }
-                    (fileName, contentType, data) = (file.fileName, file.contentType, video)
+                    // Named for the container it was rewritten as: a renamed or extensionless video was
+                    // matched by its content type, which already names that container.
+                    let stem = (file.fileName as NSString).deletingPathExtension
+                    let name =
+                        (file.fileName as NSString).pathExtension.lowercased() == fileExtension
+                        ? file.fileName : (stem.isEmpty ? "video" : stem) + "." + fileExtension
+                    (fileName, contentType, data) = (name, file.contentType, video)
                 } else {
                     (fileName, contentType, data) = (file.fileName, file.contentType, file.data)
                 }
