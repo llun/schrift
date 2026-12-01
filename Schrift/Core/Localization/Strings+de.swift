@@ -173,7 +173,7 @@ enum Strings_de {
 
         // Share sheet
         .share_title: "Teilen",
-        .share_invite_placeholder: "Per Name oder E-Mail einladen",
+        .share_invite_placeholder: "Per Name einladen",
         .share_members_one: "Mit %d Person geteilt",
         .share_members_other: "Mit %d Personen geteilt",
         .share_add_people: "Personen hinzufügen",
@@ -418,11 +418,11 @@ enum Strings_de {
         .native_editor_chip_mention: "Erwähnung",
         .native_editor_chip_untitled: "Unbenannte Seite",
         .native_editor_open_link: "Link öffnen",
-        .native_editor_input_unavailable: "Diese Eingabe wird im nativen Editor noch nicht unterstützt.",
+        .native_editor_input_unavailable: "Diese Eingabe wird noch nicht unterstützt.",
         .native_editor_range_unavailable:
-            "Diese Auswahl enthält Inhalte, die der native Editor noch nicht ändern kann.",
+            "Diese Auswahl enthält Inhalte, die noch nicht geändert werden können.",
         .native_editor_paste_too_large:
-            "Dieser Einfügevorgang ist für den nativen Editor zu groß. Füge höchstens 2.000 Zeilen auf einmal ein.",
+            "Dieser Einfügevorgang ist zu groß. Füge höchstens 2.000 Zeilen auf einmal ein.",
         .native_editor_marked_unavailable:
             "Diese Tastatureingabe wird noch nicht unterstützt. Ihr Dokument bleibt im schreibgeschützten Modus erhalten.",
         .native_editor_composition_orphaned:
@@ -469,7 +469,7 @@ enum Strings_de {
             "Dieser kopierte Inhalt kann hier nicht eingefügt werden. Es wurde nichts geändert.",
         .native_editor_preserved_title: "Dokument erhalten",
         .native_editor_preserved_body:
-            "Der native Leser kann die Struktur dieses Dokuments noch nicht anzeigen. Der ursprüngliche Inhalt bleibt erhalten.",
+            "Dieses Dokument hat eine Struktur, die Schrift noch nicht anzeigen kann. Der ursprüngliche Inhalt bleibt erhalten.",
         .profile_server: "Server",
         .profile_server_footer: "Die App verbindet sich mit jedem Schrift-Server über Ihre bestehende Web-Sitzung.",
         .profile_connected: "Verbunden",
@@ -516,9 +516,9 @@ enum Strings_de {
             "Die Sprache, die Ihr Server für E-Mails und geteilte Inhalte verwendet. Die Sprache der App finden Sie unter Einstellungen.",
         // Toast
         .toast_link_copied: "Link kopiert",
-        .native_editor_owned_unavailable_title: "Nativer Inhalt nicht verfügbar",
+        .native_editor_owned_unavailable_title: "Diese Seite kann nicht geöffnet werden",
         .native_editor_owned_unavailable_body:
-            "Dieses Dokument gehört zum nativen Editor, aber seine gespeicherte Kopie kann nicht gelesen werden. Es bleibt schreibgeschützt, damit der klassische Editor es nicht überschreiben kann.",
+            "Die Kopie dieser Seite auf diesem Gerät kann nicht verwendet werden, daher bleibt die Seite zu ihrem Schutz schreibgeschützt.",
         .profile_recover_drafts: "Unlesbare Entwürfe wiederherstellen",
         .profile_recover_drafts_footer:
             "Einige gespeicherte Entwürfe konnten nicht gelesen werden. Versuche, sie wiederherzustellen; bei einem Fehlschlag wird nichts gelöscht.",
@@ -532,9 +532,9 @@ enum Strings_de {
         .profile_recover_drafts_failure:
             "Die Entwürfe konnten nicht wiederhergestellt werden. Sie bleiben auf diesem Gerät gespeichert.",
         .native_editor_read_only_unfamiliar_block:
-            "Schreibgeschützt: Dieses Dokument enthält einen Block, den der native Editor noch nicht bearbeiten kann (%@)",
+            "Schreibgeschützt: Dieses Dokument enthält einen Block, der hier noch nicht bearbeitet werden kann (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "ein Blocktyp, den der native Editor nicht kennt",
+        .native_editor_unfamiliar_unknown_block_type: "ein Blocktyp, den Schrift nicht kennt",
         .native_editor_unfamiliar_category_block_type: "nicht unterstützter Blocktyp",
         .native_editor_unfamiliar_category_block_setting: "nicht unterstützte Blockeinstellung",
         .native_editor_unfamiliar_category_nested_content: "verschachtelter Inhalt",
@@ -552,5 +552,53 @@ enum Strings_de {
         .native_editor_block_columns: "Spalten",
         .native_editor_block_heading: "Überschrift",
         .native_editor_block_paragraph: "Absatz",
+        .profile_theme: "Design",
+        .theme_white: "Weiß",
+        .theme_mist: "Nebel",
+        .theme_paper: "Papier",
+        .theme_white_description: "Klar und vertraut",
+        .theme_mist_description: "Eine kühle, sanftere Fläche",
+        .theme_paper_description: "Warmes Elfenbein und Anthrazit",
+        .theme_footer:
+            "Gilt in ganz Schrift, mit heller und dunkler Palette. Deine Dokumente und Exporte bleiben unverändert.",
+        .theme_specimen_title: "Besprechungsnotizen",
+        .theme_specimen_chip: "Roadmap",
+        .versions_web_only: "Dieser Server speichert den Versionsverlauf im Web.",
+        .native_editor_input_busy:
+            "Vorherige Eingabe wird noch gespeichert. Drücke diese Taste gleich noch einmal.",
+        .profile_native_editor_diagnostics: "Editor-Diagnose kopieren",
+        .toast_diagnostics_copied: "Diagnose kopiert",
+        .server_unsupported: "Dieser Server erfordert Docs 6 oder neuer",
+        .native_editor_open_failed_title: "Dieses Dokument konnte nicht geöffnet werden",
+        .native_editor_open_failed_body: "Überprüfe deine Verbindung und versuche es erneut.",
+        .native_editor_unreadable_title: "Dieses Dokument konnte nicht gelesen werden",
+        .native_editor_unreadable_body:
+            "Die Serverkopie kann nicht gelesen werden. Auf diesem Gerät wurde nichts geändert.",
+        .native_editor_seed_failed_title: "Dieses Dokument konnte nicht auf diesem Gerät gespeichert werden",
+        .native_editor_seed_failed_body:
+            "Der Gerätespeicher ist nicht verfügbar. Es wurde nichts geändert; versuche es erneut.",
+        .native_editor_offline_never_opened_title: "Zum Öffnen dieser Seite online gehen",
+        .native_editor_offline_never_opened_body:
+            "Diese Seite wurde auf diesem Gerät noch nicht geöffnet, daher gibt es offline nichts anzuzeigen.",
+        .toast_text_copied: "Text kopiert",
+        .native_editor_waiting_classic_offline: "Warten auf Synchronisierung deiner Offline-Änderungen",
+        .native_editor_waiting_classic_syncing: "Wird synchronisiert…",
+        .native_editor_waiting_classic_failed: "Synchronisierung fehlgeschlagen",
+        .native_editor_waiting_classic_copy_text: "Text kopieren",
+        .native_editor_waiting_classic_discard_title: "Offline-Änderungen verwerfen?",
+        .native_editor_waiting_classic_discard_message:
+            "Deine nicht synchronisierten Änderungen auf diesem Gerät werden dauerhaft gelöscht.",
+        .native_editor_paste_and_match_style: "Einsetzen und Stil anpassen",
+        .native_editor_drag_handle: "Zum Neuanordnen ziehen",
+        .native_editor_drag_moved_to_top: "Nach ganz oben verschoben",
+        .native_editor_drag_moved_before: "Vor %@ verschoben",
+        .native_editor_drag_moved_after: "Nach %@ verschoben",
+        .native_editor_drag_moved_inside: "In %@ verschoben",
+        .native_editor_drag_nested_count: "+%d verschachtelt",
+        .native_editor_empty_hint: "Tippe '/' für Befehle",
+        .editor_read_only_account_unconfirmed: "Konto wird überprüft…",
+        .editor_read_only_another_account:
+            "Diese Seite enthält ungesendete Änderungen eines anderen Kontos auf diesem Gerät. Du kannst sie bearbeiten, sobald sie synchronisiert sind.",
+        .editor_offline_cached_read_only: "Zum Bearbeiten dieser Seite online gehen",
     ]
 }

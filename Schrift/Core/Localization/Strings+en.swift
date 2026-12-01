@@ -169,7 +169,7 @@ enum Strings_en {
 
         // Share sheet
         .share_title: "Share",
-        .share_invite_placeholder: "Invite by name or email",
+        .share_invite_placeholder: "Invite by name",
         .share_members_one: "Shared with %d person",
         .share_members_other: "Shared with %d people",
         .share_add_people: "Add people",
@@ -427,11 +427,11 @@ enum Strings_en {
         .native_editor_chip_untitled: "Untitled page",
         .native_editor_open_link: "Open link",
         .native_editor_empty_hint: "Type '/' for commands",
-        .native_editor_input_unavailable: "This input isn't supported in the native editor yet.",
+        .native_editor_input_unavailable: "This input isn't supported yet.",
         .native_editor_input_busy: "Still saving earlier typing. Try that key again in a moment.",
-        .native_editor_range_unavailable: "This selection includes content the native editor can't change yet.",
+        .native_editor_range_unavailable: "This selection includes content that can't be changed yet.",
         .native_editor_paste_too_large:
-            "This paste is too large for the native editor. Paste up to 2,000 lines at a time.",
+            "This paste is too large. Paste up to 2,000 lines at a time.",
         .native_editor_marked_unavailable:
             "This keyboard input isn't supported yet. Your document is preserved in read-only mode.",
         .native_editor_composition_orphaned:
@@ -478,7 +478,7 @@ enum Strings_en {
         .native_editor_paste_and_match_style: "Paste and Match Style",
         .native_editor_preserved_title: "Preserved document",
         .native_editor_preserved_body:
-            "This document has a structure the native reader cannot display yet. Its original content is preserved.",
+            "This document has a structure Schrift can't display yet. Its original content is preserved.",
         .profile_server: "Server",
         .profile_server_footer: "The app connects to any Schrift server using your existing web session.",
         .profile_connected: "Connected",
@@ -525,12 +525,12 @@ enum Strings_en {
             "The language your server uses for emails and shared content. The app's own language is in Preferences.",
         // Toast
         .toast_link_copied: "Link copied",
-        .profile_native_editor_diagnostics: "Copy native editor diagnostics",
+        .profile_native_editor_diagnostics: "Copy editor diagnostics",
         .toast_diagnostics_copied: "Diagnostics copied",
         .toast_text_copied: "Text copied",
-        .native_editor_owned_unavailable_title: "Native document unavailable",
+        .native_editor_owned_unavailable_title: "This page can't be opened",
         .native_editor_owned_unavailable_body:
-            "This document belongs to the native editor, but its saved copy can't be read. It stays read-only so the classic editor can't overwrite it.",
+            "The copy of this page on this device can't be used, so the page stays read-only to protect it.",
         .native_editor_open_failed_title: "Couldn't open this document",
         .native_editor_open_failed_body: "Check your connection and try again.",
         .native_editor_unreadable_title: "Couldn't read this document",
@@ -553,9 +553,9 @@ enum Strings_en {
         .profile_recover_drafts_set_aside_success: "Unreadable copies set aside. Other documents can be edited again.",
         .profile_recover_drafts_failure: "Couldn't recover the drafts. They're still saved on this device.",
         .native_editor_read_only_unfamiliar_block:
-            "Read-only: this document has a block the native editor can't edit yet (%@)",
+            "Read-only: this document has a block that can't be edited here yet (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "a block type the native editor doesn't know",
+        .native_editor_unfamiliar_unknown_block_type: "a block type Schrift doesn't know",
         .native_editor_unfamiliar_category_block_type: "unsupported block type",
         .native_editor_unfamiliar_category_block_setting: "unsupported block setting",
         .native_editor_unfamiliar_category_nested_content: "nested content",

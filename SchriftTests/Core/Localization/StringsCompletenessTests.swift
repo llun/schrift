@@ -4,36 +4,13 @@ import XCTest
 @testable import Schrift
 
 final class StringsCompletenessTests: XCTestCase {
+    /// New UI copy lands in reviewed English first, per the localization convention: its key is
+    /// listed here until a translation pass fills the other ten tables.
+    private static let englishOnlyKeys: Set<L10nKey> = []
+
     /// Dual/few plural forms that only Slovene resolves (see PluralRule). Every
     /// other language never reaches these keys, so its table legitimately omits
     /// them; `plural(_:one:other:two:few:)` falls back to `other`.
-    /// New UI copy lands in reviewed English first, per the localization convention.
-    /// Remove these entries as translation passes populate the remaining catalogs.
-    private static let englishOnlyKeys: Set<L10nKey> = [
-        .profile_theme, .theme_white, .theme_mist, .theme_paper,
-        .theme_white_description, .theme_mist_description, .theme_paper_description, .theme_footer,
-        .theme_specimen_title, .theme_specimen_chip,
-        .versions_web_only,
-        .native_editor_input_busy,
-        .profile_native_editor_diagnostics,
-        .toast_diagnostics_copied,
-        .server_unsupported,
-        .native_editor_open_failed_title, .native_editor_open_failed_body,
-        .native_editor_unreadable_title, .native_editor_unreadable_body,
-        .native_editor_seed_failed_title, .native_editor_seed_failed_body,
-        .native_editor_offline_never_opened_title, .native_editor_offline_never_opened_body,
-        .toast_text_copied,
-        .native_editor_waiting_classic_offline, .native_editor_waiting_classic_syncing,
-        .native_editor_waiting_classic_failed, .native_editor_waiting_classic_copy_text,
-        .native_editor_waiting_classic_discard_title, .native_editor_waiting_classic_discard_message,
-        .native_editor_paste_and_match_style,
-        .native_editor_drag_handle, .native_editor_drag_moved_to_top, .native_editor_drag_moved_before,
-        .native_editor_drag_moved_after, .native_editor_drag_moved_inside, .native_editor_drag_nested_count,
-        .native_editor_empty_hint,
-        .editor_read_only_account_unconfirmed, .editor_read_only_another_account,
-        .editor_offline_cached_read_only,
-    ]
-
     private static let extendedPluralKeys: Set<L10nKey> = [
         .search_results_two, .search_results_few,
         .shared_count_two, .shared_count_few,
@@ -75,26 +52,6 @@ final class StringsCompletenessTests: XCTestCase {
                 if language != .english, Self.englishOnlyKeys.contains(key) { continue }
                 XCTAssertNotNil(table[key], "\(language.code) missing \(key.rawValue)")
                 XCTAssertFalse((table[key] ?? "").isEmpty, "\(language.code) empty \(key.rawValue)")
-            }
-        }
-    }
-
-    @MainActor
-    func testEnglishOnlyThemeCopyFallsBackForEveryLanguage() throws {
-        let suite = "StringsCompletenessTests.ThemeFallback"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let store = LocalizationStore(userDefaults: defaults)
-        for language in AppLanguage.allCases {
-            store.language = language
-            for key in Self.englishOnlyKeys {
-                let english = try XCTUnwrap(Strings_en.table[key])
-                if let translated = Strings.table(for: language)[key] {
-                    XCTAssertEqual(store[key], translated)
-                } else {
-                    XCTAssertEqual(store[key], english, "\(language.code) \(key.rawValue)")
-                }
-                XCTAssertNotEqual(store[key], key.rawValue)
             }
         }
     }
@@ -164,6 +121,16 @@ final class StringsCompletenessTests: XCTestCase {
             XCTAssertEqual(
                 argumentList(sl[key] ?? ""), argumentList(en[sibling] ?? ""),
                 "sl format-argument mismatch on \(key.rawValue)")
+        }
+    }
+
+    /// There is one editor: a string naming "the native editor", "the native reader" or "the classic editor" names a
+    /// split the person using the app never sees.
+    func testNoEnglishStringNamesTheNativeOrClassicEditor() {
+        for (key, value) in Strings_en.table {
+            for phrase in ["native editor", "native reader", "classic editor", "native document"] {
+                XCTAssertFalse(value.lowercased().contains(phrase), "\(key) says \"\(phrase)\": \(value)")
+            }
         }
     }
 }

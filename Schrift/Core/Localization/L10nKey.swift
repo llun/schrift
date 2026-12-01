@@ -175,7 +175,7 @@ enum L10nKey: String, CaseIterable, Sendable {
 
     // Share sheet
     case share_title = "share.title"  // "Share"
-    case share_invite_placeholder = "share.invite_placeholder"  // "Invite by name or email"
+    case share_invite_placeholder = "share.invite_placeholder"  // "Invite by name"
     case share_members_one = "share.members.one"  // "Shared with %d person"
     case share_members_other = "share.members.other"  // "Shared with %d people"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.
@@ -613,16 +613,16 @@ enum L10nKey: String, CaseIterable, Sendable {
     case account_language_footer = "account.language_footer"
     // Transient confirmation toast
     case toast_link_copied = "toast.link_copied"  // "Link copied"
-    case profile_native_editor_diagnostics = "profile.native_editor_diagnostics"  // "Copy native editor diagnostics"
+    case profile_native_editor_diagnostics = "profile.native_editor_diagnostics"  // "Copy editor diagnostics"
     case toast_diagnostics_copied = "toast.diagnostics_copied"  // "Diagnostics copied"
     case toast_text_copied = "toast.text_copied"  // "Text copied"
     // Native read-only unavailability reasons
     case native_editor_read_only_unfamiliar_block = "native.editor.read_only_unfamiliar_block"
-    // "Read-only: this document has a block the native editor can't edit yet (%@)"
+    // "Read-only: this document has a block that can't be edited here yet (%@)"
     case native_editor_unfamiliar_detail_format = "native.editor.unfamiliar_detail_format"
     // "%@: %@"
     case native_editor_unfamiliar_unknown_block_type = "native.editor.unfamiliar_unknown_block_type"
-    // "a block type the native editor doesn't know"
+    // "a block type Schrift doesn't know"
     case native_editor_unfamiliar_category_block_type = "native.editor.unfamiliar_category_block_type"
     // "unsupported block type"
     case native_editor_unfamiliar_category_block_setting = "native.editor.unfamiliar_category_block_setting"

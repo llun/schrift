@@ -178,7 +178,7 @@ enum Strings_sl {
 
         // Share sheet
         .share_title: "Deljenje",
-        .share_invite_placeholder: "Povabite po imenu ali e-pošti",
+        .share_invite_placeholder: "Povabite po imenu",
         .share_members_one: "Deljeno z %d osebo",
         .share_members_other: "Deljeno z %d osebami",
         .share_members_two: "Deljeno z %d osebama",
@@ -426,10 +426,9 @@ enum Strings_sl {
         .native_editor_chip_mention: "Omemba",
         .native_editor_chip_untitled: "Neimenovana stran",
         .native_editor_open_link: "Odpri povezavo",
-        .native_editor_input_unavailable: "Ta vnos v izvornem urejevalniku še ni podprt.",
-        .native_editor_range_unavailable: "Ta izbor vsebuje vsebino, ki je izvorni urejevalnik še ne more spremeniti.",
-        .native_editor_paste_too_large:
-            "To lepljenje je preveliko za izvorni urejevalnik. Naenkrat prilepite največ 2.000 vrstic.",
+        .native_editor_input_unavailable: "Ta vnos še ni podprt.",
+        .native_editor_range_unavailable: "Ta izbor vsebuje vsebino, ki je še ni mogoče spremeniti.",
+        .native_editor_paste_too_large: "To lepljenje je preveliko. Naenkrat prilepite največ 2.000 vrstic.",
         .native_editor_marked_unavailable:
             "Ta vnos s tipkovnico še ni podprt. Dokument je ohranjen v načinu samo za branje.",
         .native_editor_composition_orphaned:
@@ -475,7 +474,7 @@ enum Strings_sl {
         .native_editor_paste_unavailable: "Te kopirane vsebine tukaj ni mogoče prilepiti. Nič ni bilo spremenjeno.",
         .native_editor_preserved_title: "Ohranjen dokument",
         .native_editor_preserved_body:
-            "Izvorni bralnik še ne more prikazati strukture tega dokumenta. Izvirna vsebina je ohranjena.",
+            "Ta dokument ima strukturo, ki je Schrift še ne more prikazati. Izvirna vsebina je ohranjena.",
         .profile_server: "Strežnik",
         .profile_server_footer: "Aplikacija se poveže s katerim koli strežnikom Schrift z vašo obstoječo spletno sejo.",
         .profile_connected: "Povezano",
@@ -521,9 +520,9 @@ enum Strings_sl {
             "Jezik, ki ga uporablja vaš strežnik za e-pošto in deljeno vsebino. Jezik aplikacije najdete v Nastavitvah.",
         // Toast
         .toast_link_copied: "Povezava kopirana",
-        .native_editor_owned_unavailable_title: "Izvorni dokument ni na voljo",
+        .native_editor_owned_unavailable_title: "Te strani ni mogoče odpreti",
         .native_editor_owned_unavailable_body:
-            "Ta dokument pripada izvornemu urejevalniku, vendar njegove shranjene kopije ni mogoče prebrati. Ostaja samo za branje, da ga klasični urejevalnik ne more prepisati.",
+            "Kopije te strani v tej napravi ni mogoče uporabiti, zato ostaja stran samo za branje, da je zaščitena.",
         .profile_recover_drafts: "Obnovi neberljive osnutke",
         .profile_recover_drafts_footer:
             "Nekaterih shranjenih osnutkov ni bilo mogoče prebrati. Poskusite jih obnoviti; če obnovitev ne uspe, se nič ne izbriše.",
@@ -536,9 +535,9 @@ enum Strings_sl {
             "Neberljive kopije so odložene. Druge dokumente je spet mogoče urejati.",
         .profile_recover_drafts_failure: "Osnutkov ni bilo mogoče obnoviti. Še vedno so shranjeni v tej napravi.",
         .native_editor_read_only_unfamiliar_block:
-            "Samo za branje: ta dokument vsebuje blok, ki ga izvorni urejevalnik še ne more urejati (%@)",
+            "Samo za branje: ta dokument vsebuje blok, ki ga tukaj še ni mogoče urejati (%@)",
         .native_editor_unfamiliar_detail_format: "%@: %@",
-        .native_editor_unfamiliar_unknown_block_type: "vrsta bloka, ki je izvorni urejevalnik ne pozna",
+        .native_editor_unfamiliar_unknown_block_type: "vrsta bloka, ki je Schrift ne pozna",
         .native_editor_unfamiliar_category_block_type: "nepodprta vrsta bloka",
         .native_editor_unfamiliar_category_block_setting: "nepodprta nastavitev bloka",
         .native_editor_unfamiliar_category_nested_content: "gnezdena vsebina",
@@ -556,5 +555,51 @@ enum Strings_sl {
         .native_editor_block_columns: "Stolpci",
         .native_editor_block_heading: "Naslov",
         .native_editor_block_paragraph: "Odstavek",
+        .profile_theme: "Tema",
+        .theme_white: "Bela",
+        .theme_mist: "Meglica",
+        .theme_paper: "Papir",
+        .theme_white_description: "Čista in znana",
+        .theme_mist_description: "Hladna, mehkejša podlaga",
+        .theme_paper_description: "Topla slonovina in oglje",
+        .theme_footer:
+            "Velja po celotnem Schriftu, v svetli in temni paleti. Vaši dokumenti in izvozi ostanejo enaki.",
+        .theme_specimen_title: "Zapiski s sestanka",
+        .theme_specimen_chip: "Načrt",
+        .versions_web_only: "Ta strežnik hrani zgodovino različic na spletu.",
+        .native_editor_input_busy: "Prejšnje tipkanje se še shranjuje. Poskusite to tipko čez trenutek.",
+        .profile_native_editor_diagnostics: "Kopiraj diagnostiko urejevalnika",
+        .toast_diagnostics_copied: "Diagnostika kopirana",
+        .server_unsupported: "Ta strežnik zahteva Docs 6 ali novejšo različico",
+        .native_editor_open_failed_title: "Tega dokumenta ni bilo mogoče odpreti",
+        .native_editor_open_failed_body: "Preverite povezavo in poskusite znova.",
+        .native_editor_unreadable_title: "Tega dokumenta ni bilo mogoče prebrati",
+        .native_editor_unreadable_body:
+            "Kopije na strežniku ni mogoče prebrati. V tej napravi ni bilo nič spremenjeno.",
+        .native_editor_seed_failed_title: "Tega dokumenta ni bilo mogoče shraniti v tej napravi",
+        .native_editor_seed_failed_body: "Shramba naprave ni na voljo. Nič ni bilo spremenjeno; poskusite znova.",
+        .native_editor_offline_never_opened_title: "Pojdite na splet, da odprete to stran",
+        .native_editor_offline_never_opened_body:
+            "Ta stran še ni bila odprta v tej napravi, zato brez povezave ni česa prikazati.",
+        .toast_text_copied: "Besedilo kopirano",
+        .native_editor_waiting_classic_offline: "Čakanje na sinhronizacijo vaših sprememb brez povezave",
+        .native_editor_waiting_classic_syncing: "Sinhroniziranje…",
+        .native_editor_waiting_classic_failed: "Sinhronizacija ni uspela",
+        .native_editor_waiting_classic_copy_text: "Kopiraj besedilo",
+        .native_editor_waiting_classic_discard_title: "Zavržem spremembe brez povezave?",
+        .native_editor_waiting_classic_discard_message:
+            "Vaše nesinhronizirane spremembe v tej napravi bodo trajno izbrisane.",
+        .native_editor_paste_and_match_style: "Prilepi in prilagodi slog",
+        .native_editor_drag_handle: "Povlecite za spremembo vrstnega reda",
+        .native_editor_drag_moved_to_top: "Premaknjeno na vrh",
+        .native_editor_drag_moved_before: "Premaknjeno pred %@",
+        .native_editor_drag_moved_after: "Premaknjeno za %@",
+        .native_editor_drag_moved_inside: "Premaknjeno v %@",
+        .native_editor_drag_nested_count: "+%d gnezdeno",
+        .native_editor_empty_hint: "Vnesite '/' za ukaze",
+        .editor_read_only_account_unconfirmed: "Preverjanje vašega računa…",
+        .editor_read_only_another_account:
+            "Ta stran ima neposlane spremembe iz drugega računa v tej napravi. Urejanje bo mogoče po sinhronizaciji.",
+        .editor_offline_cached_read_only: "Pojdite na splet, da uredite to stran",
     ]
 }
