@@ -1,0 +1,23 @@
+Schrift/Features/Editor/Native/NativeFormattingCommands.swift
+  s_1e3c10bb1bb080::t_d1c8c34eb1867d 160-161
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_1e3c10bb1bb080::t_c32e52e58f5dd5 2424-2425,2440-2445
+SchriftTests/Features/Editor/Native/NativeFormattingTests.swift
+  s_1e3c10bb1bb080::t_0ab77aee808e04 437-459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fa48ee35d2e3f7b2763c9e3597783cc5def2b0e7",
+  "prompts": {},
+  "sessions": {
+    "s_1e3c10bb1bb080": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bc01514d-a623-40d2-9b5f-4d863a0f8932",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
