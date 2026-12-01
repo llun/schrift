@@ -257,8 +257,6 @@ final class NativeEditorSession {
     var grid: TableGrid?
     /// After each delivery is applied (the table editor relays out its grid).
     @ObservationIgnored var onApplied: ((ReplicaDelivery) -> Void)?
-    /// Each edit of the user's that was written to the journal.
-    @ObservationIgnored var onLocalEdit: (() -> Void)?
     /// A column surface's column and group (PR12a): its blocks are that
     /// column's. Nil for the document.
     private(set) var column: (group: String, id: String)? {
@@ -857,10 +855,7 @@ final class NativeEditorSession {
             interlinkingOrigin.isEmpty
             ? (scope?.serverOrigin ?? textView.blockControls.serverOrigin) : interlinkingOrigin
         input.serverOrigin = resolvedOrigin
-        input.onJournaled = { [weak scheduler, weak self] in
-            scheduler?.schedule()
-            self?.onLocalEdit?()
-        }
+        input.onJournaled = { [weak scheduler] in scheduler?.schedule() }
         self.input = input
     }
 
