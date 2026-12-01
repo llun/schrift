@@ -820,7 +820,14 @@ The content cache is no longer the display source for an editable screen; it is 
 
 A definitive 404/403 (`becomeUnavailable`) purges the content and children caches,
 suppresses the in-flight save's write-through, and shows the terminal state; a queued
-deletion latches `isDocumentDiscarded` instead and keeps the caches for the undo.
+deletion latches `isDocumentDiscarded` instead and keeps the caches for the undo. Opening a
+page purges the same caches — its body, its subpage list and its row in every cached parent
+list — when the collaboration state read or the `formatted-content` read answers 404/403
+(`purgeCachedCopiesAfterRefusedOpen`), and leaves the screen and any replica as they are. An
+HTML 404 (`.routeNotFound`), a config failure, a 5xx or a transport error purges nothing, and
+neither does a refusal while unsent work names the page (a draft, a queued or in-flight save,
+a pending create or deletion, a queued photo, an unsent native journal), whose save still
+reads the cached title and baseline.
 
 #### Conflict hold
 

@@ -1380,8 +1380,17 @@ final class NativeEditorOpen {
                 let stateStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
-                let state = try await viewModel.client.collaborationYDocState(
-                    documentID: viewModel.documentID, org: config.collaborationOrg)
+                let state: Data
+                do {
+                    state = try await viewModel.client.collaborationYDocState(
+                        documentID: viewModel.documentID, org: config.collaborationOrg)
+                } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+                    // The server's answer about this page, not about the route or the config.
+                    if !Task.isCancelled, self.isCurrent(request: request, viewModel: viewModel, account: account) {
+                        viewModel.purgeCachedCopiesAfterRefusedOpen()
+                    }
+                    throw error
+                }
                 let answer = await ability
                 if let stateStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
                     timings.documentStateMs =
@@ -1960,8 +1969,18 @@ final class NativeEditorOpen {
                 }
                 return
             }
-            let state = try await viewModel.client.collaborationYDocState(
-                documentID: scope.documentID, org: scope.org)
+            let state: Data
+            do {
+                state = try await viewModel.client.collaborationYDocState(
+                    documentID: scope.documentID, org: scope.org)
+            } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+                // The restored replica stays on screen and on disk; only the page's caches go.
+                if isCurrent() {
+                    viewModel.purgeCachedCopiesAfterRefusedOpen(
+                        hasUnsentNativeWork: hasUnsavedNativeWork(session: session, viewModel: viewModel))
+                }
+                throw error
+            }
             guard isCurrent() else { return }
             try await session.integrateServerState(state)
             guard isCurrent() else { return }
