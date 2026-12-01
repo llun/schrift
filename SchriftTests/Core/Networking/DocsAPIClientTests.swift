@@ -457,6 +457,9 @@ final class DocsAPIClientTests: XCTestCase {
         let store = try XCTUnwrap(configuration.httpCookieStorage)
         XCTAssertFalse(store === HTTPCookieStorage.shared)
         XCTAssertFalse(store === DocsAPIClient.confirmationConfiguration().httpCookieStorage)
+        // Not defaults: an ephemeral configuration has its own cache and credential store.
+        XCTAssertNil(configuration.urlCredentialStorage)
+        XCTAssertNil(configuration.urlCache)
     }
 
     /// The confirmation client sends the handover's cookies from its own store and keeps the
