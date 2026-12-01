@@ -1,0 +1,29 @@
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_d0ab9be6f18d7a::t_fde5026231ae00 11-17
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_d0ab9be6f18d7a::t_b0611b64538d3b 954
+Schrift/Features/Share/ShareSheetView.swift
+  s_d0ab9be6f18d7a::t_88307d969fc28c 35-36,196-202,214
+Schrift/Features/Share/ShareViewModel.swift
+  s_d0ab9be6f18d7a::t_360564489e4908 14-19,48-49,104
+SchriftTests/DesignSystem/Components/ShareMemberRowTests.swift
+  s_d0ab9be6f18d7a::t_6fe22c1e2cfade 10-28
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_d0ab9be6f18d7a::t_57ab8ba95f00ff 151-173,315-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cba126cc39af2bc94ef57a6920d5b12f269f526a",
+  "prompts": {},
+  "sessions": {
+    "s_d0ab9be6f18d7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d0ab9be6f18d7a",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
