@@ -288,6 +288,9 @@ final class SharedViewModel {
         let isReCheck = !userInitiated && rowsSession.ownsList(now: loadSession)
         let pages = isReCheck ? cursor.pagesToRefetch(holding: rawDocuments.count) : 1
         let reCheckGeneration = isReCheck ? cursor.beginRefetch() : nil
+        // Every exit that does not `restart` the cursor gives it back as it was, so a superseded
+        // re-check cannot leave the end row stuck on placeholders.
+        defer { if let reCheckGeneration { cursor.endRefetch(generation: reCheckGeneration) } }
         let fetched = await fetchFollowingPages(
             after: firstPage, through: pages,
             isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
@@ -297,7 +300,6 @@ final class SharedViewModel {
         // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
         // or another account took over), the rows, cursor, cache and freshness stay as they were.
         guard let refetch = fetched else {
-            if let reCheckGeneration { cursor.abandon(generation: reCheckGeneration) }
             if generation == loadGeneration { isLoading = false }
             return
         }

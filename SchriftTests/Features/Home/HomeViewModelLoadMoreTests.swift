@@ -527,6 +527,60 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recentTitles(viewModel), server.titles(pages: 3))
     }
 
+    /// A pull to refresh that fails lands while the re-check's last page is still in flight: the
+    /// re-check is superseded after its pages landed and must still give the cursor back.
+    func testAPullThatFailsDuringAReCheckFreesTheEndRow() async {
+        let server = PagedServer(Array(1...45))
+        let gate = MockURLProtocol.ResponseGate()
+        let page1Asks = Counter()
+        let page2Asks = Counter()
+        let recorder = RequestRecorder()
+        stub(
+            recents: { page in
+                if page == 1, page1Asks.next() == 3 {
+                    return .init(statusCode: 500, headers: [:], body: Data(), error: nil)  // the pull
+                }
+                let answer = server.page(page)
+                guard page == 2, page2Asks.next() == 2 else { return answer }
+                return .init(statusCode: 200, headers: [:], body: answer.body, error: nil, releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+
+        let reCheck = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "page=2") == 2 }
+        await viewModel.refresh()  // fails
+        gate.open()
+        await reCheck.value
+
+        XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...40))
+        XCTAssertEqual(viewModel.recentLoadMoreState, .idle, "not stuck on the placeholder rows")
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1, "the next scroll loads")
+    }
+
+    /// "Couldn't load more" survives a re-check that was cut short: the end row is as it was.
+    func testACutShortReCheckKeepsCouldNotLoadMore() async {
+        let server = PagedServer(Array(1...45))
+        let page2Asks = Counter()
+        stub(recents: { page in
+            if page == 3 || (page == 2 && page2Asks.next() == 2) {
+                return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+            }
+            return server.page(page)
+        })
+        let viewModel = makeOwnedViewModel()
+        await viewModel.load()
+        await viewModel.loadMoreRecent()
+        await viewModel.loadMoreRecent()
+        XCTAssertEqual(viewModel.recentLoadMoreState, .failed)
+
+        await viewModel.load()  // its page 2 fails
+
+        XCTAssertEqual(viewModel.recentLoadMoreState, .failed)
+    }
+
     /// The passive re-check runs in the list's `.task(id:)`, which a tab switch cancels mid-way.
     func testACancelledReCheckLeavesTheListAsItWas() async {
         let server = PagedServer(Array(1...45))

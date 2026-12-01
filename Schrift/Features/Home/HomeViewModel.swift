@@ -452,6 +452,9 @@ final class HomeViewModel {
             let isReCheck = !userInitiated && recentRows.ownsList(now: loadSession)
             let pages = isReCheck ? recentCursor.pagesToRefetch(holding: rawRecentDocuments.count) : 1
             let reCheckGeneration = isReCheck ? recentCursor.beginRefetch() : nil
+            // Every exit that does not `restart` the cursor gives it back as it was, so a superseded
+            // re-check cannot leave the end row stuck on placeholders.
+            defer { if let reCheckGeneration { recentCursor.endRefetch(generation: reCheckGeneration) } }
             let fetched = await fetchFollowingPages(
                 after: recentResponse, through: pages,
                 isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
@@ -461,7 +464,6 @@ final class HomeViewModel {
             // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
             // or another account took over), the rows, cursor, cache and freshness stay as they were.
             guard let refetch = fetched else {
-                if let reCheckGeneration { recentCursor.abandon(generation: reCheckGeneration) }
                 if generation == loadGeneration { isLoading = false }
                 return
             }

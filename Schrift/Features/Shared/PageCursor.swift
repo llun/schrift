@@ -32,6 +32,8 @@ struct PageCursor: Equatable {
     /// False until a first page has landed this session. A list served from the cache at launch
     /// has rows but no cursor; `pagesToRefetch` then counts the pages from the rows.
     private(set) var isEstablished = false
+    /// `loadMoreFailed` as it stood when a re-check claimed the cursor, for `endRefetch`.
+    private var failedBeforeRefetch = false
 
     func state(isOffline: Bool) -> LoadMoreState {
         guard hasMore, !isOffline else { return .hidden }
@@ -88,13 +90,23 @@ struct PageCursor: Equatable {
 
     /// Claims the cursor for an automatic re-check: a next page in flight is dropped when it lands
     /// (it would join the rows the re-check is about to replace, and be cached with them), and no
-    /// new one starts until the re-check `restart`s the cursor or, cut short, `abandon`s it with the
-    /// generation returned here.
+    /// new one starts until the re-check `restart`s the cursor or ends with `endRefetch`.
     mutating func beginRefetch() -> Int {
         generation += 1
+        failedBeforeRefetch = loadMoreFailed
         isLoadingMore = true
         loadMoreFailed = false
         return generation
+    }
+
+    /// A re-check that did not `restart` the cursor (cut short, or superseded after its pages
+    /// landed) gives it back as it was: free, and still "Couldn't load more" if it said so. Call it
+    /// on every exit (`defer`); after a `restart`, or once anything else moved the generation, it
+    /// does nothing.
+    mutating func endRefetch(generation: Int) {
+        guard generation == self.generation else { return }
+        isLoadingMore = false
+        loadMoreFailed = failedBeforeRefetch
     }
 
     /// The list is now `pages` pages, fetched just now: the next scroll asks for the one after

@@ -69,7 +69,10 @@
   starts (`PageCursor.beginRefetch`), so a next page already in flight is dropped rather than joining
   rows about to be replaced. Shared enriches the first page and rows with no enrichment yet, not every
   re-fetched row. A total from a request issued before a deletion here landed has that deletion taken
-  off again (`SharedViewModel.serverTotal`). Pull-to-refresh,
+  off again (`SharedViewModel.serverTotal`); when the server had already applied it (the deletion was
+  found by a 404, say), the total reads one low until the next load. A later page that keeps failing
+  makes every passive re-check keep the old list, with no error shown (Home's Pinned shelf as well);
+  pull-to-refresh, which fetches page 1 only, recovers it. Pull-to-refresh,
   a new query or rows that are not this sign-in's start again from page 1. Rows belong to a sign-in by
   `SignedInSession.ownsList` (the same known account, or, for rows loaded while it was unknown, the same
   identity epoch); a cache without an account stamp re-seeds as nobody's (epoch -1) unless it is the
