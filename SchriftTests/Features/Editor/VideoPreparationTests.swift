@@ -71,16 +71,21 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(prepared)
     }
 
-    /// A movie by extension takes the video path in any block, so a container this app cannot rewrite
-    /// fails rather than goes up as picked.
-    func testAMovieInAnyBlockIsPrepared() {
-        XCTAssertTrue(isVideoUpload(slotNode: "video", fileName: "clip", contentType: "application/octet-stream"))
+    /// A QuickTime or MPEG-4 movie takes the video path in any block; a container iOS cannot rewrite,
+    /// an extensionless file and audio go up as picked.
+    func testOnlyRewritableMoviesArePrepared() {
+        XCTAssertTrue(isVideoUpload(slotNode: "video", fileName: "clip.mov", contentType: "video/quicktime"))
         XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.mov", contentType: "video/quicktime"))
         XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.MP4", contentType: "application/octet-stream"))
+        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.m4v", contentType: "video/x-m4v"))
+        for name in ["clip.webm", "clip.avi", "clip.mkv", "clip"] {
+            XCTAssertFalse(isVideoUpload(slotNode: "video", fileName: name, contentType: "video/webm"), name)
+        }
         XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "notes.pdf", contentType: "application/pdf"))
         XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.m4a", contentType: "audio/mp4"))
+        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.mp4", contentType: "audio/mp4"))
+        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "memo.mp4", contentType: "audio/mp4"))
         // iOS types .wma as video/x-ms-wma; it is still audio.
-        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "song.wma", contentType: "video/x-ms-wma"))
         XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "song.wma", contentType: "video/x-ms-wma"))
     }
 

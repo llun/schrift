@@ -368,7 +368,8 @@ markdown write endpoint**. Understand this before touching the save path:
   `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`), and
   `preparedVideoData` copies only a video's own video and audio samples into a new movie with no
   metadata (the export sharing filter alone keeps the device make and model, and a track whose
-  samples live in another file is refused) (`VideoPreparationTests`). Anything
+  samples live in another file is refused; containers iOS cannot rewrite, such as WebM, go as picked)
+  (`VideoPreparationTests`). Anything
   ambiguous stays `.unknown` and renders **verbatim**: a relative url, an
   indented line, trailing text, a `]` in the alt, or a url with whitespace or
   unbalanced parens. The last one is load-bearing — `URL(string:)` accepts `(`

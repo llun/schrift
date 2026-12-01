@@ -310,6 +310,27 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
         await editor.close().value
     }
 
+    /// A container iOS cannot rewrite goes up exactly as picked instead of failing.
+    func testAWebMVideoIsQueuedAsPicked() async throws {
+        let picked = Data("webm bytes as picked".utf8)
+        let clip = PreparedAttachmentFile(fileName: "clip.webm", contentType: "video/webm", data: picked)
+
+        let server = Server()
+        server.gate.value = MockURLProtocol.ResponseGate()
+        let app = launch(try makeDevice(seed: "videoCommit"), server: server)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        await uploads.start(
+            .file { clip }, into: "mx", slot: MediaBlock.Slot(node: "video", url: ""), in: editor)?.value
+        let record = try XCTUnwrap(uploads.record("mx"), "a WebM must be queued, not failed")
+        XCTAssertEqual(record.native?.fileName, "clip.webm")
+        XCTAssertEqual(try XCTUnwrap(app.device.attachments.data(for: record.localID)), picked)
+        await waitUntil { server.uploads == 1 }
+        server.gate.value?.open()
+        await waitUntil { uploads.record("mx") == nil }
+        await editor.close().value
+    }
+
     /// PR13a dropped an upload that finished after its editor closed; now the
     /// headless lease commits it into the closed document.
     func testAnUploadFinishingAfterTheEditorClosedStillCommits() async throws {

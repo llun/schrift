@@ -1,19 +1,21 @@
 import AVFoundation
 import Foundation
-import UniformTypeIdentifiers
 
-/// Whether a picked file goes through `preparedVideoData`: a video block's, or any file whose content
-/// type or extension says movie, so a container this app cannot rewrite fails rather than goes up as
-/// picked. A renamed or extensionless video still reads as a plain file, and audio stays audio
-/// even where iOS gives it a `video/` type (`.wma` is `video/x-ms-wma`).
+/// Whether a picked file goes through `preparedVideoData`: a QuickTime or MPEG-4 movie (by its
+/// extension) in a video block, or in any block unless it is typed as audio. Other containers
+/// (WebM, AVI, MKV), which iOS cannot rewrite, and a renamed or extensionless video go up as picked.
 func isVideoUpload(slotNode: String, fileName: String, contentType: String) -> Bool {
-    if slotNode == "video" { return true }
-    let ext = (fileName as NSString).pathExtension
-    let type = ext.isEmpty ? nil : UTType(filenameExtension: ext)
-    if slotNode == "audio" || (type?.conforms(to: .audio) == true && type?.conforms(to: .movie) != true) {
-        return false
+    guard rewritableVideoType(forExtension: (fileName as NSString).pathExtension) != nil else { return false }
+    return slotNode == "video" || (slotNode != "audio" && !contentType.lowercased().hasPrefix("audio/"))
+}
+
+private func rewritableVideoType(forExtension ext: String) -> AVFileType? {
+    switch ext.lowercased() {
+    case "mov", "qt": .mov
+    case "mp4": .mp4
+    case "m4v": .m4v
+    default: nil
     }
-    return contentType.lowercased().hasPrefix("video/") || type?.conforms(to: .movie) == true
 }
 
 /// Where `preparedVideoData` keeps the original while it works, removed at launch: a process that
@@ -42,13 +44,7 @@ private var videoPreparationRoot: URL {
 func preparedVideoData(from data: Data, fileExtension: String) async -> Data? {
     guard !data.isEmpty else { return nil }
     let ext = fileExtension.lowercased()
-    let fileType: AVFileType
-    switch ext {
-    case "mov", "qt": fileType = .mov
-    case "mp4": fileType = .mp4
-    case "m4v": fileType = .m4v
-    default: return nil
-    }
+    guard let fileType = rewritableVideoType(forExtension: ext) else { return nil }
 
     let directory = videoPreparationRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
     do {
