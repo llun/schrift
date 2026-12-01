@@ -78,9 +78,9 @@ Do **not** do any of the following without explicit human sign-off:
   third-party host.** The app only talks to the user's self-hosted server; no
   beacons, remote logging, or hardcoded external endpoints.
 - **Never upload original photo or video metadata.** `preparedJPEGData` re-encodes
-  from a bare `CGImage` to strip EXIF/GPS (never copy source properties into
-  `CGImageDestinationAddImage`); `preparedVideoData` copies tracks, not metadata.
-  `ImagePreparationTests` and `VideoPreparationTests` lock both.
+  a bare `CGImage` to strip EXIF/GPS (never copy source properties into
+  `CGImageDestinationAddImage`); `preparedVideoData` copies tracks, not metadata
+  (QuickTime/MPEG-4; other containers go as picked). Tests lock both.
 - **Never turn a server-supplied string into a request URL or an embedded document
   URL without pinning it to the server origin.** `URL(string:relativeTo:)` does not
   do this: `//evil.com/x` resolves to `https://evil.com/x`. `checkMedia(path:)` and

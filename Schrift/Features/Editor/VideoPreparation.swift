@@ -38,9 +38,9 @@ private var videoPreparationRoot: URL {
 
 /// The video as picked, without the metadata that says where and on what it was recorded.
 ///
-/// Only its video and audio tracks are copied (an audio-only MPEG-4 is rewritten too), sample data byte for byte into a new movie, so
-/// nothing is re-encoded: the codecs, quality and each track's orientation stay, and so does the
-/// container (`fileExtension`), so the upload still agrees with its file name.
+/// Only its video and audio tracks are copied (an audio-only MPEG-4 is rewritten too), sample data
+/// byte for byte into a new movie, so nothing is re-encoded: the codecs, quality and each track's
+/// orientation stay, and so does the container (`fileExtension`, from `videoUploadExtension`).
 ///
 /// **Privacy:** the new movie carries no movie- or track-level metadata, and timed-metadata,
 /// subtitle and other tracks are never copied (their samples would land in the file even if the
