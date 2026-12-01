@@ -10,7 +10,8 @@ let mediaDownloadByteLimit = 200 * 1024 * 1024
 ///
 /// `external` is another site's file: a redirect must stay https with no userinfo, and every
 /// authentication challenge but server trust is refused. Which cookies go is the session's business:
-/// `RemoteMediaClient`'s has no cookie storage at all.
+/// `RemoteMediaClient`'s has no cookie storage at all. The server's own file follows a redirect only
+/// within the server (`serverMediaRedirectAllowed`).
 func downloadMediaFile(
     _ request: URLRequest, session: URLSession, to destination: URL, byteLimit: Int, external: Bool
 ) async throws -> HTTPURLResponse {
@@ -29,7 +30,27 @@ func downloadMediaFile(
 
 /// A redirect another site's media may follow: https, a host, no userinfo.
 func mediaRedirectAllowed(to url: URL) -> Bool {
-    url.scheme?.lowercased() == "https" && url.host != nil && url.user == nil && url.password == nil
+    url.scheme?.lowercased() == "https" && url.host != nil && !urlHasCredentials(url)
+}
+
+/// A redirect a file on the signed-in server may follow: one that stays on that server, the rule its
+/// images follow. Anywhere else would tell a host the reader never chose that they opened the file.
+func serverMediaRedirectAllowed(_ task: URLSessionTask, to request: URLRequest) -> Bool {
+    guard let origin = task.originalRequest?.url.flatMap(siteOrigin(for:)), let url = request.url else {
+        return false
+    }
+    return imageRedirectAllowed(fromOrigin: origin, to: url)
+}
+
+/// `serverMediaRedirectAllowed` for a request that is not a streamed download. A refused redirect ends
+/// the task on the 3xx itself, which the caller's status check reports.
+final class ServerMediaRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(serverMediaRedirectAllowed(task, to: request) ? request : nil)
+    }
 }
 
 final class MediaDownloadDelegate: NSObject, URLSessionDownloadDelegate, Sendable {
@@ -109,8 +130,10 @@ final class MediaDownloadDelegate: NSObject, URLSessionDownloadDelegate, Sendabl
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {
         // A refused redirect ends the task on the 3xx itself, which the caller treats as a failure.
-        guard external else { return completionHandler(request) }
-        completionHandler(request.url.map { mediaRedirectAllowed(to: $0) } == true ? request : nil)
+        let allowed =
+            external
+            ? request.url.map { mediaRedirectAllowed(to: $0) } == true : serverMediaRedirectAllowed(task, to: request)
+        completionHandler(allowed ? request : nil)
     }
 
     func urlSession(

@@ -64,4 +64,16 @@ final class ServerURLInputTests: XCTestCase {
         XCTAssertEqual(
             normalizedServerURL(from: "Docs.Example.ORG:8443")?.absoluteString, "https://docs.example.org:8443")
     }
+    /// Credentials in the address would be stored in plain text and copied into every media URL a
+    /// document embeds, where each collaborator could read them.
+    func testAnAddressWithCredentialsIsRefused() {
+        for input in [
+            "https://alice:secret@docs.llun.dev", "alice:secret@docs.llun.dev", "https://alice@docs.llun.dev",
+            "https://:secret@docs.llun.dev",
+            // `URLComponents.user` is nil for these: the escapes are not UTF-8.
+            "https://%FF@docs.llun.dev", "https://%C3%28:secret%FF@docs.llun.dev",
+        ] {
+            XCTAssertNil(normalizedServerURL(from: input), input)
+        }
+    }
 }

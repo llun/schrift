@@ -397,6 +397,18 @@ final class DocsAPIClientTests: XCTestCase {
         XCTAssertEqual(url?.absoluteString, "https://docs.example.org:8443/media/a.jpg")
     }
 
+    /// The URL is embedded in a document every collaborator reads. An address stored before the
+    /// address field refused credentials must not put them there.
+    func testAbsoluteServerURLNeverCarriesCredentials() async {
+        let client = DocsAPIClient(
+            baseURL: URL(string: "https://alice:secret@docs.example.org/api/v1.0/")!,
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let url = await client.absoluteServerURL(for: "/media/1111/attachments/2222.jpg")
+        XCTAssertEqual(url?.absoluteString, "https://docs.example.org/media/1111/attachments/2222.jpg")
+        let named = await client.absoluteServerURL(for: "//bob:other@docs.example.org/media/a.jpg")
+        XCTAssertEqual(named?.absoluteString, "https://docs.example.org/media/a.jpg")
+    }
+
     /// The path is server-controlled and gets embedded in a persisted, shared
     /// document. `URL(string:relativeTo:)` will happily leave the origin, so the
     /// resolver must pin scheme + host + port.

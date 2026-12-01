@@ -20,7 +20,10 @@ func normalizedServerURL(from input: String) -> URL? {
     let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
     guard var components = URLComponents(string: candidate),
         let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
-        let host = components.host, !host.isEmpty
+        let host = components.host, !host.isEmpty,
+        // `user:password@` would be stored in plain text and copied into every media URL a document embeds.
+        // The percent-encoded forms: `user` is nil for an escape that is not UTF-8 (`%FF@host`).
+        components.percentEncodedUser == nil, components.percentEncodedPassword == nil
     else {
         return nil
     }

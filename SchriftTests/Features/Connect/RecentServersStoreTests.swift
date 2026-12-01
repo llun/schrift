@@ -60,4 +60,29 @@ final class RecentServersStorePersistenceTests: XCTestCase {
         let second = RecentServersStore(userDefaults: userDefaults)
         XCTAssertEqual(second.servers, [url])
     }
+
+    /// The list is plain text on disk and a tap on a row signs in with it unchecked, so an address
+    /// stored with credentials before they were refused is dropped, from the list and from disk.
+    func testAStoredAddressWithCredentialsIsDroppedFromTheListAndFromDisk() {
+        let key = "dev.llun.Schrift.recentServers"
+        userDefaults.set(["https://alice:secret@docs.example.org", "https://docs.example.org"], forKey: key)
+
+        let store = RecentServersStore(userDefaults: userDefaults)
+
+        XCTAssertEqual(store.servers.map(\.absoluteString), ["https://docs.example.org"])
+        XCTAssertEqual(userDefaults.array(forKey: key) as? [String], ["https://docs.example.org"])
+    }
+
+    /// An older version kept a capital the keyboard put in the host. Both spellings are one server now,
+    /// and one row: the list is shown with the address as each row's identity.
+    func testTwoStoredSpellingsOfOneServerAreOneRow() {
+        let key = "dev.llun.Schrift.recentServers"
+        userDefaults.set(["https://Docs.llun.dev", "https://docs.llun.dev", "https://b.example.com"], forKey: key)
+
+        let store = RecentServersStore(userDefaults: userDefaults)
+
+        XCTAssertEqual(store.servers.map(\.absoluteString), ["https://docs.llun.dev", "https://b.example.com"])
+        XCTAssertEqual(
+            userDefaults.array(forKey: key) as? [String], ["https://docs.llun.dev", "https://b.example.com"])
+    }
 }

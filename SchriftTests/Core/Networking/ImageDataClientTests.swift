@@ -86,6 +86,19 @@ final class ImageDataClientTests: XCTestCase {
         XCTAssertFalse(imageRedirectAllowed(fromOrigin: "https://external.example", to: source))
     }
 
+    /// `URL.user` is nil for a user name whose escapes are not UTF-8, so a check on it alone lets
+    /// `%FF@host` pass for a URL with no credentials.
+    func testAUserNameThatIsNotUTF8StillCountsAsCredentials() throws {
+        let odd = try XCTUnwrap(URL(string: "https://%FF@docs.example.org/image.png"))
+        XCTAssertNil(odd.user, "the trap this guards against")
+        XCTAssertTrue(urlHasCredentials(odd))
+        XCTAssertTrue(urlHasCredentials(try XCTUnwrap(URL(string: "https://alice:secret@docs.example.org/"))))
+        XCTAssertFalse(urlHasCredentials(try XCTUnwrap(URL(string: "https://docs.example.org/a@b?c=d@e"))))
+        XCTAssertFalse(imageRedirectAllowed(fromOrigin: "https://docs.example.org", to: odd))
+        XCTAssertFalse(mediaRedirectAllowed(to: odd))
+        XCTAssertFalse(isFetchableImageURL(odd))
+    }
+
     func testRedirectDropsInheritedCookiesAndAuthenticationHeaders() async throws {
         let session = MockURLProtocol.makeSession()
         let delegate = ImageRequestDelegate(origin: origin)

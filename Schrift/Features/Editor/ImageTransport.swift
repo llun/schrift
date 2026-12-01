@@ -2,7 +2,7 @@ import Foundation
 
 func isFetchableImageURL(_ url: URL) -> Bool {
     guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-        url.host != nil, url.user == nil, url.password == nil
+        url.host != nil, !urlHasCredentials(url)
     else { return false }
     return true
 }

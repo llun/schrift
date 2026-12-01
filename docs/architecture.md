@@ -2244,13 +2244,9 @@ HTML, XML or a playlist; the same check gates every file the native player gets)
 routinely. Such a card renders inert with "Can't be previewed here" rather than
 disappearing: the document does link that file, and saying so is honest.
 
-**Accepted residuals.** (1) File attachment requests still use the API client's
-`URLSession` and follow redirects, so a same-origin attachment path that the
-trusted server 302s off-origin can still leak. Displayed images now use the
-separate origin-pinned `ImageTransport`; migrating file attachments is a separate
-change. (2) QuickLook previews
+**Accepted residuals.** (1) QuickLook previews
 co-author-controlled bytes for the types it *does* handle; that is the same
-exposure Mail and Files accept (QuickLook renders out-of-process). (3) There is
+exposure Mail and Files accept (QuickLook renders out-of-process). (2) There is
 no per-file read-side size cap and the whole file is buffered in memory
 (`getRawData`) for anything but video and audio, so a deployment configured well
 above the 10 MB default upload cap could make merely opening a document

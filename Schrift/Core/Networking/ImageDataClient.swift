@@ -64,7 +64,7 @@ actor ImageDataClient {
     private func responseData(
         for url: URL, cookieProvider: @escaping @Sendable (URL) -> [HTTPCookie], byteLimit: Int
     ) async throws -> (data: Data, mimeType: String?) {
-        guard let origin = siteOrigin(for: url), url.user == nil, url.password == nil, byteLimit > 0 else {
+        guard let origin = siteOrigin(for: url), !urlHasCredentials(url), byteLimit > 0 else {
             throw URLError(.unsupportedURL)
         }
         var request = URLRequest(url: url)
@@ -116,7 +116,7 @@ func imageCookieApplies(_ cookie: HTTPCookie, to url: URL) -> Bool {
 }
 
 func imageRedirectAllowed(fromOrigin: String, to url: URL) -> Bool {
-    url.user == nil && url.password == nil && siteOrigin(for: url) == fromOrigin
+    !urlHasCredentials(url) && siteOrigin(for: url) == fromOrigin
 }
 
 final class ImageRequestDelegate: NSObject, URLSessionTaskDelegate, Sendable {
