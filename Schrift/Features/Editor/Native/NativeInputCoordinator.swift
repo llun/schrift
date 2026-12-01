@@ -2421,7 +2421,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         else { return nil }
         let offset = range.location - entry.textRange.location
         guard let link = NativeMarkSelection.linkRange(surface.blocks[position].runs, at: offset) else {
-            return NativeLinkTarget(range: range, label: "", href: nil, revision: canonicalRevision)
+            return NativeLinkTarget(
+                range: range, label: "", href: nil, revision: canonicalRevision, caretBlock: entry.blockID)
         }
         let linkRange = NSRange(location: entry.textRange.location + link.range.lowerBound, length: link.range.count)
         let label = NativeClipboard.plainText(for: linkRange, surface: surface, serverOrigin: serverOrigin) ?? ""
@@ -2436,7 +2437,12 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
         if target.revision == canonicalRevision, text == target.label { return target }
         // The selection follows a peer's edits, so it names the same text wherever that text is now.
-        if let now = linkTarget(), now.label == target.label, now.href == target.href { return now }
+        // A caret has no text: it must still be in its block, not where a deleted block left it.
+        if let now = linkTarget(), now.label == target.label, now.href == target.href,
+            now.caretBlock == target.caretBlock
+        {
+            return now
+        }
         noticeKey = .native_editor_range_unavailable
         return nil
     }

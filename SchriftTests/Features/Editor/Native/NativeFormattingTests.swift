@@ -434,6 +434,29 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertFalse(try block(session, Self.secondID).runs.contains { $0.marks.contains { $0.key == "link" } })
     }
 
+    /// A new link at a caret has no text to follow. When a collaborator deleted the block the caret was
+    /// in, the caret is in another block now, and nothing is inserted there.
+    func testSavingANewLinkAfterAPeerDeletedItsBlockIsRefused() async throws {
+        let harness = try await makeHarness()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        setSelection(harness, NSRange(location: try location(session, Self.secondID, 6), length: 0))
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        let writer = BlockNoteWriter(doc: peer)
+        try await session.integrateServerState(
+            try writer.deleteBlock(try writer.find(Self.secondID).item, id: Self.secondID))
+        await harness.settle()
+        XCTAssertEqual(texts(session), ["First paragraph.", "Third paragraph."])
+
+        let closed = await harness.run { harness.input.applyLink(label: "site", url: "example.com/a", to: opened) }
+        XCTAssertTrue(closed)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
+        XCTAssertEqual(texts(session), ["First paragraph.", "Third paragraph."])
+        XCTAssertEqual(harness.log.commands.count, 0, "nothing was written")
+    }
+
     /// A collaborator rewrote the very text the sheet opened on: saving changes nothing and says so.
     func testSavingALinkOverTextAPeerRewroteIsRefused() async throws {
         let harness = try await makeHarness()

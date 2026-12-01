@@ -157,4 +157,6 @@ struct NativeLinkTarget: Identifiable, Equatable {
     let href: String?
     /// The document revision `range` was read at.
     let revision: UInt64
+    /// The block a new link's caret is in. A caret has no text to recognise it by.
+    var caretBlock: String?
 }
