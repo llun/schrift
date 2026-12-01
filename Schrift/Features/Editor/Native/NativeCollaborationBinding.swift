@@ -272,6 +272,11 @@ final class NativeCollaborationBinding {
             // permission reset, and access may change during any gap.
             needsAbilityCheck = true
             scheduleReconnect()
+        case .messageTooLarge:
+            // The next handshake is answered with the same message: counted like a refused frame, so
+            // live stops for this open instead of downloading it again for ever.
+            needsAbilityCheck = true
+            redial()
         }
     }
 

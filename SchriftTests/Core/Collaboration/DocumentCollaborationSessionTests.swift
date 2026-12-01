@@ -679,6 +679,18 @@ final class DocumentCollaborationSessionTests: XCTestCase {
         await waitUntil { session.state == .reconnecting }
     }
 
+    /// The session ends like a drop: whether to dial again, and how often, is its owner's decision.
+    func testAnOversizedMessageGoesReconnecting() async {
+        let fake = FakeWebSocket()
+        let counter = ChangeCounter()
+        let session = makeSession(fake, counter)
+        session.start()
+        await waitUntil { fake.sentFrames.count == 1 }
+
+        fake.failTransport(POSIXError(.EMSGSIZE))
+        await waitUntil { session.state == .reconnecting }
+    }
+
     func testStopSelfClosesWith1001() async {
         let fake = FakeWebSocket()
         let counter = ChangeCounter()

@@ -340,7 +340,7 @@ final class DocumentCollaborationSession {
             switch reason {
             case .permissionsReset: state = .ended(.permissionsReset)
             case .selfClosed: state = .ended(.closed)
-            case .transient: state = .reconnecting
+            case .transient, .messageTooLarge: state = .reconnecting
             }
             onDisconnect?(reason)
         }

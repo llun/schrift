@@ -113,6 +113,16 @@ final class CollaborationTransportTests: XCTestCase {
         consume.cancel()
     }
 
+    func testAMessageOverTheLimitReportsMessageTooLarge() async {
+        let fake = FakeWebSocket()
+        let transport = CollaborationTransport(socket: fake)
+        let (log, consume) = await startLogging(transport)
+
+        fake.failTransport(POSIXError(.EMSGSIZE))
+        await waitUntil { log.disconnect == .messageTooLarge }
+        consume.cancel()
+    }
+
     func testSelfCloseUses1001AndReportsSelfClosed() async {
         let fake = FakeWebSocket()
         let transport = CollaborationTransport(socket: fake)

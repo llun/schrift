@@ -1057,7 +1057,10 @@ classic-editor fallback.
   off and dials again (nothing dials while suspended; typing and HTTP saving unchanged),
   and the reconnect refresh rechecks the whole gate. **Budget:** refused-frame redials also
   back off and stop live past `redialLimit` (3) in a row or `recoveryBudget` (10) in one open,
-  so a peer that keeps sending refused updates cannot drive reconnects forever. **401:** a
+  so a peer that keeps sending refused updates cannot drive reconnects forever. A message over
+  `URLSessionWebSocket.maximumMessageSize` (16 MiB; several of the editor's own largest update)
+  ends the socket as `CollaborationDisconnect.messageTooLarge` and is counted the same way, since
+  every new handshake would bring it again. **401:** a
   socket refused for an expired session drops like any other and backs off; the re-login
   sheet comes from the REST 401s (the 1000-close ability check, saves), a cookie handover
   stops dials through `isCurrent`, and the sign-in change reopens the route with a fresh

@@ -14,6 +14,15 @@ enum CollaborationDisconnect: Equatable, Sendable {
     /// A transport error, an abnormal close, or any other code — a reconnect
     /// candidate, subject to the session's backoff.
     case transient
+    /// The peer sent one message over `URLSessionWebSocket.maximumMessageSize`. A fresh dial is
+    /// answered with the same message, so this is recovered a bounded number of times, never for ever.
+    case messageTooLarge
+
+    /// URLSession fails the receive of an oversized message with POSIX `EMSGSIZE`.
+    static func isMessageTooLarge(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return error.domain == NSPOSIXErrorDomain && error.code == Int(EMSGSIZE)
+    }
 
     /// Classifies a close observed *from the peer* (i.e. not our own close).
     /// Only 1000 carries the terminal permission-reset meaning; everything else

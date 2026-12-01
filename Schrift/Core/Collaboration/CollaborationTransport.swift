@@ -67,8 +67,11 @@ actor CollaborationTransport {
                     continuation?.yield(.message(message))
                 }
             } catch {
-                let reason =
-                    didSelfClose ? .selfClosed : CollaborationDisconnect.classify(closeCode: socket.closeCode)
+                let reason: CollaborationDisconnect =
+                    didSelfClose
+                    ? .selfClosed
+                    : CollaborationDisconnect.isMessageTooLarge(error)
+                        ? .messageTooLarge : .classify(closeCode: socket.closeCode)
                 continuation?.yield(.disconnected(reason))
                 continuation?.finish()
                 return
