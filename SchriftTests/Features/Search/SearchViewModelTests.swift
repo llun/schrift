@@ -334,6 +334,19 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.quickAccessErrorKey)
     }
 
+    /// Another sign-in starts from a clean slate: the previous session's failure is not shown for the
+    /// new session's Quick access before it has loaded.
+    func testANewSessionDoesNotInheritTheQuickAccessError() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.loadQuickAccess()
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+
+        viewModel.beginSession(signInGeneration: 2)
+
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
     func testAnEmptyQuickAccessLoadShowsTheEmptyHint() async {
         let viewModel = makeViewModel()
         let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!

@@ -135,6 +135,8 @@ final class SearchViewModel {
     /// on-device index is read afresh (`invalidateLocalIndex`).
     func beginSession(signInGeneration: Int) {
         self.signInGeneration = signInGeneration
+        // The previous session's failure says nothing about this one's Quick access.
+        quickAccessFailed = false
         // An account change cleared them (`SessionStore`); a same-account re-login kept them.
         reloadRecentSearches()
         invalidateLocalIndex()
@@ -271,7 +273,8 @@ final class SearchViewModel {
             quickAccessFailed = false
             if errorKey == .search_error_quick { errorKey = nil }
         } catch {
-            guard generation == quickAccessGeneration, availability.permitsResponse(for: token), !Task.isCancelled
+            guard generation == quickAccessGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
+                session == self.signInGeneration
             else { return }
             quickAccessFailed = true
             errorKey = .search_error_quick
