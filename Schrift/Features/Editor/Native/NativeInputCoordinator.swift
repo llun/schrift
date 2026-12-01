@@ -1814,6 +1814,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         if case .checklistItem(let checked) = match.kind {
             type.props.append(ProjectedProp(key: "checked", value: .bool(checked)))
         }
+        // "3. " starts the list at 3, as BlockNote's input rule does; "1. " writes no start.
+        if let start = match.listStart {
+            type.props.append(ProjectedProp(key: "start", value: .int(start)))
+        }
         return applyStructural(
             entry.blockID, .blockType(node: type.node, props: type.props, removing: 0..<consumed),
             refusal: .native_editor_input_unavailable,

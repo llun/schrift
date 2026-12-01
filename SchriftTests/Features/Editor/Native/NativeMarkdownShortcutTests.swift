@@ -75,6 +75,9 @@ final class NativeMarkdownShortcutTests: NativeEditingTestCase {
             ("+ ", "bulletListItem", []),
             ("1. ", "numberedListItem", []),
             ("1) ", "numberedListItem", []),
+            ("3. ", "numberedListItem", [ProjectedProp(key: "start", value: .int(3))]),
+            ("12) ", "numberedListItem", [ProjectedProp(key: "start", value: .int(12))]),
+            ("1000000. ", "numberedListItem", []),
             ("[] ", "checkListItem", [ProjectedProp(key: "checked", value: .bool(false))]),
             ("[ ] ", "checkListItem", [ProjectedProp(key: "checked", value: .bool(false))]),
             ("[x] ", "checkListItem", [ProjectedProp(key: "checked", value: .bool(true))]),
@@ -101,6 +104,18 @@ final class NativeMarkdownShortcutTests: NativeEditingTestCase {
             try await assertConsistent(harness, localCommands: prefix.count + 1)
             await harness.close()
         }
+    }
+
+    /// "3. " starts the list at 3: the number the editor draws, from the `start` the web reads too.
+    func testATypedNumberStartsTheListAtThatNumber() async throws {
+        let harness = try await makeHarness([paragraph("p", ""), paragraph("after", "Next")])
+        let session = harness.session
+        try caret(harness, "p", 0)
+        type(session, "3. ")
+        await harness.settle()
+        XCTAssertEqual(AttributedDocumentProjection.listNumbers(in: session.surface.blocks), [3, nil])
+        try await assertConsistent(harness, localCommands: 4)
+        await harness.close()
     }
 
     func testHeadingLevelsFourToSixStayLiteral() async throws {
