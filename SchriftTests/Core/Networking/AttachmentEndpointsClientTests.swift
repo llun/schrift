@@ -447,6 +447,7 @@ final class AttachmentEndpointsClientTests: XCTestCase {
             ("http://docs.example.org/media/moved.mp4", false),
             ("https://docs.example.org:8443/media/moved.mp4", false),
             ("https://user@docs.example.org/media/moved.mp4", false),
+            ("https://%FF@docs.example.org/media/moved.mp4", false),
         ] {
             let moved = try XCTUnwrap(URL(string: target))
             let log = RequestRecorder()

@@ -70,6 +70,8 @@ final class ServerURLInputTests: XCTestCase {
         for input in [
             "https://alice:secret@docs.llun.dev", "alice:secret@docs.llun.dev", "https://alice@docs.llun.dev",
             "https://:secret@docs.llun.dev",
+            // `URLComponents.user` is nil for these: the escapes are not UTF-8.
+            "https://%FF@docs.llun.dev", "https://%C3%28:secret%FF@docs.llun.dev",
         ] {
             XCTAssertNil(normalizedServerURL(from: input), input)
         }

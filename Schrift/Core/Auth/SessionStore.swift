@@ -194,6 +194,10 @@ final class SessionStore {
         self.serverURL = userDefaults.url(forKey: Self.serverURLKey)
         let marker = Result { try keychain.load(forKey: Self.authenticatedKeychainKey) }
         self.isAuthenticated = (try? marker.get()) != nil
+        if !isAuthenticated, let stored = serverURL, urlHasCredentials(stored) {
+            self.serverURL = nil
+            userDefaults.removeObject(forKey: Self.serverURLKey)
+        }
         if case .failure = marker { launchedWithUnreadableMarker = true }
         // Synchronous, so the cookies are back in the shared storage before
         // RootView builds the API client and the first request fires.
@@ -443,6 +447,12 @@ final class SessionStore {
         lastSignIn = nil
         cookiesAwaitingConfirmation = false
         isAuthenticated = false
+        // The address is plain text on disk: one stored with credentials, before the address field
+        // refused them, is not kept once nobody is signed in with it.
+        if let stored = serverURL, urlHasCredentials(stored) {
+            serverURL = nil
+            userDefaults.removeObject(forKey: Self.serverURLKey)
+        }
         imageCacheSessionID = nil
         userDefaults.removeObject(forKey: Self.imageCacheSessionKey)
         try markerDelete.get()

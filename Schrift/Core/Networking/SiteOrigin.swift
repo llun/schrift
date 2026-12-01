@@ -21,3 +21,9 @@ func siteOrigin(for url: URL) -> String? {
     if let port = url.port { origin += ":\(port)" }
     return origin
 }
+
+/// True when a URL names a user or a password. `URL.user` and `URL.password` answer nil for an escape
+/// that is not UTF-8 (`https://%FF@host`), so only the percent-encoded forms can say there is none.
+func urlHasCredentials(_ url: URL) -> Bool {
+    url.user(percentEncoded: true) != nil || url.password(percentEncoded: true) != nil
+}

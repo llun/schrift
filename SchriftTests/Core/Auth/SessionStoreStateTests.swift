@@ -26,6 +26,27 @@ final class SessionStoreStateTests: SessionStoreTestCase {
         XCTAssertEqual(store.serverURL, serverURL)
     }
 
+    /// The address is plain text on disk. One stored with credentials, before the address field refused
+    /// them, is forgotten once nobody is signed in with it. A session that is signed in keeps it.
+    func testAStoredAddressWithCredentialsIsForgottenOnceSignedOut() throws {
+        let key = "dev.llun.Schrift.serverURL"
+        let credentialed = try XCTUnwrap(URL(string: "https://alice:secret@docs.example.org"))
+        let keychain = FakeKeychainStore()
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain)
+        try store.signIn(serverURL: credentialed)
+        XCTAssertEqual(
+            SessionStore(userDefaults: userDefaults, keychain: keychain).serverURL, credentialed,
+            "a signed-in session is left alone")
+
+        try store.signOut()
+        XCTAssertNil(store.serverURL)
+        XCTAssertNil(userDefaults.url(forKey: key))
+
+        userDefaults.set(credentialed, forKey: key)
+        XCTAssertNil(SessionStore(userDefaults: userDefaults, keychain: FakeKeychainStore()).serverURL)
+        XCTAssertNil(userDefaults.url(forKey: key), "left signed out by an earlier version")
+    }
+
     func testStateReloadsFromStorageOnFreshInit() throws {
         let keychain = FakeKeychainStore()
         let first = SessionStore(userDefaults: userDefaults, keychain: keychain)

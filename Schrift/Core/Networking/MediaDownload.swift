@@ -30,7 +30,7 @@ func downloadMediaFile(
 
 /// A redirect another site's media may follow: https, a host, no userinfo.
 func mediaRedirectAllowed(to url: URL) -> Bool {
-    url.scheme?.lowercased() == "https" && url.host != nil && url.user == nil && url.password == nil
+    url.scheme?.lowercased() == "https" && url.host != nil && !urlHasCredentials(url)
 }
 
 /// A redirect a file on the signed-in server may follow: one that stays on that server, the rule its
