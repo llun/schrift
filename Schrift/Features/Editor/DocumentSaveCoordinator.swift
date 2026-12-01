@@ -457,7 +457,7 @@ final class DocumentSaveCoordinator {
 
     init(
         client: DocsAPIClient,
-        draftStore: PendingDraftStore = PendingDraftStore(),
+        draftStore: PendingDraftStore? = nil,
         replicaStore: ReplicaStore? = nil,
         replicaAccessStore: ReplicaAccessStore? = nil,
         cleanReplicaByteLimit: Int = ReplicaStore.defaultCleanReplicaByteLimit,
@@ -480,6 +480,8 @@ final class DocumentSaveCoordinator {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         diagnostics: APIDiagnosticsLog? = nil
     ) {
+        // Drafts are shown, replayed and saved for the server this client talks to.
+        let draftStore = draftStore ?? PendingDraftStore(serverOrigin: client.serverOrigin)
         self.client = client
         self.diagnostics = diagnostics
         self.pins = DocumentPinCoordinator(
@@ -533,9 +535,10 @@ final class DocumentSaveCoordinator {
         // **Every record is mirrored, whatever origin it was minted against.** The holds
         // are about "this id does not exist on any server we can talk to", which is true
         // regardless of *which* server minted it — and `runSyncPass` walks
-        // `draftStore.allDrafts()`, which is not origin-scoped either. Mirroring only the
-        // matching ones left a foreign record's draft with no hold at all: the pass GET
-        // 404ed and marked it `.failed` while leaving the record pointing at nothing.
+        // `draftStore.allDrafts()`, which is scoped to the draft store's server, not to this
+        // injected origin. Mirroring only the matching ones left a foreign record's draft with
+        // no hold at all: the pass GET 404ed and marked it `.failed` while leaving the record
+        // pointing at nothing.
         // Dormant has to mean *no requests and no failure stamp*. Origin decides what is
         // **listed** (below) and, with the owning user, what the replay may **POST**
         // (`isReplayable`) — never whether the content is protected.
@@ -555,10 +558,10 @@ final class DocumentSaveCoordinator {
         //
         // **Every tombstone is mirrored, whatever origin or account queued it** — the same
         // rule as the records above, and for the same reason: `runSyncPass` walks
-        // `draftStore.allDrafts()`, which is not origin-scoped, so a foreign tombstone that
-        // was not mirrored would leave its document's draft unsuppressed. Origin and owner
-        // decide what may be **sent** and **shown** (`isListablePendingDelete`), never what is
-        // protected.
+        // `draftStore.allDrafts()`, which is not scoped to this injected origin, so a foreign
+        // tombstone that was not mirrored would leave its document's draft unsuppressed. Origin
+        // and owner decide what may be **sent** and **shown** (`isListablePendingDelete`), never
+        // what is protected.
         //
         // No `states` seeding, unlike the records: nothing renders a save state for a
         // tombstoned document. Its editor is gated before it loads, and its rows are drawn by
@@ -578,8 +581,9 @@ final class DocumentSaveCoordinator {
         // the editor renders a stored draft synchronously and unblocks editing immediately,
         // so a Done tap could otherwise beat the fetch and push a full overwrite over the body
         // the user was already warned about. Every account's: a hold is a protection, and a
-        // fresh sign-in builds this coordinator before `/users/me/` names the account.
-        for draft in draftStore.allDraftsOfEveryAccount() {
+        // fresh sign-in builds this coordinator before `/users/me/` names the account. Only this
+        // server's: another server's conflict is about another document.
+        for draft in draftStore.allDraftsOnThisServer() {
             if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner {
                 conflicts[draft.documentID, owner: owner] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
             }
@@ -662,21 +666,22 @@ final class DocumentSaveCoordinator {
     /// the work and is never sent under another.
     var signedInSession: SignedInSession { draftStore.session }
 
-    /// Another account on this device has unsent classic edits for this document, so only it can
-    /// sync them: the page is read-only for this one until it has. Drafts set aside for nobody
-    /// are left out — nothing would ever sync them, so they lock nobody out.
+    /// Another account on this device has unsent classic edits for this document on this server,
+    /// so only it can sync them: the page is read-only for this one until it has. Drafts set aside
+    /// for nobody, and another server's, are left out — they lock nobody out here.
     func hasClassicDraftOfAnotherAccount(documentID: UUID) -> Bool {
         let account = signedInSession.userID
-        return draftStore.allDraftsOfEveryAccount().contains {
+        return draftStore.allDraftsOnThisServer().contains {
             $0.documentID == documentID && $0.replica == nil && $0.owner != nil && $0.owner != account
         }
     }
 
-    /// Some account's classic edits for this document are waiting on the device. A native
-    /// replica seeded over them would leave that account's classic draft unsyncable. Drafts set
-    /// aside for nobody are left out: nothing would ever sync them anyway.
+    /// Some account's classic edits for this document are waiting on the device for this server.
+    /// A native replica seeded over them would leave that account's classic draft unsyncable.
+    /// Drafts set aside for nobody are left out: nothing would ever sync them anyway. Another
+    /// server's are too: this server's ownership marker never claims that server's document.
     func hasClassicDraftOfAnyAccount(documentID: UUID) -> Bool {
-        draftStore.allDraftsOfEveryAccount().contains {
+        draftStore.allDraftsOnThisServer().contains {
             $0.documentID == documentID && $0.replica == nil && $0.owner != nil
         }
     }
@@ -933,7 +938,9 @@ final class DocumentSaveCoordinator {
         guard draftStore.recoverQuarantinedDrafts() else { return false }
         draftsVersion &+= 1
         for draft in draftStore.allDraftsOfEveryAccount() {
-            if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner {
+            if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner,
+                draft.serverOrigin == draftStore.serverOrigin
+            {
                 conflicts[draft.documentID, owner: owner] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
             }
             syncBackupExclusion(for: draft.documentID, scope: draft.replica?.scope)

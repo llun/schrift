@@ -412,6 +412,132 @@ final class PendingDraftStoreTests: XCTestCase {
         XCTAssertEqual(store.allDraftsOfEveryAccount().map(\.markdown), ["# Earlier"], "kept on disk")
     }
 
+    // MARK: - Server scoping
+
+    private let server = "https://docs.example.org"
+    private let otherServer = "https://other.example.org"
+
+    func testADraftIsShownOnlyOnTheServerItWasSavedFor() {
+        let (_, defaults) = makeStore()
+        let here = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+        let draft = makeDraft()
+
+        here.save(draft)
+
+        XCTAssertEqual(here.draft(for: draft.documentID)?.serverOrigin, server, "stamped with the store's server")
+        XCTAssertNil(there.draft(for: draft.documentID))
+        XCTAssertTrue(there.allDrafts().isEmpty)
+        XCTAssertTrue(there.allDraftsOnThisServer().isEmpty)
+        there.remove(documentID: draft.documentID)
+        XCTAssertEqual(here.draft(for: draft.documentID)?.markdown, draft.markdown, "another server's remove keeps it")
+    }
+
+    func testOneAccountsDraftsOfOnePageOnTwoServersStaySeparate() {
+        let (_, defaults) = makeStore()
+        let here = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+
+        here.save(makeDraft(markdown: "# Here"))
+        there.save(makeDraft(markdown: "# There"))
+
+        XCTAssertEqual(here.draft(for: makeDraft().documentID)?.markdown, "# Here")
+        XCTAssertEqual(there.draft(for: makeDraft().documentID)?.markdown, "# There")
+        XCTAssertEqual(here.allDraftsOfEveryAccount().count, 2)
+        here.remove(documentID: makeDraft().documentID)
+        XCTAssertEqual(there.draft(for: makeDraft().documentID)?.markdown, "# There")
+    }
+
+    /// An older build decodes drafts without `serverOrigin` and writes them all back without it.
+    func testAServerDroppedByAnOlderBuildIsReadBackFromTheKey() throws {
+        let (_, defaults) = makeStore()
+        let store = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
+        let draft = makeDraft()
+        store.save(draft)
+        let key = "dev.llun.Schrift.pendingDrafts"
+        var blob = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try XCTUnwrap(defaults.data(forKey: key))) as? [String: [String: Any]])
+        for entry in blob.keys { blob[entry]?["serverOrigin"] = nil }
+        defaults.set(try JSONSerialization.data(withJSONObject: blob), forKey: key)
+
+        XCTAssertEqual(store.draft(for: draft.documentID)?.markdown, draft.markdown)
+        XCTAssertNil(PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).draft(for: draft.documentID))
+    }
+
+    // MARK: - Drafts from before servers were recorded
+
+    func testEarlierDraftsGoToTheServerSignedInAtTheFirstLaunchOnly() {
+        let (unbound, defaults) = makeStore()
+        let earlier = makeDraft(markdown: "# Earlier")
+        unbound.save(earlier)
+        let here = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
+        XCTAssertNil(here.draft(for: earlier.documentID), "no server until assigned")
+
+        here.assignServersToEarlierDrafts()
+        XCTAssertEqual(here.draft(for: earlier.documentID)?.markdown, "# Earlier")
+        XCTAssertEqual(here.draft(for: earlier.documentID)?.serverOrigin, server)
+
+        let olderBuild = makeDraft(id: "22222222-2222-4222-8222-222222222222", markdown: "# Older build")
+        unbound.save(olderBuild)
+        PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).assignServersToEarlierDrafts()
+        here.assignServersToEarlierDrafts()
+        XCTAssertNil(here.draft(for: olderBuild.documentID), "assigned once: a later draft with no server is set aside")
+        XCTAssertNil(
+            PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).draft(for: olderBuild.documentID))
+        XCTAssertTrue(here.allDraftsOfEveryAccount().contains { $0.documentID == olderBuild.documentID }, "and kept")
+    }
+
+    func testEarlierDraftsKeepNoServerWhenNobodyIsSignedInAtTheFirstLaunch() throws {
+        let (unbound, defaults) = makeStore()
+        let earlier = makeDraft(markdown: "# Earlier")
+        unbound.save(earlier)
+        let nativeID = UUID()
+        let scope = ReplicaScope(serverOrigin: otherServer, ownerUserID: owner, org: "docs", documentID: nativeID)
+        let manifest = ReplicaManifest(
+            formatVersion: 1, scope: scope, generation: UUID(), revision: 0, checkpointSequence: 0,
+            checkpoint: ReplicaFile(
+                name: "\(UUID().uuidString).bin", byteCount: 2, digest: replicaDigest(Data([0, 0]))),
+            journal: [], outbox: [], httpAcknowledgedThrough: 0, projectionCacheVersion: 1)
+        unbound.save(
+            PendingDraft(
+                documentID: nativeID, title: "Doc", markdown: "# Native", updatedAt: Date(),
+                replica: ReplicaDraftReference(manifest: manifest, markdown: "# Native")))
+        signIn(nil, in: defaults)
+        let here = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
+
+        here.assignServersToEarlierDrafts()
+        signIn(owner, in: defaults)
+        here.assignServersToEarlierDrafts()
+
+        XCTAssertNil(here.draft(for: earlier.documentID), "the next sign-in may be another server: never claimed")
+        XCTAssertTrue(here.allDraftsOfEveryAccount().contains { $0.markdown == "# Earlier" }, "kept on disk")
+        XCTAssertEqual(
+            PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).draft(for: nativeID)?.markdown,
+            "# Native", "a native draft's replica names its server")
+    }
+
+    func testAnEarlierBlobRepairedLaterGoesToTheFirstLaunchServer() throws {
+        let (_, defaults) = makeStore()
+        let key = "dev.llun.Schrift.pendingDrafts"
+        defaults.set(Data("damaged by an earlier build".utf8), forKey: key)
+        PendingDraftStore(userDefaults: defaults, serverOrigin: server).assignServersToEarlierDrafts()
+        // A decoder repair ships: the blob now reads as an owned draft with no server.
+        let earlier = makeDraft(markdown: "# Earlier")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(
+            try encoder.encode(["\(owner.uuidString)|\(earlier.documentID.uuidString)": earlier]),
+            forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
+        let other = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+
+        XCTAssertTrue(other.recoverQuarantinedDrafts())
+
+        XCTAssertNil(other.draft(for: earlier.documentID), "never the server of the store that repaired it")
+        XCTAssertEqual(
+            PendingDraftStore(userDefaults: defaults, serverOrigin: server).draft(for: earlier.documentID)?.markdown,
+            "# Earlier")
+    }
+
     // MARK: - Drafts set aside while no account was known
 
     /// A bare-key draft is only ever read now: an owner-less save must not replace it, or the

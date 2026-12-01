@@ -964,24 +964,29 @@ threaded everywhere as a required parameter): the content store is **stateless**
 consistent, and per-site production defaults keep initializers small. No change
 to what the Home list passes (still a `Document` / id).
 
-#### Drafts belong to an account
+#### Drafts belong to an account and a server
 
-Every `PendingDraft` carries `ownerUserID` (Optional on decode, like every field added
-to it). `PendingDraftStore.save` stamps the signed-in account (a native draft keeps its
-replica's `scope.ownerUserID`, a draft already stamped keeps its stamp) and stores it under
-`<owner>|<document>`, so two accounts' drafts of one shared document never replace each
+Every `PendingDraft` carries `ownerUserID` and `serverOrigin` (Optional on decode, like every
+field added to it). A `PendingDraftStore` is bound to one server (the coordinator's is
+`client.serverOrigin`); `save` stamps the signed-in account (a native draft keeps its
+replica's `scope.ownerUserID`, a draft already stamped keeps its stamp) and the store's server,
+and stores it under `<owner>|<document>|<server>`, so two accounts' drafts of one shared
+document, or one account's drafts of the same page id on two servers, never replace each
 other. `draft(for:)`, `allDrafts()` and `remove(documentID:)` see only the signed-in
-account's drafts, and nothing while `SignedInUserStore` answers nil — so the editor restore,
-the local-document titles and every replay in `DocumentSaveCoordinator` fail closed exactly
-as the owner-scoped create and delete stores do. Nothing ever deletes another account's
-draft; it stays on disk, hidden, until that account signs in again.
+account's drafts on the store's server, and nothing while `SignedInUserStore` answers nil — so
+the editor restore, the local-document titles and every replay in `DocumentSaveCoordinator`
+fail closed exactly as the owner-scoped create and delete stores do. Nothing ever deletes
+another account's or another server's draft; it stays on disk, hidden, until that account
+signs in to that server again.
 
-Protections that must hold whoever is signed in read `allDraftsOfEveryAccount()` instead:
-backup protection, the replica purge/eviction keep-set, ownership repair and
-`clearNativeOwnership`, native ownership derived from a draft, the "belongs to another
-account" refusals, whether a queued photo is still referenced, and whether any account has
-classic edits waiting — native mode does not seed a replica (and so an ownership marker) over
-those; it opens the document read-only.
+Protections that must hold whoever is signed in read `allDraftsOfEveryAccount()` (every
+server's too) instead: backup protection, the replica purge/eviction keep-set, ownership
+repair and `clearNativeOwnership`, native ownership derived from a draft, the "belongs to
+another account" refusals and whether a queued photo is still referenced. The conflict holds
+and whether any account has classic edits waiting read `allDraftsOnThisServer()`: another
+server's draft neither shows a conflict here nor opens the page as waiting to sync. Native
+mode does not seed a replica (and so an ownership marker) over this server's waiting classic
+edits; it opens the document read-only.
 
 **Work carries the sign-in it started in** (`SignedInSession`: the account id, or nil, and
 `SignedInUserStore.epoch`). An editor captures it when it loads and passes it to `enqueue`:
@@ -1067,8 +1072,12 @@ login handover not yet confirmed, which may be another account's — they keep t
 account (or none), and `recoverQuarantinedDrafts` gives their ownerless drafts to exactly it,
 never to whoever is signed in at the repair, keeping one draft per account and document.
 Drafts an older build writes after the migration also land on a bare key and stay set aside.
-An older build re-encodes drafts without `ownerUserID`, so the store reads the owner back from
-the key prefix.
+Drafts from before servers were recorded are placed the same way by
+`assignServersToEarlierDrafts()`, run right after on a store bound to the stored server (its
+own flag): to that server while an account is signed in, otherwise they keep no server and are
+set aside; a native draft takes its replica's server either way. Unreadable blobs are recorded
+with that server for `recoverQuarantinedDrafts`. An older build re-encodes drafts without
+`ownerUserID` or `serverOrigin`, so the store reads them back from the key.
 
 ### 6. Delete & sign-out keep local state consistent
 

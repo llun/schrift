@@ -60,12 +60,13 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
     func makeCoordinator(
         backgroundTasks: BackgroundTaskProvider = .noop,
         sleep: @escaping @Sendable (Duration) async throws -> Void = neverSleep,
-        accountScopedCache: Bool = false
+        accountScopedCache: Bool = false,
+        draftServer: String? = nil
     ) -> (DocumentSaveCoordinator, PendingDraftStore, DocumentContentCacheStore) {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
-        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!, serverOrigin: draftServer)
         // Drafts are shown and replayed only for the signed-in account they belong to.
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         // One folder per account, keyed on this suite's identity, when a test switches accounts.
