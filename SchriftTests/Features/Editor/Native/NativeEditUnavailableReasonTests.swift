@@ -22,43 +22,43 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
                 (
                     .unfamiliarContent(blockNode: "callout", reason: "nested blocks"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (Callout: nested content)",
+                    "Read-only: this document has a block that can't be edited here yet (Callout: nested content)",
                     "Details: callout:nestedblocks"
                 ),
                 (
                     .unfamiliarContent(blockNode: "", reason: "unsupported root"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (a block type the native editor doesn't know: other)",
+                    "Read-only: this document has a block that can't be edited here yet (a block type Schrift doesn't know: other)",
                     "Details: unsupportedroot"
                 ),
                 (
                     .unfamiliarContent(blockNode: "diagram", reason: "diagram: unsupported"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (Diagram: other)",
+                    "Read-only: this document has a block that can't be edited here yet (Diagram: other)",
                     "Details: diagram:unsupported"
                 ),
                 (
                     .unfamiliarContent(blockNode: "exoticWidget", reason: "unknownNode:exoticWidget"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (a block type the native editor doesn't know: unsupported block type)",
+                    "Read-only: this document has a block that can't be edited here yet (a block type Schrift doesn't know: unsupported block type)",
                     "Details: unknownNode:exoticWidget"
                 ),
                 (
                     .unfamiliarContent(blockNode: "heading", reason: "prop:textColor"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (Heading: unsupported block setting)",
+                    "Read-only: this document has a block that can't be edited here yet (Heading: unsupported block setting)",
                     "Details: heading:prop:textColor"
                 ),
                 (
                     .unfamiliarContent(blockNode: "paragraph", reason: "interlinkingLink"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (Paragraph: unsupported link)",
+                    "Read-only: this document has a block that can't be edited here yet (Paragraph: unsupported link)",
                     "Details: paragraph:interlinkingLink"
                 ),
                 (
                     .unfamiliarContent(blockNode: "table", reason: "table: large table"),
                     .info,
-                    "Read-only: this document has a block the native editor can't edit yet (Table: oversized content)",
+                    "Read-only: this document has a block that can't be edited here yet (Table: oversized content)",
                     "Details: table:largetable"
                 ),
                 (.noEditAccess, .lock, loc[.native_editor_read_only_no_access], nil),
@@ -123,7 +123,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         let note = reason.localizedNote(using: loc)
         XCTAssertEqual(
             note,
-            "Read-only: this document has a block the native editor can't edit yet (Callout: nested content)")
+            "Read-only: this document has a block that can't be edited here yet (Callout: nested content)")
         let details = try XCTUnwrap(reason.localizedDetailsLine(using: loc))
         XCTAssertEqual(details, "Details: callout:nestedblocks")
         XCTAssertFalse(note.contains(secretParent))
@@ -373,7 +373,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
         let mainLine = reason.localizedNote(using: loc)
         XCTAssertEqual(
             mainLine,
-            "Read-only: this document has a block the native editor can't edit yet (a block type the native editor doesn't know: other)"
+            "Read-only: this document has a block that can't be edited here yet (a block type Schrift doesn't know: other)"
         )
         XCTAssertFalse(mainLine.contains(secretBody))
         XCTAssertFalse(mainLine.contains("evilNode"))
@@ -401,7 +401,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             reason: "unknownProp:" + controlAndBidi + String(repeating: "P", count: 10_000))
         XCTAssertEqual(
             craftedPropReason.localizedNote(using: loc),
-            "Read-only: this document has a block the native editor can't edit yet (Paragraph: unsupported block setting)"
+            "Read-only: this document has a block that can't be edited here yet (Paragraph: unsupported block setting)"
         )
         let propDetails = try XCTUnwrap(craftedPropReason.localizedDetailsLine(using: loc))
         let propPayload = String(propDetails.dropFirst(prefix.count))

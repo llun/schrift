@@ -33,7 +33,7 @@ durations are emitted.
    is on by default (or `setForcedCollection(true)` in the UI-test host). Release builds
    (TestFlight, App Store) never collect.
 2. Open, read, edit, scroll, and close target documents.
-3. Return to **Profile** and tap **Copy native editor diagnostics** (`profile.nativeEditor.diagnostics`)
+3. Return to **Profile** and tap **Copy editor diagnostics** (`profile.nativeEditor.diagnostics`)
    to copy the sanitized JSON (`NativeEditorDiagnosticsSnapshot`, `schemaVersion: 1`) to the
    clipboard (`"Diagnostics copied"`).
 
@@ -220,7 +220,7 @@ iPhone/iPad) using a Release/TestFlight build before a release:
      offline (must stay read-only), and sign-out / account switch (clean replicas purged, unsynced
      dirty work preserved).
 7. **Diagnostics capture:**
-   - On a Debug build of the same commit, copy diagnostics via **Profile → Copy native editor
+   - On a Debug build of the same commit, copy diagnostics via **Profile → Copy editor
      diagnostics** and record Instruments `NativeEditor` signpost timings (`p50`/`p95`/`max`) and
      peak `phys_footprint`; Release builds emit neither.
 

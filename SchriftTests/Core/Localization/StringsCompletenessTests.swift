@@ -166,4 +166,14 @@ final class StringsCompletenessTests: XCTestCase {
                 "sl format-argument mismatch on \(key.rawValue)")
         }
     }
+
+    /// There is one editor: a string naming "the native editor", "the native reader" or "the classic editor" names a
+    /// split the person using the app never sees.
+    func testNoEnglishStringNamesTheNativeOrClassicEditor() {
+        for (key, value) in Strings_en.table {
+            for phrase in ["native editor", "native reader", "classic editor", "native document"] {
+                XCTAssertFalse(value.lowercased().contains(phrase), "\(key) says \"\(phrase)\": \(value)")
+            }
+        }
+    }
 }
