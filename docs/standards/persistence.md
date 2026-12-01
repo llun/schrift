@@ -56,7 +56,13 @@
   **cache existence for the exact list being loaded** (pull-to-refresh is the
   always-loud path — except `.sessionExpired`, which stays silent because the
   client's `onSessionExpired` hook already raised the re-login sheet) — and
-  successful fetches write through. Delete/404/403 purge the **children**
+  successful fetches write through. Recent and shared-with-me page (`PageCursor`), and their entry is the
+  **whole list loaded so far**, every page concatenated, so offline shows all of it; the shared entry also
+  stores the server's total (`loadSharedWithMeTotalCount`, written and cleared with the list, decremented by
+  `removeDocument`) for Shared's header. An automatic revalidation replaces the first page's rows and keeps
+  the rows loaded beyond them, for the same known account only (`recentDocumentsOwner` /
+  `sharedWithMeDocumentsOwner` after a cold start); pull-to-refresh or another account starts again from
+  page 1. Delete/404/403 purge the **children**
   store only (the document's own entry *and* its ghost in other parents'
   cached lists); the Home/Shared list caches have no purge path — a deleted
   document drops out of them on the next successful fetch. The children store

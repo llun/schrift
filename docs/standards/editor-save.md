@@ -1215,10 +1215,9 @@ markdown write endpoint**. Understand this before touching the save path:
   `removeAll` returns one for an id the feed lacks, harmlessly, the filtered answer being the
   same either way. Work Offline reseeding must also retain durable pending pins
   (`testAPendingPinSurvivesAWorkOfflineReseed`); rendered membership still belongs in the
-  memo key when raw arrays are value-equal. **Accepted residual:** Home
-  has no pagination, so Recent is subtracted from and never topped up — a user whose whole
-  first page is pinned sees no Recent section while their other documents sit on a page Home
-  never requests. Note what this does *not* change: Home's top row was already
+  memo key when raw arrays are value-equal. Recent pages, and while a next page exists its
+  section stands with only the end row, so a user whose whole first page is pinned can still
+  load the documents after it. Note what the subtraction does *not* change: Home's top row was already
   `pinnedDocuments[0]` whenever anything was pinned, since `DocumentListView` has always drawn
   Pinned above Recent.
 - **`abilities.destroy` / `abilities.favorite` are still not consulted, deliberately.** They

@@ -37,6 +37,11 @@
   shrinks, and `HomeSplitView` when the selection switches from one document to another (a deletion reloads
   through `onDeleted`), by calling `HomeViewModel.markListStale()` and then `loadIfStale()` — one fetch even if
   another passive trigger also fires — so a rename made in the editor shows at once. First appearance and tab switches stay on `loadIfStale()`.
+- **Paged lists ask for `page=N` themselves.** Home's Recent, Home's inline search, Shared and Search load
+  the server's next page (20, its default; `page_size` is never sent) when their end row scrolls into view,
+  through `listDocuments(page:)` / `searchDocuments(query:page:)` (`page` is added only past page 1, so the
+  first request's path is unchanged). The response's `next` is read only as "there is more" (`PageCursor`):
+  it is a server-supplied URL and is **never** requested.
 - **Decode** with the shared `JSONDecoder.docsAPI` (snake_case + dual ISO8601 date
   handling) — never a bare `JSONDecoder` for API responses. **Encoding** uses a
   bare `JSONEncoder` with no key strategy, so a request body with multi-word
