@@ -64,8 +64,6 @@ struct NativeEditCommand: Equatable, Sendable {
         /// style slice merge (or flattens to inline runs + hard breaks in a
         /// table cell, or plain text in a code block) in one transaction.
         case insertSubtrees(payload: Data, replacing: NativePasteRange? = nil)
-        /// One step of the session's collaborative history (PR07b,
-        /// `NativeUndoManager`). `blockID` is unused (empty).
         /// Shift-Return in a table cell paragraph: one BlockNote `hardBreak`
         /// at `offset` (PR11b).
         case lineBreak(offset: Int)

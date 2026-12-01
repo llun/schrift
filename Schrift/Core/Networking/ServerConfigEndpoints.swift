@@ -115,17 +115,6 @@ struct ServerConfigStore: @unchecked Sendable {
         }
     }
 
-    func clear(forServerOrigin origin: String) {
-        guard !origin.isEmpty else { return }
-        var configs = allConfigs()
-        guard configs.removeValue(forKey: origin) != nil else { return }
-        if configs.isEmpty {
-            userDefaults.removeObject(forKey: Self.key)
-        } else if let data = try? JSONEncoder().encode(configs) {
-            userDefaults.set(data, forKey: Self.key)
-        }
-    }
-
     private func allConfigs() -> [String: ServerConfig] {
         guard let data = userDefaults.data(forKey: Self.key),
             let configs = try? JSONDecoder().decode([String: ServerConfig].self, from: data)

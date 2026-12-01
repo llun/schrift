@@ -31,7 +31,7 @@ struct VersionHistorySheetView: View {
     var body: some View {
         // A flat, boxless sheet (handoff `Sheet`): a pinned `SheetHeader` over the
         // version list drawn directly on the page surface — no `ListSection` card
-        // and no `ProfileRowDivider`, matching the Options sheet. The version list
+        // and no inter-row divider, matching the Options sheet. The version list
         // is the only scrolling region; the "Restore on the web" row is pinned
         // below it so it stays reachable.
         VStack(spacing: 0) {

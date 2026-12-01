@@ -166,7 +166,6 @@ final class DocumentCollaborationSession {
         guard pumpTask == nil else { return }
         let transport = self.transport
         let documentName = self.documentName
-        let clientID = self.clientID
         let initialSyncStep1 = self.initialSyncStep1
         pumpTask = Task { [weak self] in
             let events = await transport.start()

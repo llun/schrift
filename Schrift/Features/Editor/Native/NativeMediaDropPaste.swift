@@ -402,10 +402,11 @@ enum NativeMediaDropPaste {
         batch: StagedBatch
     ) {
         if UTType(typeID)?.conforms(to: .fileURL) != true {
+            nonisolated(unsafe) let itemProvider = provider
             provider.loadFileRepresentation(forTypeIdentifier: typeID) { tempURL, _ in
                 if let tempURL {
                     let result = stageFromFileURL(
-                        tempURL, node: node, isPhoto: isPhoto, suggestedName: provider.suggestedName,
+                        tempURL, node: node, isPhoto: isPhoto, suggestedName: itemProvider.suggestedName,
                         preferredTypeIdentifier: typeID, destinationDir: destinationDir, byteLimit: byteLimit)
                     if result.stagingURL != nil || result.exceededByteLimit {
                         batch.finish(index: index, item: result)
@@ -413,7 +414,7 @@ enum NativeMediaDropPaste {
                     }
                 }
                 loadFileURLOrDataFallback(
-                    provider: provider, typeID: typeID, node: node, isPhoto: isPhoto,
+                    provider: itemProvider, typeID: typeID, node: node, isPhoto: isPhoto,
                     destinationDir: destinationDir, byteLimit: byteLimit, index: index, batch: batch)
             }
             return
@@ -438,16 +439,17 @@ enum NativeMediaDropPaste {
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
             provider.canLoadObject(ofClass: URL.self)
         {
+            nonisolated(unsafe) let itemProvider = provider
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
                 if let url, url.isFileURL {
                     let result = stageFromFileURL(
-                        url, node: node, isPhoto: isPhoto, suggestedName: provider.suggestedName,
+                        url, node: node, isPhoto: isPhoto, suggestedName: itemProvider.suggestedName,
                         preferredTypeIdentifier: typeID, destinationDir: destinationDir, byteLimit: byteLimit)
                     batch.finish(index: index, item: result)
                     return
                 }
                 loadDataFallback(
-                    provider: provider, typeID: typeID, node: node, isPhoto: isPhoto,
+                    provider: itemProvider, typeID: typeID, node: node, isPhoto: isPhoto,
                     destinationDir: destinationDir, byteLimit: byteLimit, index: index, batch: batch)
             }
             return
@@ -479,6 +481,7 @@ enum NativeMediaDropPaste {
                 item: StagedItem(node: node, isPhoto: isPhoto, stagingURL: nil, exceededByteLimit: false))
             return
         }
+        nonisolated(unsafe) let itemProvider = provider
         provider.loadDataRepresentation(forTypeIdentifier: dataTypeID) { data, _ in
             guard let data else {
                 batch.finish(
@@ -493,7 +496,7 @@ enum NativeMediaDropPaste {
                 return
             }
             let fileName = resolvedFileName(
-                sourceURL: nil, suggestedName: provider.suggestedName, typeIdentifier: dataTypeID, node: node)
+                sourceURL: nil, suggestedName: itemProvider.suggestedName, typeIdentifier: dataTypeID, node: node)
             let targetURL = destinationDir.appendingPathComponent(fileName)
             do {
                 try data.write(to: targetURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -549,7 +552,7 @@ enum NativeMediaDropPaste {
         var pathBuffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard Darwin.fcntl(srcFD, F_GETPATH, &pathBuffer) == 0 else { return rejected }
         pathBuffer[pathBuffer.count - 1] = 0
-        let realPath = String(cString: pathBuffer)
+        let realPath = String(decoding: pathBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         guard !realPath.isEmpty else { return rejected }
         let realURL = URL(fileURLWithPath: realPath)
         guard isAllowedImportSourceURL(realURL, allowStagingRoot: false) else { return rejected }

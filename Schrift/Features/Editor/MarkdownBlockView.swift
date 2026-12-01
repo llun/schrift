@@ -64,9 +64,8 @@ nonisolated(unsafe) private let inlineTextCache: NSCache<NSString, InlineTextCac
 }()
 
 /// One link detector for every render. `NSDataDetector` matching is thread-safe and the
-/// instance is never mutated, so sharing it is safe; `nonisolated(unsafe)` is needed only
-/// because the class is not `Sendable`.
-nonisolated(unsafe) private let linkDetector = try? NSDataDetector(
+/// instance is never mutated, so sharing it is safe.
+private let linkDetector = try? NSDataDetector(
     types: NSTextCheckingResult.CheckingType.link.rawValue)
 
 private let inlineMarkdownOptions = AttributedString.MarkdownParsingOptions(
@@ -92,8 +91,7 @@ private func autolinkBareURLs(in attributed: inout AttributedString) {
 }
 
 /// Paints every link run — markdown's and the autolinker's alike — the way the
-/// **editing** surface paints one: `textBrand`, single-underlined
-/// (`InlineTextStyleResolver.style(for:)`'s `.link` arm).
+/// **editing** surface paints one: `textBrand`, single-underlined.
 ///
 /// Without this, a `[label](url)` run fell through to SwiftUI's default link
 /// styling, which is the environment tint and carries no underline — so a
@@ -118,7 +116,7 @@ private func autolinkBareURLs(in attributed: inout AttributedString) {
 ///
 /// A page chip (`DocumentLinkChipAttribute`) takes the brand ink but no
 /// underline — its background and page glyph mark it as a link instead,
-/// matching `InlineTextStyleResolver`'s document-link arm.
+/// matching the editing surface's document-link style.
 private func styleLinks(in attributed: inout AttributedString, theme: AppTheme) {
     let linkRanges = attributed.runs.filter { $0.link != nil }.map { run in
         (range: run.range, isChip: run.attributes[DocumentLinkChipAttribute.self] == true)
@@ -152,18 +150,17 @@ func unknownRendersAsProse(_ text: String) -> Bool {
 ///
 /// Everything that decides how a block's **text** is drawn — its font, colour,
 /// strikethrough, decoration and the spacing of the row around it — comes from
-/// `EditorBlockStyle`, the same table `BlockEditorRow` reads, so a block draws
-/// identically whether the user is reading it or editing it. Do not decide any
-/// of that from a `DocsFont`/`DocsSpacing` token reached for here: that is
-/// exactly how the two surfaces drifted apart, and how tapping a block came to
-/// re-lay-out the whole document.
+/// `EditorBlockStyle`, the same table the native editor's
+/// `AttributedDocumentProjection` reads, so a block draws identically whether
+/// the user is reading it or editing it. Do not decide any of that from a
+/// `DocsFont`/`DocsSpacing` token reached for here: that is exactly how the two
+/// surfaces drifted apart.
 ///
 /// The leaf arms below (divider, image, attachment, and the fallbacks for a url
 /// that is not this server's) do name tokens directly. That is not an exception
-/// being smuggled in: `BlockEditorRow` names the *same* tokens in its own leaf
-/// arms, so there is one value in two places rather than two values — and
-/// `EditorSurfaceParityTests.testLeafRowsOccupyTheSameHeightOnBothSurfaces`
-/// measures those three rows on both surfaces, to 0.5pt.
+/// being smuggled in: `AttributedDocumentProjection` names the *same* tokens in
+/// its own leaf arms, so there is one value in two places rather than two
+/// values.
 ///
 /// That catches a token that changes what a leaf row *occupies* — a font, a
 /// padding — and nothing else. A **colour** is invisible to a height
@@ -256,8 +253,8 @@ struct MarkdownBlockView: View {
     }
 
     /// Every kind that carries text, drawn through the shared adornment slot,
-    /// appearance table and decoration — the structural twin of
-    /// `BlockEditorRow`'s editable row.
+    /// appearance table and decoration — the structural twin of the native
+    /// editor's editable row.
     private var textRow: some View {
         HStack(
             alignment: blockRowAlignment(block.kind),

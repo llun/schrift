@@ -1761,8 +1761,8 @@ classic-editor fallback.
   have its export chunk before insertion. V3: a pasted url is canonicalised first
   (`MediaBlock.pastedURL`: a web IRI such as `https://images.example/été.png` or a non-ASCII host is
   percent-encoded and punycoded by `URL(string:encodingInvalidCharacters:)`, then must pass
-  `isAuthoredURL`; whitespace and controls are refused before), so a cut web image pastes back;
-  `BlockNoteSubtreePayload.validatingMedia` returns the canonical copies. V4: a submitted name or
+  `isAuthoredURL`; whitespace and controls are refused before), so a cut web image pastes back.
+  V4: a submitted name or
   caption becomes that field's synced value at once (`NativeMediaTextDraft.committed`), so a
   delivery bringing a peer's later rename with ours is followed, not overwritten by Done.
   **Round 3.** W1: the clock moves **before** a web login writes cookies: `WebLoginView`'s

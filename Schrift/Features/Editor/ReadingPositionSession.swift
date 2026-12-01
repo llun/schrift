@@ -34,7 +34,7 @@ func readingRestoreScrollStep(
 /// content first appears, remembers where the reader is when they leave, and owns the
 /// short-lived "Back to top" offer that follows a restore.
 ///
-/// A plain reference held in `@State` by `EditorView`, like `EditorScrollAnchorStore`. Only
+/// A plain reference held in `@State` by `EditorView`. Only
 /// `offersBackToTop` is observed — everything else is `@ObservationIgnored`, so the editor is
 /// not invalidated by bookkeeping the screen never draws.
 ///

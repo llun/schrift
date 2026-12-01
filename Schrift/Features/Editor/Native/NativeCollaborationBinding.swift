@@ -322,9 +322,9 @@ final class NativeCollaborationBinding {
         replica.mailbox.post(
             .liveSync(
                 peerVector: vector,
-                reply: { _, missing in
+                reply: { [weak self] _, missing in
                     missing.map(outbox.reply)
-                    Task { @MainActor [weak self] in self?.answered() }
+                    Task { @MainActor in self?.answered() }
                 }))
     }
 
@@ -353,8 +353,8 @@ final class NativeCollaborationBinding {
         replica.mailbox.post(
             .integrate(
                 sync.data,
-                reply: { result in
-                    Task { @MainActor [weak self] in
+                reply: { [weak self] result in
+                    Task { @MainActor in
                         NativeEditorDiagnosticsStore.shared.endInterval(
                             .remoteMerge, token: mergeToken, sessionSeq: sessionSeq, byteCount: payloadBytes)
                         self?.integrated(result, step2: step2, early: early, generation: generation)

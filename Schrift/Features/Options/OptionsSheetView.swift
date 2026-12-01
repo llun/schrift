@@ -63,7 +63,7 @@ struct OptionsSheetView: View {
     var body: some View {
         // A flat, boxless list (handoff `OptionsSheet`): a pinned `SheetHeader`
         // over `ListRow`s drawn directly on the page surface — no `ListSection`
-        // card and no `ProfileRowDivider`.
+        // card and no inter-row divider.
         VStack(spacing: 0) {
             SheetHeader(title: loc[.options_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 

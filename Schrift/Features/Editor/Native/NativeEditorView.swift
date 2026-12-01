@@ -5,9 +5,9 @@ struct NativeEditorView: View {
     let title: String
     /// The document's server origin: image previews load only through a
     /// loader of this server's session (`MarkdownImageView.matchesSession`).
-    /// Required, like the classic image sites.
+    /// Required, like the reading surface's image sites.
     let serverOrigin: String
-    /// The classic editor's save status, shown only while typing is enabled.
+    /// The save status, shown only while typing is enabled.
     var saveStatus: SaveStatusDisplay? = nil
     var saveFailureDetail: String? = nil
     var saveFailureOffersRetry = true
@@ -257,7 +257,7 @@ struct NativeEditorView: View {
                 if let input = session.input, isEditing {
                     GlassEffectContainer(spacing: DocsSpacing.space2xs) {
                         VStack(spacing: 0) {
-                            // The classic menu, offering only what this editor can apply;
+                            // The slash menu, offering only what this editor can apply;
                             // each choice is one durable type change.
                             if let query = input.slashMenuQuery {
                                 SlashMenuView(query: query, available: input.slashItems) { item in
@@ -634,7 +634,7 @@ extension NativeEditorView {
         Task { await session.navigation.jump(to: target, deliberate: deliberate) }
     }
 
-    /// The classic offer after a restore, over the native text.
+    /// The "Back to top" offer after a restore, over the native text.
     @ViewBuilder fileprivate var backToTopOffer: some View {
         ZStack {
             if session.navigation.reading?.offersBackToTop == true {
@@ -749,8 +749,8 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// The native editor's formatting bar: the classic bar's tokens and labels
-/// over the selection's marks. Each action is at most one durable command.
+/// The native editor's formatting bar: the shared tokens and labels over the
+/// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
     let input: NativeInputCoordinator
     let editLink: (NativeLinkTarget) -> Void
@@ -856,7 +856,7 @@ struct NativeFormattingBar: View {
             .accessibilityIdentifier("nativeEditor.format.\(id)")
     }
 
-    /// The classic bar's 44pt circle; the brand fill marks a mark that is on.
+    /// The 44pt circle; the brand fill marks a mark that is on.
     private func circle(isOn: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
             .font(DocsFont.body.weight(.semibold))

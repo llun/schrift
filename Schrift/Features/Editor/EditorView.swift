@@ -1,5 +1,3 @@
-import PhotosUI
-import QuickLook
 import SwiftUI
 
 /// Either a fixed localized string, or the "Synced %@" template with the
@@ -148,20 +146,16 @@ struct SyncCaptionLabel: View {
 /// the edit/done swap is unit-testable without SwiftUI — the view maps each case
 /// to a `ToolbarItem`.
 ///
-/// Reading mode exposes **Edit unconditionally**, offline included. It used to
-/// take `isOffline` and withhold Edit, because offline was read-only; editing
-/// offline now queues through the write-ahead draft pipeline (the draft is on
-/// disk before the PATCH is attempted, a transport failure parks the save at
-/// `.pendingSync`, and the reconnect/foreground/launch triggers replay it), so
-/// the editing gate is gone. `isOffline` only hides Share. What keeps Edit safe
-/// on a document whose content never loaded is the native open route: it only
-/// mounts a typeable session once the document's replica is seeded, and shows a
-/// read-only or unavailable route otherwise.
+/// Reading mode exposes **Edit unconditionally**, offline included: editing
+/// offline queues through the write-ahead draft pipeline (the draft is on disk
+/// before the PATCH is attempted, a transport failure parks the save at
+/// `.pendingSync`, and the reconnect/foreground/launch triggers replay it).
+/// `isOffline` only hides Share. What keeps Edit safe on a document whose
+/// content never loaded is the native open route: it only mounts a typeable
+/// session once the document's replica is seeded, and shows a read-only or
+/// unavailable route otherwise.
 ///
 /// Editing mode swaps Edit for **Done** in the same slot and keeps the rest.
-/// There is one system toolbar in both modes now, so Done no longer needs a bar
-/// of its own; the save status it used to sit beside moved into the editing
-/// surface, where there is room for it.
 enum EditorToolbarAction: Equatable {
     case edit
     case done

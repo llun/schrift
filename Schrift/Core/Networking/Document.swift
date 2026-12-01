@@ -5,9 +5,11 @@ extension JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
 
-        let withFractionalSeconds = ISO8601DateFormatter()
+        // `ISO8601DateFormatter` is thread-safe for parsing but not `Sendable`; the
+        // decoder's `@Sendable` strategy closure reads them from any thread.
+        nonisolated(unsafe) let withFractionalSeconds = ISO8601DateFormatter()
         withFractionalSeconds.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let withoutFractionalSeconds = ISO8601DateFormatter()
+        nonisolated(unsafe) let withoutFractionalSeconds = ISO8601DateFormatter()
         withoutFractionalSeconds.formatOptions = [.withInternetDateTime]
 
         decoder.dateDecodingStrategy = .custom { dateDecoder in

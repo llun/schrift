@@ -16,11 +16,6 @@ enum SyncStep: UInt, Equatable {
 /// The payload of a `.sync` Hocuspocus frame. `data` is the *unwrapped* Yjs
 /// bytes — a state vector for `.step1`, an update for `.step2`/`.update` — with
 /// the lib0 length prefix stripped on decode and re-applied on encode.
-///
-/// Milestone A uses only the empty-state-vector trick: send `.step1` with a
-/// one-byte empty state vector (`Data([0x00])`) and treat any inbound
-/// `.step2`/`.update` as a change signal without applying it. The CRDT core
-/// (Milestone B/C) later applies `data` for real.
 struct SyncMessage: Equatable {
     var step: SyncStep
     var data: Data

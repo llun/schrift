@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// The body below a `SheetHeader` is a **flat, boxless** list: `ListRow`s
 /// rendered directly on `theme.colors.surfacePage` with no `ListSection` card and
-/// no `ProfileRowDivider` between them — matching the handoff's `OptionsSheet`.
+/// no inter-row divider between them — matching the handoff's `OptionsSheet`.
 struct SheetHeader: View {
     @Environment(\.docsTheme) private var theme
     let title: String

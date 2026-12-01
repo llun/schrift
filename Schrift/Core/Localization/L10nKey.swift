@@ -217,8 +217,6 @@ enum L10nKey: String, CaseIterable, Sendable {
 
     // Editor - reading surface / chrome
     case editor_offline_local_copy = "editor.offline_local_copy"  // "Working on the copy saved on this device"
-    case editor_update_available = "editor.update_available"  // "Document updated · tap to refresh"
-    case editor_update_available_a11y = "editor.update_available_a11y"  // "Document updated. Tap to refresh."
     case editor_back_to_top = "editor.back_to_top"  // "Back to top"
     case editor_back_to_top_a11y = "editor.back_to_top_a11y"  // "Back to top of the document"
     case editor_attachment_pending = "editor.attachment_pending"  // "Waiting to upload"
@@ -267,7 +265,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     // "Overwritten versions can be restored from version history on the web."
 
     // Editor - errors
-    case editor_error_load = "editor.error.load"  // "Couldn't load this document. Pull to refresh to try again."
     /// Shown instead of the body when a document whose deletion is queued is opened anyway —
     /// an in-document link, a pushed navigation value, or the iPad detail column still holding
     /// it. Not a failure: the deletion is waiting, and the screen carries its own undo, so the
@@ -278,8 +275,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     case editor_error_refresh = "editor.error.refresh"  // "Couldn't refresh. Please try again."
     case editor_error_add_subpage = "editor.error.add_subpage"  // "Couldn't add the subpage. Please try again."
     case editor_error_open_link = "editor.error.open_link"  // "Couldn't open that link. Please try again."
-    case editor_error_add_photo = "editor.error.add_photo"  // "Couldn't add the photo. Please try again."
-    case editor_error_add_file = "editor.error.add_file"  // "Couldn't add the file. Please try again."
     // Refused before upload: the picked file is past the app's own read limit,
     // so "please try again" would be useless advice.
     case editor_error_file_too_large = "editor.error.file_too_large"

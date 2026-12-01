@@ -315,10 +315,6 @@ extension BlockNoteSubtreePayload {
         }
     }
 
-    static func validatingMedia(_ copies: [BlockNoteWriter.Copy]) throws -> [BlockNoteWriter.Copy] {
-        try validatingPastable(copies)
-    }
-
     /// Splits any prose textblock containing `hardBreak` into separate blocks
     /// of the same type so prose paste never writes `hardBreak` into blocks
     /// `YBlockProjection.foldInline` cannot project (table cells keep their

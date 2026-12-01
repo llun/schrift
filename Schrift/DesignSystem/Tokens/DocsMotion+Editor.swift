@@ -44,14 +44,6 @@ extension DocsMotion {
         reduceMotion ? crossfade : .snappy(duration: 0.28)
     }
 
-    /// A ticked row leaving the reading list. Arrival (unticking never brings one back while
-    /// hiding, but a remote edit can) is a plain fade.
-    static func checklistCollapseTransition(reduceMotion: Bool) -> AnyTransition {
-        checklistCollapseMoves(reduceMotion: reduceMotion)
-            ? .asymmetric(insertion: .opacity, removal: .opacity.combined(with: .move(edge: .leading)))
-            : .opacity
-    }
-
     // MARK: Save status
 
     /// Whether "Saving…" blurs into "Saved". Blur is not movement, but it is a flourish, so
@@ -98,11 +90,6 @@ extension DocsMotion {
 
     /// The scale a set starts from (or settles to) as it crossfades.
     static let formattingBarSwitchScale: CGFloat = 0.94
-
-    static func formattingBarSwitchTransition(reduceMotion: Bool) -> AnyTransition {
-        formattingBarSwitchScales(reduceMotion: reduceMotion)
-            ? .opacity.combined(with: .scale(scale: formattingBarSwitchScale, anchor: .leading)) : .opacity
-    }
 
     // MARK: Presence
 

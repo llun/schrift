@@ -88,7 +88,7 @@ struct SharedRow: View {
     sharedRowPreview.environment(LocalizationStore()).preferredColorScheme(.dark)
 }
 
-private var sharedRowPreview: some View {
+@MainActor private var sharedRowPreview: some View {
     VStack(spacing: 0) {
         SharedRow(
             title: "Q2 roadmap",

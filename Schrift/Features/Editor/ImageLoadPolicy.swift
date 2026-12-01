@@ -8,8 +8,8 @@ import Foundation
 /// appear. An off-server image therefore discloses the *reader's* IP address,
 /// User-Agent and reading time to a host the reader never chose. Cookies are
 /// domain-scoped so no session data goes with it: the request itself is the leak.
-/// The reading surface amplifies it — `EditorView.readingSurface`'s `VStack` is
-/// not lazy, so every image fires at once, below the fold included.
+/// The reading surface amplifies it — its `VStack` is not lazy, so every image
+/// fires at once, below the fold included.
 ///
 /// The decision is a true **origin** comparison (scheme + host + port), built by
 /// composing `siteOrigin(for:)` — the app's single origin derivation, already used

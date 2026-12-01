@@ -174,7 +174,7 @@
   with no reflow — `styleLinks` paints every link run, autolinked ones included,
   so the bare URL differs by an underline as well as a colour, and neither moves
   a glyph. Explicit `[label](url)` links *do* match: `markdownInlineText` paints
-  them `textBrand` + single-underlined, as `InlineTextStyleResolver` does — except
+  them `textBrand` + single-underlined — except
   a link to another document on this server, which is a page chip (next bullet). A bare *document* URL is never a chip: a link run
   whose visible text is its own URL is never chip-marked (the system parser may
   autolink it before we do), so only an explicit link can add the chip's icon width.

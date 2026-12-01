@@ -5,22 +5,13 @@ import UIKit
 /// both read.
 ///
 /// The editor renders the same `[EditorBlock]` twice: as SwiftUI `Text` on the
-/// reading surface (`MarkdownBlockView`) and as a UIKit `UITextView` on the
-/// editing surface (`BlockTextView`). Those are different frameworks with
-/// different font and layout APIs, so for a long time each carried its own copy
-/// of "a quote is italic secondary text behind a sunken panel" — and the copies
-/// drifted: the gutter, the inter-block gap, the quote chrome, the checkbox
-/// size, the strikethrough on a completed to-do and the title's tracking all
-/// disagreed. Tapping a block to edit it therefore re-laid-out the whole
-/// document, which reads as *navigating somewhere* rather than as placing a
-/// caret.
-///
-/// The fix is structural rather than a round of matched constants: every value
-/// that decides how a block looks lives here once, and each surface converts it
-/// into its own framework's types at the very end (`font`/`color` for SwiftUI,
+/// reading surface (`MarkdownBlockView`) and as a UIKit attributed string on the
+/// native editor (`AttributedDocumentProjection`). Those are different
+/// frameworks with different font and layout APIs, so every value that decides
+/// how a block looks lives here once, and each surface converts it into its own
+/// framework's types at the very end (`font`/`color` for SwiftUI,
 /// `uiFont(dynamicTypeSize:)`/`uiColor` for UIKit). A new block kind, or a
-/// changed one, cannot make the two disagree without changing this file — and
-/// `EditorSurfaceParityTests` asserts the conversions land on the same values.
+/// changed one, cannot make the two disagree without changing this file.
 ///
 /// Concurrency: pure value code with no annotations, per the project's rule for
 /// style resolvers — callable from any isolation domain.
@@ -66,7 +57,7 @@ enum EditorBlockMetrics {
     /// The derived value was also untestable — substituting the definition into
     /// `checkboxSize + 2 * padding == rowMinHeight` gives an identity that holds
     /// for any pair of values. A token with headroom is both correct and
-    /// checkable; `EditorSurfaceParityTests` measures the padded box.
+    /// checkable.
     static let checkboxHitPadding = DocsSpacing.spaceSM
 
     static let checkboxVerticalHitPadding = blockSpacing / 2
@@ -265,8 +256,9 @@ func uiFontWeight(_ weight: Font.Weight) -> UIFont.Weight {
 extension View {
     /// Draws a block's panel/quote chrome around its text.
     ///
-    /// One modifier for both surfaces: the reading `Text` and the editing
-    /// `BlockTextView` are decorated by the same code, so they cannot drift.
+    /// One modifier for both surfaces: the reading `Text` and the native
+    /// editor's attributed string are decorated by the same code, so they
+    /// cannot drift.
     func editorBlockDecoration(_ decoration: EditorBlockDecoration) -> some View {
         modifier(EditorBlockDecorationModifier(decoration: decoration))
     }

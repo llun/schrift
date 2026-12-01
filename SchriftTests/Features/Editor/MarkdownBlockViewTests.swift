@@ -57,8 +57,8 @@ final class MarkdownBlockViewTests: XCTestCase {
 
     // MARK: - Link styling (parity with the editing surface)
 
-    /// The reading surface paints a link the way `InlineTextStyleResolver` paints
-    /// one while editing — `textBrand`, single-underlined — instead of letting it
+    /// The reading surface paints a link the way the editing surface paints
+    /// one — `textBrand`, single-underlined — instead of letting it
     /// fall through to SwiftUI's default link styling, which is the environment
     /// tint and carries no underline. Without it a document's links changed
     /// colour *and* gained an underline the instant the user tapped in.

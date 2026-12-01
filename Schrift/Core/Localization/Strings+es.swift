@@ -211,8 +211,6 @@ enum Strings_es {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Trabajando en la copia guardada en este dispositivo",
-        .editor_update_available: "Documento actualizado · toca para actualizar",
-        .editor_update_available_a11y: "Documento actualizado. Toca para actualizar.",
         .editor_back_to_top: "Volver arriba",
         .editor_back_to_top_a11y: "Volver al principio del documento",
         .editor_attachment_pending: "Esperando para subir",
@@ -259,12 +257,9 @@ enum Strings_es {
 
         // Editor - errors
         .editor_pending_delete: "Este documento está pendiente de eliminación.",
-        .editor_error_load:
-            "No se pudo cargar este documento. Desliza hacia abajo para actualizar e inténtalo de nuevo.",
         .editor_error_refresh: "No se pudo actualizar. Inténtalo de nuevo.",
         .editor_error_add_subpage: "No se pudo añadir la subpágina. Inténtalo de nuevo.",
         .editor_error_open_link: "No se pudo abrir ese enlace. Inténtalo de nuevo.",
-        .editor_error_add_photo: "No se pudo añadir la foto. Inténtalo de nuevo.",
         .editor_unavailable: "Este documento ya no está disponible.",
         .editor_unavailable_with_draft:
             "Este documento ya no está disponible. Tus cambios sin guardar se conservan en este dispositivo.",
@@ -334,7 +329,6 @@ enum Strings_es {
         .editor_attachment_offline: "Disponible al conectarte",
         .editor_attachment_a11y: "Adjunto: %@. %@",
         .editor_attachment_not_previewable: "No se puede previsualizar aquí",
-        .editor_error_add_file: "No se pudo añadir el archivo. Inténtalo de nuevo.",
         .editor_error_file_too_large: "Ese archivo es demasiado grande.",
         .editor_slash_file: "Archivo",
         .editor_slash_math_block: "Bloque matemático",

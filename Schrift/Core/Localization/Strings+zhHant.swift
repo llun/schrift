@@ -204,8 +204,6 @@ enum Strings_zhHant {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "正在使用儲存在此裝置的副本",
-        .editor_update_available: "文件已更新 · 點按以重新整理",
-        .editor_update_available_a11y: "文件已更新。點按以重新整理。",
         .editor_back_to_top: "回到頂端",
         .editor_back_to_top_a11y: "回到文件開頭",
         .editor_attachment_pending: "等待上傳",
@@ -249,11 +247,9 @@ enum Strings_zhHant {
 
         // Editor - errors
         .editor_pending_delete: "此文件正在等待刪除。",
-        .editor_error_load: "無法載入此文件。下拉重新整理以再試一次。",
         .editor_error_refresh: "無法重新整理。請再試一次。",
         .editor_error_add_subpage: "無法新增子頁面。請再試一次。",
         .editor_error_open_link: "無法開啟該連結。請再試一次。",
-        .editor_error_add_photo: "無法新增照片。請再試一次。",
         .editor_unavailable: "此文件已無法使用。",
         .editor_unavailable_with_draft:
             "此文件已無法使用。你未儲存的變更會保留在此裝置。",
@@ -323,7 +319,6 @@ enum Strings_zhHant {
         .editor_attachment_offline: "連網後可用",
         .editor_attachment_a11y: "附件：%@。%@",
         .editor_attachment_not_previewable: "無法在此預覽",
-        .editor_error_add_file: "無法加入檔案。請重試。",
         .editor_error_file_too_large: "該檔案過大。",
         .editor_slash_file: "檔案",
         .editor_slash_math_block: "數學公式區塊",

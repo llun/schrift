@@ -208,8 +208,6 @@ enum Strings_it {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Stai lavorando sulla copia salvata su questo dispositivo",
-        .editor_update_available: "Documento aggiornato · tocca per aggiornare",
-        .editor_update_available_a11y: "Documento aggiornato. Tocca per aggiornare.",
         .editor_back_to_top: "Torna su",
         .editor_back_to_top_a11y: "Torna all'inizio del documento",
         .editor_attachment_pending: "In attesa di caricamento",
@@ -256,11 +254,9 @@ enum Strings_it {
 
         // Editor - errors
         .editor_pending_delete: "Questo documento è in attesa di eliminazione.",
-        .editor_error_load: "Impossibile caricare questo documento. Trascina per aggiornare e riprova.",
         .editor_error_refresh: "Impossibile aggiornare. Riprova.",
         .editor_error_add_subpage: "Impossibile aggiungere la sottopagina. Riprova.",
         .editor_error_open_link: "Impossibile aprire il link. Riprova.",
-        .editor_error_add_photo: "Impossibile aggiungere la foto. Riprova.",
         .editor_unavailable: "Questo documento non è più disponibile.",
         .editor_unavailable_with_draft:
             "Questo documento non è più disponibile. Le modifiche non salvate vengono conservate su questo dispositivo.",
@@ -330,7 +326,6 @@ enum Strings_it {
         .editor_attachment_offline: "Disponibile quando sei online",
         .editor_attachment_a11y: "Allegato: %@. %@",
         .editor_attachment_not_previewable: "Non può essere visualizzato qui",
-        .editor_error_add_file: "Impossibile aggiungere il file. Riprova.",
         .editor_error_file_too_large: "Questo file è troppo grande.",
         .editor_slash_file: "File",
         .editor_slash_math_block: "Blocco matematico",

@@ -794,10 +794,6 @@ final class DocumentSaveCoordinator {
         serverConfigStore.config(forServerOrigin: client.serverOrigin)
     }
 
-    func isCachedDocs6Server() -> Bool {
-        cachedServerConfig()?.usesCollaborationYDocServer == true
-    }
-
     /// True when a local create would have no collaboration org to seed a native replica from,
     /// so the caller must ask the user to go online rather than mint a classic draft.
     var localCreateNeedsServerSetup: Bool { cachedDocs6Org() == nil }
@@ -1177,9 +1173,8 @@ final class DocumentSaveCoordinator {
     // MARK: - Classic local-create conversion (PR07b)
 
     /// Converts every eligible classic local create to a native replica, so a page created on
-    /// this device before the native editor was switched on opens natively instead of waiting
-    /// for its classic draft to sync. Runs at the start of each replay pass, before
-    /// `runCreatePass`.
+    /// this device as a classic draft opens natively instead of waiting for that draft to sync.
+    /// Runs at the start of each replay pass, before `runCreatePass`.
     ///
     /// A page whose editor is on screen is skipped: its in-memory blocks still name the classic
     /// draft, and converting under it would make its next flush a refused classic save. The
@@ -4482,7 +4477,7 @@ final class DocumentSaveCoordinator {
         // window in which the body existed only at the old id — whose tombstone the undo has
         // already removed, so a kill there would leave the body stranded and failing under
         // that dead id on the next launch.
-        let revived = createLocalDocument(
+        _ = createLocalDocument(
             title: title, parentID: nil, ownerUserID: ownerUserID, seedMarkdown: markdown)
         purgeLocalTraces(documentID: documentID)
         // Announce it, exactly as a completion does: the old row is still in every list that

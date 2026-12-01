@@ -11,15 +11,10 @@ struct EditorBannerStack: View {
     let hasLocalCopy: Bool
     var limitedNativeOfflineRead: Bool = false
     let hasConflict: Bool
-    let showUpdateAvailable: Bool
     let isDocumentPendingDelete: Bool
-    /// Why the page is read-only, when the reason is about the account (classic route; the
-    /// native shell explains its own under the header).
-    var readOnlyNote: String? = nil
     let errorKey: L10nKey?
     let errorDetail: String?
     let onTapConflict: () -> Void
-    let onApplyPendingUpdate: () -> Void
     let onUndoPendingDelete: () -> Void
 
     var body: some View {
@@ -30,16 +25,6 @@ struct EditorBannerStack: View {
                         limitedNativeOfflineRead ? .editor_offline_read_only_native : .editor_offline_local_copy]
                 )
                 .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            if let readOnlyNote {
-                EditorNoticeLabel(icon: .lock, title: readOnlyNote, foreground: theme.colors.textSecondary)
-                    .padding(.horizontal, DocsSpacing.gutter)
-                    .padding(.top, DocsSpacing.spaceXS)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("editor.readOnlyNotice")
-                    .announcedToVoiceOver(readOnlyNote)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             if hasConflict {
@@ -53,20 +38,6 @@ struct EditorBannerStack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(loc[.editor_conflict_pill_a11y])
                 .announcedToVoiceOver(loc[.editor_conflict_pill_a11y])
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            if showUpdateAvailable {
-                Button(action: onApplyPendingUpdate) {
-                    EditorNoticeLabel(
-                        icon: .sync, title: loc[.editor_update_available], foreground: theme.colors.textBrand)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, DocsSpacing.gutter)
-                .padding(.top, DocsSpacing.spaceXS)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(loc[.editor_update_available_a11y])
-                .announcedToVoiceOver(loc[.editor_update_available_a11y])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -103,7 +74,6 @@ struct EditorBannerStack: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: showsOfflineBanner)
         .animation(reduceMotion ? nil : .snappy, value: hasConflict)
-        .animation(reduceMotion ? nil : .snappy, value: showUpdateAvailable)
         .animation(reduceMotion ? nil : .snappy, value: errorKey)
     }
 }
@@ -544,7 +514,6 @@ struct NativeDocumentShellView: View {
                 hasLocalCopy: viewModel.hasLocalCopy,
                 limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
-                showUpdateAvailable: false,
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,
                 errorKey: viewModel.errorKey,
                 errorDetail: viewModel.errorDetail,
@@ -552,7 +521,6 @@ struct NativeDocumentShellView: View {
                     dismissFocusForConflictSheet()
                     conflictToResolve = viewModel.visibleNativeSyncConflict.map(IdentifiedSyncConflict.init)
                 },
-                onApplyPendingUpdate: {},
                 onUndoPendingDelete: {
                     viewModel.undoPendingDeleteForThisDocument()
                     Task { await onReopenAfterUndo() }
