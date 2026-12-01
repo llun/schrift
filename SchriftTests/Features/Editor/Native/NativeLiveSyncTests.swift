@@ -606,6 +606,27 @@ final class NativeLiveSyncTests: NativeEditingTestCase {
         XCTAssertFalse(a.session.state.frozen)
     }
 
+    /// A message over the socket's limit fails the receive, and every fresh handshake is answered with
+    /// the same message. It is counted like a refused frame, so live stops for this open instead of
+    /// downloading the message again for ever.
+    func testAMessageOverTheSocketsLimitStopsLiveInsteadOfLooping() async throws {
+        let server = try FakeYServer(state: seedState())
+        defer { server.doc.destroy() }
+        let a = try await makeClient()
+        try await connect(a, to: server)
+        // The server never gets to answer: each socket fails on its first, oversized message.
+        for dial in 1...NativeCollaborationBinding.redialLimit {
+            try XCTUnwrap(server.sockets.last).failTransport(POSIXError(.EMSGSIZE))
+            await waitUntil { server.sockets.count == dial + 1 }
+            XCTAssertFalse(a.binding.isStopped, "redial \(dial) is still within the cap")
+        }
+        try XCTUnwrap(server.sockets.last).failTransport(POSIXError(.EMSGSIZE))
+        await waitUntil { a.binding.isStopped }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(server.sockets.count, NativeCollaborationBinding.redialLimit + 1, "no dial after the cap")
+        XCTAssertFalse(a.session.state.frozen, "the page still edits and saves")
+    }
+
     /// T3: once the open is no longer current (a cookie handover forgot the
     /// account), no journaled update or state answer leaves on the socket.
     func testNothingIsSentOnceTheOpenIsNoLongerCurrent() async throws {

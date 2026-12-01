@@ -26,6 +26,10 @@ import Foundation
 @MainActor
 @Observable
 final class DocumentCollaborationSession {
+    /// The largest presence message decoded: the socket's limit before it took whole updates. A full
+    /// room (`NativeAwarenessController.maxPeers` states of `maxStateBytes`) is about half of it.
+    static let maxAwarenessPayloadBytes = 1 << 20
+
     enum State: Equatable, Sendable {
         /// The socket is being established and the handshake sent.
         case connecting
@@ -310,8 +314,11 @@ final class DocumentCollaborationSession {
                     if let onSync { onSync(sync) } else { onSyncUpdate(sync.data) }
                 }
             case .awareness:
-                // Peers' presence: fold it into `peers` (never including us).
-                guard let entries = try? AwarenessCodec.decodePayload(message.payload) else { return }
+                // Peers' presence: fold it into `peers` (never including us). The whole payload is decoded
+                // here, on the main actor, before any per-entry cap applies.
+                guard message.payload.count <= Self.maxAwarenessPayloadBytes,
+                    let entries = try? AwarenessCodec.decodePayload(message.payload)
+                else { return }
                 // An owner of presence (the native controller, bounded and expiring)
                 // takes the batch instead: `peers` is unbounded and re-sorted per frame.
                 if let onAwareness {
@@ -340,7 +347,7 @@ final class DocumentCollaborationSession {
             switch reason {
             case .permissionsReset: state = .ended(.permissionsReset)
             case .selfClosed: state = .ended(.closed)
-            case .transient: state = .reconnecting
+            case .transient, .messageTooLarge: state = .reconnecting
             }
             onDisconnect?(reason)
         }

@@ -1058,7 +1058,10 @@ classic-editor fallback.
   off and dials again (nothing dials while suspended; typing and HTTP saving unchanged),
   and the reconnect refresh rechecks the whole gate. **Budget:** refused-frame redials also
   back off and stop live past `redialLimit` (3) in a row or `recoveryBudget` (10) in one open,
-  so a peer that keeps sending refused updates cannot drive reconnects forever. **401:** a
+  so a peer that keeps sending refused updates cannot drive reconnects forever. A message over
+  `URLSessionWebSocket.maximumMessageSize` (8 MiB, four times the editor's largest paste), or a
+  1009 close from the server, ends the socket as `CollaborationDisconnect.messageTooLarge` and is
+  counted the same way, since every new handshake would bring it again. **401:** a
   socket refused for an expired session drops like any other and backs off; the re-login
   sheet comes from the REST 401s (the 1000-close ability check, saves), a cookie handover
   stops dials through `isCurrent`, and the sign-in change reopens the route with a fresh
@@ -1083,7 +1086,8 @@ classic-editor fallback.
   drops a `refreshLocalAwareness` answer still in flight for the previous account. Every
   awareness frame (announce, renewal, query reply, cursor) checks the binding's `isCurrent`,
   like content.
-  **Inbound is untrusted:** a state over `maxStateBytes` (8 KiB) is ignored; y-protocols'
+  **Inbound is untrusted:** a message over `maxAwarenessPayloadBytes` (1 MiB) is dropped whole
+  before it is decoded; a state over `maxStateBytes` (8 KiB) is ignored; y-protocols'
   clock rule (only a higher clock, or `null` at the same clock; an equal clock does not
   renew); `null` or an unparseable user removes the peer; a malformed `cursor` hides only the
   cursor (`AwarenessCursor.parse`); at most `maxPeers` (64; an unknown id at the cap, or a

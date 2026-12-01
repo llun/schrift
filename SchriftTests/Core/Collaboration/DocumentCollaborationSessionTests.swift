@@ -551,6 +551,29 @@ final class DocumentCollaborationSessionTests: XCTestCase {
         await waitUntil { session.state == .ended(.closed) }
     }
 
+    /// The socket takes whole updates now, but a presence message is decoded on the main actor before
+    /// any per-entry cap: one over the bound is dropped whole, and later ones are read as before.
+    func testAPresenceMessageOverItsBoundIsDropped() async {
+        let fake = FakeWebSocket()
+        let session = makePresenceSession(fake, clientID: 42)
+        session.start()
+        await waitUntil { fake.sentFrames.count == 2 }
+
+        // Ada, plus entries the fold would skip one by one (each over `maxStateBytes`).
+        let padding = String(repeating: "x", count: NativeAwarenessController.maxStateBytes + 1)
+        let skipped = (100..<230).map { AwarenessEntry(clientID: UInt($0), clock: 1, stateJSON: padding) }
+        let entries = [peerEntry(1, "Ada")] + skipped
+        XCTAssertGreaterThan(
+            AwarenessCodec.encodePayload(entries).count, DocumentCollaborationSession.maxAwarenessPayloadBytes)
+        fake.deliver(message: awarenessFrame(entries))
+        fake.deliver(message: awarenessFrame([peerEntry(2, "Bob")]))
+        await waitUntil { session.peers.count >= 1 }
+        XCTAssertEqual(session.peers.map(\.clientID), [2], "Ada's oversized message was dropped whole")
+
+        session.stop()
+        await waitUntil { session.state == .ended(.closed) }
+    }
+
     func testNullAwarenessRemovesAPeer() async {
         let fake = FakeWebSocket()
         let session = makePresenceSession(fake, clientID: 42)
@@ -676,6 +699,18 @@ final class DocumentCollaborationSessionTests: XCTestCase {
         await waitUntil { fake.sentFrames.count == 1 }
 
         fake.failTransport()
+        await waitUntil { session.state == .reconnecting }
+    }
+
+    /// The session ends like a drop: whether to dial again, and how often, is its owner's decision.
+    func testAnOversizedMessageGoesReconnecting() async {
+        let fake = FakeWebSocket()
+        let counter = ChangeCounter()
+        let session = makeSession(fake, counter)
+        session.start()
+        await waitUntil { fake.sentFrames.count == 1 }
+
+        fake.failTransport(POSIXError(.EMSGSIZE))
         await waitUntil { session.state == .reconnecting }
     }
 

@@ -1026,8 +1026,9 @@ sockets when the app goes to the background (they close) and comes back (they di
 A server close for a permission change makes the editor ask for the document's abilities
 again; a reader answer makes every view of the document read-only and closes the socket.
 A socket that drops (permission change, network loss) leaves HTTP saving as it
-was and redials with backoff. Redials caused by refused updates are bounded in
-a row and per open. HTTP stays the only acknowledgment, so an update a server already applied
+was and redials with backoff. Redials caused by refused updates, or by one message larger
+than the socket takes, are bounded in a row and per open. HTTP stays the only acknowledgment,
+so an update a server already applied
 is simply taken again.
 
 **PR10a Awareness and relative cursors.** The same socket carries awareness. A
