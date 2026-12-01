@@ -13,7 +13,8 @@ final class ConnectViewModel {
     let recentServers: RecentServersStore
     private let serverCapabilities: ServerCapabilityStore
     private let serverConfigStore: ServerConfigStore
-    private let apiClientFactory: (URL) -> DocsAPIClient
+    /// Not private: a test proves the production default confirms on a private cookie store.
+    let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
     private let pendingWebDataClear: () -> Task<Void, Never>?
     private var presentWebLoginTask: Task<Void, Never>?
 
@@ -22,9 +23,9 @@ final class ConnectViewModel {
         recentServers: RecentServersStore,
         serverCapabilities: ServerCapabilityStore = ServerCapabilityStore(),
         serverConfigStore: ServerConfigStore = ServerConfigStore(),
-        apiClientFactory: @escaping (URL) -> DocsAPIClient = { serverURL in
-            DocsAPIClient(baseURL: serverURL.appendingPathComponent("api/v1.0/"))
-        },
+        // Its own cookie store keeps a stale confirmation's `Set-Cookie` out of the shared one.
+        apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = DocsAPIClient.confirmation(
+            serverURL:cookies:),
         pendingWebDataClear: @escaping () -> Task<Void, Never>? = { pendingWebLoginDataClear }
     ) {
         self.pendingWebDataClear = pendingWebDataClear
@@ -77,7 +78,8 @@ final class ConnectViewModel {
         sessionStore.noteSessionCookiesWillChange()
     }
 
-    func handleLoginComplete(token: SignInGenerationClock.Token) async {
+    /// `serverURL` is the server the login sheet was opened for, not `pendingServerURL` read later.
+    func handleLoginComplete(token: SignInGenerationClock.Token, serverURL: URL) async {
         isPresentingWebLogin = false
         // The same handover the re-login sheet makes: this login's cookies are already live in
         // the shared storage, whatever the confirmation below does. A sign-out has normally
@@ -85,17 +87,19 @@ final class ConnectViewModel {
         // usually nothing to forget — but the rule belongs to the cookie handover, not to
         // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
         sessionStore.noteSessionCookiesReplaced(token)
-        guard let serverURL = pendingServerURL else { return }
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this
         // flow's own handover, the last move it owns.
         let isCurrent = sessionStore.generationClock.isCurrent()
+        // Overtaken already (a later login is writing its cookies): send nothing.
+        guard isCurrent() else { return }
 
         isSigningIn = true
         errorKey = nil
         defer { isSigningIn = false }
 
-        let client = apiClientFactory(serverURL)
+        let handover = sessionStore.sessionCookies(for: serverURL)
+        let client = apiClientFactory(serverURL, handover)
         do {
             let userID = try await client.confirmSession()
             // A later login's cookies are live now: this answer is about the session they
@@ -106,6 +110,8 @@ final class ConnectViewModel {
             // A fetch that proves nothing (offline, 5xx, undecodable) is *unknown*, never
             // legacy — it signs in normally and the launch gate re-checks next time.
             let configResult = await fetchServerConfig(client)
+            let cookies = await client.confirmationCookies()
+            // The last await: everything below, up to `signIn`, runs with this login current.
             guard isCurrent() else { return }
             let capability = serverCapability(from: configResult)
             if let origin = siteOrigin(for: serverURL) {
@@ -129,6 +135,9 @@ final class ConnectViewModel {
                 errorKey = .server_unsupported
                 return
             }
+            // Only a current confirmation may install its own `Set-Cookie`: a stale one's
+            // belongs to a session a later login has already replaced.
+            sessionStore.installConfirmationCookies(cookies, replacing: handover, for: serverURL)
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             recentServers.addServer(serverURL)
         } catch {

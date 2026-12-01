@@ -283,7 +283,14 @@ captured when its cookies were handed over, and re-checks it after every await a
 immediately before `signIn`: a later login's cookie write moves the clock without moving
 `signInGeneration`, so an earlier confirmation still on the wire does nothing — no
 sign-in, no remembered account, no cookie snapshot — and leaves the newer login to
-confirm itself. The clock counts announced cookie writes rather than flagging one, so
+confirm itself. A handover already overtaken sends nothing. Each confirmation also runs
+on its own private cookie store (an ephemeral session seeded with the handover's cookies
+whose path covers the API base, following redirects only within the server). Only
+when the confirmation is still current is that store mirrored into the shared one: its
+cookies copied with `setCookies(_:for:)`, which drops any for another domain, and a
+handover cookie the server deleted deleted there too. So a stale confirmation cannot
+replace or delete a later login's live session, and the store is released with its
+client. The clock counts announced cookie writes rather than flagging one, so
 overlapping logins end only their own: the earlier handover cannot clear the later
 login's switch and let its own confirmation through. From the moment a web view
 announces its write the cookies on hand count as unconfirmed, so a background
