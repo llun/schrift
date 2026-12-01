@@ -340,4 +340,50 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         XCTAssertTrue(harness.view.editDoubleTapShouldBegin(at: CGPoint(x: proseCaret.midX, y: proseCaret.midY)))
         XCTAssertEqual(editRequests, 0)
     }
+
+    // MARK: - Drag handle & code-language hit area
+
+    func testDragHandleHasNoButtonTraitAndOffersMoveActionsForCaretBlock() async throws {
+        let harness = try await makeHarness([
+            paragraph("p1", "First"),
+            paragraph("p2", "Second"),
+            paragraph("p3", "Third"),
+        ])
+        addTeardownBlock { await harness.close() }
+        let window = host(harness.view)
+        defer { window.isHidden = true }
+
+        setSelection(harness, NSRange(location: try location(harness.session, "p2", 0), length: 0))
+        harness.view.setNeedsLayout()
+        harness.view.layoutIfNeeded()
+
+        let drag = try XCTUnwrap(harness.view.blockDragController)
+        XCTAssertTrue(drag.isHandleVisible)
+        let handle = drag.handleView
+        XCTAssertTrue(handle.isAccessibilityElement)
+        XCTAssertEqual(handle.accessibilityIdentifier, "nativeEditor.dragHandle")
+        XCTAssertFalse(handle.accessibilityTraits.contains(.button))
+
+        _ = harness.input.availableBlockActions()
+        await harness.settle()
+        let labels = NativeEditorLabels()
+        let expected = [labels.blockActions[.moveUp]!, labels.blockActions[.moveDown]!]
+        XCTAssertEqual((handle.accessibilityCustomActions ?? []).map(\.name), expected)
+    }
+
+    func testCodeLanguageChipExpandsVerticalHitAreaTo44Points() async throws {
+        let harness = try await makeHarness([code("code", "let x = 1", language: "swift")])
+        addTeardownBlock { await harness.close() }
+        let window = host(harness.view)
+        defer { window.isHidden = true }
+
+        let button = try XCTUnwrap(harness.view.blockControls.languageButtons["code"])
+        XCTAssertLessThan(button.bounds.height, DocsSpacing.rowMinHeight, "visual frame stays compact")
+        // The tap band is 44pt tall, centred on the chip: just inside its top edge hits, just outside misses.
+        let bandTop = button.bounds.midY - DocsSpacing.rowMinHeight / 2
+        XCTAssertTrue(
+            button.point(inside: CGPoint(x: button.bounds.midX, y: bandTop + 0.5), with: nil),
+            "the hit area reaches the top of a 44pt band")
+        XCTAssertFalse(button.point(inside: CGPoint(x: button.bounds.midX, y: bandTop - 1), with: nil))
+    }
 }

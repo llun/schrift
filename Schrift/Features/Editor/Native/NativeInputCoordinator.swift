@@ -3842,13 +3842,15 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// VoiceOver's custom actions on the text view: the available block actions.
-    func blockAccessibilityActions() -> [UIAccessibilityCustomAction] {
+    func blockAccessibilityActions(only allowed: Set<NativeBlockAction>? = nil) -> [UIAccessibilityCustomAction] {
         let labels = view?.blockControls.labels ?? NativeEditorLabels()
-        return availableBlockActions().map { action in
-            UIAccessibilityCustomAction(name: labels.blockActions[action] ?? action.rawValue) { [weak self] _ in
-                self?.performBlockAction(action) ?? false
+        return availableBlockActions()
+            .filter { allowed?.contains($0) ?? true }
+            .map { action in
+                UIAccessibilityCustomAction(name: labels.blockActions[action] ?? action.rawValue) { [weak self] _ in
+                    self?.performBlockAction(action) ?? false
+                }
             }
-        }
     }
 
     /// The long-press edit menu adds Paste and Match Style beside Paste (UIKit

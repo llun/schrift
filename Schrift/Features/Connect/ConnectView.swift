@@ -6,66 +6,71 @@ struct ConnectView: View {
     @Environment(LocalizationStore.self) private var loc
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Hero — vertically centered in the space above the form.
-            VStack(spacing: DocsSpacing.space3xs) {
-                Image("SchriftLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-                    .shadow(color: theme.colors.brandLogo.opacity(0.28), radius: 12, x: 0, y: 8)
-                    .padding(.bottom, DocsSpacing.spaceBase + DocsSpacing.space4xs)
-                    .accessibilityHidden(true)
-                Text(loc[.connect_hero_title])
-                    .font(DocsFont.title1)
-                    .foregroundStyle(theme.colors.textPrimary)
-                Text(loc[.connect_hero_subtitle])
-                    .font(DocsFont.callout)
-                    .foregroundStyle(theme.colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(3)
-                    .padding(.top, DocsSpacing.space2xs)
-                    .padding(.horizontal, DocsSpacing.spaceMD)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Hero — vertically centered in the space above the form.
+                    VStack(spacing: DocsSpacing.space3xs) {
+                        Image("SchriftLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+                            .shadow(color: theme.colors.brandLogo.opacity(0.28), radius: 12, x: 0, y: 8)
+                            .padding(.bottom, DocsSpacing.spaceBase + DocsSpacing.space4xs)
+                            .accessibilityHidden(true)
+                        Text(loc[.connect_hero_title])
+                            .font(DocsFont.title1)
+                            .foregroundStyle(theme.colors.textPrimary)
+                        Text(loc[.connect_hero_subtitle])
+                            .font(DocsFont.callout)
+                            .foregroundStyle(theme.colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
+                            .padding(.top, DocsSpacing.space2xs)
+                            .padding(.horizontal, DocsSpacing.spaceMD)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    // Form group — pinned to the bottom.
+                    VStack(spacing: 14) {
+                        DocsTextField(
+                            label: loc[.connect_server_label],
+                            text: $viewModel.serverURLInput,
+                            placeholder: loc[.connect_server_placeholder],
+                            icon: .cloud,
+                            helper: loc[.connect_server_helper],
+                            error: viewModel.errorKey.map { loc[$0] }
+                        )
+                        // Without this, iOS capitalizes the first letter and offers to autocorrect
+                        // the hostname. `normalizedServerURL` lowercases it anyway, but the user
+                        // should not have to watch it fight their keyboard.
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+
+                        DocsButton(
+                            title: signInTitle, size: .large, icon: .login, fullWidth: true,
+                            pill: true, isDisabled: viewModel.isSigningIn
+                        ) {
+                            viewModel.startSignIn()
+                        }
+
+                        if viewModel.isSigningIn {
+                            ProgressView()
+                        }
+
+                        if !viewModel.recentServers.servers.isEmpty {
+                            recentServers
+                        }
+                    }
+                    .padding(.bottom, DocsSpacing.spaceXS)
+                }
+                .padding(.horizontal, DocsSpacing.spaceMD)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            // Form group — pinned to the bottom.
-            VStack(spacing: 14) {
-                DocsTextField(
-                    label: loc[.connect_server_label],
-                    text: $viewModel.serverURLInput,
-                    placeholder: loc[.connect_server_placeholder],
-                    icon: .cloud,
-                    helper: loc[.connect_server_helper],
-                    error: viewModel.errorKey.map { loc[$0] }
-                )
-                // Without this, iOS capitalizes the first letter and offers to autocorrect
-                // the hostname. `normalizedServerURL` lowercases it anyway, but the user
-                // should not have to watch it fight their keyboard.
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-
-                DocsButton(
-                    title: signInTitle, size: .large, icon: .login, fullWidth: true,
-                    pill: true, isDisabled: viewModel.isSigningIn
-                ) {
-                    viewModel.startSignIn()
-                }
-
-                if viewModel.isSigningIn {
-                    ProgressView()
-                }
-
-                if !viewModel.recentServers.servers.isEmpty {
-                    recentServers
-                }
-            }
-            .padding(.bottom, DocsSpacing.spaceXS)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .padding(.horizontal, DocsSpacing.spaceMD)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.surfacePage)
         .sheet(isPresented: $viewModel.isPresentingWebLogin) {
             if let url = viewModel.pendingServerURL {
@@ -89,6 +94,7 @@ struct ConnectView: View {
                 .docsTracking(DocsTypographySpec.caption, DocsTracking.eyebrow)
                 .foregroundStyle(theme.colors.textTertiary)
                 .padding(.leading, DocsSpacing.space3xs)
+                .accessibilityAddTraits(.isHeader)
 
             ForEach(viewModel.recentServers.servers, id: \.self) { server in
                 Button {

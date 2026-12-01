@@ -46,6 +46,7 @@ struct OfflineBanner: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(loc[.offline_status]). \(note)")
+        .announcedToVoiceOver("\(loc[.offline_status]). \(note)")
     }
 }
 

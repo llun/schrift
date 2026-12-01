@@ -75,7 +75,8 @@ struct LinkEditorSheet: View {
                                 MaterialSymbol(.link_off, size: 20)
                             }
                             .font(DocsFont.body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .padding(.top, DocsSpacing.space2xs)
                     }

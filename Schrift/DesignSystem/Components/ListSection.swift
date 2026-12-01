@@ -18,6 +18,7 @@ struct ListSection<Content: View>: View {
                 Text(header)
                     .font(DocsFont.footnote.weight(.semibold))
                     .foregroundStyle(theme.colors.textTertiary)
+                    .accessibilityAddTraits(.isHeader)
             }
 
             VStack(spacing: 0) {

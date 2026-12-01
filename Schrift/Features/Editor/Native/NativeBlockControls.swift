@@ -705,7 +705,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     }
 
     private func makeLanguageButton(_ blockID: String) -> UIButton {
-        let button = UIButton(configuration: .plain())
+        let button = CodeLanguageButton(configuration: .plain())
         button.isAccessibilityElement = true
         button.accessibilityIdentifier = "nativeEditor.codeLanguage.\(blockID)"
         button.showsMenuAsPrimaryAction = true
@@ -815,5 +815,15 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         }
         return otherGestureRecognizer.view === textView
             || (otherGestureRecognizer.view?.isDescendant(of: textView) == true)
+    }
+}
+
+/// Keeps the code-language chip's compact visual frame while expanding its hit
+/// area to at least 44×44 pt centred on its bounds.
+private final class CodeLanguageButton: UIButton {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let dx = max(0, (DocsSpacing.rowMinHeight - bounds.width) / 2)
+        let dy = max(0, (DocsSpacing.rowMinHeight - bounds.height) / 2)
+        return bounds.insetBy(dx: -dx, dy: -dy).contains(point)
     }
 }

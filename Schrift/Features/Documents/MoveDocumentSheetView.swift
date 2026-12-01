@@ -127,6 +127,7 @@ struct MoveDocumentSheetView: View {
             .padding(.horizontal, DocsSpacing.gutter)
             .padding(.top, DocsSpacing.spaceMD)
             .padding(.bottom, DocsSpacing.spaceXS)
+            .accessibilityAddTraits(.isHeader)
     }
 
     /// Run a move and, if it landed, close — telling the presenter, which may have its own

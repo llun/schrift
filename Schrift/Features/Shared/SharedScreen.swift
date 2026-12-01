@@ -68,6 +68,7 @@ struct SharedScreen: View {
                         .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
                         .padding(.horizontal, DocsSpacing.spaceXS)
                         .padding(.bottom, DocsSpacing.space3xs)
+                        .accessibilityAddTraits(.isHeader)
 
                         ForEach(viewModel.documents) { document in
                             SharedRow(
