@@ -38,6 +38,7 @@ struct EditorBannerStack: View {
                     .padding(.top, DocsSpacing.spaceXS)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("editor.readOnlyNotice")
+                    .announcedToVoiceOver(readOnlyNote)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -51,6 +52,7 @@ struct EditorBannerStack: View {
                 .padding(.top, DocsSpacing.spaceXS)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(loc[.editor_conflict_pill_a11y])
+                .announcedToVoiceOver(loc[.editor_conflict_pill_a11y])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -64,6 +66,7 @@ struct EditorBannerStack: View {
                 .padding(.top, DocsSpacing.spaceXS)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(loc[.editor_update_available_a11y])
+                .announcedToVoiceOver(loc[.editor_update_available_a11y])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -79,6 +82,7 @@ struct EditorBannerStack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.top, DocsSpacing.spaceXS)
+                .announcedToVoiceOver(loc[.editor_pending_delete])
             } else if let errorKey {
                 VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
                     Text(loc[errorKey])
@@ -93,6 +97,7 @@ struct EditorBannerStack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.top, DocsSpacing.spaceXS)
+                .announcedToVoiceOver(errorDetail.map { "\(loc[errorKey]). \($0)" } ?? loc[errorKey])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -178,6 +183,8 @@ struct EditorSubpagesSection: View {
                 .foregroundStyle(theme.colors.textTertiary)
                 .padding(.horizontal, DocsSpacing.spaceXS)
                 .padding(.bottom, DocsSpacing.space3xs)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
 
                 if let subpages = viewModel.mergedSubpages {
                     if subpages.isEmpty {
@@ -1159,6 +1166,7 @@ private struct NativeEditUnavailableNotice: View {
         .background(theme.colors.gray050, in: RoundedRectangle(cornerRadius: DocsRadius.lg))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("nativeEditor.editUnavailableNotice")
+        .announcedToVoiceOver(reason.localizedNote(using: loc))
     }
 }
 
@@ -1234,6 +1242,7 @@ struct WaitingClassicEditsNotice: View {
                 }
                 .foregroundStyle(theme.colors.textSecondary)
             }
+            .announcedToVoiceOver(loc[.native_editor_waiting_classic_offline])
         case .syncing:
             noticeCard(accessibilityChildren: .combine) {
                 HStack(alignment: .center, spacing: DocsSpacing.spaceXS) {
@@ -1245,6 +1254,7 @@ struct WaitingClassicEditsNotice: View {
                 }
                 .foregroundStyle(theme.colors.textSecondary)
             }
+            .announcedToVoiceOver(loc[.native_editor_waiting_classic_syncing])
         case .failed:
             noticeCard(accessibilityChildren: .contain) {
                 VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
@@ -1266,6 +1276,7 @@ struct WaitingClassicEditsNotice: View {
                     }
                 }
             }
+            .announcedToVoiceOver(loc[.native_editor_waiting_classic_failed])
         case .hidden:
             EmptyView()
         }

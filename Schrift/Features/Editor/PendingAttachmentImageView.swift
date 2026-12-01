@@ -42,6 +42,7 @@ struct PendingAttachmentImageView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(label(loc[.editor_attachment_failed]))
+            .announcedToVoiceOver(label(loc[.editor_attachment_failed]))
         case .missing:
             VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
                 message(loc[.editor_attachment_missing], icon: .image)

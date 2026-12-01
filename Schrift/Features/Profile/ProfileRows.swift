@@ -5,6 +5,7 @@ import SwiftUI
 struct ProfileTrailingRow<Trailing: View>: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.docsRowGutter) private var rowGutter
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     var icon: MaterialIcon? = nil
     let title: String
     let trailing: Trailing
@@ -20,7 +21,7 @@ struct ProfileTrailingRow<Trailing: View>: View {
             if let icon {
                 MaterialSymbol(icon, size: 24)
                     .foregroundStyle(theme.colors.textSecondary)
-                    .frame(width: 24)
+                    .frame(width: iconWidth)
             }
 
             Text(title)

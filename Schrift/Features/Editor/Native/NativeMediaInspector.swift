@@ -225,6 +225,7 @@ struct NativeMediaInspector: View {
             if let record, record.failedAt != nil {
                 Text(labels.mediaUploadFailed).foregroundStyle(theme.colors.danger)
                     .accessibilityIdentifier("nativeMedia.uploadFailed")
+                    .announcedToVoiceOver(labels.mediaUploadFailed)
             } else if let record, uploads?.state(of: record) == .waiting {
                 Label(labels.mediaUploadWaiting, systemImage: "clock")
                     .accessibilityIdentifier("nativeMedia.uploadWaiting")
@@ -242,6 +243,7 @@ struct NativeMediaInspector: View {
             } else if let failure = uploads?.failure, failure.blockID == blockID {
                 Text(loc[failure.key]).foregroundStyle(theme.colors.danger)
                     .accessibilityIdentifier("nativeMedia.failure")
+                    .announcedToVoiceOver(loc[failure.key])
             } else if block.node == MediaBlock.uploadLoader {
                 Text(labels.uploadElsewhere)
             } else if url.isEmpty {

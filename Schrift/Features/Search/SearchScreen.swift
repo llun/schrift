@@ -172,6 +172,7 @@ struct SearchScreen: View {
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
                         .padding(.horizontal, DocsSpacing.spaceXS)
+                        .announcedToVoiceOver(loc[errorKey])
                 }
             }
         }
@@ -191,6 +192,7 @@ struct SearchScreen: View {
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, DocsSpacing.spaceLG)
+            .announcedToVoiceOver(loc[errorKey])
     }
 
     private var emptyState: some View {
@@ -243,7 +245,7 @@ struct SearchScreen: View {
     private func sectionLabel(_ text: String, icon: MaterialIcon?, filled: Bool = false) -> some View {
         HStack(spacing: DocsSpacing.space3xs + 1) {
             if let icon {
-                MaterialSymbol(icon, size: 15, fill: filled)
+                MaterialSymbol(icon, size: 15, fill: filled, relativeTo: .footnote)
             }
             Text(text.uppercased())
                 .font(DocsFont.footnote.weight(.semibold))
@@ -254,6 +256,8 @@ struct SearchScreen: View {
         // Carry a ~4pt gap to the rows below, matching Home's documentSection
         // and the reference (the wrapping VStacks use spacing 0).
         .padding(.bottom, DocsSpacing.space3xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

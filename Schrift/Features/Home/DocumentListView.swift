@@ -79,6 +79,8 @@ struct DocumentListView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, DocsSpacing.spaceXS)
                         .transition(.opacity.combined(with: .move(edge: .top)))
+                        .announcedToVoiceOver(
+                            viewModel.errorDetail.map { "\(loc[errorKey]). \($0)" } ?? loc[errorKey])
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -264,7 +266,7 @@ struct DocumentListView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DocsSpacing.space3xs + 1) {
                     if let icon {
-                        MaterialSymbol(icon, size: 15, fill: filled)
+                        MaterialSymbol(icon, size: 15, fill: filled, relativeTo: .footnote)
                             .foregroundStyle(theme.colors.textTertiary)
                     }
                     Text(title.uppercased())
@@ -274,6 +276,8 @@ struct DocumentListView: View {
                 }
                 .padding(.horizontal, DocsSpacing.spaceXS)
                 .padding(.bottom, DocsSpacing.space3xs)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
 
                 // The shelf only ever replaces the Pinned section's rows; the swipe strip and the
                 // card's context menu offer the same actions.

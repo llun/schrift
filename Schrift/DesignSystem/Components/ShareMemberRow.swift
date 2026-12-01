@@ -24,6 +24,7 @@ struct ShareMemberRow: View {
     var onTapRole: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: DocsSpacing.spaceSM) {
@@ -34,7 +35,9 @@ struct ShareMemberRow: View {
                     Text(name)
                         .docsScaledFont(size: 16, weight: .semibold, relativeTo: .callout)
                         .foregroundStyle(theme.colors.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(
+                            docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize))
+                        )
                         .truncationMode(.tail)
                     if let suffix = shareMemberDisplaySuffix(isCurrentUser: isCurrentUser, youLabel: loc[.common_you]) {
                         Text(suffix)

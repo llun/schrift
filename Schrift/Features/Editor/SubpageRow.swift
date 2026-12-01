@@ -10,6 +10,7 @@ struct SubpageRow: View {
     var onOpen: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var displayTitle: String {
         let trimmed = document.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -43,7 +44,8 @@ struct SubpageRow: View {
                     .font(DocsFont.body)
                     .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
                     .strikethrough(pendingDelete)
-                    .lineLimit(1)
+                    .lineLimit(
+                        docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize)))
 
                 if let summary {
                     Text(summary)

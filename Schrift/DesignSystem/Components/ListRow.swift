@@ -16,6 +16,7 @@ struct ListRow: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.docsRowGutter) private var rowGutter
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     var icon: MaterialIcon? = nil
     let title: String
     var subtitle: String? = nil
@@ -49,7 +50,7 @@ struct ListRow: View {
             if let icon {
                 MaterialSymbol(icon, size: 24)
                     .foregroundStyle(isDestructive ? theme.colors.danger : theme.colors.textSecondary)
-                    .frame(width: 24)
+                    .frame(width: iconWidth)
             }
 
             VStack(alignment: .leading, spacing: 0) {

@@ -798,7 +798,7 @@ final class NativeEditorUITests: XCTestCase {
         let editor = app.textViews["nativeEditor.text"]
         focusFirstParagraph(of: editor, in: app)
 
-        let handle = app.buttons["nativeEditor.dragHandle"]
+        let handle = app.descendants(matching: .any)["nativeEditor.dragHandle"]
         app.buttons["drag.caret.p2"].tap()
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "the drag handle must appear beside the active block")
         XCTAssertTrue(handle.waitForStableFrame())
@@ -850,7 +850,7 @@ final class NativeEditorUITests: XCTestCase {
             order.label,
             "First paragraph:0|Second paragraph:0|Parent list item:0|Nestable paragraph:0")
 
-        let handle = app.buttons["nativeEditor.dragHandle"]
+        let handle = app.descendants(matching: .any)["nativeEditor.dragHandle"]
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "the drag handle must appear beside the active block")
         XCTAssertTrue(handle.waitForStableFrame())
 

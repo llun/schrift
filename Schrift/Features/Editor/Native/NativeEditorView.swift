@@ -664,15 +664,33 @@ extension NativeEditorView {
                 .lineLimit(3)
                 .accessibilityIdentifier("nativeEditor.recovery.text")
             HStack(spacing: DocsSpacing.spaceSM) {
-                Button(loc[.native_editor_recovery_insert]) { input.insertRecovery(recovery) }
-                    // A page that takes no text (read-only, or stopped after a failure) cannot insert it.
-                    .disabled(!isEditing || input.isFrozen)
-                    .accessibilityIdentifier("nativeEditor.recovery.insert")
-                Button(loc[.native_editor_recovery_copy]) { input.copyRecovery(recovery) }
-                    .accessibilityIdentifier("nativeEditor.recovery.copy")
+                Button {
+                    input.insertRecovery(recovery)
+                } label: {
+                    Text(loc[.native_editor_recovery_insert])
+                        .frame(minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight)
+                        .contentShape(Rectangle())
+                }
+                // A page that takes no text (read-only, or stopped after a failure) cannot insert it.
+                .disabled(!isEditing || input.isFrozen)
+                .accessibilityIdentifier("nativeEditor.recovery.insert")
+                Button {
+                    input.copyRecovery(recovery)
+                } label: {
+                    Text(loc[.native_editor_recovery_copy])
+                        .frame(minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("nativeEditor.recovery.copy")
                 Spacer()
-                Button(loc[.native_editor_recovery_discard], role: .destructive) { input.discardRecovery(recovery) }
-                    .accessibilityIdentifier("nativeEditor.recovery.discard")
+                Button(role: .destructive) {
+                    input.discardRecovery(recovery)
+                } label: {
+                    Text(loc[.native_editor_recovery_discard])
+                        .frame(minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("nativeEditor.recovery.discard")
             }
             .font(.footnote.weight(.semibold))
         }

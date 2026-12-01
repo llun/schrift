@@ -143,13 +143,27 @@ struct MarkdownImageView: View {
                 .truncationMode(.middle)
             HStack {
                 if canRetry {
-                    Button(loc[.editor_image_retry]) {
+                    Button {
                         Task { await load(retry: true) }
+                    } label: {
+                        Text(loc[.editor_image_retry])
+                            .frame(
+                                minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight,
+                                alignment: .leading
+                            )
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
                 if isFetchableImageURL(url) {
-                    Link(loc[.editor_image_open], destination: url)
+                    Link(destination: url) {
+                        Text(loc[.editor_image_open])
+                            .frame(
+                                minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight,
+                                alignment: .leading
+                            )
+                            .contentShape(Rectangle())
+                    }
                 }
             }
             .foregroundStyle(theme.colors.textBrand)

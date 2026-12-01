@@ -53,6 +53,7 @@ struct PagesTreeDrawer: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Which row's swipe strip is open. Drawer-local: it floats over the editor's own list,
     /// and one shared value would let either close the other's strip.
@@ -177,7 +178,8 @@ struct PagesTreeDrawer: View {
             Text(rootTitle)
                 .font(DocsFont.subhead.weight(.semibold))
                 .foregroundStyle(theme.colors.textBrand)
-                .lineLimit(1)
+                .lineLimit(
+                    docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize)))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, DocsSpacing.spaceSM)
@@ -240,7 +242,9 @@ struct PagesTreeDrawer: View {
                             isDeletePending(row) ? theme.colors.textTertiary : theme.colors.textPrimary
                         )
                         .strikethrough(isDeletePending(row))
-                        .lineLimit(1)
+                        .lineLimit(
+                            docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize))
+                        )
                     Spacer(minLength: 0)
                     if isDeletePending(row) {
                         MaterialSymbol(.delete, size: 14)

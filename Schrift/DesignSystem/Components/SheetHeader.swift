@@ -22,6 +22,7 @@ struct SheetHeader: View {
             Text(title)
                 .font(DocsFont.title2)
                 .foregroundStyle(theme.colors.textPrimary)
+                .accessibilityAddTraits(.isHeader)
 
             Spacer(minLength: DocsSpacing.spaceSM)
 

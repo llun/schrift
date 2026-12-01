@@ -499,6 +499,8 @@ final class NativeBlockDragHandleView: UIControl, UIPointerInteractionDelegate {
     var textLeadingBoundaryX: CGFloat?
     /// Mirrors outward expansion and the text-side boundary in RTL layouts.
     var isRightToLeft = false
+    /// Supplies VoiceOver custom actions dynamically so they follow the active handle target.
+    var accessibilityCustomActionsProvider: (() -> [UIAccessibilityCustomAction])?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -506,7 +508,7 @@ final class NativeBlockDragHandleView: UIControl, UIPointerInteractionDelegate {
         layer.zPosition = 10
         isAccessibilityElement = true
         accessibilityIdentifier = "nativeEditor.dragHandle"
-        accessibilityTraits = .button
+        accessibilityTraits = []
 
         pillView.isUserInteractionEnabled = false
         pillView.layer.cornerRadius = DocsRadius.sm
@@ -523,6 +525,13 @@ final class NativeBlockDragHandleView: UIControl, UIPointerInteractionDelegate {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get {
+            (accessibilityCustomActionsProvider?() ?? []) + (super.accessibilityCustomActions ?? [])
+        }
+        set { super.accessibilityCustomActions = newValue }
+    }
 
     /// Keeps the visual chrome in the margin while expanding the hit area
     /// vertically to 44 pt and outward away from the text, never reaching or
@@ -780,6 +789,9 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
         super.init()
 
         handleView.isHidden = true
+        handleView.accessibilityCustomActionsProvider = { [weak self] in
+            self?.handleAccessibilityActions() ?? []
+        }
         dropLineView.layer.zPosition = 20
         textView.addSubview(sourceDimView)
         textView.addSubview(handleView)
@@ -810,6 +822,14 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
             object: nil)
 
         applyTheme()
+    }
+
+    private func handleAccessibilityActions() -> [UIAccessibilityCustomAction] {
+        guard let handleBlockID,
+            let coordinator = textView?.inputCoordinator,
+            coordinator.blockActionTarget() == handleBlockID
+        else { return [] }
+        return coordinator.blockAccessibilityActions(only: [.moveUp, .moveDown])
     }
 
     func tearDown() {

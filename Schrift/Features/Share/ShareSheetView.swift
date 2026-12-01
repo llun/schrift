@@ -64,6 +64,7 @@ struct ShareSheetView: View {
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.danger)
                     .padding(.horizontal, DocsSpacing.gutter)
+                    .announcedToVoiceOver(loc[errorKey])
             }
 
             ScrollView {
@@ -129,6 +130,7 @@ struct ShareSheetView: View {
             .font(DocsFont.footnote)
             .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
             .foregroundStyle(theme.colors.textTertiary)
+            .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -188,6 +190,8 @@ struct ShareSheetView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(loc[.share_change_link_access])
+            .accessibilityValue(
+                loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
         }
     }
 
