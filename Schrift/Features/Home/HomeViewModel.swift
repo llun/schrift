@@ -91,6 +91,9 @@ final class HomeViewModel {
     private var mergedRecents: (version: Int, owner: UUID?, pinnedIDs: [UUID], fetched: [Document], merged: [Document])?
     private var rawSearchResults: [Document] = []
     var isLoading = false
+    /// True from the first keystroke until the search that answers it lands, so the screen
+    /// does not claim "No Results" before the server has answered.
+    var isSearching = false
     private var actionErrorKey: L10nKey?
     var errorKey: L10nKey? {
         get { actionErrorKey ?? (saveCoordinator.pins.hasFailure ? .options_error_toggle_favorite : nil) }
@@ -533,14 +536,27 @@ final class HomeViewModel {
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision
         let pinOwner = signedInUser.userID
-        guard !availability.isOffline else { return }
+        guard !availability.isOffline else {
+            // This call supersedes any search in flight, whose own reset no longer applies.
+            isSearching = false
+            return
+        }
         let availabilityToken = availability.token
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             rawSearchResults = []
+            isSearching = false
             if errorKey == .home_error_search { clearError() }
             return
         }
+        isSearching = true
+        defer { if generation == searchGeneration { isSearching = false } }
+        // Debounce: `.onChange(of: searchQuery)` starts a task per keystroke, and a newer one
+        // supersedes this, so only the last keystroke's query is sent.
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken), !Task.isCancelled,
+            searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+        else { return }
         let marker = diagnostics?.marker()
         do {
             let page = try await client.searchDocuments(query: trimmed)
@@ -856,7 +872,9 @@ final class HomeViewModel {
         let marker = diagnostics?.marker()
         do {
             let document = try await client.createDocument(title: "Untitled document")
-            await load()
+            // The new page opens now; the list catches up behind it rather than holding the
+            // caller until the refetch answers.
+            Task { await load() }
             return document
         } catch {
             // **Fall back only for a failure that is worth retrying.** Not, strictly, one that

@@ -8,6 +8,13 @@ func shareMemberDisplaySuffix(isCurrentUser: Bool, youLabel: String) -> String? 
     isCurrentUser ? youLabel : nil
 }
 
+/// Whether `member` is the signed-in account: an access whose user id matches it. A pending
+/// invitation carries no account id, so it never is.
+func shareMemberIsCurrentUser(_ member: ShareMember, currentUserID: UUID?) -> Bool {
+    guard let currentUserID, case .access(let access) = member else { return false }
+    return access.user?.id == currentUserID
+}
+
 struct ShareMemberRow: View {
     @Environment(\.docsTheme) private var theme
     let name: String

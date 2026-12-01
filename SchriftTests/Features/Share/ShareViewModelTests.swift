@@ -148,6 +148,40 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isLoading)
     }
 
+    /// While the first load is still running the sheet must not claim "Shared with 0 people":
+    /// the count is only known once the members have been read.
+    func testTheMemberCountIsHiddenWhileTheFirstLoadIsInFlight() async {
+        let viewModel = makeViewModel()
+        let gate = MockURLProtocol.ResponseGate()
+        let accesses = "[]".data(using: .utf8)!
+        let invitations = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { request in
+            let body = request.url?.path.contains("invitations") == true ? invitations : accesses
+            return .init(statusCode: 200, headers: [:], body: body, error: nil, releasedBy: gate)
+        }
+
+        let load = Task { await viewModel.load() }
+        await waitUntil { viewModel.isLoading }
+
+        XCTAssertFalse(viewModel.showsMemberCount)
+
+        gate.open()
+        await load.value
+
+        XCTAssertTrue(viewModel.showsMemberCount)
+    }
+
+    /// A failed first load has read nothing either: the error shows, not "Shared with 0 people".
+    func testTheMemberCountIsHiddenAfterAFailedFirstLoad() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.errorKey, .share_error_load)
+        XCTAssertFalse(viewModel.showsMemberCount)
+    }
+
     // MARK: - Mutations: success reloads, failure surfaces a friendly key
 
     private func routing(
@@ -288,5 +322,48 @@ final class ShareViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.errorKey, .share_error_search)
         XCTAssertTrue(viewModel.searchResults.isEmpty)
+    }
+
+    /// An old failure must not outlive the search that replaced it.
+    func testASuccessfulSearchClearsAnEarlierSearchError() async {
+        let viewModel = makeViewModel()
+        viewModel.searchQuery = "cam"
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.search()
+        XCTAssertEqual(viewModel.errorKey, .share_error_search)
+
+        let body = """
+            [{"id": "66666666-6666-4666-8666-666666666666", "email": "cam@example.com", "full_name": "Cam", "short_name": "Cam"}]
+            """.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        await viewModel.search()
+
+        XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// The sheet shows one message for every action, and a search runs on every keystroke: typing
+    /// must not wipe another action's error.
+    func testASearchLeavesAnotherActionsError() async {
+        let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader)
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_link)
+
+        viewModel.searchQuery = ""
+        await viewModel.search()
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_link)
+    }
+
+    func testASuccessfulLinkUpdateClearsAnEarlierLinkError() async {
+        let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader)
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_link)
+
+        let responseBody = #"{"link_reach": "authenticated", "link_role": "reader"}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: responseBody, error: nil) }
+        await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader)
+
+        XCTAssertNil(viewModel.errorKey)
     }
 }

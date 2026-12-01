@@ -307,6 +307,56 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.quickAccess.isEmpty)
     }
 
+    /// A failed load is not "no pinned documents": the section must read the error, not the
+    /// empty hint.
+    func testAFailedQuickAccessLoadReportsAnErrorRatherThanTheEmptyHint() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+        XCTAssertTrue(viewModel.quickAccess.isEmpty)
+    }
+
+    /// The error belongs to Quick access: a search typed meanwhile clears the shared message without
+    /// reloading it, and only a successful reload takes it away.
+    func testTheQuickAccessErrorOutlivesASearchAndGoesWithASuccessfulReload() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.loadQuickAccess()
+        viewModel.errorKey = nil
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+
+        let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        await viewModel.loadQuickAccess()
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
+    /// Another sign-in starts from a clean slate: the previous session's failure is not shown for the
+    /// new session's Quick access before it has loaded.
+    func testANewSessionDoesNotInheritTheQuickAccessError() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.loadQuickAccess()
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+
+        viewModel.beginSession(signInGeneration: 2)
+
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
+    func testAnEmptyQuickAccessLoadShowsTheEmptyHint() async {
+        let viewModel = makeViewModel()
+        let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
     func testClearRecentEmptiesTheModelAndTheStore() {
         let store = makeStore()
         let viewModel = makeViewModel(store: store)

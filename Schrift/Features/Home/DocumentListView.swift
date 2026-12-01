@@ -215,7 +215,7 @@ struct DocumentListView: View {
             !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         {
             if viewModel.searchResults.isEmpty {
-                if viewModel.errorKey == nil {
+                if viewModel.errorKey == nil, !viewModel.isSearching {
                     ContentUnavailableView.search(text: viewModel.searchQuery)
                 }
             } else {

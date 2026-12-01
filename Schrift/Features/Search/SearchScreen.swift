@@ -115,7 +115,9 @@ struct SearchScreen: View {
         if !viewModel.availability.isOffline {
             VStack(alignment: .leading, spacing: 0) {
                 sectionLabel(loc[.search_quick], icon: .push_pin, filled: true)
-                if viewModel.quickAccess.isEmpty {
+                if let errorKey = viewModel.quickAccessErrorKey {
+                    errorText(errorKey)
+                } else if viewModel.quickAccess.isEmpty {
                     Text(loc[.search_quick_empty])
                         .font(DocsFont.subhead)
                         .foregroundStyle(theme.colors.textTertiary)
@@ -137,13 +139,7 @@ struct SearchScreen: View {
             // server answers or a refined query is in flight.
             SkeletonList(shape: .ledger)
         } else if resultSet.isEmpty, let errorKey = viewModel.errorKey {
-            // A failed request isn't "no matches" — surface the error instead.
-            Text(loc[errorKey])
-                .font(DocsFont.subhead)
-                .foregroundStyle(theme.colors.danger)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DocsSpacing.spaceLG)
+            errorText(errorKey)
         } else if resultSet.isEmpty {
             emptyState
         } else {
@@ -177,6 +173,16 @@ struct SearchScreen: View {
         loc.plural(
             count, one: .search_results_one, other: .search_results_other,
             two: .search_results_two, few: .search_results_few)
+    }
+
+    /// A failed request isn't "no matches" — surface the error instead.
+    private func errorText(_ errorKey: L10nKey) -> some View {
+        Text(loc[errorKey])
+            .font(DocsFont.subhead)
+            .foregroundStyle(theme.colors.danger)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, DocsSpacing.spaceLG)
     }
 
     private var emptyState: some View {
@@ -301,28 +307,42 @@ struct RecentSearchesFlow: View {
 
 // MARK: - Simple wrap-flow layout
 
+/// A subview's size in the wrap layout: its intrinsic size, never wider than the row it must
+/// fit in — a chip longer than the row is clipped to it (its text truncates) rather than
+/// running off the screen.
+func flowLayoutItemSize(_ intrinsic: CGSize, maxWidth: CGFloat) -> CGSize {
+    CGSize(width: min(intrinsic.width, maxWidth), height: intrinsic.height)
+}
+
+/// The wrap layout's size for `sizes` in `maxWidth`: subviews flow left to right, wrapping to a
+/// new row when the next would not fit, and each row is as tall as its tallest subview.
+func flowLayoutSize(sizes: [CGSize], maxWidth: CGFloat, spacing: CGFloat) -> CGSize {
+    var rowWidth: CGFloat = 0
+    var totalHeight: CGFloat = 0
+    var rowHeight: CGFloat = 0
+
+    for intrinsic in sizes {
+        let size = flowLayoutItemSize(intrinsic, maxWidth: maxWidth)
+        if rowWidth > 0, rowWidth + spacing + size.width > maxWidth {
+            totalHeight += rowHeight + spacing
+            rowWidth = size.width
+            rowHeight = size.height
+        } else {
+            rowWidth += (rowWidth > 0 ? spacing : 0) + size.width
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+    totalHeight += rowHeight
+    return CGSize(width: maxWidth == .infinity ? rowWidth : maxWidth, height: totalHeight)
+}
+
 private struct FlowLayout: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var rowWidth: CGFloat = 0
-        var totalHeight: CGFloat = 0
-        var rowHeight: CGFloat = 0
-
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if rowWidth > 0, rowWidth + spacing + size.width > maxWidth {
-                totalHeight += rowHeight + spacing
-                rowWidth = size.width
-                rowHeight = size.height
-            } else {
-                rowWidth += (rowWidth > 0 ? spacing : 0) + size.width
-                rowHeight = max(rowHeight, size.height)
-            }
-        }
-        totalHeight += rowHeight
-        return CGSize(width: maxWidth == .infinity ? rowWidth : maxWidth, height: totalHeight)
+        flowLayoutSize(
+            sizes: subviews.map { $0.sizeThatFits(.unspecified) },
+            maxWidth: proposal.width ?? .infinity, spacing: spacing)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -332,7 +352,7 @@ private struct FlowLayout: Layout {
         var rowHeight: CGFloat = 0
 
         for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = flowLayoutItemSize(subview.sizeThatFits(.unspecified), maxWidth: maxWidth)
             if x > bounds.minX, x + size.width > bounds.minX + maxWidth {
                 x = bounds.minX
                 y += rowHeight + spacing
