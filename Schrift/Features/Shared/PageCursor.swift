@@ -80,23 +80,28 @@ struct PageCursor: Equatable {
     }
 
     /// A fresh first page landed on a list that already holds `current`. When `keepsLoadedRows`
-    /// (the automatic re-check, for the same account) the fresh page replaces the first page's
-    /// rows and the rows loaded beyond it stay, in their order, minus any the fresh page now
-    /// carries; the cursor is kept, or resumed after the held rows when they came from the cache
-    /// (`ceil(count / pageSize)` pages). Otherwise the list starts again from `fresh`.
+    /// (the automatic re-check, for the same account) the fresh page replaces the rows up to the
+    /// last one it still carries, and the rows after that stay, in their order: a row pushed off
+    /// page 1 by a new one stays, a row deleted from page 1 on the server goes (it sits before
+    /// that point). With no row in common, the rows past the first `pageSize` stay; with no next
+    /// page, the fresh page is the whole list. The cursor is kept, or, when the held rows came
+    /// from the cache, resumed after the whole pages they fill (`count / pageSize`, at least 1),
+    /// so a part page is asked for again and its repeats dropped rather than rows skipped.
+    /// Otherwise the list starts again from `fresh`.
     mutating func applyFirstPage(
         _ fresh: [Document], to current: [Document], hasMore: Bool, keepsLoadedRows: Bool
     ) -> [Document] {
-        guard keepsLoadedRows else {
+        guard keepsLoadedRows, hasMore else {
             reset(hasMore: hasMore)
             return fresh
         }
         let freshIDs = Set(fresh.map(\.id))
-        let tail = current.dropFirst(Self.pageSize).filter { !freshIDs.contains($0.id) }
+        let tailStart = current.lastIndex { freshIDs.contains($0.id) }.map { $0 + 1 } ?? Self.pageSize
+        let tail = current.dropFirst(tailStart).filter { !freshIDs.contains($0.id) }
         if tail.isEmpty {
             reset(hasMore: hasMore)
         } else if !isEstablished {
-            let pagesHeld = (current.count + Self.pageSize - 1) / Self.pageSize
+            let pagesHeld = max(current.count / Self.pageSize, 1)
             reset(hasMore: hasMore)
             nextPage = pagesHeld + 1
         }

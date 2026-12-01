@@ -59,10 +59,14 @@
   successful fetches write through. Recent and shared-with-me page (`PageCursor`), and their entry is the
   **whole list loaded so far**, every page concatenated, so offline shows all of it; the shared entry also
   stores the server's total (`loadSharedWithMeTotalCount`, written and cleared with the list, decremented by
-  `removeDocument`) for Shared's header. An automatic revalidation replaces the first page's rows and keeps
-  the rows loaded beyond them, for the same known account only (`recentDocumentsOwner` /
-  `sharedWithMeDocumentsOwner` after a cold start); pull-to-refresh or another account starts again from
-  page 1. Delete/404/403 purge the **children**
+  `removeDocument`) for Shared's header. An automatic revalidation (`PageCursor.applyFirstPage`) replaces
+  the rows up to the last one the fresh page still carries and keeps the rows after it — a row pushed off
+  page 1 stays, a row deleted from it goes; with nothing in common, the rows past the first 20 — and only
+  for the same known account (`recentDocumentsOwner` / `sharedWithMeDocumentsOwner` after a cold start);
+  a fresh page with no next page is the whole list. After a cold start the cursor resumes after the whole
+  pages the cached rows fill (`count / 20`, at least 1), so a part page is asked for again and its repeats
+  dropped rather than rows skipped. Pull-to-refresh or another account starts again from page 1, and a
+  next page is only loaded and cached for rows fetched for the signed-in account. Delete/404/403 purge the **children**
   store only (the document's own entry *and* its ghost in other parents'
   cached lists); the Home/Shared list caches have no purge path — a deleted
   document drops out of them on the next successful fetch. The children store
