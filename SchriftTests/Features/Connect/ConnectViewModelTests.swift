@@ -340,9 +340,8 @@ final class ConnectViewModelTests: XCTestCase {
         XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
     }
 
-    /// The confirmation's own `Set-Cookie` is installed only after the config fetch, and only
-    /// while this login is still current.
-    func testACurrentConfirmationsSetCookieIsInstalledAfterTheConfigFetch() async throws {
+    /// A current confirmation's own `Set-Cookie` is installed into the shared store.
+    func testACurrentConfirmationsSetCookieIsInstalled() async throws {
         let cookieStorage = FakeCookieStorage()
         let viewModel = makeViewModel(
             cookieStorage: cookieStorage,

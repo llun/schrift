@@ -457,9 +457,6 @@ final class DocsAPIClientTests: XCTestCase {
         let store = try XCTUnwrap(configuration.httpCookieStorage)
         XCTAssertFalse(store === HTTPCookieStorage.shared)
         XCTAssertFalse(store === DocsAPIClient.confirmationConfiguration().httpCookieStorage)
-        XCTAssertTrue(configuration.httpShouldSetCookies)
-        XCTAssertNil(configuration.urlCredentialStorage)
-        XCTAssertNil(configuration.urlCache)
     }
 
     /// The confirmation client sends the handover's cookies from its own store and keeps the

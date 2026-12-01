@@ -110,6 +110,8 @@ final class ConnectViewModel {
             // A fetch that proves nothing (offline, 5xx, undecodable) is *unknown*, never
             // legacy — it signs in normally and the launch gate re-checks next time.
             let configResult = await fetchServerConfig(client)
+            let cookies = await client.confirmationCookies()
+            // The last await: everything below, up to `signIn`, runs with this login current.
             guard isCurrent() else { return }
             let capability = serverCapability(from: configResult)
             if let origin = siteOrigin(for: serverURL) {
@@ -133,8 +135,6 @@ final class ConnectViewModel {
                 errorKey = .server_unsupported
                 return
             }
-            let cookies = await client.confirmationCookies()
-            guard isCurrent() else { return }
             // Only a current confirmation may install its own `Set-Cookie`: a stale one's
             // belongs to a session a later login has already replaced.
             sessionStore.installConfirmationCookies(cookies, replacing: handover, for: serverURL)

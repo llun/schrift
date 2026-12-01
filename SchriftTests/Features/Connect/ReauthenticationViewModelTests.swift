@@ -392,8 +392,10 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertEqual(box.cookie, "docs_sessionid=fake-fresh-session")
     }
 
-    /// A `Set-Cookie` for another domain on the confirmation's answer never reaches the shared store.
-    func testAForeignDomainSetCookieIsNotInstalled() async throws {
+    /// A `Set-Cookie` for another domain on the confirmation's answer never reaches the shared
+    /// store: the private store drops it first. The install's own domain filter is pinned by
+    /// `SessionStoreCookiesTests.testConfirmationCookiesForAnotherDomainAreNotInstalled`.
+    func testAForeignDomainSetCookieNeverReachesTheSharedStore() async throws {
         let cookieStorage = FakeCookieStorage()
         let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
             .init(
