@@ -26,6 +26,8 @@ final class MockURLProtocol: URLProtocol {
         /// discarded after cancellation). Unlike the handler, this runs after
         /// a response gate opens for gated stubs, never merely when the request arrives.
         let onCompletion: (@Sendable () -> Void)?
+        /// Set by `redirect(to:)`. A stubbed 3xx status alone is delivered as the final response.
+        private(set) var redirect: URL?
 
         init(
             statusCode: Int,
@@ -43,6 +45,14 @@ final class MockURLProtocol: URLProtocol {
             self.delay = delay
             self.gate = gate
             self.onCompletion = onCompletion
+        }
+
+        /// A 302 to `url`, handled as URLSession handles a real one: the task's own delegate is asked,
+        /// then the handler answers the request it allows, or the task ends on the 302.
+        static func redirect(to url: URL) -> Stub {
+            var stub = Stub(statusCode: 302, headers: ["Location": url.absoluteString], body: Data(), error: nil)
+            stub.redirect = url
+            return stub
         }
     }
 
@@ -401,9 +411,41 @@ final class MockURLProtocol: URLProtocol {
             client.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client.urlProtocol(self, didLoad: stub.body)
-        client.urlProtocolDidFinishLoading(self)
+        if let target = stub.redirect {
+            redirect(to: target, from: response)
+            return
+        }
+        respond(response, stub.body)
+    }
+
+    private func respond(_ response: HTTPURLResponse, _ body: Data) {
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// The redirect decision is made here, by asking the task's delegate directly: URLSession never
+    /// finishes a `URLProtocol`-backed task whose redirect its delegate refuses, so
+    /// `urlProtocol(_:wasRedirectedTo:redirectResponse:)` would leave a refusal to the 60 s timeout.
+    private func redirect(to target: URL, from response: HTTPURLResponse) {
+        var next = request
+        next.url = target
+        nonisolated(unsafe) let loading = self
+        let decided: @Sendable (URLRequest?) -> Void = { allowed in
+            guard let allowed, let handler = MockURLProtocol.stubHandler else {
+                return loading.respond(response, Data())
+            }
+            let stub = handler(allowed)
+            let landed = HTTPURLResponse(
+                url: target, statusCode: stub.statusCode, httpVersion: "HTTP/1.1", headerFields: stub.headers)
+            loading.respond(landed ?? response, stub.body)
+        }
+        // A task with no delegate of its own follows, as URLSession does by default.
+        guard let task,
+            task.delegate?.urlSession?(
+                .shared, task: task, willPerformHTTPRedirection: response, newRequest: next,
+                completionHandler: decided) != nil
+        else { return decided(next) }
     }
 
     static func makeSession() -> URLSession {

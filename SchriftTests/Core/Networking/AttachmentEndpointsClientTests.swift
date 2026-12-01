@@ -433,4 +433,40 @@ final class AttachmentEndpointsClientTests: XCTestCase {
 
         XCTAssertEqual(url, "https://docs.example.org/media/1111/attachments/2222.jpg")
     }
+    // MARK: - Redirects
+
+    /// A file on the server follows a redirect only within the server: any other host would learn that
+    /// this reader opened the file. Both ways a file is fetched (into memory, streamed to disk) refuse.
+    func testMediaDownloadsFollowARedirectOnlyWithinTheServer() async throws {
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AttachmentEndpointsClientTests.\(UUID().uuidString).mp4")
+        addTeardownBlock { try? FileManager.default.removeItem(at: destination) }
+        for (target, followed) in [
+            ("https://docs.example.org/media/moved.mp4", true),
+            ("https://cdn.example.net/moved.mp4", false),
+            ("http://docs.example.org/media/moved.mp4", false),
+            ("https://docs.example.org:8443/media/moved.mp4", false),
+            ("https://user@docs.example.org/media/moved.mp4", false),
+        ] {
+            let moved = try XCTUnwrap(URL(string: target))
+            let log = RequestRecorder()
+            MockURLProtocol.stubHandler = { request in
+                log.record(request)
+                return request.url?.path == "/media/a.mp4"
+                    ? .redirect(to: moved) : .init(statusCode: 200, headers: [:], body: Data("file".utf8), error: nil)
+            }
+            let client = makeClient()
+
+            let data = try? await client.mediaData(path: "/media/a.mp4")
+            XCTAssertEqual(data, followed ? Data("file".utf8) : nil, target)
+
+            try? FileManager.default.removeItem(at: destination)
+            let streamed: Void? = try? await client.mediaFile(path: "/media/a.mp4", to: destination, byteLimit: 64)
+            XCTAssertEqual(streamed != nil, followed, target)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: destination.path), followed, target)
+
+            XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/media/a.mp4"), 2, target)
+            XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "moved.mp4"), followed ? 2 : 0, target)
+        }
+    }
 }

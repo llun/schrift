@@ -135,8 +135,10 @@ actor DocsAPIClient {
         try await send(path: path, method: "GET", body: nil, accept: accept)
     }
 
+    /// A file's bytes. A redirect is followed only within the server (`ServerMediaRedirects`).
     func getRawData(_ path: String) async throws -> Data {
-        try await performRequest(path: path, method: "GET", body: nil, contentType: nil)
+        try await performRequest(
+            path: path, method: "GET", body: nil, contentType: nil, delegate: ServerMediaRedirects())
     }
 
     /// `getRawData` streamed to `destination` instead of memory (`downloadMediaFile`): refused past
@@ -185,13 +187,15 @@ actor DocsAPIClient {
     /// "Couldn't load documents" and the Offline banner. A `GET` is safe to send twice, and the
     /// retry opens a fresh connection; a second failure is a real one and is thrown as before.
     /// Unsafe methods are never retried — the server may have acted on the first attempt.
-    private func dataRetryingDroppedConnection(for request: URLRequest) async throws -> (Data, URLResponse) {
+    private func dataRetryingDroppedConnection(
+        for request: URLRequest, delegate: (any URLSessionTaskDelegate)?
+    ) async throws -> (Data, URLResponse) {
         do {
-            return try await session.data(for: request)
+            return try await session.data(for: request, delegate: delegate)
         } catch {
             let lostConnection = (error as? URLError)?.code == .networkConnectionLost
             guard lostConnection, request.httpMethod == "GET", !Task.isCancelled else { throw error }
-            return try await session.data(for: request)
+            return try await session.data(for: request, delegate: delegate)
         }
     }
 
@@ -210,7 +214,7 @@ actor DocsAPIClient {
     /// `CancellationError` (the session changed under a request that waited).
     private func performRequest(
         path: String, method: String, body: Data?, contentType: String?, accept: String? = nil,
-        isCurrent: (@Sendable () -> Bool)? = nil
+        isCurrent: (@Sendable () -> Bool)? = nil, delegate: (any URLSessionTaskDelegate)? = nil
     ) async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw DocsAPIError.network("Invalid path: \(path)")
@@ -253,7 +257,7 @@ actor DocsAPIClient {
         // timeout fires, and the monitor needs to know it began long before that.
         let startedAt = ContinuousClock.now
         do {
-            (data, response) = try await dataRetryingDroppedConnection(for: request)
+            (data, response) = try await dataRetryingDroppedConnection(for: request, delegate: delegate)
         } catch {
             if isConnectivityFailure(error) {
                 onTransportOutcome(.unreachable, startedAt)

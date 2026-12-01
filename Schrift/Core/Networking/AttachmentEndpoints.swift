@@ -116,10 +116,9 @@ extension DocsAPIClient {
     /// and rebuilds the path from validated parts; this re-checks because it is
     /// the layer that actually issues the request.
     ///
-    /// Cookies authenticate it via the shared storage, like every other request.
-    /// Known attachment-only residual (image requests block cross-origin redirects): `URLSession` follows
-    /// redirects, so a same-origin path the trusted server 302s off-origin still
-    /// leaks. A redirect-blocking session is the fix and is a separate change.
+    /// Cookies authenticate it via the shared storage, like every other request. A redirect is
+    /// followed only within the server, for the same reason: a same-origin path the server 302s
+    /// elsewhere would leak the same things.
     func mediaData(path: String) async throws -> Data {
         guard isSameOriginPath(path) else { throw DocsAPIError.network("Invalid media path") }
         return try await getRawData(path)
