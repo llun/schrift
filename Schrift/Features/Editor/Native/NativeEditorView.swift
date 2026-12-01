@@ -665,6 +665,8 @@ extension NativeEditorView {
                 .accessibilityIdentifier("nativeEditor.recovery.text")
             HStack(spacing: DocsSpacing.spaceSM) {
                 Button(loc[.native_editor_recovery_insert]) { input.insertRecovery(recovery) }
+                    // A page that takes no text (read-only, or stopped after a failure) cannot insert it.
+                    .disabled(!isEditing || input.isFrozen)
                     .accessibilityIdentifier("nativeEditor.recovery.insert")
                 Button(loc[.native_editor_recovery_copy]) { input.copyRecovery(recovery) }
                     .accessibilityIdentifier("nativeEditor.recovery.copy")

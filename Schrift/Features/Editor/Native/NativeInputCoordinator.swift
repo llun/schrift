@@ -126,6 +126,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         case moveBlock(id: String, destination: NativeMoveDestination, onSettled: ((Bool) -> Void)?)
     }
     @ObservationIgnored private var intents: [Intent] = []
+    /// Editing ended with input still in flight: a step, or keys held behind one (see
+    /// `whileFinishingInputAfterEditing`).
+    @ObservationIgnored private var finishesInputAfterEditing = false
     /// Body focus asked to seed an empty document while input was busy or resetting.
     @ObservationIgnored private var pendingSeed = false
     /// Blocks whose predictions the session refused: typing there is a barrier.
@@ -567,9 +570,13 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         let stale = staleAfterDrain
         staleAfterDrain = []
-        if !stale.isEmpty { needsSelectionRefresh = true }
-        asOneKeyboardChange(if: !stale.isEmpty) {
-            for id in stale { handle(.stale(commandID: id), selection: nil) }
+        if !stale.isEmpty {
+            needsSelectionRefresh = true
+            whileFinishingInputAfterEditing {
+                asOneKeyboardChange {
+                    for id in stale { handle(.stale(commandID: id), selection: nil) }
+                }
+            }
         }
         if needsSelectionRefresh { refreshSelectionMarks() }
         if pendingSeed, !isBusy, !compositionOwnsView {
@@ -1109,15 +1116,31 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return surface.predictions.contains { !answered.contains($0.commandID) }
     }
 
+    /// What was done while the view was editable still applies once Done has made it read-only: the
+    /// keys held behind a step, and the retry of a step that comes back out of date. The view is
+    /// editable for exactly as long as `body` applies them.
+    private func whileFinishingInputAfterEditing(_ body: () -> Void) {
+        let reopens =
+            finishesInputAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !compositionOwnsView
+        if reopens { view?.isEditable = true }
+        defer { if reopens { view?.isEditable = false } }
+        body()
+    }
+
     private func replayIntents() {
-        // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
-        while !isBusy, !compositionOwnsView, !intents.isEmpty {
-            switch intents.removeFirst() {
-            case .insert(let text): typeKey(text)
-            case .deleteBackward: deleteKey()
-            case .moveBlock(let id, let destination, let onSettled):
-                if !moveBlock(id, to: destination, onSettled: onSettled) {
-                    onSettled?(false)
+        // Until the last step from before Done has answered: its retry is input from then too.
+        defer { if intents.isEmpty, barrier == nil { finishesInputAfterEditing = false } }
+        guard !isBusy, !compositionOwnsView, !intents.isEmpty else { return }
+        whileFinishingInputAfterEditing {
+            // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
+            while !isBusy, !compositionOwnsView, !intents.isEmpty {
+                switch intents.removeFirst() {
+                case .insert(let text): typeKey(text)
+                case .deleteBackward: deleteKey()
+                case .moveBlock(let id, let destination, let onSettled):
+                    if !moveBlock(id, to: destination, onSettled: onSettled) {
+                        onSettled?(false)
+                    }
                 }
             }
         }
@@ -1131,6 +1154,24 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         intents.append(intent)
         return true
+    }
+
+    /// Held keys that are no longer typed where they were meant: their text is kept as a recovery entry.
+    private func recoverKeysHeldAfterEditing() {
+        var held = ""
+        for intent in intents {
+            switch intent {
+            case .insert(let typed): held += typed
+            // A Backspace takes back the key held before it. One aimed at the page's own text has nothing here.
+            case .deleteBackward: if !held.isEmpty { held.removeLast() }
+            case .moveBlock: break
+            }
+        }
+        intents = []
+        finishesInputAfterEditing = false
+        if !held.isEmpty, let block = blockSelection()?.start.0 ?? surface.blocks.first?.id {
+            composition.recover(held, blockID: block)
+        }
     }
 
     private func settleDroppedMoveIntents(_ dropped: [Intent]) {
@@ -1391,6 +1432,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             if barrier != nil, directInsertion == nil, !selection.isRestoring {
                 userSelection = blockSelection().map { ($0, barrierShown.count) }
             }
+            // A selection made after Done is the reader's: keys still held are not typed over it, and the
+            // view is not reopened for a step from before, so a text step that comes back out of date is
+            // dropped with the input notice.
+            if finishesInputAfterEditing, !view.isEditable, !selection.isRestoring { recoverKeysHeldAfterEditing() }
         }
         lastCaret = view.selectedRange.location
         selection.selectionDidChange()
@@ -2181,6 +2226,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             }
         }
         intents = keptIntents
+        finishesInputAfterEditing = !keptIntents.isEmpty || barrier != nil
         view?.blockDragController?.invalidatePendingDropFeedback()
         view?.blockDragController?.cancelDrag()
         view?.blockDragController?.updateHandle()
@@ -2370,7 +2416,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             let href = (NativeMarkSelection.common(in: surface.blocks, index: surface.rangeIndex, range: range) ?? [])
                 .first { $0.key == NativeMark.link }.flatMap { YBlockProjection.linkHref(from: $0.valueJSON) }
             let label = NativeClipboard.plainText(for: range, surface: surface, serverOrigin: serverOrigin) ?? ""
-            return NativeLinkTarget(range: range, label: label, href: href)
+            return NativeLinkTarget(range: range, label: label, href: href, revision: canonicalRevision)
         }
         guard let entry = surface.rangeIndex.entry(atUTF16: range.location),
             let position = surface.rangeIndex.position(for: entry.blockID),
@@ -2378,19 +2424,44 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         else { return nil }
         let offset = range.location - entry.textRange.location
         guard let link = NativeMarkSelection.linkRange(surface.blocks[position].runs, at: offset) else {
-            return NativeLinkTarget(range: range, label: "", href: nil)
+            return NativeLinkTarget(
+                range: range, label: "", href: nil, revision: canonicalRevision, caretBlock: entry.blockID)
         }
         let linkRange = NSRange(location: entry.textRange.location + link.range.lowerBound, length: link.range.count)
         let label = NativeClipboard.plainText(for: linkRange, surface: surface, serverOrigin: serverOrigin) ?? ""
-        return NativeLinkTarget(range: linkRange, label: label, href: link.href)
+        return NativeLinkTarget(range: linkRange, label: label, href: link.href, revision: canonicalRevision)
     }
 
-    /// Saves the sheet with the classic editor's URL rules; false keeps it
-    /// open. An unchanged label is one mark command; a new or edited label
-    /// is typed with the link (one block only).
+    /// What the sheet opened on, as the document has it now. A peer's edit while the sheet was open moves
+    /// or rewrites the text, and the sheet's range is from before.
+    private func relocated(_ target: NativeLinkTarget) -> NativeLinkTarget? {
+        // Nothing changed while the sheet was open and its range still reads the same: it is exact.
+        // (A prediction rolled back or typed meanwhile moves text without a new revision.)
+        let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
+        let block = surface.rangeIndex.entry(atUTF16: target.range.location)?.blockID
+        if target.revision == canonicalRevision, text == target.label,
+            target.caretBlock == nil || target.caretBlock == block
+        {
+            return target
+        }
+        // The selection follows a peer's edits, so it names the same text wherever that text is now.
+        // A caret has no text: it must still be in its block, not where a deleted block left it.
+        if let now = linkTarget(), now.label == target.label, now.href == target.href,
+            now.caretBlock == target.caretBlock
+        {
+            return now
+        }
+        noticeKey = .native_editor_range_unavailable
+        return nil
+    }
+
+    /// Saves the sheet. False keeps it open (the address is not a link, or nothing can be formatted
+    /// now); a refusal closes it with a notice. An unchanged label is one mark command; a new or
+    /// edited label is typed with the link (one block only).
     @discardableResult
     func applyLink(label: String, url: String, to target: NativeLinkTarget) -> Bool {
         guard canFormat, let href = sanitizedLinkURL(url) else { return false }
+        guard let target = relocated(target) else { return true }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let text = trimmed.isEmpty ? href : trimmed
         let mark = TextMark(key: NativeMark.link, valueJSON: NativeMark.linkValue(href))
@@ -2417,7 +2488,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     @discardableResult
     func removeLink(_ target: NativeLinkTarget) -> Bool {
-        guard canFormat, target.range.length > 0 else { return false }
+        guard canFormat, target.range.length > 0, let target = relocated(target) else { return false }
         return applyMarks([TextMark(key: NativeMark.link, valueJSON: "null")], over: target.range)
     }
 

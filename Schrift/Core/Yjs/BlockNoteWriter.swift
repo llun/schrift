@@ -576,16 +576,17 @@ struct BlockNoteWriter {
     /// `splitBlock`), and the last line's block (`start` itself for one line)
     /// takes `end`'s content after `endOffset`. Every block between is removed,
     /// and `end` when it is not `start`, so one empty line joins `end` into
-    /// `start`. The new text inherits the marks at `startOffset`; new lines are
-    /// unmarked. Both targets must be live siblings in one group with `start`
-    /// first. The caller validates every block between (this writer removes
-    /// them whatever they hold) and that `newIDs` are unused. Code, toggles
-    /// (their split depends on view state) and nested children that would move
-    /// or be removed throw before anything is written.
+    /// `start`. The first line takes `marks` (nil inherits the marks at
+    /// `startOffset`); new lines are unmarked. Both targets must be live
+    /// siblings in one group with `start` first. The caller validates every
+    /// block between (this writer removes them whatever they hold) and that
+    /// `newIDs` are unused. Code, toggles (their split depends on view state)
+    /// and nested children that would move or be removed throw before anything
+    /// is written.
     @discardableResult
     func replaceRange(
         from start: Target, at startOffset: Int, to end: Target, at endOffset: Int, lines: [String],
-        newIDs: [String]
+        newIDs: [String], marks: YTextAttributes? = nil
     ) throws -> Data {
         let same = start.item === end.item
         for target in [start, end] {
@@ -631,7 +632,7 @@ struct BlockNoteWriter {
             if !lines[0].isEmpty {
                 let current = try inline(start.element, block: start.id)
                 let (text, offset) = try textPosition(tx, element: start.element, parts: current, at: lower)
-                try text.insert(UInt(offset), lines[0], nil)
+                try text.insert(UInt(offset), lines[0], marks)
             }
             if lines.count == 1, !same { try append(tx, suffix, into: start.element) }
             var left = start.item

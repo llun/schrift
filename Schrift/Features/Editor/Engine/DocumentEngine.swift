@@ -638,11 +638,24 @@ final class DocumentEngine {
                 let first = index.entries[command.blockID]?.containerItem,
                 let last = index.entries[range.endBlockID]?.containerItem
             else { throw DocumentEngineError.unsupportedNativeInput }
+            // The first line is typed at `startOffset`, so it takes typing's marks: a link does not grow from
+            // its end. Nil when Yjs inherits the same, so those writes keep their bytes.
+            var marks: YTextAttributes?
+            if let start = index.entries[command.blockID], start.isSimpleText {
+                let replaced = range.startOffset..<(lower == upper ? range.endOffset : units.count)
+                let typing =
+                    replaced.isEmpty
+                    ? NativeMarkSelection.typing(start.runs, at: range.startOffset)
+                    : NativeMarkSelection.typing(start.runs, replacing: replaced)
+                if !NativeMarkSelection.same(typing, NativeMarkSelection.inherited(start.runs, at: range.startOffset)) {
+                    marks = YTextAttributes(typing.map { ($0.key, $0.valueJSON) })
+                }
+            }
             write = {
                 try self.writer.replaceRange(
                     from: try self.writer.indexedTarget(first, id: command.blockID), at: range.startOffset,
                     to: try self.writer.indexedTarget(last, id: range.endBlockID), at: range.endOffset,
-                    lines: lines, newIDs: ids)
+                    lines: lines, newIDs: ids, marks: marks)
             }
             caret = {
                 guard let id = ids.last, let line = lines.last else {

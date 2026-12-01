@@ -392,6 +392,77 @@ final class NativeRangeCommandTests: NativeEditingTestCase {
         XCTAssertEqual(restoredRevision, 2)
     }
 
+    /// A link does not grow from its end. Text pasted there with a line break is one range command,
+    /// and its first line stays out of the link, as a typed character does.
+    func testAMultiLinePasteAfterALinkStaysOutOfTheLink() async throws {
+        let harness = try await makeHarness()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        try select(harness, from: (Self.firstID, 0), to: (Self.firstID, 5))
+        let target = try XCTUnwrap(harness.input.linkTarget())
+        let linked = await harness.run { harness.input.applyLink(label: "First", url: "example.com/a", to: target) }
+        XCTAssertTrue(linked)
+
+        setSelection(harness, NSRange(location: 5, length: 0))
+        let pasted = await harness.run {
+            harness.input.replace(range: NSRange(location: 5, length: 0), with: "one\ntwo")
+        }
+        XCTAssertTrue(pasted)
+        XCTAssertEqual(Array(texts(session).prefix(2)), ["Firstone", "two paragraph."])
+        let inLink = try block(session, Self.firstID).runs.filter { $0.marks.contains { $0.key == "link" } }
+        XCTAssertEqual(inLink.map(\.text), ["First"], "the pasted line is not part of the link")
+    }
+
+    /// The same when the selection runs on into the next block: what is typed takes the place of the text
+    /// after the link.
+    func testTypingOverASelectionFromALinksEndAcrossBlocksStaysOutOfTheLink() async throws {
+        let harness = try await makeHarness()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        try select(harness, from: (Self.firstID, 0), to: (Self.firstID, 5))
+        let target = try XCTUnwrap(harness.input.linkTarget())
+        let linked = await harness.run { harness.input.applyLink(label: "First", url: "example.com/a", to: target) }
+        XCTAssertTrue(linked)
+
+        try select(harness, from: (Self.firstID, 5), to: (Self.secondID, 6))
+        await harness.settle()
+        harness.view.insertText("X")
+        await harness.settle()
+        XCTAssertEqual(texts(session).first, "FirstX paragraph has bold words inside it.")
+        let inLink = try block(session, Self.firstID).runs.filter { $0.marks.contains { $0.key == "link" } }
+        XCTAssertEqual(inLink.map(\.text), ["First"], "the typed character is not part of the link")
+    }
+
+    /// Bold does grow from its end, so a first line pasted there is bold. After a bold link it keeps the
+    /// bold and leaves the link.
+    func testAMultiLinePasteAfterBoldTextStaysBold() async throws {
+        for linked in [false, true] {
+            let harness = try await makeHarness()
+            addTeardownBlock { await harness.close() }
+            let session = harness.session
+            if linked {
+                try select(harness, from: (Self.secondID, 21), to: (Self.secondID, 31))
+                let target = try XCTUnwrap(harness.input.linkTarget())
+                let applied = await harness.run {
+                    harness.input.applyLink(label: "bold words", url: "example.com/a", to: target)
+                }
+                XCTAssertTrue(applied)
+            }
+            let end = NSRange(location: try location(session, Self.secondID, 31), length: 0)
+            setSelection(harness, end)
+            let pasted = await harness.run { harness.input.replace(range: end, with: "one\ntwo") }
+            XCTAssertTrue(pasted)
+            XCTAssertEqual(Array(texts(session)[1...2]), ["Second paragraph has bold wordsone", "two inside it."])
+            let runs = try block(session, Self.secondID).runs
+            XCTAssertEqual(
+                runs.filter { $0.marks.contains { $0.key == "bold" } }.map(\.text).joined(), "bold wordsone",
+                "linked: \(linked)")
+            XCTAssertEqual(
+                runs.filter { $0.marks.contains { $0.key == "link" } }.map(\.text), linked ? ["bold words"] : [])
+            await harness.close()
+        }
+    }
+
     // MARK: - Node oracle (yjs 13.6.33 + BlockNote 0.56.0 captures)
 
     /// Deleting from one paragraph's end to the next one's start is the same
