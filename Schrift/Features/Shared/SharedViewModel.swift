@@ -17,6 +17,18 @@ final class SharedViewModel {
     /// document's accesses after the list lands. Absent ⇒ date-only subtitle,
     /// no avatars.
     var enrichment: [UUID: SharedRowEnrichment] = [:]
+    /// The server's total, from the last page it answered (or the cache offline). The list
+    /// pages, so it can hold fewer rows than this; nil when no total is known.
+    private(set) var totalCount: Int?
+    /// What the header counts: the server's total, or the rows loaded when no total is known.
+    var documentCount: Int { totalCount ?? rawDocuments.count }
+    /// The next page past the rows loaded (`loadMore`).
+    private(set) var cursor = PageCursor()
+    /// The end row: nothing offline or past the last page.
+    var loadMoreState: LoadMoreState { cursor.state(isOffline: isOffline) }
+    /// The account the rows were fetched for (or cached under). An automatic re-check keeps the
+    /// rows loaded beyond the first page only for that same, known account.
+    private var rowsOwner: UUID?
     /// A list load is in flight. Whether that shows as a placeholder is decided
     /// by `showsLoadingPlaceholder`.
     var isLoading = false
@@ -100,11 +112,16 @@ final class SharedViewModel {
 
         if let withMe = cache.loadSharedWithMeDocuments() {
             rawDocuments = withMe
+            totalCount = cache.loadSharedWithMeTotalCount()
+            rowsOwner = cache.sharedWithMeDocumentsOwner()
             hasLoaded = true
         }
     }
 
     private func dropDeletedDocument(_ documentID: UUID) {
+        if rawDocuments.contains(where: { $0.id == documentID }), let totalCount {
+            self.totalCount = max(totalCount - 1, 0)
+        }
         rawDocuments.removeAll { $0.id == documentID }
         enrichment[documentID] = nil
         // A fetch already in flight was issued before the DELETE and would write the row back,
@@ -176,6 +193,8 @@ final class SharedViewModel {
             if let withMe = cache.loadSharedWithMeDocuments() {
                 pinRevision = -1
                 rawDocuments = withMe
+                totalCount = cache.loadSharedWithMeTotalCount()
+                rowsOwner = cache.sharedWithMeDocumentsOwner()
                 hasLoaded = true
             }
             loadFailedOffline = false
@@ -187,9 +206,9 @@ final class SharedViewModel {
         let availabilityToken = availability.token
         let hadCache = hasLoaded
         isLoading = true
-        let withMe: [Document]
+        let firstPage: PaginatedResponse<Document>
         do {
-            withMe = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at").results
+            firstPage = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at")
         } catch {
             guard generation == loadGeneration else { return }
             // A cancelled load learned nothing: not offline, not an error (see Home's `load`).
@@ -225,17 +244,19 @@ final class SharedViewModel {
         }
         // Anything deleted while this was in flight is dropped before it can be applied or
         // cached — the fetch predates the DELETE and cannot know.
-        let surviving = withMe.filter { !deletedSinceLoad.contains($0.id) }
+        let surviving = firstPage.results.filter { !deletedSinceLoad.contains($0.id) }
+        // A pull to refresh or another account starts again from page 1; the automatic re-check
+        // replaces page 1's rows and keeps the ones loaded beyond them.
+        let rows = cursor.applyFirstPage(
+            surviving, to: rawDocuments.filter { !deletedSinceLoad.contains($0.id) },
+            hasMore: firstPage.next != nil,
+            keepsLoadedRows: !userInitiated && pinOwner != nil && rowsOwner == pinOwner)
         pinRevision = fetchedPinRevision
-        if rawDocuments != surviving { rawDocuments = surviving }
+        if rawDocuments != rows { rawDocuments = rows }
+        totalCount = firstPage.count
+        rowsOwner = pinOwner
         saveCoordinator?.pins.didReadFlags(surviving, ownerUserID: pinOwner, fetchedAt: fetchedPinRevision)
-        cache.saveSharedWithMeDocuments(
-            saveCoordinator?.pins.applyingFlags(
-                surviving, ownerUserID: signedInUser.userID, fetchedAt: fetchedPinRevision, includePending: false)
-                ?? surviving,
-            // The account this load ran under: what lets the editor's `[[` picker offer these
-            // rows to that account only.
-            fetchedFor: pinOwner)
+        saveToCache(rows, owner: pinOwner, pinRevision: fetchedPinRevision)
         hasLoaded = true
         loadFailedOffline = false
         errorKey = nil
@@ -247,13 +268,62 @@ final class SharedViewModel {
         // shared can't keep showing stale avatars, and the dictionary can't grow
         // without bound across a long session. Surviving entries are overwritten
         // as fresh accesses land.
-        let currentIDs = Set(surviving.map(\.id))
+        let currentIDs = Set(rows.map(\.id))
         enrichment = enrichment.filter { currentIDs.contains($0.key) }
 
         // Enrichment runs *outside* the list-load do/catch above and never
         // throws — so a decorative accesses failure can never be caught there
-        // and misreported as a failed document list (offline / errorKey).
-        await enrich(documents: surviving, generation: generation, availabilityToken: availabilityToken)
+        // and misreported as a failed document list (offline / errorKey). The fresh page, plus
+        // any row kept from beyond it that has none yet; the others keep what they have.
+        let freshIDs = Set(surviving.map(\.id))
+        await enrich(
+            documents: rows.filter { freshIDs.contains($0.id) || enrichment[$0.id] == nil },
+            generation: generation, availabilityToken: availabilityToken)
+    }
+
+    /// Every page loaded is cached, so offline shows all of them, with the server's total.
+    private func saveToCache(_ rows: [Document], owner: UUID?, pinRevision: Int) {
+        cache.saveSharedWithMeDocuments(
+            saveCoordinator?.pins.applyingFlags(
+                rows, ownerUserID: signedInUser.userID, fetchedAt: pinRevision, includePending: false) ?? rows,
+            totalCount: totalCount,
+            // The account this load ran under: what lets the editor's `[[` picker offer these
+            // rows to that account only.
+            fetchedFor: owner)
+    }
+
+    /// The next page, when the end row scrolls into view or Try again is tapped. Nothing offline,
+    /// past the last page or while one is in flight. A failure keeps the rows and marks the end
+    /// row (`loadMoreState`), never `errorKey`; a page that lands after the list started again
+    /// (pull to refresh, another account) is dropped.
+    func loadMore() async {
+        guard !isOffline, let cursorGeneration = cursor.begin() else { return }
+        let page = cursor.nextPage
+        let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
+        let owner = signedInUser.userID
+        let availabilityToken = availability.token
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+        } catch {
+            cursor.fail(generation: cursorGeneration)
+            return
+        }
+        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner else {
+            cursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard cursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        let added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        let rows = appendingPage(added, to: rawDocuments)
+        let newRows = Array(rows.dropFirst(rawDocuments.count))
+        rawDocuments = rows
+        totalCount = response.count
+        saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: fetchedPinRevision)
+        saveToCache(rows, owner: rowsOwner, pinRevision: pinRevision)
+        // Dropped only by a load that starts from here on; one that landed during the request
+        // kept these rows (or the cursor generation would have dropped them above).
+        await enrich(documents: newRows, generation: loadGeneration, availabilityToken: availabilityToken)
     }
 
     /// Fetch each document's accesses concurrently and resolve avatars +
