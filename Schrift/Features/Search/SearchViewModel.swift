@@ -475,7 +475,7 @@ final class SearchViewModel {
     }
 
     func clearRecent() {
-        store.clear()
+        store.clearSignedInAccount()
         recentSearches = store.searches
     }
 }

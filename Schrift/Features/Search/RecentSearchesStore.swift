@@ -36,6 +36,12 @@ final class RecentSearchesStore {
         userDefaults.set(addingRecentSearch(query, to: searches), forKey: key)
     }
 
+    /// The signed-in account's list only: what Search's Clear removes.
+    func clearSignedInAccount() {
+        guard let key else { return }
+        userDefaults.removeObject(forKey: key)
+    }
+
     /// Every account's list, and the one earlier builds kept for everyone.
     func clear() {
         for key in userDefaults.dictionaryRepresentation().keys where key.hasPrefix(Self.keyPrefix) {
