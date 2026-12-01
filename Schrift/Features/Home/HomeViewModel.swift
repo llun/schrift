@@ -90,6 +90,15 @@ final class HomeViewModel {
     @ObservationIgnored
     private var mergedRecents: (version: Int, owner: UUID?, pinnedIDs: [UUID], fetched: [Document], merged: [Document])?
     private var rawSearchResults: [Document] = []
+    /// The next page of Recent past the rows loaded (`loadMoreRecent`). Pinned is one page.
+    private(set) var recentCursor = PageCursor()
+    /// The next page of the inline search results (`loadMoreSearchResults`); every search starts it again.
+    private(set) var searchCursor = PageCursor()
+    var recentLoadMoreState: LoadMoreState { recentCursor.state(isOffline: isOffline) }
+    var searchLoadMoreState: LoadMoreState { searchCursor.state(isOffline: isOffline) }
+    /// The account the recents rows were fetched for (or cached under). An automatic re-check
+    /// keeps the rows loaded beyond the first page only for that same, known account.
+    private var recentRowsOwner: UUID?
     var isLoading = false
     /// True from the first keystroke until the search that answers it lands, so the screen
     /// does not claim "No Results" before the server has answered.
@@ -310,6 +319,7 @@ final class HomeViewModel {
         rawPinnedDocuments = cache.loadPinnedDocuments()
         if let recents = cache.loadRecentDocuments() {
             rawRecentDocuments = recents
+            recentRowsOwner = cache.recentDocumentsOwner()
             hasKnownFetchedList = true
         }
     }
@@ -358,7 +368,10 @@ final class HomeViewModel {
             // fresh install `insertIntoListCaches` correctly declines to write a cache that
             // was never fetched, so this assignment would drop the document that just synced
             // out of every list, with no way back while the toggle is on.
-            if let cachedRecents { rawRecentDocuments = cachedRecents }
+            if let cachedRecents {
+                rawRecentDocuments = cachedRecents
+                recentRowsOwner = cache.recentDocumentsOwner()
+            }
             hasKnownFetchedList = cachedRecents != nil
             loadFailedOffline = false
             clearLoadError()
@@ -392,7 +405,7 @@ final class HomeViewModel {
                 ordering: "-updated_at"
             )
             let fetchedPinned = try await pinnedPage.results
-            let fetchedRecent = try await recentPage.results
+            let recentResponse = try await recentPage
             guard generation == loadGeneration else { return }
             guard availability.permitsResponse(for: availabilityToken) else {
                 isLoading = false
@@ -401,7 +414,7 @@ final class HomeViewModel {
             // Anything deleted while this was in flight is dropped before it can be applied or
             // cached — the fetch predates the DELETE and cannot know.
             let pinned = stablePinnedOrder(fetchedPinned.filter { !deletedSinceLoad.contains($0.id) })
-            let recent = fetchedRecent.filter { !deletedSinceLoad.contains($0.id) }
+            let recent = recentResponse.results.filter { !deletedSinceLoad.contains($0.id) }
             // …and a pin made here while this was in flight is folded back in, for the same
             // reason and by the same rule: filter, never cancel. Retiring the confirmed
             // overrides happens inside this guard, so only the winning fetch may retire one.
@@ -414,13 +427,20 @@ final class HomeViewModel {
             let moved = applyMoveOverrides(
                 recent: overlaid.recent, overrides: moveOverrides, generation: generation)
             for documentID in moved.confirmed { moveOverrides[documentID] = nil }
+            // A pull to refresh or another account starts Recent again from page 1; the automatic
+            // re-check replaces page 1's rows and keeps the ones loaded beyond them.
+            let recents = recentCursor.applyFirstPage(
+                moved.recent, to: rawRecentDocuments.filter { !deletedSinceLoad.contains($0.id) },
+                hasMore: recentResponse.next != nil,
+                keepsLoadedRows: !userInitiated && pinOwner != nil && recentRowsOwner == pinOwner)
+            recentRowsOwner = pinOwner
             listPinRevision = pinRevision
             // Only assign what changed: an identical refresh must not invalidate every reader
             // of these arrays (and the `recentDocuments` memo with them) for no visible reason.
             if rawPinnedDocuments != overlaid.pinned { rawPinnedDocuments = overlaid.pinned }
-            if rawRecentDocuments != moved.recent { rawRecentDocuments = moved.recent }
+            if rawRecentDocuments != recents { rawRecentDocuments = recents }
             let cacheProjection = saveCoordinator.pins.resolve(
-                pinned: overlaid.pinned, recent: moved.recent, ownerUserID: signedInUser.userID,
+                pinned: overlaid.pinned, recent: recents, ownerUserID: signedInUser.userID,
                 fetchedAt: pinRevision, includePending: false)
             // Stamped with the account this load ran under, so a reader that must not cross
             // accounts (the editor's `[[` picker) can tell these rows from a previous user's.
@@ -455,6 +475,7 @@ final class HomeViewModel {
             // that the online path re-seeds nowhere but `init`.
             if let cachedRecents = cache.loadRecentDocuments() {
                 rawRecentDocuments = cachedRecents
+                recentRowsOwner = cache.recentDocumentsOwner()
                 hasKnownFetchedList = true
             }
             // A transport failure can explain this failed load, but HTTP errors
@@ -478,6 +499,80 @@ final class HomeViewModel {
         if generation == loadGeneration {
             isLoading = false
         }
+    }
+
+    /// The next page of Recent, when its end row scrolls into view or Try again is tapped.
+    /// Nothing offline (Work Offline included), past the last page or while one is in flight. The
+    /// new rows go through page 1's filters (deletions, pin and move overrides, pin flag reads),
+    /// repeats are dropped, and the whole list is cached. A failure marks the end row, never
+    /// `errorKey`; a page that lands after the list started again from page 1 is dropped.
+    func loadMoreRecent() async {
+        guard !isOffline, let cursorGeneration = recentCursor.begin() else { return }
+        let page = recentCursor.nextPage
+        let generation = loadGeneration
+        let pinRevision = saveCoordinator.pins.revision
+        let owner = signedInUser.userID
+        let availabilityToken = availability.token
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.listDocuments(
+                isFavorite: nil, isCreatorMe: nil, ordering: "-updated_at", page: page)
+        } catch {
+            recentCursor.fail(generation: cursorGeneration)
+            return
+        }
+        guard availability.permitsResponse(for: availabilityToken), signedInUser.userID == owner else {
+            recentCursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard recentCursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        var added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        // Flags only, as for search results: retiring an override is page 1's call.
+        for (documentID, isFavorite) in favoriteOverrides {
+            added = applyingFavoriteFlag(added, documentID: documentID, isFavorite: isFavorite)
+        }
+        // A move that landed after this request was issued; a promoted row it re-inserts is
+        // already listed and dropped as a repeat below.
+        added = applyMoveOverrides(recent: added, overrides: moveOverrides, generation: generation).recent
+        rawRecentDocuments = appendingPage(added, to: rawRecentDocuments)
+        saveCoordinator.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: pinRevision)
+        let cacheProjection = saveCoordinator.pins.resolve(
+            pinned: rawPinnedDocuments, recent: rawRecentDocuments, ownerUserID: owner,
+            fetchedAt: listPinRevision, includePending: false)
+        cache.saveRecentDocuments(cacheProjection.recent, fetchedFor: recentRowsOwner)
+    }
+
+    /// The next page of the inline search results, by the same rules as `loadMoreRecent`; dropped
+    /// when another search began or the query changed while it was in flight.
+    func loadMoreSearchResults() async {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isOffline, !trimmed.isEmpty, let cursorGeneration = searchCursor.begin() else { return }
+        let page = searchCursor.nextPage
+        let generation = searchGeneration
+        let pinRevision = saveCoordinator.pins.revision
+        let owner = signedInUser.userID
+        let availabilityToken = availability.token
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.searchDocuments(query: trimmed, page: page)
+        } catch {
+            searchCursor.fail(generation: cursorGeneration)
+            return
+        }
+        guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken),
+            signedInUser.userID == owner,
+            searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+        else {
+            searchCursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard searchCursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        var added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        for (documentID, isFavorite) in favoriteOverrides {
+            added = applyingFavoriteFlag(added, documentID: documentID, isFavorite: isFavorite)
+        }
+        rawSearchResults = appendingPage(added, to: rawSearchResults)
+        saveCoordinator.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: pinRevision)
     }
 
     /// Explicit pull-to-refresh: unlike the passive on-appear revalidation it
@@ -534,6 +629,9 @@ final class HomeViewModel {
     func search() async {
         searchGeneration += 1
         let generation = searchGeneration
+        // Every search starts its results again from page 1, and a page in flight for the
+        // previous one is dropped.
+        searchCursor.reset(hasMore: false)
         let pinRevision = saveCoordinator.pins.revision
         let pinOwner = signedInUser.userID
         guard !availability.isOffline else {
@@ -573,6 +671,7 @@ final class HomeViewModel {
             }
             searchPinRevision = pinRevision
             rawSearchResults = results
+            searchCursor.reset(hasMore: page.next != nil)
             // A search that succeeds retires its own earlier failure; other errors stay.
             if errorKey == .home_error_search { clearError() }
             saveCoordinator.pins.didReadFlags(
