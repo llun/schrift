@@ -1,0 +1,34 @@
+SchriftTests/Features/Editor/DocumentSaveCoordinatorTestCase.swift
+  s_4fb28ab57323fe::t_0680d80654848e 63-64,69
+docs/standards/persistence.md
+  s_4fb28ab57323fe::t_0680d80654848e 68-72,282-283
+SchriftTests/Features/Editor/PendingDraftStoreTests.swift
+  s_4fb28ab57323fe::t_0680d80654848e 415-540
+Schrift/Features/Editor/PendingDraftStore.swift
+  s_4fb28ab57323fe::t_0680d80654848e 41-44,55-56,67,77-84,97-101,103-108,114-116,124-128,131-132,136-137,140,142,144-146,148,154-156,160,163,175-179,183,185-186,200-201,204,215-217,221-229,234-240,243,264-265,281-310,370-371,375-376,378-381,387-388,391,400-401,405-406,415,417-424
+  s_4fb28ab57323fe::t_570b6c6706d82f 129
+SchriftTests/Features/Editor/DocumentSaveCoordinatorServerTests.swift
+  s_4fb28ab57323fe::t_49a42bbfd66966 1-92
+Schrift/App/SchriftApp.swift
+  s_4fb28ab57323fe::t_0680d80654848e 28-29,31,33
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_4fb28ab57323fe::t_0680d80654848e 460,483-484,538-541,561-564,584-586,669-671,674,679-682,684,941-943
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_0680d80654848e 967-974,976-989,1075-1080
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ab1a3f21c0b46ebaf3e6fc6d913973f6648122c4",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
