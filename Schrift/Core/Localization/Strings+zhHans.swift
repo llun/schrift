@@ -354,7 +354,6 @@ enum Strings_zhHans {
             "开启后，您打开过的文档即使离线也可以在此设备上阅读和编辑。",
         .profile_appearance: "外观",
         .profile_language: "语言",
-        .profile_notifications: "通知",
         .profile_work_offline: "离线工作",
         .native_editor_preserved_block: "%@（已保留，暂不可编辑）",
         .native_editor_unknown_block: "不支持的块",

@@ -354,7 +354,6 @@ enum Strings_zhHant {
             "開啟後，您開啟過的文件即使離線也能在此裝置上閱讀和編輯。",
         .profile_appearance: "外觀",
         .profile_language: "語言",
-        .profile_notifications: "通知",
         .profile_work_offline: "離線工作",
         .native_editor_preserved_block: "%@（已保留，暫不可編輯）",
         .native_editor_unknown_block: "不支援的區塊",

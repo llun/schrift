@@ -1260,9 +1260,9 @@ Final Profile structure (matches the screenshot exactly):
 1. **USER** — one static row: `account_circle` + email (no chevron, not tappable).
 2. **PREFERENCES** (footer: work-offline explainer) —
    - **Appearance** (`moon`) → value = current appearance → opens Appearance sheet.
+   - **Theme** (`contrast`) → value = current theme → opens Theme sheet.
    - **Language** (`translate`) → value = current language autonym → opens
      Language sheet.
-   - **Notifications** (`bell`) → `Switch` (`schrift.notifications`).
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
    - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →
@@ -1270,7 +1270,7 @@ Final Profile structure (matches the screenshot exactly):
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row.
+5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static

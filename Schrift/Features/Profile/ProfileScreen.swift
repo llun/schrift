@@ -18,7 +18,6 @@ struct ProfileScreen: View {
     /// when a coordinator reports quarantined drafts.
     var saveCoordinator: DocumentSaveCoordinator? = nil
 
-    @AppStorage("schrift.notifications") private var notificationsEnabled: Bool = true
     @AppStorage("schrift.workOffline") private var workOffline: Bool = false
 
     @State private var isConfirmingDisconnect = false
@@ -256,9 +255,6 @@ struct ProfileScreen: View {
                 showsChevron: true,
                 action: { showLanguageSheet = true }
             )
-            ProfileTrailingRow(icon: .notifications, title: loc[.profile_notifications]) {
-                Switch(isOn: $notificationsEnabled)
-            }
             ProfileTrailingRow(icon: .cloud_off, title: loc[.profile_work_offline]) {
                 Switch(
                     isOn: Binding(
@@ -324,9 +320,10 @@ struct ProfileScreen: View {
 
     private var signOutSection: some View {
         ListSection {
+            // Asks first, with the server row's alert: signing out removes this device's cached pages and files.
             ListRow(
                 icon: .logout, title: loc[.profile_sign_out], isDestructive: true,
-                action: onSignOut)
+                action: { isConfirmingDisconnect = true })
         }
     }
 }

@@ -373,7 +373,6 @@ enum Strings_sl {
             "Ko je vklopljeno, lahko dokumente, ki ste jih odprli, v tej napravi berete in urejate tudi brez povezave.",
         .profile_appearance: "Videz",
         .profile_language: "Jezik",
-        .profile_notifications: "Obvestila",
         .profile_work_offline: "Delo brez povezave",
         .native_editor_preserved_block: "%@ (ohranjeno, še ni mogoče urejati)",
         .native_editor_unknown_block: "Nepodprt blok",
