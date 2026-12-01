@@ -251,7 +251,8 @@ final class PendingAttachmentStore {
     /// whose placeholder no document references any more, and reading a corrupt blob as "no
     /// records exist" would instead make every *surviving* placeholder record-less — each one a
     /// document whose saves are held with no way to answer but deleting the image. **Owed by the
-    /// replay work**: that pass must refuse to run at all while this is true.
+    /// replay work**: that pass must refuse to run at all while this is true. Nothing consults it
+    /// yet.
     ///
     /// **Sticky across launches**, like the create store's and unlike `PendingDraftStore`'s
     /// detection-only flag. Quarantining preserves the bytes, but on its own the live key comes

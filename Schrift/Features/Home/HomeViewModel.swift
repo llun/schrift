@@ -829,7 +829,7 @@ final class HomeViewModel {
     /// a document the user can never see again. Failing closed with the ordinary error is the
     /// honest outcome; it needs one successful `/users/me/` ever, on any launch.
     ///
-    /// Nil too when the native editor is on and no server setup is saved: there is no
+    /// Nil too when no server setup is saved: there is no
     /// collaboration org to seed a replica from, so it shows `create.needs_online` rather than
     /// mint a classic draft the old editor would own.
     private func createLocalDocument() -> Document? {

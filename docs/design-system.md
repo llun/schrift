@@ -652,9 +652,8 @@
 > (Options, Share, Version history, Appearance, Language); the two **form** sheets
 > (Link editor, Re-auth) keep a `NavigationStack` + Cancel/Save toolbar — they
 > host a form, not a list.
-> `ProfileRowDivider` consequently has **no remaining call sites** and was
-> removed, as was the now-orphaned `common.done` L10n key
-> — both sheets use `common.close` for the accessibility label. This
+> Rows in these sheets have no dividers, and both sheets use `common.close` for the
+> accessibility label. This
 > is now a **standing rule**: *every list inside a sheet/dialog is flat* (boxless,
 > dividerless, on `surfacePage` under a `SheetHeader`); grouped `ListSection`
 > cards are reserved for the **tab screens** (Profile, Shared). See
@@ -1403,7 +1402,7 @@ padding `0/16/6`, footer padding `6/16/0`) already matches and is preserved (sti
 used by the Shared and Profile tab screens). (The **Options, Share, and
 Version-history sheets** were later flattened to boxless, dividerless menus under
 a `SheetHeader` — see the 2026-07-12 amendments at the top and the flat-sheet
-pattern in [`standards/design-system.md`](standards/design-system.md); `ProfileRowDivider` was removed.)
+pattern in [`standards/design-system.md`](standards/design-system.md).)
 
 ### 8.4 Sheets & scrolling (the "share dialog scroll" fix)
 
@@ -1807,8 +1806,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   `.scrollPosition(id:anchor: .top)` binding.
 >   *(Superseded 2026-08-17: the `.scrollPosition(id:)` mechanism described here
 >   never worked — see the amendment at the end of this file for what replaced it
->   and why. The perf rationale is also narrower than stated: the store is kept
->   non-observable so scrolling invalidates nothing needlessly, but the
+>   and why. The perf rationale is also narrower than stated: the
 >   per-block re-parse it warns of was **measured and does not occur** — a probe
 >   counting `markdownInlineText` calls recorded none across a scroll, because
 >   `MarkdownBlockView`'s inputs are all `Equatable` and SwiftUI skips its body.)*

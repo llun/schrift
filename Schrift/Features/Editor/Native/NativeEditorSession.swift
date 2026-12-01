@@ -1050,7 +1050,7 @@ final class NativeEditorSession {
 }
 
 /// Why the native surface has no document to show. The native route owns the
-/// screen for these: there is no classic fallback once the native editor is on.
+/// screen for these: there is no other editor to fall back to.
 enum NativeOpenUnavailable: Equatable, Sendable {
     /// The config or raw-state fetch failed: a network error, a 4xx/5xx, or a
     /// throw anywhere in the fetch task.
@@ -1094,7 +1094,7 @@ final class NativeEditorOpen {
         case loading
         case native(NativeEditorSession)
         /// A server document with waiting classic edits (classic draft, queued classic save,
-        /// or checkpointed create) opened while the native editor is on. Rendered read-only
+        /// or checkpointed create) being opened. Rendered read-only
         /// inside the native shell until the edits sync or are resolved/discarded.
         case waitingClassicEdits
         /// The marker says native owns this document, but its replica is
@@ -1165,7 +1165,7 @@ final class NativeEditorOpen {
         /// The page cannot open natively: pending delete, waiting classic work (an unsent
         /// local page included), a cached body, or nothing at all.
         case pendingWork
-        /// Waiting classic edits arrived mid-fetch while the native editor is on.
+        /// Waiting classic edits arrived mid-fetch.
         case waitingClassicEdits
         case unavailable(NativeOpenUnavailable)
         /// `ability`: the server's `abilities.update` and `abilities.mention` (nil: not asked, or no answer).

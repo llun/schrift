@@ -382,8 +382,7 @@
   multi-row sections (Shared's document list, Profile's Preferences/Server
   sections) render flat, matching the handoff.
   **The sheets are all flat too:** Options, Share, and Version-history are boxless
-  lists under a `SheetHeader` (see the next bullet), so **`ProfileRowDivider`
-  was removed**. Don't add inter-row hairlines back onto a tab screen or sheet
+  lists under a `SheetHeader` (see the next bullet), with no inter-row dividers. Don't add inter-row hairlines back onto a tab screen or sheet
   without checking the handoff first — the flatness is deliberate.
 - **Sheets use `.presentationDetents` + `.presentationDragIndicator(.visible)`**
   (Share, Options, Version history, the Appearance/Language pickers) instead of
