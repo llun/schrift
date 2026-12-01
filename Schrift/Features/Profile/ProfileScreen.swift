@@ -18,7 +18,6 @@ struct ProfileScreen: View {
     /// when a coordinator reports quarantined drafts.
     var saveCoordinator: DocumentSaveCoordinator? = nil
 
-    @AppStorage("schrift.notifications") private var notificationsEnabled: Bool = true
     @AppStorage("schrift.workOffline") private var workOffline: Bool = false
 
     @State private var isConfirmingDisconnect = false
@@ -256,9 +255,6 @@ struct ProfileScreen: View {
                 showsChevron: true,
                 action: { showLanguageSheet = true }
             )
-            ProfileTrailingRow(icon: .notifications, title: loc[.profile_notifications]) {
-                Switch(isOn: $notificationsEnabled)
-            }
             ProfileTrailingRow(icon: .cloud_off, title: loc[.profile_work_offline]) {
                 Switch(
                     isOn: Binding(

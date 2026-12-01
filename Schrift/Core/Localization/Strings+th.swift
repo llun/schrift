@@ -356,7 +356,6 @@ enum Strings_th {
             "เมื่อเปิดใช้งาน เอกสารที่คุณเปิดไว้จะยังอ่านและแก้ไขได้บนอุปกรณ์นี้แม้ไม่มีการเชื่อมต่อ",
         .profile_appearance: "รูปลักษณ์",
         .profile_language: "ภาษา",
-        .profile_notifications: "การแจ้งเตือน",
         .profile_work_offline: "ทำงานออฟไลน์",
         .native_editor_preserved_block: "%@ (เก็บรักษาไว้ ยังแก้ไขไม่ได้)",
         .native_editor_unknown_block: "บล็อกที่ไม่รองรับ",

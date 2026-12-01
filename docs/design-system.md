@@ -1262,7 +1262,6 @@ Final Profile structure (matches the screenshot exactly):
    - **Appearance** (`moon`) → value = current appearance → opens Appearance sheet.
    - **Language** (`translate`) → value = current language autonym → opens
      Language sheet.
-   - **Notifications** (`bell`) → `Switch` (`schrift.notifications`).
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
    - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →

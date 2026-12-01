@@ -373,7 +373,6 @@ enum Strings_en {
         .theme_specimen_chip: "Roadmap",
         .profile_appearance: "Appearance",
         .profile_language: "Language",
-        .profile_notifications: "Notifications",
         .profile_work_offline: "Work offline",
         .native_editor_preserved_block: "%@ (preserved, not editable yet)",
         .native_editor_unknown_block: "Unsupported block",

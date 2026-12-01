@@ -365,7 +365,6 @@ enum Strings_de {
             "Wenn aktiviert, bleiben von Ihnen geöffnete Dokumente auf diesem Gerät auch ohne Verbindung les- und bearbeitbar.",
         .profile_appearance: "Erscheinungsbild",
         .profile_language: "Sprache",
-        .profile_notifications: "Benachrichtigungen",
         .profile_work_offline: "Offline arbeiten",
         .native_editor_preserved_block: "%@ (erhalten, noch nicht bearbeitbar)",
         .native_editor_unknown_block: "Nicht unterstützter Block",

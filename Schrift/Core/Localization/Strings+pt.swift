@@ -361,7 +361,6 @@ enum Strings_pt {
             "Quando ativado, os documentos que você abriu podem ser lidos e editados neste dispositivo sem conexão.",
         .profile_appearance: "Aparência",
         .profile_language: "Idioma",
-        .profile_notifications: "Notificações",
         .profile_work_offline: "Trabalhar offline",
         .native_editor_preserved_block: "%@ (preservado, ainda não editável)",
         .native_editor_unknown_block: "Bloco não suportado",

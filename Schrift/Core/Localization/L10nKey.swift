@@ -418,7 +418,6 @@ enum L10nKey: String, CaseIterable, Sendable {
     case theme_specimen_chip = "theme.specimen.chip"
     case profile_appearance = "profile.appearance"  // "Appearance"
     case profile_language = "profile.language"  // "Language"
-    case profile_notifications = "profile.notifications"  // "Notifications"
     case profile_work_offline = "profile.work_offline"  // "Work offline"
     case native_editor_preserved_block = "native.editor.preserved_block"
     case native_editor_unknown_block = "native.editor.unknown_block"

@@ -361,7 +361,6 @@ enum Strings_it {
             "Se attivo, i documenti aperti restano leggibili e modificabili su questo dispositivo anche senza connessione.",
         .profile_appearance: "Aspetto",
         .profile_language: "Lingua",
-        .profile_notifications: "Notifiche",
         .profile_work_offline: "Lavora offline",
         .native_editor_preserved_block: "%@ (conservato, non ancora modificabile)",
         .native_editor_unknown_block: "Blocco non supportato",

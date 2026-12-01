@@ -362,7 +362,6 @@ enum Strings_fr {
             "Lorsque cette option est activée, les documents que vous avez ouverts restent consultables et modifiables sur cet appareil sans connexion.",
         .profile_appearance: "Apparence",
         .profile_language: "Langue",
-        .profile_notifications: "Notifications",
         .profile_work_offline: "Travailler hors ligne",
         .native_editor_preserved_block: "%@ (préservé, pas encore modifiable)",
         .native_editor_unknown_block: "Bloc non pris en charge",

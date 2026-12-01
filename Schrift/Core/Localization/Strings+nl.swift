@@ -363,7 +363,6 @@ enum Strings_nl {
             "Indien ingeschakeld, blijven geopende documenten op dit apparaat leesbaar en bewerkbaar zonder verbinding.",
         .profile_appearance: "Weergave",
         .profile_language: "Taal",
-        .profile_notifications: "Meldingen",
         .profile_work_offline: "Offline werken",
         .native_editor_preserved_block: "%@ (behouden, nog niet bewerkbaar)",
         .native_editor_unknown_block: "Niet-ondersteund blok",
