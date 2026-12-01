@@ -3,6 +3,9 @@ import Foundation
 struct BlockShortcutMatch: Equatable {
     let kind: BlockKind
     let remainderText: String
+    /// The number a typed "3. " starts its list at; nil for 1 (or 0), where a list starts anyway, and
+    /// past 999,999, the largest `start` the document engine takes (the item still converts).
+    var listStart: Int? = nil
 }
 
 /// Notion-style typing shortcuts: when a paragraph's text starts with a
@@ -64,8 +67,13 @@ private func detectNumberedShortcut(text: String) -> BlockShortcutMatch? {
         index = text.index(after: index)
     }
     guard digits >= 1, digits <= 9, index < text.endIndex else { return nil }
+    let digitsEnd = index
     guard text[index] == "." || text[index] == ")" else { return nil }
     index = text.index(after: index)
     guard index < text.endIndex, text[index] == " " else { return nil }
-    return BlockShortcutMatch(kind: .numberedItem, remainderText: String(text[text.index(after: index)...]))
+    // Non-ASCII numerals parse to nil and still convert, as before.
+    let number = Int(String(text[text.startIndex..<digitsEnd]))
+    return BlockShortcutMatch(
+        kind: .numberedItem, remainderText: String(text[text.index(after: index)...]),
+        listStart: number.flatMap { (2...999_999).contains($0) ? $0 : nil })
 }

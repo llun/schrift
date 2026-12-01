@@ -42,7 +42,14 @@ final class MarkdownShortcutsTests: XCTestCase {
     func testNumberedShortcuts() {
         XCTAssertEqual(detectMarkdownShortcut(text: "1. "), BlockShortcutMatch(kind: .numberedItem, remainderText: ""))
         XCTAssertEqual(
-            detectMarkdownShortcut(text: "12) go"), BlockShortcutMatch(kind: .numberedItem, remainderText: "go"))
+            detectMarkdownShortcut(text: "12) go"),
+            BlockShortcutMatch(kind: .numberedItem, remainderText: "go", listStart: 12))
+        XCTAssertEqual(detectMarkdownShortcut(text: "3. ")?.listStart, 3)
+        XCTAssertNil(detectMarkdownShortcut(text: "1. ")?.listStart)
+        XCTAssertNil(detectMarkdownShortcut(text: "0. ")?.listStart)
+        // Past the largest start the document takes, the item still converts, counting from 1.
+        XCTAssertEqual(detectMarkdownShortcut(text: "1000000. ")?.kind, .numberedItem)
+        XCTAssertNil(detectMarkdownShortcut(text: "1000000. ")?.listStart)
         XCTAssertNil(detectMarkdownShortcut(text: "1.missing space"))
     }
 

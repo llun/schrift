@@ -73,6 +73,8 @@ enum Strings_de {
         .search_title: "Suche",
         .search_placeholder: "Alle Dokumente durchsuchen",
         .search_recent: "Letzte Suchen",
+        .search_recent_clear: "Löschen",
+        .search_recent_clear_label: "Letzte Suchen löschen",
         .search_quick: "Schnellzugriff",
         .search_quick_empty: "Angeheftete Dokumente werden hier angezeigt.",
         .search_empty_title: "Keine Dokumente gefunden",

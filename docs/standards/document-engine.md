@@ -391,7 +391,8 @@ classic-editor fallback.
   `setBlockType`s in one transaction, as BlockNote's suggestion menu does. **Markdown typing
   shortcuts** reuse `.blockType` for block prefixes (a paragraph starting with `# `, `## `,
   `### `, `- `, `* `, `+ `, `1. `, `1) `, `[] `, `[ ] `, `[x] ` or `> ` converts on its
-  trailing space, headings 4–6 stay literal, and a triple-backtick fence converts on Return
+  trailing space, a number above 1 (`3. `) also sets the list's `start`, as BlockNote's
+  input rule does, headings 4–6 stay literal, and a triple-backtick fence converts on Return
   with its language prop; only plain paragraphs, never table cells, locked blocks or scoped
   sources) and use `.markShortcut` for inline marks (`**x**`/`__x__` bold, `*x*`/`_x_` italic,
   `` `x` `` code, `~~x~~` strike: closing delimiter removes both delimiters and formats the

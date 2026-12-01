@@ -103,7 +103,15 @@ struct SearchScreen: View {
     private var emptyQueryContent: some View {
         if !viewModel.recentSearches.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                sectionLabel(loc[.search_recent], icon: .history)
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    sectionLabel(loc[.search_recent], icon: .history)
+                    Spacer(minLength: DocsSpacing.spaceXS)
+                    // Recent searches are only a shortcut, so clearing them asks nothing.
+                    DocsButton(title: loc[.search_recent_clear], variant: .tertiary, color: .brand, size: .small) {
+                        viewModel.clearRecent()
+                    }
+                    .accessibilityLabel(loc[.search_recent_clear_label])
+                }
                 RecentSearchesFlow(terms: viewModel.recentSearches) { term in
                     viewModel.selectRecent(term)
                 }

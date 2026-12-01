@@ -69,6 +69,8 @@ enum Strings_zhHans {
         .search_title: "搜索",
         .search_placeholder: "搜索所有文档",
         .search_recent: "最近搜索",
+        .search_recent_clear: "清除",
+        .search_recent_clear_label: "清除最近搜索",
         .search_quick: "快速访问",
         .search_quick_empty: "已置顶的文档会显示在这里。",
         .search_empty_title: "未找到文档",

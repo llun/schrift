@@ -72,6 +72,8 @@ enum Strings_en {
         .search_title: "Search",
         .search_placeholder: "Search all documents",
         .search_recent: "Recent searches",
+        .search_recent_clear: "Clear",
+        .search_recent_clear_label: "Clear recent searches",
         .search_quick: "Quick access",
         .search_quick_empty: "Pinned documents will appear here.",
         .search_empty_title: "No documents found",

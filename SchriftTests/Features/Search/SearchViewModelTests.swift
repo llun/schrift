@@ -370,6 +370,26 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(store.searches.isEmpty)
     }
 
+    /// Search's Clear removes the signed-in account's searches, never another account's.
+    func testClearRecentLeavesAnotherAccountsList() {
+        let defaults = UserDefaults(suiteName: "SearchViewModelTests.clear.\(UUID().uuidString)")!
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        let store = RecentSearchesStore(userDefaults: defaults)
+        let other = UUID()
+        signedIn.remember(other)
+        store.add("Budget")
+        signedIn.remember(UUID())
+        let viewModel = makeViewModel(store: store)
+        viewModel.query = "Roadmap"
+        viewModel.recordSearch()
+
+        viewModel.clearRecent()
+
+        XCTAssertTrue(viewModel.recentSearches.isEmpty)
+        signedIn.remember(other)
+        XCTAssertEqual(store.searches, ["Budget"], "another account's list stays")
+    }
+
     func testSelectRecentSetsTheQuery() {
         let viewModel = makeViewModel()
         viewModel.selectRecent("Roadmap")

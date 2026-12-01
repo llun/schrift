@@ -72,6 +72,8 @@ enum Strings_it {
         .search_title: "Cerca",
         .search_placeholder: "Cerca in tutti i documenti",
         .search_recent: "Ricerche recenti",
+        .search_recent_clear: "Cancella",
+        .search_recent_clear_label: "Cancella ricerche recenti",
         .search_quick: "Accesso rapido",
         .search_quick_empty: "I documenti bloccati appariranno qui.",
         .search_empty_title: "Nessun documento trovato",

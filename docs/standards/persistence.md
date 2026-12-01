@@ -312,4 +312,5 @@
   "not provably the same account" rule as the login web view's site data) and at sign-out —
   from `signIn` and `signOut`, **not** `forgetSignedInIdentity()`, which also runs when the
   same account re-logs in and would empty the list every time.
-  The search screen re-reads the list when the session changes.
+  The search screen re-reads the list when the session changes, and its Clear button empties the
+  signed-in account's.
