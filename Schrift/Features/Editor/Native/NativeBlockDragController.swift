@@ -92,8 +92,8 @@ enum NativeBlockDragMetrics {
     /// Short hold on the `⋮⋮` handle so quick scrolls still pass through while
     /// grabbing the handle feels immediate.
     static let handlePressDuration: TimeInterval = 0.15
-    /// Hold duration on non-text cards (matching classic leaf drag) so quick
-    /// taps still open the card's editor or inspector.
+    /// Hold duration on non-text cards so quick taps still open the card's
+    /// editor or inspector.
     static let cardPressDuration: TimeInterval = 0.4
     /// Distance from the top or bottom visible edge that engages auto-scroll.
     static let autoScrollEdgeThreshold: CGFloat = DocsSpacing.space3XL

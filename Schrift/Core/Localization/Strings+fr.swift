@@ -209,8 +209,6 @@ enum Strings_fr {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Vous travaillez sur la copie enregistrée sur cet appareil",
-        .editor_update_available: "Document mis à jour · appuyez pour actualiser",
-        .editor_update_available_a11y: "Document mis à jour. Appuyez pour actualiser.",
         .editor_back_to_top: "Retour en haut",
         .editor_back_to_top_a11y: "Retour au début du document",
         .editor_attachment_pending: "En attente d'envoi",
@@ -257,11 +255,9 @@ enum Strings_fr {
 
         // Editor - errors
         .editor_pending_delete: "Ce document est en attente de suppression.",
-        .editor_error_load: "Impossible de charger ce document. Tirez vers le bas pour réessayer.",
         .editor_error_refresh: "Impossible d’actualiser. Veuillez réessayer.",
         .editor_error_add_subpage: "Impossible d’ajouter la sous-page. Veuillez réessayer.",
         .editor_error_open_link: "Impossible d’ouvrir ce lien. Veuillez réessayer.",
-        .editor_error_add_photo: "Impossible d’ajouter la photo. Veuillez réessayer.",
         .editor_unavailable: "Ce document n’est plus disponible.",
         .editor_unavailable_with_draft:
             "Ce document n’est plus disponible. Vos modifications non enregistrées sont conservées sur cet appareil.",
@@ -331,7 +327,6 @@ enum Strings_fr {
         .editor_attachment_offline: "Disponible une fois en ligne",
         .editor_attachment_a11y: "Pièce jointe : %@. %@",
         .editor_attachment_not_previewable: "Aperçu impossible ici",
-        .editor_error_add_file: "Impossible d'ajouter le fichier. Veuillez réessayer.",
         .editor_error_file_too_large: "Ce fichier est trop volumineux.",
         .editor_slash_file: "Fichier",
         .editor_slash_math_block: "Bloc mathématique",

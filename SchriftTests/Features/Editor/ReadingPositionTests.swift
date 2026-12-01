@@ -328,14 +328,6 @@ final class ReadingPositionTests: XCTestCase {
         XCTAssertNil(topVisibleBlockID(in: [UUID(): CGRect(x: 0, y: -200, width: 300, height: 100)]))
     }
 
-    @MainActor func testAnchorStoreKeepsTheLastKnownTopBlockThroughAnEmptyReport() {
-        let store = EditorScrollAnchorStore()
-        let id = UUID()
-        store.noteBlockFrames([id: CGRect(x: 0, y: 10, width: 300, height: 100)])
-        store.noteBlockFrames([:])
-        XCTAssertEqual(store.lastTopVisibleBlockID, id)
-    }
-
     // MARK: - Session
 
     @MainActor private func makeSession(

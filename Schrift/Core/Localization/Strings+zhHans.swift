@@ -204,8 +204,6 @@ enum Strings_zhHans {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "正在使用保存在此设备上的副本",
-        .editor_update_available: "文档已更新 · 点按以刷新",
-        .editor_update_available_a11y: "文档已更新。点按以刷新。",
         .editor_back_to_top: "回到顶部",
         .editor_back_to_top_a11y: "回到文档开头",
         .editor_attachment_pending: "等待上传",
@@ -249,11 +247,9 @@ enum Strings_zhHans {
 
         // Editor - errors
         .editor_pending_delete: "此文档正在等待删除。",
-        .editor_error_load: "无法加载此文档。下拉刷新以重试。",
         .editor_error_refresh: "无法刷新。请重试。",
         .editor_error_add_subpage: "无法添加子页面。请重试。",
         .editor_error_open_link: "无法打开该链接。请重试。",
-        .editor_error_add_photo: "无法添加照片。请重试。",
         .editor_unavailable: "此文档已不可用。",
         .editor_unavailable_with_draft:
             "此文档已不可用。你未保存的更改已保留在此设备上。",
@@ -323,7 +319,6 @@ enum Strings_zhHans {
         .editor_attachment_offline: "联网后可用",
         .editor_attachment_a11y: "附件：%@。%@",
         .editor_attachment_not_previewable: "无法在此预览",
-        .editor_error_add_file: "无法添加文件。请重试。",
         .editor_error_file_too_large: "该文件过大。",
         .editor_slash_file: "文件",
         .editor_slash_math_block: "数学公式块",

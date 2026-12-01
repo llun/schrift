@@ -642,19 +642,18 @@
 > **Share** and **Version-history** sheets were migrated onto the same flat
 > chrome: a `SheetHeader` (inline `title2` title + circular close) over a
 > **boxless** body drawn on `surfacePage`, dropping the `NavigationStack` +
-> `Done` toolbar, the `ListSection` cards, and every `ProfileRowDivider` /
+> `Done` toolbar, the `ListSection` cards, and every inter-row divider /
 > section divider. Kept: their section-label eyebrows, Share's **bounded members
 > list** (`ShareSheetLayout.membersMaxHeight`) and confirmation dialogs, and
 > Version-history's pinned **"Restore on the web"** row. This **supersedes**
-> §8.3's "`ProfileRowDivider` stays for Share/Version-history" note (rewritten
+> §8.3's "inter-row divider stays for Share/Version-history" note (rewritten
 > inline) and §8.4's present-tense description of these sheets as `NavigationStack`
 > + "Done" wrappers. **Every menu/action/picker sheet now uses `SheetHeader`**
 > (Options, Share, Version history, Appearance, Language); the two **form** sheets
 > (Link editor, Re-auth) keep a `NavigationStack` + Cancel/Save toolbar — they
 > host a form, not a list.
-> `ProfileRowDivider` consequently has **no remaining call sites** (retained as
-> the grouped-separator primitive), and the now-orphaned `common.done` L10n key
-> was removed — both sheets use `common.close` for the accessibility label. This
+> Rows in these sheets have no dividers, and both sheets use `common.close` for the
+> accessibility label. This
 > is now a **standing rule**: *every list inside a sheet/dialog is flat* (boxless,
 > dividerless, on `surfacePage` under a `SheetHeader`); grouped `ListSection`
 > cards are reserved for the **tab screens** (Profile, Shared). See
@@ -1061,9 +1060,8 @@ returns `Equatable` raw values, view converts to `Color` at render — and stays
 unit-testable without SwiftUI. Resolver tests assert invariants over both the
 light and dark fields (see §4.5), not per-variant hex mirrors.
 
-`InlineTextStyle` (editor link color) and `listRowTitleColorHex` (ListRow
-destructive/primary) also resolve raw hex → route them through adaptive tokens /
-dark counterparts. `Avatar` accent backgrounds keep their hue in dark (white
+`listRowTitleColorHex` (ListRow destructive/primary) also resolves raw hex →
+route it through adaptive tokens / dark counterparts. `Avatar` accent backgrounds keep their hue in dark (white
 initials read on both); the **accent palette is identical** in dark.
 
 ### 4.3 The dark palette (authoritative values)
@@ -1389,10 +1387,10 @@ The handoff `ListSection` defaults to `divided={true}` (a 1pt `border-default`
 hairline between rows, inset **52pt** when the row has a leading icon, else
 **16pt**), but **every multi-row section on the tab screens turns it off**:
 
-- **Shared** documents list — `divided={false}`. The current app inserts a
-  `ProfileRowDivider()` between every shared row → **remove them** (flat rows).
+- **Shared** documents list — `divided={false}`. The shared rows are flat (no
+  inter-row dividers).
 - **Profile** — Preferences and Server sections are `divided={false}` in the
-  handoff → **remove** their inter-row `ProfileRowDivider()`s. (Single-row
+  handoff → flat rows, no inter-row dividers. (Single-row
   sections — User, About, Sign out — have no dividers regardless.)
 - **Home** document sections are already flat (correct — keep).
 
@@ -1404,8 +1402,7 @@ padding `0/16/6`, footer padding `6/16/0`) already matches and is preserved (sti
 used by the Shared and Profile tab screens). (The **Options, Share, and
 Version-history sheets** were later flattened to boxless, dividerless menus under
 a `SheetHeader` — see the 2026-07-12 amendments at the top and the flat-sheet
-pattern in [`standards/design-system.md`](standards/design-system.md); `ProfileRowDivider` consequently has no
-remaining call sites.)
+pattern in [`standards/design-system.md`](standards/design-system.md).)
 
 ### 8.4 Sheets & scrolling (the "share dialog scroll" fix)
 
@@ -1806,15 +1803,10 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   `ScrollView`s, so the offset used to be discarded: tapping a paragraph three
 >   screens down opened the editor at the very top. Both canvases now name their
 >   rows with `EditorScrollTarget` under a `.scrollTargetLayout()` and share one
->   `.scrollPosition(id:anchor: .top)` binding. It is backed by
->   `EditorScrollAnchorStore`, a plain (deliberately **not** `@Observable`)
->   reference type — routing scroll updates through `@State` would invalidate
->   `EditorView` on every change, and the reading surface re-runs
->   `AttributedString(markdown:)` and an `NSDataDetector` pass per block.
+>   `.scrollPosition(id:anchor: .top)` binding.
 >   *(Superseded 2026-08-17: the `.scrollPosition(id:)` mechanism described here
 >   never worked — see the amendment at the end of this file for what replaced it
->   and why. The perf rationale is also narrower than stated: the store is kept
->   non-observable so scrolling invalidates nothing needlessly, but the
+>   and why. The perf rationale is also narrower than stated: the
 >   per-block re-parse it warns of was **measured and does not occur** — a probe
 >   counting `markdownInlineText` calls recorded none across a scroll, because
 >   `MarkdownBlockView`'s inputs are all `Equatable` and SwiftUI skips its body.)*

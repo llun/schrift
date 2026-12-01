@@ -206,8 +206,6 @@ enum Strings_th {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "กำลังทำงานกับสำเนาที่บันทึกไว้บนอุปกรณ์นี้",
-        .editor_update_available: "เอกสารมีการอัปเดต · แตะเพื่อรีเฟรช",
-        .editor_update_available_a11y: "เอกสารมีการอัปเดต แตะเพื่อรีเฟรช",
         .editor_back_to_top: "กลับขึ้นด้านบน",
         .editor_back_to_top_a11y: "กลับไปที่จุดเริ่มต้นของเอกสาร",
         .editor_attachment_pending: "รอการอัปโหลด",
@@ -251,11 +249,9 @@ enum Strings_th {
 
         // Editor - errors
         .editor_pending_delete: "เอกสารนี้กำลังรอการลบ",
-        .editor_error_load: "โหลดเอกสารนี้ไม่ได้ ดึงลงเพื่อรีเฟรชแล้วลองอีกครั้ง",
         .editor_error_refresh: "รีเฟรชไม่ได้ โปรดลองอีกครั้ง",
         .editor_error_add_subpage: "เพิ่มหน้าย่อยไม่ได้ โปรดลองอีกครั้ง",
         .editor_error_open_link: "เปิดลิงก์นั้นไม่ได้ โปรดลองอีกครั้ง",
-        .editor_error_add_photo: "เพิ่มรูปภาพไม่ได้ โปรดลองอีกครั้ง",
         .editor_unavailable: "เอกสารนี้ไม่พร้อมใช้งานอีกต่อไป",
         .editor_unavailable_with_draft:
             "เอกสารนี้ไม่พร้อมใช้งานอีกต่อไป การเปลี่ยนแปลงที่ยังไม่ได้บันทึกของคุณถูกเก็บไว้บนอุปกรณ์นี้",
@@ -325,7 +321,6 @@ enum Strings_th {
         .editor_attachment_offline: "ใช้ได้เมื่อออนไลน์",
         .editor_attachment_a11y: "ไฟล์แนบ: %@ %@",
         .editor_attachment_not_previewable: "ไม่สามารถแสดงตัวอย่างที่นี่ได้",
-        .editor_error_add_file: "เพิ่มไฟล์ไม่สำเร็จ โปรดลองใหม่",
         .editor_error_file_too_large: "ไฟล์นี้มีขนาดใหญ่เกินไป",
         .editor_slash_file: "ไฟล์",
         .editor_slash_math_block: "บล็อกคณิตศาสตร์",

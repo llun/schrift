@@ -120,11 +120,11 @@ struct AttachmentCardView: View {
 
     @ViewBuilder private var content: some View {
         switch state {
-        case .cached(let fileURL):
+        case .cached:
             if attachmentIsPreviewable(display) {
                 Button {
                     // Revalidated through the loader rather than opening
-                    // `fileURL` directly: eviction can delete the file while
+                    // the cached file directly: eviction can delete the file while
                     // this card sits on screen (the reading surface is not
                     // lazy, so an off-screen card never re-runs its `.task`),
                     // and QuickLook on a deleted path is a blank sheet with no

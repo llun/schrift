@@ -212,8 +212,6 @@ enum Strings_de {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Du arbeitest an der auf diesem Gerät gespeicherten Kopie",
-        .editor_update_available: "Dokument aktualisiert · zum Aktualisieren tippen",
-        .editor_update_available_a11y: "Dokument aktualisiert. Zum Aktualisieren tippen.",
         .editor_back_to_top: "Nach oben",
         .editor_back_to_top_a11y: "Zurück zum Anfang des Dokuments",
         .editor_attachment_pending: "Warten auf Upload",
@@ -260,11 +258,9 @@ enum Strings_de {
 
         // Editor - errors
         .editor_pending_delete: "Dieses Dokument wartet auf die Löschung.",
-        .editor_error_load: "Dieses Dokument konnte nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
         .editor_error_refresh: "Aktualisierung fehlgeschlagen. Bitte versuche es erneut.",
         .editor_error_add_subpage: "Unterseite konnte nicht hinzugefügt werden. Bitte versuche es erneut.",
         .editor_error_open_link: "Der Link konnte nicht geöffnet werden. Bitte versuche es erneut.",
-        .editor_error_add_photo: "Foto konnte nicht hinzugefügt werden. Bitte versuche es erneut.",
         .editor_unavailable: "Dieses Dokument ist nicht mehr verfügbar.",
         .editor_unavailable_with_draft:
             "Dieses Dokument ist nicht mehr verfügbar. Deine ungespeicherten Änderungen bleiben auf diesem Gerät erhalten.",
@@ -334,7 +330,6 @@ enum Strings_de {
         .editor_attachment_offline: "Verfügbar, sobald online",
         .editor_attachment_a11y: "Anhang: %@. %@",
         .editor_attachment_not_previewable: "Kann hier nicht angezeigt werden",
-        .editor_error_add_file: "Datei konnte nicht hinzugefügt werden. Bitte erneut versuchen.",
         .editor_error_file_too_large: "Diese Datei ist zu groß.",
         .editor_slash_file: "Datei",
         .editor_slash_math_block: "Formelblock",

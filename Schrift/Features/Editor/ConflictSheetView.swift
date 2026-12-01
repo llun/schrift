@@ -25,8 +25,7 @@ struct IdentifiedSyncConflict: Identifiable {
 
 /// The sync-conflict resolution sheet. Presented when a document was changed on
 /// the server while the user's offline edits were still queued to sync: the app
-/// **detects and asks** rather than merging (there is no on-device Yjs decoder and
-/// no CRDT), so the user picks a single winner.
+/// **detects and asks** rather than merging, so the user picks a single winner.
 ///
 /// Flat, boxless `SheetHeader` chrome per the design system (see `docs/standards/design-system.md`): the
 /// two choices are `ListRow`s drawn directly on `theme.colors.surfacePage`, no

@@ -7,7 +7,7 @@ enum SlashMenuAction: Equatable, Sendable {
     case insertPhoto
     case insertAttachment
     /// A toggle list item, or a level-1 toggle heading: native editor only
-    /// (`NativeInputCoordinator.slashItems`); the classic menu never offers it.
+    /// (`NativeInputCoordinator.slashItems`).
     case toggle(heading: Bool)
     /// A column group of this many columns: native editor only (PR12b,
     /// BlockNote's "Two Columns" / "Three Columns").

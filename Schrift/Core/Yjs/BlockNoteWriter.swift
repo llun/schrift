@@ -1152,12 +1152,6 @@ struct BlockNoteWriter {
         return try resolve(item, group: group, id: id, media: true)
     }
 
-    /// A plain-content source block (`mathBlock`/`diagram`) target (PR14).
-    func sourceTarget(_ item: YItem, id: String) throws -> Target {
-        guard !item.deleted, let group = item.parentType else { throw Error.missingBlock(id) }
-        return try resolve(item, group: group, id: id, source: true)
-    }
-
     /// A table cell's paragraph as a text target (PR11a): the native engine's
     /// open table indexed it. Text and marks only; no block command takes it.
     func tableParagraphTarget(_ item: YItem, id: String) throws -> Target {

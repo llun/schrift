@@ -376,18 +376,14 @@
   offers Pin at all, because `SubpageRow` and the drawer render no pinned state.
 - **Inter-row hairlines are opt-in per call site, not a `ListSection`
   parameter.** There is no `divided:` flag in the Swift code (that's the React
-  handoff's prop) — a section draws separators only where its own body
-  interleaves `ProfileRowDivider()` between rows (a 1pt `borderDefault`
-  rectangle inset 52pt past the leading icon). The four tab screens'
+  handoff's prop) — a section would draw separators only where its own body
+  interleaves a divider between rows (a 1pt `borderDefault`
+  rectangle inset 52pt past the leading icon); no section does today. The four tab screens'
   multi-row sections (Shared's document list, Profile's Preferences/Server
-  sections) simply **omit** those calls and render flat, matching the handoff.
+  sections) render flat, matching the handoff.
   **The sheets are all flat too:** Options, Share, and Version-history are boxless
-  lists under a `SheetHeader` (see the next bullet), so **`ProfileRowDivider()`
-  currently has no call sites** — the component is retained as the
-  grouped-separator primitive should a future grouped list want it. Don't add
-  `ProfileRowDivider()` calls back onto a tab screen or sheet without checking the
-  handoff first — the flatness is deliberate, and reverting it is just re-adding
-  the calls, not flipping a flag.
+  lists under a `SheetHeader` (see the next bullet), with no inter-row dividers. Don't add inter-row hairlines back onto a tab screen or sheet
+  without checking the handoff first — the flatness is deliberate.
 - **Sheets use `.presentationDetents` + `.presentationDragIndicator(.visible)`**
   (Share, Options, Version history, the Appearance/Language pickers) instead of
   an un-detented full-height `.sheet`, so a long scrollable list can't push a
@@ -399,7 +395,7 @@
 - **Every list rendered inside a sheet/dialog is flat — boxless and
   dividerless.** Rows draw directly on `DocsColor.surfacePage` under a
   `SheetHeader`; a sheet **never** wraps its list in a `ListSection` card and
-  **never** interleaves a `ProfileRowDivider` or a section-divider `Rectangle`.
+  **never** interleaves an inter-row divider or a section-divider `Rectangle`.
   Structure inside a sheet comes from **eyebrow labels** (uppercase
   `footnote`/`textTertiary`, e.g. a `sectionLabel` helper) and spacing, not from
   boxes or hairlines. This holds for **every** list-bearing sheet today — Options,
@@ -417,7 +413,7 @@
   handoff `OptionsSheet`: a pinned **`SheetHeader`** (an inline `DocsFont.title2`
   title + a 44pt **circular close button** — `surfaceMuted` disc,
   `MaterialIcon.close` glyph 20pt in `textSecondary`) over `ListRow`s rendered
-  **directly on `DocsColor.surfacePage`** — no `ListSection` card, no `ProfileRowDivider`, and **no `NavigationStack`/"Done"
+  **directly on `DocsColor.surfacePage`** — no `ListSection` card, no inter-row divider, and **no `NavigationStack`/"Done"
   toolbar**. Reuse `SheetHeader` for new sheet chrome rather than re-adding a nav
   bar; the grabber is `.presentationDragIndicator(.visible)` and the close button
   is wired to `@Environment(\.dismiss)`. The header pads `16 / 16 / 10` (the

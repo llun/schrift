@@ -447,7 +447,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             let caret = NSRange(location: surface.rangeIndex.entries[position + 1].textRange.location, length: 0)
             asOneKeyboardChange { selection.place(caret) }
         }
-        view.becomeFirstResponder()
+        _ = view.becomeFirstResponder()
     }
 
     /// Back from the focused source editor (PR14): places the caret after a
@@ -458,7 +458,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             focus(after: blockID)
         case .inlineMath(let blockID, let utf16Offset):
             focus(at: blockID, offset: utf16Offset + 1)
-            view?.becomeFirstResponder()
+            _ = view?.becomeFirstResponder()
         }
     }
 
@@ -2674,9 +2674,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// A paragraph starting with "/" and the caret after it, with no
-    /// whitespace between: that "/query" is the command. Unlike the classic
-    /// editor (which clears the whole block), only the token is consumed, as
-    /// BlockNote's suggestion menu does, so "/h1Notes" keeps "Notes".
+    /// whitespace between: that "/query" is the command. Only the token is
+    /// consumed, as BlockNote's suggestion menu does, so "/h1Notes" keeps
+    /// "Notes".
     private static func slashToken(in block: BlockSnapshot, caret: Int) -> Range<Int>? {
         let units = Array(block.runs.map(\.text).joined().utf16)
         guard block.node == "paragraph", caret >= 1, caret <= units.count, units.first == 0x2F,
@@ -2685,7 +2685,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return 0..<caret
     }
 
-    /// The slash items this editor can apply, in the classic menu's order,
+    /// The slash items this editor can apply, in `allSlashMenuItems`' order,
     /// with the native-only toggles after Heading 3 and the checklist.
     static let slashItems =
         allSlashMenuItems.filter { $0.action == .convert(.divider) || slashType($0.action) != nil }.flatMap { item in

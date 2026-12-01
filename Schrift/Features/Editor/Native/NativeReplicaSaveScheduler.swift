@@ -1,10 +1,10 @@
 import Foundation
 import Observation
 
-/// Debounces a native replica save the way the classic editor debounces its
-/// flush: a trailing interval, capped by a total deferral so a long burst still
-/// persists periodically. The journal is already durable per keystroke; this
-/// only decides when to hand the captured outbox to the coordinator.
+/// Debounces a native replica save: a trailing interval, capped by a total
+/// deferral so a long burst still persists periodically. The journal is already
+/// durable per keystroke; this only decides when to hand the captured outbox to
+/// the coordinator.
 ///
 /// A capture that cannot be prepared is not retried: the journal bytes stay on
 /// disk, but nothing can send them until the refusal clears, so authoring is

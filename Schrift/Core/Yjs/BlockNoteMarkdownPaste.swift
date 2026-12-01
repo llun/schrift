@@ -1383,8 +1383,8 @@ enum BlockNoteMarkdownPaste {
     /// Linear-time paste inline Markdown parser with flanking rules for `*`,
     /// `**`, `~~` and `_` (so `2*3*4`, `2 * 3 * 4`, `2**3**4`, `a~~b~~c` and
     /// `snake_case` stay literal), multi-backtick code spans, and sanitized links.
-    /// Kept separate from `InlineMarkdown` so classic editor & save round-trips
-    /// stay byte-identical.
+    /// Kept separate from `InlineMarkdown` so save round-trips stay
+    /// byte-identical.
     private struct PasteInlineParser {
         private enum NeighborClass {
             case none

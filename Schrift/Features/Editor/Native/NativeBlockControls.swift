@@ -60,9 +60,9 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
 
     // MARK: Attachment previews (PR06e)
 
-    /// The app's image loader (`ImageLoader`, the classic surfaces' owner of
-    /// requests, consent and the offline cache). Nil issues no request: image
-    /// previews stay placeholders.
+    /// The app's image loader (`ImageLoader`), owner of requests, consent and
+    /// the offline cache. Nil issues no request: image previews stay
+    /// placeholders.
     var images: ImageLoader? {
         didSet {
             if images !== oldValue {
@@ -82,8 +82,8 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     }
 
     /// The document's server origin (`siteOrigin(for: serverURL)`). Images
-    /// load only through a loader whose session is this server's, as the
-    /// classic `MarkdownImageView.matchesSession` requires.
+    /// load only through a loader whose session is this server's, as
+    /// `MarkdownImageView.matchesSession` requires.
     var serverOrigin = "" {
         didSet {
             if serverOrigin != oldValue {
@@ -698,7 +698,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         configuration.baseForegroundColor = checked ? color(\.brandFill) : color(\.textTertiary)
         button.configuration = configuration
         button.isEnabled = enabled
-        // The classic checkbox's words: the action as the label, the state as the value.
+        // The checkbox's words: the action as the label, the state as the value.
         button.accessibilityLabel = checked ? labels.markNotDone : labels.markDone
         button.accessibilityValue = checked ? labels.done : labels.notDone
         button.accessibilityTraits = enabled ? .button : [.button, .notEnabled]

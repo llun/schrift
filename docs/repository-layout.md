@@ -112,15 +112,13 @@ Schrift/
 │                        photo insert (ImagePreparation),
 │                        leaf nesting restored from the block tree (LeafNestingOverlay),
 │                        in-app document links (DocumentLink),
-│                        inline rendering (InlineTextStyle, AttributedDocumentProjection) + link
+│                        inline rendering (AttributedDocumentProjection) + link
 │                        authoring (LinkEditorSheet, the `[[` page picker: PageLinkPicker +
 │                        PageLinkPickerView) and link URL validation (MarkdownLinkEditing),
 │                        the reading surface's style table (EditorBlockStyle:
 │                        EditorBlockMetrics, blockTextAppearance, editorBlockDecoration,
-│                        EditorBlockAdornment) + the shared EditorDocumentHeader and the
-│                        EditorScrollAnchorStore that carries scroll position across the
-│                        reading ↔ editing swap (EditorScrollTarget names a block for the
-│                        native canvas's jump),
+│                        EditorBlockAdornment) + the shared EditorDocumentHeader and
+│                        EditorScrollTarget (names a block for the native canvas's jump),
 │                        "continue reading" (ReadingPositionStore, ReadingPositionSession,
 │                        BackToTopPill — see Persistence),
 │                        read-only version history (VersionHistoryViewModel,

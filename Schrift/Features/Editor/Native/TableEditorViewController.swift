@@ -343,7 +343,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             // first responder out of the window (the keyboard would drop).
             if session.textView.superview !== gridView { gridView.addSubview(session.textView) }
             gridView.bringSubviewToFront(session.textView)
-            if !session.textView.isFirstResponder { session.textView.becomeFirstResponder() }
+            if !session.textView.isFirstResponder { _ = session.textView.becomeFirstResponder() }
         }
         refreshPeers()
         layoutGrid()

@@ -210,8 +210,6 @@ enum Strings_nl {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Je werkt aan de kopie die op dit apparaat is opgeslagen",
-        .editor_update_available: "Document bijgewerkt · tik om te vernieuwen",
-        .editor_update_available_a11y: "Document bijgewerkt. Tik om te vernieuwen.",
         .editor_back_to_top: "Terug naar boven",
         .editor_back_to_top_a11y: "Terug naar het begin van het document",
         .editor_attachment_pending: "Wacht op uploaden",
@@ -258,11 +256,9 @@ enum Strings_nl {
 
         // Editor - errors
         .editor_pending_delete: "Dit document wacht op verwijdering.",
-        .editor_error_load: "Kan dit document niet laden. Trek omlaag om het opnieuw te proberen.",
         .editor_error_refresh: "Vernieuwen mislukt. Probeer het opnieuw.",
         .editor_error_add_subpage: "Kan de subpagina niet toevoegen. Probeer het opnieuw.",
         .editor_error_open_link: "Kan die link niet openen. Probeer het opnieuw.",
-        .editor_error_add_photo: "Kan de foto niet toevoegen. Probeer het opnieuw.",
         .editor_unavailable: "Dit document is niet meer beschikbaar.",
         .editor_unavailable_with_draft:
             "Dit document is niet meer beschikbaar. Je niet-opgeslagen wijzigingen worden bewaard op dit apparaat.",
@@ -332,7 +328,6 @@ enum Strings_nl {
         .editor_attachment_offline: "Beschikbaar zodra je online bent",
         .editor_attachment_a11y: "Bijlage: %@. %@",
         .editor_attachment_not_previewable: "Kan hier niet worden weergegeven",
-        .editor_error_add_file: "Kan het bestand niet toevoegen. Probeer het opnieuw.",
         .editor_error_file_too_large: "Dit bestand is te groot.",
         .editor_slash_file: "Bestand",
         .editor_slash_math_block: "Wiskundeblok",

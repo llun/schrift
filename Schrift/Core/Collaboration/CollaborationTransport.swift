@@ -3,8 +3,8 @@ import Foundation
 /// Owns one collaboration WebSocket for a single document: it resumes the
 /// socket, pumps inbound frames into an `AsyncStream<CollaborationEvent>`,
 /// decodes them, sends outbound frames, and classifies the disconnect. Higher
-/// layers (the session/manager in a later PR) own reconnect, backoff, and the
-/// Yjs sync/awareness logic; this actor is just the framed byte pipe.
+/// layers (the session/manager) own reconnect, backoff, and the Yjs
+/// sync/awareness logic; this actor is just the framed byte pipe.
 ///
 /// An `actor` because the receive pump and the send/close calls race; isolation
 /// serialises them and protects `didSelfClose`.

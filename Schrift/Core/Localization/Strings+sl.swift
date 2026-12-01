@@ -219,8 +219,6 @@ enum Strings_sl {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Delate s kopijo, shranjeno v tej napravi",
-        .editor_update_available: "Dokument posodobljen · tapnite za osvežitev",
-        .editor_update_available_a11y: "Dokument posodobljen. Tapnite za osvežitev.",
         .editor_back_to_top: "Nazaj na vrh",
         .editor_back_to_top_a11y: "Nazaj na začetek dokumenta",
         .editor_attachment_pending: "Čaka na nalaganje",
@@ -266,11 +264,9 @@ enum Strings_sl {
 
         // Editor - errors
         .editor_pending_delete: "Ta dokument čaka na izbris.",
-        .editor_error_load: "Tega dokumenta ni bilo mogoče naložiti. Povlecite za osvežitev in poskusite znova.",
         .editor_error_refresh: "Ni bilo mogoče osvežiti. Poskusite znova.",
         .editor_error_add_subpage: "Podstrani ni bilo mogoče dodati. Poskusite znova.",
         .editor_error_open_link: "Te povezave ni bilo mogoče odpreti. Poskusite znova.",
-        .editor_error_add_photo: "Fotografije ni bilo mogoče dodati. Poskusite znova.",
         .editor_unavailable: "Ta dokument ni več na voljo.",
         .editor_unavailable_with_draft:
             "Ta dokument ni več na voljo. Vaše neshranjene spremembe so ohranjene v tej napravi.",
@@ -340,7 +336,6 @@ enum Strings_sl {
         .editor_attachment_offline: "Na voljo, ko boste povezani",
         .editor_attachment_a11y: "Priloga: %@. %@",
         .editor_attachment_not_previewable: "Predogled tukaj ni mogoč",
-        .editor_error_add_file: "Datoteke ni bilo mogoče dodati. Poskusite znova.",
         .editor_error_file_too_large: "Ta datoteka je prevelika.",
         .editor_slash_file: "Datoteka",
         .editor_slash_math_block: "Matematični blok",

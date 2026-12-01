@@ -208,8 +208,6 @@ enum Strings_en {
 
         // Editor - reading surface / chrome
         .editor_offline_local_copy: "Working on the copy saved on this device",
-        .editor_update_available: "Document updated · tap to refresh",
-        .editor_update_available_a11y: "Document updated. Tap to refresh.",
         .editor_back_to_top: "Back to top",
         .editor_back_to_top_a11y: "Back to top of the document",
         .editor_attachment_pending: "Waiting to upload",
@@ -255,11 +253,9 @@ enum Strings_en {
 
         // Editor - errors
         .editor_pending_delete: "This document is waiting to be deleted.",
-        .editor_error_load: "Couldn't load this document. Pull to refresh to try again.",
         .editor_error_refresh: "Couldn't refresh. Please try again.",
         .editor_error_add_subpage: "Couldn't add the subpage. Please try again.",
         .editor_error_open_link: "Couldn't open that link. Please try again.",
-        .editor_error_add_photo: "Couldn't add the photo. Please try again.",
         .editor_unavailable: "This document is no longer available.",
         .editor_unavailable_with_draft:
             "This document is no longer available. Your unsaved changes are kept on this device.",
@@ -331,7 +327,6 @@ enum Strings_en {
         .editor_attachment_offline: "Available when online",
         .editor_attachment_a11y: "Attachment: %@. %@",
         .editor_attachment_not_previewable: "Can’t be previewed here",
-        .editor_error_add_file: "Couldn't add the file. Please try again.",
         .editor_error_file_too_large: "That file is too large to add.",
         .editor_slash_file: "File",
         .editor_slash_math_block: "Math block",

@@ -164,8 +164,9 @@ struct NativeMediaInspector: View {
             }
             Section {
                 if block.node == "image" {
+                    let uploadPhotoLabel = loc[.native_media_upload_photo]
                     PhotosPicker(selection: $photo, matching: .images) {
-                        Label(loc[.native_media_upload_photo], systemImage: "photo")
+                        Label(uploadPhotoLabel, systemImage: "photo")
                     }
                     .disabled(uploads?.canUpload(blockID) != true)
                     .accessibilityIdentifier("nativeMedia.uploadPhoto")

@@ -221,12 +221,6 @@ struct BlockIndex {
         }
     }
 
-    /// Re-reads an open group's blocks after a change inside it.
-    mutating func reindexColumns(_ id: String) {
-        guard openGroups[id] != nil else { return }
-        openColumns(id)
-    }
-
     /// The ordered block list `id` belongs to: its open column's, else the
     /// document's. The engine's order rules (join, range, marks, moves) use
     /// it, so a column's blocks never meet another column's or the document's.

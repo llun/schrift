@@ -46,16 +46,3 @@ struct ProfileTrailingRow<Trailing: View>: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-/// Hairline divider inset past the leading icon so it starts under the text
-/// (16pt gutter + 24pt icon + 12pt gap), matching the grouped-list rows.
-struct ProfileRowDivider: View {
-    @Environment(\.docsTheme) private var theme
-    @Environment(\.docsRowGutter) private var rowGutter
-    var body: some View {
-        Rectangle()
-            .fill(theme.colors.borderDefault)
-            .frame(height: 1)
-            .padding(.leading, 52)
-    }
-}

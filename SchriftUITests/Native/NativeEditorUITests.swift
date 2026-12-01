@@ -1,6 +1,7 @@
 import UIKit
 import XCTest
 
+@MainActor
 final class NativeEditorUITests: XCTestCase {
     /// A failed step must stop the test there: carrying on cascades through every later wait (a hosted run
     /// of one failure took twice as long as a pass) and buries the step that actually broke.
