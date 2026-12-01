@@ -251,6 +251,29 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         XCTAssertFalse(viewModel.isCreatingDocument, "released on completion, so the next create is allowed")
     }
 
+    /// The new page opens as soon as the POST answers; the list refetch runs behind it rather
+    /// than holding the caller until it lands.
+    func testCreateDocumentReturnsBeforeTheListRefetchAnswers() async {
+        let viewModel = makeViewModel()
+        let gate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = { request in
+            if request.httpMethod == "POST" {
+                return .init(statusCode: 201, headers: [:], body: Self.documentFixture(), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: Self.emptyPageFixture(), error: nil, releasedBy: gate)
+        }
+
+        let create = Task { await viewModel.createDocument() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+
+        XCTAssertFalse(viewModel.isCreatingDocument, "the create returns without waiting for the list refetch")
+
+        gate.open()
+        let created = await create.value
+
+        XCTAssertNotNil(created)
+    }
+
     /// With the path known to be down the POST would hang to the transport timeout and then
     /// take the local fallback anyway; skip straight to it.
     func testCreateDocumentWhileThePathIsDownCreatesLocallyWithoutARequest() async {
