@@ -180,6 +180,16 @@ final class NativeMediaUploads {
                     else { return fail(blockID, .native_editor_media_upload_failed) }
                     let stem = (file.fileName as NSString).deletingPathExtension
                     (fileName, contentType, data) = ((stem.isEmpty ? "photo" : stem) + ".jpg", "image/jpeg", jpeg)
+                } else if slot.node == "video" || file.contentType.hasPrefix("video/") {
+                    // A video's location and device details never leave the device, like a photo's.
+                    let fileExtension = (file.fileName as NSString).pathExtension
+                    guard
+                        let video = await Task.detached(
+                            priority: .userInitiated,
+                            operation: { await preparedVideoData(from: file.data, fileExtension: fileExtension) }
+                        ).value
+                    else { return fail(blockID, .native_editor_media_upload_failed) }
+                    (fileName, contentType, data) = (file.fileName, file.contentType, video)
                 } else {
                     (fileName, contentType, data) = (file.fileName, file.contentType, file.data)
                 }

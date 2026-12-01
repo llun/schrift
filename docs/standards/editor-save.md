@@ -365,7 +365,9 @@ markdown write endpoint**. Understand this before touching the save path:
   compression quality, so the original photo's EXIF — **including GPS
   coordinates** — is dropped: never copy the source properties into
   `CGImageDestinationAddImage` (locked by
-  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`). Anything
+  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`), and
+  `preparedVideoData` copies a video's samples into a new movie with no metadata,
+  since the export sharing filter alone keeps the device make and model (`VideoPreparationTests`). Anything
   ambiguous stays `.unknown` and renders **verbatim**: a relative url, an
   indented line, trailing text, a `]` in the alt, or a url with whitespace or
   unbalanced parens. The last one is load-bearing — `URL(string:)` accepts `(`
