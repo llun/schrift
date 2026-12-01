@@ -449,30 +449,42 @@ final class DocsAPIClientTests: XCTestCase {
         XCTAssertTrue(configuration.httpShouldSetCookies)
     }
 
-    /// The confirmation's session keeps no shared cookie store: a stale confirmation's
-    /// `Set-Cookie` must never be installed before the view model discards it.
-    func testTheConfirmationSessionKeepsNoSharedCookieStore() {
+    /// The confirmation's session has its own cookie store, a fresh one per confirmation: a stale
+    /// confirmation's `Set-Cookie` lands there, never in the shared store. No credential store or
+    /// cache is shared either.
+    func testTheConfirmationSessionKeepsItsOwnCookieStore() throws {
         let configuration = DocsAPIClient.confirmationConfiguration()
-        XCTAssertNil(configuration.httpCookieStorage)
-        XCTAssertFalse(configuration.httpShouldSetCookies)
+        let store = try XCTUnwrap(configuration.httpCookieStorage)
+        XCTAssertFalse(store === HTTPCookieStorage.shared)
+        XCTAssertFalse(store === DocsAPIClient.confirmationConfiguration().httpCookieStorage)
+        XCTAssertTrue(configuration.httpShouldSetCookies)
+        XCTAssertNil(configuration.urlCredentialStorage)
         XCTAssertNil(configuration.urlCache)
     }
 
-    /// The confirmation client sends the handover's cookies itself and leaves the answer's
-    /// `Set-Cookie` in `responseCookies` for the caller to install only if it is still current.
-    func testTheConfirmationClientCollectsSetCookieInsteadOfInstallingIt() async throws {
+    /// The confirmation client sends the handover's cookies from its own store and keeps the
+    /// answer's `Set-Cookie` there, for the caller to install only if it is still current.
+    func testTheConfirmationClientKeepsSetCookieInItsOwnStore() async throws {
+        let serverURL = try XCTUnwrap(URL(string: "https://docs.example.org"))
+        let handover = try XCTUnwrap(
+            HTTPCookie(properties: [
+                .domain: "docs.example.org", .path: "/", .name: "sessionid", .value: "fake-handover",
+            ]))
         MockURLProtocol.stubHandler = { _ in
             .init(
                 statusCode: 200, headers: ["Set-Cookie": "sessionid=fake-rotated; Path=/"],
                 body: Data("{}".utf8), error: nil)
         }
-        let client = DocsAPIClient(
-            baseURL: baseURL, session: MockURLProtocol.makeSession(),
-            cookieProvider: { [] }, handlesCookiesExplicitly: true)
+        let client = DocsAPIClient.confirmation(
+            serverURL: serverURL, cookies: [handover],
+            configuration: MockURLProtocol.routing(DocsAPIClient.confirmationConfiguration()))
         struct Empty: Decodable {}
         _ = try await client.get("users/me/") as Empty
 
-        let cookies = await client.responseCookies
+        XCTAssertEqual(MockURLProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"), "sessionid=fake-handover")
+        let cookies = await client.confirmationCookies(for: serverURL)
         XCTAssertEqual(cookies.map(\.value), ["fake-rotated"])
+        XCTAssertFalse(
+            (HTTPCookieStorage.shared.cookies(for: serverURL) ?? []).contains { $0.value == "fake-rotated" })
     }
 }

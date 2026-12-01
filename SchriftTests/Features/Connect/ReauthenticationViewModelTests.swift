@@ -56,12 +56,9 @@ final class ReauthenticationViewModelTests: XCTestCase {
             serverURL: serverURL,
             sessionStore: sessionStore,
             apiClientFactory: { serverURL, cookies in
-                DocsAPIClient(
-                    baseURL: serverURL.appendingPathComponent("api/v1.0/"),
-                    session: MockURLProtocol.makeSession(),
-                    cookieProvider: { cookies },
-                    handlesCookiesExplicitly: true
-                )
+                DocsAPIClient.confirmation(
+                    serverURL: serverURL, cookies: cookies,
+                    configuration: MockURLProtocol.routing(DocsAPIClient.confirmationConfiguration()))
             }
         )
     }
@@ -270,16 +267,17 @@ final class ReauthenticationViewModelTests: XCTestCase {
 
     /// Two logins overlap: L1 announces its cookie write, L2 announces its own, then L1's
     /// handover is noted. Ending L1's switch must not end L2's, or L1's confirmation would pass
-    /// its clock check and sign in L1's id with L2's cookies.
+    /// its clock check and sign in L1's id with L2's cookies. Overtaken already, L1 sends nothing.
     func testASecondLoginsAnnouncedSwitchSurvivesTheFirstLoginsHandover() async throws {
         let keychain = FakeKeychainStore()
         let cookieStorage = FakeCookieStorage()
-        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
         let account = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
-        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { _ in
-            .init(
+        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { request in
+            log.record(request)
+            return .init(
                 statusCode: 200, headers: [:],
-                body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil, releasedBy: gate)
+                body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil)
         }
         cookieStorage.setCookie(
             HTTPCookie(properties: [
@@ -289,12 +287,10 @@ final class ReauthenticationViewModelTests: XCTestCase {
         // L1's web view announces its write; L2's announces its own before L1's handover is noted.
         let l1 = viewModel.cookiesWillChange()
         viewModel.sessionStore.noteSessionCookiesWillChange()
-        let login = Task { await viewModel.handleLoginComplete(token: l1) }
-        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        gate.open()
-        let signedIn = await login.value
+        let signedIn = await viewModel.handleLoginComplete(token: l1)
 
         XCTAssertFalse(signedIn)
+        XCTAssertTrue(log.methods.isEmpty, "an overtaken handover sends nothing")
         XCTAssertNil(viewModel.errorKey, "superseded, not failed")
         let stored = try JSONDecoder().decode(
             [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
@@ -394,5 +390,51 @@ final class ReauthenticationViewModelTests: XCTestCase {
 
         XCTAssertTrue(signedIn)
         XCTAssertEqual(box.cookie, "docs_sessionid=fake-fresh-session")
+    }
+
+    /// A `Set-Cookie` for another domain on the confirmation's answer never reaches the shared store.
+    func testAForeignDomainSetCookieIsNotInstalled() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200,
+                headers: ["Set-Cookie": "planted=fake-foreign-value; Domain=evil.example; Path=/"],
+                body: Data("{}".utf8), error: nil)
+        }
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertTrue(signedIn)
+        XCTAssertFalse(cookieStorage.storedCookies.contains { $0.name == "planted" })
+    }
+
+    /// A confirmation follows a redirect only within the server: a cross-origin 302 on
+    /// `/users/me/` fails it, and the other host never sees a request, let alone the session cookie.
+    func testACrossOriginRedirectFailsTheConfirmationAndReachesNothing() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let log = RequestRecorder()
+        let box = CookieHeaderBox()
+        let target = try XCTUnwrap(URL(string: "https://evil.example/collect"))
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { request in
+            log.record(request)
+            guard request.url?.host == "docs.llun.dev" else {
+                box.record(request)
+                return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+            }
+            return .redirect(to: target)
+        }
+        cookieStorage.setCookie(
+            try XCTUnwrap(
+                HTTPCookie(properties: [
+                    .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+                ])))
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+
+        XCTAssertFalse(signedIn)
+        XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/users/me/"), 1)
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "evil.example"), 0)
+        XCTAssertNil(box.cookie)
     }
 }

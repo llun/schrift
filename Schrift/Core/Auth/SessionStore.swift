@@ -357,16 +357,16 @@ final class SessionStore {
         generationClock.endSwitch(token)
     }
 
-    /// The cookies the login web view just handed over, for the confirmation client to send
-    /// explicitly instead of through the shared store.
+    /// The cookies the login web view just handed over, to seed the confirmation's own store.
     func sessionCookies(for serverURL: URL) -> [HTTPCookie] {
         cookieStorage.cookies(for: serverURL) ?? []
     }
 
-    /// Installs the confirmation's own `Set-Cookie`. Call it only once the login is known to
-    /// be current: a stale confirmation's cookie must never replace a later login's session.
-    func installConfirmationCookies(_ cookies: [HTTPCookie]) {
-        syncCookies(cookies, into: cookieStorage)
+    /// Installs the confirmation's cookies for `serverURL`. Call it only once the login is known
+    /// to be current: a stale confirmation's cookie must never replace a later login's session.
+    /// `setCookies(_:for:)`, never `setCookie(_:)`: a cookie for another domain is dropped.
+    func installConfirmationCookies(_ cookies: [HTTPCookie], for serverURL: URL) {
+        cookieStorage.setCookies(cookies, for: serverURL, mainDocumentURL: nil)
     }
 
     /// Everything that answers *whose session is this*, forgotten together. One body, so a

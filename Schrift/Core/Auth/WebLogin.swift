@@ -18,6 +18,8 @@ func isLoginNavigationComplete(url: URL, serverHost: String, apiPathPrefix: Stri
 
 protocol CookieStoring {
     func setCookie(_ cookie: HTTPCookie)
+    /// Drops any cookie whose domain does not domain-match `URL`'s host, unlike `setCookie(_:)`.
+    func setCookies(_ cookies: [HTTPCookie], for URL: URL?, mainDocumentURL: URL?)
     func cookies(for url: URL) -> [HTTPCookie]?
     func deleteCookie(_ cookie: HTTPCookie)
     func removeCookies(since date: Date)

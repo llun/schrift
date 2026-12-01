@@ -226,6 +226,11 @@ final class MockURLProtocol: URLProtocol {
     /// it reads `stubHandler` — the session stays valid, so nothing ever traps.
     private static let sessionTokenHeader = "X-MockURLProtocol-Session"
     nonisolated(unsafe) private static var liveSessionTokens: Set<String> = []
+    /// The cookie store of each `routing(_:)` session, by token. URLSession leaves cookies to the
+    /// protocol that loads a request, so for those sessions the mock plays the HTTP loader's part:
+    /// it sends the store's cookies for the URL and stores each response's `Set-Cookie` (redirect
+    /// hops included) with `setCookies(_:for:mainDocumentURL:)`, Foundation's domain-match rule.
+    nonisolated(unsafe) private static var cookieStores: [String: HTTPCookieStorage] = [:]
 
     /// Written from `stopLoading()` on URLSession's loading thread, read from the
     /// deferred delivery on the main queue — guarded so TSan stays quiet.
@@ -248,6 +253,7 @@ final class MockURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        let loaded = withStoredCookies(request)
         // A request whose session token was retired at `reset()` is a leaked task
         // from an earlier test. Fail it *before* touching `lastRequest`/`stubHandler`,
         // so it can never record a phantom request into a later test's
@@ -263,14 +269,14 @@ final class MockURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
             return
         }
-        MockURLProtocol._lastRequest = request
+        MockURLProtocol._lastRequest = loaded
         let handler = MockURLProtocol._stubHandler
         MockURLProtocol.lock.unlock()
         guard let handler else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
-        let stub = handler(request)
+        let stub = handler(loaded)
         if let gate = stub.gate {
             hold(stub, until: gate)
             return
@@ -386,6 +392,7 @@ final class MockURLProtocol: URLProtocol {
         pendingDeliveries = []
         _deferredDeliveryCount = 0
         liveSessionTokens.removeAll()
+        cookieStores.removeAll()
         lock.unlock()
         for item in items { item.cancel() }
     }
@@ -419,7 +426,32 @@ final class MockURLProtocol: URLProtocol {
         respond(response, stub.body)
     }
 
+    private var cookieStore: HTTPCookieStorage? {
+        guard let token = request.value(forHTTPHeaderField: MockURLProtocol.sessionTokenHeader) else { return nil }
+        MockURLProtocol.lock.lock()
+        defer { MockURLProtocol.lock.unlock() }
+        return MockURLProtocol.cookieStores[token]
+    }
+
+    /// `request` as URLSession's HTTP loader sends it: with the session store's cookies for its URL.
+    private func withStoredCookies(_ request: URLRequest) -> URLRequest {
+        guard let store = cookieStore, request.httpShouldHandleCookies, let url = request.url else { return request }
+        var request = request
+        for (name, value) in HTTPCookie.requestHeaderFields(with: store.cookies(for: url) ?? []) {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        return request
+    }
+
+    private func storeCookies(from response: HTTPURLResponse) {
+        guard let store = cookieStore, let url = response.url else { return }
+        let headers = response.allHeaderFields as? [String: String] ?? [:]
+        store.setCookies(
+            HTTPCookie.cookies(withResponseHeaderFields: headers, for: url), for: url, mainDocumentURL: nil)
+    }
+
     private func respond(_ response: HTTPURLResponse, _ body: Data) {
+        storeCookies(from: response)
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
@@ -433,8 +465,10 @@ final class MockURLProtocol: URLProtocol {
     /// stub's delay, gate, completion callback and further redirect are ignored. Upgrade when a test
     /// needs a redirect chain or a session-wide policy.
     private func redirect(to target: URL, from response: HTTPURLResponse) {
+        storeCookies(from: response)
         var next = request
         next.url = target
+        next = withStoredCookies(next)
         nonisolated(unsafe) let loading = self
         let decided: @Sendable (URLRequest?) -> Void = { allowed in
             guard let allowed, let handler = MockURLProtocol.stubHandler else {
@@ -458,7 +492,24 @@ final class MockURLProtocol: URLProtocol {
     }
 
     static func makeSession() -> URLSession {
-        let configuration = URLSessionConfiguration.ephemeral
+        URLSession(configuration: tagged(.ephemeral))
+    }
+
+    /// `configuration` (a sign-in confirmation's, say) served by this protocol like `makeSession()`'s,
+    /// with its cookie store applied as URLSession's own HTTP loader would (see `cookieStores`).
+    static func routing(_ configuration: URLSessionConfiguration) -> URLSessionConfiguration {
+        let configuration = tagged(configuration)
+        if let token = configuration.httpAdditionalHeaders?[sessionTokenHeader] as? String,
+            let store = configuration.httpCookieStorage
+        {
+            lock.lock()
+            cookieStores[token] = store
+            lock.unlock()
+        }
+        return configuration
+    }
+
+    private static func tagged(_ configuration: URLSessionConfiguration) -> URLSessionConfiguration {
         configuration.protocolClasses = [MockURLProtocol.self]
         // Tag every request from this session with a token `reset()` can retire, so a
         // leaked task's request is rejected at `startLoading` rather than recording
@@ -471,6 +522,6 @@ final class MockURLProtocol: URLProtocol {
         liveSessionTokens.insert(token)
         lock.unlock()
         configuration.httpAdditionalHeaders = [sessionTokenHeader: token]
-        return URLSession(configuration: configuration)
+        return configuration
     }
 }

@@ -314,4 +314,18 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         let stored = try JSONDecoder().decode([StoredCookie].self, from: data)
         XCTAssertEqual(stored.map(\.value), ["fake-rotated-session"])
     }
+
+    /// A confirmation's cookies go in with `setCookies(_:for:)`, so one for another domain (a
+    /// hostile `Domain=` on the server's answer) never reaches the shared store.
+    func testConfirmationCookiesForAnotherDomainAreNotInstalled() {
+        let cookieStorage = FakeCookieStorage()
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookieStorage)
+
+        store.installConfirmationCookies(
+            [makeCookie(value: "fake-rotated-session"), makeIdPCookie(name: "planted", value: "fake-foreign-value")],
+            for: serverURL)
+
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-rotated-session"])
+    }
 }

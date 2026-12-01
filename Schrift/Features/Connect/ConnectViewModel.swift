@@ -23,10 +23,8 @@ final class ConnectViewModel {
         serverCapabilities: ServerCapabilityStore = ServerCapabilityStore(),
         serverConfigStore: ServerConfigStore = ServerConfigStore(),
         apiClientFactory: @escaping (URL, [HTTPCookie]) -> DocsAPIClient = { serverURL, cookies in
-            // Its own cookie store keeps a stale confirmation's `Set-Cookie` out of the
-            // shared one; the handover's cookies are sent explicitly.
-            DocsAPIClient.confirmation(
-                baseURL: serverURL.appendingPathComponent("api/v1.0/"), cookies: cookies)
+            // Its own cookie store keeps a stale confirmation's `Set-Cookie` out of the shared one.
+            DocsAPIClient.confirmation(serverURL: serverURL, cookies: cookies)
         },
         pendingWebDataClear: @escaping () -> Task<Void, Never>? = { pendingWebLoginDataClear }
     ) {
@@ -80,7 +78,8 @@ final class ConnectViewModel {
         sessionStore.noteSessionCookiesWillChange()
     }
 
-    func handleLoginComplete(token: SignInGenerationClock.Token) async {
+    /// `serverURL` is the server the login sheet was opened for, not `pendingServerURL` read later.
+    func handleLoginComplete(token: SignInGenerationClock.Token, serverURL: URL) async {
         isPresentingWebLogin = false
         // The same handover the re-login sheet makes: this login's cookies are already live in
         // the shared storage, whatever the confirmation below does. A sign-out has normally
@@ -88,11 +87,12 @@ final class ConnectViewModel {
         // usually nothing to forget — but the rule belongs to the cookie handover, not to
         // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
         sessionStore.noteSessionCookiesReplaced(token)
-        guard let serverURL = pendingServerURL else { return }
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this
         // flow's own handover, the last move it owns.
         let isCurrent = sessionStore.generationClock.isCurrent()
+        // Overtaken already (a later login is writing its cookies): send nothing.
+        guard isCurrent() else { return }
 
         isSigningIn = true
         errorKey = nil
@@ -132,11 +132,11 @@ final class ConnectViewModel {
                 errorKey = .server_unsupported
                 return
             }
-            let cookies = await client.responseCookies
+            let cookies = await client.confirmationCookies(for: serverURL)
             guard isCurrent() else { return }
             // Only a current confirmation may install its own `Set-Cookie`: a stale one's
             // belongs to a session a later login has already replaced.
-            sessionStore.installConfirmationCookies(cookies)
+            sessionStore.installConfirmationCookies(cookies, for: serverURL)
             try sessionStore.signIn(serverURL: serverURL, userID: userID)
             recentServers.addServer(serverURL)
         } catch {

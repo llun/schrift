@@ -13,13 +13,21 @@ final class FakeCookieStorage: CookieStoring {
         storedCookies.append(cookie)
     }
 
+    /// Like Foundation, drops every cookie whose domain does not domain-match the URL's host.
+    func setCookies(_ cookies: [HTTPCookie], for URL: URL?, mainDocumentURL: URL?) {
+        guard let host = URL?.host else { return }
+        for cookie in cookies where Self.domain(of: cookie, matches: host) { setCookie(cookie) }
+    }
+
     func cookies(for url: URL) -> [HTTPCookie]? {
         guard let host = url.host else { return nil }
-        let matching = storedCookies.filter { cookie in
-            let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
-            return host == domain || host.hasSuffix("." + domain)
-        }
+        let matching = storedCookies.filter { Self.domain(of: $0, matches: host) }
         return matching.isEmpty ? nil : matching
+    }
+
+    private static func domain(of cookie: HTTPCookie, matches host: String) -> Bool {
+        let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+        return host == domain || host.hasSuffix("." + domain)
     }
 
     func deleteCookie(_ cookie: HTTPCookie) {

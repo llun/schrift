@@ -55,15 +55,18 @@ final class ConnectViewModelTests: XCTestCase {
             serverCapabilities: serverCapabilities ?? ServerCapabilityStore(userDefaults: userDefaults),
             serverConfigStore: serverConfigStore ?? ServerConfigStore(userDefaults: userDefaults),
             apiClientFactory: { serverURL, cookies in
-                DocsAPIClient(
-                    baseURL: serverURL.appendingPathComponent("api/v1.0/"),
-                    session: MockURLProtocol.makeSession(),
-                    cookieProvider: { cookies },
-                    handlesCookiesExplicitly: true
-                )
+                DocsAPIClient.confirmation(
+                    serverURL: serverURL, cookies: cookies,
+                    configuration: MockURLProtocol.routing(DocsAPIClient.confirmationConfiguration()))
             },
             pendingWebDataClear: pendingWebDataClear
         )
+    }
+
+    /// The login sheet's handover, for the server it was opened for.
+    private func completeLogin(_ viewModel: ConnectViewModel) async throws {
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), serverURL: serverURL)
     }
 
     /// Answers `/users/me/` and `/config/` separately: sign-in now asks both, and one blanket
@@ -106,7 +109,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertFalse(viewModel.isPresentingWebLogin)
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
@@ -120,7 +123,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
@@ -142,7 +145,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
         XCTAssertNil(signedIn.userID)
@@ -169,7 +172,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertNil(viewModel.errorKey)
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
@@ -188,7 +191,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -206,7 +209,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         let config = configs.config(forServerOrigin: "https://docs.llun.dev")
         XCTAssertEqual(config?.releaseVersion, "6.0.0")
@@ -221,7 +224,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(viewModel.errorKey, .server_unsupported)
@@ -242,7 +245,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -261,7 +264,7 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
@@ -323,12 +326,12 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        let login = Task { try await completeLogin(viewModel) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // A second login's web view writes its cookies before its own completion runs.
         viewModel.sessionStore.noteSessionCookiesWillChange()
         gate.open()
-        await login.value
+        try await login.value
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey, "superseded, not failed")
@@ -356,11 +359,62 @@ final class ConnectViewModelTests: XCTestCase {
         viewModel.serverURLInput = "docs.llun.dev"
         viewModel.startSignIn()
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        try await completeLogin(viewModel)
 
         XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
         XCTAssertEqual(
             cookieStorage.cookies(for: URL(string: "https://docs.llun.dev")!)?.map(\.value),
             ["fake-rotated-session"])
+    }
+
+    /// A confirmation a later login overtakes on the wire leaves the shared store as that login
+    /// wrote it: its own `Set-Cookie` stays in its private store.
+    func testAStaleConfirmationsSetCookieNeverReachesTheSharedStore() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let viewModel = makeViewModel(cookieStorage: cookieStorage) { request in
+            request.url?.absoluteString.hasSuffix("/config/") == true
+                ? .init(
+                    statusCode: 200, headers: ["Set-Cookie": "docs_sessionid=fake-stale-session; Path=/"],
+                    body: Data(#"{"RELEASE_VERSION":"6.0.0"}"#.utf8), error: nil, releasedBy: gate)
+                : identityStub
+        }
+        cookieStorage.setCookie(
+            try XCTUnwrap(
+                HTTPCookie(properties: [
+                    .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
+                ])))
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+
+        let login = Task { try await completeLogin(viewModel) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+        gate.open()
+        try await login.value
+
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-fresh-session"])
+    }
+
+    /// A handover a later login has already overtaken sends nothing: its cookies are not the live ones.
+    func testAnOvertakenHandoverSendsNoRequest() async throws {
+        let log = RequestRecorder()
+        let viewModel = makeViewModel { request in
+            log.record(request)
+            return identityStub
+        }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+        let token = viewModel.cookiesWillChange()
+        // A later login's web view writes its cookies before this handover completes.
+        viewModel.sessionStore.noteSessionCookiesWillChange()
+
+        await viewModel.handleLoginComplete(token: token, serverURL: serverURL)
+
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertTrue(log.methods.isEmpty)
     }
 }
