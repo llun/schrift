@@ -4,11 +4,16 @@ import UniformTypeIdentifiers
 
 /// Whether a picked file goes through `preparedVideoData`: a video block's, or any file whose content
 /// type or extension says movie, so a container this app cannot rewrite fails rather than goes up as
-/// picked. A renamed or extensionless video still reads as a plain file.
+/// picked. A renamed or extensionless video still reads as a plain file, and audio stays audio
+/// even where iOS gives it a `video/` type (`.wma` is `video/x-ms-wma`).
 func isVideoUpload(slotNode: String, fileName: String, contentType: String) -> Bool {
-    if slotNode == "video" || contentType.lowercased().hasPrefix("video/") { return true }
+    if slotNode == "video" { return true }
     let ext = (fileName as NSString).pathExtension
-    return !ext.isEmpty && UTType(filenameExtension: ext)?.conforms(to: .movie) == true
+    let type = ext.isEmpty ? nil : UTType(filenameExtension: ext)
+    if slotNode == "audio" || (type?.conforms(to: .audio) == true && type?.conforms(to: .movie) != true) {
+        return false
+    }
+    return contentType.lowercased().hasPrefix("video/") || type?.conforms(to: .movie) == true
 }
 
 /// Where `preparedVideoData` keeps the original while it works, removed at launch: a process that
@@ -57,7 +62,10 @@ func preparedVideoData(from data: Data, fileExtension: String) async -> Data? {
     let outputURL = directory.appendingPathComponent("output.\(ext)")
     do {
         try data.write(to: inputURL, options: .completeFileProtectionUntilFirstUserAuthentication)
-        let source = AVMovie(url: inputURL, options: nil)
+        // Both guards against a track kept in another file: the restriction when the movie is read,
+        // and the per-track check below, which is what a crafted header was shown to slip past.
+        let source = AVMovie(
+            url: inputURL, options: [AVMovieReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
         let tracks = try await source.load(.tracks)
         for track in tracks {
             guard try await track.load(.isSelfContained) else { return nil }

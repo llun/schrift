@@ -79,6 +79,9 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.MP4", contentType: "application/octet-stream"))
         XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "notes.pdf", contentType: "application/pdf"))
         XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.m4a", contentType: "audio/mp4"))
+        // iOS types .wma as video/x-ms-wma; it is still audio.
+        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "song.wma", contentType: "video/x-ms-wma"))
+        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "song.wma", contentType: "video/x-ms-wma"))
     }
 
     func testUnreadableDataReturnsNil() async {
