@@ -14,6 +14,7 @@ struct SchriftApp: App {
 
     init() {
         NativeMediaDropPaste.removeStagingRoot()
+        removeVideoPreparationRoot()
         // Responses earlier builds cached through `URLSession.shared` (not account-scoped).
         URLCache.shared.removeAllCachedResponses()
         // Every launch, not only after the upgrade: the login web view caches pages on each sign-in,

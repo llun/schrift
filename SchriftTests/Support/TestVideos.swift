@@ -51,6 +51,23 @@ func testMOVDataWithLocationAndDeviceMetadata(fileType: AVFileType = .mov, frame
         assetWriterInput: input, sourcePixelBufferAttributes: bufferAttributes)
 
     writer.add(input)
+    // A timed location track, as capture apps record: its samples must not survive either.
+    var timedLocation: (AVAssetWriterInput, AVAssetWriterInputMetadataAdaptor)?
+    if fileType == .mov {
+        let specification: [String: Any] = [
+            kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier as String:
+                AVMetadataIdentifier.quickTimeMetadataLocationISO6709.rawValue,
+            kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType as String:
+                kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709 as String,
+        ]
+        var description: CMFormatDescription?
+        CMMetadataFormatDescriptionCreateWithMetadataSpecifications(
+            allocator: nil, metadataType: kCMMetadataFormatType_Boxed,
+            metadataSpecifications: [specification] as CFArray, formatDescriptionOut: &description)
+        let metadataInput = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: description)
+        writer.add(metadataInput)
+        timedLocation = (metadataInput, AVAssetWriterInputMetadataAdaptor(assetWriterInput: metadataInput))
+    }
     guard writer.startWriting() else {
         throw writer.error ?? CocoaError(.fileWriteUnknown)
     }
@@ -80,6 +97,20 @@ func testMOVDataWithLocationAndDeviceMetadata(fileType: AVFileType = .mov, frame
         }
     }
 
+    if let (metadataInput, adaptor) = timedLocation {
+        let location = AVMutableMetadataItem()
+        location.identifier = .quickTimeMetadataLocationISO6709
+        location.value = "+35.6586+139.7454+010.000/" as NSString
+        location.dataType = kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709 as String
+        while !metadataInput.isReadyForMoreMediaData {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard
+            adaptor.append(
+                AVTimedMetadataGroup(items: [location], timeRange: CMTimeRange(start: .zero, duration: frameDuration)))
+        else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+        metadataInput.markAsFinished()
+    }
     input.markAsFinished()
     await writer.finishWriting()
     guard writer.status == .completed else {

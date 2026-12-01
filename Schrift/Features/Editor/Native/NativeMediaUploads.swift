@@ -180,7 +180,7 @@ final class NativeMediaUploads {
                     else { return fail(blockID, .native_editor_media_upload_failed) }
                     let stem = (file.fileName as NSString).deletingPathExtension
                     (fileName, contentType, data) = ((stem.isEmpty ? "photo" : stem) + ".jpg", "image/jpeg", jpeg)
-                } else if slot.node == "video" || file.contentType.hasPrefix("video/") {
+                } else if isVideoUpload(slotNode: slot.node, fileName: file.fileName, contentType: file.contentType) {
                     // A video's location and device details never leave the device, like a photo's.
                     let fileExtension = (file.fileName as NSString).pathExtension
                     guard

@@ -11,13 +11,14 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNotNil(fixture.range(of: Data("+48.8584".utf8)), "fixture must carry location bytes")
         XCTAssertNotNil(fixture.range(of: Data("SecretModel 17".utf8)), "fixture must carry device model bytes")
         XCTAssertNotNil(fixture.range(of: Data("+51.5007".utf8)), "fixture must carry a user-data location")
+        XCTAssertNotNil(fixture.range(of: Data("+35.6586".utf8)), "fixture must carry a timed location")
         XCTAssertTrue(
             source.identifiers.contains(.quickTimeMetadataLocationISO6709),
             "fixture must carry a location metadata item")
 
         let preparedData = await preparedVideoData(from: fixture, fileExtension: "mov")
         let prepared = try XCTUnwrap(preparedData)
-        for secret in ["+48.8584", "+51.5007", "SecretMake", "SecretModel 17", "SecretOS 27"] {
+        for secret in ["+48.8584", "+51.5007", "+35.6586", "SecretMake", "SecretModel 17", "SecretOS 27"] {
             XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
         }
 
@@ -48,6 +49,36 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(prepared.range(of: Data("ftypqt".utf8)), "not rewritten as a QuickTime movie")
         let output = try await inspectAsset(prepared, fileExtension: "mp4")
         XCTAssertEqual(output.videoTrackCount, 1)
+    }
+
+    /// A movie whose samples live in another file is refused: copying it would upload that file.
+    func testAMovieReferringToAnotherFileIsRefused() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let victim = directory.appendingPathComponent("victim.mov")
+        try await testMOVDataWithLocationAndDeviceMetadata().write(to: victim)
+        let referenced = AVMovie(url: victim, options: nil)
+        let reference = try AVMutableMovie(settingsFrom: referenced, options: nil)
+        try reference.insertTimeRange(
+            CMTimeRange(start: .zero, duration: try await referenced.load(.duration)), of: referenced, at: .zero,
+            copySampleData: false)
+        let header = directory.appendingPathComponent("reference.mov")
+        try reference.writeHeader(to: header, fileType: .mov, options: .truncateDestinationToMovieHeaderOnly)
+
+        let prepared = await preparedVideoData(from: try Data(contentsOf: header), fileExtension: "mov")
+        XCTAssertNil(prepared)
+    }
+
+    /// A movie by extension takes the video path in any block, so a container this app cannot rewrite
+    /// fails rather than goes up as picked.
+    func testAMovieInAnyBlockIsPrepared() {
+        XCTAssertTrue(isVideoUpload(slotNode: "video", fileName: "clip", contentType: "application/octet-stream"))
+        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.mov", contentType: "video/quicktime"))
+        XCTAssertTrue(isVideoUpload(slotNode: "file", fileName: "clip.MP4", contentType: "application/octet-stream"))
+        XCTAssertFalse(isVideoUpload(slotNode: "file", fileName: "notes.pdf", contentType: "application/pdf"))
+        XCTAssertFalse(isVideoUpload(slotNode: "audio", fileName: "memo.m4a", contentType: "audio/mp4"))
     }
 
     func testUnreadableDataReturnsNil() async {

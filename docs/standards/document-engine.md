@@ -1737,7 +1737,7 @@ classic-editor fallback.
   shown only through `MediaBlock.displayWidth` (in 1…10,000, else unset); `Int(1e20)` trapped. A2: a
   file picked for an **image** block is re-encoded by `preparedJPEGData` like a photo (name
   `<stem>.jpg`), so its EXIF/GPS never uploads, and a video is rewritten by `preparedVideoData`
-  by copying its samples into a new movie with no metadata, so its location and device details stay behind; other file blocks still
+  by copying only its video and audio samples into a new movie with no metadata, so its location and device details stay behind; other file blocks still
   go as picked. S2: a pasted
   media block must be `MediaBlock.isPastable` (familiar, every editable prop `isValidEdit`,
   `backgroundColor` a bounded string; `BlockNoteSubtreePayload.validateMedia`, paste only: copy and
