@@ -126,8 +126,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         case moveBlock(id: String, destination: NativeMoveDestination, onSettled: ((Bool) -> Void)?)
     }
     @ObservationIgnored private var intents: [Intent] = []
-    /// Editing ended with typed keys still held (see `replayIntents`).
-    @ObservationIgnored private var replaysKeysAfterEditing = false
+    /// Editing ended with input still in flight: a step, or keys held behind one (see
+    /// `whileFinishingInputAfterEditing`).
+    @ObservationIgnored private var finishesInputAfterEditing = false
     /// Body focus asked to seed an empty document while input was busy or resetting.
     @ObservationIgnored private var pendingSeed = false
     /// Blocks whose predictions the session refused: typing there is a barrier.
@@ -571,7 +572,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         staleAfterDrain = []
         if !stale.isEmpty {
             needsSelectionRefresh = true
-            whileTypingKeysHeldAfterEditing {
+            whileFinishingInputAfterEditing {
                 asOneKeyboardChange {
                     for id in stale { handle(.stale(commandID: id), selection: nil) }
                 }
@@ -1115,22 +1116,22 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return surface.predictions.contains { !answered.contains($0.commandID) }
     }
 
-    /// Keys held when editing ended were typed while the view was editable. They, and the retry of a
-    /// step one of them took, still apply once Done has made it read-only: the view is editable for
-    /// exactly as long as `body` types them.
-    private func whileTypingKeysHeldAfterEditing(_ body: () -> Void) {
+    /// What was done while the view was editable still applies once Done has made it read-only: the
+    /// keys held behind a step, and the retry of a step that comes back out of date. The view is
+    /// editable for exactly as long as `body` applies them.
+    private func whileFinishingInputAfterEditing(_ body: () -> Void) {
         let reopens =
-            replaysKeysAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !compositionOwnsView
+            finishesInputAfterEditing && view?.isEditable == false && !isFrozen && !isDetached && !compositionOwnsView
         if reopens { view?.isEditable = true }
         defer { if reopens { view?.isEditable = false } }
         body()
     }
 
     private func replayIntents() {
-        // The flag outlives the last key by the step that key may have taken, whose retry is typing too.
-        defer { if intents.isEmpty, barrier == nil { replaysKeysAfterEditing = false } }
+        // Until the last step from before Done has answered: its retry is input from then too.
+        defer { if intents.isEmpty, barrier == nil { finishesInputAfterEditing = false } }
         guard !isBusy, !compositionOwnsView, !intents.isEmpty else { return }
-        whileTypingKeysHeldAfterEditing {
+        whileFinishingInputAfterEditing {
             // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
             while !isBusy, !compositionOwnsView, !intents.isEmpty {
                 switch intents.removeFirst() {
@@ -1167,7 +1168,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             }
         }
         intents = []
-        replaysKeysAfterEditing = false
+        finishesInputAfterEditing = false
         if !held.isEmpty, let block = blockSelection()?.start.0 ?? surface.blocks.first?.id {
             composition.recover(held, blockID: block)
         }
@@ -1431,8 +1432,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             if barrier != nil, directInsertion == nil, !selection.isRestoring {
                 userSelection = blockSelection().map { ($0, barrierShown.count) }
             }
-            // A selection made after Done is the reader's: keys still held are not typed over it.
-            if replaysKeysAfterEditing, !view.isEditable, !selection.isRestoring { recoverKeysHeldAfterEditing() }
+            // A selection made after Done is the reader's: keys still held are not typed over it, and
+            // a step from before is not retried at it.
+            if finishesInputAfterEditing, !view.isEditable, !selection.isRestoring { recoverKeysHeldAfterEditing() }
         }
         lastCaret = view.selectedRange.location
         selection.selectionDidChange()
@@ -2223,7 +2225,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             }
         }
         intents = keptIntents
-        replaysKeysAfterEditing = !keptIntents.isEmpty
+        finishesInputAfterEditing = !keptIntents.isEmpty || barrier != nil
         view?.blockDragController?.invalidatePendingDropFeedback()
         view?.blockDragController?.cancelDrag()
         view?.blockDragController?.updateHandle()
@@ -2435,7 +2437,12 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         // Nothing changed while the sheet was open and its range still reads the same: it is exact.
         // (A prediction rolled back or typed meanwhile moves text without a new revision.)
         let text = NativeClipboard.plainText(for: target.range, surface: surface, serverOrigin: serverOrigin) ?? ""
-        if target.revision == canonicalRevision, text == target.label { return target }
+        let block = surface.rangeIndex.entry(atUTF16: target.range.location)?.blockID
+        if target.revision == canonicalRevision, text == target.label,
+            target.caretBlock == nil || target.caretBlock == block
+        {
+            return target
+        }
         // The selection follows a peer's edits, so it names the same text wherever that text is now.
         // A caret has no text: it must still be in its block, not where a deleted block left it.
         if let now = linkTarget(), now.label == target.label, now.href == target.href,
@@ -2448,8 +2455,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// Saves the sheet. False keeps it open (the address is not a link, or nothing can be formatted
-    /// now); a refusal closes it with a notice. An unchanged label is one mark command; a new or edited label is typed with the link
-    /// (one block only).
+    /// now); a refusal closes it with a notice. An unchanged label is one mark command; a new or
+    /// edited label is typed with the link (one block only).
     @discardableResult
     func applyLink(label: String, url: String, to target: NativeLinkTarget) -> Bool {
         guard canFormat, let href = sanitizedLinkURL(url) else { return false }

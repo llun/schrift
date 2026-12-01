@@ -1974,6 +1974,38 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         XCTAssertNil(harness.input.noticeKey)
     }
 
+    /// The same for the step that was in flight when Done was tapped, with no key held behind it.
+    func testAStepInFlightAtDoneIsRetriedAfterDone() async throws {
+        let gate = Latch(open: true)
+        let harness = try await makeHarness(
+            heldKeysBlocks(), hooks: .init(beforeMessage: { await gate.passing() }))
+        addTeardownBlock {
+            gate.open()
+            await harness.close()
+        }
+        let view = harness.session.textView
+        _ = mount(view)
+        setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
+        gate.close()
+        // The collaborator's edit is queued first, so the Return behind it is answered as out of date.
+        let peer = try makeDoc(heldKeysBlocks(), clientID: 2)
+        defer { peer.destroy() }
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "c1", range: 0..<0, with: "Peer ")
+        XCTAssertEqual(harness.session.replica?.mailbox.post(.integrate(edit, reply: nil)), true)
+        view.insertText("\n")
+        harness.session.setEditing(false)
+        var outOfDate = 0
+        harness.session.onDelivery = { if case .stale? = $0.result { outOfDate += 1 } }
+
+        gate.open()
+        await harness.settle()
+
+        XCTAssertEqual(outOfDate, 1, "the Return's step was answered as out of date")
+        XCTAssertEqual(texts(harness.session), ["Peer Task", "First", ""])
+        XCTAssertFalse(view.isEditable)
+        XCTAssertNil(harness.input.noticeKey)
+    }
+
     private func heldKeysBlocks() -> [BlockNoteBlock] {
         [check("c1", "Task", checked: false), paragraph("p1", "First")]
     }

@@ -457,6 +457,33 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertEqual(harness.log.commands.count, 0, "nothing was written")
     }
 
+    /// A caret has no text to check, only its block. When text before it went away with no new
+    /// revision and its old offset now lies in the next block, nothing is inserted there.
+    func testSavingANewLinkChecksItsCaretIsStillInItsBlockAtTheSameRevision() async throws {
+        let gate = Latch(open: true)
+        let harness = try await makeHarness(hooks: .init(beforeMessage: { await gate.passing() }))
+        addTeardownBlock {
+            gate.open()
+            await harness.close()
+        }
+        let session = harness.session
+        let end = NSRange(location: try location(session, Self.firstID, 16), length: 0)
+        setSelection(harness, end)
+        let opened = try XCTUnwrap(harness.input.linkTarget())
+        gate.close()
+        XCTAssertTrue(harness.input.replace(range: NSRange(location: end.location - 1, length: 1), with: ""))
+        XCTAssertEqual(texts(session).first, "First paragraph", "shown before its answer")
+        // The caret stays at its old offset, which is now the start of the next block.
+        setSelection(harness, end)
+
+        XCTAssertTrue(harness.input.applyLink(label: "site", url: "example.com/a", to: opened))
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_range_unavailable)
+        gate.open()
+        await harness.settle()
+        XCTAssertEqual(harness.log.commands.count, 1, "only the deletion was written")
+        XCTAssertEqual(texts(session)[1], "Second paragraph has bold words inside it.")
+    }
+
     /// A collaborator rewrote the very text the sheet opened on: saving changes nothing and says so.
     func testSavingALinkOverTextAPeerRewroteIsRefused() async throws {
         let harness = try await makeHarness()
