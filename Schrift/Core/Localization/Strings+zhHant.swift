@@ -41,6 +41,8 @@ enum Strings_zhHant {
         .common_clear_search: "清除搜尋",
         .common_you: "(你)",
         .common_loading: "正在載入",
+        .common_load_more_failed: "無法載入更多",
+        .common_try_again: "重試",
         .create_needs_online: "連線以建立頁面。",
         .search_results_one: "%d 個結果",
         .search_results_other: "%d 個結果",

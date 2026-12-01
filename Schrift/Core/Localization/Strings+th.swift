@@ -43,6 +43,8 @@ enum Strings_th {
         .common_clear_search: "ล้างการค้นหา",
         .common_you: "(คุณ)",
         .common_loading: "กำลังโหลด",
+        .common_load_more_failed: "โหลดเพิ่มไม่ได้",
+        .common_try_again: "ลองอีกครั้ง",
         .create_needs_online: "เชื่อมต่ออินเทอร์เน็ตเพื่อสร้างหน้า",
         .search_results_one: "%d ผลลัพธ์",
         .search_results_other: "%d ผลลัพธ์",

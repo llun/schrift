@@ -44,6 +44,8 @@ enum Strings_it {
         .common_clear_search: "Cancella ricerca",
         .common_you: "(tu)",
         .common_loading: "Caricamento",
+        .common_load_more_failed: "Impossibile caricarne altri",
+        .common_try_again: "Riprova",
         .create_needs_online: "Vai online per creare una pagina.",
         .search_results_one: "%d risultato",
         .search_results_other: "%d risultati",
