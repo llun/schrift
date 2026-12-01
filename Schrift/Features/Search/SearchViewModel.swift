@@ -86,6 +86,13 @@ final class SearchViewModel {
         }
     }
 
+    /// The Quick access section's error, when its load failed and left nothing to show: the
+    /// section shows this instead of the empty hint, which would claim there are no pinned
+    /// documents. A failed refresh that kept the previous rows still shows them.
+    var quickAccessErrorKey: L10nKey? {
+        quickAccess.isEmpty && errorKey == .search_error_quick ? errorKey : nil
+    }
+
     /// `SessionStore.signInGeneration` as the screen last reported it (`beginSession`, or the
     /// argument to `search`/`loadQuickAccess`).
     ///

@@ -307,6 +307,28 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.quickAccess.isEmpty)
     }
 
+    /// A failed load is not "no pinned documents": the section must read the error, not the
+    /// empty hint.
+    func testAFailedQuickAccessLoadReportsAnErrorRatherThanTheEmptyHint() async {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertEqual(viewModel.quickAccessErrorKey, .search_error_quick)
+        XCTAssertTrue(viewModel.quickAccess.isEmpty)
+    }
+
+    func testAnEmptyQuickAccessLoadShowsTheEmptyHint() async {
+        let viewModel = makeViewModel()
+        let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertNil(viewModel.quickAccessErrorKey)
+    }
+
     func testClearRecentEmptiesTheModelAndTheStore() {
         let store = makeStore()
         let viewModel = makeViewModel(store: store)
