@@ -43,7 +43,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let suite = "ReplicaSaveAdapterTests.\(UUID().uuidString)"
         draftSuiteNames.append(suite)
         let defaults = UserDefaults(suiteName: suite)!
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let listCache = DocumentCacheStore(userDefaults: defaults)
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)

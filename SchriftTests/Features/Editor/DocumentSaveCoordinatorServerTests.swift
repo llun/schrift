@@ -78,6 +78,69 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         XCTAssertNotNil(try otherServerStore().draft(for: documentID)?.conflictServerUpdatedAt, "and the stamp is kept")
     }
 
+    /// The production coordinator builds its own draft store: bound to its client's server, in
+    /// the defaults its other stores read.
+    func testACoordinatorBuiltWithoutADraftStoreSavesForItsClientsServer() throws {
+        let suite = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
+        draftSuiteNames.append(suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        SignedInUserStore(userDefaults: defaults).remember(signedInUserID)
+        let coordinator = DocumentSaveCoordinator(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("Attachments")),
+            attachmentCache: AttachmentCacheStore(directory: cacheDirectory.appendingPathComponent("AttachmentCache")),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
+            backgroundTasks: .noop, sleep: neverSleep)
+
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Mine")
+
+        XCTAssertEqual(
+            PendingDraftStore(userDefaults: defaults).allDraftsOfEveryAccount().map(\.serverOrigin), [thisServer])
+    }
+
+    private func nativeDraft(server: String, owner: UUID, updatedAt: Date) -> (PendingDraft, ReplicaScope) {
+        let scope = ReplicaScope(serverOrigin: server, ownerUserID: owner, org: "docs", documentID: documentID)
+        let manifest = ReplicaManifest(
+            formatVersion: 1, scope: scope, generation: UUID(), revision: 0, checkpointSequence: 0,
+            checkpoint: ReplicaFile(
+                name: "\(UUID().uuidString).bin", byteCount: 2, digest: replicaDigest(Data([0, 0]))),
+            journal: [], outbox: [], httpAcknowledgedThrough: 0, projectionCacheVersion: 1)
+        let draft = PendingDraft(
+            documentID: documentID, title: "Doc", markdown: "# Native", updatedAt: updatedAt,
+            replica: ReplicaDraftReference(manifest: manifest, markdown: "# Native"))
+        return (draft, scope)
+    }
+
+    /// The same page id native on two servers: this server's replica decides who owns it here,
+    /// even when another server's draft is newer.
+    func testThisServersReplicaOwnsThePageOverANewerOneOnAnotherServer() throws {
+        let (coordinator, draftStore, _) = makeCoordinator(draftServer: thisServer)
+        let (mine, myScope) = nativeDraft(
+            server: thisServer, owner: signedInUserID, updatedAt: Date(timeIntervalSince1970: 1_000))
+        draftStore.save(mine)
+        try otherServerStore().save(
+            nativeDraft(server: otherServer, owner: UUID(), updatedAt: Date(timeIntervalSince1970: 2_000)).0)
+
+        XCTAssertEqual(coordinator.nativeOwnership(documentID: documentID), .owned(myScope))
+    }
+
+    /// With no replica of its own here, another server's still keeps the page read-only.
+    func testAnotherServersReplicaAloneStillKeepsThePageReadOnly() throws {
+        let (coordinator, _, _) = makeCoordinator(draftServer: thisServer)
+        try otherServerStore().save(
+            nativeDraft(server: otherServer, owner: signedInUserID, updatedAt: Date()).0)
+
+        XCTAssertEqual(coordinator.nativeOwnership(documentID: documentID), .unreadable)
+    }
+
     private func relaunch(_ draftStore: PendingDraftStore) throws -> DocumentSaveCoordinator {
         let suite = try XCTUnwrap(draftSuiteNames.last)
         return DocumentSaveCoordinator(

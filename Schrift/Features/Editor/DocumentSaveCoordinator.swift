@@ -481,7 +481,8 @@ final class DocumentSaveCoordinator {
         diagnostics: APIDiagnosticsLog? = nil
     ) {
         // Drafts are shown, replayed and saved for the server this client talks to.
-        let draftStore = draftStore ?? PendingDraftStore(serverOrigin: client.serverOrigin)
+        let draftStore =
+            draftStore ?? PendingDraftStore(userDefaults: listCache.userDefaults, serverOrigin: client.serverOrigin)
         self.client = client
         self.diagnostics = diagnostics
         self.pins = DocumentPinCoordinator(
@@ -779,9 +780,12 @@ final class DocumentSaveCoordinator {
     }
 
     /// Whichever account's native draft names this document: what keeps it read-only and out of
-    /// backups and purges, so another account's draft counts too.
+    /// backups and purges, so another account's draft counts too. This server's first: another
+    /// server's only when this one has none, so it still keeps the page read-only.
     private func anyAccountReplicaScope(documentID: UUID) -> ReplicaScope? {
-        draftStore.allDraftsOfEveryAccount().last { $0.documentID == documentID && $0.replica != nil }?.replica?.scope
+        let scopes = draftStore.allDraftsOfEveryAccount().filter { $0.documentID == documentID }
+            .compactMap { $0.replica?.scope }
+        return scopes.last { $0.serverOrigin == client.serverOrigin } ?? scopes.last
     }
 
     var hasUnreadableDrafts: Bool { draftStore.holdsUnreadableData }
@@ -939,7 +943,7 @@ final class DocumentSaveCoordinator {
         draftsVersion &+= 1
         for draft in draftStore.allDraftsOfEveryAccount() {
             if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner,
-                draft.serverOrigin == draftStore.serverOrigin
+                draft.server == draftStore.serverOrigin
             {
                 conflicts[draft.documentID, owner: owner] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
             }
@@ -2435,7 +2439,20 @@ final class DocumentSaveCoordinator {
             // waiting screen holds only the non-writable hold, so the create posts under it.
             guard !hasWritableOpenEditor(documentID: record.localID) else { continue }
             guard draftsAreScoped(to: currentUserID) else { return }
+            // Its body is on the device but not readable here (set aside, or stamped for another
+            // server): replaying would POST an empty document and drop the record.
+            guard !hasHiddenDraft(for: record) else { continue }
             await replayCreate(record)
+        }
+    }
+
+    /// The create's owner has a draft under its local or posted id that this server-scoped store
+    /// cannot read, and none it can. Another account's draft of the posted id is not its body.
+    private func hasHiddenDraft(for record: PendingDocumentCreate) -> Bool {
+        let ids = [record.localID, record.syncedServerID].compactMap { $0 }
+        guard ids.allSatisfy({ draftStore.draft(for: $0, owner: record.ownerUserID) == nil }) else { return false }
+        return draftStore.allDraftsOfEveryAccount().contains {
+            ids.contains($0.documentID) && ($0.owner == nil || $0.owner == record.ownerUserID)
         }
     }
 
@@ -4698,7 +4715,11 @@ final class DocumentSaveCoordinator {
                 queued[documentID] = PendingSave(title: held.title, markdown: rewritten)
             }
         }
-        removePendingAttachment(localID: localID)
+        // A draft this store cannot show (another server's, or set aside) may still name the
+        // photo: its record and bytes stay until nothing does.
+        if let record = pendingAttachments[localID], !referencesPendingAttachment(record) {
+            removePendingAttachment(localID: localID)
+        }
 
         // Hand the clean body back to the ordinary machinery. Re-`enqueue` rather than
         // `releaseHeldSave`, for two reasons: `enqueue` re-derives every hold from the content it

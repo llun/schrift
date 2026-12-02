@@ -288,6 +288,28 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         XCTAssertEqual(uploads(log), 0, "the checkpoint must skip straight to the rewrite")
     }
 
+    /// Another server's draft of the same page id still names the photo. This server's store
+    /// cannot show or rewrite it, so the commit must not take the record and bytes from under it.
+    func testAPhotoADraftThisServerCannotSeeStillNamesIsKept() async throws {
+        let log = RequestRecorder()
+        stubPipeline(log: log)
+        let defaults = makeDefaults()
+        let placeholder = seedPhoto(defaults, uploadedURLString: Self.mediaURL)
+        let elsewhere = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://other.example.org")
+        elsewhere.save(
+            PendingDraft(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))", updatedAt: Date()))
+        let env = makeEnvironment(sharing: defaults)
+        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
+
+        await env.coordinator.syncPendingDrafts()
+        await waitUntil { self.contentPatches(log) == 1 }
+
+        let localID = try XCTUnwrap(pendingAttachmentID(fromPlaceholderURL: placeholder))
+        XCTAssertNotNil(env.attachments.attachment(for: localID), "still named by the other draft")
+        XCTAssertNotNil(env.attachments.data(for: localID))
+        XCTAssertEqual(elsewhere.draft(for: documentID)?.markdown, "![](\(placeholder))")
+    }
+
     // MARK: - Failure routing
 
     func testATransientUploadFailureKeepsTheRecordAndTheHold() async {

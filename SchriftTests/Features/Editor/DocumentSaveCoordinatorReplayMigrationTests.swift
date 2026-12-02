@@ -1016,7 +1016,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
             userDefaults: defaults,
@@ -1225,7 +1225,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let coord = DocumentSaveCoordinator(
@@ -1307,7 +1307,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let coord = DocumentSaveCoordinator(
             client: client,
@@ -1373,7 +1373,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
@@ -1524,7 +1524,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
         let coord = DocumentSaveCoordinator(
@@ -1606,7 +1606,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
         let coord = DocumentSaveCoordinator(
@@ -1684,7 +1684,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
@@ -1867,7 +1867,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
@@ -2068,7 +2068,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
         let coord = DocumentSaveCoordinator(
@@ -2171,7 +2171,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let childrenCache = DocumentChildrenCacheStore(userDefaults: defaults)
@@ -2298,7 +2298,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
 
         let failingStore = ReplicaStore(directory: replicaDir, ownershipStore: ownership) { operation, boundary in
@@ -2442,7 +2442,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
 
@@ -2502,7 +2502,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
 
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
 

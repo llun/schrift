@@ -904,4 +904,51 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
 
         XCTAssertEqual(creates(log), 2, "not parked at .failed after the first attempt")
     }
+
+    // MARK: - A body this server's store cannot read
+
+    /// The create's draft is on the device but stamped for another server, so this store reads
+    /// it as absent. Replaying would POST an empty document and drop the record that is the only
+    /// way back to the body: nothing is sent and the record stays.
+    func testACreateWhoseDraftIsHiddenFromThisServerIsNotPosted() async {
+        let log = RequestRecorder()
+        stubReplayPipeline(log: log)
+        let seeded = makeEnvironment()
+        let localID = UUID()
+        seeded.creates.save(
+            PendingDocumentCreate(
+                localID: localID, title: "Untitled document", parentID: nil, createdAt: Date(),
+                serverOrigin: origin, ownerUserID: user))
+        PendingDraftStore(userDefaults: seeded.defaults, serverOrigin: "https://other.example.org").save(
+            PendingDraft(documentID: localID, title: "Notes", markdown: "# Written offline", updatedAt: Date()))
+        let env = makeEnvironment(sharing: seeded.defaults)
+
+        await env.coordinator.syncPendingDrafts()
+
+        XCTAssertEqual(creates(log), 0, "an empty document is never created over a body that exists")
+        XCTAssertNotNil(env.creates.create(for: localID), "the record is kept")
+        XCTAssertEqual(
+            env.drafts.allDraftsOfEveryAccount().map(\.markdown), ["# Written offline"], "and so is the body")
+    }
+
+    /// The same once the create was posted: the resume must not adopt the server's empty body.
+    func testACheckpointedCreateWhoseDraftIsHiddenIsNotResumed() async {
+        let log = RequestRecorder()
+        stubReplayPipeline(log: log)
+        let seeded = makeEnvironment()
+        var record = PendingDocumentCreate(
+            localID: UUID(), title: "Untitled document", parentID: nil, createdAt: Date(),
+            serverOrigin: origin, ownerUserID: user)
+        record.syncedServerID = serverID
+        seeded.creates.save(record)
+        PendingDraftStore(userDefaults: seeded.defaults, serverOrigin: "https://other.example.org").save(
+            PendingDraft(documentID: serverID, title: "Notes", markdown: "# Written offline", updatedAt: Date()))
+        let env = makeEnvironment(sharing: seeded.defaults)
+
+        await env.coordinator.syncPendingDrafts()
+
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "formatted-content"), 0)
+        XCTAssertEqual(savesInFlight(log), 0)
+        XCTAssertEqual(env.creates.create(for: record.localID)?.syncedServerID, serverID, "the record is kept")
+    }
 }

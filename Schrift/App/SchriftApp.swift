@@ -28,7 +28,8 @@ struct SchriftApp: App {
         let sessionStore = SessionStore()
         _sessionStore = State(initialValue: sessionStore)
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
-        // account (or server), so they go to the one signed in now, and nobody's when none is known.
+        // account, so they go to the one signed in now, and nobody's when none is known. Drafts
+        // carry no server either: they go to the one last signed in to, signed out or not.
         PendingDraftStore().assignOwnersToEarlierDrafts()
         PendingDraftStore(serverOrigin: sessionStore.serverURL.flatMap(siteOrigin(for:))).assignServersToEarlierDrafts()
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()
