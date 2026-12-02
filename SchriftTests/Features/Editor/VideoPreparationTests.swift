@@ -54,20 +54,25 @@ final class VideoPreparationTests: XCTestCase {
     /// A 3GP keeps its container and loses its metadata too.
     func testStripsA3GPsMetadataAndKeepsItsContainer() async throws {
         let fixture = try await testMOVDataWithLocationAndDeviceMetadata(fileType: .mobile3GPP)
-        XCTAssertNotNil(fixture.range(of: Data("SecretAuthor".utf8)), "fixture must carry its author tag")
+        let secrets = ["SecretAuthor", "SecretTitle", "SecretOS 27"]
+        for secret in secrets {
+            XCTAssertNotNil(fixture.range(of: Data(secret.utf8)), "fixture must carry \"\(secret)\"")
+        }
         let source = try await inspectAsset(fixture, fileExtension: "3gp")
         let preparedData = await preparedVideoData(from: fixture, fileExtension: "3gp")
         let prepared = try XCTUnwrap(preparedData)
-        for secret in ["SecretAuthor", "SecretTitle", "SecretOS 27"] {
+        for secret in secrets {
             XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
         }
-        let header = [UInt8](prepared.prefix(12))
+        XCTAssertGreaterThanOrEqual(prepared.count, 12)
+        let header = [UInt8](prepared.prefix(12) + Data(count: max(0, 12 - prepared.count)))
         XCTAssertEqual(String(decoding: header[4..<8], as: UTF8.self), "ftyp")
         XCTAssertTrue(
             String(decoding: header[8..<12], as: UTF8.self).hasPrefix("3gp"), "a 3GP container")
         let output = try await inspectAsset(prepared, fileExtension: "3gp")
         XCTAssertEqual(output.videoTrackCount, 1)
         XCTAssertEqual(output.duration.seconds, source.duration.seconds, accuracy: 0.001)
+        XCTAssertEqual(output.transform, source.transform)
     }
 
     /// A movie whose samples live in another file is refused: copying it would upload that file.

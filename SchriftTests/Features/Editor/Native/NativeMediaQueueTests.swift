@@ -338,7 +338,8 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     /// A 3G2 is rewritten as a 3GP and queued under that container's extension.
     func testA3G2VideoIsQueuedAsA3GPWithoutItsMetadata() async throws {
         let fixture = try await testMOVDataWithLocationAndDeviceMetadata(fileType: .mobile3GPP)
-        let clip = PreparedAttachmentFile(fileName: "clip.3g2", contentType: "video/3gpp2", data: fixture)
+        // Picked untyped: the upload is still typed as the 3GP it was written as.
+        let clip = PreparedAttachmentFile(fileName: "clip.3g2", contentType: "application/octet-stream", data: fixture)
 
         let server = Server()
         server.gate.value = MockURLProtocol.ResponseGate()
