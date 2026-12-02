@@ -1,0 +1,21 @@
+SchriftUITests/Features/Home/LoadMoreScrollTests.swift
+  s_86ebb2614fb8a5::t_78d0d36808609f 38-44
+SchriftUITests/Support/OfflineControlsTestHost.swift
+  s_86ebb2614fb8a5::t_78d0d36808609f 36-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0ad59221998e981efe712edfd7b101890db5a17a",
+  "prompts": {},
+  "sessions": {
+    "s_86ebb2614fb8a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d595986d-7445-4f76-beb7-480548257e04",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
