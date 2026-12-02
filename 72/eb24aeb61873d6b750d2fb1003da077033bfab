@@ -1,0 +1,45 @@
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 358-381
+SchriftTests/Features/Editor/ReadingPositionTests.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 5-6
+SchriftTests/Support/TestVideos.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 7,14-20,24-40
+SchriftTests/Features/Editor/VideoPreparationTests.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 54-77,108,142-143
+  s_0f27e3552bb93e::t_37834f48b9227a 98,100,107,109,116-117,122,125
+context-budget.json
+  s_0f27e3552bb93e::t_008e397fe06a39 4
+docs/standards/editor-save.md
+  s_0f27e3552bb93e::t_37834f48b9227a 372
+AGENTS.md
+  s_0f27e3552bb93e::t_008e397fe06a39 83
+docs/standards/document-engine.md
+  s_0f27e3552bb93e::t_008e397fe06a39 1741
+docs/architecture.md
+  s_0f27e3552bb93e::t_008e397fe06a39 2403
+Schrift/Features/Editor/VideoPreparation.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 5-7,14,19,24-25,33-36,49,68-69
+  s_0f27e3552bb93e::t_37834f48b9227a 8-10
+docs/design-system.md
+  s_0f27e3552bb93e::t_008e397fe06a39 48-49,336-337,351-352,362,444-448
+Schrift/DesignSystem/Components/MaterialSymbol.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 50
+Schrift/Features/Editor/Native/NativeMediaUploads.swift
+  s_0f27e3552bb93e::t_008e397fe06a39 199-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "72eb24aeb61873d6b750d2fb1003da077033bfab",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
