@@ -135,7 +135,8 @@ final class EditorViewModel {
     /// A 404/403 declared the document gone. Unlike a delete this is **recoverable**
     /// — the screen stays mounted with its pull-to-refresh, and a 404 can still be a proxy
     /// hiccup (only an *HTML* 404 is separated out, as `.routeNotFound`, and never lands
-    /// here). It is discharged by a fetch that puts content back on screen
+    /// here). It is discharged by a fetch that puts content back on screen, or — for the
+    /// native open's own refusal banner — by a later open landing anywhere else
     /// (`markAvailableAgain`).
     private(set) var isUnavailable = false
     private let entryIntent: NewDocumentEntryIntent?
@@ -274,8 +275,8 @@ final class EditorViewModel {
                 ?? requestFailureDetail(after: marker, in: diagnostics))
     }
 
-    /// Marks the document unavailable (404/403) during a native conflict resolution fetch while
-    /// preserving any durable replica/draft for recovery.
+    /// Marks the document unavailable (404/403) — a native conflict resolution fetch, or a refused
+    /// open — with the server's words beneath. Any durable replica or draft is the caller's to keep.
     func recordNativeUnavailableError(after marker: Int?) {
         becomeUnavailable()
         errorDetail = requestFailureDetail(after: marker, in: diagnostics)
@@ -405,9 +406,9 @@ final class EditorViewModel {
         }
     }
 
-    /// A 200 whose body actually put content back on screen is the server saying the
-    /// document is back, so the terminal 404/403 message is discharged.
-    private func markAvailableAgain() {
+    /// The terminal 404/403 message is discharged: by a 200 whose body put content back on
+    /// screen, or by a later native open landing elsewhere after its own refusal banner.
+    func markAvailableAgain() {
         guard isUnavailable else { return }
         isUnavailable = false
         clearError()
@@ -483,12 +484,7 @@ final class EditorViewModel {
         // back into the cache — on a 403, revoked content reappearing on disk.
         saveCoordinator.suppressLocalWriteThrough(documentID: documentID)
         isUnavailable = true
-        contentCache.remove(documentID: documentID)
-        childrenCache.remove(parentID: documentID)
-        childrenCache.removeDocument(documentID)
-        // Discard any in-flight children snapshot — landing after the purge,
-        // it would re-cache the list for a revoked document.
-        childrenGeneration += 1
+        purgeCachedCopies()
         subpages = nil
         hasLocalCopy = false
         lastSyncedAt = nil
@@ -499,17 +495,64 @@ final class EditorViewModel {
         errorDetail = nil
     }
 
+    /// The page's cached body, its cached subpage list and its row in every cached parent list.
+    private func purgeCachedCopies() {
+        contentCache.remove(documentID: documentID)
+        childrenCache.remove(parentID: documentID)
+        childrenCache.removeDocument(documentID)
+        // Discard any in-flight children snapshot — landing after the purge,
+        // it would re-cache the list for a deleted or revoked document.
+        childrenGeneration += 1
+    }
+
+    /// Opening this page got a confirmed 404 or 403 about the page itself: may its cached copies
+    /// go, as a definitive 404/403's always have? The caller then closes the page and shows the
+    /// terminal state, which purges them (`NativeEditorOpen.closeRefusedPage`, `becomeUnavailable`).
+    ///
+    /// Never while unsent work names the page — any account's draft on this server or waiting for
+    /// one, a queued or in-flight save, a pending create or deletion, a queued photo, or unsent
+    /// native work (`hasUnsentNativeWork`): the headless native save takes its title and baseline
+    /// from the cached body, and a revived deletion its markdown, so the cache stays for as long
+    /// as that work can still be sent. Nor while a store of unsent work cannot be read.
+    func mayForgetPageAfterRefusal(hasUnsentNativeWork: Bool = false) -> Bool {
+        loadedSessionIsCurrent && !hasUnsentNativeWork && !isLocalDocument && !isDocumentPendingDelete
+            && saveCoordinator.canSafelyRemoveCleanReplicas
+            && !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
+            && !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID)
+            && saveCoordinator.pendingSave(documentID: documentID) == nil
+            && !saveCoordinator.hasSaveInFlight(documentID: documentID)
+            && !saveCoordinator.hasPendingAttachments(documentID: documentID)
+    }
+
     /// Refreshes the offline cache for a native reader without touching the on-screen
     /// replica: a closed open, a sign-out or a deletion never re-caches the body.
+    /// A 404/403 that is still current, under the sign-in the read was sent with, is handed to
+    /// `onRefused` with the diagnostics marker taken before the read and that sign-in (the caller
+    /// confirms it with Django before forgetting anything), then thrown. A non-JSON 404/403 is no answer.
     func refreshOfflineCacheForNativeReader(
-        isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false }
+        isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false },
+        onRefused: (_ diagnosticsMarker: Int?, _ signIn: (@Sendable () -> Bool)?) async -> Void = { _, _ in }
     ) async throws -> Bool {
         guard !Task.isCancelled, !availability.isOffline, !isLocalDocument, !isDocumentPendingDelete,
             !isDocumentDiscarded
         else { return false }
         let token = availability.token
         let marker = saveCoordinator.saveMarker(documentID: documentID)
-        let fetched = try await client.formattedContent(documentID: documentID)
+        let diagnosticsMarker = diagnostics?.marker()
+        // A cookie handover moves the sign-in before the cookies: a refusal sent with another
+        // login's cookies says nothing about this account's page.
+        let signIn = saveCoordinator.signInIsCurrent?()
+        let fetched: FormattedDocumentContent
+        do {
+            fetched = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                try await client.formattedContent(documentID: documentID)
+            }
+        } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+            if !Task.isCancelled, availability.permitsResponse(for: token), isCurrent(), signIn?() != false {
+                await onRefused(diagnosticsMarker, signIn)
+            }
+            throw error
+        }
         let (formatted, leafNesting) = await recoveringLeafNesting(fetched, availabilityToken: token)
         guard !Task.isCancelled, availability.permitsResponse(for: token), !isDocumentPendingDelete,
             !isDocumentDiscarded, isCurrent(), !saveCoordinator.mayPredateSave(marker),
@@ -550,12 +593,7 @@ final class EditorViewModel {
     /// The server confirmed this document is gone: purge every local copy so a retained
     /// Search/Shared result cannot render its full cached content indefinitely.
     func handleDidDelete() {
-        contentCache.remove(documentID: documentID)
-        childrenCache.remove(parentID: documentID)
-        childrenCache.removeDocument(documentID)
-        // Discard any in-flight children snapshot — landing after the purge,
-        // it would re-cache the list for a deleted document.
-        childrenGeneration += 1
+        purgeCachedCopies()
         saveCoordinator.discardPendingWork(documentID: documentID)
         isDocumentDiscarded = true
     }

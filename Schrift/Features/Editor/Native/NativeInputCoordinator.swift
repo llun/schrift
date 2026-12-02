@@ -1111,6 +1111,12 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             || pendingCompositionCommit != nil || pendingSeed
     }
 
+    /// Typing that has not reached the journal: in-flight work, marked text owning the view,
+    /// composition text not yet resolved, or a composing keyboard's direct character.
+    var hasUnsettledInput: Bool {
+        hasInFlightWork || compositionOwnsView || !composition.pendingRecoveries.isEmpty || directInsertion != nil
+    }
+
     /// A prediction whose answer has not arrived (one queued behind a
     /// composition has: it waits for the user, not the session).
     private var hasUnansweredPrediction: Bool {

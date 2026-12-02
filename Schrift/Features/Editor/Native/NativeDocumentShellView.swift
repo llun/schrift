@@ -710,35 +710,40 @@ struct NativeDocumentShellView: View {
     }
 
     /// The native surface's own error/empty state: a failed fetch, an unreadable
-    /// fetched state, a failed seed, or a page never opened on this device.
+    /// fetched state, a failed seed, a page never opened on this device, or one the
+    /// server no longer serves.
+    @ViewBuilder
     private func unavailableContent(_ reason: NativeOpenUnavailable) -> some View {
-        let copy: (title: L10nKey, body: L10nKey, icon: MaterialIcon)
-        switch reason {
-        case .openFailed:
-            copy = (.native_editor_open_failed_title, .native_editor_open_failed_body, .error)
-        case .unreadableState:
-            copy = (.native_editor_unreadable_title, .native_editor_unreadable_body, .warning)
-        case .seedFailed:
-            copy = (.native_editor_seed_failed_title, .native_editor_seed_failed_body, .warning)
-        case .offlineNeverOpened:
-            copy = (.native_editor_offline_never_opened_title, .native_editor_offline_never_opened_body, .wifi_off)
-        }
+        let copy: (title: L10nKey, body: L10nKey, icon: MaterialIcon)? =
+            switch reason {
+            case .openFailed: (.native_editor_open_failed_title, .native_editor_open_failed_body, .error)
+            case .unreadableState: (.native_editor_unreadable_title, .native_editor_unreadable_body, .warning)
+            case .seedFailed: (.native_editor_seed_failed_title, .native_editor_seed_failed_body, .warning)
+            case .offlineNeverOpened:
+                (.native_editor_offline_never_opened_title, .native_editor_offline_never_opened_body, .wifi_off)
+            case .noLongerAvailable: nil
+            }
         // A page never opened has nothing to retry until the device is back online.
         let offersRetry = reason != .offlineNeverOpened || !showsOfflineStatus
-        return unavailableContent(
-            title: loc[copy.title],
-            body: loc[copy.body],
-            icon: copy.icon,
-            retry: offersRetry
-                ? {
-                    Task {
-                        await nativeOpen.retry(
-                            viewModel: viewModel, isOffline: isOffline,
-                            canUpdate: pinRow?.abilities.update == true,
-                            canMention: pinRow?.abilities.mention == true)
+        if let copy {
+            unavailableContent(
+                title: loc[copy.title],
+                body: loc[copy.body],
+                icon: copy.icon,
+                retry: offersRetry
+                    ? {
+                        Task {
+                            await nativeOpen.retry(
+                                viewModel: viewModel, isOffline: isOffline,
+                                canUpdate: pinRow?.abilities.update == true,
+                                canMention: pinRow?.abilities.mention == true)
+                        }
                     }
-                }
-                : nil)
+                    : nil)
+        } else {
+            // As the classic editor showed it: the banner says so over an empty page, nothing to retry.
+            readOnlyContent(title: viewModel.title, markdown: "", note: nil) { EmptyView() }
+        }
     }
 
     private func unavailableContent(

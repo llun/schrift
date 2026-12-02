@@ -576,6 +576,38 @@ final class ReplicaStore: Sendable {
         }
     }
 
+    /// Removes `scope`'s replica and its owner marker only while it is clean, as
+    /// `purgeCleanReplicas` judges it. Returns whether it was removed.
+    @MainActor
+    func removeIfClean(
+        for scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
+    ) -> Bool {
+        Self.io.withLock { _ in
+            guard isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+            else { return false }
+            return (try? removeLocked(for: scope)) != nil
+        }
+    }
+
+    /// Whether `removeIfClean` would remove `scope`'s replica now (an unreadable manifest or
+    /// `provisional.json` is not clean).
+    @MainActor
+    func isClean(_ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>) -> Bool {
+        Self.io.withLock { _ in
+            isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+        }
+    }
+
+    private func isCleanLocked(
+        _ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
+    ) -> Bool {
+        guard let entry = try? folder(for: scope), case .manifest(let manifest) = read(folder: entry) else {
+            return false
+        }
+        return isCleanLocked(
+            manifest: manifest, in: entry, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+    }
+
     /// Evicts least-recently-opened clean replicas until total bytes on disk are at
     /// or below `byteLimit` (or no evictable clean replicas remain). Unreadable,
     /// dirty, provisional, protected (`keepingDocumentIDs`), or open (`keepingScopes`)

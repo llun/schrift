@@ -41,14 +41,18 @@ actor DocumentReplicaSession {
 
     /// Test seams, called on the session.
     struct Hooks: Sendable {
-        /// Before each message: a test holds the mailbox with a gate that
-        /// suspends, so the hold never parks a cooperative-pool thread.
-        var beforeMessage: (@Sendable () async -> Void)?
+        /// Before each message (handed in, so a test can hold one kind): a test
+        /// holds the mailbox with a gate that suspends, so the hold never parks a
+        /// cooperative-pool thread.
+        var beforeMessage: (@Sendable (ReplicaMessage) async -> Void)?
         /// Every unit of replica work (a message, an attach, a close): a test
         /// checks it never runs on the main thread.
         var onReplicaWork: (@Sendable () -> Void)?
 
-        init(beforeMessage: (@Sendable () async -> Void)? = nil, onReplicaWork: (@Sendable () -> Void)? = nil) {
+        init(
+            beforeMessage: (@Sendable (ReplicaMessage) async -> Void)? = nil,
+            onReplicaWork: (@Sendable () -> Void)? = nil
+        ) {
             self.beforeMessage = beforeMessage
             self.onReplicaWork = onReplicaWork
         }
@@ -507,7 +511,7 @@ actor DocumentReplicaSession {
                 message.cancel()
                 continue
             }
-            await hooks.beforeMessage?()
+            await hooks.beforeMessage?(message)
             hooks.onReplicaWork?()
             handle(message)
             if collecting, diagnosticsSeq != 0 {
