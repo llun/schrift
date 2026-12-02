@@ -4,26 +4,40 @@ import Foundation
 
 /// A small movie carrying location and device metadata, its video turned a quarter turn, so tests
 /// can prove the upload pipeline strips the metadata and keeps the picture. An MP4 carries only the
-/// keys its writer keeps for that container.
+/// keys its writer keeps for that container; a 3GP carries 3GPP user data.
 func testMOVDataWithLocationAndDeviceMetadata(fileType: AVFileType = .mov, frameCount: Int = 10) async throws -> Data {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
         UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
 
-    let outputURL = directory.appendingPathComponent(fileType == .mp4 ? "fixture.mp4" : "fixture.mov")
+    let fileName: String =
+        switch fileType {
+        case .mp4: "fixture.mp4"
+        case .mobile3GPP: "fixture.3gp"
+        default: "fixture.mov"
+        }
+    let outputURL = directory.appendingPathComponent(fileName)
     let writer = try AVAssetWriter(outputURL: outputURL, fileType: fileType)
 
     let metadataPairs: [(AVMetadataIdentifier, String)] =
-        fileType == .mp4
-        ? [(.commonIdentifierSoftware, "SecretOS 27")]
-        : [
-            (.quickTimeMetadataLocationISO6709, "+48.8584+002.2945+030.000/"),
-            (.quickTimeUserDataLocationISO6709, "+51.5007-000.1246+010.000/"),
-            (.quickTimeMetadataMake, "SecretMake"),
-            (.quickTimeMetadataModel, "SecretModel 17"),
-            (.quickTimeMetadataSoftware, "SecretOS 27"),
-        ]
+        switch fileType {
+        case .mp4: [(.commonIdentifierSoftware, "SecretOS 27")]
+        case .mobile3GPP:
+            [
+                (.identifier3GPUserDataAuthor, "SecretAuthor"),
+                (.identifier3GPUserDataTitle, "SecretTitle"),
+                (.commonIdentifierSoftware, "SecretOS 27"),
+            ]
+        default:
+            [
+                (.quickTimeMetadataLocationISO6709, "+48.8584+002.2945+030.000/"),
+                (.quickTimeUserDataLocationISO6709, "+51.5007-000.1246+010.000/"),
+                (.quickTimeMetadataMake, "SecretMake"),
+                (.quickTimeMetadataModel, "SecretModel 17"),
+                (.quickTimeMetadataSoftware, "SecretOS 27"),
+            ]
+        }
     writer.metadata = metadataPairs.map { identifier, value in
         let item = AVMutableMetadataItem()
         item.identifier = identifier
