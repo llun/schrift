@@ -834,18 +834,22 @@ deletes a clean replica and its owner marker (`removeCleanNativeReplica`, the ev
 predicate and guards), and only then shows the classic terminal state, which purges the same
 caches (its body, its subpage list and its row in every cached parent list): "no longer
 available" over an empty page, subpage rows cleared and not listed again, no Retry
-(`.unavailable(.noLongerAvailable)`; a later successful open discharges it). A collaboration
-server refusal is not evidence on its own (an expired session, a proxy, a missing route or a
-transient access recompute can answer it): Django's `documents/{id}/` is asked once
-(`djangoConfirmsRefusal`) and only its own 403 or API 404 confirms it; a 200, 401, HTML 404,
-5xx or transport failure leaves the retryable "Couldn't open" (or the restored replica on
-screen). Every refusing read and the Django check are bound to the sign-in they were sent
-under (`signInIsCurrent`, as saves are), so a 403 answered during a cookie handover changes
-nothing. The open's fetch only reports the refusal; the purge and close happen after the
-open's currency, availability (Work Offline) and cancellation checks. An HTML 404
-(`.routeNotFound`), a config failure, a 5xx, a transport error or a superseded open changes
-nothing, and neither does a refusal while unsent work names the page or a store of it cannot
-be read (`mayForgetPageAfterRefusal`, `canSafelyRemoveCleanReplicas`): any account's draft on
+(`.unavailable(.noLongerAvailable)`; a later successful open discharges it). A refusal from the
+collaboration server or `formatted-content` is not evidence on its own (an expired session, a
+proxy, a missing route or a transient access recompute can answer it): Django's
+`documents/{id}/` is asked once (`djangoConfirmsRefusal`) and only its own 403 or API 404
+confirms it; a 200, 401, HTML 404, HTML 403 (a proxy, WAF or SSO gateway page), 5xx or
+transport failure leaves the retryable "Couldn't open" (or the replica on screen). On these
+refusal reads an HTML 403 is no answer at all (`DocsAPIClient.refusalRead`); everywhere else a
+403 stays `.forbidden`. Every refusing read and the Django check are bound to the sign-in they
+were sent under (`signInIsCurrent`, as saves are), so a 403 answered during a cookie handover
+changes nothing. The open's fetch only reports the refusal; the purge and close happen after the
+open's currency, availability (Work Offline or a lost path) and cancellation checks, and with a
+page on screen availability and unsent work are looked at before Django is asked, after it
+answers, and again once the session has closed (a change then reopens the page as it was). An
+HTML 404 (`.routeNotFound`), a config failure, a 5xx, a transport error or a superseded open
+changes nothing, and neither does a refusal while unsent work names the page or a store of it
+cannot be read (`mayForgetPageAfterRefusal`, `canSafelyRemoveCleanReplicas`): any account's draft on
 this server or waiting for one, a queued or in-flight save, a pending create or deletion, a
 queued photo, an unsent native journal, provisional text (unreadable included), typing not
 yet journaled in the page or a table/column surface it opened (a held key, marked text, a

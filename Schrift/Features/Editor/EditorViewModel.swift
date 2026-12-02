@@ -526,10 +526,11 @@ final class EditorViewModel {
     /// Refreshes the offline cache for a native reader without touching the on-screen
     /// replica: a closed open, a sign-out or a deletion never re-caches the body.
     /// A 404/403 that is still current, under the sign-in the read was sent with, is handed to
-    /// `onRefused` with the diagnostics marker taken before the read, then thrown.
+    /// `onRefused` with the diagnostics marker taken before the read and that sign-in (the caller
+    /// confirms it with Django before forgetting anything), then thrown. An HTML 403 is no answer.
     func refreshOfflineCacheForNativeReader(
         isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false },
-        onRefused: (_ diagnosticsMarker: Int?) async -> Void = { _ in }
+        onRefused: (_ diagnosticsMarker: Int?, _ signIn: (@Sendable () -> Bool)?) async -> Void = { _, _ in }
     ) async throws -> Bool {
         guard !Task.isCancelled, !availability.isOffline, !isLocalDocument, !isDocumentPendingDelete,
             !isDocumentDiscarded
@@ -542,12 +543,12 @@ final class EditorViewModel {
         let signIn = saveCoordinator.signInIsCurrent?()
         let fetched: FormattedDocumentContent
         do {
-            fetched = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+            fetched = try await DocsAPIClient.refusalRead(signIn: signIn) {
                 try await client.formattedContent(documentID: documentID)
             }
         } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
             if !Task.isCancelled, availability.permitsResponse(for: token), isCurrent(), signIn?() != false {
-                await onRefused(diagnosticsMarker)
+                await onRefused(diagnosticsMarker, signIn)
             }
             throw error
         }

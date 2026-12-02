@@ -874,9 +874,24 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     /// A 404/403 from the `formatted-content` read that follows a native open closes the page and
-    /// deletes the replica the open just seeded; its 5xx does not.
+    /// deletes the replica the open just seeded once Django's `documents/{id}/` confirms it; Django
+    /// not refusing, a proxy's HTML 403 or a 5xx keeps the page.
     func testRefusedFormattedReadAfterOpenClosesThePageAndDeletesItsCleanReplica() async {
-        for status in [404, 403, 500] {
+        let html = ["Content-Type": "text/html; charset=utf-8"]
+        let cases:
+            [(
+                name: String, status: Int, headers: [String: String], django: DjangoAnswer, closes: Bool,
+                djangoAsked: Int
+            )] =
+                [
+                    ("404", 404, [:], DjangoAnswer(status: 404), true, 1),
+                    ("403", 403, [:], DjangoAnswer(status: 403), true, 1),
+                    ("403, Django 200", 403, [:], DjangoAnswer(status: 200), false, 1),
+                    ("404, Django proxy 403", 404, [:], DjangoAnswer(status: 403, headers: html), false, 1),
+                    ("proxy 403", 403, html, DjangoAnswer(status: 403), false, 0),
+                    ("5xx", 500, [:], DjangoAnswer(status: 404), false, 0),
+                ]
+        for testCase in cases {
             let owner = UUID()
             let fixture = makeFixture(signedIn: owner)
             defer {
@@ -884,34 +899,45 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 MockURLProtocol.reset()
             }
             let caches = seedPageCaches(fixture)
+            let recorder = RequestRecorder()
             stub(
                 version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
-                formattedStatus: status)
+                recorder: recorder, formattedStatus: testCase.status, formattedHeaders: testCase.headers,
+                django: testCase.django)
             let scope = ReplicaScope(
                 serverOrigin: fixture.model.client.serverOrigin, ownerUserID: owner, org: "docs",
                 documentID: fixture.model.documentID)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            if status == 500 {
-                guard case .native = open.route else { return XCTFail("expected the native page: \(open.route)") }
-                await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("formatted-content") == true }
-                await waitAndConfirmNever { !caches.areIntact }
-                guard case .native = open.route else { return XCTFail("a 5xx keeps the page: \(open.route)") }
-                XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope))
-                XCTAssertFalse(fixture.model.isUnavailable)
-            } else {
+            if testCase.closes {
                 await waitUntil {
                     if case .unavailable(.noLongerAvailable) = open.route { return true }
                     return false
                 }
-                XCTAssertTrue(caches.arePurged, "\(status)")
-                XCTAssertNil(try fixture.replicaStore.manifest(for: scope), "\(status) deletes the clean replica")
+                XCTAssertTrue(caches.arePurged, testCase.name)
+                XCTAssertNil(
+                    try fixture.replicaStore.manifest(for: scope), "\(testCase.name) deletes the clean replica")
                 XCTAssertEqual(
                     fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .none,
-                    "\(status) deletes the ownership marker")
-                assertNoLongerAvailable(fixture.model, "\(status)")
+                    "\(testCase.name) deletes the ownership marker")
+                assertNoLongerAvailable(fixture.model, testCase.name)
+            } else {
+                guard case .native = open.route else {
+                    XCTFail("\(testCase.name): expected the native page: \(open.route)")
+                    continue
+                }
+                await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "formatted-content") == 1 }
+                await waitUntil { self.djangoRequests(recorder, fixture) == testCase.djangoAsked }
+                await waitAndConfirmNever { !caches.areIntact }
+                guard case .native = open.route else {
+                    XCTFail("\(testCase.name) keeps the page: \(open.route)")
+                    continue
+                }
+                XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope), testCase.name)
+                XCTAssertFalse(fixture.model.isUnavailable, testCase.name)
             }
+            XCTAssertEqual(djangoRequests(recorder, fixture), testCase.djangoAsked, testCase.name)
         }
     }
 
@@ -962,15 +988,14 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                     for: scope)
             }
             let outbox = try fixture.replicaStore.manifest(for: scope)?.outbox
-            stub(version: "6.0.0", state: Data(), status: 404)
+            let recorder = RequestRecorder()
+            stub(version: "6.0.0", state: Data(), status: 404, recorder: recorder)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            // Django is asked after the collaboration server refused.
-            await waitUntil {
-                MockURLProtocol.lastRequest?.url?.path.hasSuffix(
-                    "documents/\(fixture.model.documentID.uuidString.lowercased())") == true
-            }
+            // Django is asked after the collaboration server refused, and only when nothing unsent keeps the page.
+            await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == 1 }
+            await waitUntil { self.djangoRequests(recorder, fixture) == (work == .none ? 1 : 0) }
             if work == .none {
                 guard case .unavailable(.noLongerAvailable) = open.route else {
                     return XCTFail("a clean replica's page closes: \(open.route)")
@@ -983,7 +1008,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 continue
             }
             guard case .native = open.route else { return XCTFail("\(work): the replica stays on screen") }
-            await waitAndConfirmNever { !caches.areIntact }
+            await waitAndConfirmNever { !caches.areIntact || self.djangoRequests(recorder, fixture) != 0 }
             XCTAssertEqual(try fixture.replicaStore.manifest(for: scope)?.outbox, outbox, "\(work)")
             XCTAssertEqual(
                 fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .owned(scope))
@@ -1068,6 +1093,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             ("200", DjangoAnswer(status: 200)),
             ("401", DjangoAnswer(status: 401)),
             ("route 404", DjangoAnswer(status: 404, headers: ["Content-Type": "text/html"])),
+            ("proxy 403", DjangoAnswer(status: 403, headers: ["Content-Type": "text/html; charset=utf-8"])),
             ("5xx", DjangoAnswer(status: 500)),
             ("transport", DjangoAnswer(status: 200, headers: [:], error: URLError(.timedOut))),
         ]
@@ -1093,6 +1119,31 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 XCTAssertFalse(fixture.model.isUnavailable, label)
                 XCTAssertEqual(djangoRequests(recorder, fixture), 1, label)
             }
+        }
+
+        // A proxy's HTML 403 in front of the collaboration server is no refusal: Django is not asked.
+        do {
+            let fixture = makeFixture()
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            let caches = seedPageCaches(fixture)
+            let recorder = RequestRecorder()
+            stub(
+                version: "6.0.0", state: Data(), status: 403, recorder: recorder,
+                stateHeaders: ["Content-Type": "text/html"],
+                django: DjangoAnswer(status: 403))
+            let open = NativeEditorOpen()
+            defer { open.close() }
+            await open.open(viewModel: fixture.model, isOffline: false)
+            if case .unavailable(.openFailed) = open.route {
+            } else {
+                XCTFail("collaboration proxy 403: the retryable error, got \(open.route)")
+            }
+            XCTAssertTrue(caches.areIntact)
+            XCTAssertFalse(fixture.model.isUnavailable)
+            XCTAssertEqual(djangoRequests(recorder, fixture), 0)
         }
 
         // A restored replica the collaboration server refuses, Django not: it stays on screen and on disk.
@@ -1274,6 +1325,96 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertFalse(fixture.model.isUnavailable)
     }
 
+    /// A restored replica whose refresh is refused after Work Offline was turned on: the device
+    /// decides, so nothing is forgotten and Django is never asked.
+    func testRestoredReplicaRefusedAfterWorkOfflineWasTurnedOnKeepsEverything() async throws {
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        let caches = seedPageCaches(fixture)
+        let scope = try seedCleanReplica(fixture, owner: owner)
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        stub(
+            version: "6.0.0", state: Data(), status: 403, gate: gate, recorder: recorder,
+            django: DjangoAnswer(status: 403))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        fixture.defaults.set(true, forKey: "schrift.workOffline")
+        fixture.model.availability.preferencesChanged()
+        gate.open()
+        await loading.value
+        await waitAndConfirmNever { self.djangoRequests(recorder, fixture) != 0 || !caches.areIntact }
+        guard case .native = open.route else { return XCTFail("the replica stays on screen: \(open.route)") }
+        XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope))
+        XCTAssertEqual(
+            fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .owned(scope))
+        XCTAssertFalse(fixture.model.isUnavailable)
+    }
+
+    /// A confirmed refusal whose page goes offline, or whose sign-in changes, while its session is
+    /// closing: the page opens again as it was, and nothing is forgotten.
+    func testChangeWhileARefusedPageClosesReopensItAsItWas() async throws {
+        enum Change: CaseIterable { case workOffline, signIn }
+        for change in Change.allCases {
+            let owner = UUID()
+            let fixture = makeFixture(signedIn: owner)
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            let caches = seedPageCaches(fixture)
+            let scope = try seedCleanReplica(fixture, owner: owner)
+            // Once armed, the replica's first message (the settle's drain) passes and its close waits.
+            let armed = Locked(false)
+            let seen = Counter()
+            let closeGate = Latch()
+            defer { closeGate.open() }
+            let open = NativeEditorOpen(
+                replicaHooks: .init(beforeMessage: {
+                    if armed.value, seen.next() >= 2 { await closeGate.passing() }
+                }))
+            defer { open.close() }
+            await open.open(viewModel: fixture.model, isOffline: true)
+            guard case .native = open.route else { return XCTFail("\(change): the replica opens: \(open.route)") }
+            let djangoGate = MockURLProtocol.ResponseGate()
+            stub(
+                version: "6.0.0", state: Data(), status: 404, django: DjangoAnswer(status: 404), djangoGate: djangoGate)
+            let refresh = Task { await open.refresh(viewModel: fixture.model, isOffline: false) }
+            await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+            armed.value = true
+            djangoGate.open()
+            await waitUntil { closeGate.waiting > 0 }
+            guard case .loading = open.route else { return XCTFail("\(change): the session is closing: \(open.route)") }
+            switch change {
+            case .workOffline:
+                fixture.defaults.set(true, forKey: "schrift.workOffline")
+                fixture.model.availability.preferencesChanged()
+            case .signIn:
+                // The page as the other account opens it is there.
+                stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+                SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
+                XCTAssertFalse(fixture.model.loadedSessionIsCurrent)
+            }
+            closeGate.open()
+            await refresh.value
+            await waitAndConfirmNever {
+                if case .unavailable(.noLongerAvailable) = open.route { return true }
+                return !caches.areIntact
+            }
+            XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope), "\(change)")
+            XCTAssertFalse(fixture.model.isUnavailable, "\(change)")
+            if change == .workOffline {
+                guard case .native = open.route else { return XCTFail("the replica opens again: \(open.route)") }
+            }
+        }
+    }
+
     /// A store of unsent work that turns unreadable while the refused open is in flight keeps
     /// the caches: nothing can say the page is clean.
     func testConfirmedRefusalWithAnUnreadableStoreKeepsTheCaches() async {
@@ -1345,7 +1486,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         configGate: MockURLProtocol.ResponseGate? = nil, onGatedCompletion: (@Sendable () -> Void)? = nil,
         markdown: String = "Exported offline content", recorder: RequestRecorder? = nil,
         formattedGate: MockURLProtocol.ResponseGate? = nil, configStatus: Int = 200,
-        formattedStatus: Int = 200, stateHeaders: [String: String] = ["Content-Type": "application/json"],
+        formattedStatus: Int = 200, formattedHeaders: [String: String] = [:],
+        stateHeaders: [String: String] = ["Content-Type": "application/json"],
         stateError: Error? = nil, django: DjangoAnswer? = nil, djangoGate: MockURLProtocol.ResponseGate? = nil,
         onRequest: (@Sendable (URLRequest) -> Void)? = nil
     ) {
@@ -1362,7 +1504,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             }
             if request.url?.path.contains("formatted-content") == true {
                 guard formattedStatus == 200 else {
-                    return .init(statusCode: formattedStatus, headers: [:], body: Data(), error: nil)
+                    return .init(statusCode: formattedStatus, headers: formattedHeaders, body: Data(), error: nil)
                 }
                 let id = request.url!.path.split(separator: "/").first { UUID(uuidString: String($0)) != nil }!
                 let object: [String: Any] = [

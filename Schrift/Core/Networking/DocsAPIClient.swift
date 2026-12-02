@@ -258,6 +258,20 @@ actor DocsAPIClient {
     /// A task-local, so it reaches every nested call without a parameter.
     @TaskLocal static var saveIsCurrent: (@Sendable () -> Bool)?
 
+    /// Set only by `refusalRead`: an HTML 403 is no answer (`DocsAPIErrorMapper.map`).
+    @TaskLocal static var htmlForbiddenIsNoAnswer = false
+
+    /// A read whose 404/403 may forget a page: sent only while `signIn` is current, and a proxy's,
+    /// WAF's or SSO gateway's HTML 403 is no answer (`.server(403)`), never `.forbidden`.
+    static func refusalRead<T>(
+        signIn: (@Sendable () -> Bool)?, isolation: isolated (any Actor)? = #isolation,
+        _ read: () async throws -> T
+    ) async throws -> T {
+        try await $htmlForbiddenIsNoAnswer.withValue(true) {
+            try await $saveIsCurrent.withValue(signIn, operation: read)
+        }
+    }
+
     /// `isCurrent` (PR13a review V1) is asked synchronously once the request
     /// is built, right before it is sent: false sends nothing and throws
     /// `CancellationError` (the session changed under a request that waited).
@@ -339,7 +353,9 @@ actor DocsAPIClient {
                 headers[key] = value
             }
         }
-        let error = DocsAPIErrorMapper.map(statusCode: httpResponse.statusCode, headers: headers)
+        let error = DocsAPIErrorMapper.map(
+            statusCode: httpResponse.statusCode, headers: headers, htmlForbiddenIsNoAnswer: Self.htmlForbiddenIsNoAnswer
+        )
         if error == .sessionExpired {
             onSessionExpired(startedAt)
         }

@@ -36,6 +36,21 @@ final class DocsAPIErrorTests: XCTestCase {
         XCTAssertEqual(DocsAPIErrorMapper.map(statusCode: 404, headers: [:]), .notFound)
     }
 
+    /// A proxy's, WAF's or SSO gateway's HTML 403 is no answer only on a refusal read; everywhere
+    /// else (a CSRF failure page on a mutating route) a 403 stays `.forbidden`.
+    func testHTML403IsNoAnswerOnlyOnARefusalRead() {
+        let html = ["Content-Type": "text/html; charset=utf-8"]
+        XCTAssertEqual(DocsAPIErrorMapper.map(statusCode: 403, headers: html), .forbidden)
+        XCTAssertEqual(
+            DocsAPIErrorMapper.map(statusCode: 403, headers: html, htmlForbiddenIsNoAnswer: true),
+            .server(statusCode: 403))
+        XCTAssertEqual(
+            DocsAPIErrorMapper.map(
+                statusCode: 403, headers: ["Content-Type": "application/json"], htmlForbiddenIsNoAnswer: true),
+            .forbidden)
+        XCTAssertEqual(DocsAPIErrorMapper.map(statusCode: 403, headers: [:], htmlForbiddenIsNoAnswer: true), .forbidden)
+    }
+
     func testMapsTooManyRequestsWithRetryAfter() {
         XCTAssertEqual(
             DocsAPIErrorMapper.map(statusCode: 429, headers: ["Retry-After": "30"]),

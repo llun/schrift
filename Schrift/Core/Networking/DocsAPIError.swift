@@ -58,12 +58,18 @@ enum DocumentAbilityAnswer: Equatable {
 }
 
 enum DocsAPIErrorMapper {
-    static func map(statusCode: Int, headers: [String: String]) -> DocsAPIError {
+    /// `htmlForbiddenIsNoAnswer` (a read whose 403 may forget a page, `DocsAPIClient.refusalRead`):
+    /// Django and the collaboration server refuse with JSON, so a 403 served as HTML is a proxy's,
+    /// WAF's or SSO gateway's page — no answer about the document. Everywhere else a 403 stays
+    /// `.forbidden` (a CSRF failure on a mutating route is an HTML 403 too).
+    static func map(statusCode: Int, headers: [String: String], htmlForbiddenIsNoAnswer: Bool = false)
+        -> DocsAPIError
+    {
         switch statusCode {
         case 401:
             return .sessionExpired
         case 403:
-            return .forbidden
+            return htmlForbiddenIsNoAnswer && isHTML(headers) ? .server(statusCode: 403) : .forbidden
         case 404:
             // DRF answers a missing *object* with JSON (`{"detail": "Not found."}`); Django
             // answers a missing *route* with its HTML 404 page. Only positive evidence of

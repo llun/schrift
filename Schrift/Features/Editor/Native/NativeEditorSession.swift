@@ -1401,7 +1401,7 @@ final class NativeEditorOpen {
                 let signIn = viewModel.saveCoordinator.signInIsCurrent?()
                 let state: Data
                 do {
-                    state = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                    state = try await DocsAPIClient.refusalRead(signIn: signIn) {
                         try await viewModel.client.collaborationYDocState(
                             documentID: viewModel.documentID, org: config.collaborationOrg)
                     }
@@ -1637,9 +1637,10 @@ final class NativeEditorOpen {
                     guard let self, let viewModel, let session else { return true }
                     return self.hasUnsavedNativeWork(session: session, viewModel: viewModel)
                 },
-                onRefused: { [weak self, weak viewModel, weak session] marker in
+                onRefused: { [weak self, weak viewModel, weak session] marker, signIn in
                     guard let self, let viewModel, let session else { return }
-                    await self.closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: marker)
+                    await self.closeRefusedPage(
+                        session: session, viewModel: viewModel, diagnosticsMarker: marker, signIn: signIn)
                 })
             guard !Task.isCancelled, !session.isClosed,
                 self.isCurrent(request: request, viewModel: viewModel, account: account)
@@ -1658,21 +1659,25 @@ final class NativeEditorOpen {
         return (try? viewModel.saveCoordinator.replicaStore.manifest(for: scope))?.outbox.isEmpty != true
     }
 
-    /// A confirmed 404/403 about the page while `session` is on screen. With nothing unsent naming
-    /// the page — no unsettled typing in it or a surface it opened, no pending title edit, no media
-    /// being prepared, nothing `hasUnsavedNativeWork` or `mayForgetPageAfterRefusal` sees, and a
-    /// replica `mayRemoveCleanNativeReplica` would remove (unreadable provisional text is unsent)
-    /// that no other surface holds — looked at again once its input settled, the session closes,
-    /// its clean replica and owner marker go (`removeCleanNativeReplica`, which re-checks under the
-    /// store's lock), and the screen says it is no longer available, which purges its caches.
-    /// Otherwise nothing changes and it returns false.
+    /// A 404/403 about the page while `session` is on screen, read under `signIn`. While the page is
+    /// online and nothing unsent names it — no unsettled typing in it or a surface it opened, no
+    /// pending title edit, no media being prepared, nothing `hasUnsavedNativeWork` or
+    /// `mayForgetPageAfterRefusal` sees, and a replica `mayRemoveCleanNativeReplica` would remove
+    /// (unreadable provisional text is unsent) that no other surface holds — Django is asked
+    /// (`djangoConfirmsRefusal`); once it confirms and the input settled, all looked at again, the
+    /// session closes, its clean replica and owner marker go (`removeCleanNativeReplica`, which
+    /// re-checks under the store's lock), and the screen says it is no longer available, which
+    /// purges its caches. Otherwise nothing changes and it returns false.
     @discardableResult
     private func closeRefusedPage(
-        session: NativeEditorSession, viewModel: EditorViewModel, diagnosticsMarker: Int?
+        session: NativeEditorSession, viewModel: EditorViewModel, diagnosticsMarker: Int?,
+        signIn: (@Sendable () -> Bool)?
     ) async -> Bool {
         let coordinator = viewModel.saveCoordinator
         func mayClose() -> Bool {
             guard case .native(let current) = route, current === session, !session.isClosed,
+                // Work Offline or a lost path while the refusal is looked at: the device decides.
+                !viewModel.availability.showsOfflineStatus,
                 !session.hasUnsettledInput, !viewModel.hasPendingNativeTitleEdit,
                 session.mediaUploads?.preparing.isEmpty != false,
                 viewModel.mayForgetPageAfterRefusal(
@@ -1682,16 +1687,22 @@ final class NativeEditorOpen {
             return registry.surfaces(of: scope).allSatisfy { $0 === session }
                 && coordinator.mayRemoveCleanNativeReplica(scope: scope)
         }
-        // Held keys and a resolving composition reach the journal first; then look again.
-        guard mayClose(), await session.settle(), mayClose() else { return false }
+        // Django is asked only when the page could be forgotten. Held keys and a resolving
+        // composition reach the journal first; then look again.
+        guard mayClose(), await Self.djangoConfirmsRefusal(viewModel, signIn: signIn), mayClose(),
+            await session.settle(), mayClose()
+        else { return false }
         let (canUpdate, canMention, isOffline) = (rowCanUpdate, rowCanMention, lastIsOffline)
         close()
         let request = generation
         if let closing { await closing.value }
         // Navigated away or reopened meanwhile: that open decides the screen and the replica.
         guard generation == request else { return true }
-        if let scope = session.scope, !coordinator.removeCleanNativeReplica(scope: scope) {
-            // Something claimed the replica while it closed: it opens again as it was.
+        // Unsent work, a sign-in change (`loadedSessionIsCurrent`) or going offline while it closed,
+        // or something claiming the replica: it opens again as it was.
+        if !viewModel.mayForgetPageAfterRefusal() || viewModel.availability.showsOfflineStatus
+            || session.scope.map({ !coordinator.removeCleanNativeReplica(scope: $0) }) == true
+        {
             reopen(viewModel: viewModel, isOffline: isOffline, canUpdate: canUpdate, canMention: canMention)
             return true
         }
@@ -2073,13 +2084,13 @@ final class NativeEditorOpen {
             let signIn = viewModel.saveCoordinator.signInIsCurrent?()
             let state: Data
             do {
-                state = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                state = try await DocsAPIClient.refusalRead(signIn: signIn) {
                     try await viewModel.client.collaborationYDocState(documentID: scope.documentID, org: scope.org)
                 }
             } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                if isCurrent(), signIn?() != false, await Self.djangoConfirmsRefusal(viewModel, signIn: signIn),
-                    isCurrent(),
-                    await closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
+                if isCurrent(), signIn?() != false,
+                    await closeRefusedPage(
+                        session: session, viewModel: viewModel, diagnosticsMarker: diagnosticsMarker, signIn: signIn)
                 {
                     return
                 }
@@ -2117,8 +2128,9 @@ final class NativeEditorOpen {
                     guard let self else { return true }
                     return self.hasUnsavedNativeWork(session: session, viewModel: viewModel)
                 },
-                onRefused: { [weak self] marker in
-                    await self?.closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: marker)
+                onRefused: { [weak self] marker, signIn in
+                    await self?.closeRefusedPage(
+                        session: session, viewModel: viewModel, diagnosticsMarker: marker, signIn: signIn)
                 })
         } catch {
             // Offline-first: the restored replica stays on screen. A disk
@@ -2142,12 +2154,12 @@ final class NativeEditorOpen {
     /// A collaboration-route 404/403 may be an expired session, a proxy, a missing route or a
     /// transient ancestor-access recompute (a bare 403 is no evidence the page is gone). Only
     /// Django's own 403 or API 404 for `documents/{id}/`, asked once under the same sign-in,
-    /// confirms it; any other outcome is no answer.
+    /// confirms it; any other outcome, a proxy's HTML 403 included, is no answer.
     private static func djangoConfirmsRefusal(
         _ viewModel: EditorViewModel, signIn: (@Sendable () -> Bool)?
     ) async -> Bool {
         do {
-            _ = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+            _ = try await DocsAPIClient.refusalRead(signIn: signIn) {
                 try await viewModel.client.document(documentID: viewModel.documentID)
             }
             return false
