@@ -872,6 +872,25 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
+    /// A banner raised another way (a conflict's or a deletion's 404) is no refusal of this open:
+    /// an open landing without a server answer leaves it up.
+    func testLaterOpenKeepsANoLongerAvailableBannerItDidNotRaise() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        fixture.model.recordNativeUnavailableError(after: nil)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: true)
+        guard case .unavailable(.offlineNeverOpened) = open.route else {
+            return XCTFail("offline with nothing cached shows the go-online state: \(open.route)")
+        }
+        XCTAssertTrue(fixture.model.isUnavailable, "the open did not raise this banner, so it stays")
+        XCTAssertEqual(fixture.model.errorKey, .editor_unavailable)
+    }
+
     /// A route 404, a config refusal, a 5xx and a transport failure are no answer about the page.
     func testOpenFailureThatIsNoAnswerAboutThePageKeepsItsCaches() async {
         let cases: [(name: String, status: Int, configStatus: Int, headers: [String: String], error: Error?)] = [
