@@ -5,9 +5,10 @@ import Foundation
 /// QuickTime, MPEG-4 or 3GP by its extension, else by its content type, else by its first bytes (a
 /// renamed or extensionless iPhone video is still rewritten). A 3G2 is rewritten as a 3GP, since
 /// iOS cannot write a 3G2 container. Other containers (WebM, AVI, MKV), which iOS cannot rewrite,
-/// and anything in an audio block go up as picked.
-func videoUploadExtension(slotNode: String, fileName: String, contentType: String, data: Data = Data()) -> String? {
-    guard slotNode != "audio" else { return nil }
+/// and plain audio go up as picked. Applies in any block, audio included. An audio name never beats
+/// a movie header: an .m4a whose header is an MPEG-4 movie brand is rewritten (renamed .mp4), so a
+/// video renamed to look like audio still loses its location.
+func videoUploadExtension(fileName: String, contentType: String, data: Data = Data()) -> String? {
     let ext = (fileName as NSString).pathExtension.lowercased()
     if rewritableVideoType(forExtension: ext) != nil { return ext }
     if ext == "3g2" { return "3gp" }
