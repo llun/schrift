@@ -289,4 +289,30 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Waiting")
         XCTAssertEqual(contentCache.content(for: documentID)?.markdown, "# Earlier")
     }
+
+    /// Production builds the coordinator's body and subpage caches itself, bound to its client's
+    /// server.
+    func testTheDefaultBodyAndSubpageCachesAreBoundToTheClientsServer() throws {
+        let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
+        draftSuiteNames.append(suiteName)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "\(otherServer)/api/v1.0/")), session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+
+        let coordinator = DocumentSaveCoordinator(
+            client: client,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("Attachments")),
+            listCache: DocumentCacheStore(userDefaults: defaults, serverOrigin: otherServer),
+            backgroundTasks: .noop, sleep: neverSleep)
+
+        XCTAssertEqual(coordinator.contentCache.serverOrigin, otherServer)
+        XCTAssertEqual(coordinator.childrenCache.serverOrigin, otherServer)
+    }
 }

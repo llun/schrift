@@ -163,9 +163,9 @@ final class SearchViewModel {
     private let store: RecentSearchesStore
     /// The caches the on-device search reads. Their lists are not cleared on sign-out, so they
     /// are only read through the account-scoped accessors — see `localSearchDocuments`.
-    private let listCache: DocumentCacheStore
-    private let childrenCache: DocumentChildrenCacheStore
-    private let contentCache: DocumentContentCacheStore
+    let listCache: DocumentCacheStore
+    let childrenCache: DocumentChildrenCacheStore
+    let contentCache: DocumentContentCacheStore
     /// The locale on-device matching folds case and diacritics with — the app's, set by the
     /// screen, so a row is found by the same rule that then highlights it.
     var locale: Locale = .current

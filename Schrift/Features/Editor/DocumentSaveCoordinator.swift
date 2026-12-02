@@ -106,7 +106,7 @@ final class DocumentSaveCoordinator {
     /// The remembered signed-in account, available offline. A raw draft is
     /// rewritten or queued only for its own account; nil fails closed.
     private let signedInUser: SignedInUserStore
-    private let contentCache: DocumentContentCacheStore
+    let contentCache: DocumentContentCacheStore
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
@@ -118,7 +118,7 @@ final class DocumentSaveCoordinator {
     /// Without them a just-created document vanishes from Home between the POST landing
     /// (which stops it being listed as local) and the next successful list fetch.
     private let listCache: DocumentCacheStore
-    private let childrenCache: DocumentChildrenCacheStore
+    let childrenCache: DocumentChildrenCacheStore
     let serverConfigStore: ServerConfigStore
     /// The Docs capability proved for this server, written beside `serverConfigStore` so the
     /// launch gate and the save path read one answer rather than two that can drift.

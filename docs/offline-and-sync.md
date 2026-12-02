@@ -741,7 +741,9 @@ Design decisions:
   `/users/me/` or a draft repair that files that account's drafts also files it
   (`fileLooseBodies`: only bodies whose unsent work now names that server; where the server
   already caches the page, the copy written later is kept). The run's flag is set
-  only when every file was listed and moved or deleted, so a failure retries at the next launch.
+  only when every file was listed and moved, deleted or kept because readable unsent work names
+  it, so a failure, or a body kept while a pending store or replica folder does not read, retries
+  at the next launch.
   A queued deletion's undo still relies on the cached body, which a failed move or eviction can
   remove, as before servers were recorded. A body fetched or saved under
   one sign-in is written only while that sign-in is still in front of us

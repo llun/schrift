@@ -52,8 +52,15 @@ final class DocumentContentCacheStoreTests: XCTestCase {
     override func tearDown() {
         try? FileManager.default.removeItem(at: directory)
         directory = nil
+        for name in suiteNames {
+            UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
+        }
+        suiteNames = []
         super.tearDown()
     }
+
+    /// Every suite `makeDefaults` built, removed in tearDown so no plist outlives its test.
+    private var suiteNames: [String] = []
 
     private func makeStore(limit: Int = 50) -> DocumentContentCacheStore {
         DocumentContentCacheStore(directory: directory, limit: limit)
@@ -209,7 +216,9 @@ final class DocumentContentCacheStoreTests: XCTestCase {
     }
 
     private func makeDefaults(signedIn account: UUID?) -> UserDefaults {
-        let defaults = UserDefaults(suiteName: "DocumentContentCacheStoreTests.\(UUID().uuidString)")!
+        let suiteName = "DocumentContentCacheStoreTests.\(UUID().uuidString)"
+        suiteNames.append(suiteName)
+        let defaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: defaults).remember(account)
         return defaults
     }
@@ -277,7 +286,7 @@ final class DocumentContentCacheStoreTests: XCTestCase {
 
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
 
-        XCTAssertTrue(earlierBodyExists(of: accountA))
+        XCTAssertEqual(earlierBody(of: accountA), "# Earlier")
         signIn(accountB, in: defaults)
         let olderBuild = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
         DocumentContentCacheStore(directory: directory).save(makeEntry(id: olderBuild))
@@ -398,6 +407,12 @@ final class DocumentContentCacheStoreTests: XCTestCase {
             .save(makeEntry(id: id, markdown: markdown))
     }
 
+    /// The markdown of the body loose in `account`'s folder, if any.
+    private func earlierBody(of account: UUID, id: UUID? = nil) -> String? {
+        DocumentContentCacheStore(directory: directory.appendingPathComponent(account.uuidString.lowercased()))
+            .content(for: id ?? documentID)?.markdown
+    }
+
     private func earlierBodyExists(of account: UUID, id: UUID? = nil) -> Bool {
         FileManager.default.fileExists(
             atPath: directory.appendingPathComponent(
@@ -438,7 +453,6 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         saveEarlierBody(of: accountA, markdown: "# Server A's")
         saveEarlierBody(of: accountA, id: drafted, markdown: "# Drafted on A")
         let defaults = makeDefaults(signedIn: accountA)
-        defaults.set(URL(string: serverB), forKey: "dev.llun.Schrift.serverURL")
         saveDraft(of: accountA, id: drafted, server: serverA, in: defaults)
 
         moveEarlierBodiesIntoServerFolders(defaults)
@@ -557,6 +571,42 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         moveEarlierBodiesIntoServerFolders(defaults)
 
         XCTAssertTrue(earlierBodyExists(of: accountA))
+    }
+
+    /// Bodies kept only because a pending store did not read leave the run unfinished: once the
+    /// store reads, the next launch deletes what no unsent work names and files what it names.
+    func testBodiesKeptOverAnUnreadableStoreAreRetriedOnceItReads() {
+        let drafted = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+        saveEarlierBody(of: accountA)
+        saveEarlierBody(of: accountA, id: drafted, markdown: "# Drafted on A")
+        let defaults = makeDefaults(signedIn: accountA)
+        defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDeletes")
+
+        moveEarlierBodiesIntoServerFolders(defaults)
+        XCTAssertTrue(earlierBodyExists(of: accountA), "kept: the unreadable store may name it")
+        XCTAssertEqual(earlierBody(of: accountA, id: drafted), "# Drafted on A")
+
+        defaults.removeObject(forKey: "dev.llun.Schrift.pendingDeletes")
+        saveDraft(of: accountA, id: drafted, server: serverA, in: defaults)
+        moveEarlierBodiesIntoServerFolders(defaults)
+
+        XCTAssertFalse(earlierBodyExists(of: accountA), "deleted at the retry, to re-download")
+        XCTAssertEqual(accountStore(defaults, server: serverA).content(for: drafted)?.markdown, "# Drafted on A")
+    }
+
+    /// Bodies kept only because readable unsent work names them without a server finish the run:
+    /// `fileLooseBodies` files them, and the launch move is not repeated.
+    func testBodiesKeptForKnownUnsentWorkFinishTheRun() {
+        saveEarlierBody(of: accountA)
+        let defaults = makeDefaults(signedIn: accountA)
+        saveDraft(of: accountA, server: nil, in: defaults)
+        moveEarlierBodiesIntoServerFolders(defaults)
+        XCTAssertTrue(earlierBodyExists(of: accountA), "its draft, waiting for a server, names it")
+
+        defaults.removeObject(forKey: "dev.llun.Schrift.pendingDrafts")
+        moveEarlierBodiesIntoServerFolders(defaults)
+
+        XCTAssertTrue(earlierBodyExists(of: accountA), "the run was done: not repeated")
     }
 
     /// After a downgrade and re-upgrade a loose body can be newer than the server folder's copy:

@@ -350,7 +350,7 @@ struct RootView: View {
                     // document lists and DocumentChildrenCacheStore's sub-page lists) stay,
                     // and unsaved drafts (PendingDraftStore) stay with their account, shown
                     // again only when it signs back in.
-                    DocumentContentCacheStore().removeAll()
+                    DocumentContentCacheStore(serverOrigin: nil).removeAll()
                     // Downloaded attachment bytes are document content too, and
                     // are re-downloadable, so they go with the session for the
                     // same reason.

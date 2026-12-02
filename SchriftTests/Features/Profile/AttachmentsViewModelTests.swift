@@ -224,4 +224,11 @@ final class AttachmentsViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.groups.map(\.documentID), [docB], "the superseded read is dropped")
         XCTAssertTrue(viewModel.hasLoaded)
     }
+
+    /// Production builds the body cache itself, bound to the server it lists attachments for.
+    func testTheDefaultContentCacheIsBoundToItsServer() {
+        let viewModel = AttachmentsViewModel(serverOrigin: "https://other.example.org")
+
+        XCTAssertEqual(viewModel.contentCache.serverOrigin, "https://other.example.org")
+    }
 }

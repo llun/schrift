@@ -685,4 +685,17 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
         XCTAssertEqual(cache.loadRecentDocuments()?.map(\.title), ["This Server Doc"])
         XCTAssertNil(otherServer.loadRecentDocuments(), "the other server's list was dropped, to re-download there")
     }
+
+    /// Production builds Home's list cache itself, bound to its client's server.
+    func testTheDefaultListCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = HomeViewModel(
+            client: client, saveCoordinator: makeViewModel().saveCoordinator, userDefaults: preferences,
+            signedInUser: makeSignedInUser(), cachedUser: CurrentUserCacheStore(userDefaults: preferences))
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
+    }
 }

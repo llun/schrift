@@ -99,7 +99,7 @@ final class PagesTreeViewModel {
 
     let rootID: UUID
     private let client: DocsAPIClient
-    private let cache: DocumentChildrenCacheStore
+    let cache: DocumentChildrenCacheStore
     private let userDefaults: UserDefaults
     /// Per level, bumped by anything that edits it locally. A fetch captures it
     /// before awaiting and drops its result if it changed, so a snapshot taken

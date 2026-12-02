@@ -52,7 +52,7 @@ final class SharedViewModel {
     /// app). Offline means cache only, no request, no error; its token discards a response that
     /// crossed an offline/reconnect flip.
     let availability: OnlineAvailability
-    private let cache: DocumentCacheStore
+    let cache: DocumentCacheStore
     /// Optional: nil simply means "no queued deletions to annotate here", which is what every
     /// existing call site and `#Preview` gets.
     private let saveCoordinator: DocumentSaveCoordinator?

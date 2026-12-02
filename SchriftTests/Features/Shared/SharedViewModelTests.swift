@@ -609,4 +609,15 @@ final class SharedViewModelTests: XCTestCase {
 
         XCTAssertNil(viewModel.errorKey)
     }
+
+    /// Production builds the Shared list cache itself, bound to its client's server.
+    func testTheDefaultListCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = SharedViewModel(client: client, userDefaults: preferences)
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
+    }
 }

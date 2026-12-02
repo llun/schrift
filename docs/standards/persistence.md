@@ -59,9 +59,11 @@
   store's first write removes every other server's blob, so only the server in use
   keeps lists, as with Home's; a store bound to a server drops the earlier shared blob
   when built, and one bound to none removes nothing. Another server's list, or one
-  with no server recorded, reads as never cached, is left alone by every edit and
-  purge, and is replaced by this server's next fetch — they are re-downloadable, and
-  nothing unsent is kept in them. They follow
+  with no server recorded, reads as never cached and is replaced by this server's next
+  fetch. `DocumentCacheStore` leaves it alone on every edit and purge;
+  `DocumentChildrenCacheStore`'s first write to its own blob (a fetch, or an edit or
+  purge that changes a list) drops every other server's blob. Both are re-downloadable,
+  and nothing unsent is kept in them. They follow
   the content cache's pattern: the VM seeds **synchronously** (init or the
   pre-await phase of `load()`), a loading placeholder may show only when there
   is **no local entry** — list loads return Optional (`loadPinnedDocuments()`
@@ -336,7 +338,9 @@
   a body unsent work names (or a pending store or replica folder that does not read might),
   which stays in the account folder, read by nobody, until a confirmed sign-in, `/users/me/`
   or draft repair files it beside that account's drafts (`fileLooseBodies`). Its flag is set
-  only after every file was moved or deleted, so a failed run retries next launch. Draft blobs that do not decode yet are recorded with that same account, which
+  only after every file was moved, deleted or kept because readable unsent work names it, so a
+  failed run, or one that kept a body while a pending store or replica folder did not read,
+  retries next launch. Draft blobs that do not decode yet are recorded with that same account, which
   is what `recoverQuarantinedDrafts` gives their ownerless drafts. Unowned drafts an
   older build writes afterwards stay set aside.
 - **"Continue reading" positions** (`ReadingPositionStore`,

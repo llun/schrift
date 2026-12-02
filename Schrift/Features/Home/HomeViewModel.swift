@@ -161,7 +161,7 @@ final class HomeViewModel {
 
     let client: DocsAPIClient
     let saveCoordinator: DocumentSaveCoordinator
-    private let cache: DocumentCacheStore
+    let cache: DocumentCacheStore
     /// Whose local documents may be listed. Nil (never signed in on this device, or signed
     /// out) withholds every record — `belongsToSession` gates listing and sending on the same
     /// test, because showing user B another user's unsynced document is the worse half of the
