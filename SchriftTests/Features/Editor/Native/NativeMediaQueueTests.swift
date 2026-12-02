@@ -316,6 +316,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     /// checked: the seeded block is a video node, so this audio-slot upload is never committed.
     func testAVideoInAnAudioBlockIsQueuedWithoutLocationMetadata() async throws {
         let fixture = try await testMOVDataWithLocationAndDeviceMetadata()
+        XCTAssertNotNil(fixture.range(of: Data("+48.8584".utf8)), "fixture must carry location")
         let clip = PreparedAttachmentFile(fileName: "clip.mov", contentType: "video/quicktime", data: fixture)
 
         let server = Server()
