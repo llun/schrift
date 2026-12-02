@@ -1,0 +1,67 @@
+Schrift/Features/Editor/DocumentChildrenCacheStore.swift
+  s_3c5ce75a7f4f0b::t_228d82fd4a9a0c 19-23,25-27,34-37,43-46,48,60-62,76-78,119,123,137-138
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_4fb28ab57323fe::t_71b55bb740599f 470-471,483-484,517,2101
+Schrift/Features/Editor/EditorScreen.swift
+  s_4fb28ab57323fe::t_a1d796a335216e 43,59
+Schrift/Features/Editor/EditorView.swift
+  s_4fb28ab57323fe::t_1a7714f4b12393 281-282,317
+Schrift/Features/Editor/EditorViewModel.swift
+  s_4fb28ab57323fe::t_4301bd24af87a4 159-160,175-176
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_4fb28ab57323fe::t_d12fa584237c02 378
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_4fb28ab57323fe::t_a5645cf155a74e 120,127
+Schrift/Features/Home/DocumentCacheStore.swift
+  s_3c5ce75a7f4f0b::t_744bb099b665e7 14-18,26-27,34-35,39,41,82,93-94,215-220,222,230-232,238-239,241,243,252-253
+Schrift/Features/Home/HomeViewModel.swift
+  s_4fb28ab57323fe::t_fb52d92f970f93 230,244-245,346-347,354
+Schrift/Features/Search/SearchViewModel.swift
+  s_4fb28ab57323fe::t_d7a44a4b7e4923 194-195,199-200
+Schrift/Features/Shared/SharedViewModel.swift
+  s_4fb28ab57323fe::t_29facad8f7cb7c 112,121,133,137,141
+SchriftTests/Features/Editor/DocumentChildrenCacheStoreTests.swift
+  s_4fb28ab57323fe::t_20023860861771 239-240,250-304
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_4fb28ab57323fe::t_830419487394a0 695-748
+SchriftTests/Features/Home/DocumentCacheStoreTests.swift
+  s_4fb28ab57323fe::t_e37accb5ddff16 97-102,105-109,112-177
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_4fb28ab57323fe::t_8f43f28fb8803e 630-687
+SchriftTests/Support/ListCacheTestServer.swift
+  s_4fb28ab57323fe::t_904696651b321d 1-19
+SchriftUITests/Support/ChecklistTestHostApp.swift
+  s_4fb28ab57323fe::t_f03bb1e18cb4c0 24,44-45
+SchriftUITests/Support/NativeEditorTestHostApp.swift
+  s_4fb28ab57323fe::t_b870a1576e5846 232,246
+SchriftUITests/Support/OfflineControlsTestHost.swift
+  s_4fb28ab57323fe::t_deb0c5b7e24ce4 62,70
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_6a630742d63cf3 431-438,1726,2635
+docs/standards/persistence.md
+  s_4fb28ab57323fe::t_a7012e8df0291e 49-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c98d15c62bf6cda3ab5f7d8ef41f94aa02a5fccd",
+  "prompts": {},
+  "sessions": {
+    "s_3c5ce75a7f4f0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "47d26486-99cb-460c-a345-5ccf69a56703",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
