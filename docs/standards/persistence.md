@@ -280,9 +280,11 @@
   any sign-in can name an account: `PendingDraftStore.assignOwnersToEarlierDrafts()`
   and `DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()` give it to the
   account signed in at that moment, and `assignServersToEarlierDrafts()` gives drafts
-  with no server to the stored server (signed in or not; a native draft, a pending create's
-  draft or one naming a queued photo to its own; another account's waits for that account's
-  next sign-in), each behind its own UserDefaults flag. With no account
+  with no server to the stored server (a native draft, a pending create's draft or one naming
+  a queued photo to its own; an owned draft only when it is the signed-in account's or a
+  session of an unknown account exists — any other owned draft waits, shown nowhere, until its
+  account's next confirmed sign-in files it; only an ownerless draft with no server ever stored
+  stays set aside), each behind its own UserDefaults flag. With no account
   known, drafts are set aside (kept, shown to nobody) and flat cached bodies are
   deleted. Draft blobs that do not decode yet are recorded with that same account, which
   is what `recoverQuarantinedDrafts` gives their ownerless drafts. Unowned drafts an

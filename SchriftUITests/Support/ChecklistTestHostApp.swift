@@ -36,7 +36,8 @@ struct ChecklistTestHostApp: App {
         )
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore, contentCache: content,
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore, contentCache: content,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             attachmentStore: PendingAttachmentStore(userDefaults: defaults, directory: directory),

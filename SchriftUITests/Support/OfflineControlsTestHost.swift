@@ -88,7 +88,8 @@ struct OfflineControlsTestHost: View {
                     clientID: 1))
         }
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: cache,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults), listCache: lists, childrenCache: children,

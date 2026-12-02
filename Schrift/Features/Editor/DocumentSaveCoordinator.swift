@@ -583,8 +583,9 @@ final class DocumentSaveCoordinator {
         // so a Done tap could otherwise beat the fetch and push a full overwrite over the body
         // the user was already warned about. Every account's: a hold is a protection, and a
         // fresh sign-in builds this coordinator before `/users/me/` names the account. Only this
-        // server's: another server's conflict is about another document.
-        for draft in draftStore.allDraftsOnThisServer() {
+        // server's, and those still waiting for a server: their account's sign-in may file them
+        // here with no new coordinator. Another server's conflict is about another document.
+        for draft in draftStore.allDraftsOnThisServerOrWaiting() {
             if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner {
                 conflicts[draft.documentID, owner: owner] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
             }
@@ -668,21 +669,23 @@ final class DocumentSaveCoordinator {
     var signedInSession: SignedInSession { draftStore.session }
 
     /// Another account on this device has unsent classic edits for this document on this server,
-    /// so only it can sync them: the page is read-only for this one until it has. Drafts set aside
-    /// for nobody, and another server's, are left out — they lock nobody out here.
+    /// or waiting for a server (its sign-in may file them here), so only it can sync them: the
+    /// page is read-only for this one until it has. Drafts set aside for nobody, and another
+    /// server's, are left out — they lock nobody out here.
     func hasClassicDraftOfAnotherAccount(documentID: UUID) -> Bool {
         let account = signedInSession.userID
-        return draftStore.allDraftsOnThisServer().contains {
+        return draftStore.allDraftsOnThisServerOrWaiting().contains {
             $0.documentID == documentID && $0.replica == nil && $0.owner != nil && $0.owner != account
         }
     }
 
-    /// Some account's classic edits for this document are waiting on the device for this server.
-    /// A native replica seeded over them would leave that account's classic draft unsyncable.
-    /// Drafts set aside for nobody are left out: nothing would ever sync them anyway. Another
-    /// server's are too: this server's ownership marker never claims that server's document.
+    /// Some account's classic edits for this document are waiting on the device for this server,
+    /// or for a server at all (its account's sign-in may file them here). A native replica seeded
+    /// over them would leave that account's classic draft unsyncable. Drafts set aside for nobody
+    /// are left out: nothing would ever sync them anyway. Another server's are too: this server's
+    /// ownership marker never claims that server's document.
     func hasClassicDraftOfAnyAccount(documentID: UUID) -> Bool {
-        draftStore.allDraftsOnThisServer().contains {
+        draftStore.allDraftsOnThisServerOrWaiting().contains {
             $0.documentID == documentID && $0.replica == nil && $0.owner != nil
         }
     }
@@ -942,8 +945,9 @@ final class DocumentSaveCoordinator {
         guard draftStore.recoverQuarantinedDrafts() else { return false }
         draftsVersion &+= 1
         for draft in draftStore.allDraftsOfEveryAccount() {
+            // As `init`: this server's, or one waiting for a server.
             if let serverUpdatedAt = draft.conflictServerUpdatedAt, let owner = draft.owner,
-                draft.server == draftStore.serverOrigin
+                draft.server == draftStore.serverOrigin || draft.server == nil
             {
                 conflicts[draft.documentID, owner: owner] = SyncConflict(serverUpdatedAt: serverUpdatedAt)
             }
@@ -2448,8 +2452,9 @@ final class DocumentSaveCoordinator {
 
     /// Under its local id or its posted one, the create has a draft on the device that this
     /// server-scoped store cannot read for its owner. Any account's under the local id (minted for
-    /// this create alone, so whatever sits there is its body); under the posted id, only the
-    /// owner's or one set aside — another account's draft of that document is not its body.
+    /// this create alone, so whatever sits there is its body); under the posted id, only one set
+    /// aside for nobody or the owner's set aside with no server yet — another account's draft of
+    /// that document, or the owner's filed on another server, is not its body.
     private func hasHiddenDraft(for record: PendingDocumentCreate) -> Bool {
         let drafts = draftStore.allDraftsOfEveryAccount()
         func isHidden(_ id: UUID, counts: (PendingDraft) -> Bool) -> Bool {
@@ -2458,7 +2463,7 @@ final class DocumentSaveCoordinator {
         }
         if isHidden(record.localID, counts: { _ in true }) { return true }
         guard let posted = record.syncedServerID else { return false }
-        return isHidden(posted) { $0.owner == nil || $0.owner == record.ownerUserID }
+        return isHidden(posted) { $0.owner == nil || ($0.owner == record.ownerUserID && $0.server == nil) }
     }
 
     private func replayCreate(_ record: PendingDocumentCreate) async {
@@ -3857,8 +3862,10 @@ final class DocumentSaveCoordinator {
             baseline: baseline,
             lastPushedMarkdown: lastPushed,
             // Carry the hold through: `enqueue` rebuilds the whole draft, so omitting this
-            // would silently erase a persisted conflict on the next keystroke.
-            conflictServerUpdatedAt: conflicts[documentID, owner: owner]?.serverUpdatedAt,
+            // would silently erase a persisted conflict on the next keystroke. The stored stamp
+            // when the map has none: a hold is never dropped by a keystroke.
+            conflictServerUpdatedAt: conflicts[documentID, owner: owner]?.serverUpdatedAt
+                ?? draftStore.draft(for: documentID, owner: owner)?.conflictServerUpdatedAt,
             replica: save.replicaRequest?.reference, ownerUserID: owner)
         saveDraft(draft)
         // A local document's *displayed* title comes from its draft (`pendingLocalDocuments`

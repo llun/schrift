@@ -980,20 +980,23 @@ fail closed exactly as the owner-scoped create and delete stores do. Nothing eve
 another account's or another server's draft; it stays on disk, hidden, until that account
 signs in to that server again. Because a hidden draft is still someone's body, the create
 replay skips — and Discard refuses to drop — a record with a draft this store cannot read for
-its owner under its local id (any account's) or its posted id (the owner's or a set-aside one);
-the record stays. An uploaded photo's record and bytes are collected only once no draft on any
+its owner under its local id (any account's) or its posted id (one set aside for nobody, or the
+owner's still waiting for a server — not the owner's filed on another server); the record stays. An uploaded photo's record and bytes are collected only once no draft on any
 server still names it, and while one kept that way has nothing of this account's to rewrite,
 its commit leaves this account's draft to the sync pass rather than pushing it unfetched.
 
 Protections that must hold whoever is signed in read `allDraftsOfEveryAccount()` (every
 server's too) instead: backup protection, the replica purge/eviction keep-set, ownership
-repair and `clearNativeOwnership`, native ownership derived from a draft (this server's replica
-first, another server's only when this one has none), the "belongs to
-another account" refusals and whether a queued photo is still referenced. The conflict holds
-and whether any account has classic edits waiting read `allDraftsOnThisServer()`: another
-server's draft neither shows a conflict here nor opens the page as waiting to sync. Native
-mode does not seed a replica (and so an ownership marker) over this server's waiting classic
-edits; it opens the document read-only.
+repair and `clearNativeOwnership`, native ownership derived from a draft
+(`anyAccountReplicaScope`: this server's replica first, another server's only when this one has
+none), the "belongs to another account" refusals and whether a queued photo is still
+referenced. The conflict holds and whether any account has classic edits waiting read
+`allDraftsOnThisServerOrWaiting()`: this server's drafts plus every owned draft still waiting
+for a server, which its account's next sign-in may file here (so its hold is in force before,
+and nobody types over it meanwhile). Another server's draft neither shows a conflict here nor
+opens the page as waiting to sync. Native mode does not seed a replica (and so an ownership
+marker) over those classic edits; it opens the document read-only. `enqueue` keeps a stored
+conflict stamp the in-memory holds lack rather than erase it.
 
 **Work carries the sign-in it started in** (`SignedInSession`: the account id, or nil, and
 `SignedInUserStore.epoch`). An editor captures it when it loads and passes it to `enqueue`:
@@ -1086,13 +1089,16 @@ credentials), so signed out or after a forgotten handover too. A draft's own evi
 order: a native draft's replica server, the server a pending create under its local or posted id
 was minted against, the server a queued photo its body names (`schrift-attachment://<localID>`)
 was queued against. Otherwise it goes to the stored server only when it has no owner, its owner
-is the account signed in now, or nobody is: another account's draft may have been written on
-another server, so it keeps no server, set aside, until that account's next confirmed sign-in
-(`SessionStore.signIn` → `assignServerToDraftsOf`) files it on that sign-in's server (its own
-evidence still first); no other account's drafts move then. With no server ever stored the rest
-keep none and stay set aside. Two drafts placed in one slot keep the newer. Unreadable blobs are
-recorded with the stored server and the account signed in then, and `recoverQuarantinedDrafts`
-places their drafts by the same rule. An older build re-encodes drafts without `ownerUserID` or
+is the account signed in now, or a session exists whose account is not known yet (the sign-in
+marker `SessionStore.isAuthenticated` read at that launch: that session is the stored server's;
+a marker the Keychain cannot read counts as none). Any other owned draft — another account's, or
+any with no session at all — may have been written on another server, so it keeps no server,
+shown nowhere, until its account's next confirmed sign-in (`SessionStore.signIn` →
+`assignServerToDraftsOf`) files it on that sign-in's server (its own evidence still first); no
+other account's drafts move then. Only an ownerless draft left with no server (none was ever
+stored) stays set aside for good. Two drafts placed in one slot keep the newer. Unreadable blobs
+are recorded with the stored server, the account signed in then and whether a session existed,
+and `recoverQuarantinedDrafts` places their drafts by the same rule. An older build re-encodes drafts without `ownerUserID` or
 `serverOrigin`, so the store reads them back from the key.
 
 ### 6. Delete & sign-out keep local state consistent

@@ -513,27 +513,46 @@ final class PendingDraftStoreTests: XCTestCase {
         defaults.set(try encoder.encode(drafts), forKey: "dev.llun.Schrift.pendingDrafts")
     }
 
-    /// Signed out at the first launch (or an unconfirmed handover was just forgotten): the stored
-    /// server is still the last one a sign-in was confirmed for, so earlier drafts go to it rather
-    /// than being set aside where no sign-in could ever show them again.
+    /// Signed out at the first launch: the stored server is still the last one a sign-in was
+    /// confirmed for, so a draft no account can be named for goes to it, and a native draft to its
+    /// replica's server.
     func testEarlierDraftsGoToTheStoredServerWhenNobodyIsSignedInAtTheFirstLaunch() throws {
         let (unbound, defaults) = makeStore()
-        let earlier = makeDraft(markdown: "# Earlier")
-        unbound.save(earlier)
+        let nobodys = UUID()
+        try writeEarlierBlob(
+            [
+                nobodys.uuidString: PendingDraft(
+                    documentID: nobodys, title: "Doc", markdown: "# Nobody's", updatedAt: Date())
+            ],
+            in: defaults)
         let nativeID = UUID()
         unbound.save(nativeDraft(id: nativeID, server: otherServer))
         signIn(nil, in: defaults)
         let here = PendingDraftStore(userDefaults: defaults, serverOrigin: server)
 
         here.assignServersToEarlierDrafts()
-        signIn(owner, in: defaults)
 
-        XCTAssertEqual(
-            here.draft(for: earlier.documentID)?.markdown, "# Earlier",
-            "the stored server's next sign-in shows it: a signed-out migration must not strand it")
+        XCTAssertEqual(here.allDraftsOnThisServer().map(\.markdown), ["# Nobody's"])
+        signIn(owner, in: defaults)
         XCTAssertEqual(
             PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).draft(for: nativeID)?.markdown,
             "# Native", "a native draft's replica names its server")
+    }
+
+    /// A session whose account is not known yet (an unconfirmed handover was just forgotten) is the
+    /// stored server's, so the owned drafts it may have written go there rather than wait for a
+    /// sign-in that session never needs.
+    func testWithASessionOfAnUnknownAccountOwnedEarlierDraftsGoToTheStoredServer() throws {
+        let (_, defaults) = makeStore()
+        let mine = UUID()
+        try writeEarlierBlob(
+            ["\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine")], in: defaults)
+        signIn(nil, in: defaults)
+
+        onThisServer(defaults).assignServersToEarlierDrafts(hasSession: true)
+        signIn(owner, in: defaults)
+
+        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine")
     }
 
     func testEarlierDraftsKeepNoServerOnlyWhenNoServerWasEverStored() {
@@ -664,9 +683,10 @@ final class PendingDraftStoreTests: XCTestCase {
         XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine", "never moved")
     }
 
-    /// Signed out at the first launch, nobody's sign-in can be told apart: every earlier draft
-    /// goes to the stored server rather than wait.
-    func testWithNobodySignedInAnotherAccountsEarlierDraftGoesToTheStoredServer() throws {
+    /// With no session at all at the first launch, an owned draft may have been written on
+    /// another server, which the stored one is no evidence against: it waits, kept and shown
+    /// nowhere, until its account's next sign-in files it on that sign-in's server.
+    func testWithNoSessionAnOwnedEarlierDraftWaitsForItsAccountsSignIn() throws {
         let (_, defaults) = makeStore()
         let theirs = UUID()
         try writeEarlierBlob(
@@ -679,8 +699,34 @@ final class PendingDraftStoreTests: XCTestCase {
 
         onThisServer(defaults).assignServersToEarlierDrafts()
         signIn(otherAccount, in: defaults)
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs), "not filed on the stored server")
+        XCTAssertEqual(onThisServer(defaults).allDraftsOfEveryAccount().count, 1, "kept")
 
-        XCTAssertEqual(onThisServer(defaults).draft(for: theirs)?.markdown, "# Theirs")
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+        there.assignServerToDraftsOf(otherAccount)
+        XCTAssertEqual(there.draft(for: theirs)?.markdown, "# Theirs")
+    }
+
+    /// An earlier native draft names its server by its replica, even with no stamp and a key with
+    /// no server: placed there, it never takes the slot of this server's draft of the same page.
+    func testAnEarlierNativeDraftIsPlacedOnItsReplicasServer() throws {
+        let (_, defaults) = makeStore()
+        let id = UUID()
+        try writeEarlierBlob(
+            [
+                "\(owner.uuidString)|\(id.uuidString)": nativeDraft(
+                    id: id, server: otherServer, updatedAt: Date(timeIntervalSince1970: 1_000)),
+                id.uuidString: PendingDraft(
+                    documentID: id, title: "Doc", markdown: "# Classic", updatedAt: Date(timeIntervalSince1970: 2_000),
+                    ownerUserID: owner),
+            ], in: defaults)
+
+        onThisServer(defaults).assignServersToEarlierDrafts()
+
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+        XCTAssertEqual(there.draft(for: id)?.markdown, "# Native")
+        XCTAssertEqual(there.allDraftsOnThisServer().map(\.markdown), ["# Native"], "only there")
+        XCTAssertEqual(onThisServer(defaults).draft(for: id)?.markdown, "# Classic", "and both kept")
     }
 
     /// A photo the draft names was queued against a server: that is where the draft was written.

@@ -78,6 +78,62 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         XCTAssertNotNil(try otherServerStore().draft(for: documentID)?.conflictServerUpdatedAt, "and the stamp is kept")
     }
 
+    private func unboundStore() throws -> PendingDraftStore {
+        PendingDraftStore(userDefaults: try XCTUnwrap(UserDefaults(suiteName: try XCTUnwrap(draftSuiteNames.last))))
+    }
+
+    /// Another account's draft still waiting for a server may be this server's: its account's next
+    /// sign-in files it here. Typing over it meanwhile would let a native replica claim the page
+    /// and leave that draft unsyncable once filed.
+    func testAnotherAccountsDraftWaitingForAServerKeepsThePageReadOnly() throws {
+        let (coordinator, _, _) = makeCoordinator()
+        try unboundStore().save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Theirs", updatedAt: Date(), ownerUserID: UUID()))
+
+        XCTAssertTrue(coordinator.hasClassicDraftOfAnotherAccount(documentID: documentID))
+        XCTAssertTrue(coordinator.hasClassicDraftOfAnyAccount(documentID: documentID))
+    }
+
+    /// A waiting draft's conflict is held from the start: when its account's sign-in files it here
+    /// with no new coordinator, its next edit is parked and the stored stamp survives.
+    func testAWaitingDraftsConflictHoldsOnceItsAccountsSignInFilesIt() async throws {
+        let log = RequestRecorder()
+        stubSavePipeline(log: log)
+        let (_, draftStore, _) = makeCoordinator()
+        let theirs = UUID()
+        try unboundStore().save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Theirs", updatedAt: Date(),
+                conflictServerUpdatedAt: Date(timeIntervalSince1970: 1_800_000_000), ownerUserID: theirs))
+        let coordinator = try relaunch(draftStore)
+
+        draftStore.assignServerToDraftsOf(theirs)
+        SignedInUserStore(userDefaults: try XCTUnwrap(UserDefaults(suiteName: try XCTUnwrap(draftSuiteNames.last))))
+            .remember(theirs)
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Theirs, edited")
+
+        XCTAssertNotNil(coordinator.conflict(for: documentID), "the hold is in force")
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Theirs, edited")
+        XCTAssertNotNil(draftStore.draft(for: documentID)?.conflictServerUpdatedAt, "the stamp survives the edit")
+        await waitAndConfirmNever { self.savesInFlight(log) > 0 }
+    }
+
+    /// A stamp on disk the holds do not know of is never dropped by a keystroke.
+    func testAnEditKeepsAStoredConflictStampTheHoldsDoNotKnow() {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, draftStore, _) = makeCoordinator()
+        let stamp = Date(timeIntervalSince1970: 1_800_000_000)
+        draftStore.save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Mine", updatedAt: Date(),
+                conflictServerUpdatedAt: stamp))
+
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Mine, edited")
+
+        XCTAssertEqual(draftStore.draft(for: documentID)?.conflictServerUpdatedAt, stamp)
+    }
+
     /// The production coordinator builds its own draft store: bound to its client's server, in
     /// the defaults its other stores read.
     func testACoordinatorBuiltWithoutADraftStoreSavesForItsClientsServer() throws {
@@ -142,14 +198,20 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
     }
 
     private func relaunch(_ draftStore: PendingDraftStore) throws -> DocumentSaveCoordinator {
-        let suite = try XCTUnwrap(draftSuiteNames.last)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: try XCTUnwrap(draftSuiteNames.last)))
         return DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             draftStore: draftStore,
             replicaStore: ReplicaStore(
                 directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
-                ownershipStore: ReplicaOwnershipStore(userDefaults: try XCTUnwrap(UserDefaults(suiteName: suite)))),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("Attachments")),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
     }
 }
