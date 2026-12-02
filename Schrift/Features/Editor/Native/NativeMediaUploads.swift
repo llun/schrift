@@ -196,7 +196,9 @@ final class NativeMediaUploads {
                     let name =
                         (file.fileName as NSString).pathExtension.lowercased() == fileExtension
                         ? file.fileName : (stem.isEmpty ? "video" : stem) + "." + fileExtension
-                    (fileName, contentType, data) = (name, file.contentType, video)
+                    // A 3G2 was written as a 3GP, so it is typed as one.
+                    let type = file.contentType.lowercased() == "video/3gpp2" ? "video/3gpp" : file.contentType
+                    (fileName, contentType, data) = (name, type, video)
                 } else {
                     (fileName, contentType, data) = (file.fileName, file.contentType, file.data)
                 }

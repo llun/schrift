@@ -51,6 +51,25 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertEqual(output.videoTrackCount, 1)
     }
 
+    /// A 3GP keeps its container and loses its metadata too.
+    func testStripsA3GPsMetadataAndKeepsItsContainer() async throws {
+        let fixture = try await testMOVDataWithLocationAndDeviceMetadata(fileType: .mobile3GPP)
+        XCTAssertNotNil(fixture.range(of: Data("SecretAuthor".utf8)), "fixture must carry its author tag")
+        let source = try await inspectAsset(fixture, fileExtension: "3gp")
+        let preparedData = await preparedVideoData(from: fixture, fileExtension: "3gp")
+        let prepared = try XCTUnwrap(preparedData)
+        for secret in ["SecretAuthor", "SecretTitle", "SecretOS 27"] {
+            XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
+        }
+        let header = [UInt8](prepared.prefix(12))
+        XCTAssertEqual(String(decoding: header[4..<8], as: UTF8.self), "ftyp")
+        XCTAssertTrue(
+            String(decoding: header[8..<12], as: UTF8.self).hasPrefix("3gp"), "a 3GP container")
+        let output = try await inspectAsset(prepared, fileExtension: "3gp")
+        XCTAssertEqual(output.videoTrackCount, 1)
+        XCTAssertEqual(output.duration.seconds, source.duration.seconds, accuracy: 0.001)
+    }
+
     /// A movie whose samples live in another file is refused: copying it would upload that file.
     func testAMovieReferringToAnotherFileIsRefused() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -71,26 +90,33 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(prepared)
     }
 
-    /// QuickTime and MPEG-4 are rewritten in any block but audio, named by extension or, failing that,
-    /// by content type; a container iOS cannot rewrite goes up as picked.
-    func testOnlyQuickTimeAndMPEG4AreRewritten() {
+    /// QuickTime, MPEG-4 and 3GP are rewritten in any block but audio, named by extension or,
+    /// failing that, by content type; a container iOS cannot rewrite goes up as picked.
+    func testOnlyQuickTimeMPEG4And3GPAreRewritten() {
         func ext(_ slot: String, _ name: String, _ type: String) -> String? {
             videoUploadExtension(slotNode: slot, fileName: name, contentType: type)
         }
         XCTAssertEqual(ext("video", "clip.mov", "video/quicktime"), "mov")
         XCTAssertEqual(ext("file", "clip.MP4", "application/octet-stream"), "mp4")
         XCTAssertEqual(ext("file", "clip.m4v", "video/x-m4v"), "m4v")
+        XCTAssertEqual(ext("file", "clip.3gp", "video/3gpp"), "3gp")
+        // iOS cannot write a 3G2; it is rewritten as a 3GP.
+        XCTAssertEqual(ext("file", "clip.3g2", "video/3gpp2"), "3gp")
         // A .mov is rewritten whatever it claims to be.
         XCTAssertEqual(ext("file", "clip.mov", "audio/mpeg"), "mov")
         XCTAssertEqual(ext("file", "memo.mp4", "audio/mp4"), "mp4")
         // A renamed or extensionless iPhone video is still rewritten, by its content type.
         XCTAssertEqual(ext("video", "clip", "video/quicktime"), "mov")
         XCTAssertEqual(ext("file", "clip.bin", "video/mp4"), "mp4")
+        XCTAssertEqual(ext("video", "clip", "video/3gpp"), "3gp")
+        XCTAssertEqual(ext("file", "clip.bin", "video/3gpp2"), "3gp")
         for name in ["clip.webm", "clip.avi", "clip.mkv", "clip"] {
             XCTAssertNil(ext("video", name, "video/webm"), name)
         }
         XCTAssertNil(ext("file", "notes.pdf", "application/pdf"))
         XCTAssertNil(ext("audio", "memo.mp4", "audio/mp4"))
+        // An audio 3GPP file stays audio.
+        XCTAssertNil(ext("audio", "clip", "audio/3gpp"))
         // iOS types .wma as video/x-ms-wma; it is still audio.
         XCTAssertNil(ext("file", "song.wma", "video/x-ms-wma"))
     }
@@ -108,6 +134,8 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertEqual(ext(mov), "mov")
         XCTAssertEqual(ext(mp4), "mp4")
         XCTAssertEqual(ext(ftyp("M4V ")), "m4v")
+        XCTAssertEqual(ext(ftyp("3gp6")), "3gp")
+        XCTAssertEqual(ext(ftyp("3g2a")), "3gp")
         XCTAssertNil(ext(ftyp("M4A ")))
         XCTAssertNil(ext(ftyp("heic")))
         XCTAssertNil(ext(Data([0x1A, 0x45, 0xDF, 0xA3]) + Data(count: 12)), "WebM goes as picked")
