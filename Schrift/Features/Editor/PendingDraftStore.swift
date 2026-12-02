@@ -120,7 +120,6 @@ final class PendingDraftStore {
     private static let serverlessBlobCountKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableCount"
     private static let serverlessBlobServerKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableServer"
     private static let serverlessBlobSignedInKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableSignedIn"
-    private static let serverlessBlobSessionKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableSession"
     private static let quarantineKey = "dev.llun.Schrift.pendingDrafts.unreadable"
     private static let additionalQuarantineKey = "dev.llun.Schrift.pendingDrafts.unreadable.additional"
     /// Shared by every instance and every `UserDefaults`: it memoizes the decode of whatever
@@ -296,27 +295,24 @@ final class PendingDraftStore {
     /// Run once, at launch after `assignOwnersToEarlierDrafts` and before any sign-in, on a store
     /// bound to the stored server — the last one a sign-in was confirmed for, whether or not an
     /// account is signed in now: drafts from before servers were recorded go where `ServerEvidence`
-    /// places them. An owned draft it leaves without a server (another account's, or any with no
-    /// session at all: written perhaps on another server) waits until its account is next known
-    /// on a server — a confirmed sign-in, a `/users/me/` or a repair — which files it
-    /// (`assignServerToDraftsOf`). `hasSession` is a sign-in marker read
-    /// at this launch (one the Keychain cannot read counts as none): a session whose account is
-    /// not known yet is the stored server's, and so are the owned drafts it may have written. Only
-    /// an ownerless draft left without one — no server was ever stored — stays set aside for good:
-    /// the flag keeps a later sign-in, perhaps to another server, from claiming it. Two drafts
-    /// placed in one account's slot keep the newer, as `recoverQuarantinedDrafts` does.
+    /// places them. Ownerless drafts and the signed-in account's go to the stored server; any other
+    /// owned draft (written perhaps on another server) waits until its server next names that
+    /// account — a confirmed sign-in, a `/users/me/` on Home or Profile, or a repair while signed in
+    /// — which files it (`assignServerToDraftsOf`). Only an ownerless draft left without one — no
+    /// server was ever stored — stays set aside for good: the flag keeps a later sign-in, perhaps to
+    /// another server, from claiming it. Two drafts placed in one account's slot keep the newer, as
+    /// `recoverQuarantinedDrafts` does.
     ///
-    /// Blobs that do not decode yet are recorded with that same server (or none), the account
-    /// signed in now and `hasSession`, which `recoverQuarantinedDrafts` places their drafts with no
-    /// server by.
-    func assignServersToEarlierDrafts(hasSession: Bool = false) {
+    /// Blobs that do not decode yet are recorded with that same server (or none) and the account
+    /// signed in now, which `recoverQuarantinedDrafts` places their drafts with no server by.
+    func assignServersToEarlierDrafts() {
         guard !userDefaults.bool(forKey: Self.serversAssignedKey) else { return }
         let server = serverOrigin
         let signedIn = signedInUser.userID
         if let data = userDefaults.data(forKey: Self.draftsKey), var drafts = decoded(data)?.drafts {
             let evidence = ServerEvidence(userDefaults: userDefaults)
             Self.placeServerlessDrafts(in: &drafts) {
-                evidence.server(for: $0, stored: server, signedIn: signedIn, hasSession: hasSession)
+                evidence.server(for: $0, stored: server, signedIn: signedIn)
             }
             persist(drafts)
         }
@@ -326,7 +322,6 @@ final class PendingDraftStore {
             userDefaults.set(unreadable, forKey: Self.serverlessBlobCountKey)
             userDefaults.set(server, forKey: Self.serverlessBlobServerKey)
             userDefaults.set(signedIn?.uuidString, forKey: Self.serverlessBlobSignedInKey)
-            userDefaults.set(hasSession, forKey: Self.serverlessBlobSessionKey)
         }
         userDefaults.set(true, forKey: Self.serversAssignedKey)
     }
@@ -341,7 +336,7 @@ final class PendingDraftStore {
         else { return }
         let evidence = ServerEvidence(userDefaults: userDefaults)
         Self.placeServerlessDrafts(in: &drafts) {
-            $0.owner == owner ? evidence.server(for: $0, stored: server, signedIn: owner, hasSession: true) : nil
+            $0.owner == owner ? evidence.server(for: $0, stored: server, signedIn: owner) : nil
         }
         persist(drafts)
     }
@@ -364,11 +359,9 @@ final class PendingDraftStore {
     /// Where a draft from before servers were recorded belongs. Its own evidence first: its
     /// replica's server, then the server a pending create under its local or posted id was minted
     /// against, then the one a queued photo its body names was. Only then `stored`, the last
-    /// server a sign-in was confirmed for, and that only for a draft with no owner, `signedIn`'s, or
-    /// any while a session of an unknown account exists (that session is the stored server's):
-    /// another account's — and any account's with no session at all — may have been written on
-    /// another server, so it waits until its own server names that account rather than be filed
-    /// where it is hidden for good.
+    /// server a sign-in was confirmed for, and that only for a draft with no owner or `signedIn`'s:
+    /// any other account's may have been written on another server, so it waits until its own
+    /// server names that account rather than be filed where it is hidden for good.
     private struct ServerEvidence {
         private let creates: [UUID: String]
         private let photos: [UUID: String]
@@ -389,11 +382,11 @@ final class PendingDraftStore {
             self.photos = photos
         }
 
-        func server(for draft: PendingDraft, stored: String?, signedIn: UUID?, hasSession: Bool) -> String? {
+        func server(for draft: PendingDraft, stored: String?, signedIn: UUID?) -> String? {
             if let server = draft.server ?? creates[draft.documentID] ?? photoServer(named: draft.markdown) {
                 return server
             }
-            guard draft.owner == nil || draft.owner == signedIn || (signedIn == nil && hasSession) else { return nil }
+            guard draft.owner == nil || draft.owner == signedIn else { return nil }
             return stored
         }
 
@@ -469,7 +462,6 @@ final class PendingDraftStore {
         let serverlessBlobs = userDefaults.integer(forKey: Self.serverlessBlobCountKey)
         let serverlessServer = userDefaults.string(forKey: Self.serverlessBlobServerKey)
         let signedInThen = userDefaults.string(forKey: Self.serverlessBlobSignedInKey).flatMap(UUID.init(uuidString:))
-        let sessionThen = userDefaults.bool(forKey: Self.serverlessBlobSessionKey)
         let evidence = ServerEvidence(userDefaults: userDefaults)
         for (index, data) in quarantinedData.enumerated() {
             guard let recovered = decoded(data)?.drafts else { return false }
@@ -480,8 +472,7 @@ final class PendingDraftStore {
                 var draft = isEarlier ? draft.owned(by: earlierOwner) : draft
                 if index < serverlessBlobs, draft.serverOrigin == nil {
                     draft = draft.on(
-                        server: evidence.server(
-                            for: draft, stored: serverlessServer, signedIn: signedInThen, hasSession: sessionThen))
+                        server: evidence.server(for: draft, stored: serverlessServer, signedIn: signedInThen))
                 }
                 guard let owner = draft.owner else {
                     if let live = drafts[key], live.updatedAt >= draft.updatedAt { continue }
@@ -504,7 +495,6 @@ final class PendingDraftStore {
         userDefaults.removeObject(forKey: Self.serverlessBlobCountKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobServerKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobSignedInKey)
-        userDefaults.removeObject(forKey: Self.serverlessBlobSessionKey)
         // The account signed in now is this server's: its recovered drafts left waiting are filed.
         if let owner = signedInUser.userID { assignServerToDraftsOf(owner) }
         return true

@@ -539,20 +539,27 @@ final class PendingDraftStoreTests: XCTestCase {
             "# Native", "a native draft's replica names its server")
     }
 
-    /// A session whose account is not known yet (an unconfirmed handover was just forgotten) is the
-    /// stored server's, so the owned drafts it may have written go there rather than wait for a
-    /// sign-in that session never needs.
-    func testWithASessionOfAnUnknownAccountOwnedEarlierDraftsGoToTheStoredServer() throws {
+    /// With no account known at the first launch (even a session whose account an unconfirmed
+    /// handover just forgot), an owned draft may have been written on another server: it waits,
+    /// rather than be stamped with the stored server and stranded, until its own server names it.
+    func testWithNoAccountKnownOwnedEarlierDraftsWaitForTheirOwnServer() throws {
         let (_, defaults) = makeStore()
-        let mine = UUID()
+        let theirs = UUID()
         try writeEarlierBlob(
-            ["\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine")], in: defaults)
+            [
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs")
+            ],
+            in: defaults)
         signIn(nil, in: defaults)
 
-        onThisServer(defaults).assignServersToEarlierDrafts(hasSession: true)
-        signIn(owner, in: defaults)
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        signIn(otherAccount, in: defaults)
 
-        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine")
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs), "not the stored server's")
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+        there.assignServerToDraftsOf(otherAccount)
+        XCTAssertEqual(there.draft(for: theirs)?.markdown, "# Theirs", "filed once its server names the account")
     }
 
     func testEarlierDraftsKeepNoServerOnlyWhenNoServerWasEverStored() {
@@ -814,28 +821,30 @@ final class PendingDraftStoreTests: XCTestCase {
         defaults.set(try encoder.encode(drafts), forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
     }
 
-    /// Whether a session existed at the first launch is recorded with an unreadable blob, and its
-    /// repair places an owned draft by that record — never by the session at the repair.
-    func testARepairedBlobPlacesOwnedDraftsByTheSessionRecordedAtTheFirstLaunch() throws {
-        for hadSession in [true, false] {
-            let (_, defaults) = makeStore()
-            defaults.set(Data("damaged by an earlier build".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
-            signIn(nil, in: defaults)
-            onThisServer(defaults).assignServersToEarlierDrafts(hasSession: hadSession)
-            let mine = UUID()
-            try quarantine(
-                ["\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine")],
-                in: defaults)
+    /// A repaired blob places owned drafts by the account recorded at the first launch only —
+    /// never by whoever is signed in at the repair; another account's waits for its own server.
+    func testARepairedBlobPlacesOnlyTheRecordedSignedInAccountsDrafts() throws {
+        let (_, defaults) = makeStore()
+        defaults.set(Data("damaged by an earlier build".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        signIn(owner, in: defaults)
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        let mine = UUID()
+        let theirs = UUID()
+        try quarantine(
+            [
+                "\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine"),
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs"),
+            ], in: defaults)
 
-            // Signed out at the repair, so nothing but the record can place the draft.
-            XCTAssertTrue(onThisServer(defaults).recoverQuarantinedDrafts())
-            signIn(owner, in: defaults)
+        // Signed out at the repair, so nothing but the record can place the drafts.
+        signIn(nil, in: defaults)
+        XCTAssertTrue(onThisServer(defaults).recoverQuarantinedDrafts())
 
-            XCTAssertEqual(
-                onThisServer(defaults).draft(for: mine)?.markdown, hadSession ? "# Mine" : nil,
-                "a session then: the stored server's; none: it waits (session \(hadSession))")
-            XCTAssertEqual(onThisServer(defaults).allDraftsOfEveryAccount().count, 1, "kept")
-        }
+        signIn(owner, in: defaults)
+        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine")
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs, owner: otherAccount), "another account's waits")
+        XCTAssertEqual(onThisServer(defaults).allDraftsOfEveryAccount().count, 2, "kept")
     }
 
     /// A repair while an account is signed in files that account's recovered drafts left waiting

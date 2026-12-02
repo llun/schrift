@@ -1088,19 +1088,17 @@ confirmed for, read before `SessionStore` is built (signed out, it forgets an ad
 credentials), so signed out or after a forgotten handover too. A draft's own evidence wins, in
 order: a native draft's replica server, the server a pending create under its local or posted id
 was minted against, the server a queued photo its body names (`schrift-attachment://<localID>`)
-was queued against. Otherwise it goes to the stored server only when it has no owner, its owner
-is the account signed in now, or a session exists whose account is not known yet (the sign-in
-marker `SessionStore.isAuthenticated` read at that launch: that session is the stored server's;
-a marker the Keychain cannot read counts as none). Any other owned draft — another account's, or
-any with no session at all — may have been written on another server, so it keeps no server,
-shown nowhere, until a server names its account and `assignServerToDraftsOf` files it on that
+was queued against. Otherwise it goes to the stored server only when it has no owner or its
+owner is the account signed in now. Any other owned draft — even while a session of a not yet
+known account exists — may have been written on another server, so it keeps no server,
+shown nowhere, until its server next names that account and `assignServerToDraftsOf` files it on that
 server (its own evidence still first): a confirmed sign-in (`SessionStore.signIn`), a `/users/me/`
 that learns the account outside one (`HomeViewModel.refreshSignedInUser`, Profile's fetch through
 `DocumentSaveCoordinator.fileWaitingDrafts(of:)`), or a `recoverQuarantinedDrafts` while it is
 signed in. No other account's drafts move then. Only an ownerless draft left with no server (none was ever
 stored) stays set aside for good. Two drafts placed in one slot keep the newer. Unreadable blobs
-are recorded with the stored server, the account signed in then and whether a session existed,
-and `recoverQuarantinedDrafts` places their drafts by the same rule. An older build re-encodes drafts without `ownerUserID` or
+are recorded with the stored server and the account signed in then, and
+`recoverQuarantinedDrafts` places their drafts by the same rule. An older build re-encodes drafts without `ownerUserID` or
 `serverOrigin`, so the store reads them back from the key.
 
 ### 6. Delete & sign-out keep local state consistent

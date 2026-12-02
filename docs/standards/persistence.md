@@ -281,9 +281,10 @@
   and `DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()` give it to the
   account signed in at that moment, and `assignServersToEarlierDrafts()` gives drafts
   with no server to the stored server (a native draft, a pending create's draft or one naming
-  a queued photo to its own; an owned draft only when it is the signed-in account's or a
-  session of an unknown account exists — any other owned draft waits, shown nowhere, until a
-  server names its account (sign-in, `/users/me/`, or a recovery while signed in) and files it; only an ownerless draft with no server ever stored
+  a queued photo to its own; ownerless drafts and the signed-in account's to the stored
+  server — any other owned draft waits, shown nowhere, until its server next names that
+  account (a confirmed sign-in, `/users/me/` on Home or Profile, or a repair while signed in)
+  and files it; only an ownerless draft with no server ever stored
   stays set aside), each behind its own UserDefaults flag. With no account
   known, drafts are set aside (kept, shown to nobody) and flat cached bodies are
   deleted. Draft blobs that do not decode yet are recorded with that same account, which

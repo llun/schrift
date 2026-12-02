@@ -32,13 +32,12 @@ struct SchriftApp: App {
         _sessionStore = State(initialValue: sessionStore)
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
         // account, so they go to the one signed in now, and nobody's when none is known. Drafts
-        // carry no server either: they go to the one last signed in to when they have no owner,
-        // are the signed-in account's, or a session exists whose account is not known yet. Any
-        // other owned draft (another account's, or any with no session at all) may have been
-        // written on another server: it is placed once its own server next names that account.
+        // carry no server either: ownerless ones and the signed-in account's go to the one last
+        // signed in to. Any other owned draft may have been written on another server: it waits
+        // until its server next names that account (a confirmed sign-in, /users/me/ on Home or
+        // Profile, or a repair while signed in).
         PendingDraftStore().assignOwnersToEarlierDrafts()
-        PendingDraftStore(serverOrigin: storedServer).assignServersToEarlierDrafts(
-            hasSession: sessionStore.isAuthenticated)
+        PendingDraftStore(serverOrigin: storedServer).assignServersToEarlierDrafts()
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()
         // Signed out at launch: nobody's login may linger in the web view, including one an
         // earlier build left at its sign-out (it kept those cookies) or an abandoned sign-in.
