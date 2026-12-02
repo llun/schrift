@@ -140,7 +140,7 @@ final class AttachmentsViewModelTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID())
-        let cache = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let cache = DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults)
         cache.save(content(docA, link("a.pdf", document: docA, file: fileOne), at: 1))
         let viewModel = AttachmentsViewModel(contentCache: cache, serverOrigin: origin, signedInUser: signedIn)
         await viewModel.load()
@@ -161,7 +161,7 @@ final class AttachmentsViewModelTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID())
-        let cache = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let cache = DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults)
         cache.save(content(docA, link("a.pdf", document: docA, file: fileOne), at: 1))
         let viewModel = AttachmentsViewModel(contentCache: cache, serverOrigin: origin, signedInUser: signedIn)
         await viewModel.load()

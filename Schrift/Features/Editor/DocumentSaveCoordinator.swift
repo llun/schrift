@@ -461,7 +461,7 @@ final class DocumentSaveCoordinator {
         replicaStore: ReplicaStore? = nil,
         replicaAccessStore: ReplicaAccessStore? = nil,
         cleanReplicaByteLimit: Int = ReplicaStore.defaultCleanReplicaByteLimit,
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(),
+        contentCache: DocumentContentCacheStore? = nil,
         createStore: PendingDocumentCreateStore = PendingDocumentCreateStore(),
         deleteStore: PendingDocumentDeleteStore = PendingDocumentDeleteStore(),
         pinStore: PendingDocumentPinStore? = nil,
@@ -506,7 +506,8 @@ final class DocumentSaveCoordinator {
         self.replicaAccessStore = replicaAccessStore ?? ReplicaAccessStore(userDefaults: listCache.userDefaults)
         self.cleanReplicaByteLimit = cleanReplicaByteLimit
         self.signedInUser = SignedInUserStore(userDefaults: listCache.userDefaults)
-        self.contentCache = contentCache
+        // Bodies are read and cached for the server this client talks to, as drafts are.
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         self.createStore = createStore
         self.deleteStore = deleteStore
         self.attachmentStore = attachmentStore

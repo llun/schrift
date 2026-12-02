@@ -39,7 +39,7 @@ struct EditorScreen: View {
         title: String,
         saveCoordinator: DocumentSaveCoordinator,
         entryIntent: NewDocumentEntryIntent? = nil,
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(),
+        contentCache: DocumentContentCacheStore? = nil,
         childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability = OnlineAvailability(),

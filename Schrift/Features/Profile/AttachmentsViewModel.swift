@@ -115,13 +115,13 @@ final class AttachmentsViewModel {
     /// `readContents` replaces the cache read (tests hold it open to order two
     /// loads); nil reads `contentCache`.
     init(
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(), serverOrigin: String,
+        contentCache: DocumentContentCacheStore? = nil, serverOrigin: String,
         signedInUser: SignedInUserStore = SignedInUserStore(),
         isPendingDelete: @escaping @MainActor (UUID) -> Bool = { _ in false },
         readContents: (@Sendable () async -> [CachedDocumentContent])? = nil
     ) {
         self.readContents = readContents
-        self.contentCache = contentCache
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: serverOrigin)
         self.signedInUser = signedInUser
         self.serverOrigin = serverOrigin
         self.isPendingDelete = isPendingDelete

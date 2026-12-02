@@ -696,11 +696,11 @@ Design decisions:
 
 - **File-based, not UserDefaults.** Content bodies can be large; UserDefaults
   loads its entire plist into memory. Store one JSON file per document in a
-  dedicated directory under Application Support, one folder per account
-  (`.../Application Support/dev.llun.Schrift/ContentCache/<user id>/<uuid>.json`, both
-  lowercased). Application Support (not Caches) so the copy is durable and not silently
+  dedicated directory under Application Support, one folder per account and server
+  (`.../Application Support/dev.llun.Schrift/ContentCache/<user id>/<server>/<uuid>.json`, ids
+  lowercased, the server its `siteOrigin` percent-encoded). Application Support (not Caches) so the copy is durable and not silently
   reclaimed by the OS — "keep local" means it survives.
-- **Account-scoped.** The folder is resolved from `SignedInUserStore` on every call,
+- **Account- and server-scoped.** The folder is resolved from `SignedInUserStore` on every call,
   so an instance built before an account change (the coordinator, a screen that stays
   alive across the re-login sheet) reads and writes the new account's folder and never
   the previous one's, and an account change wipes nothing. With no account known
@@ -708,7 +708,15 @@ Design decisions:
   and writes nothing. Bodies an earlier build kept flat in `ContentCache/` are moved
   into the account signed in at the first launch of this build
   (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, once behind a flag),
-  or deleted when none is known — they are re-downloadable. A body fetched or saved under
+  or deleted when none is known — they are re-downloadable. The server is the one the store
+  is bound to (`client.serverOrigin`, as drafts are; a store bound to none reads and writes
+  nothing), so a page id cached on one server is never shown, even read-only, for the same
+  id and account on another, and the two keep separate entries. Bodies cached before servers
+  were recorded are filed once (`moveEarlierBodiesIntoServerFolders`, after the drafts' own
+  server assignment): under the server the account's unsent work on that page names, else
+  the signed-in account's under the stored server; others are deleted to re-download, except
+  one unsent work still names (a queued deletion's undo can revive from it), which is kept
+  in place and shown nowhere. A body fetched or saved under
   one sign-in is written only while that sign-in is still in front of us
   (`save(_:during:)`), so a late response reaches neither another account's folder nor a
   folder a sign-out wiped. A view model that outlives a re-login (Attachments) asks for the
@@ -767,6 +775,7 @@ API:
 final class DocumentContentCacheStore {
     init(directory: URL? = nil,                                    // pinned folder (tests)
          root: URL = <Application Support>/dev.llun.Schrift/ContentCache,
+         serverOrigin: String? = nil,                              // nil: reads and writes nothing
          userDefaults: UserDefaults = .standard, fileManager: FileManager = .default, limit: Int = 50)
     func content(for documentID: UUID) -> CachedDocumentContent?   // synchronous, signed-in account
     func save(_ entry: CachedDocumentContent)                      // + evict
@@ -787,7 +796,7 @@ see the caption precedence in §4.)
 - Files keep **default iOS data protection**
   (`NSFileProtectionCompleteUntilFirstUserAuthentication`), matching the
   UserDefaults-backed stores. Never weaken protection.
-- **Excluded from backups**: the `ContentCache` root and every account folder are marked
+- **Excluded from backups**: the `ContentCache` root and every account and server folder are marked
   `isExcludedFromBackup`. Cached content is re-downloadable from the server, so
   full document bodies from a private self-hosted instance should not flow into
   iCloud/device backups; unsaved work is still covered by `PendingDraftStore`,
@@ -956,8 +965,9 @@ unchanged.
 ### 5. Navigation / wiring
 
 `EditorScreen` and `EditorViewModel` gain a
-`contentCache: DocumentContentCacheStore = DocumentContentCacheStore()` parameter
-(seam with production default), as does `DocumentSaveCoordinator`. This is
+`contentCache: DocumentContentCacheStore? = nil` parameter (seam whose production default
+is a store bound to `client.serverOrigin`), as do `DocumentSaveCoordinator`, Search and
+Attachments. This is
 deliberately **not** the `saveCoordinator` pattern (a single app-scoped instance
 threaded everywhere as a required parameter): the content store is **stateless**
 (§1), so independently-constructed instances over the same directory are

@@ -48,6 +48,20 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         XCTAssertEqual(try otherServerStore().draft(for: documentID)?.markdown, "# Other server's")
     }
 
+    /// An editor reads cached bodies for its own client's server, so a body cached for the same
+    /// account and page id on another server is never shown read-only here.
+    func testAnEditorReadsCachedBodiesForItsClientsServerOnly() throws {
+        let (coordinator, _, _) = makeCoordinator()
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "\(otherServer)/api/v1.0/")), session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+
+        let viewModel = EditorViewModel(
+            client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator)
+
+        XCTAssertEqual(viewModel.contentCache.serverOrigin, otherServer)
+    }
+
     /// Another account's draft on another server locks nobody out here either.
     func testAnotherAccountsDraftOnAnotherServerDoesNotMakeThePageReadOnly() throws {
         let (coordinator, _, _) = makeCoordinator()

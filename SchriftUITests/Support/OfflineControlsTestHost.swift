@@ -50,7 +50,7 @@ struct OfflineControlsTestHost: View {
             session: URLSession(configuration: configuration),
             cookieProvider: { [] })
         self.client = client
-        let cache = DocumentContentCacheStore()
+        let cache = DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         cache.remove(documentID: OfflineFixtureProtocol.documentID)
         if !ProcessInfo.processInfo.arguments.contains("--uncached") {
             cache.save(

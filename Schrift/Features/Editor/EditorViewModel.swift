@@ -155,7 +155,7 @@ final class EditorViewModel {
         entryIntent: NewDocumentEntryIntent? = nil,
         serverOrigin: String = "",
         signedInUser: SignedInUserStore = SignedInUserStore(),
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(),
+        contentCache: DocumentContentCacheStore? = nil,
         childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
         listCache: DocumentCacheStore = DocumentCacheStore(),
         autosaveInterval: Duration = .seconds(10),
@@ -171,7 +171,7 @@ final class EditorViewModel {
         self.entryIntent = entryIntent
         self.serverOrigin = serverOrigin
         self.signedInUser = signedInUser
-        self.contentCache = contentCache
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         self.childrenCache = childrenCache
         self.listCache = listCache
         self.autosaveInterval = autosaveInterval

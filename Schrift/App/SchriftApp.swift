@@ -35,10 +35,13 @@ struct SchriftApp: App {
         // carry no server either: ownerless ones and the signed-in account's go to the one last
         // signed in to. Any other owned draft may have been written on another server: it waits
         // until its server next names that account (a confirmed sign-in, /users/me/ on Home or
-        // Profile, or a repair while signed in).
+        // Profile, or a repair while signed in). Cached bodies follow their drafts and other unsent
+        // work to its server, and the signed-in account's others to the stored one; the rest
+        // re-download.
         PendingDraftStore().assignOwnersToEarlierDrafts()
         PendingDraftStore(serverOrigin: storedServer).assignServersToEarlierDrafts()
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()
+        DocumentContentCacheStore.moveEarlierBodiesIntoServerFolders(storedServer: storedServer)
         // Signed out at launch: nobody's login may linger in the web view, including one an
         // earlier build left at its sign-out (it kept those cookies) or an abandoned sign-in.
         if SessionStore.hasNoSignInMarker() {

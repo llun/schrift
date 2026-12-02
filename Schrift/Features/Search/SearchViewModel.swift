@@ -193,12 +193,12 @@ final class SearchViewModel {
         availability: OnlineAvailability = OnlineAvailability(),
         listCache: DocumentCacheStore = DocumentCacheStore(),
         childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore()
+        contentCache: DocumentContentCacheStore? = nil
     ) {
         self.client = client
         self.listCache = listCache
         self.childrenCache = childrenCache
-        self.contentCache = contentCache
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         self.availability = availability
         self.store = store
         self.saveCoordinator = saveCoordinator

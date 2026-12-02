@@ -199,6 +199,14 @@ final class DocumentContentCacheStoreTests: XCTestCase {
     private let accountA = UUID(uuidString: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")!
     private let accountB = UUID(uuidString: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")!
 
+    private let serverA = "https://docs.example.org"
+    private let serverB = "https://docs.example.net:8443"
+
+    /// The account-and-server-scoped store production builds, bound to `server`.
+    private func accountStore(_ defaults: UserDefaults, server: String? = nil) -> DocumentContentCacheStore {
+        DocumentContentCacheStore(root: directory, serverOrigin: server ?? serverA, userDefaults: defaults)
+    }
+
     private func makeDefaults(signedIn account: UUID?) -> UserDefaults {
         let defaults = UserDefaults(suiteName: "DocumentContentCacheStoreTests.\(UUID().uuidString)")!
         SignedInUserStore(userDefaults: defaults).remember(account)
@@ -214,12 +222,13 @@ final class DocumentContentCacheStoreTests: XCTestCase {
     /// One long-lived instance, as the coordinator and screens that survive a re-login hold.
     func testEachAccountReadsOnlyItsOwnBodiesAcrossAnAccountChange() {
         let defaults = makeDefaults(signedIn: accountA)
-        let store = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let store = accountStore(defaults)
         store.save(makeEntry(markdown: "# A's"))
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent(
-                    "\(accountA.uuidString.lowercased())/\(documentID.uuidString.lowercased()).json"
+                    "\(accountA.uuidString.lowercased())/https%3A%2F%2Fdocs%2Eexample%2Eorg/"
+                        + "\(documentID.uuidString.lowercased()).json"
                 ).path))
 
         signIn(accountB, in: defaults)
@@ -235,7 +244,7 @@ final class DocumentContentCacheStoreTests: XCTestCase {
 
     func testWithNoKnownAccountNothingIsReadOrWritten() {
         let defaults = makeDefaults(signedIn: accountA)
-        let store = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let store = accountStore(defaults)
         store.save(makeEntry(id: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!))
 
         signIn(nil, in: defaults)
@@ -251,7 +260,7 @@ final class DocumentContentCacheStoreTests: XCTestCase {
 
     func testRemoveAllRemovesEveryAccountsBodies() {
         let defaults = makeDefaults(signedIn: accountA)
-        let store = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let store = accountStore(defaults)
         store.save(makeEntry())
         signIn(accountB, in: defaults)
         store.save(makeEntry())
@@ -266,8 +275,10 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         let defaults = makeDefaults(signedIn: accountA)
 
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
+        DocumentContentCacheStore.moveEarlierBodiesIntoServerFolders(
+            storedServer: serverA, root: directory, userDefaults: defaults)
 
-        let store = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let store = accountStore(defaults)
         XCTAssertEqual(store.content(for: documentID)?.markdown, "# Earlier")
         signIn(accountB, in: defaults)
         let olderBuild = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
@@ -284,7 +295,7 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
 
         signIn(accountA, in: defaults)
-        XCTAssertNil(DocumentContentCacheStore(root: directory, userDefaults: defaults).content(for: documentID))
+        XCTAssertNil(accountStore(defaults).content(for: documentID))
         XCTAssertFalse(
             FileManager.default.fileExists(
                 atPath: directory.appendingPathComponent("\(documentID.uuidString.lowercased()).json").path))
@@ -293,7 +304,7 @@ final class DocumentContentCacheStoreTests: XCTestCase {
     /// A response that lands after another account signed in is written nowhere.
     func testABodyFetchedUnderAnotherSessionIsNotWritten() {
         let defaults = makeDefaults(signedIn: accountA)
-        let store = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let store = accountStore(defaults)
         let fetchedUnder = SignedInUserStore(userDefaults: defaults).session
 
         signIn(accountB, in: defaults)
@@ -307,9 +318,163 @@ final class DocumentContentCacheStoreTests: XCTestCase {
             "the same account re-logging in is still the session it was fetched under")
     }
 
+    // MARK: - One folder per server
+
+    /// The same account and page id on another server: the body cached from one is never shown
+    /// on the other.
+    func testAPageCachedOnOneServerIsNotShownOnAnotherForTheSameAccount() {
+        let defaults = makeDefaults(signedIn: accountA)
+        accountStore(defaults, server: serverA).save(makeEntry(markdown: "# Server A's"))
+
+        let other = accountStore(defaults, server: serverB)
+        XCTAssertNil(other.content(for: documentID), "server A's body is not server B's page")
+        XCTAssertTrue(other.allContents().isEmpty)
+        XCTAssertTrue(other.allContentsReader()().isEmpty)
+    }
+
+    func testTheSamePageOnTwoServersKeepsTwoEntries() {
+        let defaults = makeDefaults(signedIn: accountA)
+        let storeA = accountStore(defaults, server: serverA)
+        let storeB = accountStore(defaults, server: serverB)
+        storeA.save(makeEntry(markdown: "# Server A's"))
+        storeB.save(makeEntry(markdown: "# Server B's"))
+
+        XCTAssertEqual(storeA.content(for: documentID)?.markdown, "# Server A's")
+        XCTAssertEqual(storeB.content(for: documentID)?.markdown, "# Server B's")
+        storeB.remove(documentID: documentID)
+        XCTAssertEqual(storeA.content(for: documentID)?.markdown, "# Server A's", "removing one keeps the other")
+    }
+
+    func testAStoreBoundToNoServerReadsAndWritesNothing() {
+        let defaults = makeDefaults(signedIn: accountA)
+        let store = DocumentContentCacheStore(root: directory, serverOrigin: "", userDefaults: defaults)
+        store.save(makeEntry())
+        XCTAssertNil(store.content(for: documentID))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    /// A body an earlier build cached in an account's folder, before servers were recorded.
+    private func saveEarlierBody(of account: UUID, id: UUID? = nil, markdown: String = "# Earlier") {
+        DocumentContentCacheStore(directory: directory.appendingPathComponent(account.uuidString.lowercased()))
+            .save(makeEntry(id: id, markdown: markdown))
+    }
+
+    private func earlierBodyExists(of account: UUID, id: UUID? = nil) -> Bool {
+        FileManager.default.fileExists(
+            atPath: directory.appendingPathComponent(
+                "\(account.uuidString.lowercased())/\((id ?? documentID).uuidString.lowercased()).json"
+            ).path)
+    }
+
+    private func moveEarlierBodiesIntoServerFolders(_ defaults: UserDefaults, stored: String?) {
+        DocumentContentCacheStore.moveEarlierBodiesIntoServerFolders(
+            storedServer: stored, root: directory, userDefaults: defaults)
+    }
+
+    func testEarlierBodiesOfTheSignedInAccountGoToTheStoredServerOnce() {
+        saveEarlierBody(of: accountA)
+        let defaults = makeDefaults(signedIn: accountA)
+
+        moveEarlierBodiesIntoServerFolders(defaults, stored: serverA)
+
+        XCTAssertEqual(accountStore(defaults, server: serverA).content(for: documentID)?.markdown, "# Earlier")
+        XCTAssertNil(accountStore(defaults, server: serverB).content(for: documentID))
+        let later = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+        saveEarlierBody(of: accountA, id: later)
+        moveEarlierBodiesIntoServerFolders(defaults, stored: serverA)
+        XCTAssertNil(accountStore(defaults, server: serverA).content(for: later), "placed once, at the first launch")
+    }
+
+    /// Another account's bodies may have been cached on another server, and the signed-in
+    /// account's need a stored server: without one they re-download.
+    func testEarlierBodiesThatCannotBeTiedToAServerAreDeleted() {
+        saveEarlierBody(of: accountA)
+        saveEarlierBody(of: accountB)
+        let defaults = makeDefaults(signedIn: accountA)
+
+        moveEarlierBodiesIntoServerFolders(defaults, stored: nil)
+
+        XCTAssertFalse(earlierBodyExists(of: accountA))
+        XCTAssertFalse(earlierBodyExists(of: accountB))
+        XCTAssertNil(accountStore(defaults).content(for: documentID))
+        signIn(accountB, in: defaults)
+        XCTAssertNil(accountStore(defaults).content(for: documentID))
+    }
+
+    func testAnotherAccountsEarlierBodyIsDeletedEvenWithAStoredServer() {
+        saveEarlierBody(of: accountB)
+        let defaults = makeDefaults(signedIn: accountA)
+
+        moveEarlierBodiesIntoServerFolders(defaults, stored: serverA)
+
+        XCTAssertFalse(earlierBodyExists(of: accountB))
+        signIn(accountB, in: defaults)
+        XCTAssertNil(accountStore(defaults, server: serverA).content(for: documentID))
+    }
+
+    /// A body follows its account's unsent work on that page to the work's server: a queued
+    /// deletion's undo restores it there, and a native save takes its title from it.
+    func testAnEarlierBodyFollowsItsUnsentWorkToItsServer() {
+        let mine = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+        saveEarlierBody(of: accountA, id: mine, markdown: "# Mine")
+        saveEarlierBody(of: accountB, markdown: "# Theirs")
+        let defaults = makeDefaults(signedIn: accountA)
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: mine, title: "Doc", markdown: "# Edited", updatedAt: Date(), ownerUserID: accountA,
+                serverOrigin: serverB))
+        PendingDocumentDeleteStore(userDefaults: defaults).save(
+            PendingDocumentDelete(
+                documentID: documentID, requestedAt: Date(), serverOrigin: serverB, ownerUserID: accountB))
+
+        moveEarlierBodiesIntoServerFolders(defaults, stored: serverA)
+
+        XCTAssertEqual(accountStore(defaults, server: serverB).content(for: mine)?.markdown, "# Mine")
+        XCTAssertNil(
+            accountStore(defaults, server: serverA).content(for: mine), "its draft's server, not the stored one")
+        signIn(accountB, in: defaults)
+        XCTAssertEqual(accountStore(defaults, server: serverB).content(for: documentID)?.markdown, "# Theirs")
+    }
+
+    /// Unsent work names the page but no server can be named for its body (signed out, work on
+    /// two servers, or a pending store that does not decode): it is kept where it is, shown
+    /// on no server, rather than deleted.
+    func testAnEarlierBodyUnsentWorkNamesIsKeptWhenNoServerCanBeNamed() {
+        let twoServers = UUID(uuidString: "55555555-5555-4555-8555-555555555555")!
+        let unknownWork = UUID(uuidString: "66666666-6666-4666-8666-666666666666")!
+        saveEarlierBody(of: accountA)
+        saveEarlierBody(of: accountA, id: twoServers)
+        let defaults = makeDefaults(signedIn: accountA)
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Waiting", updatedAt: Date(), ownerUserID: accountA))
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: twoServers, title: "Doc", markdown: "# On A", updatedAt: Date(), ownerUserID: accountA,
+                serverOrigin: serverA))
+        PendingDocumentDeleteStore(userDefaults: defaults).save(
+            PendingDocumentDelete(
+                documentID: twoServers, requestedAt: Date(), serverOrigin: serverB, ownerUserID: accountA))
+        signIn(nil, in: defaults)
+
+        moveEarlierBodiesIntoServerFolders(defaults, stored: serverA)
+
+        XCTAssertTrue(earlierBodyExists(of: accountA), "its draft, waiting for a server, names it")
+        XCTAssertTrue(earlierBodyExists(of: accountA, id: twoServers), "work on two servers names it")
+        signIn(accountA, in: defaults)
+        XCTAssertNil(accountStore(defaults, server: serverA).content(for: twoServers), "and it is shown on neither")
+        XCTAssertNil(accountStore(defaults, server: serverB).content(for: twoServers))
+
+        saveEarlierBody(of: accountB, id: unknownWork)
+        let unreadable = makeDefaults(signedIn: accountA)
+        unreadable.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDeletes")
+        moveEarlierBodiesIntoServerFolders(unreadable, stored: nil)
+        XCTAssertTrue(earlierBodyExists(of: accountB, id: unknownWork), "unsent work that cannot be read may name it")
+    }
+
     func testTheRootIsExcludedFromBackupToo() throws {
         let defaults = makeDefaults(signedIn: accountA)
-        DocumentContentCacheStore(root: directory, userDefaults: defaults).save(makeEntry())
+        accountStore(defaults).save(makeEntry())
         let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }

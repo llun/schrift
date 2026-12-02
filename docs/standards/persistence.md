@@ -289,14 +289,16 @@
   ignored (it was refused on the replaced cookies). Keep the hidden web view transparent, never
   `isHidden`: WebKit throttles hidden views.
 - `DocumentContentCacheStore` is the one **file-based** store (full document
-  bodies are too large for UserDefaults): one folder per account
-  (`ContentCache/<user id lowercased>/`), resolved from `SignedInUserStore` on every
-  call so a long-lived instance follows an account change and reads nothing while the
-  account is unknown; stateless over that folder, `isExcludedFromBackup` (the root
+  bodies are too large for UserDefaults): one folder per account and, in it, per server
+  (`ContentCache/<user id lowercased>/<percent-encoded siteOrigin>/`). The account is
+  resolved from `SignedInUserStore` on every call so a long-lived instance follows an
+  account change and reads nothing while the account is unknown; the server is the one the
+  store is bound to (production builds it from `client.serverOrigin`, as drafts are), so a
+  page id cached on one server is never shown on another; stateless over that folder, `isExcludedFromBackup` (the root
   too), every account's cleared on sign-out, never logged. A write that carries the
   sign-in it was fetched under (`save(_:during:)`) is dropped once another account, or no
   known account, is signed in; the same account re-logging in keeps receiving its own. Its eviction selection is a top-level
-  pure free function (`contentCacheEvictions`), applied per account folder.
+  pure free function (`contentCacheEvictions`), applied per account and server folder.
 - **Work from before account scoping is assigned once, in `SchriftApp.init`** — before
   any sign-in can name an account: `PendingDraftStore.assignOwnersToEarlierDrafts()`
   and `DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()` give it to the
@@ -308,7 +310,11 @@
   and files it; only an ownerless draft with no server ever stored
   stays set aside), each behind its own UserDefaults flag. With no account
   known, drafts are set aside (kept, shown to nobody) and flat cached bodies are
-  deleted. Draft blobs that do not decode yet are recorded with that same account, which
+  deleted. Then `moveEarlierBodiesIntoServerFolders(storedServer:)` files each account's
+  cached bodies under the server its own unsent work on that page names (a draft, queued
+  deletion, create or photo), else the signed-in account's under the stored server; the rest
+  are deleted to re-download, except a body unsent work names (or a pending store that does
+  not decode might), which stays in the account folder, read by nobody. Draft blobs that do not decode yet are recorded with that same account, which
   is what `recoverQuarantinedDrafts` gives their ownerless drafts. Unowned drafts an
   older build writes afterwards stay set aside.
 - **"Continue reading" positions** (`ReadingPositionStore`,
