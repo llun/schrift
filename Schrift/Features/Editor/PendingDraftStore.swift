@@ -297,8 +297,9 @@ final class PendingDraftStore {
     /// bound to the stored server — the last one a sign-in was confirmed for, whether or not an
     /// account is signed in now: drafts from before servers were recorded go where `ServerEvidence`
     /// places them. An owned draft it leaves without a server (another account's, or any with no
-    /// session at all: written perhaps on another server) waits for its account's next confirmed
-    /// sign-in, which files it (`assignServerToDraftsOf`). `hasSession` is a sign-in marker read
+    /// session at all: written perhaps on another server) waits until its account is next known
+    /// on a server — a confirmed sign-in, a `/users/me/` or a repair — which files it
+    /// (`assignServerToDraftsOf`). `hasSession` is a sign-in marker read
     /// at this launch (one the Keychain cannot read counts as none): a session whose account is
     /// not known yet is the stored server's, and so are the owned drafts it may have written. Only
     /// an ownerless draft left without one — no server was ever stored — stays set aside for good:
@@ -330,7 +331,8 @@ final class PendingDraftStore {
         userDefaults.set(true, forKey: Self.serversAssignedKey)
     }
 
-    /// `owner` was just confirmed signed in to this store's server: its drafts the launch left with
+    /// `owner` was just named by this store's server (a confirmed sign-in, a `/users/me/`, or the
+    /// signed-in account after a repair): its drafts the launch left with
     /// no server (another account's then) are this server's — an account id belongs to one server —
     /// unless their own evidence names another. Never touches another account's drafts.
     func assignServerToDraftsOf(_ owner: UUID) {
@@ -365,8 +367,8 @@ final class PendingDraftStore {
     /// server a sign-in was confirmed for, and that only for a draft with no owner, `signedIn`'s, or
     /// any while a session of an unknown account exists (that session is the stored server's):
     /// another account's — and any account's with no session at all — may have been written on
-    /// another server, so it waits for its account's own sign-in rather than be filed where it is
-    /// hidden for good.
+    /// another server, so it waits until its own server names that account rather than be filed
+    /// where it is hidden for good.
     private struct ServerEvidence {
         private let creates: [UUID: String]
         private let photos: [UUID: String]

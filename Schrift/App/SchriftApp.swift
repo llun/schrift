@@ -35,7 +35,7 @@ struct SchriftApp: App {
         // carry no server either: they go to the one last signed in to when they have no owner,
         // are the signed-in account's, or a session exists whose account is not known yet. Any
         // other owned draft (another account's, or any with no session at all) may have been
-        // written on another server: its account's next confirmed sign-in places it.
+        // written on another server: it is placed once its own server next names that account.
         PendingDraftStore().assignOwnersToEarlierDrafts()
         PendingDraftStore(serverOrigin: storedServer).assignServersToEarlierDrafts(
             hasSession: sessionStore.isAuthenticated)
