@@ -35,7 +35,13 @@ final class LoadMoreScrollTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("row")
-        XCTAssertTrue(row(20, in: app).waitForExistence(timeout: 10), "the first page is listed")
+        // Home's rows stay in the tree under the pushed Search screen, so only a hittable row is Search's.
+        let searchRow = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Long list row 3"))
+                    .allElementsBoundByIndex.contains { $0.isHittable }
+            }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [searchRow], timeout: 10), .completed, "Search lists the first page")
         XCTAssertFalse(row(21, in: app).waitForExistence(timeout: 2), "the next page waits for the end to be seen")
 
         scrollToRow(25, in: app)
