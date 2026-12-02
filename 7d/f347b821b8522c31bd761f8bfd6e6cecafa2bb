@@ -1,0 +1,19 @@
+SchriftTests/Features/Editor/ReadingPositionTests.swift
+  s_2cf15ef70efedd::t_04038912d5f54a 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7df347b821b8522c31bd761f8bfd6e6cecafa2bb",
+  "prompts": {},
+  "sessions": {
+    "s_2cf15ef70efedd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93af311b-928a-46fa-972f-5f39e4ef6dfb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
