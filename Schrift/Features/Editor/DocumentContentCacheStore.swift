@@ -170,6 +170,9 @@ final class DocumentContentCacheStore {
     /// (`fileLooseBodies`). The flag is set only once every file was read and moved, deleted or
     /// kept because readable unsent work names it, so a failure, or a body kept while some unsent
     /// work does not read, retries at the next launch; a body already moved is not seen again.
+    /// shortcut: a pending store whose data was set aside as unreadable stays unknown for good, so
+    /// with any loose body left the move then reruns at every launch; record retryable evidence
+    /// apart if that cost shows.
     static func moveEarlierBodiesIntoServerFolders(
         root: URL = defaultRoot, userDefaults: UserDefaults = .standard, fileManager: FileManager = .default,
         replicaStore: ReplicaStore? = nil

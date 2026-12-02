@@ -453,6 +453,8 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         saveEarlierBody(of: accountA, markdown: "# Server A's")
         saveEarlierBody(of: accountA, id: drafted, markdown: "# Drafted on A")
         let defaults = makeDefaults(signedIn: accountA)
+        // Signed in to B now: a move that filed loose bodies by the stored server would show A's on B.
+        defaults.set(URL(string: serverB), forKey: "dev.llun.Schrift.serverURL")
         saveDraft(of: accountA, id: drafted, server: serverA, in: defaults)
 
         moveEarlierBodiesIntoServerFolders(defaults)
