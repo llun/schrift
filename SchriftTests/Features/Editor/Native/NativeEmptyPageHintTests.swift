@@ -14,8 +14,8 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
 
     /// Mounts `view` in an active window so focus and layout are real, and
     /// returns a cleanup closure for `defer`.
-    private func mountInWindow(_ view: NativeTextView) -> () -> Void {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+    private func mountInWindow(_ view: NativeTextView) throws -> () -> Void {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -63,7 +63,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
         session.setEditing(false)
         await harness.settle()
         let view = session.textView
-        let unmount = mountInWindow(view)
+        let unmount = try mountInWindow(view)
         defer { unmount() }
 
         XCTAssertTrue(view.showsEmptyHint)
@@ -107,7 +107,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
         harness.session.setEditing(false)
         await harness.settle()
         let view = harness.view
-        let unmount = mountInWindow(view)
+        let unmount = try mountInWindow(view)
         defer { unmount() }
         var editRequests = 0
         view.onRequestEdit = { editRequests += 1 }
@@ -177,7 +177,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             showsStandaloneChrome: false, footerContent: { AnyView(Color.clear.frame(height: 120)) },
             externalIsEditing: false, onRequestEdit: {})
         let host = UIHostingController(rootView: editor.environment(LocalizationStore(userDefaults: defaults)))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
@@ -209,7 +209,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
         session.setEditing(false)
         await harness.settle()
         let view = session.textView
-        let unmount = mountInWindow(view)
+        let unmount = try mountInWindow(view)
         defer { unmount() }
 
         view.semanticContentAttribute = .forceRightToLeft

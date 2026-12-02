@@ -35,10 +35,9 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
     // MARK: - Helpers
 
     @discardableResult
-    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 844) throws -> UIWindow {
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -49,11 +48,11 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func hostController(_ controller: UIViewController) -> UIWindow {
+    private func hostController(_ controller: UIViewController) throws -> UIWindow {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: controller)
         window.makeKeyAndVisible()
@@ -245,7 +244,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.documentTitle = { id in id == targetID ? "Roadmap" : nil }
-        host(harness.view, width: 600)
+        try host(harness.view, width: 600)
 
         let chipsBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "chips" })
         XCTAssertTrue(chipsBlock.hasInlineObjects)
@@ -551,7 +550,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             if id == id2 { return "Beta Doc" }
             return nil
         }
-        hostController(editor)
+        try hostController(editor)
         editor.loadViewIfNeeded()
         await editor.load()
         for _ in 0..<300 where !editor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -943,7 +942,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let docSnapshot = try XCTUnwrap(currentUpdate)
         let peer = try decodeDoc(docSnapshot)
         defer { peer.destroy() }
-        let peerSVBytes = try YStateEncoder.encodeStateVector(peer)
+        let peerSVBytes = YStateEncoder.encodeStateVector(peer)
         let peerSV = try YUpdateDecoder.decodeStateVector(peerSVBytes)
         let sinceMap = Dictionary(peerSV.map { ($0.client, $0.clock) }, uniquingKeysWith: max)
         try peer.transact { tx in
@@ -1274,7 +1273,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         }
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        _ = host(harness.view)
+        _ = try host(harness.view)
 
         let xmlBefore = await harness.session.replicaDoc { YXMLString.fragment($0) } ?? ""
         var opened: [(UUID, String)] = []
@@ -1510,7 +1509,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         var tableOpened: [(UUID, String)] = []
         let tableEditor = TableEditorViewController(document: tableHarness.session, tableID: "tbl")
         tableEditor.onOpenDocument = { id, blockID in tableOpened.append((id, blockID)) }
-        _ = hostController(tableEditor)
+        _ = try hostController(tableEditor)
         await tableEditor.load()
         await waitUntil {
             tableEditor.isLoaded && tableEditor.cellSession?.textView.window != nil
@@ -1542,7 +1541,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
                 serverOrigin: "https://example.test",
                 onOpenDocument: { id, blockID in columnOpened.append((id, blockID)) }
             ).environment(LocalizationStore()))
-        _ = hostController(hosting)
+        _ = try hostController(hosting)
         await waitUntil {
             columnModel.isLoaded
                 && !columnModel.columns.isEmpty
@@ -1782,7 +1781,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        hostController(editor)
+        try hostController(editor)
         editor.loadViewIfNeeded()
         await editor.load()
         for _ in 0..<300 where !editor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -1808,7 +1807,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let longText = String(repeating: "a", count: 10_000 + 5_000)
         let plainHarness = try await makeHarness([paragraph("p-long", longText)])
         addTeardownBlock { await plainHarness.close() }
-        host(plainHarness.view)
+        try host(plainHarness.view)
         let plainValue = try XCTUnwrap(plainHarness.view.accessibilityValue)
         XCTAssertEqual(plainValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(plainValue.hasSuffix("…"))
@@ -1823,7 +1822,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         }
         let chipHarness = try await makeHarness(state: manyChipsState)
         addTeardownBlock { await chipHarness.close() }
-        host(chipHarness.view)
+        try host(chipHarness.view)
         let chipValue = try XCTUnwrap(chipHarness.view.accessibilityValue)
         XCTAssertLessThanOrEqual(chipValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(chipValue.hasSuffix("…"))

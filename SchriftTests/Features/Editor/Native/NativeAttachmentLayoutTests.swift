@@ -155,8 +155,8 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_400) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_400) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -257,7 +257,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: everyFamily())
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         func preview(_ id: String) throws -> NativeBlockPreview { try attachment(session, id).content.preview }
@@ -347,7 +347,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: everyFamily())
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         assertS2Consistent(session)
         for id in ["img", "vid", "tbl", "cols", "diag", "widget"] {
@@ -383,7 +383,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let log = FetchLog()
         harness.view.blockControls.images = loader(log)
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 900)
+        let window = try host(harness.view, height: 900)
         defer { window.isHidden = true }
 
         let before = try attachment(session, "img")
@@ -455,7 +455,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: everyFamily())
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let small = try attachment(session, "aud").content.size.height
         session.surface.updatePresentation(
@@ -478,7 +478,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let log = FetchLog()
         harness.view.blockControls.images = loader(log)
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let view = try XCTUnwrap(realized(harness.session, "ext"))
         await view.loadTask?.value
@@ -519,7 +519,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let decodedCache = NSCache<NSURL, UIImage>()
         harness.view.blockControls.images = loader(log, decodedCache: decodedCache)
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let initial = try XCTUnwrap(realized(harness.session, "ext"))
         await initial.loadTask?.value
@@ -561,7 +561,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         await waitUntil { gate.started }
 
@@ -621,7 +621,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 400)
+        let window = try host(harness.view, height: 400)
         defer { window.isHidden = true }
         await waitUntil { gate.started }
 
@@ -718,7 +718,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 300)
+        let window = try host(harness.view, height: 300)
         defer { window.isHidden = true }
         await waitUntil { gates[topURL]?.started == true }
         let topView = try XCTUnwrap(realized(harness.session, "imgTop"))
@@ -800,7 +800,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let imgLoader = loader(log, data: testPNGData(width: 200, height: 400))
         harness.view.blockControls.images = imgLoader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 400)
+        let window = try host(harness.view, height: 400)
         defer { window.isHidden = true }
 
         // Scroll deep into the 5,000-block document, capture the first visible block.
@@ -873,7 +873,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 500)
+        let window = try host(harness.view, height: 500)
         defer { window.isHidden = true }
 
         // Scroll down so `before22` is at the top of the viewport and `imgMid`
@@ -930,7 +930,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 500)
+        let window = try host(harness.view, height: 500)
         defer { window.isHidden = true }
         harness.view.contentInset.top = 200
 
@@ -973,7 +973,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let imgLoader = loader(log, data: testPNGData(width: 400, height: 200))
         harness.view.blockControls.images = imgLoader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 900)
+        let window = try host(harness.view, height: 900)
         defer { window.isHidden = true }
 
         let viewA = try XCTUnwrap(realized(harness.session, "imgA"))
@@ -1069,8 +1069,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         }
         column.textView.blockControls.serverOrigin = Self.origin
 
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
         window.traitOverrides.horizontalSizeClass = .compact
         let containerView = ColumnTextContainer(frame: window.bounds)
@@ -1132,7 +1131,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             }
         }
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 900)
+        let window = try host(harness.view, height: 900)
         defer { window.isHidden = true }
         await waitUntil { gate.started }
 
@@ -1183,7 +1182,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(log.urls.count, 1)
         harness.view.blockControls.images = images
         harness.view.blockControls.serverOrigin = "https://other.example"
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         for id in ["img", "ext"] {
             let view = try XCTUnwrap(realized(harness.session, id))
@@ -1204,7 +1203,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.images = loader(FetchLog())
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let view = try XCTUnwrap(realized(harness.session, "img"))
         await view.loadTask?.value
@@ -1221,7 +1220,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         harness.view.blockControls.images = loader(log)
         harness.view.blockControls.serverOrigin = Self.origin
         harness.view.blockControls.isOffline = true
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let view = try XCTUnwrap(realized(harness.session, "img"))
         await view.loadTask?.value
@@ -1234,7 +1233,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
     func testWithoutALoaderTheImageStaysAPlaceholder() async throws {
         let harness = try await makeHarness([image("img", url: "\(Self.origin)/media/photo.png")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let view = try XCTUnwrap(realized(harness.session, "img"))
         XCTAssertNil(view.loadTask)
@@ -1268,7 +1267,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let log = FetchLog()
         harness.view.blockControls.images = loader(log)
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view, height: 844)
+        let window = try host(harness.view, height: 844)
         defer { window.isHidden = true }
         let controls = harness.view.blockControls!
         XCTAssertGreaterThan(controls.attachmentViewLoads, 0)
@@ -1324,7 +1323,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: everyFamily())
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let expected = [
             "img": "Image: A red flower", "vid": "Video: clip.mp4", "aud": "Audio: roar.mp3",
@@ -1365,7 +1364,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let session = try await NativeEditorSession.seed(state: state)
         addTeardownBlock { await session.close().value }
         let view = session.textView
-        let window = host(view, height: 844)
+        let window = try host(view, height: 844)
         defer { window.isHidden = true }
         var seen: Set<String> = []
         var offset: CGFloat = 0

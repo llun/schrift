@@ -16,8 +16,8 @@ final class OnlineAvailabilityTests: XCTestCase {
     private var connectivity: ConnectivityMonitor!
     private var availability: OnlineAvailability!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = "OnlineAvailabilityTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
         let fake = FakePath()
@@ -30,11 +30,11 @@ final class OnlineAvailabilityTests: XCTestCase {
         availability = OnlineAvailability(connectivity: connectivity, userDefaults: defaults)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
         availability = nil
         connectivity = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func setWorkOffline(_ value: Bool) {

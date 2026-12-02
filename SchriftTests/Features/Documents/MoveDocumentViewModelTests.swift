@@ -15,13 +15,13 @@ final class MoveDocumentViewModelTests: XCTestCase {
     private var suiteNames: [String] = []
     private var cacheDirectories: [URL] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
         suiteNames.removeAll()
         for directory in cacheDirectories { try? FileManager.default.removeItem(at: directory) }
         cacheDirectories.removeAll()
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct Environment {

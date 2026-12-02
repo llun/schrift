@@ -16,22 +16,22 @@ class EditorViewModelTestCase: XCTestCase {
     /// persistent domain instead of leaking a plist per environment.
     var draftSuiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("EditorViewModelTests-\(UUID().uuidString)", isDirectory: true)
         childrenSuiteName = "EditorViewModelTests.children.\(UUID().uuidString)"
         draftSuiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         UserDefaults(suiteName: childrenSuiteName)?.removePersistentDomain(forName: childrenSuiteName)
         for suiteName in draftSuiteNames {
             UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func makeEnvironment(

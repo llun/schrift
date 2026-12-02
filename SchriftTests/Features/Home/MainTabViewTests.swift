@@ -8,8 +8,8 @@ final class MainTabViewTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "MainTabViewTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
         MockURLProtocol.stubHandler = { request in
@@ -18,10 +18,10 @@ final class MainTabViewTests: XCTestCase {
         }
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func controllers<T: UIViewController>(in controller: UIViewController, of type: T.Type) -> [T] {

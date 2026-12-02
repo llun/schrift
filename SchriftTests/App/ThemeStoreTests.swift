@@ -4,7 +4,7 @@ import XCTest
 
 @testable import Schrift
 
-private final class ThemeDefaults: UserDefaults, @unchecked Sendable {
+private final class ThemeDefaults: UserDefaults {
     var writes = 0
     override func set(_ value: Any?, forKey defaultName: String) {
         writes += 1
@@ -17,13 +17,13 @@ final class ThemeStoreTests: XCTestCase {
     private var defaults: ThemeDefaults!
     private var suite: String!
 
-    override func setUp() {
+    override func setUp() async throws {
         suite = "ThemeStoreTests.\(UUID().uuidString)"
         defaults = ThemeDefaults(suiteName: suite)
         defaults.removePersistentDomain(forName: suite)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
         defaults = nil
     }

@@ -10,15 +10,15 @@ final class ImagePersistenceIntegrationTests: XCTestCase {
     private var scope: String? = "account-a"
     private var requests: [URL] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: directory)
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private var url: URL { URL(string: "\(origin)/media/photo.png?version=1")! }
@@ -110,8 +110,8 @@ final class ImagePersistenceIntegrationTests: XCTestCase {
         let editing = Task { await subject.loadIfNeeded(url, allowsNetwork: true) }
         reading.cancel()
         gate.open()
-        await editing.value
-        await reading.value
+        _ = await editing.value
+        _ = await reading.value
         XCTAssertEqual(log.methods.count, 1)
         guard case .cached = subject.state(for: url) else { return XCTFail("Surface cancellation lost image") }
     }
@@ -133,7 +133,7 @@ final class ImagePersistenceIntegrationTests: XCTestCase {
         await waitUntil { log.methods.count == 1 }
         scope = "account-b"
         gate.open()
-        await old.value
+        _ = await old.value
         XCTAssertEqual(subject.state(for: url), .idle)
         XCTAssertNil(cache.cachedFileURL(for: url, serverOrigin: origin, scope: "account-a"))
     }

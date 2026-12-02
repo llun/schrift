@@ -11,9 +11,10 @@ import XCTest
 @MainActor
 final class NativeSourceEditorTests: NativeEditingTestCase {
     @discardableResult
-    private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow
+    private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) throws
+        -> UIWindow
     {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()
@@ -94,7 +95,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let editor = NativeSourceEditorViewController(document: harness.session, request: request)
         editor.onClose = { closed = true }
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
 
@@ -167,7 +168,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // Tapping/opening the diagram opens "Diagram source" where Return inserts newline.
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "p1"))
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
         XCTAssertEqual(editor.title, "Diagram source")
@@ -203,7 +204,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let editor = NativeSourceEditorViewController(document: harness.session, request: request)
         editor.onClose = { closeCount += 1 }
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
         XCTAssertEqual(editor.title, "Math source")
@@ -242,7 +243,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
                 document: harness.session, request: .block(blockID: "m1"))
             editor.onClose = { closed += 1 }
             let nav = UINavigationController(rootViewController: editor)
-            let window = hostController(nav)
+            let window = try hostController(nav)
             await waitForSourceLoaded(editor)
             let tv = try XCTUnwrap(editor.sourceSession?.textView)
             switch trigger {
@@ -287,7 +288,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let roEditor = NativeSourceEditorViewController(document: inspected, request: .block(blockID: "m-ro"))
         roEditor.onClose = { roClosed += 1 }
         let roNav = UINavigationController(rootViewController: roEditor)
-        let roWindow = hostController(roNav)
+        let roWindow = try hostController(roNav)
         defer { roWindow.isHidden = true }
         await waitForSourceLoaded(roEditor)
         let roSession = try XCTUnwrap(roEditor.sourceSession)
@@ -299,7 +300,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let roInline = NativeSourceEditorViewController(
             document: inspected, request: .inlineMath(blockID: "p-ro", utf16Offset: 0))
         let roInlineNav = UINavigationController(rootViewController: roInline)
-        let roInlineWin = hostController(roInlineNav)
+        let roInlineWin = try hostController(roInlineNav)
         defer { roInlineWin.isHidden = true }
         await waitForSourceLoaded(roInline)
         XCTAssertEqual(roInline.sourceSession?.textView.textStorage.string, "a+b\n")
@@ -312,7 +313,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             document: harness.session, request: .block(blockID: "missing-id"))
         goneEditor.onClose = { goneClosed += 1 }
         let goneNav = UINavigationController(rootViewController: goneEditor)
-        let goneWindow = hostController(goneNav)
+        let goneWindow = try hostController(goneNav)
         defer { goneWindow.isHidden = true }
         await waitForSourceLoaded(goneEditor)
         XCTAssertTrue(goneEditor.isGone)
@@ -361,7 +362,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let colHost = UIHostingController(
             rootView: ColumnEditorScreen(model: colModel, serverOrigin: "https://example.test")
                 .environment(LocalizationStore()))
-        let colWindow = hostController(colHost)
+        let colWindow = try hostController(colHost)
         defer { colWindow.isHidden = true }
         for _ in 0..<300 where !colModel.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
 
@@ -398,7 +399,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let tblHarness = try await makeHarness(state: tblState)
         addTeardownBlock { await tblHarness.close() }
         let tableEditor = TableEditorViewController(document: tblHarness.session, tableID: "tbl")
-        let tblWindow = hostController(UINavigationController(rootViewController: tableEditor))
+        let tblWindow = try hostController(UINavigationController(rootViewController: tableEditor))
         defer { tblWindow.isHidden = true }
         await tableEditor.load()
         for _ in 0..<300 where !tableEditor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -440,7 +441,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
         editor.onClose = { closed += 1 }
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
         XCTAssertEqual(editor.sourceSession?.surface.blocks.count, 1)
@@ -467,7 +468,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
         let tv = sourceSession.textView
@@ -477,17 +478,17 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
         // The recovery file is written on the replica's mailbox, off the main actor.
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
         tv.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         await sourceSession.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         // 2. Commit writes once and clears provisional.json.
         tv.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0))
         tv.unmarkText()
         await sourceSession.settle()
         await harness.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         let xmlAfterCommit = await harness.session.replicaDoc { YXMLString.fragment($0) }
         XCTAssertTrue(xmlAfterCommit?.contains("<mathblock>xに</mathblock>") == true, xmlAfterCommit ?? "")
 
@@ -495,13 +496,13 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.selectedRange = NSRange(location: 2, length: 0)
         tv.setMarkedText("ほ", selectedRange: NSRange(location: 1, length: 0))
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
         editor.close()
         window.isHidden = true
         await harness.settle()
 
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["ほ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
         await harness.session.close().value
 
         // 4. Cold relaunch restores committed "xに" and uncommitted recovery "ほ".
@@ -529,7 +530,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
         editor.onClose = { closed += 1 }
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav)
+        let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
@@ -558,7 +559,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         await harness.settle()
         XCTAssertEqual(closed, 1)
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["あ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
     }
 
     // MARK: - Step 5 Matrix: Unicode, Blank/Multiline/Paste, Marks/IDs, Peer Replace, IME Recovery & Shared Undo
@@ -601,7 +602,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // 1. mathBlock: surrogate selection replacement, blank/whitespace, multiline indentation, unvalidated syntax,
         // and structured/URL paste falling back to plain text instead of doomed structural/interlink commands.
         let mathEditor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
-        let mathWindow = hostController(UINavigationController(rootViewController: mathEditor))
+        let mathWindow = try hostController(UINavigationController(rootViewController: mathEditor))
         defer { mathWindow.isHidden = true }
         await waitForSourceLoaded(mathEditor)
         let mathSession = try XCTUnwrap(mathEditor.sourceSession)
@@ -650,7 +651,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // 2. inlineMath: astral math, whitespace-only allowed, newlines/Tab/marks/URL-interlink-paste rejected/plain.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let inlineWindow = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWindow = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWindow.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         let inlineSession = try XCTUnwrap(inlineEditor.sourceSession)
@@ -762,7 +763,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // Edit first chip in rich-root (offset 4, after "bold") and verify second chip at offset 9 & surrounding marks.
         let req1 = NativeSourceRequest.inlineMath(blockID: "rich-root", utf16Offset: 4)
         let editor1 = NativeSourceEditorViewController(document: harness.session, request: req1)
-        let win1 = hostController(UINavigationController(rootViewController: editor1))
+        let win1 = try hostController(UINavigationController(rootViewController: editor1))
         defer { win1.isHidden = true }
         await waitForSourceLoaded(editor1)
         editor1.sourceSession?.textView.insertText("^2")
@@ -775,7 +776,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // Second chip is still at offset 9 (after "ital" [5..9]).
         let req2 = NativeSourceRequest.inlineMath(blockID: "rich-root", utf16Offset: 9)
         let editor2 = NativeSourceEditorViewController(document: harness.session, request: req2)
-        let win2 = hostController(UINavigationController(rootViewController: editor2))
+        let win2 = try hostController(UINavigationController(rootViewController: editor2))
         defer { win2.isHidden = true }
         await waitForSourceLoaded(editor2)
         editor2.sourceSession?.textView.insertText("_0")
@@ -799,7 +800,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         // Edit math chip inside multi-paragraph table cell (second tableParagraph) and verify focus + adjacent marks/interlink.
         let tableEditor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        let tblWindow = hostController(UINavigationController(rootViewController: tableEditor))
+        let tblWindow = try hostController(UINavigationController(rootViewController: tableEditor))
         defer { tblWindow.isHidden = true }
         await tableEditor.load()
         for _ in 0..<300 where !tableEditor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -807,7 +808,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let tp2Block = try XCTUnwrap(cellSession.surface.blocks.dropFirst().first)
         let cellReq = NativeSourceRequest.inlineMath(blockID: tp2Block.id, utf16Offset: 3)
         let cellEditor = NativeSourceEditorViewController(document: harness.session, request: cellReq)
-        let cellWin = hostController(UINavigationController(rootViewController: cellEditor))
+        let cellWin = try hostController(UINavigationController(rootViewController: cellEditor))
         defer { cellWin.isHidden = true }
         await waitForSourceLoaded(cellEditor)
         cellEditor.sourceSession?.textView.insertText("*9")
@@ -856,7 +857,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         var mathClosed = 0
         let mathEditor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
         mathEditor.onClose = { mathClosed += 1 }
-        let mathWindow = hostController(UINavigationController(rootViewController: mathEditor))
+        let mathWindow = try hostController(UINavigationController(rootViewController: mathEditor))
         defer { mathWindow.isHidden = true }
         await waitForSourceLoaded(mathEditor)
 
@@ -885,7 +886,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
         inlineEditor.onClose = { inlineClosed += 1 }
-        let inlineWindow = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWindow = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWindow.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         let inlineTV = try XCTUnwrap(inlineEditor.sourceSession?.textView)
@@ -909,7 +910,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         await harness.settle()
         XCTAssertEqual(inlineClosed, 1)
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["あ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
     }
 
     func testInlineMathAndDiagramIMECommitCancelInterruptAndColdRecovery() async throws {
@@ -957,7 +958,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         // 1. Diagram: cancel and commit clear provisional.json.
         let diagEditor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "dx"))
-        let diagWindow = hostController(UINavigationController(rootViewController: diagEditor))
+        let diagWindow = try hostController(UINavigationController(rootViewController: diagEditor))
         await waitForSourceLoaded(diagEditor)
         let diagTV = try XCTUnwrap(diagEditor.sourceSession?.textView)
         diagTV.selectedRange = NSRange(location: 12, length: 0)
@@ -965,27 +966,27 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         diagTV.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         diagTV.unmarkText()
         await diagEditor.sourceSession?.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         diagTV.setMarkedText("\nA-->B", selectedRange: NSRange(location: 6, length: 0))
         diagTV.unmarkText()
         await diagEditor.sourceSession?.settle()
         await harness.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         diagEditor.close()
         diagWindow.isHidden = true
 
         // 2. Column inline <math>: interrupt leaves pending recovery forwarded to main session and stored in provisional.json.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "cp1", utf16Offset: 0))
-        let inlineWindow = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWindow = try hostController(UINavigationController(rootViewController: inlineEditor))
         await waitForSourceLoaded(inlineEditor)
         let inlineTV = try XCTUnwrap(inlineEditor.sourceSession?.textView)
         inlineTV.selectedRange = NSRange(location: 1, length: 0)
         inlineTV.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
         // The recovery file is written on the replica's mailbox, off the main actor.
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
         inlineEditor.close()
         inlineWindow.isHidden = true
         await harness.settle()
@@ -1011,7 +1012,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         restored.input?.discardRecovery(recovery)
         await restored.settle()
         XCTAssertTrue(restored.input?.composition.pendingRecoveries.isEmpty == true)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
     }
 
     func testSharedUndoRedoInsideSourceEditorAndFromParentDocument() async throws {
@@ -1042,7 +1043,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         // 1. Inside NativeSourceEditor for mathBlock: edit -> undo -> redo shares the replica history.
         let mathEditor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
-        let mathWindow = hostController(UINavigationController(rootViewController: mathEditor))
+        let mathWindow = try hostController(UINavigationController(rootViewController: mathEditor))
         defer { mathWindow.isHidden = true }
         await waitForSourceLoaded(mathEditor)
         let mathSession = try XCTUnwrap(mathEditor.sourceSession)
@@ -1080,7 +1081,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // Edit inline <math> inside source editor, close it, then undo from parent harness.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let inlineWindow = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWindow = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWindow.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         inlineEditor.sourceSession?.textView.selectedRange = NSRange(location: 1, length: 0)
@@ -1141,7 +1142,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // 1. Editable source > maxMathUTF16 (20_001) places initial selection at 0 instead of end.
         let largeEditor = NativeSourceEditorViewController(
             document: harness.session, request: .block(blockID: "m-large"))
-        let largeWindow = hostController(UINavigationController(rootViewController: largeEditor))
+        let largeWindow = try hostController(UINavigationController(rootViewController: largeEditor))
         defer { largeWindow.isHidden = true }
         await waitForSourceLoaded(largeEditor)
         let largeTV = try XCTUnwrap(largeEditor.sourceSession?.textView)
@@ -1155,7 +1156,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             .inlineMath(blockID: "p-huge", utf16Offset: 0),
         ] {
             let gone = NativeSourceEditorViewController(document: harness.session, request: req)
-            let win = hostController(UINavigationController(rootViewController: gone))
+            let win = try hostController(UINavigationController(rootViewController: gone))
             await waitForSourceLoaded(gone)
             XCTAssertTrue(gone.isGone, "\(req)")
             XCTAssertNil(gone.sourceSession, "\(req)")
@@ -1172,14 +1173,14 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             .inlineMath(blockID: "p-huge", utf16Offset: 0),
         ] {
             let roGone = NativeSourceEditorViewController(document: inspected, request: req)
-            let roWin = hostController(UINavigationController(rootViewController: roGone))
+            let roWin = try hostController(UINavigationController(rootViewController: roGone))
             await waitForSourceLoaded(roGone)
             XCTAssertTrue(roGone.isGone, "\(req)")
             XCTAssertNil(roGone.sourceSession, "\(req)")
             roWin.isHidden = true
         }
         let roLarge = NativeSourceEditorViewController(document: inspected, request: .block(blockID: "m-large"))
-        let roLargeWin = hostController(UINavigationController(rootViewController: roLarge))
+        let roLargeWin = try hostController(UINavigationController(rootViewController: roLarge))
         defer { roLargeWin.isHidden = true }
         await waitForSourceLoaded(roLarge)
         XCTAssertFalse(roLarge.isGone)
@@ -1220,7 +1221,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         // 1. mathBlock normalizes \r\n, \u{2028}, \u{2029} on IME commit and stays unfrozen on \u{000C}.
         let mathEditor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
-        let mathWin = hostController(UINavigationController(rootViewController: mathEditor))
+        let mathWin = try hostController(UINavigationController(rootViewController: mathEditor))
         defer { mathWin.isHidden = true }
         await waitForSourceLoaded(mathEditor)
         let mathSession = try XCTUnwrap(mathEditor.sourceSession)
@@ -1242,7 +1243,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertTrue(mathTV.isEditable)
         XCTAssertEqual(mathInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertFalse(mathTV.text.contains("bad"))
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["bad\u{001B}"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["bad\u{001B}"])
 
         mathTV.insertText("!")
         await mathSession.settle()
@@ -1252,7 +1253,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // 2. inlineMath normalizes \n and \t to space on IME commit and keeps still-refused overflow recoverable.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let inlineWin = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWin = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWin.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         let inlineSession = try XCTUnwrap(inlineEditor.sourceSession)
@@ -1275,7 +1276,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertTrue(inlineTV.isEditable)
         XCTAssertEqual(inlineInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("123456"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("123456"))
 
         // Subsequent valid IME commit of 2 chars fits within remaining maxMathUTF16 and succeeds.
         inlineTV.selectedRange = NSRange(location: 0, length: 0)
@@ -1305,7 +1306,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         let editor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let win = hostController(UINavigationController(rootViewController: editor))
+        let win = try hostController(UINavigationController(rootViewController: editor))
         defer { win.isHidden = true }
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
@@ -1319,7 +1320,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertFalse(pastedBad)
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.isEmpty)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         XCTAssertTrue(tv.isEditable)
         XCTAssertFalse(sourceInput.isFrozen)
 
@@ -1329,7 +1330,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertFalse(pastedTooLarge)
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.isEmpty)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         // 3. No epoch invalidation / barrierOnly lock-out: subsequent keystroke predicts synchronously on surface.
         tv.selectedRange = NSRange(location: 0, length: 0)
@@ -1366,7 +1367,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
 
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
-        let win = hostController(UINavigationController(rootViewController: editor))
+        let win = try hostController(UINavigationController(rootViewController: editor))
         defer { win.isHidden = true }
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
@@ -1418,7 +1419,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // 6. Select all + delete on non-empty inlineMath.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let inlineWin = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWin = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWin.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         let inlineSession = try XCTUnwrap(inlineEditor.sourceSession)
@@ -1596,7 +1597,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let openedTable = await harness.session.openTable("tbl-huge")
         XCTAssertNil(openedTable)
         let tableEditor = TableEditorViewController(document: harness.session, tableID: "tbl-huge")
-        let tableWin = hostController(tableEditor)
+        let tableWin = try hostController(tableEditor)
         defer { tableWin.isHidden = true }
         await tableEditor.load()
         XCTAssertNil(tableEditor.cellSession)
@@ -1612,7 +1613,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
                 .inlineMath(blockID: "p-huge", utf16Offset: 0),
             ] {
                 let vc = NativeSourceEditorViewController(document: session, request: req)
-                let win = hostController(UINavigationController(rootViewController: vc))
+                let win = try hostController(UINavigationController(rootViewController: vc))
                 await waitForSourceLoaded(vc)
                 XCTAssertTrue(vc.isGone, "\(req)")
                 XCTAssertNil(vc.sourceSession, "\(req)")
@@ -1643,7 +1644,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
 
         let editor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let win = hostController(UINavigationController(rootViewController: editor))
+        let win = try hostController(UINavigationController(rootViewController: editor))
         defer { win.isHidden = true }
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
@@ -1656,7 +1657,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.unmarkText()
         await sourceSession.settle()
         XCTAssertEqual(sourceInput.composition.pendingRecoveries, [])
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         XCTAssertTrue(tv.text.hasPrefix("a b c"), tv.text ?? "")
 
         // 2. Remaining capacity is now 0; an overflow IME commit refuses cleanly and preserves the composed text.
@@ -1669,7 +1670,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.map(\.text).contains("overflow"))
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("overflow"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("overflow"))
 
         // 3. Disallowed scalar commits (bidi format, control char) refuse and keep text recoverable without freezing.
         tv.selectedRange = NSRange(location: 0, length: 5)
@@ -1681,7 +1682,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.map(\.text).contains("ok\u{202E}!"))
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("ok\u{202E}!"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("ok\u{202E}!"))
         editor.close()
     }
 
@@ -1711,7 +1712,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
 
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "mx"))
-        let win = hostController(UINavigationController(rootViewController: editor))
+        let win = try hostController(UINavigationController(rootViewController: editor))
         defer { win.isHidden = true }
         await waitForSourceLoaded(editor)
         let sourceSession = try XCTUnwrap(editor.sourceSession)
@@ -1766,7 +1767,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         // Empty inlineMath: caret at storage.length (1) types cleanly into offset 0.
         let inlineEditor = NativeSourceEditorViewController(
             document: harness.session, request: .inlineMath(blockID: "px", utf16Offset: 0))
-        let inlineWin = hostController(UINavigationController(rootViewController: inlineEditor))
+        let inlineWin = try hostController(UINavigationController(rootViewController: inlineEditor))
         defer { inlineWin.isHidden = true }
         await waitForSourceLoaded(inlineEditor)
         let inlineSession = try XCTUnwrap(inlineEditor.sourceSession)
@@ -1841,7 +1842,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         await editor.load()
         XCTAssertTrue(editor.isLoaded, name, file: file, line: line)
         let nav = UINavigationController(rootViewController: editor)
-        let window = hostController(nav, width: size.width, height: size.height)
+        let window = try hostController(nav, width: size.width, height: size.height)
         window.overrideUserInterfaceStyle = style
         defer { window.isHidden = true }
         editor.view.layoutIfNeeded()
@@ -1900,7 +1901,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             let editor = NativeSourceEditorViewController(document: harness.session, request: sheet.request)
             await editor.load()
             let nav = UINavigationController(rootViewController: editor)
-            let window = hostController(nav)
+            let window = try hostController(nav)
             editor.view.layoutIfNeeded()
             let session = try XCTUnwrap(editor.sourceSession, sheet.name)
             session.textView.layoutIfNeeded()
@@ -1915,7 +1916,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             node: "codeBlock", props: [("language", .string("swift"))], runs: [InlineRun("let x = 1")], id: "code")
         let codeHarness = try await makeHarness([code])
         addTeardownBlock { await codeHarness.close() }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         codeHarness.view.frame = window.bounds
         window.addSubview(codeHarness.view)
         window.isHidden = false
