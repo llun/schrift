@@ -1,0 +1,44 @@
+Schrift/Features/Editor/Native/NativeMediaUploads.swift
+  s_0f27e3552bb93e::t_7076dc6fc6d631 199-201
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_0f27e3552bb93e::t_7076dc6fc6d631 352
+  s_0f27e3552bb93e::t_df99c1521df008 338-351,353-360
+AGENTS.md
+  s_0f27e3552bb93e::t_29654c3c52ffa6 83
+Schrift/Features/Editor/VideoPreparation.swift
+  s_4fb28ab57323fe::t_e212837234eb16 5-8,13,18,23-24,32-35,48,67-68
+SchriftTests/Features/Editor/VideoPreparationTests.swift
+  s_4fb28ab57323fe::t_15afb573ec5ee3 54-72,93-95,102-104,111-112,118-119,137-138
+SchriftTests/Support/TestVideos.swift
+  s_4fb28ab57323fe::t_8adac260ae7188 7,14-20,24-40
+context-budget.json
+  s_4fb28ab57323fe::t_91d397a6d7ec79 4
+docs/standards/document-engine.md
+  s_4fb28ab57323fe::t_06c9e0c0cd4b79 1741
+docs/standards/editor-save.md
+  s_4fb28ab57323fe::t_c588b89c2755b7 372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02cec4819089c507017ba45201d2298074fcbe32",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
