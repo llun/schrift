@@ -156,6 +156,10 @@ struct SearchScreen: View {
                     VStack(alignment: .leading, spacing: 0) {
                         sectionLabel(resultsCountLabel(resultSet.server.count), icon: nil)
                         documentList(resultSet.server, highlightQuery: trimmedQuery)
+                        // The server's next page; "On this device" below is not paged.
+                        LoadMoreFooter(state: viewModel.loadMoreState) {
+                            Task { await viewModel.loadMore() }
+                        }
                     }
                 }
                 if !resultSet.localOnly.isEmpty {

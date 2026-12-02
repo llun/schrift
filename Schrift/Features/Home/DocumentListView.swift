@@ -221,7 +221,10 @@ struct DocumentListView: View {
                     ContentUnavailableView.search(text: viewModel.searchQuery)
                 }
             } else {
-                documentSection(title: loc[.home_results], documents: viewModel.searchResults)
+                documentSection(
+                    title: loc[.home_results], documents: viewModel.searchResults,
+                    loadMoreState: viewModel.searchLoadMoreState,
+                    onLoadMore: { Task { await viewModel.loadMoreSearchResults() } })
             }
         } else if !viewModel.showsPinnedSection && viewModel.recentDocuments.isEmpty {
             // Keyed to what will actually render (both sections empty), so an
@@ -250,19 +253,23 @@ struct DocumentListView: View {
             }
             documentSection(
                 title: loc[.home_section_recent],
-                documents: viewModel.recentDocuments
+                documents: viewModel.recentDocuments,
+                loadMoreState: viewModel.recentLoadMoreState,
+                onLoadMore: { Task { await viewModel.loadMoreRecent() } }
             )
         }
     }
 
     /// A flat document section — an icon+label header over hover-highlighted
-    /// rows, with no grouped-card border (matches the reference doc list).
+    /// rows, with no grouped-card border (matches the reference doc list). A paged list passes
+    /// its end row's state; the section then also stands while its rows so far are all pinned,
+    /// so the next page can still be reached.
     @ViewBuilder
     private func documentSection(
         title: String, icon: MaterialIcon? = nil, filled: Bool = false, shelf: Bool = false,
-        documents: [Document]
+        documents: [Document], loadMoreState: LoadMoreState = .hidden, onLoadMore: @escaping () -> Void = {}
     ) -> some View {
-        if !documents.isEmpty {
+        if !documents.isEmpty || loadMoreState != .hidden {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: DocsSpacing.space3xs + 1) {
                     if let icon {
@@ -287,6 +294,7 @@ struct DocumentListView: View {
                     ForEach(documents) { document in
                         documentRow(document)
                     }
+                    LoadMoreFooter(state: loadMoreState, onLoadMore: onLoadMore)
                 }
             }
             .padding(.bottom, DocsSpacing.spaceSM)

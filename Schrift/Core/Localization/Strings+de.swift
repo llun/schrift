@@ -45,6 +45,8 @@ enum Strings_de {
         .common_clear_search: "Suche löschen",
         .common_you: "(du)",
         .common_loading: "Wird geladen",
+        .common_load_more_failed: "Weitere konnten nicht geladen werden",
+        .common_try_again: "Erneut versuchen",
         .create_needs_online: "Gehe online, um eine Seite zu erstellen.",
         .search_results_one: "%d Ergebnis",
         .search_results_other: "%d Ergebnisse",

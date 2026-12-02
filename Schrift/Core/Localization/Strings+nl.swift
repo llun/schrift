@@ -45,6 +45,8 @@ enum Strings_nl {
         .common_clear_search: "Zoekopdracht wissen",
         .common_you: "(jij)",
         .common_loading: "Laden",
+        .common_load_more_failed: "Kan niet meer laden",
+        .common_try_again: "Opnieuw proberen",
         .create_needs_online: "Ga online om een pagina te maken.",
         .search_results_one: "%d resultaat",
         .search_results_other: "%d resultaten",

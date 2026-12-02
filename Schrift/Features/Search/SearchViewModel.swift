@@ -15,6 +15,15 @@ final class SearchViewModel {
     private var serverResultsSession = 0
     private var serverResultsOwner: UUID?
     private var resultsPinRevision = -1
+    /// The next page of the server's rows (`loadMore`). On-device matches are not paged.
+    private(set) var cursor = PageCursor()
+    /// The end row under the server's rows: only while they answer exactly the query on screen.
+    var loadMoreState: LoadMoreState {
+        guard showsServerRows, let serverResultsQuery,
+            serverResultsQuery == query.trimmingCharacters(in: .whitespacesAndNewlines)
+        else { return .hidden }
+        return cursor.state(isOffline: availability.isOffline)
+    }
     /// The matches among the documents already on this device, the trimmed query they answered
     /// and the account whose documents they were found among. Set before the server is asked, so
     /// a keystroke has rows at once.
@@ -336,20 +345,41 @@ final class SearchViewModel {
         errorKey = nil
         do {
             let page = try await client.searchDocuments(query: trimmed)
+            // The same query asked again in the same session (Search reappearing, a reconnect, a
+            // typo backspaced within the debounce) fetches again every page it had loaded; another
+            // query starts again from page 1. Not reset when a search *starts*: `loadMoreState`
+            // hides the end row while the rows answer another query, and `loadMore` drops a page
+            // that lands for one.
+            let fetched = await fetchFollowingPages(
+                after: page,
+                through: serverResultsQuery == trimmed && serverResultsSession == session
+                    && belongsToSession(serverResultsSession, owner: serverResultsOwner)
+                    ? cursor.pagesToRefetch(holding: rawResults.count) : 1,
+                isCurrent: {
+                    generation == searchGeneration && session == self.signInGeneration
+                        && query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+                }
+            ) { next in
+                try await client.searchDocuments(query: trimmed, page: next)
+            }
             if generation == searchGeneration { isSearching = false }
-            // The session's answer, even when its id was learned meanwhile (a re-login); but not
-            // once a known account changed under it.
-            guard generation == searchGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
+            // All or nothing, as for Recent and Shared: cut short, the rows already shown stay as
+            // they were. The session's answer, even when its id was learned meanwhile (a re-login);
+            // but not once a known account changed under it.
+            guard let refetch = fetched, generation == searchGeneration, availability.permitsResponse(for: token),
+                !Task.isCancelled,
                 query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed, session == self.signInGeneration,
                 owner == nil || signedInUser.userID == owner
             else { return }
             let landedOwner = signedInUser.userID
             resultsPinRevision = pinRevision
-            rawResults = page.results.filter { !deletedSinceLoad.contains($0.id) }
+            let fresh = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
+            rawResults = fresh
+            cursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
             serverResultsQuery = trimmed
             serverResultsSession = session
             serverResultsOwner = landedOwner
-            saveCoordinator?.pins.didReadFlags(rawResults, ownerUserID: landedOwner, fetchedAt: pinRevision)
+            saveCoordinator?.pins.didReadFlags(fresh, ownerUserID: landedOwner, fetchedAt: pinRevision)
         } catch {
             if generation == searchGeneration { isSearching = false }
             guard generation == searchGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
@@ -364,6 +394,39 @@ final class SearchViewModel {
                 serverResultsQuery = nil
             }
         }
+    }
+
+    /// The next page of the server's rows, when the end row scrolls into view or Try again is
+    /// tapped. Nothing offline, past the last page, while one is in flight, or while the rows on
+    /// screen answer another query. A failure marks the end row and never sets `errorKey`; a page
+    /// that lands for another query, session or account, or after the query started again, is dropped.
+    func loadMore() async {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard loadMoreState != .hidden, let cursorGeneration = cursor.begin() else { return }
+        let page = cursor.nextPage
+        let session = signInGeneration
+        let owner = signedInUser.userID
+        let pinRevision = saveCoordinator?.pins.revision ?? -1
+        let token = availability.token
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.searchDocuments(query: trimmed, page: page)
+        } catch {
+            cursor.fail(generation: cursorGeneration)
+            return
+        }
+        guard availability.permitsResponse(for: token), session == signInGeneration,
+            owner == signedInUser.userID, belongsToSession(serverResultsSession, owner: serverResultsOwner),
+            serverResultsQuery == trimmed,
+            query.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+        else {
+            cursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard cursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        let added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        rawResults = appendingPage(added, to: rawResults)
+        saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: pinRevision)
     }
 
     /// Drops the on-device index, so the next search reads the caches again — and a build in

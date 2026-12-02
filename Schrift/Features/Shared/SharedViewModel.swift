@@ -17,6 +17,24 @@ final class SharedViewModel {
     /// document's accesses after the list lands. Absent ⇒ date-only subtitle,
     /// no avatars.
     var enrichment: [UUID: SharedRowEnrichment] = [:]
+    /// The server's total, from the last page it answered (or the cache offline). The list
+    /// pages, so it can hold fewer rows than this; nil when no total is known.
+    private(set) var totalCount: Int?
+    /// What the header counts: the server's total, or the rows loaded when no total is known.
+    var documentCount: Int { totalCount ?? rawDocuments.count }
+    /// The next page past the rows loaded (`loadMore`).
+    private(set) var cursor = PageCursor()
+    /// The end row: nothing offline, past the last page, or for rows not fetched for the
+    /// signed-in account (the only list a next page may be appended to).
+    var loadMoreState: LoadMoreState {
+        rowsSession.ownsList(now: signedInUser.session) ? cursor.state(isOffline: isOffline) : .hidden
+    }
+    /// The sign-in the rows were fetched (or read from the cache) under: the account, nil when it
+    /// was unknown, and the identity epoch. While they are still the signed-in account's
+    /// (`SignedInSession.ownsList`; see `HomeViewModel.recentRows`) a next page joins them and the
+    /// automatic re-check fetches every loaded page again; otherwise it starts again from page 1.
+    /// The epoch -1 matches no sign-in.
+    private var rowsSession = SignedInSession(userID: nil, epoch: -1)
     /// A list load is in flight. Whether that shows as a placeholder is decided
     /// by `showsLoadingPlaceholder`.
     var isLoading = false
@@ -71,6 +89,20 @@ final class SharedViewModel {
     /// id that named a deleted document can never name a live one. It grows by one `UUID` per
     /// landed deletion per process.
     private var deletedSinceLoad: Set<UUID> = []
+    /// The deletions above of rows this list was showing (the ones that lowered `totalCount`).
+    private var deletedListedRows: Set<UUID> = []
+
+    /// The server's `count` for a request issued when `deletedSinceLoad` was `deletedAtIssue`,
+    /// minus this list's rows deleted here since: the server counted them before their DELETE
+    /// landed, and `dropDeletedDocument` already took them off the total it replaces. A row counts
+    /// as this list's if it was showing when deleted or the response carries it (`rows`).
+    private func serverTotal(_ count: Int, deletedAtIssue: Set<UUID>, rows: [Document]) -> Int {
+        let carried = Set(rows.map(\.id))
+        let since = deletedSinceLoad.subtracting(deletedAtIssue).filter {
+            deletedListedRows.contains($0) || carried.contains($0)
+        }
+        return max(count - since.count, 0)
+    }
     /// True once a real local list exists (cached or fetched). An unknown list
     /// must never render as "0 documents"; nil ≠ empty.
     private var hasLoaded = false
@@ -99,12 +131,34 @@ final class SharedViewModel {
         }
 
         if let withMe = cache.loadSharedWithMeDocuments() {
+            // Not `reseededSession(for:)`, which reads observed state: this initializer runs in a
+            // view's body (`MainTabView`). See `HomeViewModel.init`.
+            rowsSession =
+                cache.sharedWithMeDocumentsOwner().map {
+                    SignedInSession(userID: $0, epoch: signedInUser.epoch)
+                } ?? SignedInSession(userID: nil, epoch: -1)
             rawDocuments = withMe
+            totalCount = cache.loadSharedWithMeTotalCount()
             hasLoaded = true
         }
     }
 
+    /// The sign-in rows re-seeded from the cache belong to: a stamped cache keeps its account; an
+    /// unstamped one owns nothing (epoch -1), unless it is the very rows already on screen, which
+    /// keep the session they were loaded under. See `HomeViewModel.reseededSession(for:)`.
+    private func reseededSession(for cachedRows: [Document]) -> SignedInSession {
+        if let owner = cache.sharedWithMeDocumentsOwner() {
+            return SignedInSession(userID: owner, epoch: signedInUser.epoch)
+        }
+        if rowsSession.userID == nil, cachedRows.map(\.id) == rawDocuments.map(\.id) { return rowsSession }
+        return SignedInSession(userID: nil, epoch: -1)
+    }
+
     private func dropDeletedDocument(_ documentID: UUID) {
+        if rawDocuments.contains(where: { $0.id == documentID }) {
+            deletedListedRows.insert(documentID)
+            if let totalCount { self.totalCount = max(totalCount - 1, 0) }
+        }
         rawDocuments.removeAll { $0.id == documentID }
         enrichment[documentID] = nil
         // A fetch already in flight was issued before the DELETE and would write the row back,
@@ -168,14 +222,17 @@ final class SharedViewModel {
         loadGeneration += 1
         let generation = loadGeneration
         let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
-        let pinOwner = signedInUser.userID
+        let loadSession = signedInUser.session
+        let pinOwner = loadSession.userID
 
         // Offline (path down, or "Work offline" in Profile > Preferences): serve cache, never
         // hit the network, and say nothing — the banner reads `availability` live.
         if availability.isOffline {
             if let withMe = cache.loadSharedWithMeDocuments() {
                 pinRevision = -1
+                rowsSession = reseededSession(for: withMe)
                 rawDocuments = withMe
+                totalCount = cache.loadSharedWithMeTotalCount()
                 hasLoaded = true
             }
             loadFailedOffline = false
@@ -187,9 +244,10 @@ final class SharedViewModel {
         let availabilityToken = availability.token
         let hadCache = hasLoaded
         isLoading = true
-        let withMe: [Document]
+        let deletedAtIssue = deletedSinceLoad
+        let firstPage: PaginatedResponse<Document>
         do {
-            withMe = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at").results
+            firstPage = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at")
         } catch {
             guard generation == loadGeneration else { return }
             // A cancelled load learned nothing: not offline, not an error (see Home's `load`).
@@ -223,19 +281,44 @@ final class SharedViewModel {
             isLoading = false
             return
         }
+        // The automatic re-check fetches again every page loaded, in order, so the rows beyond
+        // the first 20 stay and are current. A pull to refresh, or rows that are not this
+        // sign-in's, start again from page 1. It claims the cursor first, so a next page in
+        // flight is dropped rather than joining rows about to be replaced.
+        let isReCheck = !userInitiated && rowsSession.ownsList(now: loadSession)
+        let pages = isReCheck ? cursor.pagesToRefetch(holding: rawDocuments.count) : 1
+        let reCheckGeneration = isReCheck ? cursor.beginRefetch() : nil
+        // Every exit that does not `restart` the cursor gives it back as it was, so a superseded
+        // re-check cannot leave the end row stuck on placeholders.
+        defer { if let reCheckGeneration { cursor.endRefetch(generation: reCheckGeneration) } }
+        let fetched = await fetchFollowingPages(
+            after: firstPage, through: pages,
+            isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
+        ) { page in
+            try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+        }
+        // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
+        // or another account took over), the rows, cache and freshness stay as they were; a next
+        // page that was in flight when the re-check began was dropped and loads again when seen.
+        guard let refetch = fetched else {
+            if generation == loadGeneration { isLoading = false }
+            return
+        }
+        guard generation == loadGeneration else { return }
+        guard availability.permitsResponse(for: availabilityToken) else {
+            isLoading = false
+            return
+        }
         // Anything deleted while this was in flight is dropped before it can be applied or
         // cached — the fetch predates the DELETE and cannot know.
-        let surviving = withMe.filter { !deletedSinceLoad.contains($0.id) }
+        let rows = refetch.rows.filter { !deletedSinceLoad.contains($0.id) }
+        cursor.restart(afterPages: refetch.pages, hasMore: refetch.hasMore)
         pinRevision = fetchedPinRevision
-        if rawDocuments != surviving { rawDocuments = surviving }
-        saveCoordinator?.pins.didReadFlags(surviving, ownerUserID: pinOwner, fetchedAt: fetchedPinRevision)
-        cache.saveSharedWithMeDocuments(
-            saveCoordinator?.pins.applyingFlags(
-                surviving, ownerUserID: signedInUser.userID, fetchedAt: fetchedPinRevision, includePending: false)
-                ?? surviving,
-            // The account this load ran under: what lets the editor's `[[` picker offer these
-            // rows to that account only.
-            fetchedFor: pinOwner)
+        if rawDocuments != rows { rawDocuments = rows }
+        totalCount = serverTotal(firstPage.count, deletedAtIssue: deletedAtIssue, rows: refetch.rows)
+        rowsSession = loadSession
+        saveCoordinator?.pins.didReadFlags(rows, ownerUserID: pinOwner, fetchedAt: fetchedPinRevision)
+        saveToCache(rows, owner: pinOwner, pinRevision: fetchedPinRevision)
         hasLoaded = true
         loadFailedOffline = false
         errorKey = nil
@@ -247,13 +330,70 @@ final class SharedViewModel {
         // shared can't keep showing stale avatars, and the dictionary can't grow
         // without bound across a long session. Surviving entries are overwritten
         // as fresh accesses land.
-        let currentIDs = Set(surviving.map(\.id))
+        let currentIDs = Set(rows.map(\.id))
         enrichment = enrichment.filter { currentIDs.contains($0.key) }
 
         // Enrichment runs *outside* the list-load do/catch above and never
         // throws — so a decorative accesses failure can never be caught there
-        // and misreported as a failed document list (offline / errorKey).
-        await enrich(documents: surviving, generation: generation, availabilityToken: availabilityToken)
+        // and misreported as a failed document list (offline / errorKey). One `/accesses/` GET per
+        // row, so the first page and the rows with none yet: a re-check of many pages keeps
+        // what the rows past the first already have rather than asking again for every row.
+        let firstPageIDs = Set(firstPage.results.map(\.id))
+        await enrich(
+            documents: rows.filter { firstPageIDs.contains($0.id) || enrichment[$0.id] == nil },
+            generation: generation, availabilityToken: availabilityToken)
+    }
+
+    /// Every page loaded is cached, so offline shows all of them, with the server's total.
+    private func saveToCache(_ rows: [Document], owner: UUID?, pinRevision: Int) {
+        cache.saveSharedWithMeDocuments(
+            saveCoordinator?.pins.applyingFlags(
+                rows, ownerUserID: signedInUser.userID, fetchedAt: pinRevision, includePending: false) ?? rows,
+            totalCount: totalCount,
+            // The account this load ran under: what lets the editor's `[[` picker offer these
+            // rows to that account only.
+            fetchedFor: owner)
+    }
+
+    /// The next page, when the end row scrolls into view or Try again is tapped. Nothing offline,
+    /// past the last page, while one is in flight, or unless the rows are still the signed-in
+    /// account's (`SignedInSession.ownsList`; checked again on landing, with the rows unchanged). A failure keeps the rows and marks the end
+    /// row (`loadMoreState`), never `errorKey`; a page that lands after the list started again
+    /// (pull to refresh, another account) is dropped.
+    func loadMore() async {
+        let claimed = rowsSession
+        let owner = claimed.userID
+        guard !isOffline, claimed.ownsList(now: signedInUser.session), let cursorGeneration = cursor.begin()
+        else { return }
+        let page = cursor.nextPage
+        let fetchedPinRevision = saveCoordinator?.pins.revision ?? -1
+        let availabilityToken = availability.token
+        let deletedAtIssue = deletedSinceLoad
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+        } catch {
+            cursor.fail(generation: cursorGeneration)
+            return
+        }
+        // The account, or the rows' sign-in, changed while it was in flight.
+        guard availability.permitsResponse(for: availabilityToken), rowsSession == claimed,
+            claimed.ownsList(now: signedInUser.session)
+        else {
+            cursor.abandon(generation: cursorGeneration)
+            return
+        }
+        guard cursor.land(generation: cursorGeneration, hasMore: response.next != nil) else { return }
+        let added = response.results.filter { !deletedSinceLoad.contains($0.id) }
+        let rows = appendingPage(added, to: rawDocuments)
+        let newRows = Array(rows.dropFirst(rawDocuments.count))
+        rawDocuments = rows
+        totalCount = serverTotal(response.count, deletedAtIssue: deletedAtIssue, rows: response.results)
+        saveCoordinator?.pins.didReadFlags(added, ownerUserID: owner, fetchedAt: fetchedPinRevision)
+        saveToCache(rows, owner: owner, pinRevision: pinRevision)
+        // Dropped only by a load that starts from here on; one that landed during the request
+        // kept these rows (or the cursor generation would have dropped them above).
+        await enrich(documents: newRows, generation: loadGeneration, availabilityToken: availabilityToken)
     }
 
     /// Fetch each document's accesses concurrently and resolve avatars +

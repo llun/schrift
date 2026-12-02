@@ -13,6 +13,8 @@ enum L10nKey: String, CaseIterable, Sendable {
     case common_clear_search = "common.clear_search"  // "Clear search"
     case common_you = "common.you"  // "(you)" — suffix after the current user's name
     case common_loading = "common.loading"  // "Loading" — placeholder-list accessibility label
+    case common_load_more_failed = "common.load_more_failed"  // "Couldn't load more" — a paged list's end row
+    case common_try_again = "common.try_again"  // "Try again" — retries the next page from that row
     // Creating a page while no server config is cached
     case create_needs_online = "create.needs_online"  // "Go online to create a page."
     // Search results plural

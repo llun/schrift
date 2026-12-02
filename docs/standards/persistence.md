@@ -56,7 +56,28 @@
   **cache existence for the exact list being loaded** (pull-to-refresh is the
   always-loud path — except `.sessionExpired`, which stays silent because the
   client's `onSessionExpired` hook already raised the re-login sheet) — and
-  successful fetches write through. Delete/404/403 purge the **children**
+  successful fetches write through. Recent and shared-with-me page (`PageCursor`), and their entry is the
+  **whole list loaded so far**, every page concatenated, so offline shows all of it; the shared entry also
+  stores the server's total (`loadSharedWithMeTotalCount`, written and cleared with the list, decremented by
+  `removeDocument`) for Shared's header. An automatic revalidation fetches again every page the list had
+  loaded, in order, and the list becomes those pages as the server has them now (`fetchFollowingPages`;
+  no fresh first page is merged into older rows): the pages loaded this session, or, after a cold start,
+  the whole pages the cached rows fill (`count / 20`, at least 1 — a part page is the next scroll's). It
+  stops at a page with no next page, and is all or nothing: cancelled (a tab switch cancels the passive
+  re-check's task), a later page failed, or a pull-to-refresh or account change part-way, it leaves the
+  rows, cursor, cache and freshness as they were rather than shrink the list. It claims the cursor as it
+  starts (`PageCursor.beginRefetch`), so a next page already in flight is dropped rather than joining
+  rows about to be replaced. Shared enriches the first page and rows with no enrichment yet, not every
+  re-fetched row. A total from a request issued before a deletion here landed has that deletion taken
+  off again (`SharedViewModel.serverTotal`); when the server had already applied it (the deletion was
+  found by a 404, say), the total reads one low until the next load. A later page that keeps failing
+  makes every passive re-check keep the old list, with no error shown (Home's Pinned shelf as well);
+  pull-to-refresh, which fetches page 1 only, recovers it. Pull-to-refresh,
+  a new query or rows that are not this sign-in's start again from page 1. Rows belong to a sign-in by
+  `SignedInSession.ownsList` (the same known account, or, for rows loaded while it was unknown, the same
+  identity epoch); a cache without an account stamp re-seeds as nobody's (epoch -1) unless it is the
+  rows already on screen. Every page is cached under the rows' account.
+  Delete/404/403 purge the **children**
   store only (the document's own entry *and* its ghost in other parents'
   cached lists); the Home/Shared list caches have no purge path — a deleted
   document drops out of them on the next successful fetch. The children store
