@@ -80,7 +80,7 @@ Do **not** do any of the following without explicit human sign-off:
 - **Never upload original photo or video metadata.** `preparedJPEGData` re-encodes
   a bare `CGImage` to strip EXIF/GPS (never copy source properties into
   `CGImageDestinationAddImage`); `preparedVideoData` copies tracks, not metadata
-  (QuickTime/MPEG-4/3GP; others go as picked). Tests lock both.
+  (QuickTime/MPEG-4/3GP/3G2; rest as picked). Tests lock both.
 - **Never turn a server-supplied string into a request URL or an embedded document
   URL without pinning it to the server origin.** `URL(string:relativeTo:)` does not
   do this: `//evil.com/x` resolves to `https://evil.com/x`. `checkMedia(path:)` and
