@@ -606,6 +606,7 @@ final class HomeViewModel {
         guard signedInUser.epoch == epoch else { return }
         let previousOwner = signedInUser.userID
         signedInUser.remember(user.id)
+        if let id = user.id { saveCoordinator.fileWaitingDrafts(of: id) }
         // Unconditional: a sign-in now remembers the new id before this runs.
         saveCoordinator.pins.sessionIdentityDidChange()
         // Same response, one more consumer: Profile shows this account from disk when there is

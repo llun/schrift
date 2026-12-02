@@ -808,6 +808,60 @@ final class PendingDraftStoreTests: XCTestCase {
             "# Earlier")
     }
 
+    private func quarantine(_ drafts: [String: PendingDraft], in defaults: UserDefaults) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(try encoder.encode(drafts), forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
+    }
+
+    /// Whether a session existed at the first launch is recorded with an unreadable blob, and its
+    /// repair places an owned draft by that record — never by the session at the repair.
+    func testARepairedBlobPlacesOwnedDraftsByTheSessionRecordedAtTheFirstLaunch() throws {
+        for hadSession in [true, false] {
+            let (_, defaults) = makeStore()
+            defaults.set(Data("damaged by an earlier build".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+            signIn(nil, in: defaults)
+            onThisServer(defaults).assignServersToEarlierDrafts(hasSession: hadSession)
+            let mine = UUID()
+            try quarantine(
+                ["\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine")],
+                in: defaults)
+
+            // Signed out at the repair, so nothing but the record can place the draft.
+            XCTAssertTrue(onThisServer(defaults).recoverQuarantinedDrafts())
+            signIn(owner, in: defaults)
+
+            XCTAssertEqual(
+                onThisServer(defaults).draft(for: mine)?.markdown, hadSession ? "# Mine" : nil,
+                "a session then: the stored server's; none: it waits (session \(hadSession))")
+            XCTAssertEqual(onThisServer(defaults).allDraftsOfEveryAccount().count, 1, "kept")
+        }
+    }
+
+    /// A repair while an account is signed in files that account's recovered drafts left waiting
+    /// on this server, as its sign-in would; another account's still wait for their own.
+    func testARepairWhileSignedInFilesThatAccountsWaitingDrafts() throws {
+        let (_, defaults) = makeStore()
+        defaults.set(Data("damaged by an earlier build".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        signIn(nil, in: defaults)
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        let mine = UUID()
+        let theirs = UUID()
+        try quarantine(
+            [
+                "\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine"),
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs"),
+            ], in: defaults)
+        signIn(owner, in: defaults)
+
+        XCTAssertTrue(onThisServer(defaults).recoverQuarantinedDrafts())
+
+        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine")
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs, owner: otherAccount), "another account's waits")
+        XCTAssertEqual(onThisServer(defaults).allDraftsOfEveryAccount().count, 2, "kept")
+    }
+
     // MARK: - Drafts set aside while no account was known
 
     /// A bare-key draft is only ever read now: an owner-less save must not replace it, or the

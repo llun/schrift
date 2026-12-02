@@ -119,6 +119,27 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         await waitAndConfirmNever { self.savesInFlight(log) > 0 }
     }
 
+    /// The signed-in account's own draft still waiting for a server, once this server names the
+    /// account outside a sign-in, is its page's draft here: shown, and a resolved conflict stays
+    /// cleared on disk rather than coming back at every launch.
+    func testFilingTheSignedInAccountsWaitingDraftLetsItsResolvedConflictStayCleared() throws {
+        stubSavePipeline(log: RequestRecorder())
+        let (_, draftStore, _) = makeCoordinator()
+        try unboundStore().save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Mine", updatedAt: Date(),
+                conflictServerUpdatedAt: Date(timeIntervalSince1970: 1_800_000_000), ownerUserID: signedInUserID))
+        let coordinator = try relaunch(draftStore)
+        XCTAssertNotNil(coordinator.conflict(for: documentID), "held while waiting")
+
+        coordinator.fileWaitingDrafts(of: signedInUserID)
+        XCTAssertEqual(coordinator.storedDraft(documentID: documentID)?.markdown, "# Mine", "its page shows it")
+        coordinator.clearResolvedConflict(documentID: documentID)
+
+        XCTAssertNil(try relaunch(draftStore).conflict(for: documentID), "the cleared hold does not come back")
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Mine", "and the draft is kept")
+    }
+
     /// A stamp on disk the holds do not know of is never dropped by a keystroke.
     func testAnEditKeepsAStoredConflictStampTheHoldsDoNotKnow() {
         stubSavePipeline(log: RequestRecorder())

@@ -166,6 +166,41 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             "native replica must be seeded from the server ydoc state, never built from MarkdownYjs")
     }
 
+    /// The signed-in account's own classic draft still waiting for a server is filed here once
+    /// this server names the account, so the page drains it and opens typeable — rather than
+    /// read-only with no reason shown, the draft invisible to it.
+    func testOwnDraftWaitingForAServerIsFiledThenDrainedAndThePageTypes() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let baselineDate = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-07T10:00:00Z"))
+        let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState("Server text"))
+        server.serverTitle = "Server Title"
+        server.serverContent = "Old body"
+        server.serverUpdatedAt = "2026-11-07T10:00:00Z"
+        server.install()
+        // Unbound: saved with no server, as the launch leaves a draft waiting for its account.
+        PendingDraftStore(userDefaults: env.defaults).save(
+            PendingDraft(
+                documentID: env.documentID, title: "Local Title", markdown: "Local classic edit", updatedAt: Date(),
+                baseline: DraftBaseline(serverUpdatedAt: baselineDate, markdown: "Old body", title: "Server Title"),
+                ownerUserID: owner))
+
+        env.coordinator.fileWaitingDrafts(of: owner)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+        guard case .native(let session) = open.route else { return XCTFail("expected .native, got \(open.route)") }
+        XCTAssertGreaterThanOrEqual(server.log.count(ofMethod: "PATCH"), 1, "the filed draft is pushed")
+        XCTAssertNil(env.drafts.draft(for: env.documentID))
+        XCTAssertNotNil(session.input, "the page types")
+        XCTAssertNil(open.editUnavailableReason)
+    }
+
     func testReconnectOnWaitingRouteDrainsClassicDraftAndTransitionsToNative() async throws {
         let env = makeEnvironment()
         defer { env.clean() }

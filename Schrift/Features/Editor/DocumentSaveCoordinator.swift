@@ -690,6 +690,14 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// This server's `/users/me/` just named `owner` outside a sign-in: file its drafts waiting for
+    /// a server here, as `SessionStore.signIn` does, or its own page stays read-only with no reason
+    /// shown and its conflict can never be cleared on disk.
+    func fileWaitingDrafts(of owner: UUID) {
+        draftStore.assignServerToDraftsOf(owner)
+        draftsVersion &+= 1
+    }
+
     /// The live `/users/me/` and the account drafts are scoped to name the same account. A replay
     /// pass reads and writes drafts through the second, so it changes nothing while they differ
     /// — after an unconfirmed handover, a `/users/me/` blip, or a switch during one of its awaits

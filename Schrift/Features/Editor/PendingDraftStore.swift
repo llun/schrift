@@ -108,8 +108,9 @@ let pendingDraftClockTolerance: TimeInterval = 120
 /// with no account to name — one from an earlier build that `assignOwnersToEarlierDrafts` could
 /// not place, or one that arrived while the account was unknown. It is set aside: shown to nobody
 /// and replayed by nobody, but kept. A draft with no server (`<owner>|<document>`) that
-/// `assignServersToEarlierDrafts` could not place is shown nowhere too, until its account's next
-/// confirmed sign-in files it on that server (`assignServerToDraftsOf`).
+/// `assignServersToEarlierDrafts` could not place is shown nowhere too, until a server names its
+/// account — a confirmed sign-in, a `/users/me/`, or a recovery while it is signed in — and files it
+/// there (`assignServerToDraftsOf`).
 final class PendingDraftStore {
     private static let draftsKey = "dev.llun.Schrift.pendingDrafts"
     private static let ownersAssignedKey = "dev.llun.Schrift.pendingDrafts.ownersAssigned"
@@ -240,8 +241,9 @@ final class PendingDraftStore {
         return allDraftsOnThisServer().filter { $0.owner == owner }
     }
 
-    /// Every account's drafts on this store's server: what this server's holds and "waiting"
-    /// pages are drawn from. Never for sending — that is the signed-in account's alone.
+    /// Every account's drafts on this store's server, which the signed-in account's plain reads
+    /// are drawn from. Holds and read-only pages also count drafts waiting for a server
+    /// (`allDraftsOnThisServerOrWaiting`). Never for sending — that is the signed-in account's alone.
     func allDraftsOnThisServer() -> [PendingDraft] {
         allDraftsOfEveryAccount().filter { $0.server == serverOrigin }
     }
@@ -501,6 +503,8 @@ final class PendingDraftStore {
         userDefaults.removeObject(forKey: Self.serverlessBlobServerKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobSignedInKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobSessionKey)
+        // The account signed in now is this server's: its recovered drafts left waiting are filed.
+        if let owner = signedInUser.userID { assignServerToDraftsOf(owner) }
         return true
     }
 
