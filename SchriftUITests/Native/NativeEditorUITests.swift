@@ -1445,9 +1445,11 @@ final class NativeEditorUITests: XCTestCase {
         editor.typeText(" @grace")
         let graceRow = app.buttons["editor.mentionPicker.row.bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]
         XCTAssertTrue(graceRow.waitForExistence(timeout: 5))
-        // Line 2 wraps `@grace` near `topParagraphY`; tap the start of line 1 (`user@example.com`).
-        let firstLineY = app.buttons["Options"].exists ? 112 : topParagraphY(in: app)
-        editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 22, dy: firstLineY)).tap()
+        // Tap the title field, found by identifier: a fixed offset into the editor missed the
+        // paragraph once iOS 27 moved the editor's top inset.
+        let title = app.textFields["editor.header.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
         XCTAssertTrue(mentionPicker.waitForNonExistence(timeout: 5), "Tapping outside dismisses mention picker")
         XCTAssertTrue(waitForText(of: editor, containing: "@grace"))
 
