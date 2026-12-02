@@ -1,0 +1,23 @@
+Schrift/DesignSystem/Components/MaterialSymbol.swift
+  s_2cf15ef70efedd::t_1ff9c6338f13c8 50
+docs/architecture.md
+  s_2cf15ef70efedd::t_1ff9c6338f13c8 2403
+docs/design-system.md
+  s_2cf15ef70efedd::t_1ff9c6338f13c8 444-450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00f8caf659a2698cda347068960643b6ec3a613c",
+  "prompts": {},
+  "sessions": {
+    "s_2cf15ef70efedd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93af311b-928a-46fa-972f-5f39e4ef6dfb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
