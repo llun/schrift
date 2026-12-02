@@ -48,6 +48,20 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
         XCTAssertEqual(try otherServerStore().draft(for: documentID)?.markdown, "# Other server's")
     }
 
+    /// An editor reads cached bodies for its own client's server, so a body cached for the same
+    /// account and page id on another server is never shown read-only here.
+    func testAnEditorReadsCachedBodiesForItsClientsServerOnly() throws {
+        let (coordinator, _, _) = makeCoordinator()
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "\(otherServer)/api/v1.0/")), session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+
+        let viewModel = EditorViewModel(
+            client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator)
+
+        XCTAssertEqual(viewModel.contentCache.serverOrigin, otherServer)
+    }
+
     /// Another account's draft on another server locks nobody out here either.
     func testAnotherAccountsDraftOnAnotherServerDoesNotMakeThePageReadOnly() throws {
         let (coordinator, _, _) = makeCoordinator()
@@ -234,5 +248,71 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
+    }
+
+    /// A cached body the launch left loose beside this account's draft, waiting for a server
+    /// (as an earlier build left both); returns the suite's defaults.
+    private func leaveLooseBodyBesideAWaitingDraft() throws -> UserDefaults {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: try XCTUnwrap(draftSuiteNames.last)))
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Waiting", updatedAt: Date(),
+                ownerUserID: signedInUserID))
+        DocumentContentCacheStore(
+            directory: cacheDirectory.appendingPathComponent(signedInUserID.uuidString.lowercased())
+        ).save(CachedDocumentContent(documentID: documentID, title: "Doc", markdown: "# Earlier", syncedAt: Date()))
+        return defaults
+    }
+
+    /// `/users/me/` naming the account files its waiting drafts here, and the bodies they name.
+    func testFilingWaitingDraftsFilesTheirLooseCachedBodies() throws {
+        let (coordinator, draftStore, contentCache) = makeCoordinator(accountScopedCache: true)
+        _ = try leaveLooseBodyBesideAWaitingDraft()
+        XCTAssertNil(contentCache.content(for: documentID))
+
+        coordinator.fileWaitingDrafts(of: signedInUserID)
+
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Waiting")
+        XCTAssertEqual(contentCache.content(for: documentID)?.markdown, "# Earlier")
+    }
+
+    /// A repair that recovers the account's waiting drafts files them here, and their bodies.
+    func testRecoveringQuarantinedDraftsFilesTheirLooseCachedBodies() throws {
+        let (coordinator, draftStore, contentCache) = makeCoordinator(accountScopedCache: true)
+        let defaults = try leaveLooseBodyBesideAWaitingDraft()
+        let live = try XCTUnwrap(defaults.data(forKey: "dev.llun.Schrift.pendingDrafts"))
+        defaults.set(live, forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
+        defaults.removeObject(forKey: "dev.llun.Schrift.pendingDrafts")
+
+        XCTAssertTrue(coordinator.recoverQuarantinedDrafts())
+
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Waiting")
+        XCTAssertEqual(contentCache.content(for: documentID)?.markdown, "# Earlier")
+    }
+
+    /// Production builds the coordinator's body and subpage caches itself, bound to its client's
+    /// server.
+    func testTheDefaultBodyAndSubpageCachesAreBoundToTheClientsServer() throws {
+        let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
+        draftSuiteNames.append(suiteName)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "\(otherServer)/api/v1.0/")), session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+
+        let coordinator = DocumentSaveCoordinator(
+            client: client,
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("Attachments")),
+            listCache: DocumentCacheStore(userDefaults: defaults, serverOrigin: otherServer),
+            backgroundTasks: .noop, sleep: neverSleep)
+
+        XCTAssertEqual(coordinator.contentCache.serverOrigin, otherServer)
+        XCTAssertEqual(coordinator.childrenCache.serverOrigin, otherServer)
     }
 }

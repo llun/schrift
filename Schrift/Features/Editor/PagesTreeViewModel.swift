@@ -99,7 +99,7 @@ final class PagesTreeViewModel {
 
     let rootID: UUID
     private let client: DocsAPIClient
-    private let cache: DocumentChildrenCacheStore
+    let cache: DocumentChildrenCacheStore
     private let userDefaults: UserDefaults
     /// Per level, bumped by anything that edits it locally. A fetch captures it
     /// before awaiting and drops its result if it changed, so a snapshot taken
@@ -117,14 +117,14 @@ final class PagesTreeViewModel {
     init(
         rootID: UUID,
         client: DocsAPIClient,
-        cache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
+        cache: DocumentChildrenCacheStore? = nil,
         userDefaults: UserDefaults = .standard,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore()
     ) {
         self.rootID = rootID
         self.client = client
-        self.cache = cache
+        self.cache = cache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
         self.userDefaults = userDefaults
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser

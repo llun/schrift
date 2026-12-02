@@ -46,7 +46,24 @@
 - **List-metadata caches** (`DocumentCacheStore`: pinned + recent (the
   unfiltered Home feed) + shared lists; `DocumentChildrenCacheStore`: sub-page
   lists keyed by parent document) make every document list instant and
-  offline-readable, following
+  offline-readable. Both are bound to one server at construction (`serverOrigin`,
+  production passes `client.serverOrigin`; bound to none they read and write nothing):
+  each Home/Shared list is **one Codable value** under its key
+  (`dev.llun.Schrift.cached<Pinned|Recent|SharedWithMe>List`) holding the server it
+  was fetched from, its account stamp, the shared total and the rows, and every save
+  and edit rewrites it whole, so no crash or older build can leave one server's rows
+  under another's stamp (earlier builds' separate `cached…Documents`, `.server`,
+  `.fetchedFor` and `.totalCount` values are removed when a store is built, never
+  read). The sub-page lists keep one blob per server
+  (`dev.llun.Schrift.cachedDocumentChildren|<siteOrigin>`, capped per server); a
+  store's first write removes every other server's blob, so only the server in use
+  keeps lists, as with Home's; a store bound to a server drops the earlier shared blob
+  when built, and one bound to none removes nothing. Another server's list, or one
+  with no server recorded, reads as never cached and is replaced by this server's next
+  fetch. `DocumentCacheStore` leaves it alone on every edit and purge;
+  `DocumentChildrenCacheStore`'s first write to its own blob (a fetch, or an edit or
+  purge that changes a list) drops every other server's blob. Both are re-downloadable,
+  and nothing unsent is kept in them. They follow
   the content cache's pattern: the VM seeds **synchronously** (init or the
   pre-await phase of `load()`), a loading placeholder may show only when there
   is **no local entry** — list loads return Optional (`loadPinnedDocuments()`
@@ -289,14 +306,17 @@
   ignored (it was refused on the replaced cookies). Keep the hidden web view transparent, never
   `isHidden`: WebKit throttles hidden views.
 - `DocumentContentCacheStore` is the one **file-based** store (full document
-  bodies are too large for UserDefaults): one folder per account
-  (`ContentCache/<user id lowercased>/`), resolved from `SignedInUserStore` on every
-  call so a long-lived instance follows an account change and reads nothing while the
-  account is unknown; stateless over that folder, `isExcludedFromBackup` (the root
-  too), every account's cleared on sign-out, never logged. A write that carries the
+  bodies are too large for UserDefaults): one folder per account and, in it, per server
+  (`ContentCache/<user id lowercased>/<SHA-256 hex of siteOrigin>/`, a digest so a long origin
+  still fits one file name). The account is
+  resolved from `SignedInUserStore` on every call so a long-lived instance follows an
+  account change and reads nothing while the account is unknown; the server is the one the
+  store is bound to (production builds it from `client.serverOrigin`, as drafts are), so a
+  page id cached on one server is never shown on another; stateless over that folder, `isExcludedFromBackup` (the root
+  too, which covers the account folders), every account's cleared on sign-out, never logged. A write that carries the
   sign-in it was fetched under (`save(_:during:)`) is dropped once another account, or no
   known account, is signed in; the same account re-logging in keeps receiving its own. Its eviction selection is a top-level
-  pure free function (`contentCacheEvictions`), applied per account folder.
+  pure free function (`contentCacheEvictions`), applied per account and server folder.
 - **Work from before account scoping is assigned once, in `SchriftApp.init`** — before
   any sign-in can name an account: `PendingDraftStore.assignOwnersToEarlierDrafts()`
   and `DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()` give it to the
@@ -308,7 +328,19 @@
   and files it; only an ownerless draft with no server ever stored
   stays set aside), each behind its own UserDefaults flag. With no account
   known, drafts are set aside (kept, shown to nobody) and flat cached bodies are
-  deleted. Draft blobs that do not decode yet are recorded with that same account, which
+  deleted — so a first launch with a pending login handover, which forgets the account first,
+  deletes that account's flat bodies (they re-download). Then
+  `moveEarlierBodiesIntoServerFolders()` files each account's cached bodies under the server
+  its own unsent work on that page names (a draft, queued deletion, create, photo or native
+  replica with unsent edits; a queued deletion's server wins over other work, and other work
+  on two servers names none). There is no stored-server fallback, for the signed-in account
+  either: one account id can exist on two servers. The rest are deleted to re-download, except
+  a body unsent work names (or a pending store or replica folder that does not read might),
+  which stays in the account folder, read by nobody, until a confirmed sign-in, `/users/me/`
+  or draft repair files it beside that account's drafts (`fileLooseBodies`). Its flag is set
+  only after every file was moved, deleted or kept because readable unsent work names it, so a
+  failed run, or one that kept a body while a pending store or replica folder did not read,
+  retries next launch. Draft blobs that do not decode yet are recorded with that same account, which
   is what `recoverQuarantinedDrafts` gives their ownerless drafts. Unowned drafts an
   older build writes afterwards stay set aside.
 - **"Continue reading" positions** (`ReadingPositionStore`,

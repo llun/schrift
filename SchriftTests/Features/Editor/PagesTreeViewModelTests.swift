@@ -938,4 +938,15 @@ final class PagesTreeViewModelTests: XCTestCase {
             "the fetch predates the move, so its answer is discarded rather than installed")
         XCTAssertNil(env.cache.children(for: parentID), "and it must not reach the shared cache")
     }
+
+    /// Production builds the drawer's subpage cache itself, bound to its client's server.
+    func testTheDefaultChildrenCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = PagesTreeViewModel(rootID: rootID, client: client, userDefaults: defaults)
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
+    }
 }

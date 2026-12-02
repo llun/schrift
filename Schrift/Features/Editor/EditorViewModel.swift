@@ -156,9 +156,9 @@ final class EditorViewModel {
         entryIntent: NewDocumentEntryIntent? = nil,
         serverOrigin: String = "",
         signedInUser: SignedInUserStore = SignedInUserStore(),
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(),
-        childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
-        listCache: DocumentCacheStore = DocumentCacheStore(),
+        contentCache: DocumentContentCacheStore? = nil,
+        childrenCache: DocumentChildrenCacheStore? = nil,
+        listCache: DocumentCacheStore? = nil,
         autosaveInterval: Duration = .seconds(10),
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability = OnlineAvailability()
@@ -172,9 +172,9 @@ final class EditorViewModel {
         self.entryIntent = entryIntent
         self.serverOrigin = serverOrigin
         self.signedInUser = signedInUser
-        self.contentCache = contentCache
-        self.childrenCache = childrenCache
-        self.listCache = listCache
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
+        self.childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
+        self.listCache = listCache ?? DocumentCacheStore(serverOrigin: client.serverOrigin)
         self.autosaveInterval = autosaveInterval
         self.diagnostics = diagnostics
         // A sub-page whose deletion has landed leaves the Subpages list. The children cache is

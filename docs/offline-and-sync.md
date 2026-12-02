@@ -428,7 +428,17 @@ stays classic and syncs through the classic replay.
 > §Subpages deferral below: sub-page lists are cached in
 > `DocumentChildrenCacheStore` (restored synchronously in `load()`, written
 > through on every successful fetch/create, purged on delete/404/403), and
-> `subpages == nil` now means "no fetched *or cached* knowledge".
+> `subpages == nil` now means "no fetched *or cached* knowledge". Both stores are
+> bound to one server (`client.serverOrigin`, as the content cache is): a list is
+> one stored value holding its rows with the server it was fetched from, its account
+> stamp and (shared with me) the server's total, so no torn write can pair one
+> server's rows with another's stamp; the sub-page lists keep one blob per server, so
+> the same parent id on two servers is never shared, and a store's first write drops
+> every other server's blob (only the server in use keeps lists, as on Home). A list
+> from another server, or one cached by an earlier build (separate values, or the
+> shared sub-page blob), reads as never cached, is dropped, and is replaced by this
+> server's next fetch. Nothing unsent lives in them: local rows are merged from the pending
+> stores at read time.
 >
 > **Amendment (2026-07-04):** a `.sessionExpired` revalidation failure is still
 > transient for the cache (kept, readable), but the shared API client's
@@ -696,19 +706,46 @@ Design decisions:
 
 - **File-based, not UserDefaults.** Content bodies can be large; UserDefaults
   loads its entire plist into memory. Store one JSON file per document in a
-  dedicated directory under Application Support, one folder per account
-  (`.../Application Support/dev.llun.Schrift/ContentCache/<user id>/<uuid>.json`, both
-  lowercased). Application Support (not Caches) so the copy is durable and not silently
+  dedicated directory under Application Support, one folder per account and server
+  (`.../Application Support/dev.llun.Schrift/ContentCache/<user id>/<server>/<uuid>.json`, ids
+  lowercased, the server a SHA-256 hex digest of its `siteOrigin`, so any origin fits the 255-byte
+  file-name limit). Application Support (not Caches) so the copy is durable and not silently
   reclaimed by the OS — "keep local" means it survives.
-- **Account-scoped.** The folder is resolved from `SignedInUserStore` on every call,
+- **Account- and server-scoped.** The folder is resolved from `SignedInUserStore` on every call,
   so an instance built before an account change (the coordinator, a screen that stays
   alive across the re-login sheet) reads and writes the new account's folder and never
   the previous one's, and an account change wipes nothing. With no account known
   (signed out, or a login handover `/users/me/` has not confirmed) it reads nothing
   and writes nothing. Bodies an earlier build kept flat in `ContentCache/` are moved
   into the account signed in at the first launch of this build
-  (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, once behind a flag),
-  or deleted when none is known — they are re-downloadable. A body fetched or saved under
+  (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, behind a flag set once
+  `ContentCache/` was listed, or is absent, and every body moved or deleted), or deleted when
+  none is known — they are re-downloadable. That includes a first launch with a
+  pending login handover: the account is forgotten before the move, so its flat bodies are
+  deleted and re-download. The server is the one the store
+  is bound to (`client.serverOrigin`, as drafts are; a store bound to none reads and writes
+  nothing), so a page id cached on one server is never shown, even read-only, for the same
+  id and account on another, and the two keep separate entries. Bodies cached before servers
+  were recorded are filed at launch (`moveEarlierBodiesIntoServerFolders`, after the drafts' own
+  server assignment) under the server the account's own unsent work on that page names: a
+  draft, queued deletion, create, photo or native replica with unsent edits. A queued deletion
+  decides when it names one (its undo revives the page from that body; a draft on another
+  server holds its own text); other work on two servers decides nothing. The signed-in
+  account gets no fallback to the stored server: one account id can exist on two servers, and
+  a body cached on one must not be shown on the other. A body follows its work's recorded server,
+  and an earlier draft's server may itself have been inferred at launch (the signed-in account's
+  and ownerless drafts get the last confirmed server; see the drafts' server assignment below),
+  so when two servers share an account and page id a body can follow that inference. The rest are deleted to re-download,
+  except one unsent work still names (or might: a pending store or replica folder that does
+  not read, or a replica root that cannot be listed), which is kept loose in the account folder and shown nowhere until a sign-in, a
+  `/users/me/` or a draft repair that files that account's drafts also files it
+  (`fileLooseBodies`: only bodies whose unsent work now names that server; where the server
+  already caches the page, the copy written later is kept). The run's flag is set
+  only when every file was listed and moved, deleted or kept because readable unsent work names
+  it, so a failure, or a body kept while a pending store or replica folder does not read, retries
+  at the next launch.
+  A queued deletion's undo still relies on the cached body, which a failed move or eviction can
+  remove, as before servers were recorded. A body fetched or saved under
   one sign-in is written only while that sign-in is still in front of us
   (`save(_:during:)`), so a late response reaches neither another account's folder nor a
   folder a sign-out wiped. A view model that outlives a re-login (Attachments) asks for the
@@ -767,11 +804,13 @@ API:
 final class DocumentContentCacheStore {
     init(directory: URL? = nil,                                    // pinned folder (tests)
          root: URL = <Application Support>/dev.llun.Schrift/ContentCache,
+         serverOrigin: String? = nil,                              // nil: reads and writes nothing
          userDefaults: UserDefaults = .standard, fileManager: FileManager = .default, limit: Int = 50)
     func content(for documentID: UUID) -> CachedDocumentContent?   // synchronous, signed-in account
     func save(_ entry: CachedDocumentContent)                      // + evict
     func remove(documentID: UUID)                                  // delete flow, 404/403 revalidate
     func removeAll()                                               // sign-out: every account's
+    func fileLooseBodies(of owner: UUID, replicaStore: ReplicaStore? = nil)  // beside assignServerToDraftsOf
 }
 ```
 
@@ -787,8 +826,8 @@ see the caption precedence in §4.)
 - Files keep **default iOS data protection**
   (`NSFileProtectionCompleteUntilFirstUserAuthentication`), matching the
   UserDefaults-backed stores. Never weaken protection.
-- **Excluded from backups**: the `ContentCache` root and every account folder are marked
-  `isExcludedFromBackup`. Cached content is re-downloadable from the server, so
+- **Excluded from backups**: the `ContentCache` root and every server folder are marked
+  `isExcludedFromBackup`; the account folders between them are covered by the root's mark. Cached content is re-downloadable from the server, so
   full document bodies from a private self-hosted instance should not flow into
   iCloud/device backups; unsaved work is still covered by `PendingDraftStore`,
   which backs up as today.
@@ -987,8 +1026,9 @@ unchanged.
 ### 5. Navigation / wiring
 
 `EditorScreen` and `EditorViewModel` gain a
-`contentCache: DocumentContentCacheStore = DocumentContentCacheStore()` parameter
-(seam with production default), as does `DocumentSaveCoordinator`. This is
+`contentCache: DocumentContentCacheStore? = nil` parameter (seam whose production default
+is a store bound to `client.serverOrigin`), as do `DocumentSaveCoordinator` and Search;
+Attachments binds its default from its own `serverOrigin` parameter. This is
 deliberately **not** the `saveCoordinator` pattern (a single app-scoped instance
 threaded everywhere as a required parameter): the content store is **stateless**
 (§1), so independently-constructed instances over the same directory are
@@ -1719,7 +1759,7 @@ checkpointed record via `syncedServerID(forLocalID:)`. What remains:
 list merges `pendingLocalDocuments(parentID: nil)`; the editor's Subpages section merges
 `pendingLocalDocuments(parentID: documentID)`. The second is not symmetry for its own
 sake: `appendChild` puts the new sub-page into the in-memory `subpages` — **never** the
-children cache, which is neither account-scoped nor cleared on sign-out, so a synthetic
+children cache, which is per server but neither account-scoped nor cleared on sign-out, so a synthetic
 persisted there reaches the next account's session (`load()` seeds `subpages` from it
 synchronously, and `mergedSubpages` can only add, never withhold). A successful
 `loadChildren` replaces `subpages` wholesale with the server's answer, which cannot
@@ -2628,7 +2668,7 @@ Every list that can show the document strikes it through and dims it, with a tra
 delete glyph: Home (pinned and recents), Shared, Search, the editor's Subpages section
 and the Pages drawer. Tapping offers the undo instead of opening. The predicate the rows
 ask is the **scoped** one (`isListablePendingDelete`) — tombstones survive sign-out and
-the metadata caches are neither account-scoped nor cleared, so an unscoped answer would
+the metadata caches are per server but neither account-scoped nor cleared, so an unscoped answer would
 strike one user's document through another's list and offer them a button cancelling a
 deletion they never made. `isPendingDelete`, unscoped, stays protective-only. The scoped
 predicate reads `pendingDeletesVersion` first, so a row calling it from a view body

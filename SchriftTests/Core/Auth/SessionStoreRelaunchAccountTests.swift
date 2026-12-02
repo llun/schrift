@@ -92,6 +92,32 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
         XCTAssertEqual(earlier.draft(for: theirs, owner: accountA)?.markdown, "Theirs", "untouched")
     }
 
+    /// The confirmed sign-in files that account's cached bodies the launch left loose beside its
+    /// drafts, under the server the sign-in is on.
+    func testAConfirmedSignInFilesThatAccountsLooseCachedBodies() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let documentID = UUID()
+        PendingDraftStore(userDefaults: userDefaults).save(
+            PendingDraft(
+                documentID: documentID, title: "B's", markdown: "Unsent", updatedAt: Date(), ownerUserID: accountB))
+        DocumentContentCacheStore(directory: root.appendingPathComponent(accountB.uuidString.lowercased()))
+            .save(CachedDocumentContent(documentID: documentID, title: "B's", markdown: "Cached", syncedAt: Date()))
+        let replicas = ReplicaStore(directory: root.appendingPathComponent("ReplicaDrafts"))
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage(),
+            fileLooseCachedBodies: { owner, server in
+                DocumentContentCacheStore(root: root, serverOrigin: server, userDefaults: self.userDefaults)
+                    .fileLooseBodies(of: owner, replicaStore: replicas)
+            })
+
+        try store.signIn(serverURL: serverURL, userID: accountB)
+
+        let onServer = DocumentContentCacheStore(
+            root: root, serverOrigin: "https://docs.llun.dev", userDefaults: userDefaults)
+        XCTAssertEqual(onServer.content(for: documentID)?.markdown, "Cached")
+    }
+
     /// The forget is one-shot: a launch that already forgot must not forget again, or an offline
     /// launch stays read-only for good even though the restored cookies are valid. The launch is
     /// the forget plus the store that restores the snapshot, which consumes the flag.

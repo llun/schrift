@@ -47,8 +47,7 @@ extension MaterialIcon {
 /// The glyph **scales with Dynamic Type** by default, relative to `.body`, so an
 /// icon stays proportionate to the text it sits beside. Pass `scales: false` for
 /// the few glyphs that live in a hard-bounded box and would overflow it — the
-/// formatting bar's row of seven, where the width budget is fixed by the narrowest
-/// device (see `EditorFormattingBar`).
+/// formatting bar's fixed 44pt circles (see `NativeFormattingBar`).
 struct MaterialSymbol: View {
     let icon: MaterialIcon
     var fill: Bool = false

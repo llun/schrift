@@ -161,7 +161,7 @@ final class HomeViewModel {
 
     let client: DocsAPIClient
     let saveCoordinator: DocumentSaveCoordinator
-    private let cache: DocumentCacheStore
+    let cache: DocumentCacheStore
     /// Whose local documents may be listed. Nil (never signed in on this device, or signed
     /// out) withholds every record — `belongsToSession` gates listing and sending on the same
     /// test, because showing user B another user's unsynced document is the worse half of the
@@ -227,7 +227,7 @@ final class HomeViewModel {
 
     init(
         client: DocsAPIClient,
-        cache: DocumentCacheStore = DocumentCacheStore(),
+        cache: DocumentCacheStore? = nil,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         serverOrigin: String = "",
         userDefaults: UserDefaults = .standard,
@@ -241,7 +241,8 @@ final class HomeViewModel {
         self.signedInUser = signedInUser
         self.cachedUser = cachedUser
         self.client = client
-        self.cache = cache
+        // The lists are this client's server's; another server's are never shown.
+        self.cache = cache ?? DocumentCacheStore(serverOrigin: client.serverOrigin)
         // `serverOrigin` reaches the coordinator only to stamp documents created on this
         // device, so a record minted against one server is never replayed into another
         // (drafts and metadata caches deliberately survive sign-out). Ignored when a
@@ -342,15 +343,15 @@ final class HomeViewModel {
             self.moveOverrides[event.documentID] = MoveOverride(
                 newParentID: event.newParentID, row: event.row, generation: self.loadGeneration)
         }
-        rawPinnedDocuments = cache.loadPinnedDocuments()
-        if let recents = cache.loadRecentDocuments() {
+        rawPinnedDocuments = self.cache.loadPinnedDocuments()
+        if let recents = self.cache.loadRecentDocuments() {
             // Not `reseededSession(for:)`: it reads observed state, and this initializer runs
             // inside a view's body (`RootView`), where a read followed by a write of the same
             // `@Observable` property invalidates that body and rebuilds everything under it.
             // Nothing is on screen yet, so a stamped cache keeps its account and an unstamped
             // one owns nothing.
             recentRows =
-                cache.recentDocumentsOwner().map { SignedInSession(userID: $0, epoch: signedInUser.epoch) }
+                self.cache.recentDocumentsOwner().map { SignedInSession(userID: $0, epoch: signedInUser.epoch) }
                 ?? SignedInSession(userID: nil, epoch: -1)
             rawRecentDocuments = recents
             hasKnownFetchedList = true

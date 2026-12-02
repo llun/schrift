@@ -106,7 +106,7 @@ final class DocumentSaveCoordinator {
     /// The remembered signed-in account, available offline. A raw draft is
     /// rewritten or queued only for its own account; nil fails closed.
     private let signedInUser: SignedInUserStore
-    private let contentCache: DocumentContentCacheStore
+    let contentCache: DocumentContentCacheStore
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
@@ -118,7 +118,7 @@ final class DocumentSaveCoordinator {
     /// Without them a just-created document vanishes from Home between the POST landing
     /// (which stops it being listed as local) and the next successful list fetch.
     private let listCache: DocumentCacheStore
-    private let childrenCache: DocumentChildrenCacheStore
+    let childrenCache: DocumentChildrenCacheStore
     let serverConfigStore: ServerConfigStore
     /// The Docs capability proved for this server, written beside `serverConfigStore` so the
     /// launch gate and the save path read one answer rather than two that can drift.
@@ -461,14 +461,14 @@ final class DocumentSaveCoordinator {
         replicaStore: ReplicaStore? = nil,
         replicaAccessStore: ReplicaAccessStore? = nil,
         cleanReplicaByteLimit: Int = ReplicaStore.defaultCleanReplicaByteLimit,
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(),
+        contentCache: DocumentContentCacheStore? = nil,
         createStore: PendingDocumentCreateStore = PendingDocumentCreateStore(),
         deleteStore: PendingDocumentDeleteStore = PendingDocumentDeleteStore(),
         pinStore: PendingDocumentPinStore? = nil,
         attachmentStore: PendingAttachmentStore = PendingAttachmentStore(),
         attachmentCache: AttachmentCacheStore = AttachmentCacheStore(),
-        listCache: DocumentCacheStore = DocumentCacheStore(),
-        childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
+        listCache: DocumentCacheStore? = nil,
+        childrenCache: DocumentChildrenCacheStore? = nil,
         serverOrigin: String = "",
         appBuild: String = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "",
         mediaCheckMaxAttempts: Int = 5,
@@ -480,7 +480,8 @@ final class DocumentSaveCoordinator {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         diagnostics: APIDiagnosticsLog? = nil
     ) {
-        // Drafts are shown, replayed and saved for the server this client talks to.
+        // Lists, drafts and bodies are shown, replayed and saved for the server this client talks to.
+        let listCache = listCache ?? DocumentCacheStore(serverOrigin: client.serverOrigin)
         let draftStore =
             draftStore ?? PendingDraftStore(userDefaults: listCache.userDefaults, serverOrigin: client.serverOrigin)
         self.client = client
@@ -506,13 +507,14 @@ final class DocumentSaveCoordinator {
         self.replicaAccessStore = replicaAccessStore ?? ReplicaAccessStore(userDefaults: listCache.userDefaults)
         self.cleanReplicaByteLimit = cleanReplicaByteLimit
         self.signedInUser = SignedInUserStore(userDefaults: listCache.userDefaults)
-        self.contentCache = contentCache
+        // Bodies are read and cached for the server this client talks to, as drafts are.
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         self.createStore = createStore
         self.deleteStore = deleteStore
         self.attachmentStore = attachmentStore
         self.attachmentCache = attachmentCache
         self.listCache = listCache
-        self.childrenCache = childrenCache
+        self.childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
         self.serverConfigStore = ServerConfigStore(userDefaults: listCache.userDefaults)
         self.serverCapabilityStore = ServerCapabilityStore(userDefaults: listCache.userDefaults)
         self.serverOrigin = serverOrigin
@@ -695,6 +697,7 @@ final class DocumentSaveCoordinator {
     /// shown and its conflict can never be cleared on disk.
     func fileWaitingDrafts(of owner: UUID) {
         draftStore.assignServerToDraftsOf(owner)
+        contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore)
         draftsVersion &+= 1
     }
 
@@ -979,6 +982,8 @@ final class DocumentSaveCoordinator {
     @discardableResult
     func recoverQuarantinedDrafts() -> Bool {
         guard draftStore.recoverQuarantinedDrafts() else { return false }
+        // The recovery filed the signed-in account's waiting drafts here; their bodies follow.
+        if let owner = signedInUser.userID { contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore) }
         draftsVersion &+= 1
         for draft in draftStore.allDraftsOfEveryAccount() {
             // As `init`: this server's, or one waiting for a server.
@@ -2121,7 +2126,7 @@ final class DocumentSaveCoordinator {
             return answer
         }
         // Offline: a remembered reader is no; only the account's own Home lists may say yes
-        // (review Z1: the subpage cache is neither account- nor origin-scoped).
+        // (review Z1: the subpage cache is not account-scoped).
         guard !isNativeReader(scope) else { return false }
         return listCache.documents(fetchedFor: scope.ownerUserID).first { $0.id == documentID }?.abilities.update
             == true

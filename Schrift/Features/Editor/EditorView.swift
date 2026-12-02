@@ -288,7 +288,8 @@ struct EditorView: View {
     let reach: LinkReach
     let serverHost: String
     let serverOrigin: String
-    var childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore()
+    /// The Pages drawer's store; nil reads the view model's, which is bound to its server.
+    var childrenCache: DocumentChildrenCacheStore? = nil
     var linkRole: LinkRole? = nil
     var initialIsFavorite: Bool = false
     var pinRow: Document? = nil
@@ -323,7 +324,7 @@ struct EditorView: View {
                     reach: reach,
                     serverHost: serverHost,
                     serverOrigin: serverOrigin,
-                    childrenCache: childrenCache,
+                    childrenCache: childrenCache ?? viewModel.childrenCache,
                     linkRole: linkRole,
                     initialIsFavorite: initialIsFavorite,
                     pinRow: pinRow,
