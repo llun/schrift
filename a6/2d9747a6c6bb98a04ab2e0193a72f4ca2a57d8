@@ -1,0 +1,63 @@
+SchriftTests/Features/Editor/Native/NativeBlockDragControllerTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 1615,1696,1764,1817,1981,2018,2050,2101,2135
+Schrift/Core/Networking/DocsAPIError.swift
+  s_4fb28ab57323fe::t_baa9f3527ba5b1 61-67,74,81-82,92-102
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_4fb28ab57323fe::t_baa9f3527ba5b1 261-262,264-265,270,357
+SchriftTests/Features/Editor/Native/NativeFormattingTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 415,464
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_4fb28ab57323fe::t_c1f77975a21b78 965-974
+  s_4fb28ab57323fe::t_95a99ab3e28a73 1137-1146
+  s_4fb28ab57323fe::t_326d4afd4d0ab6 2171-2172
+SchriftTests/Core/Networking/DocsAPIErrorTests.swift
+  s_4fb28ab57323fe::t_cadd80a0715f8f 39-42,44-58,60-61
+SchriftTests/Features/Editor/Native/NativeEditorWaitingClassicTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 1028
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  s_4fb28ab57323fe::t_a7f49019b59e15 846-874
+  s_4fb28ab57323fe::t_062f8ed5c9508a 1116,1120
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 1325
+  s_4fb28ab57323fe::t_34ef01c0261e29 1459,1463-1467
+  s_4fb28ab57323fe::t_c1f77975a21b78 1344-1348
+  s_4fb28ab57323fe::t_c47a4cc3e553cd 488,559,1103-1106,1108-1115,1117-1119,1121-1165,1403,1434,1482,1519,1658-1659,1666-1667,1688
+  s_4fb28ab57323fe::t_bffd8bc474e906 924-927
+  s_4fb28ab57323fe::t_d74e8402dfdc76 905-908,911-912,919-923,929-931,1178-1179,1588,1628-1629
+  s_4fb28ab57323fe::t_7be46d351709cd 1575
+Schrift/Features/Editor/EditorViewModel.swift
+  s_4fb28ab57323fe::t_e9f8f1bbeb9042 530
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_cb30d45058cda1 837,840-846
+SchriftTests/Features/Editor/Native/NativeSessionRegistryTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 427
+Schrift/Features/Editor/PendingDraftStore.swift
+  s_4fb28ab57323fe::t_0c8d5e4b2a6b73 115
+Schrift/Features/Editor/Native/DocumentReplicaSession.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 44-47,52-55,514
+Schrift/Core/Networking/OnlineAvailability.swift
+  s_4fb28ab57323fe::t_0c8d5e4b2a6b73 8-10,25,32,40,66,70
+SchriftTests/Features/Editor/Native/NativeLiveSyncTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 319,540,656
+SchriftTests/Features/Editor/Native/ReplicaSessionOrderingTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 97-98
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_4fb28ab57323fe::t_c1f77975a21b78 358
+SchriftTests/Features/Editor/Native/NativeEmptyDocumentSeedTests.swift
+  s_4fb28ab57323fe::t_ca1db9e4c169ae 278,316,370,409,453,497,563,829,895,933,1071
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a62d9747a6c6bb98a04ab2e0193a72f4ca2a57d8",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
