@@ -141,7 +141,8 @@ final class ReplicaStore: Sendable {
     private func repairOwnershipLocked(draftScopes: [ReplicaScope]) -> Bool {
         guard let ownershipStore else { return false }
         var candidates = draftScopes.map { (scope: $0, hasOutbox: false) }
-        for entry in replicaFolders() {
+        guard let folders = listedReplicaFolders() else { return false }
+        for entry in folders {
             switch read(folder: entry) {
             case .uncommitted: continue
             case .unreadable: return false
@@ -210,8 +211,14 @@ final class ReplicaStore: Sendable {
         case manifest(ReplicaManifest)
     }
 
-    private func replicaFolders() -> [URL] {
-        let entries = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    private func replicaFolders() -> [URL] { listedReplicaFolders() ?? [] }
+
+    /// nil when the store's folder exists but cannot be listed: what it holds is then unknown,
+    /// not absent. A missing folder holds nothing.
+    private func listedReplicaFolders() -> [URL]? {
+        guard fileManager.fileExists(atPath: directory.path) else { return [] }
+        guard let entries = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return nil }
         return entries.filter { $0.pathExtension != "removed" }
     }
 
@@ -513,6 +520,27 @@ final class ReplicaStore: Sendable {
             && !keepingScopes.contains(manifest.scope)
             && manifest.outbox.isEmpty
             && isProvisionalCleanLocked(in: folder, committed: committed)
+    }
+
+    /// The scopes of replicas holding unsent edits (an outbox or uncommitted provisional text),
+    /// or nil when the store's folder cannot be listed or a folder cannot be read: whose work it
+    /// holds is then unknown.
+    func unsentScopes() -> [ReplicaScope]? {
+        Self.io.withLock { _ in
+            var scopes: [ReplicaScope] = []
+            guard let folders = listedReplicaFolders() else { return nil }
+            for entry in folders {
+                switch read(folder: entry) {
+                case .uncommitted: continue
+                case .unreadable: return nil
+                case .manifest(let manifest):
+                    if !isCleanLocked(manifest: manifest, in: entry, keepingDocumentIDs: []) {
+                        scopes.append(manifest.scope)
+                    }
+                }
+            }
+            return scopes
+        }
     }
 
     /// Removes only clean, valid replicas for the leaving account/origin that have

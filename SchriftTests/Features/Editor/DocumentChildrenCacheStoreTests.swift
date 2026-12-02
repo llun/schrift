@@ -236,7 +236,8 @@ final class DocumentChildrenCacheStoreTests: XCTestCase {
         store.save([child], for: parentID)
         XCTAssertEqual(store.children(for: parentID), [child])
 
-        userDefaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.cachedDocumentChildren")
+        userDefaults.set(
+            Data("not json".utf8), forKey: "dev.llun.Schrift.cachedDocumentChildren|https://docs.example.org")
 
         XCTAssertNil(store.children(for: parentID))
         XCTAssertNil(store.document(for: child.id))
@@ -245,5 +246,95 @@ final class DocumentChildrenCacheStoreTests: XCTestCase {
         store.save([], for: otherParent)
         XCTAssertEqual(store.children(for: otherParent), [])
         XCTAssertNil(store.children(for: parentID))
+    }
+
+    /// A page id is a page only on its own server: another server's list under the same parent id
+    /// is neither read, edited nor purged here, and only the server in use keeps its lists, as
+    /// Home's do: this server's first write drops the other's.
+    func testAnotherServersListsAreNotReadOrEditedAndTheFirstWriteHereDropsThem() {
+        let serverA = DocumentChildrenCacheStore(userDefaults: userDefaults, serverOrigin: "https://a.example.org")
+        let serverB = DocumentChildrenCacheStore(userDefaults: userDefaults, serverOrigin: "https://b.example.org")
+        let parentID = UUID(uuidString: "12121212-1212-4212-8212-121212121212")!
+        let childA = makeDocument(id: "34343434-3434-4434-8434-343434343434", title: "A child")
+        let childB = makeDocument(id: "56565656-5656-4656-8656-565656565656", title: "B child")
+
+        serverA.save([childA], for: parentID)
+        XCTAssertNil(serverB.children(for: parentID), "server A's list is not server B's")
+        XCTAssertNil(serverB.document(for: childA.id))
+        XCTAssertEqual(serverB.children(ofParents: [parentID]), [])
+        serverB.removeDocument(childA.id)
+        serverB.remove(parentID: parentID)
+        XCTAssertEqual(serverA.children(for: parentID), [childA], "server B's purge leaves server A's list")
+
+        serverB.save([childB], for: parentID)
+        XCTAssertEqual(serverB.children(for: parentID), [childB])
+        XCTAssertNil(serverA.children(for: parentID), "dropped, to re-download on server A")
+        XCTAssertNil(userDefaults.object(forKey: "dev.llun.Schrift.cachedDocumentChildren|https://a.example.org"))
+    }
+
+    /// A blob an earlier session kept for another server goes on this server's first write, even
+    /// one this store never read, so lists do not pile up for every server ever used.
+    func testTheFirstWriteDropsEveryOtherServersBlob() throws {
+        let parentID = UUID(uuidString: "12121212-1212-4212-8212-121212121212")!
+        let stale = makeDocument(id: "34343434-3434-4434-8434-343434343434", title: "Other server's child")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        let blob = try encoder.encode([parentID: CachedChildrenEntry(documents: [stale], syncedAt: Date())])
+        userDefaults.set(blob, forKey: "dev.llun.Schrift.cachedDocumentChildren|https://old.example.org")
+        userDefaults.set(blob, forKey: "dev.llun.Schrift.cachedDocumentChildren|https://older.example.org")
+
+        let store = makeStore()
+        store.save([], for: parentID)
+
+        XCTAssertEqual(
+            (userDefaults.persistentDomain(forName: suiteName) ?? [:]).keys.sorted(),
+            ["dev.llun.Schrift.cachedDocumentChildren|https://docs.example.org"])
+    }
+
+    /// The one blob every server shared before lists were kept per server names no server, so it
+    /// is dropped, never read, and this server's fetch fills its own list.
+    func testTheUnscopedBlobIsDroppedAndNeverRead() throws {
+        let parentID = UUID(uuidString: "12121212-1212-4212-8212-121212121212")!
+        let legacy = makeDocument(id: "34343434-3434-4434-8434-343434343434", title: "Legacy child")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        userDefaults.set(
+            try encoder.encode([parentID: CachedChildrenEntry(documents: [legacy], syncedAt: Date())]),
+            forKey: "dev.llun.Schrift.cachedDocumentChildren")
+
+        let store = makeStore()
+
+        XCTAssertNil(userDefaults.object(forKey: "dev.llun.Schrift.cachedDocumentChildren"), "dropped")
+        XCTAssertNil(store.children(for: parentID))
+        XCTAssertNil(store.document(for: legacy.id))
+        let fetched = makeDocument(id: "56565656-5656-4656-8656-565656565656", title: "Fetched child")
+        store.save([fetched], for: parentID)
+        XCTAssertEqual(store.children(for: parentID), [fetched])
+    }
+
+    /// With no server known there is no list to read or write.
+    func testAStoreWithNoServerReadsAndWritesNothing() {
+        let unbound = DocumentChildrenCacheStore(userDefaults: userDefaults, serverOrigin: "")
+        let parentID = UUID(uuidString: "12121212-1212-4212-8212-121212121212")!
+        unbound.save([makeDocument(id: "34343434-3434-4434-8434-343434343434", title: "Child")], for: parentID)
+
+        XCTAssertNil(unbound.children(for: parentID))
+        XCTAssertTrue((userDefaults.persistentDomain(forName: suiteName) ?? [:]).isEmpty, "nothing written")
+    }
+
+    /// A store with no server known removes nothing either: not the earlier shared blob, not any
+    /// server's lists.
+    func testAStoreWithNoServerRemovesNothing() {
+        let legacyKey = "dev.llun.Schrift.cachedDocumentChildren"
+        let serverKey = legacyKey + "|https://docs.example.org"
+        userDefaults.set(Data("legacy".utf8), forKey: legacyKey)
+        userDefaults.set(Data("server".utf8), forKey: serverKey)
+        let unbound = DocumentChildrenCacheStore(userDefaults: userDefaults, serverOrigin: "")
+
+        unbound.save([], for: UUID(uuidString: "12121212-1212-4212-8212-121212121212")!)
+        unbound.removeAll()
+
+        XCTAssertEqual(userDefaults.data(forKey: legacyKey), Data("legacy".utf8))
+        XCTAssertEqual(userDefaults.data(forKey: serverKey), Data("server".utf8))
     }
 }

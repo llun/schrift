@@ -6,13 +6,21 @@ import XCTest
 final class SearchViewModelTests: XCTestCase {
     private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!
 
+    /// Every suite `makeStore` built, removed in tearDown so no plist outlives its test.
+    private var suiteNames: [String] = []
+
     override func tearDown() {
         MockURLProtocol.reset()
+        for name in suiteNames {
+            UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
+        }
+        suiteNames = []
         super.tearDown()
     }
 
     private func makeStore() -> RecentSearchesStore {
         let suiteName = "SearchViewModelTests.\(UUID().uuidString)"
+        suiteNames.append(suiteName)
         let userDefaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: userDefaults).remember(UUID())
         return RecentSearchesStore(userDefaults: userDefaults)
@@ -438,5 +446,18 @@ final class SearchViewModelTests: XCTestCase {
         viewModel.reloadRecentSearches()
 
         XCTAssertEqual(viewModel.recentSearches, ["Roadmap"])
+    }
+
+    /// Production builds Search's three caches itself, each bound to its client's server.
+    func testTheDefaultCachesAreBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = SearchViewModel(client: client, store: makeStore())
+
+        XCTAssertEqual(viewModel.listCache.serverOrigin, "https://other.example.org")
+        XCTAssertEqual(viewModel.childrenCache.serverOrigin, "https://other.example.org")
+        XCTAssertEqual(viewModel.contentCache.serverOrigin, "https://other.example.org")
     }
 }

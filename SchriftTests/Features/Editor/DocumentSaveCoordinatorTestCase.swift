@@ -73,7 +73,9 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
         // One folder per account, keyed on this suite's identity, when a test switches accounts.
         let contentCache =
             accountScopedCache
-            ? DocumentContentCacheStore(root: cacheDirectory, userDefaults: UserDefaults(suiteName: suiteName)!)
+            ? DocumentContentCacheStore(
+                root: cacheDirectory, serverOrigin: client.serverOrigin,
+                userDefaults: UserDefaults(suiteName: suiteName)!)
             : DocumentContentCacheStore(directory: cacheDirectory)
         // Isolate the owner marker and replica storage: the defaults would
         // otherwise be `UserDefaults.standard` and Application Support, where a

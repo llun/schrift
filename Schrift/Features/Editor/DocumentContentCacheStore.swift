@@ -62,32 +62,58 @@ struct CachedDocumentContent: Codable, Equatable, Sendable {
 /// the one piece meant to run elsewhere). Entries hold full user document text —
 /// never log or print their contents.
 ///
-/// One folder per account under `root`, resolved on every call from `SignedInUserStore`, so a
-/// store built before an account change reads the new account's folder and never the old one's,
-/// and nothing is wiped when the account changes. With no account known it reads and writes
-/// nothing. `directory` pins a single folder instead (tests).
+/// One folder per account under `root`, and in it one per server (`serverOrigin`, which the store
+/// is bound to like `PendingDraftStore`): a page id is a page only on its own server, so another
+/// server's body for the same id is never shown. The account is resolved on every call from
+/// `SignedInUserStore`, so a store built before an account change reads the new account's folder
+/// and never the old one's, and nothing is wiped when the account changes. With no account or no
+/// server known it reads and writes nothing. `directory` pins a single folder instead (tests).
 final class DocumentContentCacheStore {
     static let defaultRoot = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("dev.llun.Schrift/ContentCache", isDirectory: true)
     private static let accountFoldersKey = "dev.llun.Schrift.contentCache.accountFolders"
+    private static let serverFoldersKey = "dev.llun.Schrift.contentCache.serverFolders"
 
     private let pinnedDirectory: URL?
     private let root: URL
+    /// The server this store reads and writes for (`siteOrigin`).
+    let serverOrigin: String?
     private let signedInUser: SignedInUserStore
+    private let userDefaults: UserDefaults
     private let fileManager: FileManager
     private let limit: Int
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    init(
-        directory: URL? = nil, root: URL = DocumentContentCacheStore.defaultRoot,
+    /// The store production builds. `serverOrigin` has no default, so a forgotten server is a
+    /// compile error; nil (or empty) binds no server, as the sign-out wipe and the launch moves do.
+    convenience init(
+        root: URL = DocumentContentCacheStore.defaultRoot, serverOrigin: String?,
         userDefaults: UserDefaults = .standard, fileManager: FileManager = .default, limit: Int = 50
     ) {
+        self.init(
+            pinnedDirectory: nil, root: root, serverOrigin: serverOrigin, userDefaults: userDefaults,
+            fileManager: fileManager, limit: limit)
+    }
+
+    /// A store pinned to one folder, whatever account or server is in front (tests and UI test hosts).
+    convenience init(directory: URL, fileManager: FileManager = .default, limit: Int = 50) {
+        self.init(
+            pinnedDirectory: directory, root: Self.defaultRoot, serverOrigin: nil, userDefaults: .standard,
+            fileManager: fileManager, limit: limit)
+    }
+
+    private init(
+        pinnedDirectory: URL?, root: URL, serverOrigin: String?, userDefaults: UserDefaults,
+        fileManager: FileManager, limit: Int
+    ) {
         self.fileManager = fileManager
-        self.pinnedDirectory = directory
+        self.pinnedDirectory = pinnedDirectory
         self.root = root
+        self.serverOrigin = serverOrigin
         self.signedInUser = SignedInUserStore(userDefaults: userDefaults)
+        self.userDefaults = userDefaults
         self.limit = limit
         // Millisecond precision, matching PendingDraftStore: plain .iso8601
         // truncates to whole seconds.
@@ -105,23 +131,216 @@ final class DocumentContentCacheStore {
 
     /// Run once, at launch before any sign-in can name an account: bodies an earlier build kept
     /// in the flat `root` move into the account signed in at that moment. With none known they are
-    /// deleted — a re-downloadable cache, not unsent work. Files an older build writes there later
-    /// are never read, and go with the sign-out wipe of `root`.
+    /// deleted — a re-downloadable cache, not unsent work. The flag is set only once `root` was
+    /// listed (or is missing) and every file moved or deleted, so a failure retries at the next
+    /// launch. Files an older build writes there later are never read, and go with the sign-out
+    /// wipe of `root`.
     static func moveEarlierBodiesIntoAccountFolder(
         root: URL = defaultRoot, userDefaults: UserDefaults = .standard, fileManager: FileManager = .default
     ) {
         guard !userDefaults.bool(forKey: accountFoldersKey) else { return }
-        let store = DocumentContentCacheStore(root: root, userDefaults: userDefaults, fileManager: fileManager)
-        let files = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "json" {
-            if let directory = store.directory {
-                store.ensureDirectory(directory)
-                try? fileManager.moveItem(at: file, to: directory.appendingPathComponent(file.lastPathComponent))
-            } else {
-                try? fileManager.removeItem(at: file)
+        let store = DocumentContentCacheStore(
+            root: root, serverOrigin: nil, userDefaults: userDefaults, fileManager: fileManager)
+        let account = store.signedInUser.userID.map { Self.accountFolder(root: root, owner: $0) }
+        var succeeded = true
+        var files: [URL] = []
+        if fileManager.fileExists(atPath: root.path) {
+            do {
+                files = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            } catch {
+                succeeded = false
             }
         }
-        userDefaults.set(true, forKey: accountFoldersKey)
+        for file in files where file.pathExtension == "json" {
+            if let account {
+                succeeded = store.place(file, in: account) && succeeded
+            } else {
+                succeeded = (try? fileManager.removeItem(at: file)) != nil && succeeded
+            }
+        }
+        if succeeded { userDefaults.set(true, forKey: accountFoldersKey) }
+    }
+
+    /// Run at launch after `moveEarlierBodiesIntoAccountFolder` and the drafts' server
+    /// assignment, before any sign-in, until one run succeeds: bodies from before servers were
+    /// recorded sit loose in their account's folder. Each goes to the server its account's own
+    /// unsent work on that page names (`UnsentWork.server`). The rest are deleted to re-download —
+    /// except a body unsent work still names (or might: a pending store or replica that does not
+    /// read), which stays where it is, shown nowhere but kept, until a sign-in files it
+    /// (`fileLooseBodies`). The flag is set only once every file was read and moved, deleted or
+    /// kept because readable unsent work names it, so a failure, or a body kept while some unsent
+    /// work does not read, retries at the next launch; a body already moved is not seen again.
+    /// shortcut: a pending store whose data was set aside as unreadable stays unknown for good, so
+    /// with any loose body left the move then reruns at every launch; record retryable evidence
+    /// apart if that cost shows.
+    static func moveEarlierBodiesIntoServerFolders(
+        root: URL = defaultRoot, userDefaults: UserDefaults = .standard, fileManager: FileManager = .default,
+        replicaStore: ReplicaStore? = nil
+    ) {
+        guard !userDefaults.bool(forKey: serverFoldersKey) else { return }
+        let store = DocumentContentCacheStore(
+            root: root, serverOrigin: nil, userDefaults: userDefaults, fileManager: fileManager)
+        var succeeded = true
+        var accounts: [URL] = []
+        if fileManager.fileExists(atPath: root.path) {
+            do {
+                accounts = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            } catch {
+                succeeded = false
+            }
+        }
+        var work: UnsentWork?
+        for account in accounts {
+            guard let owner = UUID(uuidString: account.lastPathComponent) else { continue }
+            guard let loose = store.looseBodies(of: owner) else {
+                succeeded = false
+                continue
+            }
+            for (file, documentID) in loose {
+                let unsent =
+                    work ?? UnsentWork(userDefaults: userDefaults, replicaStore: replicaStore ?? ReplicaStore())
+                work = unsent
+                if let folder = unsent.server(owner: owner, documentID: documentID).flatMap({
+                    Self.folder(root: root, owner: owner, server: $0)
+                }) {
+                    succeeded = store.place(file, in: folder) && succeeded
+                } else if !unsent.names(documentID) {
+                    succeeded = (try? fileManager.removeItem(at: file)) != nil && succeeded
+                } else if unsent.isUnknown {
+                    // Kept on evidence that does not read: retry once it does.
+                    succeeded = false
+                }
+            }
+        }
+        if succeeded { userDefaults.set(true, forKey: serverFoldersKey) }
+    }
+
+    /// `owner` was just named by this store's server (beside each
+    /// `PendingDraftStore.assignServerToDraftsOf`): its bodies the launch left loose go to this
+    /// server's folder when its unsent work on that page now names this server. Nothing else
+    /// moves. Where this server already caches the page, the copy written later is kept
+    /// (`place`): the loose one goes, or it replaces the server folder's older copy — only a
+    /// re-downloadable cached copy is ever deleted.
+    func fileLooseBodies(of owner: UUID, replicaStore: ReplicaStore? = nil) {
+        guard pinnedDirectory == nil, let serverOrigin,
+            let folder = Self.folder(root: root, owner: owner, server: serverOrigin),
+            let loose = looseBodies(of: owner), !loose.isEmpty
+        else { return }
+        let work = UnsentWork(userDefaults: userDefaults, replicaStore: replicaStore ?? ReplicaStore())
+        for (file, documentID) in loose where work.server(owner: owner, documentID: documentID) == serverOrigin {
+            _ = place(file, in: folder)
+        }
+    }
+
+    /// The bodies loose in `owner`'s folder (cached before servers were recorded), or nil when
+    /// the folder exists but cannot be listed.
+    private func looseBodies(of owner: UUID) -> [(file: URL, documentID: UUID)]? {
+        let account = Self.accountFolder(root: root, owner: owner)
+        guard fileManager.fileExists(atPath: account.path) else { return [] }
+        guard let files = try? fileManager.contentsOfDirectory(at: account, includingPropertiesForKeys: nil)
+        else { return nil }
+        return files.compactMap { file in
+            guard file.pathExtension == "json",
+                let documentID = UUID(uuidString: file.deletingPathExtension().lastPathComponent)
+            else { return nil }
+            return (file, documentID)
+        }
+    }
+
+    /// Moves a loose body into `folder`. When the folder already holds the page, the copy written
+    /// later stays and the other goes: after a downgrade and re-upgrade the loose one can be newer.
+    private func place(_ file: URL, in folder: URL) -> Bool {
+        ensureDirectory(folder)
+        let destination = folder.appendingPathComponent(file.lastPathComponent)
+        if fileManager.fileExists(atPath: destination.path) {
+            guard let loose = modificationDate(of: file), let kept = modificationDate(of: destination), loose > kept
+            else { return (try? fileManager.removeItem(at: file)) != nil }
+            // A failed move after this removal leaves the loose copy for the retry.
+            guard (try? fileManager.removeItem(at: destination)) != nil else { return false }
+        }
+        return (try? fileManager.moveItem(at: file, to: destination)) != nil
+    }
+
+    private func modificationDate(of file: URL) -> Date? {
+        (try? fileManager.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+    }
+
+    /// Unsent work on the device that names a page, and the server it was recorded for: drafts,
+    /// queued deletions, creates, photos and native replicas with unsent edits.
+    private struct UnsentWork {
+        private struct Page: Hashable {
+            let owner: UUID
+            let documentID: UUID
+        }
+
+        /// Each page's server, and the pages two servers' records name.
+        private struct Servers {
+            private var known: [Page: String] = [:]
+            private var ambiguous: Set<Page> = []
+
+            mutating func note(_ page: Page, _ server: String) {
+                if let earlier = known[page], earlier != server { ambiguous.insert(page) }
+                known[page] = server
+            }
+
+            func names(_ page: Page) -> Bool { known[page] != nil }
+            func server(of page: Page) -> String? { ambiguous.contains(page) ? nil : known[page] }
+        }
+
+        private var servers = Servers()
+        /// Queued deletions alone: their undo revives the page from its body on their server.
+        private var deletions = Servers()
+        private var documents: Set<UUID> = []
+        /// A pending store holds data that does not decode, or a replica folder does not list or read.
+        private(set) var isUnknown = false
+
+        init(userDefaults: UserDefaults, replicaStore: ReplicaStore) {
+            let drafts = PendingDraftStore(userDefaults: userDefaults)
+            let deletes = PendingDocumentDeleteStore(userDefaults: userDefaults)
+            let creates = PendingDocumentCreateStore(userDefaults: userDefaults)
+            let photos = PendingAttachmentStore(userDefaults: userDefaults)
+            let replicas = replicaStore.unsentScopes()
+            isUnknown =
+                drafts.holdsUnreadableData || deletes.holdsUnreadableData || creates.holdsUnreadableData
+                || photos.holdsUnreadableData || replicas == nil
+            for draft in drafts.allDraftsOfEveryAccount() {
+                note(draft.documentID, owner: draft.owner, server: draft.server)
+            }
+            for delete in deletes.allDeletes() {
+                note(delete.documentID, owner: delete.ownerUserID, server: delete.serverOrigin)
+                if let owner = delete.ownerUserID, !delete.serverOrigin.isEmpty {
+                    deletions.note(Page(owner: owner, documentID: delete.documentID), delete.serverOrigin)
+                }
+            }
+            for create in creates.allCreates() {
+                note(create.localID, owner: create.ownerUserID, server: create.serverOrigin)
+                if let posted = create.syncedServerID {
+                    note(posted, owner: create.ownerUserID, server: create.serverOrigin)
+                }
+            }
+            for photo in photos.allAttachments() {
+                note(photo.documentID, owner: photo.ownerUserID, server: photo.serverOrigin)
+            }
+            for scope in replicas ?? [] {
+                note(scope.documentID, owner: scope.ownerUserID, server: scope.serverOrigin)
+            }
+        }
+
+        private mutating func note(_ documentID: UUID, owner: UUID?, server: String?) {
+            documents.insert(documentID)
+            guard let owner, let server, !server.isEmpty else { return }
+            servers.note(Page(owner: owner, documentID: documentID), server)
+        }
+
+        /// The server `owner`'s unsent work on the page names: a queued deletion's when one names
+        /// it (other work holds its own content), else the one all its work names. nil when two
+        /// servers' records disagree, or none names a server.
+        func server(owner: UUID, documentID: UUID) -> String? {
+            let page = Page(owner: owner, documentID: documentID)
+            return deletions.names(page) ? deletions.server(of: page) : servers.server(of: page)
+        }
+
+        func names(_ documentID: UUID) -> Bool { isUnknown || documents.contains(documentID) }
     }
 
     func content(for documentID: UUID) -> CachedDocumentContent? {
@@ -187,8 +406,22 @@ final class DocumentContentCacheStore {
     // MARK: - Private
 
     private var directory: URL? {
-        pinnedDirectory
-            ?? signedInUser.userID.map { root.appendingPathComponent($0.uuidString.lowercased(), isDirectory: true) }
+        if let pinnedDirectory { return pinnedDirectory }
+        guard let owner = signedInUser.userID, let serverOrigin else { return nil }
+        return Self.folder(root: root, owner: owner, server: serverOrigin)
+    }
+
+    private static func accountFolder(root: URL, owner: UUID) -> URL {
+        root.appendingPathComponent(owner.uuidString.lowercased(), isDirectory: true)
+    }
+
+    /// `owner`'s folder for `server`: a digest of the origin, so any origin fits one path component
+    /// (an encoded long one could pass the 255-byte name limit). nil for no server (a client with
+    /// no address).
+    private static func folder(root: URL, owner: UUID, server: String) -> URL? {
+        guard !server.isEmpty else { return nil }
+        return accountFolder(root: root, owner: owner)
+            .appendingPathComponent(replicaDigest(Data(server.utf8)), isDirectory: true)
     }
 
     private func fileURL(for documentID: UUID) -> URL? {
