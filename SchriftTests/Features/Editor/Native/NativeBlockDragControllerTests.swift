@@ -1612,7 +1612,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
                 paragraph("p2", "Second"),
                 paragraph("p3", "Third"),
             ],
-            hooks: .init(beforeMessage: { await gate.passing() }))
+            hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -1693,7 +1693,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
                 paragraph("p2", "Second"),
                 paragraph("p3", "Third"),
             ],
-            hooks: .init(beforeMessage: { await gate.passing() }))
+            hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -1761,7 +1761,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
                 paragraph("a3", "Tail"),
                 paragraph("a4", "Keep"),
             ],
-            hooks: .init(beforeMessage: { await editGate.passing() }))
+            hooks: .init(beforeMessage: { _ in await editGate.passing() }))
         addTeardownBlock {
             editGate.open()
             await editHarness.close()
@@ -1814,7 +1814,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
                 paragraph("p2", "Second"),
                 BlockNoteBlock(node: "divider", props: [], runs: [], id: "d1"),
             ],
-            hooks: .init(beforeMessage: { await gate.passing() }))
+            hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -1978,7 +1978,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
     func testAStepInFlightAtDoneIsRetriedAfterDone() async throws {
         let gate = Latch(open: true)
         let harness = try await makeHarness(
-            heldKeysBlocks(), hooks: .init(beforeMessage: { await gate.passing() }))
+            heldKeysBlocks(), hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -2015,7 +2015,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
     private func harnessHoldingKeysAtDone(_ keys: (NativeTextView) -> Void) async throws -> (Harness, Latch) {
         let gate = Latch(open: true)
         let harness = try await makeHarness(
-            heldKeysBlocks(), hooks: .init(beforeMessage: { await gate.passing() }))
+            heldKeysBlocks(), hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -2047,7 +2047,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
                 paragraph("p2", "Second"),
                 paragraph("p3", "Third"),
             ],
-            hooks: .init(beforeMessage: { await gateA.passing() }))
+            hooks: .init(beforeMessage: { _ in await gateA.passing() }))
         addTeardownBlock {
             gateA.open()
             await harnessA.close()
@@ -2098,7 +2098,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let gateB = Latch(open: true)
         let harnessB = try await makeHarness(
             [paragraph("p1", "First"), paragraph("p2", "Second"), paragraph("p3", "Third")],
-            hooks: .init(beforeMessage: { await gateB.passing() }))
+            hooks: .init(beforeMessage: { _ in await gateB.passing() }))
         addTeardownBlock {
             gateB.open()
             await harnessB.close()
@@ -2132,7 +2132,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let gateC = Latch(open: true)
         let harnessC = try await makeHarness(
             [paragraph("p1", "First"), paragraph("p2", "Second"), paragraph("p3", "Third")],
-            hooks: .init(beforeMessage: { await gateC.passing() }))
+            hooks: .init(beforeMessage: { _ in await gateC.passing() }))
         addTeardownBlock {
             gateC.open()
             await harnessC.close()

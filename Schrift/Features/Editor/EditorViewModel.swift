@@ -527,7 +527,7 @@ final class EditorViewModel {
     /// replica: a closed open, a sign-out or a deletion never re-caches the body.
     /// A 404/403 that is still current, under the sign-in the read was sent with, is handed to
     /// `onRefused` with the diagnostics marker taken before the read and that sign-in (the caller
-    /// confirms it with Django before forgetting anything), then thrown. An HTML 403 is no answer.
+    /// confirms it with Django before forgetting anything), then thrown. A non-JSON 404/403 is no answer.
     func refreshOfflineCacheForNativeReader(
         isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false },
         onRefused: (_ diagnosticsMarker: Int?, _ signIn: (@Sendable () -> Bool)?) async -> Void = { _, _ in }

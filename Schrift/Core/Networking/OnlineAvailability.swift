@@ -5,6 +5,9 @@ import Foundation
 @MainActor
 @Observable
 final class OnlineAvailability {
+    /// The Work Offline preference.
+    static let workOfflineKey = "schrift.workOffline"
+
     private let connectivity: ConnectivityMonitor?
     private let userDefaults: UserDefaults
     private var preferenceRevision = 0
@@ -19,14 +22,14 @@ final class OnlineAvailability {
     init(connectivity: ConnectivityMonitor? = nil, userDefaults: UserDefaults = .standard) {
         self.connectivity = connectivity
         self.userDefaults = userDefaults
-        lastWorkOffline = userDefaults.bool(forKey: "schrift.workOffline")
+        lastWorkOffline = userDefaults.bool(forKey: Self.workOfflineKey)
     }
 
     var isOffline: Bool {
         // Register the preference dependency, but read the actual value at the request
         // boundary too: an AppStorage onChange may not have run yet.
         _ = preferenceRevision
-        return userDefaults.bool(forKey: "schrift.workOffline") || connectivity?.isReachable == false
+        return userDefaults.bool(forKey: Self.workOfflineKey) || connectivity?.isReachable == false
     }
 
     /// Whether the Work Offline preference is on — a deliberate user choice, so status chrome
@@ -34,7 +37,7 @@ final class OnlineAvailability {
     /// (`DebouncedStatus`). Status display only.
     var isWorkOffline: Bool {
         _ = preferenceRevision
-        return userDefaults.bool(forKey: "schrift.workOffline")
+        return userDefaults.bool(forKey: Self.workOfflineKey)
     }
 
     /// Whether status chrome should read as offline: `isOffline` plus transport evidence
@@ -60,11 +63,11 @@ final class OnlineAvailability {
     var token: Token {
         Token(
             pathRevision: connectivity?.revision ?? 0, preferenceRevision: preferenceRevision,
-            workOffline: userDefaults.bool(forKey: "schrift.workOffline"))
+            workOffline: userDefaults.bool(forKey: Self.workOfflineKey))
     }
 
     func preferencesChanged() {
-        let workOffline = userDefaults.bool(forKey: "schrift.workOffline")
+        let workOffline = userDefaults.bool(forKey: Self.workOfflineKey)
         guard workOffline != lastWorkOffline else { return }
         lastWorkOffline = workOffline
         preferenceRevision += 1

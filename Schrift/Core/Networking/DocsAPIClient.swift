@@ -258,16 +258,16 @@ actor DocsAPIClient {
     /// A task-local, so it reaches every nested call without a parameter.
     @TaskLocal static var saveIsCurrent: (@Sendable () -> Bool)?
 
-    /// Set only by `refusalRead`: an HTML 403 is no answer (`DocsAPIErrorMapper.map`).
-    @TaskLocal static var htmlForbiddenIsNoAnswer = false
+    /// Set only by `refusalRead`: only a JSON 403/404 is a refusal (`DocsAPIErrorMapper.map`).
+    @TaskLocal static var requiresJSONRefusal = false
 
-    /// A read whose 404/403 may forget a page: sent only while `signIn` is current, and a proxy's,
-    /// WAF's or SSO gateway's HTML 403 is no answer (`.server(403)`), never `.forbidden`.
+    /// A read whose 404/403 may forget a page: sent only while `signIn` is current, and only an
+    /// `application/json` 403/404 counts (`.forbidden`/`.notFound`); any other is no answer.
     static func refusalRead<T>(
         signIn: (@Sendable () -> Bool)?, isolation: isolated (any Actor)? = #isolation,
         _ read: () async throws -> T
     ) async throws -> T {
-        try await $htmlForbiddenIsNoAnswer.withValue(true) {
+        try await $requiresJSONRefusal.withValue(true) {
             try await $saveIsCurrent.withValue(signIn, operation: read)
         }
     }
@@ -354,7 +354,7 @@ actor DocsAPIClient {
             }
         }
         let error = DocsAPIErrorMapper.map(
-            statusCode: httpResponse.statusCode, headers: headers, htmlForbiddenIsNoAnswer: Self.htmlForbiddenIsNoAnswer
+            statusCode: httpResponse.statusCode, headers: headers, requiresJSONRefusal: Self.requiresJSONRefusal
         )
         if error == .sessionExpired {
             onSessionExpired(startedAt)

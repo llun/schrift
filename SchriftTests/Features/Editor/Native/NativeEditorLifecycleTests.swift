@@ -485,7 +485,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-            fixture.defaults.set(true, forKey: "schrift.workOffline")
+            fixture.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
             fixture.model.availability.preferencesChanged()
             gate.open()
             await loading.value
@@ -556,7 +556,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             open.close()
 
             let requests = recorder.methods.count
-            fixture.defaults.set(true, forKey: "schrift.workOffline")
+            fixture.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
             await open.open(viewModel: fixture.model, isOffline: true)
             guard case .readOnly(.offlineCached) = open.route else {
                 return XCTFail("offline reopen must show the refreshed cache read-only: \(open.route)")
@@ -843,6 +843,35 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
+    /// A later open of a refused page that lands anywhere but "no longer available" — a failed open,
+    /// or an offline one with nothing on the device — drops the banner the refusal put up.
+    func testLaterOpenThatFailsDropsTheNoLongerAvailableBanner() async {
+        for isOffline in [false, true] {
+            let fixture = makeFixture()
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            stub(version: "6.0.0", state: Data(), status: 404)
+            let open = NativeEditorOpen()
+            defer { open.close() }
+            await open.open(viewModel: fixture.model, isOffline: false)
+            guard case .unavailable(.noLongerAvailable) = open.route else {
+                return XCTFail("the page is no longer available: \(open.route)")
+            }
+            assertNoLongerAvailable(fixture.model, "refused")
+
+            stub(version: "6.0.0", state: Data(), status: 500)
+            await open.retry(viewModel: fixture.model, isOffline: isOffline)
+            let expected: NativeOpenUnavailable = isOffline ? .offlineNeverOpened : .openFailed
+            guard case .unavailable(let reason) = open.route, reason == expected else {
+                return XCTFail("offline \(isOffline): expected \(expected), got \(open.route)")
+            }
+            XCTAssertFalse(fixture.model.isUnavailable, "offline \(isOffline)")
+            XCTAssertNil(fixture.model.errorKey, "offline \(isOffline)")
+        }
+    }
+
     /// A route 404, a config refusal, a 5xx and a transport failure are no answer about the page.
     func testOpenFailureThatIsNoAnswerAboutThePageKeepsItsCaches() async {
         let cases: [(name: String, status: Int, configStatus: Int, headers: [String: String], error: Error?)] = [
@@ -873,23 +902,33 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
-    /// A 404/403 from the `formatted-content` read that follows a native open closes the page and
-    /// deletes the replica the open just seeded once Django's `documents/{id}/` confirms it; Django
-    /// not refusing, a proxy's HTML 403 or a 5xx keeps the page.
+    /// A JSON 404/403 from the `formatted-content` read that follows a native open closes the page
+    /// and deletes the replica the open just seeded once Django's `documents/{id}/` confirms it with
+    /// a JSON 404/403; Django not refusing, a non-JSON 404/403 from either (a proxy's HTML 403, a
+    /// router's plain-text 404, an empty 403) or a 5xx keeps the page.
     func testRefusedFormattedReadAfterOpenClosesThePageAndDeletesItsCleanReplica() async {
         let html = ["Content-Type": "text/html; charset=utf-8"]
+        let text = ["Content-Type": "text/plain"]
+        let json = ["Content-Type": "application/json"]
         let cases:
             [(
                 name: String, status: Int, headers: [String: String], django: DjangoAnswer, closes: Bool,
                 djangoAsked: Int
             )] =
                 [
-                    ("404", 404, [:], DjangoAnswer(status: 404), true, 1),
-                    ("403", 403, [:], DjangoAnswer(status: 403), true, 1),
-                    ("403, Django 200", 403, [:], DjangoAnswer(status: 200), false, 1),
-                    ("404, Django proxy 403", 404, [:], DjangoAnswer(status: 403, headers: html), false, 1),
+                    ("404", 404, json, DjangoAnswer(status: 404), true, 1),
+                    ("403", 403, json, DjangoAnswer(status: 403), true, 1),
+                    ("403, Django 200", 403, json, DjangoAnswer(status: 200), false, 1),
+                    ("404, Django proxy 403", 404, json, DjangoAnswer(status: 403, headers: html), false, 1),
+                    ("404, Django plain-text 404", 404, json, DjangoAnswer(status: 404, headers: text), false, 1),
+                    (
+                        "403, Django empty 403", 403, json, DjangoAnswer(status: 403, headers: [:], body: Data()),
+                        false, 1
+                    ),
                     ("proxy 403", 403, html, DjangoAnswer(status: 403), false, 0),
-                    ("5xx", 500, [:], DjangoAnswer(status: 404), false, 0),
+                    ("plain-text 404", 404, text, DjangoAnswer(status: 404), false, 0),
+                    ("empty 403", 403, [:], DjangoAnswer(status: 403), false, 0),
+                    ("5xx", 500, json, DjangoAnswer(status: 404), false, 0),
                 ]
         for testCase in cases {
             let owner = UUID()
@@ -1061,28 +1100,70 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertNil(model.subpages, "the subpage rows on screen are cleared: \(message)", line: line)
     }
 
-    /// Unsent work keeps the caches its send or its undo still reads: an unsent native journal, a
-    /// queued deletion, and a queued save with its draft; so does a store of unsent work that
-    /// cannot be read. (A page created on this device never asks the server at all.)
+    /// Unsent work keeps the caches its send or its undo still reads, each on its own: an unsent
+    /// native journal, a queued deletion, a store of unsent work that cannot be read, a queued save
+    /// whose draft is gone, another account's save on the wire, and a create waiting to migrate
+    /// onto the page's server id. (A page created on this device never asks the server at all.)
     func testRefusalForgetsThePageOnlyWithNothingUnsent() {
-        let fixture = makeFixture(signedIn: UUID())
-        defer {
-            fixture.clean()
-            MockURLProtocol.reset()
+        enum Work: CaseIterable {
+            case nativeJournal, pendingDelete, unreadableDrafts, queuedSave, saveInFlight, checkpointedCreate
         }
-        let model = fixture.model
-        XCTAssertTrue(model.mayForgetPageAfterRefusal())
-        XCTAssertFalse(model.mayForgetPageAfterRefusal(hasUnsentNativeWork: true), "an unsent native journal")
-        model.saveCoordinator.recordPendingDelete(documentID: model.documentID, ownerUserID: UUID())
-        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "a queued deletion, for its undo")
-        model.saveCoordinator.cancelPendingDelete(documentID: model.documentID)
-        XCTAssertTrue(model.mayForgetPageAfterRefusal())
-        fixture.defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
-        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "an unreadable draft store")
-        fixture.defaults.removeObject(forKey: "dev.llun.Schrift.pendingDrafts")
-        model.saveCoordinator.enqueue(documentID: model.documentID, title: "Local", markdown: "Unsent")
-        XCTAssertNotNil(model.saveCoordinator.pendingSave(documentID: model.documentID))
-        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "a queued save")
+        for work in Work.allCases {
+            let owner = UUID()
+            let documentID = UUID()
+            let fixture = makeFixture(signedIn: owner, documentID: documentID) { defaults in
+                guard work == .checkpointedCreate else { return }
+                // On the fixture coordinator's origin (none given).
+                PendingDocumentCreateStore(userDefaults: defaults).save(
+                    PendingDocumentCreate(
+                        localID: UUID(), title: "Local", parentID: nil, createdAt: Date(),
+                        serverOrigin: "", ownerUserID: owner, syncedServerID: documentID))
+            }
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            let model = fixture.model
+            let coordinator = model.saveCoordinator
+            let drafts = PendingDraftStore(userDefaults: fixture.defaults, serverOrigin: model.client.serverOrigin)
+            if work != .checkpointedCreate { XCTAssertTrue(model.mayForgetPageAfterRefusal(), "\(work)") }
+            var hasUnsentNativeWork = false
+            switch work {
+            case .nativeJournal:
+                hasUnsentNativeWork = true
+            case .pendingDelete:
+                coordinator.recordPendingDelete(documentID: documentID, ownerUserID: owner)
+            case .unreadableDrafts:
+                fixture.defaults.set(Data("not json".utf8), forKey: PendingDraftStore.draftsKey)
+            case .queuedSave:
+                // Parked behind a conflict, so never sent; its draft is gone.
+                coordinator.recordConflict(documentID: documentID, serverUpdatedAt: Date())
+                coordinator.enqueue(documentID: documentID, title: "Local", markdown: "Unsent")
+                drafts.remove(documentID: documentID)
+                XCTAssertNotNil(coordinator.pendingSave(documentID: documentID))
+                XCTAssertFalse(coordinator.hasSaveInFlight(documentID: documentID))
+            case .saveInFlight:
+                // Another account's save, started while it was signed in, is still on the wire.
+                let other = UUID()
+                SignedInUserStore(userDefaults: fixture.defaults).remember(other)
+                coordinator.enqueue(documentID: documentID, title: "Theirs", markdown: "Sending")
+                SignedInUserStore(userDefaults: fixture.defaults).remember(owner)
+                drafts.remove(documentID: documentID, owner: other)
+                XCTAssertTrue(model.loadedSessionIsCurrent)
+                XCTAssertTrue(coordinator.hasSaveInFlight(documentID: documentID))
+                XCTAssertNil(coordinator.pendingSave(documentID: documentID))
+            case .checkpointedCreate:
+                XCTAssertTrue(coordinator.hasCheckpointedCreate(forServerID: documentID))
+                XCTAssertFalse(model.isLocalDocument)
+            }
+            // Each guard alone: nothing else names the page.
+            if work != .unreadableDrafts {
+                XCTAssertFalse(coordinator.hasDraftOnThisServerOrWaiting(documentID: documentID), "\(work)")
+                XCTAssertTrue(coordinator.canSafelyRemoveCleanReplicas, "\(work)")
+            }
+            XCTAssertFalse(
+                model.mayForgetPageAfterRefusal(hasUnsentNativeWork: hasUnsentNativeWork), "\(work) keeps the page")
+        }
     }
 
     /// A collaboration-route 404/403 can be an expired session, a proxy, a missing route or a
@@ -1094,6 +1175,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             ("401", DjangoAnswer(status: 401)),
             ("route 404", DjangoAnswer(status: 404, headers: ["Content-Type": "text/html"])),
             ("proxy 403", DjangoAnswer(status: 403, headers: ["Content-Type": "text/html; charset=utf-8"])),
+            ("plain-text 404", DjangoAnswer(status: 404, headers: ["Content-Type": "text/plain"])),
+            ("empty 403", DjangoAnswer(status: 403, headers: [:], body: Data())),
             ("5xx", DjangoAnswer(status: 500)),
             ("transport", DjangoAnswer(status: 200, headers: [:], error: URLError(.timedOut))),
         ]
@@ -1239,7 +1322,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 replicaGate.open()
                 mediaGate.open()
             }
-            let open = NativeEditorOpen(replicaHooks: .init(beforeMessage: { await replicaGate.passing() }))
+            let open = NativeEditorOpen(replicaHooks: .init(beforeMessage: { _ in await replicaGate.passing() }))
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: true, canUpdate: true)
             guard case .native(let session) = open.route, session.input != nil else {
@@ -1258,9 +1341,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             case .titleEdit:
                 fixture.model.updateNativeTitle("Renamed", scheduleSave: {})
             case .preparingMedia:
-                let preparing = NativeMediaUploads(scope: scope, queue: fixture.model.saveCoordinator)
+                // As the document screen makes them (`NativeEditorView`): the session sees them.
+                let preparing = session.makeMediaUploads(
+                    uploadsToServer: true, queue: fixture.model.saveCoordinator)
+                XCTAssertTrue(session.mediaUploads === preparing)
+                XCTAssertEqual(preparing.scope, scope)
                 uploads = preparing
-                session.mediaUploads = preparing
                 preparation = preparing.start(
                     .photo({
                         await mediaGate.passing()
@@ -1314,7 +1400,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        fixture.defaults.set(true, forKey: "schrift.workOffline")
+        fixture.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
         fixture.model.availability.preferencesChanged()
         gate.open()
         await loading.value
@@ -1345,7 +1431,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        fixture.defaults.set(true, forKey: "schrift.workOffline")
+        fixture.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
         fixture.model.availability.preferencesChanged()
         gate.open()
         await loading.value
@@ -1370,14 +1456,15 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             }
             let caches = seedPageCaches(fixture)
             let scope = try seedCleanReplica(fixture, owner: owner)
-            // Once armed, the replica's first message (the settle's drain) passes and its close waits.
-            let armed = Locked(false)
-            let seen = Counter()
+            // The session's close (its surface's detach, or the replica's close) waits; the settle's drain passes.
             let closeGate = Latch()
             defer { closeGate.open() }
             let open = NativeEditorOpen(
-                replicaHooks: .init(beforeMessage: {
-                    if armed.value, seen.next() >= 2 { await closeGate.passing() }
+                replicaHooks: .init(beforeMessage: { message in
+                    switch message {
+                    case .detach, .close: await closeGate.passing()
+                    default: break
+                    }
                 }))
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: true)
@@ -1387,13 +1474,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 version: "6.0.0", state: Data(), status: 404, django: DjangoAnswer(status: 404), djangoGate: djangoGate)
             let refresh = Task { await open.refresh(viewModel: fixture.model, isOffline: false) }
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-            armed.value = true
             djangoGate.open()
             await waitUntil { closeGate.waiting > 0 }
             guard case .loading = open.route else { return XCTFail("\(change): the session is closing: \(open.route)") }
             switch change {
             case .workOffline:
-                fixture.defaults.set(true, forKey: "schrift.workOffline")
+                fixture.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
                 fixture.model.availability.preferencesChanged()
             case .signIn:
                 // The page as the other account opens it is there.
@@ -1430,7 +1516,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
-        fixture.defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        fixture.defaults.set(Data("not json".utf8), forKey: PendingDraftStore.draftsKey)
         gate.open()
         await loading.value
         if case .unavailable(.noLongerAvailable) = open.route { XCTFail("the page is kept: \(open.route)") }
@@ -1486,7 +1572,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         configGate: MockURLProtocol.ResponseGate? = nil, onGatedCompletion: (@Sendable () -> Void)? = nil,
         markdown: String = "Exported offline content", recorder: RequestRecorder? = nil,
         formattedGate: MockURLProtocol.ResponseGate? = nil, configStatus: Int = 200,
-        formattedStatus: Int = 200, formattedHeaders: [String: String] = [:],
+        formattedStatus: Int = 200, formattedHeaders: [String: String] = ["Content-Type": "application/json"],
         stateHeaders: [String: String] = ["Content-Type": "application/json"],
         stateError: Error? = nil, django: DjangoAnswer? = nil, djangoGate: MockURLProtocol.ResponseGate? = nil,
         onRequest: (@Sendable (URLRequest) -> Void)? = nil
@@ -1499,7 +1585,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             if let django, components.dropLast().last == "documents", let id = components.last {
                 return .init(
                     statusCode: django.status, headers: django.headers,
-                    body: django.status == 200 ? Self.documentJSON(String(id)) : Data("{}".utf8), error: django.error,
+                    body: django.status == 200 ? Self.documentJSON(String(id)) : django.body, error: django.error,
                     releasedBy: djangoGate)
             }
             if request.url?.path.contains("formatted-content") == true {
@@ -1539,6 +1625,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     private struct DjangoAnswer {
         var status: Int
         var headers = ["Content-Type": "application/json"]
+        /// A refusal's body.
+        var body = Data("{}".utf8)
         var error: Error?
     }
 
@@ -1567,13 +1655,16 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
 
     private func makeFixture(
         connectivity: ConnectivityMonitor? = nil,
-        entryIntent: NewDocumentEntryIntent? = nil, signedIn owner: UUID? = nil
+        entryIntent: NewDocumentEntryIntent? = nil, signedIn owner: UUID? = nil, documentID: UUID = UUID(),
+        seed: (UserDefaults) -> Void = { _ in }
     ) -> Fixture {
         MockURLProtocol.reset()
         let suite = "NativeEditorLifecycleTests.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         // Before the model, which loads under the sign-in in front of it.
         if let owner { SignedInUserStore(userDefaults: defaults).remember(owner) }
+        // Before the coordinator, which reads its stores once.
+        seed(defaults)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let client = DocsAPIClient(
             baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
@@ -1594,7 +1685,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children, backgroundTasks: .noop,
             sleep: neverSleep)
         let model = EditorViewModel(
-            client: client, documentID: UUID(), title: "Fixture", saveCoordinator: coordinator,
+            client: client, documentID: documentID, title: "Fixture", saveCoordinator: coordinator,
             entryIntent: entryIntent,
             signedInUser: SignedInUserStore(userDefaults: defaults), contentCache: content, childrenCache: children,
             listCache: DocumentCacheStore(userDefaults: defaults),

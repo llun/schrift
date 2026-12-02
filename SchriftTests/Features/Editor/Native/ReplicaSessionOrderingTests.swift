@@ -94,8 +94,8 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
             operation, boundary in
             if operation == .append, boundary == .payloadWritten { disk.pass() }
         }
-        var before: (@Sendable () async -> Void)?
-        if let mailbox { before = { await mailbox.passing() } }
+        var before: (@Sendable (ReplicaMessage) async -> Void)?
+        if let mailbox { before = { _ in await mailbox.passing() } }
         let hooks = DocumentReplicaSession.Hooks(beforeMessage: before, onReplicaWork: work)
         let harness = try await makeHarness(interrupt: interrupt, hooks: hooks)
         addTeardownBlock {

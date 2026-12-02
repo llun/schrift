@@ -424,7 +424,7 @@ final class NativeSessionRegistryTests: NativeEditingTestCase {
         let handled = Locked(0)
         let mailbox = Latch(open: true)
         let harness = try await makeHarness(
-            hooks: DocumentReplicaSession.Hooks(beforeMessage: {
+            hooks: DocumentReplicaSession.Hooks(beforeMessage: { _ in
                 await mailbox.passing()
                 handled.update { $0 += 1 }
             }))

@@ -275,7 +275,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -313,7 +313,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -367,7 +367,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -406,7 +406,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -450,7 +450,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -494,7 +494,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -560,7 +560,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         let gated = Locked(false)
         let session = try await NativeEditorSession.seed(
             state: Self.emptyUpdate,
-            hooks: .init(beforeMessage: {
+            hooks: .init(beforeMessage: { _ in
                 if gated.value { await gate.passing() }
             }))
         addTeardownBlock { await session.close().value }
@@ -826,7 +826,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         let gated = Locked(false)
         let session = try await NativeEditorSession.seed(
             state: Self.emptyUpdate,
-            hooks: .init(beforeMessage: {
+            hooks: .init(beforeMessage: { _ in
                 if gated.value { await gate.passing() }
             }))
         addTeardownBlock { await session.close().value }
@@ -892,7 +892,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -930,7 +930,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let gated = Locked(false)
             let session = try await NativeEditorSession.seed(
                 state: Self.emptyUpdate,
-                hooks: .init(beforeMessage: {
+                hooks: .init(beforeMessage: { _ in
                     if gated.value { await gate.passing() }
                 }))
             addTeardownBlock { await session.close().value }
@@ -1068,7 +1068,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         let gated = Locked(false)
         let session = try await NativeEditorSession.seed(
             state: Self.emptyUpdate,
-            hooks: .init(beforeMessage: {
+            hooks: .init(beforeMessage: { _ in
                 if gated.value { await gate.passing() }
             }))
         addTeardownBlock { await session.close().value }

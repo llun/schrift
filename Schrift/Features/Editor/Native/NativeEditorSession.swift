@@ -962,8 +962,16 @@ final class NativeEditorSession {
         input?.hasUnsettledInput == true || children.allObjects.contains { $0.hasUnsettledInput }
     }
 
-    /// The document screen's uploads (`NativeEditorView`): bytes still being prepared are unsent work.
-    @ObservationIgnored weak var mediaUploads: NativeMediaUploads?
+    /// The document screen's uploads (`makeMediaUploads`): bytes still being prepared are unsent work.
+    @ObservationIgnored private(set) weak var mediaUploads: NativeMediaUploads?
+
+    /// The document screen's uploads for this session, which it holds; the session only looks at
+    /// them. `uploadsToServer` false: a page only this device knows, which cannot upload.
+    func makeMediaUploads(uploadsToServer: Bool, queue: DocumentSaveCoordinator) -> NativeMediaUploads {
+        let uploads = NativeMediaUploads(scope: uploadsToServer ? scope : nil, queue: queue)
+        mediaUploads = uploads
+        return uploads
+    }
 
     /// Reconnect fetches merge into the same owner. The session journals the
     /// new server bytes before any resulting patch is delivered.
@@ -1126,7 +1134,16 @@ final class NativeEditorOpen {
             }
         }
     }
-    private(set) var route: Route
+    private(set) var route: Route {
+        didSet {
+            // Wherever an open lands other than "no longer available", an earlier refusal's banner goes.
+            switch route {
+            case .loading, .unavailable(.noLongerAvailable): break
+            case .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
+                activeViewModel?.markAvailableAgain()
+            }
+        }
+    }
     /// True while a `.native` session is currently mounted on screen.
     var isNativeSessionRoute: Bool {
         if case .native = route { return true }
@@ -1482,8 +1499,6 @@ final class NativeEditorOpen {
             if isCurrent(request: request, viewModel: viewModel, account: account),
                 case .native(let session) = route
             {
-                // The page is back: an earlier refusal's banner goes.
-                viewModel.markAvailableAgain()
                 startOfflineCacheRefresh(viewModel: viewModel, request: request, account: account, session: session)
             }
         case .waitingClassicEdits:
@@ -2153,8 +2168,8 @@ final class NativeEditorOpen {
 
     /// A collaboration-route 404/403 may be an expired session, a proxy, a missing route or a
     /// transient ancestor-access recompute (a bare 403 is no evidence the page is gone). Only
-    /// Django's own 403 or API 404 for `documents/{id}/`, asked once under the same sign-in,
-    /// confirms it; any other outcome, a proxy's HTML 403 included, is no answer.
+    /// Django's own JSON 403 or 404 for `documents/{id}/`, asked once under the same sign-in,
+    /// confirms it; any other outcome, a non-JSON 403/404 included, is no answer.
     private static func djangoConfirmsRefusal(
         _ viewModel: EditorViewModel, signIn: (@Sendable () -> Bool)?
     ) async -> Bool {

@@ -1025,7 +1025,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let closeGate = Latch(open: true)
         defer { closeGate.open() }
         let open = NativeEditorOpen(
-            replicaHooks: .init(beforeMessage: { await closeGate.passing() }))
+            replicaHooks: .init(beforeMessage: { _ in await closeGate.passing() }))
         defer { open.close() }
 
         // 1. Open document A natively so `close()` creates a `closing` task on its replica.
