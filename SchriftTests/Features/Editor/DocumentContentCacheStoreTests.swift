@@ -300,6 +300,34 @@ final class DocumentContentCacheStoreTests: XCTestCase {
                 atPath: directory.appendingPathComponent("\(documentID.uuidString.lowercased()).json").path))
     }
 
+    /// A first launch that cannot list the cache or move a body leaves the move unfinished, and
+    /// the next launch tries again; a launch with no cache at all has nothing to move and is done.
+    func testAFailedMoveIntoTheAccountFolderIsRetriedAtTheNextLaunch() throws {
+        let defaults = makeDefaults(signedIn: accountA)
+        // A file where the cache folder goes: it cannot be listed.
+        XCTAssertTrue(FileManager.default.createFile(atPath: directory.path, contents: Data()))
+        DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
+        try FileManager.default.removeItem(at: directory)
+        DocumentContentCacheStore(directory: directory).save(makeEntry(markdown: "# Earlier"))
+        // A file where the account's folder goes: nothing can be moved into it.
+        let blocker = directory.appendingPathComponent(accountA.uuidString.lowercased())
+        XCTAssertTrue(FileManager.default.createFile(atPath: blocker.path, contents: Data()))
+        DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
+        let flat = directory.appendingPathComponent("\(documentID.uuidString.lowercased()).json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: flat.path), "still flat")
+
+        try FileManager.default.removeItem(at: blocker)
+        DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: defaults)
+        XCTAssertTrue(earlierBodyExists(of: accountA))
+
+        let noCache = makeDefaults(signedIn: accountA)
+        try FileManager.default.removeItem(at: directory)
+        DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: noCache)
+        DocumentContentCacheStore(directory: directory).save(makeEntry())
+        DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder(root: directory, userDefaults: noCache)
+        XCTAssertFalse(earlierBodyExists(of: accountA), "done at the launch with no cache")
+    }
+
     /// A response that lands after another account signed in is written nowhere.
     func testABodyFetchedUnderAnotherSessionIsNotWritten() {
         let defaults = makeDefaults(signedIn: accountA)
@@ -513,6 +541,53 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         moveEarlierBodiesIntoServerFolders(defaults)
 
         XCTAssertTrue(earlierBodyExists(of: accountA))
+    }
+
+    /// A replica folder that exists but cannot be listed may hold anyone's unsent work: bodies
+    /// are kept.
+    func testAnUnlistableReplicaFolderKeepsEarlierBodies() throws {
+        saveEarlierBody(of: accountA)
+        let defaults = makeDefaults(signedIn: accountA)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        // A file where the replica folder goes: it exists but cannot be listed.
+        XCTAssertTrue(
+            FileManager.default.createFile(
+                atPath: directory.appendingPathComponent("ReplicaDrafts").path, contents: Data()))
+
+        moveEarlierBodiesIntoServerFolders(defaults)
+
+        XCTAssertTrue(earlierBodyExists(of: accountA))
+    }
+
+    /// After a downgrade and re-upgrade a loose body can be newer than the server folder's copy:
+    /// of the two, the one written later is kept.
+    func testFilingAPageTheServerAlreadyCachesKeepsTheLaterWrittenCopy() throws {
+        let older = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+        saveEarlierBody(of: accountA, markdown: "# Loose, newer")
+        saveEarlierBody(of: accountA, id: older, markdown: "# Loose, older")
+        let defaults = makeDefaults(signedIn: accountA)
+        saveDraft(of: accountA, server: serverA, in: defaults)
+        saveDraft(of: accountA, id: older, server: serverA, in: defaults)
+        let store = accountStore(defaults, server: serverA)
+        store.save(makeEntry(markdown: "# Server A's, older"))
+        store.save(makeEntry(id: older, markdown: "# Server A's, newer"))
+        let account = directory.appendingPathComponent(accountA.uuidString.lowercased())
+        let server = account.appendingPathComponent(replicaDigest(Data(serverA.utf8)))
+        for (folder, id, seconds) in [
+            (account, documentID, 2_000.0), (server, documentID, 1_000), (account, older, 1_000),
+            (server, older, 2_000),
+        ] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSince1970: seconds)],
+                ofItemAtPath: folder.appendingPathComponent("\(id.uuidString.lowercased()).json").path)
+        }
+
+        store.fileLooseBodies(of: accountA, replicaStore: replicaStore)
+
+        XCTAssertEqual(store.content(for: documentID)?.markdown, "# Loose, newer")
+        XCTAssertEqual(store.content(for: older)?.markdown, "# Server A's, newer")
+        XCTAssertFalse(earlierBodyExists(of: accountA))
+        XCTAssertFalse(earlierBodyExists(of: accountA, id: older))
     }
 
     /// A body left loose is filed when the account's server names it and its unsent work now

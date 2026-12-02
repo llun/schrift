@@ -708,8 +708,9 @@ Design decisions:
   (signed out, or a login handover `/users/me/` has not confirmed) it reads nothing
   and writes nothing. Bodies an earlier build kept flat in `ContentCache/` are moved
   into the account signed in at the first launch of this build
-  (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, once behind a flag),
-  or deleted when none is known — they are re-downloadable. That includes a first launch with a
+  (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, behind a flag set once
+  `ContentCache/` was listed, or is absent, and every body moved or deleted), or deleted when
+  none is known — they are re-downloadable. That includes a first launch with a
   pending login handover: the account is forgotten before the move, so its flat bodies are
   deleted and re-download. The server is the one the store
   is bound to (`client.serverOrigin`, as drafts are; a store bound to none reads and writes
@@ -721,13 +722,18 @@ Design decisions:
   decides when it names one (its undo revives the page from that body; a draft on another
   server holds its own text); other work on two servers decides nothing. The signed-in
   account gets no fallback to the stored server: one account id can exist on two servers, and
-  a body cached on one must not be shown on the other. The rest are deleted to re-download,
+  a body cached on one must not be shown on the other. A body follows its work's recorded server,
+  and an earlier draft's server may itself have been inferred at launch (the signed-in account's
+  and ownerless drafts get the last confirmed server; see the drafts' server assignment below),
+  so when two servers share an account and page id a body can follow that inference. The rest are deleted to re-download,
   except one unsent work still names (or might: a pending store or replica folder that does
-  not read), which is kept loose in the account folder and shown nowhere until a sign-in, a
+  not read, or a replica root that cannot be listed), which is kept loose in the account folder and shown nowhere until a sign-in, a
   `/users/me/` or a draft repair that files that account's drafts also files it
-  (`fileLooseBodies`: only bodies whose unsent work now names that server; a loose copy of a
-  page the server already caches is dropped). The run's flag is set only when every file was
-  listed and moved or deleted, so a failure retries at the next launch. A body fetched or saved under
+  (`fileLooseBodies`: only bodies whose unsent work now names that server; where the server
+  already caches the page, the copy written later is kept). The run's flag is set
+  only when every file was listed and moved or deleted, so a failure retries at the next launch.
+  A queued deletion's undo still relies on the cached body, which a failed move or eviction can
+  remove, as before servers were recorded. A body fetched or saved under
   one sign-in is written only while that sign-in is still in front of us
   (`save(_:during:)`), so a late response reaches neither another account's folder nor a
   folder a sign-out wiped. A view model that outlives a re-login (Attachments) asks for the

@@ -113,24 +113,33 @@ final class DocumentContentCacheStore {
 
     /// Run once, at launch before any sign-in can name an account: bodies an earlier build kept
     /// in the flat `root` move into the account signed in at that moment. With none known they are
-    /// deleted — a re-downloadable cache, not unsent work. Files an older build writes there later
-    /// are never read, and go with the sign-out wipe of `root`.
+    /// deleted — a re-downloadable cache, not unsent work. The flag is set only once `root` was
+    /// listed (or is missing) and every file moved or deleted, so a failure retries at the next
+    /// launch. Files an older build writes there later are never read, and go with the sign-out
+    /// wipe of `root`.
     static func moveEarlierBodiesIntoAccountFolder(
         root: URL = defaultRoot, userDefaults: UserDefaults = .standard, fileManager: FileManager = .default
     ) {
         guard !userDefaults.bool(forKey: accountFoldersKey) else { return }
         let store = DocumentContentCacheStore(root: root, userDefaults: userDefaults, fileManager: fileManager)
         let account = store.signedInUser.userID.map { Self.accountFolder(root: root, owner: $0) }
-        let files = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "json" {
-            if let account {
-                store.ensureDirectory(account)
-                try? fileManager.moveItem(at: file, to: account.appendingPathComponent(file.lastPathComponent))
-            } else {
-                try? fileManager.removeItem(at: file)
+        var succeeded = true
+        var files: [URL] = []
+        if fileManager.fileExists(atPath: root.path) {
+            do {
+                files = try fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            } catch {
+                succeeded = false
             }
         }
-        userDefaults.set(true, forKey: accountFoldersKey)
+        for file in files where file.pathExtension == "json" {
+            if let account {
+                succeeded = store.place(file, in: account) && succeeded
+            } else {
+                succeeded = (try? fileManager.removeItem(at: file)) != nil && succeeded
+            }
+        }
+        if succeeded { userDefaults.set(true, forKey: accountFoldersKey) }
     }
 
     /// Run at launch after `moveEarlierBodiesIntoAccountFolder` and the drafts' server
@@ -209,15 +218,22 @@ final class DocumentContentCacheStore {
         }
     }
 
-    /// Moves a loose body into a server folder. When that server already caches the page, its copy
-    /// is newer than one from before servers were recorded, and the loose copy goes instead.
+    /// Moves a loose body into `folder`. When the folder already holds the page, the copy written
+    /// later stays and the other goes: after a downgrade and re-upgrade the loose one can be newer.
     private func place(_ file: URL, in folder: URL) -> Bool {
         ensureDirectory(folder)
         let destination = folder.appendingPathComponent(file.lastPathComponent)
         if fileManager.fileExists(atPath: destination.path) {
-            return (try? fileManager.removeItem(at: file)) != nil
+            guard let loose = modificationDate(of: file), let kept = modificationDate(of: destination), loose > kept
+            else { return (try? fileManager.removeItem(at: file)) != nil }
+            // A failed move after this removal leaves the loose copy for the retry.
+            guard (try? fileManager.removeItem(at: destination)) != nil else { return false }
         }
         return (try? fileManager.moveItem(at: file, to: destination)) != nil
+    }
+
+    private func modificationDate(of file: URL) -> Date? {
+        (try? fileManager.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
     /// Unsent work on the device that names a page, and the server it was recorded for: drafts,
