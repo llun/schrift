@@ -1,0 +1,58 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 109,121
+Schrift/Features/Home/HomeViewModel.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 164
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_ad28dc640bfc33 744-746
+docs/standards/persistence.md
+  s_4fb28ab57323fe::t_63d577d91ca62e 65-66
+  s_4fb28ab57323fe::t_4274ffbfc104d6 64
+  s_4fb28ab57323fe::t_ad28dc640bfc33 62-63,341-343
+SchriftTests/Features/Editor/DocumentContentCacheStoreTests.swift
+  s_4fb28ab57323fe::t_5553890c1cc939 55-58,62-64,219-221,289,410-415,576-605,607-610
+  s_4fb28ab57323fe::t_019ca9c58054fc 606
+  s_4fb28ab57323fe::t_62cc162e6fec74 611
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 941-951
+Schrift/Features/Search/SearchViewModel.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 166-168
+Schrift/App/RootView.swift
+  s_4fb28ab57323fe::t_df67fc2045b4a0 353
+Schrift/Features/Profile/AttachmentsViewModel.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 102
+SchriftTests/Features/Shared/SharedViewModelTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 612-622
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 102
+SchriftTests/Features/Profile/AttachmentsViewModelTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 227-233
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 450-462
+  s_4fb28ab57323fe::t_06e4a56bccfa0c 9-11,14-17,23
+Schrift/Features/Shared/SharedViewModel.swift
+  s_4fb28ab57323fe::t_bd9b7d2d7cd458 55
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 688-700
+SchriftTests/Features/Editor/DocumentSaveCoordinatorServerTests.swift
+  s_4fb28ab57323fe::t_4abd31bc675cac 292-317
+Schrift/Features/Editor/DocumentContentCacheStore.swift
+  s_4fb28ab57323fe::t_70b0cdb629cf86 170-172,218-220,291-292
+  s_4fb28ab57323fe::t_df67fc2045b4a0 89-92,94-109,112,142-143,178-179
+  s_4fb28ab57323fe::t_8f32ace7961261 206-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1be2dbd63e859ac06e456fb2910a10bb4db40aec",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
