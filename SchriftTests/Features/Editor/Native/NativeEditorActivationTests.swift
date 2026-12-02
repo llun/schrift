@@ -36,7 +36,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let env = makeEnvironment()
         defer { env.clean() }
         ServerStub(owner: owner, state: seedState()).install()
-        PendingDraftStore(userDefaults: env.defaults).save(
+        PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: env.model.documentID, title: "Theirs", markdown: "Unsynced elsewhere",
                 updatedAt: Date(), ownerUserID: UUID()))
@@ -131,7 +131,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         NativeEditorDiagnosticsStore.shared.reset()
         let inspectEnv = makeEnvironment()
         defer { inspectEnv.clean() }
-        PendingDraftStore(userDefaults: inspectEnv.defaults).save(
+        PendingDraftStore(userDefaults: inspectEnv.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: inspectEnv.model.documentID, title: "Theirs", markdown: "Unsynced elsewhere",
                 updatedAt: Date(), ownerUserID: UUID()))
@@ -872,7 +872,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let env = makeEnvironment()
         defer { env.clean() }
         ServerStub(owner: owner, state: seedState()).install()
-        PendingDraftStore(userDefaults: env.defaults).save(
+        PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(documentID: env.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
 
         let open = NativeEditorOpen()
@@ -1039,7 +1039,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let env = makeEnvironment()
         defer { env.clean() }
         let scope = try seedReplica(env, typed: "secret body")
-        let draftStore = PendingDraftStore(userDefaults: env.defaults)
+        let draftStore = PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org")
         let manifest = try XCTUnwrap(env.replicaStore.manifest(for: scope))
         draftStore.save(
             PendingDraft(
@@ -1219,7 +1219,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         let scope = try seedReplica(env, typed: nil)
         try env.replicaStore.remove(for: scope)
         XCTAssertTrue(env.ownership.mark(scope))
-        PendingDraftStore(userDefaults: env.defaults).save(
+        PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: env.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
         let open = NativeEditorOpen()
@@ -1400,7 +1400,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 client: env.model.client, documentID: env.model.documentID, title: env.model.title,
                 saveCoordinator: DocumentSaveCoordinator(
                     client: env.model.client,
-                    draftStore: PendingDraftStore(userDefaults: env.defaults),
+                    draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
                     replicaStore: env.replicaStore,
                     contentCache: env.model.contentCache,
                     createStore: PendingDocumentCreateStore(userDefaults: env.defaults),
@@ -1444,7 +1444,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             XCTAssertTrue(env.ownership.mark(scope))
             let relaunchedCoordinator = DocumentSaveCoordinator(
                 client: env.model.client,
-                draftStore: PendingDraftStore(userDefaults: env.defaults),
+                draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
                 replicaStore: env.replicaStore,
                 contentCache: env.model.contentCache,
                 createStore: creates,
@@ -2105,9 +2105,10 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertNil(env.model.saveCoordinator.conflict(for: env.documentID), "A's hold is not shown to B")
         XCTAssertNil(env.model.saveCoordinator.storedDraft(documentID: env.documentID), "never shown to B")
         let preservedDraft = try XCTUnwrap(
-            PendingDraftStore(userDefaults: env.defaults).allDraftsOfEveryAccount().first {
-                $0.documentID == env.documentID
-            })
+            PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org")
+                .allDraftsOfEveryAccount().first {
+                    $0.documentID == env.documentID
+                })
         XCTAssertNotNil(preservedDraft.conflictServerUpdatedAt)
         XCTAssertNotNil(try env.replicaStore.restore(for: aScope))
         XCTAssertEqual(
@@ -2182,7 +2183,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 syncedAt: cachedDate))
 
         // Stage a classic (replica == nil) PendingDraft.
-        PendingDraftStore(userDefaults: env.defaults).save(
+        PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: env.documentID, title: "Stale Classic Draft Title", markdown: "Classic",
                 updatedAt: Date(), replica: nil))
@@ -2362,7 +2363,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let otherOriginCoordinator = DocumentSaveCoordinator(
             client: otherOriginClient,
-            draftStore: PendingDraftStore(userDefaults: env.defaults),
+            draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://other.example.org"),
             replicaStore: env.replicaStore,
             contentCache: DocumentContentCacheStore(directory: env.directory),
             createStore: PendingDocumentCreateStore(userDefaults: env.defaults),
@@ -2486,7 +2487,9 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 directory: directory.appendingPathComponent("ReplicaDrafts"),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
             let coordinator = DocumentSaveCoordinator(
-                client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+                client: client,
+                draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
+                replicaStore: replicaStore,
                 contentCache: content, createStore: PendingDocumentCreateStore(userDefaults: defaults),
                 deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
                 attachmentStore: PendingAttachmentStore(
@@ -2505,7 +2508,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         return Environment(
             model: model, defaults: defaults, suite: suite, directory: directory, ownership: ownership,
             replicaStore: model.saveCoordinator.replicaStore,
-            drafts: PendingDraftStore(userDefaults: defaults),
+            drafts: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
             creates: PendingDocumentCreateStore(userDefaults: defaults),
             documentID: documentID, makeModel: makeModel)
     }

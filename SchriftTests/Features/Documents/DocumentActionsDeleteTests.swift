@@ -99,7 +99,7 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
             .appendingPathComponent("DocumentActionsTests/\\(UUID().uuidString)", isDirectory: true)
         cacheDirectories.append(replicaDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),

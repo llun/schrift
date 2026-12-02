@@ -69,6 +69,29 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
         XCTAssertTrue(drafts.allDraftsOfEveryAccount().contains { $0.documentID == documentID }, "never deleted")
     }
 
+    /// Drafts the launch left without a server (another account's then) go to the server that
+    /// account's next confirmed sign-in is on, and nobody else's move.
+    func testAConfirmedSignInPlacesThatAccountsDraftsTheLaunchLeftWithoutAServer() throws {
+        // Unbound: saves with no server, as the launch leaves another account's earlier drafts.
+        let earlier = PendingDraftStore(userDefaults: userDefaults)
+        let mine = UUID()
+        let theirs = UUID()
+        earlier.save(
+            PendingDraft(documentID: mine, title: "B's", markdown: "Unsent", updatedAt: Date(), ownerUserID: accountB))
+        earlier.save(
+            PendingDraft(documentID: theirs, title: "A's", markdown: "Theirs", updatedAt: Date(), ownerUserID: accountA)
+        )
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
+
+        try store.signIn(serverURL: serverURL, userID: accountB)
+
+        let onServer = PendingDraftStore(userDefaults: userDefaults, serverOrigin: "https://docs.llun.dev")
+        XCTAssertEqual(onServer.draft(for: mine)?.markdown, "Unsent")
+        XCTAssertNil(onServer.draft(for: theirs, owner: accountA), "another account's waits for its own sign-in")
+        XCTAssertEqual(earlier.draft(for: theirs, owner: accountA)?.markdown, "Theirs", "untouched")
+    }
+
     /// The forget is one-shot: a launch that already forgot must not forget again, or an offline
     /// launch stays read-only for good even though the restored cookies are valid. The launch is
     /// the forget plus the store that restores the snapshot, which consumes the flag.

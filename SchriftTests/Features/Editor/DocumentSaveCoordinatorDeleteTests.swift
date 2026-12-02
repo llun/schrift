@@ -60,7 +60,7 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
                 SignedInUserStore(userDefaults: fresh).remember(user)
                 return fresh
             }()
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(

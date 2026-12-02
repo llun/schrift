@@ -442,7 +442,7 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             let env = makeEnvironment()
             defer { env.clean() }
             try seedReplica(env)
-            let draftStore = PendingDraftStore(userDefaults: env.defaults)
+            let draftStore = PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org")
             draftStore.save(
                 PendingDraft(
                     documentID: env.documentID, title: "Draft", markdown: "Draft", updatedAt: Date(),
@@ -841,7 +841,8 @@ final class NativeEditUnavailableReasonTests: DocumentEngineTestCase {
             directory: directory.appendingPathComponent("ReplicaDrafts"),
             ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: content, createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             attachmentStore: PendingAttachmentStore(

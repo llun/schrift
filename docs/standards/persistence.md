@@ -86,10 +86,11 @@
   never the singleton. Metadata caches are **not** cleared on sign-out — a
   recorded decision; neither are unsaved drafts in `PendingDraftStore` (full
   document text, deliberately backup-included so unsaved work survives; each is
-  stamped with its account's **`ownerUserID`** and keyed `<owner>|<document>`, and
-  only that account is shown or replays it — nobody while the account is unknown —
-  while the backup, purge, photo-collection and conflict-hold protections read every
-  account's through `allDraftsOfEveryAccount()`. Nothing writes a draft while the
+  stamped with its account's **`ownerUserID`** and its server's **`serverOrigin`** and
+  keyed `<owner>|<document>|<server>`, and only that account on that server is shown or
+  replays it — nobody while the account is unknown — while the backup, purge and
+  photo-collection protections read every account's on every server through
+  `allDraftsOfEveryAccount()`. Nothing writes a draft while the
   account is unknown (pages are read-only then, and the coordinator writes no
   owner-less draft), so a bare `<document>` key or an `unknown-<epoch>|<document>`
   slot is only an earlier build's unplaceable draft, read and never replaced (`save`
@@ -299,7 +300,13 @@
 - **Work from before account scoping is assigned once, in `SchriftApp.init`** — before
   any sign-in can name an account: `PendingDraftStore.assignOwnersToEarlierDrafts()`
   and `DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()` give it to the
-  account signed in at that moment, each behind its own UserDefaults flag. With none
+  account signed in at that moment, and `assignServersToEarlierDrafts()` gives drafts
+  with no server to the stored server (a native draft, a pending create's draft or one naming
+  a queued photo to its own; ownerless drafts and the signed-in account's to the stored
+  server — any other owned draft waits, shown nowhere, until its server next names that
+  account (a confirmed sign-in, `/users/me/` on Home or Profile, or a repair while signed in)
+  and files it; only an ownerless draft with no server ever stored
+  stays set aside), each behind its own UserDefaults flag. With no account
   known, drafts are set aside (kept, shown to nobody) and flat cached bodies are
   deleted. Draft blobs that do not decode yet are recorded with that same account, which
   is what `recoverQuarantinedDrafts` gives their ownerless drafts. Unowned drafts an

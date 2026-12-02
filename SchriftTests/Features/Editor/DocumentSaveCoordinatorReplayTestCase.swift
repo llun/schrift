@@ -59,7 +59,8 @@ class DocumentSaveCoordinatorReplayTestCase: XCTestCase {
                 SignedInUserStore(userDefaults: fresh).remember(user)
                 return fresh
             }()
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        // Bound to the client's server, as the production coordinator's store is.
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let lists = DocumentCacheStore(userDefaults: defaults)
         let children = DocumentChildrenCacheStore(userDefaults: defaults)

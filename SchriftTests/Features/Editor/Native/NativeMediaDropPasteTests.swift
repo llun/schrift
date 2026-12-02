@@ -141,7 +141,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
             cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: harness.store,
             contentCache: DocumentContentCacheStore(directory: dir.appendingPathComponent("cache")),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
@@ -835,7 +835,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
             client: DocsAPIClient(
                 baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
                 cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: localDefaults),
+            draftStore: PendingDraftStore(userDefaults: localDefaults, serverOrigin: Self.origin),
             replicaStore: ReplicaStore(directory: localDir.appendingPathComponent("replicas")),
             contentCache: DocumentContentCacheStore(directory: localDir.appendingPathComponent("cache")),
             createStore: PendingDocumentCreateStore(userDefaults: localDefaults),

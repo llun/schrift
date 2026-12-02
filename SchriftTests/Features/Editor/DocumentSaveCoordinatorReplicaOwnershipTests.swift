@@ -40,7 +40,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let suite = "DocumentSaveCoordinatorReplicaOwnershipTests.\(UUID().uuidString)"
         draftSuiteNames.append(suite)
         let defaults = UserDefaults(suiteName: suite)!
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let listCache = DocumentCacheStore(userDefaults: defaults)
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let ownership = ReplicaOwnershipStore(userDefaults: ownershipDefaults)
@@ -191,7 +191,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         defaults.set(Data([0xff]), forKey: "dev.llun.Schrift.replicaOwnership")
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: defaults),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
@@ -211,7 +211,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let suite = "SignOutPurgeTests.\(UUID().uuidString)"
         draftSuiteNames.append(suite)
         let defaults = UserDefaults(suiteName: suite)!
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)
         let deleteStore = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachmentStore = PendingAttachmentStore(
@@ -311,7 +311,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             let defaults = UserDefaults(suiteName: suite)!
             defaults.set(Data([0xff]), forKey: corruptKey)
 
-            let drafts = PendingDraftStore(userDefaults: defaults)
+            let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
             let createStore = PendingDocumentCreateStore(userDefaults: defaults)
             let deleteStore = PendingDocumentDeleteStore(userDefaults: defaults)
             let attachmentStore = PendingAttachmentStore(
@@ -397,7 +397,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts.\(UUID().uuidString)", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         ServerConfigStore(userDefaults: defaults).remember(
@@ -526,7 +526,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts.\(UUID().uuidString)", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let registry = NativeSessionRegistry()
 
@@ -615,7 +615,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
             let coordinator = DocumentSaveCoordinator(
                 client: client,
-                draftStore: PendingDraftStore(userDefaults: defaults),
+                draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
                 replicaStore: store,
                 cleanReplicaByteLimit: 1,
                 contentCache: DocumentContentCacheStore(directory: cacheDirectory),
@@ -644,7 +644,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts.\(UUID().uuidString)", isDirectory: true)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let contentCache = DocumentContentCacheStore(
             directory: cacheDirectory.appendingPathComponent("ContentCache.\(UUID().uuidString)", isDirectory: true))
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })

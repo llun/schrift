@@ -40,7 +40,7 @@ final class MoveDocumentViewModelTests: XCTestCase {
             .appendingPathComponent("MoveDocumentViewModelTests/\(UUID().uuidString)", isDirectory: true)
         cacheDirectories.append(cacheDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),

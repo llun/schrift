@@ -38,7 +38,7 @@ final class OfflineAvailabilityTests: XCTestCase {
             session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         cache = DocumentContentCacheStore(directory: directory)
         SignedInUserStore(userDefaults: defaults).remember(UUID())
-        drafts = PendingDraftStore(userDefaults: defaults)
+        drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         coordinator = DocumentSaveCoordinator(
             client: client, draftStore: drafts,
             replicaStore: ReplicaStore(

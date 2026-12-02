@@ -45,7 +45,8 @@ class EditorViewModelTestCase: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let suiteName = "EditorViewModelTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
-        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let draftStore = PendingDraftStore(
+            userDefaults: UserDefaults(suiteName: suiteName)!, serverOrigin: "https://docs.example.org")
         // Drafts are shown and replayed only for the signed-in account they belong to.
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(
             UUID(uuidString: "11111111-1111-4111-8111-111111111111"))
@@ -112,7 +113,7 @@ class EditorViewModelTestCase: XCTestCase {
         let suiteName = "EditorViewModelTests.local.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         let childrenCache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)

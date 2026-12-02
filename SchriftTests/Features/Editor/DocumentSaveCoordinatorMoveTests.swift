@@ -48,7 +48,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let listCache = DocumentCacheStore(userDefaults: defaults)
         let childrenCache = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
@@ -117,7 +117,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         env.creates.save(record)
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: env.defaults),
+            draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
             replicaStore: ReplicaStore(
                 directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
@@ -170,7 +170,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
             title: "Grandchild", parentID: documentID, ownerUserID: ownerID)
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: env.defaults),
+            draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
             replicaStore: ReplicaStore(
                 directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
@@ -435,7 +435,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         // A record with a fresh coordinator, so the checkpoint is read from disk.
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: env.defaults),
+            draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
             replicaStore: ReplicaStore(
                 directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),
@@ -507,7 +507,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
 
         let coordinator = DocumentSaveCoordinator(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
-            draftStore: PendingDraftStore(userDefaults: env.defaults),
+            draftStore: PendingDraftStore(userDefaults: env.defaults, serverOrigin: "https://docs.example.org"),
             replicaStore: ReplicaStore(
                 directory: env.cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: env.defaults)),

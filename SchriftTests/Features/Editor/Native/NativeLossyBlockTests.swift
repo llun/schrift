@@ -96,7 +96,7 @@ final class NativeLossyBlockTests: NativeEditingTestCase {
             baseURL: URL(string: "https://example.test/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
         return DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://example.test"),
             replicaStore: harness.store, contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             listCache: DocumentCacheStore(userDefaults: defaults), backgroundTasks: .noop, sleep: neverSleep)
     }

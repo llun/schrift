@@ -118,6 +118,12 @@ final class SessionStore {
     /// image bytes survive offline relaunch; rotated whenever cookies change hands.
     private(set) var imageCacheSessionID: UUID?
 
+    /// The server address the last confirmed sign-in stored. Read it before constructing a store
+    /// when it matters: `init` forgets an address carrying credentials while signed out.
+    static func storedServerURL(userDefaults: UserDefaults = .standard) -> URL? {
+        userDefaults.url(forKey: serverURLKey)
+    }
+
     /// A definite "no sign-in marker": a Keychain read that fails (the device locked) is not
     /// one. `SchriftApp.init` clears the login web view's store on it, once per launch — not
     /// here, since SwiftUI may construct this store again while a sign-in is under way.
@@ -256,6 +262,11 @@ final class SessionStore {
         // so an interruption cannot restore new credentials with old images.
         forgetSignedInIdentity()
         signedInUser.remember(userID)
+        // Drafts from before servers were recorded that the launch left for this account, now that
+        // the server has named it.
+        if let userID, let origin = siteOrigin(for: serverURL) {
+            PendingDraftStore(userDefaults: userDefaults, serverOrigin: origin).assignServerToDraftsOf(userID)
+        }
         let cookiesPersisted = persistSessionCookies(for: serverURL)
         // The forget flag goes only with the cookies it was raised for: a failed snapshot leaves
         // the previous account's cookies in the Keychain, so the next launch must still forget

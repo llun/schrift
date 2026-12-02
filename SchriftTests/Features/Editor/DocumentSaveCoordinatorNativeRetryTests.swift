@@ -46,7 +46,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         try adapter.record(
             NativeEditCommand(id: UUID(), baseRevision: 0, blockID: "one", range: 0..<0, replacement: "x"),
             update: update)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let listCache = DocumentCacheStore(userDefaults: defaults)
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
