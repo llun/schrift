@@ -1136,14 +1136,20 @@ final class NativeEditorOpen {
     }
     private(set) var route: Route {
         didSet {
-            // Wherever an open lands other than "no longer available", an earlier refusal's banner goes.
+            // Wherever an open lands other than "no longer available", this open's own refusal
+            // banner goes. Only that one: a banner a conflict or deletion raised stays until the
+            // server puts content back (`.state` below).
             switch route {
             case .loading, .unavailable(.noLongerAvailable): break
             case .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly:
+                guard showsRefusalBanner else { break }
+                showsRefusalBanner = false
                 activeViewModel?.markAvailableAgain()
             }
         }
     }
+    /// Set when `showNoLongerAvailable` raised the banner, so only that banner is cleared by a later landing.
+    private var showsRefusalBanner = false
     /// True while a `.native` session is currently mounted on screen.
     var isNativeSessionRoute: Bool {
         if case .native = route { return true }
@@ -1499,6 +1505,8 @@ final class NativeEditorOpen {
             if isCurrent(request: request, viewModel: viewModel, account: account),
                 case .native(let session) = route
             {
+                // The server put the page back: any earlier 404/403 banner goes.
+                viewModel.markAvailableAgain()
                 startOfflineCacheRefresh(viewModel: viewModel, request: request, account: account, session: session)
             }
         case .waitingClassicEdits:
@@ -2614,6 +2622,7 @@ final class NativeEditorOpen {
     private func showNoLongerAvailable(viewModel: EditorViewModel, diagnosticsMarker: Int?) {
         showUnavailable(.noLongerAvailable, viewModel: viewModel)
         viewModel.recordNativeUnavailableError(after: diagnosticsMarker)
+        showsRefusalBanner = true
     }
 
     /// The native error state's Retry: close, then run the open again.

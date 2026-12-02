@@ -75,9 +75,9 @@ enum DocsAPIErrorMapper {
         case 404:
             // DRF answers a missing *object* with JSON (`{"detail": "Not found."}`); Django
             // answers a missing *route* with its HTML 404 page. Only positive evidence of
-            // HTML downgrades to `.routeNotFound` — an empty or unlabelled 404 stays
+            // HTML downgrades to `.routeNotFound` — elsewhere an empty or unlabelled 404 stays
             // `.notFound`, because the delete and cache-purge paths key off it and must not
-            // silently stop firing.
+            // silently stop firing; on a refusal read only JSON counts.
             if isHTML(headers) { return .routeNotFound }
             return requiresJSONRefusal && !isJSON(headers) ? .server(statusCode: 404) : .notFound
         case 429:

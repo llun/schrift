@@ -135,7 +135,8 @@ final class EditorViewModel {
     /// A 404/403 declared the document gone. Unlike a delete this is **recoverable**
     /// — the screen stays mounted with its pull-to-refresh, and a 404 can still be a proxy
     /// hiccup (only an *HTML* 404 is separated out, as `.routeNotFound`, and never lands
-    /// here). It is discharged by a fetch that puts content back on screen
+    /// here). It is discharged by a fetch that puts content back on screen, or — for the
+    /// native open's own refusal banner — by a later open landing anywhere else
     /// (`markAvailableAgain`).
     private(set) var isUnavailable = false
     private let entryIntent: NewDocumentEntryIntent?
@@ -405,8 +406,8 @@ final class EditorViewModel {
         }
     }
 
-    /// A 200 whose body actually put content back on screen is the server saying the
-    /// document is back, so the terminal 404/403 message is discharged.
+    /// The terminal 404/403 message is discharged: by a 200 whose body put content back on
+    /// screen, or by a later native open landing elsewhere after its own refusal banner.
     func markAvailableAgain() {
         guard isUnavailable else { return }
         isUnavailable = false
