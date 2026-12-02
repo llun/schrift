@@ -555,13 +555,29 @@ final class ReplicaStore: Sendable {
         for scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
     ) -> Bool {
         Self.io.withLock { _ in
-            guard let entry = try? folder(for: scope), case .manifest(let manifest) = read(folder: entry),
-                isCleanLocked(
-                    manifest: manifest, in: entry, keepingDocumentIDs: keepingDocumentIDs,
-                    keepingScopes: keepingScopes)
+            guard isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
             else { return false }
             return (try? removeLocked(for: scope)) != nil
         }
+    }
+
+    /// Whether `removeIfClean` would remove `scope`'s replica now (an unreadable manifest or
+    /// `provisional.json` is not clean).
+    @MainActor
+    func isClean(_ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>) -> Bool {
+        Self.io.withLock { _ in
+            isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+        }
+    }
+
+    private func isCleanLocked(
+        _ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
+    ) -> Bool {
+        guard let entry = try? folder(for: scope), case .manifest(let manifest) = read(folder: entry) else {
+            return false
+        }
+        return isCleanLocked(
+            manifest: manifest, in: entry, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
     }
 
     /// Evicts least-recently-opened clean replicas until total bytes on disk are at

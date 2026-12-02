@@ -504,32 +504,29 @@ final class EditorViewModel {
         childrenGeneration += 1
     }
 
-    /// Opening this page got a 404 or 403 about the page itself: purge its cached copies, as a
-    /// definitive 404/403 always has. Returns whether it did; the caller then closes the page
-    /// (`NativeEditorOpen.closeRefusedPage`).
+    /// Opening this page got a confirmed 404 or 403 about the page itself: may its cached copies
+    /// go, as a definitive 404/403's always have? The caller then closes the page and shows the
+    /// terminal state, which purges them (`NativeEditorOpen.closeRefusedPage`, `becomeUnavailable`).
     ///
     /// Never while unsent work names the page — any account's draft on this server or waiting for
     /// one, a queued or in-flight save, a pending create or deletion, a queued photo, or unsent
     /// native work (`hasUnsentNativeWork`): the headless native save takes its title and baseline
     /// from the cached body, and a revived deletion its markdown, so the cache stays for as long
-    /// as that work can still be sent.
-    @discardableResult
-    func purgeCachedCopiesAfterRefusedOpen(hasUnsentNativeWork: Bool = false) -> Bool {
-        guard loadedSessionIsCurrent, !hasUnsentNativeWork, !isLocalDocument, !isDocumentPendingDelete,
-            !saveCoordinator.hasCheckpointedCreate(forServerID: documentID),
-            !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID),
-            saveCoordinator.pendingSave(documentID: documentID) == nil,
-            !saveCoordinator.hasSaveInFlight(documentID: documentID),
-            !saveCoordinator.hasPendingAttachments(documentID: documentID)
-        else { return false }
-        purgeCachedCopies()
-        return true
+    /// as that work can still be sent. Nor while a store of unsent work cannot be read.
+    func mayForgetPageAfterRefusal(hasUnsentNativeWork: Bool = false) -> Bool {
+        loadedSessionIsCurrent && !hasUnsentNativeWork && !isLocalDocument && !isDocumentPendingDelete
+            && saveCoordinator.canSafelyRemoveCleanReplicas
+            && !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
+            && !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID)
+            && saveCoordinator.pendingSave(documentID: documentID) == nil
+            && !saveCoordinator.hasSaveInFlight(documentID: documentID)
+            && !saveCoordinator.hasPendingAttachments(documentID: documentID)
     }
 
     /// Refreshes the offline cache for a native reader without touching the on-screen
     /// replica: a closed open, a sign-out or a deletion never re-caches the body.
-    /// A 404/403 that is still current is handed to `onRefused` with the diagnostics marker
-    /// taken before the read, then thrown.
+    /// A 404/403 that is still current, under the sign-in the read was sent with, is handed to
+    /// `onRefused` with the diagnostics marker taken before the read, then thrown.
     func refreshOfflineCacheForNativeReader(
         isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false },
         onRefused: (_ diagnosticsMarker: Int?) async -> Void = { _ in }
@@ -540,11 +537,16 @@ final class EditorViewModel {
         let token = availability.token
         let marker = saveCoordinator.saveMarker(documentID: documentID)
         let diagnosticsMarker = diagnostics?.marker()
+        // A cookie handover moves the sign-in before the cookies: a refusal sent with another
+        // login's cookies says nothing about this account's page.
+        let signIn = saveCoordinator.signInIsCurrent?()
         let fetched: FormattedDocumentContent
         do {
-            fetched = try await client.formattedContent(documentID: documentID)
+            fetched = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                try await client.formattedContent(documentID: documentID)
+            }
         } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-            if !Task.isCancelled, availability.permitsResponse(for: token), isCurrent() {
+            if !Task.isCancelled, availability.permitsResponse(for: token), isCurrent(), signIn?() != false {
                 await onRefused(diagnosticsMarker)
             }
             throw error

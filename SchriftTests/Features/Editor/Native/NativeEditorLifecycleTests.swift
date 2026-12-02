@@ -832,10 +832,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             }
             XCTAssertTrue(caches.arePurged, "a \(status) on open must purge the page's caches")
             assertNoLongerAvailable(fixture.model, "\(status)")
+            XCTAssertFalse(nativeOpenListsChildren(route: open.route), "no subpage rows come back")
 
             stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
             await open.retry(viewModel: fixture.model, isOffline: false)
             guard case .native = open.route else { return XCTFail("the page came back: \(open.route)") }
+            XCTAssertTrue(nativeOpenListsChildren(route: open.route))
             XCTAssertFalse(fixture.model.isUnavailable)
             XCTAssertNil(fixture.model.errorKey)
         }
@@ -964,7 +966,11 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("collaboration/ydoc") == true }
+            // Django is asked after the collaboration server refused.
+            await waitUntil {
+                MockURLProtocol.lastRequest?.url?.path.hasSuffix(
+                    "documents/\(fixture.model.documentID.uuidString.lowercased())") == true
+            }
             if work == .none {
                 guard case .unavailable(.noLongerAvailable) = open.route else {
                     return XCTFail("a clean replica's page closes: \(open.route)")
@@ -1031,30 +1037,264 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     /// Unsent work keeps the caches its send or its undo still reads: an unsent native journal, a
-    /// queued deletion, and a queued save with its draft. (A page created on this device never
-    /// asks the server at all.)
-    func testRefusedOpenPurgeWaitsForUnsentWork() {
+    /// queued deletion, and a queued save with its draft; so does a store of unsent work that
+    /// cannot be read. (A page created on this device never asks the server at all.)
+    func testRefusalForgetsThePageOnlyWithNothingUnsent() {
         let fixture = makeFixture(signedIn: UUID())
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
         let model = fixture.model
-        let caches = seedPageCaches(fixture)
-        model.purgeCachedCopiesAfterRefusedOpen(hasUnsentNativeWork: true)
-        XCTAssertTrue(caches.areIntact, "an unsent native journal keeps the caches")
+        XCTAssertTrue(model.mayForgetPageAfterRefusal())
+        XCTAssertFalse(model.mayForgetPageAfterRefusal(hasUnsentNativeWork: true), "an unsent native journal")
         model.saveCoordinator.recordPendingDelete(documentID: model.documentID, ownerUserID: UUID())
-        model.purgeCachedCopiesAfterRefusedOpen()
-        XCTAssertTrue(caches.areIntact, "a queued deletion keeps the caches for its undo")
+        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "a queued deletion, for its undo")
         model.saveCoordinator.cancelPendingDelete(documentID: model.documentID)
-        model.purgeCachedCopiesAfterRefusedOpen()
-        XCTAssertTrue(caches.arePurged, "with nothing unsent the same call purges")
-        let reseeded = seedPageCaches(fixture)
+        XCTAssertTrue(model.mayForgetPageAfterRefusal())
+        fixture.defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "an unreadable draft store")
+        fixture.defaults.removeObject(forKey: "dev.llun.Schrift.pendingDrafts")
         model.saveCoordinator.enqueue(documentID: model.documentID, title: "Local", markdown: "Unsent")
         XCTAssertNotNil(model.saveCoordinator.pendingSave(documentID: model.documentID))
-        model.purgeCachedCopiesAfterRefusedOpen()
-        XCTAssertTrue(reseeded.areIntact, "a queued save keeps the caches")
-        XCTAssertNotNil(model.saveCoordinator.storedDraft(documentID: model.documentID), "and its draft")
+        XCTAssertFalse(model.mayForgetPageAfterRefusal(), "a queued save")
+    }
+
+    /// A collaboration-route 404/403 can be an expired session, a proxy, a missing route or a
+    /// transient access recompute: unless Django's own `documents/{id}/` refuses too, the open
+    /// fails retryably and every cache and saved copy stays. Django is asked once.
+    func testCollaborationRefusalWithoutDjangosRefusalKeepsEverything() async throws {
+        let answers: [(name: String, answer: DjangoAnswer)] = [
+            ("200", DjangoAnswer(status: 200)),
+            ("401", DjangoAnswer(status: 401)),
+            ("route 404", DjangoAnswer(status: 404, headers: ["Content-Type": "text/html"])),
+            ("5xx", DjangoAnswer(status: 500)),
+            ("transport", DjangoAnswer(status: 200, headers: [:], error: URLError(.timedOut))),
+        ]
+        for status in [404, 403] {
+            for (name, answer) in answers {
+                let fixture = makeFixture()
+                defer {
+                    fixture.clean()
+                    MockURLProtocol.reset()
+                }
+                let caches = seedPageCaches(fixture)
+                let recorder = RequestRecorder()
+                stub(version: "6.0.0", state: Data(), status: status, recorder: recorder, django: answer)
+                let open = NativeEditorOpen()
+                defer { open.close() }
+                await open.open(viewModel: fixture.model, isOffline: false)
+                let label = "collaboration \(status), Django \(name)"
+                guard case .unavailable(.openFailed) = open.route else {
+                    XCTFail("\(label): the retryable error, got \(open.route)")
+                    continue
+                }
+                XCTAssertTrue(caches.areIntact, label)
+                XCTAssertFalse(fixture.model.isUnavailable, label)
+                XCTAssertEqual(djangoRequests(recorder, fixture), 1, label)
+            }
+        }
+
+        // A restored replica the collaboration server refuses, Django not: it stays on screen and on disk.
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        let caches = seedPageCaches(fixture)
+        let scope = try seedCleanReplica(fixture, owner: owner)
+        let recorder = RequestRecorder()
+        stub(version: "6.0.0", state: Data(), status: 403, recorder: recorder, django: DjangoAnswer(status: 401))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: false)
+        await waitUntil { self.djangoRequests(recorder, fixture) == 1 }
+        await waitAndConfirmNever { !caches.areIntact }
+        guard case .native = open.route else { return XCTFail("the replica stays on screen: \(open.route)") }
+        XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope))
+        XCTAssertEqual(
+            fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .owned(scope))
+        XCTAssertFalse(fixture.model.isUnavailable)
+    }
+
+    /// A cookie handover moves the sign-in before the cookies land: a 403 answered while it is under
+    /// way may be another login's, so the open, the restore and the `formatted-content` read that
+    /// see one keep every cache and saved copy.
+    func testRefusalAnsweredDuringASignInHandoverKeepsEverything() async throws {
+        for path in ["collaboration/ydoc", "formatted-content"] {
+            let owner = UUID()
+            let fixture = makeFixture(signedIn: owner)
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            let clock = SignInGenerationClock()
+            fixture.model.saveCoordinator.signInIsCurrent = { clock.isCurrent() }
+            let caches = seedPageCaches(fixture)
+            let recorder = RequestRecorder()
+            let refused = path == "collaboration/ydoc"
+            stub(
+                version: "6.0.0",
+                state: refused ? Data() : BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
+                status: refused ? 403 : 200, recorder: recorder, formattedStatus: 403,
+                django: DjangoAnswer(status: 403),
+                onRequest: { request in
+                    // Another login's cookies are on the way while this request is answered.
+                    if request.url?.absoluteString.contains(path) == true { clock.beginSwitch() }
+                })
+            let open = NativeEditorOpen()
+            defer { open.close() }
+            await open.open(viewModel: fixture.model, isOffline: false)
+            if refused {
+                if case .unavailable(.openFailed) = open.route {
+                } else {
+                    XCTFail("\(path): the retryable error, got \(open.route)")
+                }
+            } else {
+                guard case .native = open.route else { return XCTFail("\(path): the page opens: \(open.route)") }
+                await waitUntil { recorder.count(ofMethod: "GET", urlContaining: path) == 1 }
+                await waitAndConfirmNever { !caches.areIntact }
+                if case .native = open.route {} else { XCTFail("\(path): the page stays: \(open.route)") }
+            }
+            XCTAssertTrue(caches.areIntact, path)
+            XCTAssertFalse(fixture.model.isUnavailable, path)
+            XCTAssertEqual(djangoRequests(recorder, fixture), 0, "\(path): Django is never asked under another sign-in")
+        }
+    }
+
+    /// A confirmed refusal while the page on screen holds work that has not reached its journal —
+    /// a key held behind the replica, a title edit, media being prepared — or a replica whose
+    /// provisional text cannot be read keeps the page, its replica and its caches.
+    func testConfirmedRefusalKeepsAPageWithWorkNotYetJournaled() async throws {
+        enum Work: CaseIterable { case heldKey, titleEdit, preparingMedia, unreadableProvisional }
+        for work in Work.allCases {
+            let owner = UUID()
+            let fixture = makeFixture(signedIn: owner)
+            defer {
+                fixture.clean()
+                MockURLProtocol.reset()
+            }
+            let caches = seedPageCaches(fixture)
+            let scope = try seedCleanReplica(fixture, owner: owner)
+            if work == .unreadableProvisional {
+                let file = fixture.directory.appendingPathComponent("ReplicaDrafts")
+                    .appendingPathComponent(try scope.directoryName()).appendingPathComponent("provisional.json")
+                try Data("not json".utf8).write(to: file)
+            }
+            let replicaGate = Latch(open: true)
+            let mediaGate = Latch()
+            defer {
+                replicaGate.open()
+                mediaGate.open()
+            }
+            let open = NativeEditorOpen(replicaHooks: .init(beforeMessage: { await replicaGate.passing() }))
+            defer { open.close() }
+            await open.open(viewModel: fixture.model, isOffline: true, canUpdate: true)
+            guard case .native(let session) = open.route, session.input != nil else {
+                return XCTFail("\(work): the replica opens for typing offline: \(open.route)")
+            }
+            // The screen holds its uploads; the session only looks at them.
+            var uploads: NativeMediaUploads?
+            var preparation: Task<Void, Never>?
+            switch work {
+            case .heldKey:
+                replicaGate.close()
+                session.textView.selectedRange = NSRange(location: 0, length: 0)
+                session.input?.textViewDidChangeSelection(session.textView)
+                session.textView.insertText("x")
+                XCTAssertTrue(session.hasUnsettledInput)
+            case .titleEdit:
+                fixture.model.updateNativeTitle("Renamed", scheduleSave: {})
+            case .preparingMedia:
+                let preparing = NativeMediaUploads(scope: scope, queue: fixture.model.saveCoordinator)
+                uploads = preparing
+                session.mediaUploads = preparing
+                preparation = preparing.start(
+                    .photo({
+                        await mediaGate.passing()
+                        return nil
+                    }), into: Self.firstID, slot: MediaBlock.Slot(node: "image", url: ""), in: session)
+                XCTAssertTrue(preparing.isPreparing(Self.firstID))
+            case .unreadableProvisional:
+                break
+            }
+            stub(version: "6.0.0", state: Data(), status: 404)
+            let done = Locked(false)
+            let refresh = Task {
+                await open.refresh(viewModel: fixture.model, isOffline: false)
+                done.value = true
+            }
+            // Nothing waits for the held work: the refusal is decided while it is still held.
+            await waitUntil { done.value }
+            replicaGate.open()
+            mediaGate.open()
+            await refresh.value
+            await preparation?.value
+            XCTAssertEqual(uploads?.preparing.isEmpty ?? true, true)
+            guard case .native(let current) = open.route, current === session else {
+                XCTFail("\(work): the page stays: \(open.route)")
+                continue
+            }
+            await session.settle()
+            XCTAssertTrue(caches.areIntact, "\(work)")
+            XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope), "\(work)")
+            XCTAssertEqual(
+                fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .owned(scope))
+            XCTAssertFalse(fixture.model.isUnavailable, "\(work)")
+            if work == .heldKey {
+                XCTAssertEqual(try fixture.replicaStore.manifest(for: scope)?.outbox.isEmpty, false, "the key landed")
+            }
+        }
+    }
+
+    /// Work Offline turned on while Django confirms a refusal: the open settles from the device,
+    /// and the cached copy it shows is still there.
+    func testRefusalConfirmedAfterWorkOfflineWasTurnedOnKeepsTheCachedCopy() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        let caches = seedPageCaches(fixture)
+        let gate = MockURLProtocol.ResponseGate()
+        stub(version: "6.0.0", state: Data(), status: 404, django: DjangoAnswer(status: 404), djangoGate: gate)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        fixture.defaults.set(true, forKey: "schrift.workOffline")
+        fixture.model.availability.preferencesChanged()
+        gate.open()
+        await loading.value
+        guard case .readOnly(.offlineCached) = open.route else {
+            return XCTFail("the cached copy is shown: \(open.route)")
+        }
+        XCTAssertTrue(caches.areIntact)
+        XCTAssertFalse(fixture.model.isUnavailable)
+    }
+
+    /// A store of unsent work that turns unreadable while the refused open is in flight keeps
+    /// the caches: nothing can say the page is clean.
+    func testConfirmedRefusalWithAnUnreadableStoreKeepsTheCaches() async {
+        let fixture = makeFixture()
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        let caches = seedPageCaches(fixture)
+        let gate = MockURLProtocol.ResponseGate()
+        stub(version: "6.0.0", state: Data(), status: 404, gate: gate, django: DjangoAnswer(status: 404))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        fixture.defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        gate.open()
+        await loading.value
+        if case .unavailable(.noLongerAvailable) = open.route { XCTFail("the page is kept: \(open.route)") }
+        XCTAssertTrue(caches.areIntact)
+        XCTAssertFalse(fixture.model.isUnavailable)
     }
 
     private struct PageCaches {
@@ -1106,10 +1346,20 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         markdown: String = "Exported offline content", recorder: RequestRecorder? = nil,
         formattedGate: MockURLProtocol.ResponseGate? = nil, configStatus: Int = 200,
         formattedStatus: Int = 200, stateHeaders: [String: String] = ["Content-Type": "application/json"],
-        stateError: Error? = nil
+        stateError: Error? = nil, django: DjangoAnswer? = nil, djangoGate: MockURLProtocol.ResponseGate? = nil,
+        onRequest: (@Sendable (URLRequest) -> Void)? = nil
     ) {
         MockURLProtocol.stubHandler = { request in
             recorder?.record(request)
+            onRequest?(request)
+            // Django's `documents/{id}/`; without `django` it answers as the state route does.
+            let components = request.url?.path.split(separator: "/") ?? []
+            if let django, components.dropLast().last == "documents", let id = components.last {
+                return .init(
+                    statusCode: django.status, headers: django.headers,
+                    body: django.status == 200 ? Self.documentJSON(String(id)) : Data("{}".utf8), error: django.error,
+                    releasedBy: djangoGate)
+            }
             if request.url?.path.contains("formatted-content") == true {
                 guard formattedStatus == 200 else {
                     return .init(statusCode: formattedStatus, headers: [:], body: Data(), error: nil)
@@ -1141,6 +1391,23 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 error: isConfig ? nil : stateError,
                 releasedBy: responseGate, onCompletion: responseGate == nil ? nil : onGatedCompletion)
         }
+    }
+
+    /// Django's answer to `documents/{id}/`.
+    private struct DjangoAnswer {
+        var status: Int
+        var headers = ["Content-Type": "application/json"]
+        var error: Error?
+    }
+
+    private nonisolated static func documentJSON(_ id: String) -> Data {
+        Data(
+            """
+            {"id": "\(id)", "title": "Doc", "excerpt": null, "abilities": {"update": true},
+             "computed_link_reach": "restricted", "computed_link_role": null, "created_at": "2026-01-15T10:30:00Z",
+             "creator": null, "depth": 1, "link_role": "reader", "link_reach": "restricted", "numchild": 0,
+             "path": "0001", "updated_at": "2026-01-15T10:30:00Z", "user_role": "owner", "is_favorite": false}
+            """.utf8)
     }
 
     private struct Fixture {
@@ -1193,6 +1460,24 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         return Fixture(
             model: model, defaults: defaults, suite: suite, directory: directory,
             ownership: ownership, replicaStore: replicaStore)
+    }
+
+    /// GETs of Django's `documents/{id}/` (its `formatted-content` and `children` reads share the prefix).
+    private func djangoRequests(_ recorder: RequestRecorder, _ fixture: Fixture) -> Int {
+        let prefix = "v1.0/documents/\(fixture.model.documentID.uuidString.lowercased())/"
+        return recorder.count(ofMethod: "GET", urlContaining: prefix)
+            - recorder.count(ofMethod: "GET", urlContaining: prefix + "formatted-content")
+            - recorder.count(ofMethod: "GET", urlContaining: prefix + "children")
+    }
+
+    /// A clean durable replica for the fixture's document, owned by `owner`.
+    private func seedCleanReplica(_ fixture: Fixture, owner: UUID) throws -> ReplicaScope {
+        let scope = ReplicaScope(
+            serverOrigin: fixture.model.client.serverOrigin, ownerUserID: owner, org: "docs",
+            documentID: fixture.model.documentID)
+        _ = try fixture.replicaStore.create(
+            for: scope, checkpoint: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        return scope
     }
 
     /// A durable replica for the fixture's document, with one typed edit.

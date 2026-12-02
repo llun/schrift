@@ -826,7 +826,7 @@ final class DocumentSaveCoordinator {
     /// Fail-closed guard shared by sign-out purge and LRU eviction: if any store tracking
     /// unsynced local work or replica ownership is unreadable (including quarantined drafts),
     /// no replica may be removed.
-    private var canSafelyRemoveCleanReplicas: Bool {
+    var canSafelyRemoveCleanReplicas: Bool {
         !draftStore.holdsUnreadableData
             && !createStoreUnreadable
             && !deleteStoreUnreadable
@@ -888,6 +888,15 @@ final class DocumentSaveCoordinator {
         else { return false }
         replicaAccessStore.remove(scope)
         return true
+    }
+
+    /// Whether `removeCleanNativeReplica` would remove `scope`'s replica once the caller's own
+    /// session on it has closed (any other holder is the caller's to rule out).
+    func mayRemoveCleanNativeReplica(scope: ReplicaScope) -> Bool {
+        canSafelyRemoveCleanReplicas
+            && replicaStore.isClean(
+                scope, keepingDocumentIDs: protectedReplicaDocumentIDs(),
+                keepingScopes: (nativeSessions?.busyScopes ?? []).subtracting([scope]))
     }
 
     /// Some account's draft of this document on this server, or waiting for a server (its

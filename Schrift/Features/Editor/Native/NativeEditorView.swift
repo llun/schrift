@@ -356,6 +356,7 @@ struct NativeEditorView: View {
             uploads = nil
             guard let mediaQueue else { return }
             uploads = NativeMediaUploads(scope: uploadDocumentID == nil ? nil : session.scope, queue: mediaQueue)
+            session.mediaUploads = uploads
         }
         .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil)
         .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in

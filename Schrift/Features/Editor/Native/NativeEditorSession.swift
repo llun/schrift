@@ -957,6 +957,14 @@ final class NativeEditorSession {
     /// The table and column surfaces this document opened, while they live.
     @ObservationIgnored private let children = NSHashTable<NativeEditorSession>.weakObjects()
 
+    /// This surface or one it opened holds typing that has not reached the journal.
+    var hasUnsettledInput: Bool {
+        input?.hasUnsettledInput == true || children.allObjects.contains { $0.hasUnsettledInput }
+    }
+
+    /// The document screen's uploads (`NativeEditorView`): bytes still being prepared are unsent work.
+    @ObservationIgnored weak var mediaUploads: NativeMediaUploads?
+
     /// Reconnect fetches merge into the same owner. The session journals the
     /// new server bytes before any resulting patch is delivered.
     func integrateServerState(_ state: Data) async throws {
@@ -1172,7 +1180,8 @@ final class NativeEditorOpen {
         /// Waiting classic edits arrived mid-fetch.
         case waitingClassicEdits
         case unavailable(NativeOpenUnavailable)
-        /// A 404/403 about the page with nothing unsent naming it; its caches are already purged.
+        /// A collaboration-route 404/403 Django confirmed (`djangoConfirmsRefusal`), with nothing
+        /// unsent naming the page when it was asked. Nothing is purged until the consumer's checks.
         case refused(diagnosticsMarker: Int?)
         /// `ability`: the server's `abilities.update` and `abilities.mention` (nil: not asked, or no answer).
         case state(
@@ -1387,14 +1396,23 @@ final class NativeEditorOpen {
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
                 let diagnosticsMarker = viewModel.diagnostics?.marker()
+                // A cookie handover moves the sign-in before the cookies: a refusal sent with
+                // another login's cookies says nothing about this account's page.
+                let signIn = viewModel.saveCoordinator.signInIsCurrent?()
                 let state: Data
                 do {
-                    state = try await viewModel.client.collaborationYDocState(
-                        documentID: viewModel.documentID, org: config.collaborationOrg)
+                    state = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                        try await viewModel.client.collaborationYDocState(
+                            documentID: viewModel.documentID, org: config.collaborationOrg)
+                    }
                 } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                    // The server's answer about this page, not about the route or the config.
-                    if !Task.isCancelled, self.isCurrent(request: request, viewModel: viewModel, account: account),
-                        viewModel.purgeCachedCopiesAfterRefusedOpen()
+                    // The collaboration server's answer, once Django confirms it is about this page.
+                    // The consumer closes the page after its own currency checks.
+                    if !Task.isCancelled, signIn?() != false,
+                        self.isCurrent(request: request, viewModel: viewModel, account: account),
+                        !self.availabilityMoved(viewModel, isOffline: isOffline),
+                        viewModel.mayForgetPageAfterRefusal(),
+                        await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
                     {
                         continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
                         return
@@ -1491,6 +1509,18 @@ final class NativeEditorOpen {
                 settleWithoutAnswer(
                     request: request, viewModel: viewModel, account: account, isOffline: isOffline,
                     allowCachedClassicFallback: allowCachedClassicFallback)
+                return
+            }
+            // Unsent work or an unreadable store that arrived meanwhile keeps everything, and the
+            // screen is the one a refusal with that work always showed.
+            guard viewModel.mayForgetPageAfterRefusal() else {
+                if hasWaitingClassicEdits(viewModel) {
+                    showWaitingClassicEdits(viewModel: viewModel, isOffline: isOffline, request: request)
+                } else if !canOpenIgnoringConnectivity(viewModel) {
+                    showPendingWork(viewModel: viewModel, isOffline: isOffline, request: request)
+                } else {
+                    showUnavailable(.openFailed, viewModel: viewModel)
+                }
                 return
             }
             showNoLongerAvailable(viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
@@ -1628,30 +1658,43 @@ final class NativeEditorOpen {
         return (try? viewModel.saveCoordinator.replicaStore.manifest(for: scope))?.outbox.isEmpty != true
     }
 
-    /// A 404/403 about the page while `session` is on screen. With nothing unsent naming the page
-    /// (`hasUnsavedNativeWork`, provisional text, and the work `purgeCachedCopiesAfterRefusedOpen`
-    /// checks), its caches go, the session closes, its clean replica and owner marker go
-    /// (`removeCleanNativeReplica`, which re-checks under the store's lock) and the screen says it
-    /// is no longer available. Otherwise nothing changes and it returns false.
+    /// A confirmed 404/403 about the page while `session` is on screen. With nothing unsent naming
+    /// the page — no unsettled typing in it or a surface it opened, no pending title edit, no media
+    /// being prepared, nothing `hasUnsavedNativeWork` or `mayForgetPageAfterRefusal` sees, and a
+    /// replica `mayRemoveCleanNativeReplica` would remove (unreadable provisional text is unsent)
+    /// that no other surface holds — looked at again once its input settled, the session closes,
+    /// its clean replica and owner marker go (`removeCleanNativeReplica`, which re-checks under the
+    /// store's lock), and the screen says it is no longer available, which purges its caches.
+    /// Otherwise nothing changes and it returns false.
     @discardableResult
     private func closeRefusedPage(
         session: NativeEditorSession, viewModel: EditorViewModel, diagnosticsMarker: Int?
     ) async -> Bool {
-        guard case .native(let current) = route, current === session else { return false }
         let coordinator = viewModel.saveCoordinator
-        let hasProvisionalText =
-            session.scope.map { !coordinator.replicaStore.provisionalRecoveries(for: $0).isEmpty } ?? false
-        guard
-            viewModel.purgeCachedCopiesAfterRefusedOpen(
-                hasUnsentNativeWork: hasProvisionalText || hasUnsavedNativeWork(session: session, viewModel: viewModel))
-        else { return false }
+        func mayClose() -> Bool {
+            guard case .native(let current) = route, current === session, !session.isClosed,
+                !session.hasUnsettledInput, !viewModel.hasPendingNativeTitleEdit,
+                session.mediaUploads?.preparing.isEmpty != false,
+                viewModel.mayForgetPageAfterRefusal(
+                    hasUnsentNativeWork: hasUnsavedNativeWork(session: session, viewModel: viewModel))
+            else { return false }
+            guard let scope = session.scope else { return true }
+            return registry.surfaces(of: scope).allSatisfy { $0 === session }
+                && coordinator.mayRemoveCleanNativeReplica(scope: scope)
+        }
+        // Held keys and a resolving composition reach the journal first; then look again.
+        guard mayClose(), await session.settle(), mayClose() else { return false }
         let (canUpdate, canMention, isOffline) = (rowCanUpdate, rowCanMention, lastIsOffline)
         close()
         let request = generation
         if let closing { await closing.value }
         // Navigated away or reopened meanwhile: that open decides the screen and the replica.
         guard generation == request else { return true }
-        if let scope = session.scope { coordinator.removeCleanNativeReplica(scope: scope) }
+        if let scope = session.scope, !coordinator.removeCleanNativeReplica(scope: scope) {
+            // Something claimed the replica while it closed: it opens again as it was.
+            reopen(viewModel: viewModel, isOffline: isOffline, canUpdate: canUpdate, canMention: canMention)
+            return true
+        }
         isOpen = true
         activeViewModel = viewModel
         (rowCanUpdate, rowCanMention, lastIsOffline) = (canUpdate, canMention, isOffline)
@@ -2026,12 +2069,16 @@ final class NativeEditorOpen {
                 return
             }
             let diagnosticsMarker = viewModel.diagnostics?.marker()
+            // Bound to the sign-in it is sent under, as the fresh open's read is.
+            let signIn = viewModel.saveCoordinator.signInIsCurrent?()
             let state: Data
             do {
-                state = try await viewModel.client.collaborationYDocState(
-                    documentID: scope.documentID, org: scope.org)
+                state = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                    try await viewModel.client.collaborationYDocState(documentID: scope.documentID, org: scope.org)
+                }
             } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                if isCurrent(),
+                if isCurrent(), signIn?() != false, await Self.djangoConfirmsRefusal(viewModel, signIn: signIn),
+                    isCurrent(),
                     await closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
                 {
                     return
@@ -2090,6 +2137,23 @@ final class NativeEditorOpen {
     /// refuses a real reader's save. A row that says reader is never asked.
     private static func serverSaysReader(_ viewModel: EditorViewModel, asking: Bool) async -> Bool {
         await serverAbility(viewModel, asking: asking)?.writer == false
+    }
+
+    /// A collaboration-route 404/403 may be an expired session, a proxy, a missing route or a
+    /// transient ancestor-access recompute (a bare 403 is no evidence the page is gone). Only
+    /// Django's own 403 or API 404 for `documents/{id}/`, asked once under the same sign-in,
+    /// confirms it; any other outcome is no answer.
+    private static func djangoConfirmsRefusal(
+        _ viewModel: EditorViewModel, signIn: (@Sendable () -> Bool)?
+    ) async -> Bool {
+        do {
+            _ = try await DocsAPIClient.$saveIsCurrent.withValue(signIn) {
+                try await viewModel.client.document(documentID: viewModel.documentID)
+            }
+            return false
+        } catch {
+            return DocumentAbilityAnswer.classify(error) == .reader && signIn?() != false
+        }
     }
 
     /// `serverAbility`, asked only when the row says writer: nil when it was not asked.

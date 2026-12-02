@@ -636,6 +636,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState("Unused"))
         server.formattedStatus = 404
         server.ydocStatus = 404
+        server.documentStatus = 404
         server.install()
 
         env.drafts.save(
@@ -1499,6 +1500,7 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
     private var _formattedStatus = 200
     private var _formattedContentType = "application/json"
     private var _ydocStatus = 200
+    private var _documentStatus = 200
     private var _attachmentUploadStatus = 404
     var formattedGate: MockURLProtocol.ResponseGate?
     var patchGate: MockURLProtocol.ResponseGate?
@@ -1534,6 +1536,11 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
     var ydocStatus: Int {
         get { locked { _ydocStatus } }
         set { locked { _ydocStatus = newValue } }
+    }
+    /// Django's `documents/{id}/` GET.
+    var documentStatus: Int {
+        get { locked { _documentStatus } }
+        set { locked { _documentStatus = newValue } }
     }
     var attachmentUploadStatus: Int {
         get { locked { _attachmentUploadStatus } }
@@ -1658,6 +1665,9 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
             }
             if url.contains("/documents/"), method == "PATCH" {
                 return .init(statusCode: 200, headers: json, body: Data("{}".utf8), error: nil)
+            }
+            if url.contains("/documents/"), method == "GET", self.documentStatus != 200 {
+                return .init(statusCode: self.documentStatus, headers: json, body: Data("{}".utf8), error: nil)
             }
             if url.contains("/documents/"), method == "GET" {
                 let docID =
