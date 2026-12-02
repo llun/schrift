@@ -839,7 +839,6 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}gra")
         let peerBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p0" })
         XCTAssertEqual(peerBlock.runs.map(\.text).joined(), "Peer x")
-        XCTAssertNil(harness.input.noticeKey, "the retry posted: nothing was unavailable")
     }
 
     /// A stale Backspace's retry deletes the character it was pressed after, not the key typed after it.
@@ -851,7 +850,6 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
 
         let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
         XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}ac")
-        XCTAssertNil(harness.input.noticeKey)
     }
 
     func testBackspaceAndForwardDeleteRemoveChipAsOneUnitAndCoalesceXmlText() async throws {

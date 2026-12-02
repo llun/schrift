@@ -1097,9 +1097,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// UIKit can deliver the keyboard's next key re-entrantly while a barrier's result is shown,
     /// before `replayIntents` runs; typed at once it overtook the held keys (` @grace` after a
     /// mention chip became `@egrac`).
-    /// Two keys go first anyway: the held key `replayIntents` itself types (`replayed`, passed down
+    /// Two inputs go first anyway: the held key `replayIntents` itself types (`replayed`, passed down
     /// its own call so a key UIKit delivers meanwhile still queues), and a stale step's retry
-    /// (`isRetrying`), which takes its step's place ahead of the keys typed after it.
+    /// (`isRetrying`: any step — a key, paste, undo, Return split, slash item), which takes its
+    /// step's place ahead of the keys typed after it.
     private func holdsKeys(replayed: Bool = false) -> Bool {
         isBusy || (!intents.isEmpty && !replayed && !isRetrying)
     }
