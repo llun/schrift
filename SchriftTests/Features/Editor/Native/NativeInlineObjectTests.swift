@@ -772,6 +772,86 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertEqual(afterRun.marks.map(\.key), ["italic"])
     }
 
+    /// UIKit can deliver the keyboard's next key re-entrantly while a barrier's result is shown,
+    /// before the keys held behind that barrier replay (here from `textDidChange`). That key must
+    /// queue behind them: typed straight in it landed first, so ` @grace` after a mention chip
+    /// became `@egrac` (CI).
+    func testKeyTypedWhileHeldKeysWaitQueuesBehindThem() async throws {
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [.inline(.mention(userID: "u1", fullName: "Ada"))])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p1"))
+        harness.view.selectedRange = NSRange(location: NSMaxRange(entry.textRange), length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        let keyboard = KeyboardTypingOnTextDidChange { [input = harness.input] in input.typeKey($0) }
+        harness.view.inputDelegate = keyboard
+
+        // A chip paragraph is never predicted: "g" is a barrier and "r", "a" wait behind it.
+        harness.input.typeKey("g")
+        harness.input.typeKey("r")
+        harness.input.typeKey("a")
+        XCTAssertTrue(harness.session.surface.predictions.isEmpty)
+        keyboard.pending = "c"
+        await harness.settle()
+
+        XCTAssertNil(keyboard.pending, "the keyboard typed while the barrier's result was shown")
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}grac")
+        XCTAssertEqual(
+            harness.view.selectedRange, NSRange(location: NSMaxRange(entry.textRange) + 4, length: 0))
+    }
+
+    /// A plain paragraph `p0`, then `p1`: a mention chip followed by `text`, with the caret at
+    /// `p1`'s end and a peer's edit of `p0` posted, so the next barrier comes back stale.
+    private func chipParagraphWithPeerEditPending(text: String) async throws -> Harness {
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(tx, into: group, after: &after, id: "p0", node: "paragraph", children: [.text("x")])
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [.inline(.mention(userID: "u1", fullName: "Ada")), .text(text)])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+        let peer = YDoc(clientID: 9, gc: true)
+        defer { peer.destroy() }
+        try peer.applyUpdate(YUpdateDecoder.decode(state))
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "p0", range: 0..<0, with: "Peer ")
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p1"))
+        harness.view.selectedRange = NSRange(location: NSMaxRange(entry.textRange), length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        harness.session.replica?.mailbox.post(.integrate(edit, reply: nil))
+        return harness
+    }
+
+    /// A stale key's retry takes its own place: held behind the keys typed after it, `gra` became `rag`.
+    func testAStaleKeysRetryIsTypedBeforeTheKeysHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "")
+        for key in ["g", "r", "a"] { harness.input.typeKey(key) }
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}gra")
+        let peerBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p0" })
+        XCTAssertEqual(peerBlock.runs.map(\.text).joined(), "Peer x")
+    }
+
+    /// A stale Backspace's retry deletes the character it was pressed after, not the key typed after it.
+    func testAStaleBackspacesRetryDeletesTheCharacterBeforeTheKeyHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "ab")
+        harness.input.deleteKey()
+        harness.input.typeKey("c")
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}ac")
+    }
+
     func testBackspaceAndForwardDeleteRemoveChipAsOneUnitAndCoalesceXmlText() async throws {
         let state = try makeYDocState { tx, group in
             var after: YItem?
@@ -1827,4 +1907,22 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertLessThanOrEqual(chipValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(chipValue.hasSuffix("…"))
     }
+}
+
+/// A keyboard that types its next key (`pending`) from `textDidChange`: the key arrives
+/// re-entrantly, inside the coordinator's update.
+@MainActor
+private final class KeyboardTypingOnTextDidChange: NSObject, UITextInputDelegate {
+    var pending: String?
+    private let type: (String) -> Void
+    init(type: @escaping (String) -> Void) { self.type = type }
+    func selectionWillChange(_ textInput: (any UITextInput)?) {}
+    func selectionDidChange(_ textInput: (any UITextInput)?) {}
+    func textWillChange(_ textInput: (any UITextInput)?) {}
+    func textDidChange(_ textInput: (any UITextInput)?) {
+        guard let key = pending else { return }
+        pending = nil
+        type(key)
+    }
+    func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
 }
