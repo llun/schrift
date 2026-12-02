@@ -1,0 +1,36 @@
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_0f27e3552bb93e::t_cee30e57cf3b1a 315-316
+  s_0f27e3552bb93e::t_434fce9228924f 317-333
+Schrift/Features/Editor/Native/NativeMediaUploads.swift
+  s_86ebb2614fb8a5::t_6296950510c7b7 184
+Schrift/Features/Editor/VideoPreparation.swift
+  s_86ebb2614fb8a5::t_321c61691c568c 7-8
+SchriftTests/Features/Editor/VideoPreparationTests.swift
+  s_86ebb2614fb8a5::t_7e24ec466eadb7 74,77-78,80-82,84-86,88-89,91,93-96,98,105,116-118
+docs/standards/editor-save.md
+  s_86ebb2614fb8a5::t_d5c54e49a49cb3 371-372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "54c30e5c39423329c054744a2351a209472d1be7",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_86ebb2614fb8a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d595986d-7445-4f76-beb7-480548257e04",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
