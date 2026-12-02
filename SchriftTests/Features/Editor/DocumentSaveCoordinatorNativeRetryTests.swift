@@ -266,8 +266,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
     }
 
     func testGoingOfflineStopsRetries() async throws {
-        var online = true
-        let f = try fixture(isOnline: { online })
+        let online = Online(true)
+        let f = try fixture(isOnline: { online.value })
         defer { f.coordinator.cancelNativeSaveRetries() }
         let log = RequestRecorder()
         stub(log: log, bodyResponses: { (503, [:]) })
@@ -277,7 +277,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         let patchesBeforeOffline = log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/")
 
         // Going offline stops the scheduled retry even if the sleep completes without explicit cancel.
-        online = false
+        online.value = false
         f.gate.releaseNext()
         await waitAndConfirmNever {
             log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") > patchesBeforeOffline
@@ -641,8 +641,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
     }
 
     func testRunSyncPassSchedulesRetryWhenReplayGetReturns503() async throws {
-        var online = false
-        let f = try fixture(isOnline: { online })
+        let online = Online(false)
+        let f = try fixture(isOnline: { online.value })
         defer { f.coordinator.cancelNativeSaveRetries() }
         let log = RequestRecorder()
         let ownerID = owner.uuidString
@@ -682,7 +682,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         XCTAssertTrue(f.gate.durations.isEmpty)
 
         // Come online and run a sync pass: `runSyncPass`'s GET hits 503 and schedules a retry.
-        online = true
+        online.value = true
         await f.coordinator.syncPendingDrafts()
         await waitUntil { f.gate.pendingCount == 1 }
         XCTAssertEqual(f.gate.durations, [.seconds(2)])
@@ -735,4 +735,11 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
         XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 4)
     }
+}
+
+/// The online closure is sendable and read while the test flips it.
+@MainActor
+private final class Online {
+    var value: Bool
+    init(_ value: Bool) { self.value = value }
 }

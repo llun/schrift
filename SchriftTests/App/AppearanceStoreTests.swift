@@ -7,12 +7,12 @@ import XCTest
 final class AppearanceStoreTests: XCTestCase {
     private var defaults: UserDefaults!
     private var suiteName: String!
-    override func setUp() {
+    override func setUp() async throws {
         suiteName = "AppearanceStoreTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
         defaults.removePersistentDomain(forName: suiteName)
     }
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         suiteName = nil

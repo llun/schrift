@@ -171,6 +171,7 @@ final class DocumentEngineReviewFixTests: DocumentEngineTestCase {
             },
             "props and text together are not a text-only change, got \(patch.changes)")
         assertSurfaceMatchesProjection(surface, doc, "after props and text together")
+        _ = engine
     }
 
     // MARK: - 8. A surface that transacts from applyPatch is not re-entered
@@ -213,7 +214,7 @@ private final class TransactingSurface: EditorSurface {
         patches.append(patch)
         if !didTransact {
             didTransact = true
-            try? writer.replaceText(block: blockID, range: 0..<0, with: "!")
+            _ = try? writer.replaceText(block: blockID, range: 0..<0, with: "!")
         }
         depth -= 1
     }

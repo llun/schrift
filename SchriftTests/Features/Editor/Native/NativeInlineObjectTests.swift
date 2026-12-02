@@ -35,10 +35,9 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
     // MARK: - Helpers
 
     @discardableResult
-    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 844) throws -> UIWindow {
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -49,11 +48,11 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func hostController(_ controller: UIViewController) -> UIWindow {
+    private func hostController(_ controller: UIViewController) throws -> UIWindow {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: controller)
         window.makeKeyAndVisible()
@@ -245,7 +244,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.documentTitle = { id in id == targetID ? "Roadmap" : nil }
-        host(harness.view, width: 600)
+        try host(harness.view, width: 600)
 
         let chipsBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "chips" })
         XCTAssertTrue(chipsBlock.hasInlineObjects)
@@ -551,7 +550,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             if id == id2 { return "Beta Doc" }
             return nil
         }
-        hostController(editor)
+        try hostController(editor)
         editor.loadViewIfNeeded()
         await editor.load()
         for _ in 0..<300 where !editor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -773,6 +772,86 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertEqual(afterRun.marks.map(\.key), ["italic"])
     }
 
+    /// UIKit can deliver the keyboard's next key re-entrantly while a barrier's result is shown,
+    /// before the keys held behind that barrier replay (here from `textDidChange`). That key must
+    /// queue behind them: typed straight in it landed first, so ` @grace` after a mention chip
+    /// became `@egrac` (CI).
+    func testKeyTypedWhileHeldKeysWaitQueuesBehindThem() async throws {
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [.inline(.mention(userID: "u1", fullName: "Ada"))])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p1"))
+        harness.view.selectedRange = NSRange(location: NSMaxRange(entry.textRange), length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        let keyboard = KeyboardTypingOnTextDidChange { [input = harness.input] in input.typeKey($0) }
+        harness.view.inputDelegate = keyboard
+
+        // A chip paragraph is never predicted: "g" is a barrier and "r", "a" wait behind it.
+        harness.input.typeKey("g")
+        harness.input.typeKey("r")
+        harness.input.typeKey("a")
+        XCTAssertTrue(harness.session.surface.predictions.isEmpty)
+        keyboard.pending = "c"
+        await harness.settle()
+
+        XCTAssertNil(keyboard.pending, "the keyboard typed while the barrier's result was shown")
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}grac")
+        XCTAssertEqual(
+            harness.view.selectedRange, NSRange(location: NSMaxRange(entry.textRange) + 4, length: 0))
+    }
+
+    /// A plain paragraph `p0`, then `p1`: a mention chip followed by `text`, with the caret at
+    /// `p1`'s end and a peer's edit of `p0` posted, so the next barrier comes back stale.
+    private func chipParagraphWithPeerEditPending(text: String) async throws -> Harness {
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(tx, into: group, after: &after, id: "p0", node: "paragraph", children: [.text("x")])
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [.inline(.mention(userID: "u1", fullName: "Ada")), .text(text)])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+        let peer = YDoc(clientID: 9, gc: true)
+        defer { peer.destroy() }
+        try peer.applyUpdate(YUpdateDecoder.decode(state))
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "p0", range: 0..<0, with: "Peer ")
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p1"))
+        harness.view.selectedRange = NSRange(location: NSMaxRange(entry.textRange), length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        harness.session.replica?.mailbox.post(.integrate(edit, reply: nil))
+        return harness
+    }
+
+    /// A stale key's retry takes its own place: held behind the keys typed after it, `gra` became `rag`.
+    func testAStaleKeysRetryIsTypedBeforeTheKeysHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "")
+        for key in ["g", "r", "a"] { harness.input.typeKey(key) }
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}gra")
+        let peerBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p0" })
+        XCTAssertEqual(peerBlock.runs.map(\.text).joined(), "Peer x")
+    }
+
+    /// A stale Backspace's retry deletes the character it was pressed after, not the key typed after it.
+    func testAStaleBackspacesRetryDeletesTheCharacterBeforeTheKeyHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "ab")
+        harness.input.deleteKey()
+        harness.input.typeKey("c")
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}ac")
+    }
+
     func testBackspaceAndForwardDeleteRemoveChipAsOneUnitAndCoalesceXmlText() async throws {
         let state = try makeYDocState { tx, group in
             var after: YItem?
@@ -943,7 +1022,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let docSnapshot = try XCTUnwrap(currentUpdate)
         let peer = try decodeDoc(docSnapshot)
         defer { peer.destroy() }
-        let peerSVBytes = try YStateEncoder.encodeStateVector(peer)
+        let peerSVBytes = YStateEncoder.encodeStateVector(peer)
         let peerSV = try YUpdateDecoder.decodeStateVector(peerSVBytes)
         let sinceMap = Dictionary(peerSV.map { ($0.client, $0.clock) }, uniquingKeysWith: max)
         try peer.transact { tx in
@@ -1274,7 +1353,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         }
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        _ = host(harness.view)
+        _ = try host(harness.view)
 
         let xmlBefore = await harness.session.replicaDoc { YXMLString.fragment($0) } ?? ""
         var opened: [(UUID, String)] = []
@@ -1510,7 +1589,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         var tableOpened: [(UUID, String)] = []
         let tableEditor = TableEditorViewController(document: tableHarness.session, tableID: "tbl")
         tableEditor.onOpenDocument = { id, blockID in tableOpened.append((id, blockID)) }
-        _ = hostController(tableEditor)
+        _ = try hostController(tableEditor)
         await tableEditor.load()
         await waitUntil {
             tableEditor.isLoaded && tableEditor.cellSession?.textView.window != nil
@@ -1542,7 +1621,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
                 serverOrigin: "https://example.test",
                 onOpenDocument: { id, blockID in columnOpened.append((id, blockID)) }
             ).environment(LocalizationStore()))
-        _ = hostController(hosting)
+        _ = try hostController(hosting)
         await waitUntil {
             columnModel.isLoaded
                 && !columnModel.columns.isEmpty
@@ -1782,7 +1861,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        hostController(editor)
+        try hostController(editor)
         editor.loadViewIfNeeded()
         await editor.load()
         for _ in 0..<300 where !editor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
@@ -1808,7 +1887,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let longText = String(repeating: "a", count: 10_000 + 5_000)
         let plainHarness = try await makeHarness([paragraph("p-long", longText)])
         addTeardownBlock { await plainHarness.close() }
-        host(plainHarness.view)
+        try host(plainHarness.view)
         let plainValue = try XCTUnwrap(plainHarness.view.accessibilityValue)
         XCTAssertEqual(plainValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(plainValue.hasSuffix("…"))
@@ -1823,9 +1902,27 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         }
         let chipHarness = try await makeHarness(state: manyChipsState)
         addTeardownBlock { await chipHarness.close() }
-        host(chipHarness.view)
+        try host(chipHarness.view)
         let chipValue = try XCTUnwrap(chipHarness.view.accessibilityValue)
         XCTAssertLessThanOrEqual(chipValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(chipValue.hasSuffix("…"))
     }
+}
+
+/// A keyboard that types its next key (`pending`) from `textDidChange`: the key arrives
+/// re-entrantly, inside the coordinator's update.
+@MainActor
+private final class KeyboardTypingOnTextDidChange: NSObject, UITextInputDelegate {
+    var pending: String?
+    private let type: (String) -> Void
+    init(type: @escaping (String) -> Void) { self.type = type }
+    func selectionWillChange(_ textInput: (any UITextInput)?) {}
+    func selectionDidChange(_ textInput: (any UITextInput)?) {}
+    func textWillChange(_ textInput: (any UITextInput)?) {}
+    func textDidChange(_ textInput: (any UITextInput)?) {
+        guard let key = pending else { return }
+        pending = nil
+        type(key)
+    }
+    func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
 }

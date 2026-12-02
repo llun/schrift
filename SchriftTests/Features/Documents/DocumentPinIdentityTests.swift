@@ -34,7 +34,7 @@ final class DocumentPinIdentityTests: DocumentPinTestCase {
     func testAccountChangeDuringReplayCannotSettleOrPublishOldIntent() async {
         let gate = MockURLProtocol.ResponseGate()
         defer { gate.open() }
-        let log = stub(gate: gate)
+        _ = stub(gate: gate)
         let pins = pins()
         XCTAssertTrue(queue(pins, pinned: true))
         let syncing = Task { await pins.sync(isBlocked: { _ in false }) }
@@ -79,7 +79,7 @@ final class DocumentPinIdentityTests: DocumentPinTestCase {
 
     func testIdentityRecoveryInvalidatesEveryPreviouslyHiddenProjection() async {
         defaults.set(true, forKey: "schrift.workOffline")
-        let (coordinator, home, options, shared, search) = environment()
+        let (_, home, options, shared, search) = environment()
         home.fetchedRecentDocuments = [row()]
         shared.documents = [row()]
         search.results = [row()]

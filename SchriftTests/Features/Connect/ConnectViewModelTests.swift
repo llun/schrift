@@ -24,17 +24,17 @@ final class ConnectViewModelTests: XCTestCase {
     private let suiteName = "dev.llun.Schrift.tests.ConnectViewModelTests"
     private let cookiesKeychainKey = "dev.llun.Schrift.sessionCookies"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
         MockURLProtocol.reset()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         userDefaults.removePersistentDomain(forName: suiteName)
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(

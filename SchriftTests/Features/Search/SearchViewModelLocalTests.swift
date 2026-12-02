@@ -17,8 +17,8 @@ final class SearchViewModelLocalTests: XCTestCase {
     private var contentCache: DocumentContentCacheStore!
     private var signedIn: SignedInUserStore!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = "SearchViewModelLocalTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
@@ -30,11 +30,11 @@ final class SearchViewModelLocalTests: XCTestCase {
         signedIn.remember(me)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: directory)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel() -> SearchViewModel {

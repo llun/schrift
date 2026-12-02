@@ -27,8 +27,8 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
     private var replicaDirectory: URL!
     private var suiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let unique = UUID().uuidString
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ClassicConversion-\(unique)", isDirectory: true)
@@ -39,7 +39,7 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
         suiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         try? FileManager.default.removeItem(at: attachmentDirectory)
@@ -47,7 +47,7 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
         for name in suiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixture

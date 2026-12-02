@@ -147,7 +147,7 @@ final class NativeMarkdownShortcutTests: NativeEditingTestCase {
 
     func testShortcutInATableCellStaysLiteral() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
-        let table = try await unwrapped(await harness.session.openTable("tbl"), "the table opens")
+        let table = try unwrapped(await harness.session.openTable("tbl"), "the table opens")
         addTeardownBlock { await table.close().value }
         let input = try XCTUnwrap(table.input)
         let cellID = table.surface.blocks[0].id
@@ -200,10 +200,10 @@ final class NativeMarkdownShortcutTests: NativeEditingTestCase {
 
     func testShortcutWorksInAColumn() async throws {
         let harness = try await makeHarness(state: try fixture("two"))
-        let column = try await unwrapped(
+        let column = try unwrapped(
             await harness.session.openColumn(group: "cl", column: "c1"), "the column opens")
         addTeardownBlock { await column.close().value }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(column.textView)
         column.textView.frame = window.bounds
         window.isHidden = false

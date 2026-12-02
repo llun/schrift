@@ -312,6 +312,26 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
         await editor.close().value
     }
 
+    /// A video picked into an audio block loses its location too. Only the queued bytes are
+    /// checked: the seeded block is a video node, so this audio-slot upload is never committed.
+    func testAVideoInAnAudioBlockIsQueuedWithoutLocationMetadata() async throws {
+        let fixture = try await testMOVDataWithLocationAndDeviceMetadata()
+        XCTAssertNotNil(fixture.range(of: Data("+48.8584".utf8)), "fixture must carry location")
+        let clip = PreparedAttachmentFile(fileName: "clip.mov", contentType: "video/quicktime", data: fixture)
+
+        let server = Server()
+        server.gate.value = MockURLProtocol.ResponseGate()
+        let app = launch(try makeDevice(seed: "videoCommit"), server: server)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        await uploads.start(
+            .file { clip }, into: "mx", slot: MediaBlock.Slot(node: "audio", url: ""), in: editor)?.value
+        let record = try XCTUnwrap(uploads.record("mx"))
+        let queuedBytes = try XCTUnwrap(app.device.attachments.data(for: record.localID))
+        XCTAssertNil(queuedBytes.range(of: Data("+48.8584".utf8)), "location must not be queued for upload")
+        await editor.close().value
+    }
+
     /// A renamed iPhone video is rewritten and queued under its container's extension.
     func testARenamedVideoIsQueuedUnderItsRewrittenContainersExtension() async throws {
         let fixture = try await testMOVDataWithLocationAndDeviceMetadata()

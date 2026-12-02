@@ -8,15 +8,15 @@ final class ProfileViewModelFreshnessTests: XCTestCase {
     private var suiteName: String!
     private var clock = Date(timeIntervalSince1970: 1_000_000)
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "ProfileFreshness.\(UUID().uuidString)"
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel() -> ProfileViewModel {

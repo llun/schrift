@@ -13,21 +13,21 @@ final class EditorUnavailableDetailTests: XCTestCase {
     private var suiteName: String!
     private var userDefaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("EditorUnavailableDetailTests.\(UUID().uuidString)", isDirectory: true)
         suiteName = "EditorUnavailableDetailTests.\(UUID().uuidString)"
         userDefaults = UserDefaults(suiteName: suiteName)!
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         // The save coordinator writes drafts into this suite; without this they persist to
         // disk across runs.
         userDefaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(diagnostics: APIDiagnosticsLog?) -> EditorViewModel {

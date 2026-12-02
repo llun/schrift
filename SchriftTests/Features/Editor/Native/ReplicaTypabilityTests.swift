@@ -15,21 +15,21 @@ final class ReplicaTypabilityTests: NativeEditingTestCase {
     private var cacheDirectory: URL!
     private var draftSuiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("ReplicaTypabilityTests.\(UUID().uuidString)", isDirectory: true)
         draftSuiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         cacheDirectory = nil
         for suite in draftSuiteNames {
             UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// A coordinator over the harness's own replica store, signed in as the

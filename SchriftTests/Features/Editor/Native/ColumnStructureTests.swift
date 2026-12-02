@@ -281,7 +281,7 @@ final class ColumnStructureTests: NativeEditingTestCase {
     func testDeletingTheShownColumnRemovesItsView() async throws {
         let (harness, model) = try await editor("removeColumnOfThree")
         let container = ColumnTextContainer(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
-        let window = UIWindow(frame: container.frame)
+        let window = try makeTestWindow(frame: container.frame)
         window.addSubview(container)
         window.isHidden = false
         addTeardownBlock { window.isHidden = true }

@@ -21,7 +21,7 @@ final class YDeepNestingRecursionTests: XCTestCase {
 
     // MARK: - Applying a crafted chain
 
-    private func applyChain(depth: Int, gc: Bool, deleteRoot: Bool, innermostFirst: Bool = false) throws {
+    private static func applyChain(depth: Int, gc: Bool, deleteRoot: Bool, innermostFirst: Bool = false) throws {
         let doc = YDoc(clientID: 1, gc: gc)
         defer { doc.destroy() }
         try doc.applyUpdate(
@@ -32,7 +32,7 @@ final class YDeepNestingRecursionTests: XCTestCase {
 
     private func assertRefuses(depth: Int, gc: Bool, innermostFirst: Bool = false) {
         do {
-            try applyChain(depth: depth, gc: gc, deleteRoot: true, innermostFirst: innermostFirst)
+            try Self.applyChain(depth: depth, gc: gc, deleteRoot: true, innermostFirst: innermostFirst)
             XCTFail("expected recursionLimitExceeded at depth \(depth) (gc: \(gc))")
         } catch let error as YIntegrationError {
             XCTAssertEqual(error, .recursionLimitExceeded)
@@ -61,7 +61,7 @@ final class YDeepNestingRecursionTests: XCTestCase {
     func testDeepIntegrateWithoutDeleteDoesNotCrash() throws {
         // Integration alone is iterative — a deep chain that is never deleted must
         // integrate fine (capping integrate would be stricter than yjs).
-        try applyChain(depth: YTransaction.maxTypeNestingDepth * 2, gc: false, deleteRoot: false)
+        try Self.applyChain(depth: YTransaction.maxTypeNestingDepth * 2, gc: false, deleteRoot: false)
     }
 
     // MARK: - Boundary (read the cap, don't hard-code it)
@@ -74,7 +74,7 @@ final class YDeepNestingRecursionTests: XCTestCase {
 
     func testDepthAtTheCapSucceeds() throws {
         // A chain exactly `maxTypeNestingDepth` deep deletes + gcs without refusal.
-        try applyChain(depth: YTransaction.maxTypeNestingDepth, gc: true, deleteRoot: true)
+        try Self.applyChain(depth: YTransaction.maxTypeNestingDepth, gc: true, deleteRoot: true)
     }
 
     /// The native editor applies replica updates on a Swift concurrency thread, whose
@@ -84,9 +84,9 @@ final class YDeepNestingRecursionTests: XCTestCase {
         final class Outcome: @unchecked Sendable { var error: (any Error)? }
         let outcome = Outcome()
         let done = DispatchSemaphore(value: 0)
-        let thread = Thread { [self] in
+        let thread = Thread {
             do {
-                try applyChain(depth: YTransaction.maxTypeNestingDepth, gc: true, deleteRoot: true)
+                try Self.applyChain(depth: YTransaction.maxTypeNestingDepth, gc: true, deleteRoot: true)
             } catch { outcome.error = error }
             done.signal()
         }
@@ -103,7 +103,7 @@ final class YDeepNestingRecursionTests: XCTestCase {
     func testDepthAtTheCapSucceedsViaGCGuard() throws {
         // Innermost-first: the delete cascades stay shallow, so this pins the
         // gc-side boundary specifically. Exactly at the cap must succeed.
-        try applyChain(
+        try Self.applyChain(
             depth: YTransaction.maxTypeNestingDepth, gc: true, deleteRoot: true, innermostFirst: true)
     }
 
@@ -119,8 +119,8 @@ final class YDeepNestingRecursionTests: XCTestCase {
 
     func testShallowDepthDeletesAndGCsCleanly() throws {
         let depth = YTransaction.maxTypeNestingDepth / 2
-        try applyChain(depth: depth, gc: true, deleteRoot: true)
-        try applyChain(depth: depth, gc: false, deleteRoot: true)
+        try Self.applyChain(depth: depth, gc: true, deleteRoot: true)
+        try Self.applyChain(depth: depth, gc: false, deleteRoot: true)
     }
 
     func testWideShallowDeleteDoesNotRefuse() throws {

@@ -8,13 +8,13 @@ final class ProfileViewModelTests: XCTestCase {
 
     private var signedInSuiteNames: [String] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         for name in signedInSuiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
         signedInSuiteNames.removeAll()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// Isolated defaults for the two on-disk stores the screen writes. `load()` writes the

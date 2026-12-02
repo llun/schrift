@@ -26,16 +26,16 @@ final class MarkdownBlockAttachmentTests: XCTestCase {
     private let proposal = CGSize(width: 370, height: 4000)
     private var defaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         defaults = UserDefaults(suiteName: "MarkdownBlockAttachmentTests")
         defaults.removePersistentDomain(forName: "MarkdownBlockAttachmentTests")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: "MarkdownBlockAttachmentTests")
         defaults = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func english() -> LocalizationStore {

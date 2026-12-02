@@ -11,19 +11,19 @@ final class SharedViewModelFreshnessTests: XCTestCase {
     private var preferences: UserDefaults!
     private var clock = Date(timeIntervalSince1970: 1_000_000)
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheSuiteName = "SharedFreshness.\(UUID().uuidString)"
         preferencesSuiteName = "SharedFreshness.prefs.\(UUID().uuidString)"
         cache = DocumentCacheStore(userDefaults: UserDefaults(suiteName: cacheSuiteName)!)
         preferences = UserDefaults(suiteName: preferencesSuiteName)!
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         UserDefaults(suiteName: cacheSuiteName)?.removePersistentDomain(forName: cacheSuiteName)
         preferences.removePersistentDomain(forName: preferencesSuiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel() -> SharedViewModel {

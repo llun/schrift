@@ -864,11 +864,11 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         // A live editing view, as on a device: UIKit moves the selection of a
         // first responder whose storage slice is replaced.
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.makeKeyAndVisible()
-        harness.view.becomeFirstResponder()
+        _ = harness.view.becomeFirstResponder()
         defer {
             harness.view.resignFirstResponder()
             window.isHidden = true
@@ -1262,11 +1262,11 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         // A live editing view: UIKit moves a first responder's selection when
         // its storage slice is replaced.
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.makeKeyAndVisible()
-        harness.view.becomeFirstResponder()
+        _ = harness.view.becomeFirstResponder()
         defer {
             harness.view.resignFirstResponder()
             window.isHidden = true

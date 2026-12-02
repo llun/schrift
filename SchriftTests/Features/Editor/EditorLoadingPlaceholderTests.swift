@@ -24,16 +24,16 @@ final class EditorLoadingPlaceholderTests: XCTestCase {
 
     private var defaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         defaults = UserDefaults(suiteName: "EditorLoadingPlaceholderTests")
         defaults.removePersistentDomain(forName: "EditorLoadingPlaceholderTests")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: "EditorLoadingPlaceholderTests")
         defaults = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testThePlaceholderFillsTheWholeProposal() {

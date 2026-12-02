@@ -118,8 +118,8 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         return BlockNoteBlock(node: node, props: fields, runs: [], id: id)
     }
 
-    private func show(_ view: NativeTextView) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+    private func show(_ view: NativeTextView) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIViewController()
         window.rootViewController?.view.addSubview(view)
         view.frame = window.bounds
@@ -141,7 +141,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.serverOrigin = Self.origin
-        _ = show(harness.view)
+        _ = try show(harness.view)
         var shown: [NativeMediaTap] = []
         var inspected: [String] = []
         harness.view.blockControls.onShowMedia = { tap, _ in shown.append(tap) }
@@ -174,7 +174,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.serverOrigin = Self.origin
-        _ = show(harness.view)
+        _ = try show(harness.view)
 
         for (id, host) in [("song", "media.example"), ("notes", "files.example"), ("paper", "papers.example")] {
             let card = try card(harness.view, id)
@@ -191,7 +191,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
             paragraph("lead", "Media"), mediaBlock("video", "clip", url: Self.upload("mp4")),
         ])
         addTeardownBlock { await harness.close() }
-        _ = show(harness.view)
+        _ = try show(harness.view)
         var inspected: [String] = []
         harness.view.blockControls.onOpenMedia = { inspected.append($0) }
         let button = try XCTUnwrap(harness.view.blockControls.mediaOptionButtons["clip"], "editing shows Options")
@@ -211,7 +211,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
             state: BlockNoteYjs.encode(blocks, clientID: Self.seedClientID))
         addTeardownBlock { await reader.close().value }
         reader.textView.blockControls.serverOrigin = Self.origin
-        _ = show(reader.textView)
+        _ = try show(reader.textView)
         var shown: [NativeMediaTap] = []
         reader.textView.blockControls.onShowMedia = { tap, _ in shown.append(tap) }
         XCTAssertTrue(reader.textView.blockControls.mediaOptionButtons.isEmpty, "reading has no settings")
@@ -418,7 +418,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
     func testEndingTheSessionStopsThePlayerAndDeletesStagedFiles() async throws {
         let harness = try await makeHarness([paragraph("lead", "Media"), mediaBlock("video", "clip", url: "")])
         addTeardownBlock { await harness.close() }
-        let window = show(harness.view)
+        let window = try show(harness.view)
         let file = try XCTUnwrap(NativeMediaPresenter.stage(Data([0, 0, 0, 0x18]), fileExtension: "mp4"))
         NativeMediaPresenter.show(
             .play(.local(file)), from: try card(harness.view, "clip"), controls: harness.view.blockControls)
@@ -439,7 +439,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
     func testPlayingPresentsTheSystemPlayerOverTheCard() async throws {
         let harness = try await makeHarness([paragraph("lead", "Media"), mediaBlock("video", "clip", url: "")])
         addTeardownBlock { await harness.close() }
-        let window = show(harness.view)
+        let window = try show(harness.view)
         let file = try XCTUnwrap(NativeMediaPresenter.stage(Data([0, 0, 0, 0x18]), fileExtension: "mp4"))
 
         NativeMediaPresenter.show(
@@ -472,7 +472,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
     func testEndingTheSessionStopsAPlayerWhoseControllerIsGone() throws {
         NativeMediaPresenter.endSession()
         let file = try XCTUnwrap(NativeMediaPresenter.stage(Data([0]), fileExtension: "mp4"))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let host = UIViewController()
         window.rootViewController = host
         window.makeKeyAndVisible()
