@@ -35,8 +35,8 @@ final class HomeViewModelSignedInUserTests: HomeViewModelTestCase {
         XCTAssertEqual(signedIn.userID, UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
     }
 
-    /// A `/users/me/` that names the account outside a sign-in (a launch whose Keychain marker
-    /// could not be read) files that account's drafts waiting for a server on this server, or its
+    /// A `/users/me/` that names the account outside a sign-in (after an unconfirmed handover was
+    /// forgotten at launch) files that account's drafts waiting for a server on this server, or its
     /// own page stays read-only with no reason shown. Another account's are not moved.
     func testRefreshingTheSignedInUserFilesThatAccountsWaitingDrafts() async throws {
         let userID = try XCTUnwrap(UUID(uuidString: "11111111-1111-4111-8111-111111111111"))
