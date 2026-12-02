@@ -1,0 +1,21 @@
+AGENTS.md
+  s_86ebb2614fb8a5::t_522117ebe0b2d5 83
+context-budget.json
+  s_86ebb2614fb8a5::t_aaf1186e7e5f8b 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "659ebb2c5975be287ae13dced70c3f87dc8d8d21",
+  "prompts": {},
+  "sessions": {
+    "s_86ebb2614fb8a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d595986d-7445-4f76-beb7-480548257e04",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
