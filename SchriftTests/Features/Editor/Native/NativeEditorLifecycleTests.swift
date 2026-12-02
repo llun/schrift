@@ -812,8 +812,9 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     /// Opening a page the server answers 404 or 403 for drops its cached body, its cached subpage
-    /// list and its row in its parent's cached list, as the classic editor's teardown did.
-    func testRefusedOpenPurgesThePageCaches() async {
+    /// list and its row in its parent's cached list, and says it is no longer available with the
+    /// subpage rows cleared, as the classic editor's teardown did. The page coming back clears it.
+    func testRefusedOpenPurgesThePageCachesAndSaysItIsNoLongerAvailable() async {
         for status in [404, 403] {
             let fixture = makeFixture()
             defer {
@@ -821,15 +822,22 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 MockURLProtocol.reset()
             }
             let caches = seedPageCaches(fixture)
+            fixture.model.subpages = [caches.child]
             stub(version: "6.0.0", state: Data(), status: status)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            guard case .unavailable(.openFailed) = open.route else {
-                return XCTFail("a refused open keeps today's error state: \(open.route)")
+            guard case .unavailable(.noLongerAvailable) = open.route else {
+                return XCTFail("a \(status) on open says the page is no longer available: \(open.route)")
             }
             XCTAssertTrue(caches.arePurged, "a \(status) on open must purge the page's caches")
-            XCTAssertEqual(caches.children.children(for: caches.parentID), [caches.sibling])
+            assertNoLongerAvailable(fixture.model, "\(status)")
+
+            stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+            await open.retry(viewModel: fixture.model, isOffline: false)
+            guard case .native = open.route else { return XCTFail("the page came back: \(open.route)") }
+            XCTAssertFalse(fixture.model.isUnavailable)
+            XCTAssertNil(fixture.model.errorKey)
         }
     }
 
@@ -859,13 +867,16 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 return XCTFail("\(testCase.name): expected the error state, got \(open.route)")
             }
             XCTAssertTrue(caches.areIntact, "\(testCase.name) must not purge the page's caches")
+            XCTAssertFalse(fixture.model.isUnavailable, testCase.name)
         }
     }
 
-    /// A 404/403 from the `formatted-content` read that follows a native open purges too; its 5xx does not.
-    func testRefusedFormattedReadAfterOpenPurgesThePageCaches() async {
+    /// A 404/403 from the `formatted-content` read that follows a native open closes the page and
+    /// deletes the replica the open just seeded; its 5xx does not.
+    func testRefusedFormattedReadAfterOpenClosesThePageAndDeletesItsCleanReplica() async {
         for status in [404, 403, 500] {
-            let fixture = makeFixture()
+            let owner = UUID()
+            let fixture = makeFixture(signedIn: owner)
             defer {
                 fixture.clean()
                 MockURLProtocol.reset()
@@ -874,23 +885,40 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             stub(
                 version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID),
                 formattedStatus: status)
+            let scope = ReplicaScope(
+                serverOrigin: fixture.model.client.serverOrigin, ownerUserID: owner, org: "docs",
+                documentID: fixture.model.documentID)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            guard case .native = open.route else { return XCTFail("expected the native page: \(open.route)") }
             if status == 500 {
+                guard case .native = open.route else { return XCTFail("expected the native page: \(open.route)") }
                 await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("formatted-content") == true }
                 await waitAndConfirmNever { !caches.areIntact }
+                guard case .native = open.route else { return XCTFail("a 5xx keeps the page: \(open.route)") }
+                XCTAssertNotNil(try fixture.replicaStore.manifest(for: scope))
+                XCTAssertFalse(fixture.model.isUnavailable)
             } else {
-                await waitUntil { caches.arePurged }
+                await waitUntil {
+                    if case .unavailable(.noLongerAvailable) = open.route { return true }
+                    return false
+                }
+                XCTAssertTrue(caches.arePurged, "\(status)")
+                XCTAssertNil(try fixture.replicaStore.manifest(for: scope), "\(status) deletes the clean replica")
+                XCTAssertEqual(
+                    fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .none,
+                    "\(status) deletes the ownership marker")
+                assertNoLongerAvailable(fixture.model, "\(status)")
             }
         }
     }
 
-    /// A restored replica the server now refuses: a clean one loses the page's caches but stays on
-    /// screen and on disk; unsent work — journal edits, a draft, a queued photo — keeps everything.
-    func testRefusedOpenOfARestoredReplicaKeepsTheReplicaAndAnyUnsentWork() async throws {
-        enum Work: CaseIterable { case none, journal, draft, photo }
+    /// A restored replica the server now refuses: a clean one is deleted with its marker and the
+    /// page's caches, and the page says it is no longer available; unsent work — journal edits, a
+    /// draft on this server or waiting for one, a queued photo, provisional text — keeps
+    /// everything, and the replica stays on screen.
+    func testRefusedOpenOfARestoredReplicaDeletesOnlyACleanOne() async throws {
+        enum Work: CaseIterable { case none, journal, serverDraft, waitingDraft, photo, provisional }
         for work in Work.allCases {
             let owner = UUID()
             let fixture = makeFixture(signedIn: owner)
@@ -900,6 +928,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             }
             XCTAssertTrue(fixture.model.loadedSessionIsCurrent)
             let caches = seedPageCaches(fixture)
+            fixture.model.subpages = [caches.child]
             let scope: ReplicaScope
             if work == .journal {
                 scope = try seedReplica(fixture, owner: owner)
@@ -910,37 +939,95 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
                 _ = try fixture.replicaStore.create(
                     for: scope, checkpoint: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
             }
-            if work == .draft {
-                PendingDraftStore(userDefaults: fixture.defaults).save(
-                    PendingDraft(
-                        documentID: fixture.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
+            let draft = PendingDraft(
+                documentID: fixture.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date())
+            if work == .serverDraft {
+                PendingDraftStore(userDefaults: fixture.defaults, serverOrigin: fixture.model.client.serverOrigin)
+                    .save(draft)
+            }
+            if work == .waitingDraft {
+                // No server yet: its account's next sign-in may file it here.
+                PendingDraftStore(userDefaults: fixture.defaults).save(draft)
             }
             if work == .photo {
                 XCTAssertNotNil(
                     fixture.model.saveCoordinator.queuePendingAttachment(
                         documentID: fixture.model.documentID, ownerUserID: owner, jpegData: Data([0xff, 0xd8])))
             }
+            if work == .provisional {
+                try fixture.replicaStore.writeProvisionalRecoveries(
+                    [ProvisionalRecovery(commandID: UUID(), blockID: Self.firstID, text: "Keep me", state: .composing)],
+                    for: scope)
+            }
             let outbox = try fixture.replicaStore.manifest(for: scope)?.outbox
             stub(version: "6.0.0", state: Data(), status: 404)
             let open = NativeEditorOpen()
             defer { open.close() }
             await open.open(viewModel: fixture.model, isOffline: false)
-            guard case .native = open.route else { return XCTFail("\(work): the replica stays on screen") }
             await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("collaboration/ydoc") == true }
             if work == .none {
-                await waitUntil { caches.arePurged }
-            } else {
-                await waitAndConfirmNever { !caches.areIntact }
+                guard case .unavailable(.noLongerAvailable) = open.route else {
+                    return XCTFail("a clean replica's page closes: \(open.route)")
+                }
+                XCTAssertTrue(caches.arePurged)
+                XCTAssertNil(try fixture.replicaStore.manifest(for: scope), "the clean replica is deleted")
+                XCTAssertEqual(
+                    fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .none)
+                assertNoLongerAvailable(fixture.model, "\(work)")
+                continue
             }
+            guard case .native = open.route else { return XCTFail("\(work): the replica stays on screen") }
+            await waitAndConfirmNever { !caches.areIntact }
             XCTAssertEqual(try fixture.replicaStore.manifest(for: scope)?.outbox, outbox, "\(work)")
             XCTAssertEqual(
                 fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .owned(scope))
             XCTAssertEqual(
-                fixture.model.saveCoordinator.storedDraft(documentID: fixture.model.documentID) != nil, work == .draft)
+                fixture.model.saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: fixture.model.documentID),
+                work == .serverDraft || work == .waitingDraft, "\(work)")
             XCTAssertEqual(
                 fixture.model.saveCoordinator.hasPendingAttachments(documentID: fixture.model.documentID),
                 work == .photo)
+            XCTAssertEqual(
+                fixture.replicaStore.provisionalRecoveries(for: scope).isEmpty, work != .provisional, "\(work)")
+            XCTAssertFalse(fixture.model.isUnavailable, "\(work)")
+            XCTAssertEqual(fixture.model.subpages, [caches.child], "\(work)")
         }
+    }
+
+    /// Reconnecting refreshes an open replica; a refusal then closes the page as an open does.
+    func testRefusedReconnectOfACleanReplicaClosesThePageAndDeletesIt() async throws {
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
+        defer {
+            fixture.clean()
+            MockURLProtocol.reset()
+        }
+        let caches = seedPageCaches(fixture)
+        let scope = ReplicaScope(
+            serverOrigin: fixture.model.client.serverOrigin, ownerUserID: owner, org: "docs",
+            documentID: fixture.model.documentID)
+        _ = try fixture.replicaStore.create(
+            for: scope, checkpoint: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: fixture.model, isOffline: true)
+        guard case .native = open.route else { return XCTFail("the replica opens offline: \(open.route)") }
+        XCTAssertNil(MockURLProtocol.lastRequest)
+        stub(version: "6.0.0", state: Data(), status: 403)
+        await open.refresh(viewModel: fixture.model, isOffline: false)
+        guard case .unavailable(.noLongerAvailable) = open.route else {
+            return XCTFail("a refused reconnect closes the page: \(open.route)")
+        }
+        XCTAssertTrue(caches.arePurged)
+        XCTAssertNil(try fixture.replicaStore.manifest(for: scope))
+        XCTAssertEqual(fixture.model.saveCoordinator.nativeOwnership(documentID: fixture.model.documentID), .none)
+        assertNoLongerAvailable(fixture.model, "reconnect")
+    }
+
+    private func assertNoLongerAvailable(_ model: EditorViewModel, _ message: String, line: UInt = #line) {
+        XCTAssertTrue(model.isUnavailable, message, line: line)
+        XCTAssertEqual(model.errorKey, .editor_unavailable, message, line: line)
+        XCTAssertNil(model.subpages, "the subpage rows on screen are cleared: \(message)", line: line)
     }
 
     /// Unsent work keeps the caches its send or its undo still reads: an unsent native journal, a

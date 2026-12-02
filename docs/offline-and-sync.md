@@ -828,13 +828,18 @@ The content cache is no longer the display source for an editable screen; it is 
 A definitive 404/403 (`becomeUnavailable`) purges the content and children caches,
 suppresses the in-flight save's write-through, and shows the terminal state; a queued
 deletion latches `isDocumentDiscarded` instead and keeps the caches for the undo. Opening a
-page purges the same caches — its body, its subpage list and its row in every cached parent
-list — when the collaboration state read or the `formatted-content` read answers 404/403
-(`purgeCachedCopiesAfterRefusedOpen`), and leaves the screen and any replica as they are. An
-HTML 404 (`.routeNotFound`), a config failure, a 5xx or a transport error purges nothing, and
-neither does a refusal while unsent work names the page (a draft, a queued or in-flight save,
-a pending create or deletion, a queued photo, an unsent native journal), whose save still
-reads the cached title and baseline.
+page — with no saved copy, restoring a replica (a reconnect too), or the `formatted-content`
+read after either — that the server answers 404/403 purges the same caches (its body, its
+subpage list and its row in every cached parent list; `purgeCachedCopiesAfterRefusedOpen`),
+closes the native session, deletes a clean replica and its owner marker
+(`removeCleanNativeReplica`, the eviction predicate and guards) and shows the classic
+terminal state: "no longer available" over an empty page, subpage rows cleared, no Retry
+(`.unavailable(.noLongerAvailable)`; a later successful open discharges it). An HTML 404
+(`.routeNotFound`), a config failure, a 5xx, a transport error or a superseded open changes
+nothing, and neither does a refusal while unsent work names the page (any account's draft on
+this server or waiting for one, a queued or in-flight save, a pending create or deletion, a
+queued photo, an unsent native journal or provisional text): the replica stays on screen and
+on disk, and its save still reads the cached title and baseline.
 
 #### Conflict hold
 

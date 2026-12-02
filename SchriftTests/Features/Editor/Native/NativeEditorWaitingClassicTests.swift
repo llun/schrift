@@ -630,7 +630,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
     }
 
-    func testDiscardOnlineAgainstMissingServerDocumentShowsUnavailableOpenFailed() async {
+    func testDiscardOnlineAgainstMissingServerDocumentSaysItIsNoLongerAvailable() async {
         let env = makeEnvironment()
         defer { env.clean() }
         let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState("Unused"))
@@ -653,9 +653,10 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await open.discardWaitingClassicEdits(viewModel: env.model, isOffline: false, canUpdate: true)
         XCTAssertNil(env.drafts.draft(for: env.documentID))
         XCTAssertEqual(env.coordinator.state(for: env.documentID), .idle)
-        guard case .unavailable(.openFailed) = open.route else {
-            return XCTFail("Discard when server has no document must show .unavailable(.openFailed), got \(open.route)")
+        guard case .unavailable(.noLongerAvailable) = open.route else {
+            return XCTFail("Discard when the server has no document must say so, got \(open.route)")
         }
+        XCTAssertEqual(env.model.errorKey, .editor_unavailable)
     }
 
     func testDiscardOfflineWithStaleClassicCacheNeverFallsBackToClassic() async {

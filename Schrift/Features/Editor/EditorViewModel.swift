@@ -274,8 +274,8 @@ final class EditorViewModel {
                 ?? requestFailureDetail(after: marker, in: diagnostics))
     }
 
-    /// Marks the document unavailable (404/403) during a native conflict resolution fetch while
-    /// preserving any durable replica/draft for recovery.
+    /// Marks the document unavailable (404/403) — a native conflict resolution fetch, or a refused
+    /// open — with the server's words beneath. Any durable replica or draft is the caller's to keep.
     func recordNativeUnavailableError(after marker: Int?) {
         becomeUnavailable()
         errorDetail = requestFailureDetail(after: marker, in: diagnostics)
@@ -407,7 +407,7 @@ final class EditorViewModel {
 
     /// A 200 whose body actually put content back on screen is the server saying the
     /// document is back, so the terminal 404/403 message is discharged.
-    private func markAvailableAgain() {
+    func markAvailableAgain() {
         guard isUnavailable else { return }
         isUnavailable = false
         clearError()
@@ -505,39 +505,47 @@ final class EditorViewModel {
     }
 
     /// Opening this page got a 404 or 403 about the page itself: purge its cached copies, as a
-    /// definitive 404/403 always has, and leave the screen and any native replica as they are.
+    /// definitive 404/403 always has. Returns whether it did; the caller then closes the page
+    /// (`NativeEditorOpen.closeRefusedPage`).
     ///
-    /// Never while unsent work names the page — a draft, a queued or in-flight save, a pending
-    /// create or deletion, a queued photo, or an unsent native journal (`hasUnsentNativeWork`):
-    /// the headless native save takes its title and baseline from the cached body, and a revived
-    /// deletion its markdown, so the cache stays for as long as that work can still be sent.
-    func purgeCachedCopiesAfterRefusedOpen(hasUnsentNativeWork: Bool = false) {
+    /// Never while unsent work names the page — any account's draft on this server or waiting for
+    /// one, a queued or in-flight save, a pending create or deletion, a queued photo, or unsent
+    /// native work (`hasUnsentNativeWork`): the headless native save takes its title and baseline
+    /// from the cached body, and a revived deletion its markdown, so the cache stays for as long
+    /// as that work can still be sent.
+    @discardableResult
+    func purgeCachedCopiesAfterRefusedOpen(hasUnsentNativeWork: Bool = false) -> Bool {
         guard loadedSessionIsCurrent, !hasUnsentNativeWork, !isLocalDocument, !isDocumentPendingDelete,
             !saveCoordinator.hasCheckpointedCreate(forServerID: documentID),
-            saveCoordinator.storedDraft(documentID: documentID) == nil,
+            !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID),
             saveCoordinator.pendingSave(documentID: documentID) == nil,
             !saveCoordinator.hasSaveInFlight(documentID: documentID),
             !saveCoordinator.hasPendingAttachments(documentID: documentID)
-        else { return }
+        else { return false }
         purgeCachedCopies()
+        return true
     }
 
     /// Refreshes the offline cache for a native reader without touching the on-screen
     /// replica: a closed open, a sign-out or a deletion never re-caches the body.
+    /// A 404/403 that is still current is handed to `onRefused` with the diagnostics marker
+    /// taken before the read, then thrown.
     func refreshOfflineCacheForNativeReader(
-        isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false }
+        isCurrent: () -> Bool, hasUnsavedNativeWork: () -> Bool = { false },
+        onRefused: (_ diagnosticsMarker: Int?) async -> Void = { _ in }
     ) async throws -> Bool {
         guard !Task.isCancelled, !availability.isOffline, !isLocalDocument, !isDocumentPendingDelete,
             !isDocumentDiscarded
         else { return false }
         let token = availability.token
         let marker = saveCoordinator.saveMarker(documentID: documentID)
+        let diagnosticsMarker = diagnostics?.marker()
         let fetched: FormattedDocumentContent
         do {
             fetched = try await client.formattedContent(documentID: documentID)
         } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
             if !Task.isCancelled, availability.permitsResponse(for: token), isCurrent() {
-                purgeCachedCopiesAfterRefusedOpen(hasUnsentNativeWork: hasUnsavedNativeWork())
+                await onRefused(diagnosticsMarker)
             }
             throw error
         }

@@ -877,6 +877,25 @@ final class DocumentSaveCoordinator {
         return evicted
     }
 
+    /// The server answered 404/403 about this page: remove its replica and owner marker, under the
+    /// same guards as eviction, only while it is clean. Returns whether it was removed.
+    @discardableResult
+    func removeCleanNativeReplica(scope: ReplicaScope) -> Bool {
+        guard canSafelyRemoveCleanReplicas,
+            replicaStore.removeIfClean(
+                for: scope, keepingDocumentIDs: protectedReplicaDocumentIDs(),
+                keepingScopes: nativeSessions?.busyScopes ?? [])
+        else { return false }
+        replicaAccessStore.remove(scope)
+        return true
+    }
+
+    /// Some account's draft of this document on this server, or waiting for a server (its
+    /// account's sign-in may file it here).
+    func hasDraftOnThisServerOrWaiting(documentID: UUID) -> Bool {
+        draftStore.allDraftsOnThisServerOrWaiting().contains { $0.documentID == documentID }
+    }
+
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
     /// dirty, provisional, conflicted, active, or unreadable replica untouched.
     func purgeCleanNativeReplicasOnSignOut(ownerUserID: UUID? = nil) {

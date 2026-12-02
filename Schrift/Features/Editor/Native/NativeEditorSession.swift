@@ -1061,6 +1061,10 @@ enum NativeOpenUnavailable: Equatable, Sendable {
     case seedFailed
     /// Offline or unreachable, with no replica and no cached copy on this device.
     case offlineNeverOpened
+    /// The server answered 404/403 about the page and nothing unsent named it: its caches and
+    /// clean replica are gone, and the banner says it is no longer available
+    /// (`EditorViewModel.recordNativeUnavailableError`), as the classic editor's did.
+    case noLongerAvailable
 }
 
 /// Why a page the native editor cannot write is shown read-only.
@@ -1168,6 +1172,8 @@ final class NativeEditorOpen {
         /// Waiting classic edits arrived mid-fetch.
         case waitingClassicEdits
         case unavailable(NativeOpenUnavailable)
+        /// A 404/403 about the page with nothing unsent naming it; its caches are already purged.
+        case refused(diagnosticsMarker: Int?)
         /// `ability`: the server's `abilities.update` and `abilities.mention` (nil: not asked, or no answer).
         case state(
             Data, config: ServerConfig, ability: ServerAbilityAnswer?, timings: FirstOpenStepTimings,
@@ -1380,14 +1386,18 @@ final class NativeEditorOpen {
                 let stateStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
+                let diagnosticsMarker = viewModel.diagnostics?.marker()
                 let state: Data
                 do {
                     state = try await viewModel.client.collaborationYDocState(
                         documentID: viewModel.documentID, org: config.collaborationOrg)
                 } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
                     // The server's answer about this page, not about the route or the config.
-                    if !Task.isCancelled, self.isCurrent(request: request, viewModel: viewModel, account: account) {
+                    if !Task.isCancelled, self.isCurrent(request: request, viewModel: viewModel, account: account),
                         viewModel.purgeCachedCopiesAfterRefusedOpen()
+                    {
+                        continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
+                        return
                     }
                     throw error
                 }
@@ -1454,6 +1464,8 @@ final class NativeEditorOpen {
             if isCurrent(request: request, viewModel: viewModel, account: account),
                 case .native(let session) = route
             {
+                // The page is back: an earlier refusal's banner goes.
+                viewModel.markAvailableAgain()
                 startOfflineCacheRefresh(viewModel: viewModel, request: request, account: account, session: session)
             }
         case .waitingClassicEdits:
@@ -1473,6 +1485,15 @@ final class NativeEditorOpen {
                 return
             }
             showUnavailable(reason, viewModel: viewModel)
+        case .refused(let diagnosticsMarker):
+            guard isCurrent(request: request, viewModel: viewModel, account: account) else { return }
+            guard !availabilityMoved(viewModel, isOffline: isOffline) else {
+                settleWithoutAnswer(
+                    request: request, viewModel: viewModel, account: account, isOffline: isOffline,
+                    allowCachedClassicFallback: allowCachedClassicFallback)
+                return
+            }
+            showNoLongerAvailable(viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
         }
     }
 
@@ -1585,6 +1606,10 @@ final class NativeEditorOpen {
                 hasUnsavedNativeWork: { [weak self, weak viewModel, weak session] in
                     guard let self, let viewModel, let session else { return true }
                     return self.hasUnsavedNativeWork(session: session, viewModel: viewModel)
+                },
+                onRefused: { [weak self, weak viewModel, weak session] marker in
+                    guard let self, let viewModel, let session else { return }
+                    await self.closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: marker)
                 })
             guard !Task.isCancelled, !session.isClosed,
                 self.isCurrent(request: request, viewModel: viewModel, account: account)
@@ -1601,6 +1626,37 @@ final class NativeEditorOpen {
         if session.hasPendingSave { return true }
         guard let scope = session.scope else { return false }
         return (try? viewModel.saveCoordinator.replicaStore.manifest(for: scope))?.outbox.isEmpty != true
+    }
+
+    /// A 404/403 about the page while `session` is on screen. With nothing unsent naming the page
+    /// (`hasUnsavedNativeWork`, provisional text, and the work `purgeCachedCopiesAfterRefusedOpen`
+    /// checks), its caches go, the session closes, its clean replica and owner marker go
+    /// (`removeCleanNativeReplica`, which re-checks under the store's lock) and the screen says it
+    /// is no longer available. Otherwise nothing changes and it returns false.
+    @discardableResult
+    private func closeRefusedPage(
+        session: NativeEditorSession, viewModel: EditorViewModel, diagnosticsMarker: Int?
+    ) async -> Bool {
+        guard case .native(let current) = route, current === session else { return false }
+        let coordinator = viewModel.saveCoordinator
+        let hasProvisionalText =
+            session.scope.map { !coordinator.replicaStore.provisionalRecoveries(for: $0).isEmpty } ?? false
+        guard
+            viewModel.purgeCachedCopiesAfterRefusedOpen(
+                hasUnsentNativeWork: hasProvisionalText || hasUnsavedNativeWork(session: session, viewModel: viewModel))
+        else { return false }
+        let (canUpdate, canMention, isOffline) = (rowCanUpdate, rowCanMention, lastIsOffline)
+        close()
+        let request = generation
+        if let closing { await closing.value }
+        // Navigated away or reopened meanwhile: that open decides the screen and the replica.
+        guard generation == request else { return true }
+        if let scope = session.scope { coordinator.removeCleanNativeReplica(scope: scope) }
+        isOpen = true
+        activeViewModel = viewModel
+        (rowCanUpdate, rowCanMention, lastIsOffline) = (canUpdate, canMention, isOffline)
+        showNoLongerAvailable(viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
+        return true
     }
 
     /// Reconnect: merge the fetched raw state into the open durable owner.
@@ -1969,15 +2025,16 @@ final class NativeEditorOpen {
                 }
                 return
             }
+            let diagnosticsMarker = viewModel.diagnostics?.marker()
             let state: Data
             do {
                 state = try await viewModel.client.collaborationYDocState(
                     documentID: scope.documentID, org: scope.org)
             } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                // The restored replica stays on screen and on disk; only the page's caches go.
-                if isCurrent() {
-                    viewModel.purgeCachedCopiesAfterRefusedOpen(
-                        hasUnsentNativeWork: hasUnsavedNativeWork(session: session, viewModel: viewModel))
+                if isCurrent(),
+                    await closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: diagnosticsMarker)
+                {
+                    return
                 }
                 throw error
             }
@@ -2012,6 +2069,9 @@ final class NativeEditorOpen {
                 hasUnsavedNativeWork: { [weak self] in
                     guard let self else { return true }
                     return self.hasUnsavedNativeWork(session: session, viewModel: viewModel)
+                },
+                onRefused: { [weak self] marker in
+                    await self?.closeRefusedPage(session: session, viewModel: viewModel, diagnosticsMarker: marker)
                 })
         } catch {
             // Offline-first: the restored replica stays on screen. A disk
@@ -2457,6 +2517,12 @@ final class NativeEditorOpen {
         viewModel.setOpenEditorWritable(true)
         editUnavailableReason = nil
         route = .unavailable(reason)
+    }
+
+    /// The classic editor's terminal 404/403 state: its banner over an empty page, subpage rows cleared.
+    private func showNoLongerAvailable(viewModel: EditorViewModel, diagnosticsMarker: Int?) {
+        showUnavailable(.noLongerAvailable, viewModel: viewModel)
+        viewModel.recordNativeUnavailableError(after: diagnosticsMarker)
     }
 
     /// The native error state's Retry: close, then run the open again.
