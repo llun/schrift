@@ -45,10 +45,8 @@
 > slight blur inside a `ZStack` in the slot the indicator already reserves (every state keeps its
 > `rowMinHeight` floor, so nothing around it moves); the "Saved" check is a stroked shape that
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
-> **Formatting bar:** the row of actions and the Photo/File or style/list/quote choices
-> crossfade with a slight grow from the leading edge (in a `ZStack`, so the outgoing and incoming
-> sets overlap rather than stack) and a selection haptic marks a swap made by a press on the
-> bar (the caret moving to another block also closes a choice set, silently). **Presence:**
+> **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
+> `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
 > `AvatarGroup` takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
@@ -335,6 +333,8 @@
 > page-chip bullet in [`standards/editor-save.md`](standards/editor-save.md).
 
 > **Revised: 2026-10-09 — One text-style button, and a fade where the bar scrolls.**
+> *Superseded: `NativeFormattingBar` has separate mark buttons and no long press (see the
+> circular icon controls note below).*
 > Bold, italic and link share one formatting-bar button on the list/quote terms: a tap
 > applies the remembered default (bold at first; local preference
 > `schrift.editor.defaultTextStyle`), a long press swaps the row for Close, Bold,
@@ -348,7 +348,8 @@
 > column) and narrow iPad containers (Slide Over, a ⅓ split). There the row
 > scrolls horizontally and a ~24pt fade marks the edge with hidden buttons.
 >
-> **Revised: 2026-10-08 — One Attach button in the formatting bar.** The bar's last
+> **Revised: 2026-10-08 — One Attach button in the formatting bar.** *Superseded in
+> part: Attach is now a menu, not a row swap.* The bar's last
 > slot is now **Attach** (`attach_file`, U+E226, bringing the bundled subset to 80
 > icons). A tap swaps the row in place for Close, **Photo** (`image`) and **File**
 > (`description`) — the same swap the list and quote families use on a long press —
@@ -358,8 +359,7 @@
 
 > **Revised: 2026-10-08 — Nested list items, and how to re-subset the icon font.**
 > Bullet, numbered and checklist items can nest (Tab / Shift-Tab, or the formatting
-> bar's **Outdent** and **Indent** buttons, which appear only while a list item is
-> focused and are disabled where the item can't move that way). Each level is inset
+> bar's **Outdent** and **Indent** buttons). Each level is inset
 > by `EditorBlockMetrics.listIndentStep` (`DocsSpacing.spaceMD`, 24pt — roughly an
 > adornment and its gap, so a child's marker sits under its parent's text). Both
 > surfaces apply the inset through `listIndentInset(_:)`, always (zero at the top
@@ -441,13 +441,11 @@
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
-> The formatting bar (`NativeFormattingBar`) is one row of 44pt circles that do not
-> grow with Dynamic Type, each acting on a single tap with no long-press variants:
-> the block menu, Attach (a menu of Photo, File, Video, Audio and PDF), bold, italic,
-> underline, strikethrough, inline code, link, text colour and background colour
-> (each a menu of colours), Outdent and Indent. A mark that is on gets the brand fill.
-> The row scrolls horizontally wherever it is wider than the column rather than
-> compressing the buttons or widening the editor. The Sketch component library
+> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles, each
+> acting on a single tap with no long-press variants; it scrolls horizontally wherever
+> it is wider than the column rather than compressing the buttons or widening the
+> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
 
