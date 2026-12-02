@@ -44,9 +44,9 @@ final class NativePasteAsBlocksTests: NativeEditingTestCase {
         }
     }
 
-    private func hostWindow(_ root: UIViewController) -> UIWindow {
+    private func hostWindow(_ root: UIViewController) throws -> UIWindow {
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = root
         window.makeKeyAndVisible()
@@ -60,7 +60,7 @@ final class NativePasteAsBlocksTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: data)
         addTeardownBlock { await harness.close() }
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        _ = hostWindow(UINavigationController(rootViewController: editor))
+        _ = try hostWindow(UINavigationController(rootViewController: editor))
         editor.loadViewIfNeeded()
         await editor.load()
         await waitUntil { editor.isLoaded }
@@ -416,7 +416,7 @@ final class NativePasteAsBlocksTests: NativeEditingTestCase {
         let request = try XCTUnwrap(harness.input.requestedSource)
 
         let editor = NativeSourceEditorViewController(document: harness.session, request: request)
-        _ = hostWindow(UINavigationController(rootViewController: editor))
+        _ = try hostWindow(UINavigationController(rootViewController: editor))
         await waitUntil { editor.isLoaded }
         XCTAssertTrue(editor.isLoaded)
         let sourceSession = try XCTUnwrap(editor.sourceSession)

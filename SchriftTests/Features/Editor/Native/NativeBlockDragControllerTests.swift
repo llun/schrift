@@ -15,8 +15,8 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         try await super.tearDown()
     }
 
-    private func mount(_ textView: NativeTextView, size: CGSize = CGSize(width: 390, height: 600)) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(origin: .zero, size: size))
+    private func mount(_ textView: NativeTextView, size: CGSize = CGSize(width: 390, height: 600)) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(origin: .zero, size: size))
         window.addSubview(textView)
         textView.frame = window.bounds
         window.isHidden = false
@@ -389,7 +389,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             paragraph("p3", "Third paragraph"),
         ])
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
         let spy = SpyDragHaptics()
         drag.haptics = spy
@@ -441,7 +441,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             paragraph("p2", "Trailing"),
         ])
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
 
         let p1Pt = try blockCenterWindowPoint(
@@ -476,7 +476,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             id: "locked-1")
         let harness = try await makeHarness([paragraph("p1", "Editable"), lockedBlock])
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
 
         setSelection(harness, NSRange(location: try location(harness.session, "locked-1", 0), length: 0))
@@ -498,7 +498,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             paragraph("p2", "Second"),
         ])
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
 
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
@@ -522,7 +522,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             paragraph("p1", "Below"),
         ])
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
         XCTAssertFalse(harness.session.surface.isExpanded("t1"))
 
@@ -545,7 +545,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         // 1) Table card stays at depth 0 even when dragged sideways.
         let tableHarness = try await makeHarness(state: try tableDoc())
         addTeardownBlock { await tableHarness.close() }
-        _ = mount(tableHarness.session.textView)
+        _ = try mount(tableHarness.session.textView)
         let tableDrag = try XCTUnwrap(tableHarness.session.textView.blockDragController)
         let tblPt = try blockCenterWindowPoint(
             in: tableHarness.session.textView, surface: tableHarness.session.surface, blockID: "tbl")
@@ -564,11 +564,11 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         // 2) Column group moves before/after in root AND inner column surface reorders within its own column.
         let colHarness = try await makeHarness(state: try columnDoc())
         addTeardownBlock { await colHarness.close() }
-        _ = mount(colHarness.session.textView)
+        _ = try mount(colHarness.session.textView)
         let colSession = try unwrapped(
             await colHarness.session.openColumn(group: "cl", column: "col-1"), "column opens")
         addTeardownBlock { await colSession.close().value }
-        _ = mount(colSession.textView)
+        _ = try mount(colSession.textView)
         let innerDrag = try XCTUnwrap(colSession.textView.blockDragController)
         let aPt = try blockCenterWindowPoint(in: colSession.textView, surface: colSession.surface, blockID: "c1-a")
         let cPt = try blockCenterWindowPoint(in: colSession.textView, surface: colSession.surface, blockID: "c1-c")
@@ -594,7 +594,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let state = BlockNoteYjs.encode(initialBlocks, clientID: 1)
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
 
         let p1Pt = try blockCenterWindowPoint(
@@ -636,7 +636,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let blocks = (0..<60).map { paragraph("p\($0)", "Paragraph number \($0) with enough text.") }
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView, size: CGSize(width: 390, height: 320))
+        _ = try mount(harness.session.textView, size: CGSize(width: 390, height: 320))
         let view = harness.session.textView
         let drag = try XCTUnwrap(view.blockDragController)
 
@@ -672,7 +672,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let state = BlockNoteYjs.encode(initialBlocks, clientID: 1)
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView)
+        _ = try mount(harness.session.textView)
         let drag = try XCTUnwrap(harness.session.textView.blockDragController)
         let spy = SpyDragHaptics()
         drag.haptics = spy
@@ -740,7 +740,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
 
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
-        _ = mount(harness.session.textView, size: CGSize(width: 390, height: 240))
+        _ = try mount(harness.session.textView, size: CGSize(width: 390, height: 240))
         let view = harness.session.textView
         let drag = try XCTUnwrap(view.blockDragController)
 
@@ -783,7 +783,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let footer = UIView(frame: CGRect(x: 0, y: 400, width: 390, height: 60))
         view.addSubview(footer)
         view.footerAccessoryView = footer
-        _ = mount(view)
+        _ = try mount(view)
 
         let drag = try XCTUnwrap(view.blockDragController)
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
@@ -808,7 +808,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let blocks = (0..<20).map { paragraph("p\($0)", "Paragraph \($0)") }
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
-        let window = mount(harness.session.textView, size: CGSize(width: 390, height: 400))
+        let window = try mount(harness.session.textView, size: CGSize(width: 390, height: 400))
         let view = harness.session.textView
         let drag = try XCTUnwrap(view.blockDragController)
 
@@ -844,7 +844,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let longBlocks = (0..<40).map { paragraph("p\($0)", "Scrollable paragraph \($0)") }
         let harness = try await makeHarness(longBlocks)
         addTeardownBlock { await harness.close() }
-        let window = mount(harness.session.textView, size: CGSize(width: 390, height: 320))
+        let window = try mount(harness.session.textView, size: CGSize(width: 390, height: 320))
         let view = harness.session.textView
         let drag = try XCTUnwrap(view.blockDragController)
 
@@ -908,7 +908,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await col2.close().value
         }
 
-        let colWindow = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
+        let colWindow = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
         let container = ColumnTextContainer(frame: colWindow.bounds)
         colWindow.addSubview(container)
         colWindow.isHidden = false
@@ -959,7 +959,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "First"), paragraph("p2", "Second")])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         // 1) willResignActive cancels an active drag.
@@ -1006,7 +1006,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         // Handle visual width is 20 pt (staying clear of `inset.left + lineFragmentPadding = 21`);
@@ -1084,7 +1084,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: try YStateEncoder.encodeStateAsUpdate(doc))
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         let p1Local = view.convert(
@@ -1111,7 +1111,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness([parent, paragraph("p2", "Trailing")])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         XCTAssertEqual(harness.session.surface.blocks.map(\.depth), [0, 1, 0])
@@ -1142,7 +1142,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "Hello world"), parent])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
@@ -1187,7 +1187,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         addTeardownBlock { await colSession.close().value }
         let colView = colSession.textView
         colView.textContainerInset = UIEdgeInsets(top: 6, left: 4, bottom: 6, right: 4)
-        _ = mount(colView)
+        _ = try mount(colView)
         let colDrag = try XCTUnwrap(colView.blockDragController)
         colSession.input?.focus(at: "c1-a", offset: 0)
         colView.layoutIfNeeded()
@@ -1233,7 +1233,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         setSelection(harness, NSRange(location: try location(harness.session, "c1", 0), length: 0))
         view.setNeedsLayout()
@@ -1255,7 +1255,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         // Caret on first checklist row c1.
@@ -1314,7 +1314,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "First"), paragraph("p2", "Second")])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
         view.layoutIfNeeded()
@@ -1337,7 +1337,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        let window = mount(view)
+        let window = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
@@ -1366,7 +1366,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view, size: CGSize(width: 390, height: 500))
+        _ = try mount(view, size: CGSize(width: 390, height: 500))
         let drag = try XCTUnwrap(view.blockDragController)
 
         let p0Pt = try blockCenterWindowPoint(in: view, surface: harness.session.surface, blockID: "p0")
@@ -1471,7 +1471,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await col2.close().value
         }
 
-        let colWindow = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
+        let colWindow = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
         let container = ColumnTextContainer(frame: colWindow.bounds)
         colWindow.addSubview(container)
         colWindow.isHidden = false
@@ -1546,7 +1546,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "Left")])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
         view.layoutIfNeeded()
@@ -1566,7 +1566,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         let colSession = try unwrapped(await colHarness.session.openColumn(group: "cl", column: "col-1"))
         addTeardownBlock { await colSession.close().value }
         let colView = colSession.textView
-        _ = mount(colView)
+        _ = try mount(colView)
         let colDrag = try XCTUnwrap(colView.blockDragController)
         colSession.input?.focus(at: "c1-a", offset: 0)
         colView.layoutIfNeeded()
@@ -1618,7 +1618,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harness.close()
         }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         let spy = SpyDragHaptics()
         drag.haptics = spy
@@ -1699,7 +1699,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harness.close()
         }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         let spy = SpyDragHaptics()
         drag.haptics = spy
@@ -1767,7 +1767,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await editHarness.close()
         }
         let editView = editHarness.session.textView
-        _ = mount(editView)
+        _ = try mount(editView)
         let editDrag = try XCTUnwrap(editView.blockDragController)
         let editSpy = SpyDragHaptics()
         editDrag.haptics = editSpy
@@ -1820,7 +1820,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harness.close()
         }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
         let spy = SpyDragHaptics()
         drag.haptics = spy
@@ -1984,7 +1984,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harness.close()
         }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
         gate.close()
         // The collaborator's edit is queued first, so the Return behind it is answered as out of date.
@@ -2021,7 +2021,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harness.close()
         }
         let view = harness.session.textView
-        _ = mount(view)
+        _ = try mount(view)
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 5), length: 0))
         gate.close()
         XCTAssertTrue(harness.input.toggleCheckbox(blockID: "c1"))
@@ -2053,7 +2053,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harnessA.close()
         }
         let viewA = harnessA.session.textView
-        _ = mount(viewA)
+        _ = try mount(viewA)
         let dragA = try XCTUnwrap(viewA.blockDragController)
         let spyA = SpyDragHaptics()
         dragA.haptics = spyA
@@ -2104,7 +2104,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harnessB.close()
         }
         let viewB = harnessB.session.textView
-        _ = mount(viewB)
+        _ = try mount(viewB)
         let dragB = try XCTUnwrap(viewB.blockDragController)
         let spyB = SpyDragHaptics()
         dragB.haptics = spyB
@@ -2138,7 +2138,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await harnessC.close()
         }
         let viewC = harnessC.session.textView
-        _ = mount(viewC)
+        _ = try mount(viewC)
         let dragC = try XCTUnwrap(viewC.blockDragController)
         let spyC = SpyDragHaptics()
         dragC.haptics = spyC

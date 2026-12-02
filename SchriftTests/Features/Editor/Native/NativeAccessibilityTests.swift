@@ -24,8 +24,8 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         BlockNoteBlock(node: "codeBlock", props: [("language", .string(language))], runs: [InlineRun(text)], id: id)
     }
 
-    private func host(_ view: NativeTextView, height: CGFloat = 800) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
+    private func host(_ view: NativeTextView, height: CGFloat = 800) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -38,7 +38,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     func testCheckboxIsALabelledButtonWithItsState() async throws {
         let harness = try await makeHarness([paragraph("p", "Intro"), check("task", "Buy milk")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let button = try XCTUnwrap(harness.view.blockControls.checkboxes["task"])
         XCTAssertTrue(button.isAccessibilityElement)
@@ -64,7 +64,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         let session = try await NativeEditorSession.seed(
             state: BlockNoteYjs.encode([check("task", "Done", checked: true)], clientID: 1))
         addTeardownBlock { await session.close().value }
-        let window = host(session.textView)
+        let window = try host(session.textView)
         defer { window.isHidden = true }
         let button = try XCTUnwrap(session.textView.blockControls.checkboxes["task"])
         XCTAssertFalse(button.isEnabled)
@@ -75,7 +75,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     func testControlsUseTheLocalizedLabels() async throws {
         let harness = try await makeHarness([check("task", "Tâche"), code("code", "x", language: "swift")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let french = Strings_fr.table
         harness.view.blockControls.labels = NativeEditorLabels(
@@ -99,7 +99,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             code("code", "fn main() {}", language: "rust"), code("odd", "x", language: "zig"),
         ])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let button = try XCTUnwrap(harness.view.blockControls.languageButtons["code"])
         XCTAssertEqual(button.accessibilityIdentifier, "nativeEditor.codeLanguage.code")
@@ -161,7 +161,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         blocks.append(headingBlock("h3", "Third", level: 3))
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
         let view = harness.view
         let rotor = try XCTUnwrap(view.accessibilityCustomRotors?.first)
@@ -214,7 +214,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     func testReadingModeCheckboxTogglesWithoutMakingSurfaceEditable() async throws {
         let harness = try await makeHarness([paragraph("p", "Intro"), check("task", "Buy milk")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         harness.session.setEditing(false)
@@ -241,7 +241,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     func testCursorOverlayHidesFromAccessibilityWhenEmptyAndShowsForPeers() async throws {
         let harness = try await makeHarness([paragraph("p", "Hello world")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         XCTAssertTrue(harness.view.cursorOverlay.accessibilityElementsHidden)
@@ -275,7 +275,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             check("c2", "Second task"),
         ])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let header = UIView(frame: CGRect(x: 0, y: -60, width: 390, height: 60))
@@ -306,7 +306,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             id: "link")
         let harness = try await makeHarness([linked, check("task", "Task item"), paragraph("prose", "Plain prose")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         var editRequests = 0
@@ -350,7 +350,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             paragraph("p3", "Third"),
         ])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         setSelection(harness, NSRange(location: try location(harness.session, "p2", 0), length: 0))
@@ -374,7 +374,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     func testCodeLanguageChipExpandsVerticalHitAreaTo44Points() async throws {
         let harness = try await makeHarness([code("code", "let x = 1", language: "swift")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let button = try XCTUnwrap(harness.view.blockControls.languageButtons["code"])

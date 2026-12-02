@@ -98,7 +98,7 @@ final class PagesTreeDrawerTests: XCTestCase {
 
     private func measure(
         siblingHeight: CGFloat, fillsTheRow: Bool = true, typeSize: DynamicTypeSize = .large
-    ) -> Measured {
+    ) throws -> Measured {
         let measured = Measured()
         let host = UIHostingController(
             rootView: RowUnderTest(
@@ -108,7 +108,7 @@ final class PagesTreeDrawerTests: XCTestCase {
         host.view.frame = CGRect(x: 0, y: 0, width: PagesTreeLayout.panelWidth, height: 700)
         // A `GeometryReader` reports nothing until the view is in a window and
         // laid out — without one both measurements come back `.zero`.
-        let window = makeTestWindow(frame: host.view.frame)
+        let window = try makeTestWindow(frame: host.view.frame)
         window.rootViewController = host
         window.isHidden = false
         host.view.setNeedsLayout()
@@ -120,8 +120,8 @@ final class PagesTreeDrawerTests: XCTestCase {
 
     /// The claim this file exists to settle. A leaf's 22pt placeholder governs
     /// the disclosure column's width, never the label's height.
-    func testALeafRowsLabelCoversTheWholeRow() {
-        let measured = measure(siblingHeight: 22)
+    func testALeafRowsLabelCoversTheWholeRow() throws {
+        let measured = try measure(siblingHeight: 22)
 
         XCTAssertEqual(measured.row.height, DocsSpacing.rowMinHeight, accuracy: 0.01)
         XCTAssertEqual(
@@ -131,9 +131,9 @@ final class PagesTreeDrawerTests: XCTestCase {
 
     /// The same row with a node's 44pt disclosure button beside it, which is the
     /// shape the leaf was suspected of falling short of.
-    func testARowWithChildrenIsNoMoreTappableThanALeaf() {
-        let leaf = measure(siblingHeight: 22)
-        let parent = measure(siblingHeight: PagesTreeLayout.disclosureWidth)
+    func testARowWithChildrenIsNoMoreTappableThanALeaf() throws {
+        let leaf = try measure(siblingHeight: 22)
+        let parent = try measure(siblingHeight: PagesTreeLayout.disclosureWidth)
 
         XCTAssertEqual(leaf.label.height, parent.label.height, accuracy: 0.01)
         XCTAssertGreaterThanOrEqual(leaf.label.height, DocsSpacing.rowMinHeight)
@@ -142,9 +142,9 @@ final class PagesTreeDrawerTests: XCTestCase {
     /// Dynamic Type grows the row past its floor rather than clipping it, and the
     /// label keeps covering it — the reason a short label is floored with a
     /// `minHeight:` and never a fixed `height:`.
-    func testTheLabelKeepsCoveringTheRowAtAccessibilityTextSizes() {
+    func testTheLabelKeepsCoveringTheRowAtAccessibilityTextSizes() throws {
         for typeSize in [DynamicTypeSize.xxxLarge, .accessibility3, .accessibility5] {
-            let measured = measure(siblingHeight: 22, typeSize: typeSize)
+            let measured = try measure(siblingHeight: 22, typeSize: typeSize)
 
             XCTAssertGreaterThanOrEqual(
                 measured.row.height, DocsSpacing.rowMinHeight, "row at \(typeSize)")
@@ -157,8 +157,8 @@ final class PagesTreeDrawerTests: XCTestCase {
     /// is both the defect the tests above rule out and the proof that they are
     /// measuring the label rather than the row: the row floors at 44pt either
     /// way, so a measurement that could not report this would report nothing.
-    func testWithoutTheFillTheLabelOnlyCoversItsText() {
-        let measured = measure(siblingHeight: 22, fillsTheRow: false)
+    func testWithoutTheFillTheLabelOnlyCoversItsText() throws {
+        let measured = try measure(siblingHeight: 22, fillsTheRow: false)
 
         XCTAssertEqual(measured.row.height, DocsSpacing.rowMinHeight, accuracy: 0.01)
         XCTAssertLessThan(

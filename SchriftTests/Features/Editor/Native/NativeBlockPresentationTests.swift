@@ -49,8 +49,8 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     }
 
     /// Lays the view out in a window so fragments and controls exist.
-    private func host(_ harness: Harness, height: CGFloat = 2_000) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
+    private func host(_ harness: Harness, height: CGFloat = 2_000) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -93,7 +93,7 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     func testEveryBlockTypeRendersFromTheReplicaWithoutMarkers() async throws {
         let harness = try await makeHarness(everyType)
         addTeardownBlock { await harness.close() }
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         let session = harness.session
         let types = ["heading", "paragraph", "bulletListItem", "numberedListItem", "checkListItem", "quote", "callout"]
@@ -161,7 +161,7 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     func testDividerAndPageBreakStayDistinct() async throws {
         let harness = try await makeHarness([paragraph("a", "Above"), node("divider", "d"), node("pageBreak", "pb")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "divider", "pageBreak"])
         let divider = try render(try fragment(harness, "d"))
@@ -207,7 +207,7 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     func testCheckboxTapIsOnePropOnlyCommand() async throws {
         let harness = try await makeHarness([paragraph("p", "Intro"), check("task", "Buy milk")])
         addTeardownBlock { await harness.close() }
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         let session = harness.session
         let recorder = PatchLog(session)
@@ -633,7 +633,7 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     func testThemeAndDynamicTypeChangesProduceNoTransactions() async throws {
         let harness = try await makeHarness(everyType)
         addTeardownBlock { await harness.close() }
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         let session = harness.session
         let recorder = PatchLog(session)

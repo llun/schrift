@@ -29,7 +29,7 @@ final class TableSelectionTests: NativeEditingTestCase {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -302,7 +302,7 @@ final class TableSelectionTests: NativeEditingTestCase {
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
         editor.serverOrigin = "https://example.test"
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()

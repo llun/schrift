@@ -168,8 +168,8 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         return (uploads, coordinator, registry, attachments, requestLog)
     }
 
-    private func hostInWindow(_ view: UIView, width: CGFloat = 390, height: CGFloat = 700) -> UIWindow {
-        let window = makeTestWindow()
+    private func hostInWindow(_ view: UIView, width: CGFloat = 390, height: CGFloat = 700) throws -> UIWindow {
+        let window = try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -434,7 +434,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         _ = await mathHarness.run { mathHarness.input.applySlashItem(mathItem) }
         let req = try XCTUnwrap(mathHarness.input.requestedSource)
         let sourceVC = NativeSourceEditorViewController(document: mathHarness.session, request: req)
-        _ = hostInWindow(sourceVC.view)
+        _ = try hostInWindow(sourceVC.view)
         for _ in 0..<200 where sourceVC.sourceSession == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -508,7 +508,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         ])
         addTeardownBlock { await harness.close() }
         _ = try makeUploadEnv(for: harness, online: false)
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
         harness.view.layoutIfNeeded()
 
         let dropController = try XCTUnwrap(harness.view.mediaDropController)
@@ -591,7 +591,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let env = try makeUploadEnv(for: harness, online: true) { body in
             uploadedData.value = body
         }
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let gpsJPEG = try makeJPEGWithGPS()
         let sourceSource = try XCTUnwrap(CGImageSourceCreateWithData(gpsJPEG as CFData, nil))
@@ -643,7 +643,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         loc.language = .english
         let screen = ColumnEditorScreen(model: model, serverOrigin: Self.origin, uploads: env.uploads).environment(loc)
         let vc = UIHostingController(rootView: screen)
-        _ = hostInWindow(vc.view)
+        _ = try hostInWindow(vc.view)
 
         // As in the over-ten test below: wait for the update pass that hands the column its uploads.
         await waitForCondition {
@@ -692,7 +692,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         loc.language = .english
         let screen = ColumnEditorScreen(model: model, serverOrigin: Self.origin, uploads: env.uploads).environment(loc)
         let vc = UIHostingController(rootView: screen)
-        _ = hostInWindow(vc.view)
+        _ = try hostInWindow(vc.view)
 
         // The screen hands each column its uploads in SwiftUI's next update pass, after the
         // model loads; a drop before that is refused silently, so wait for the real precondition.
@@ -746,7 +746,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "Lead")])
         addTeardownBlock { await harness.close() }
         let env = try makeUploadEnv(for: harness, online: true)
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let interaction = try XCTUnwrap(harness.view.interactions.compactMap { $0 as? UIDropInteraction }.first)
         let dropController = try XCTUnwrap(harness.view.mediaDropController)
@@ -766,7 +766,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "Only block")])
         addTeardownBlock { await harness.close() }
         let env = try makeUploadEnv(for: harness, online: false)
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let png = try makePNGData()
         let elevenDragItems = (0..<11).map { i in
@@ -807,7 +807,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let offlineHarness = try await makeHarness([paragraph("p1", "")])
         addTeardownBlock { await offlineHarness.close() }
         let offlineEnv = try makeUploadEnv(for: offlineHarness, online: false)
-        _ = hostInWindow(offlineHarness.view)
+        _ = try hostInWindow(offlineHarness.view)
 
         let offlineDrop = try XCTUnwrap(offlineHarness.view.mediaDropController)
         let offlineInteraction = try XCTUnwrap(
@@ -845,7 +845,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
             serverOrigin: Self.origin,
             backgroundTasks: .noop, sleep: neverSleep)
         localHarness.input.mediaUploads = NativeMediaUploads(scope: nil, queue: localCoordinator)
-        _ = hostInWindow(localHarness.view)
+        _ = try hostInWindow(localHarness.view)
 
         let localDrop = try XCTUnwrap(localHarness.view.mediaDropController)
         let localInteraction = try XCTUnwrap(
@@ -865,7 +865,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
 
         // 3. Reader (`!isEditable`), table cell, and source editor all return `.forbidden` for media drop.
         let reader = try await makeReaderSession([paragraph("p1", "Locked")])
-        _ = hostInWindow(reader.textView)
+        _ = try hostInWindow(reader.textView)
         let readerDrop = try XCTUnwrap(reader.textView.mediaDropController)
         let readerInteraction = try XCTUnwrap(
             reader.textView.interactions.compactMap { $0 as? UIDropInteraction }.first)
@@ -1033,7 +1033,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let env = try makeUploadEnv(for: harness, online: true) { body in
             uploadedData.value = body
         }
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let opaqueProvider = dataProvider(.data, data: gpsJPEG, name: "opaque.bin")
         XCTAssertEqual(NativeMediaDropPaste.classifyDropProvider(opaqueProvider), .file)
@@ -1085,7 +1085,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let detachHarness = try await makeHarness([paragraph("p1", "Lead")])
         addTeardownBlock { await detachHarness.close() }
         _ = try makeUploadEnv(for: detachHarness, online: false)
-        _ = hostInWindow(detachHarness.view)
+        _ = try hostInWindow(detachHarness.view)
         let detachDrop = try XCTUnwrap(detachHarness.view.mediaDropController)
         let detachInteraction = try XCTUnwrap(
             detachHarness.view.interactions.compactMap { $0 as? UIDropInteraction }.first)
@@ -1102,7 +1102,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let failHarness = try await makeHarness([paragraph("p1", "Lead")])
         addTeardownBlock { await failHarness.close() }
         _ = try makeUploadEnv(for: failHarness, online: false)
-        _ = hostInWindow(failHarness.view)
+        _ = try hostInWindow(failHarness.view)
         let failDrop = try XCTUnwrap(failHarness.view.mediaDropController)
         let failInteraction = try XCTUnwrap(
             failHarness.view.interactions.compactMap { $0 as? UIDropInteraction }.first)
@@ -1119,7 +1119,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let okHarness = try await makeHarness([paragraph("p1", "Lead")])
         addTeardownBlock { await okHarness.close() }
         let okEnv = try makeUploadEnv(for: okHarness, online: false)
-        _ = hostInWindow(okHarness.view)
+        _ = try hostInWindow(okHarness.view)
         let okDrop = try XCTUnwrap(okHarness.view.mediaDropController)
         let okInteraction = try XCTUnwrap(
             okHarness.view.interactions.compactMap { $0 as? UIDropInteraction }.first)
@@ -1162,7 +1162,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         let harness = try await makeHarness([paragraph("p1", "Lead"), paragraph("p2", "Tail")])
         addTeardownBlock { await harness.close() }
         let env = try makeUploadEnv(for: harness, online: false)
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let pb = try privatePasteboard()
         harness.input.pasteboard = pb
@@ -1364,7 +1364,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
     func testR2TextDropProposalRemainsCopyAndHoldsTextDuringBarrier() async throws {
         let harness = try await makeHarness([paragraph("p1", "Lead")])
         addTeardownBlock { await harness.close() }
-        _ = hostInWindow(harness.view)
+        _ = try hostInWindow(harness.view)
 
         let dropController = try XCTUnwrap(harness.view.mediaDropController)
         let textProvider = NSItemProvider(object: "Dropped" as NSString)

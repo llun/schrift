@@ -179,8 +179,8 @@ final class VideoPosterTests: NativeEditingTestCase {
         session.textView.blockControls.visibleAttachmentViews.first { $0.content.blockID == id }
     }
 
-    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 800) -> UIWindow {
-        let window = makeTestWindow()
+    private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 800) throws -> UIWindow {
+        let window = try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -245,7 +245,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         let (loader, _, _) = makeLoader(scope: scope(), transport: transport)
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let before = try attachment(harness.session, "vid")
@@ -307,7 +307,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         addTeardownBlock { await firstHarness.close() }
         firstHarness.view.blockControls.posters = firstLoader
         firstHarness.view.blockControls.serverOrigin = Self.origin
-        let w1 = host(firstHarness.view)
+        let w1 = try host(firstHarness.view)
         defer { w1.isHidden = true }
         let firstView = try XCTUnwrap(realized(firstHarness.session, "vid"))
         await firstView.loadTask?.value
@@ -320,7 +320,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         addTeardownBlock { await secondHarness.close() }
         secondHarness.view.blockControls.posters = secondLoader
         secondHarness.view.blockControls.serverOrigin = Self.origin
-        let w2 = host(secondHarness.view)
+        let w2 = try host(secondHarness.view)
         defer { w2.isHidden = true }
         let secondView = try XCTUnwrap(realized(secondHarness.session, "vid"))
         await secondView.loadTask?.value
@@ -347,7 +347,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
         harness.view.blockControls.isOffline = true
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let view = try XCTUnwrap(realized(harness.session, "vid"))
@@ -469,7 +469,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         let (loader, _, _) = makeLoader(scope: scope(), transport: transport)
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let view = try XCTUnwrap(realized(harness.session, "ext"))
@@ -506,7 +506,7 @@ final class VideoPosterTests: NativeEditingTestCase {
 
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = "https://other.example"
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let view = try XCTUnwrap(realized(harness.session, "vid"))
@@ -531,7 +531,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let view = try XCTUnwrap(realized(harness.session, "vid"))
@@ -563,7 +563,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let view = try XCTUnwrap(realized(harness.session, "vid"))
@@ -607,7 +607,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         harness.view.blockControls.posters = loader
         harness.view.blockControls.serverOrigin = Self.origin
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         await waitUntil { gate.started }
@@ -907,7 +907,8 @@ final class VideoPosterTests: NativeEditingTestCase {
 }
 
 /// The scope closure is sendable and read while the test switches accounts.
-private final class ScopeBox: @unchecked Sendable {
+@MainActor
+private final class ScopeBox {
     var value: ImageCacheScope
     init(_ value: ImageCacheScope) { self.value = value }
 }

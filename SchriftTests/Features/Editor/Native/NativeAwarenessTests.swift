@@ -49,8 +49,8 @@ final class NativeAwarenessTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_000) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_000) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -249,7 +249,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
     func testOverlayPaintsOnlyVisibleCursorsAcrossScrollAndRotation() async throws {
         let blocks = (0..<60).map { paragraph("p\($0)", "Paragraph \($0) with a few words to wrap.") }
         let harness = try await makeHarness(blocks)
-        let window = host(harness.view, height: 400)
+        let window = try host(harness.view, height: 400)
         let awareness = try controller(harness)
         let top = try await position(harness, "p0", 3)
         let bottom = try await position(harness, "p59", 3)
@@ -297,7 +297,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
             image,
             paragraph("after", "After"),
         ])
-        host(harness.view)
+        try host(harness.view)
         let awareness = try controller(harness)
         let folded = try await position(harness, "c1", 2)
         let math = try await position(harness, "math", 1)
@@ -579,7 +579,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
     /// caret is still drawn.
     func testSelectionHighlightsAreBoundedPerPass() async throws {
         let harness = try await makeHarness()
-        host(harness.view)
+        try host(harness.view)
         let awareness = try controller(harness)
         let start = try await position(harness, Self.firstID, 0)
         let end = try await position(harness, Self.firstID, 10)
@@ -595,7 +595,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
     /// S3: a hostile name is one truncated, clipped caption line.
     func testAPeerNamePillIsBounded() async throws {
         let harness = try await makeHarness()
-        host(harness.view)
+        try host(harness.view)
         let awareness = try controller(harness)
         let point = try await position(harness, Self.secondID, 3)
         let name = String(repeating: "W\u{0301}\u{0302}\u{0303}\u{0304}\u{0305}\u{0306}\u{0307}\u{0308}", count: 30)

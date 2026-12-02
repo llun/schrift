@@ -11,8 +11,8 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
     /// Mounts `view` in an active window so `becomeFirstResponder()` drives
     /// UIKit's real `textViewDidBeginEditing` lifecycle, and returns a cleanup
     /// closure for `defer`.
-    private func mountInWindow(_ view: NativeTextView) -> () -> Void {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+    private func mountInWindow(_ view: NativeTextView) throws -> () -> Void {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -198,7 +198,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         XCTAssertTrue(harness.log.commands.isEmpty)
 
         // Entering editing alone (title focused, body unfocused) must not write.
-        let unmount = mountInWindow(harness.view)
+        let unmount = try mountInWindow(harness.view)
         defer { unmount() }
         session.setEditing(true)
         await harness.settle()
@@ -281,7 +281,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             addTeardownBlock { await session.close().value }
             session.enableTyping(persist: { _, _ in })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -319,7 +319,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             addTeardownBlock { await session.close().value }
             session.enableTyping(persist: { _, _ in })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -374,7 +374,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let writes = Locked(0)
             session.enableTyping(persist: { _, _ in writes.update { $0 += 1 } })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -413,7 +413,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let writes = Locked(0)
             session.enableTyping(persist: { _, _ in writes.update { $0 += 1 } })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -456,7 +456,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             addTeardownBlock { await session.close().value }
             session.enableTyping(persist: { _, _ in })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -501,7 +501,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             let writes = Locked<[NativeEditCommand.Kind]>([])
             session.enableTyping(persist: { command, _ in writes.update { $0.append(command.kind) } })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -567,7 +567,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         let writes = Locked<[NativeEditCommand.Kind]>([])
         session.enableTyping(persist: { command, _ in writes.update { $0.append(command.kind) } })
         session.setEditing(true)
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer {
             gated.value = false
             gate.open()
@@ -619,7 +619,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
     func testReadOnlySessionsNeverSeedEmptyDocument() async throws {
         let inspected = try await NativeEditorSession.inspect(state: Self.emptyUpdate)
         addTeardownBlock { await inspected.close().value }
-        let unmountInspected = mountInWindow(inspected.textView)
+        let unmountInspected = try mountInWindow(inspected.textView)
         inspected.setEditing(true)
         _ = inspected.textView.becomeFirstResponder()
         XCTAssertTrue(inspected.surface.blocks.isEmpty)
@@ -628,7 +628,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
 
         let readOnlyReplica = try await NativeEditorSession.seed(state: Self.emptyUpdate)
         addTeardownBlock { await readOnlyReplica.close().value }
-        let unmountReadOnly = mountInWindow(readOnlyReplica.textView)
+        let unmountReadOnly = try mountInWindow(readOnlyReplica.textView)
         XCTAssertTrue(readOnlyReplica.canType)
         XCTAssertFalse(readOnlyReplica.isWritable)
         readOnlyReplica.setEditing(true)
@@ -643,7 +643,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         let downgradedWrites = Locked(0)
         downgraded.enableTyping(persist: { _, _ in downgradedWrites.update { $0 += 1 } })
         downgraded.setExpectedWritable(false)
-        let unmountDowngraded = mountInWindow(downgraded.textView)
+        let unmountDowngraded = try mountInWindow(downgraded.textView)
         downgraded.setEditing(true)
         _ = downgraded.textView.becomeFirstResponder()
         XCTAssertEqual(downgraded.input?.seedEmptyParagraphIfNeeded(), false)
@@ -658,7 +658,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         addTeardownBlock { await writable.close().value }
         let writableWrites = Locked(0)
         writable.enableTyping(persist: { _, _ in writableWrites.update { $0 += 1 } })
-        let unmountWritable = mountInWindow(writable.textView)
+        let unmountWritable = try mountInWindow(writable.textView)
         defer { unmountWritable() }
         writable.setEditing(true)
         await writable.settle()
@@ -691,7 +691,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
                 ])
         ])
         addTeardownBlock { await foldedHarness.close() }
-        let unmountFolded = mountInWindow(foldedHarness.view)
+        let unmountFolded = try mountInWindow(foldedHarness.view)
         defer { unmountFolded() }
 
         XCTAssertFalse(foldedHarness.session.surface.isHidden(position: 0))
@@ -731,7 +731,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         addTeardownBlock { await checkHarness.close() }
         checkHarness.session.setEditing(false)
         _ = checkHarness.session.setChecklistPresentation(hidesCompleted: true, settlingIDs: [])
-        let unmountCheck = mountInWindow(checkHarness.view)
+        let unmountCheck = try mountInWindow(checkHarness.view)
         defer { unmountCheck() }
 
         XCTAssertTrue(checkHarness.session.surface.isHidden(position: 1))
@@ -753,7 +753,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
                 runs: [InlineRun("let x = 1\nlet y = 2")], id: "code-last")
         ])
         addTeardownBlock { await codeHarness.close() }
-        let unmountCode = mountInWindow(codeHarness.view)
+        let unmountCode = try mountInWindow(codeHarness.view)
         defer { unmountCode() }
         let codeEnd = NSMaxRange(codeHarness.session.surface.rangeIndex.entries[0].textRange)
         let codePos = try XCTUnwrap(codeHarness.view.closestPosition(to: tapPoint))
@@ -765,7 +765,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             BlockNoteBlock(node: "divider", props: [], runs: [], id: "divider-last")
         ])
         addTeardownBlock { await dividerHarness.close() }
-        let unmountDivider = mountInWindow(dividerHarness.view)
+        let unmountDivider = try mountInWindow(dividerHarness.view)
         defer { unmountDivider() }
         let dividerEnd = NSMaxRange(dividerHarness.session.surface.rangeIndex.entries[0].textRange)
         let dividerPos = try XCTUnwrap(dividerHarness.view.closestPosition(to: tapPoint))
@@ -792,7 +792,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         XCTAssertFalse(session.hasPendingBodyFocus, "refused edit request must not leave pendingBodyFocus armed")
 
         // Mounting the view and later entering editing (e.g. via title-focused flow) must not steal focus or seed.
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer { unmount() }
         session.setEditing(true)
         await harness.settle()
@@ -809,7 +809,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         XCTAssertTrue(session.textView.isEditable)
         XCTAssertTrue(session.hasPendingBodyFocus)
 
-        let unmountAccepted = mountInWindow(session.textView)
+        let unmountAccepted = try mountInWindow(session.textView)
         defer { unmountAccepted() }
         await harness.settle()
         XCTAssertTrue(session.textView.isFirstResponder, "accepted empty-body tap must focus the empty canvas")
@@ -832,7 +832,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         addTeardownBlock { await session.close().value }
         session.enableTyping(persist: { _, _ in })
         session.setEditing(true)
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer {
             gated.value = false
             gate.open()
@@ -898,7 +898,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             addTeardownBlock { await session.close().value }
             session.enableTyping(persist: { _, _ in })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -936,7 +936,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
             addTeardownBlock { await session.close().value }
             session.enableTyping(persist: { _, _ in })
             session.setEditing(true)
-            let unmount = mountInWindow(session.textView)
+            let unmount = try mountInWindow(session.textView)
             defer {
                 gated.value = false
                 gate.open()
@@ -972,7 +972,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         let session = harness.session
         session.setEditing(true)
-        let unmount = mountInWindow(harness.view)
+        let unmount = try mountInWindow(harness.view)
         defer { unmount() }
 
         // Paste multi-block text as one undoable step so redo restores the pasted blocks with caret at the end.
@@ -1045,7 +1045,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         session.requestBodyFocusWhenReady()
         XCTAssertTrue(session.hasPendingBodyFocus)
 
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer { unmount() }
         await harness.settle()
 
@@ -1074,7 +1074,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         addTeardownBlock { await session.close().value }
         session.enableTyping(persist: { _, _ in })
         session.setEditing(true)
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer {
             gated.value = false
             gate.open()
@@ -1124,7 +1124,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         XCTAssertTrue(replica.mailbox.post(.setWritable({ _, _ in })))
         await session.settle()
         session.setEditing(true)
-        let unmount = mountInWindow(session.textView)
+        let unmount = try mountInWindow(session.textView)
         defer { unmount() }
         await session.settle()
 

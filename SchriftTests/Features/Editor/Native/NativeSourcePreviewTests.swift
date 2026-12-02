@@ -10,8 +10,8 @@ import XCTest
 @MainActor
 final class NativeSourcePreviewTests: NativeEditingTestCase {
     @discardableResult
-    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 1_200) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 1_200) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -20,9 +20,10 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow
+    private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) throws
+        -> UIWindow
     {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()
@@ -143,7 +144,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
             block("diagram", "d-invalid", text: "not valid mermaid @@@\n  line 2\n  line 3\n  line 4\n  line 5"),
         ])
         addTeardownBlock { await harness.close() }
-        let window = host(harness.view, height: 1_600)
+        let window = try host(harness.view, height: 1_600)
         defer { window.isHidden = true }
 
         // Empty source blocks: lines = [], lineCount = 0, explicit "Empty source" placeholder.
@@ -249,7 +250,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         var requests: [NativeSourceRequest] = []
         harness.view.blockControls.onOpenSource = { requests.append($0) }
-        let window = host(harness.view)
+        let window = try host(harness.view)
         defer { window.isHidden = true }
 
         let mathView = try XCTUnwrap(realized(harness.session, "m1"))
@@ -283,7 +284,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         }
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        host(harness.view, width: 600)
+        try host(harness.view, width: 600)
 
         let chips = inlineAttachments(in: harness.view.textStorage)
         XCTAssertEqual(chips.count, 5)
@@ -440,7 +441,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         }
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        host(harness.view)
+        try host(harness.view)
 
         var requests: [NativeSourceRequest] = []
         harness.view.blockControls.onOpenSource = { requests.append($0) }
@@ -534,7 +535,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
                 model: colModel, serverOrigin: "https://example.test",
                 onOpenSource: { colRequests.append($0) }
             ).environment(LocalizationStore()))
-        let colWindow = hostController(colHost)
+        let colWindow = try hostController(colHost)
         defer { colWindow.isHidden = true }
         await waitUntil {
             colHost.view.layoutIfNeeded()
@@ -595,7 +596,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         var tblRequests: [NativeSourceRequest] = []
         let tableEditor = TableEditorViewController(document: tblHarness.session, tableID: "tbl")
         tableEditor.onOpenSource = { tblRequests.append($0) }
-        let tblWindow = hostController(tableEditor)
+        let tblWindow = try hostController(tableEditor)
         defer { tblWindow.isHidden = true }
         await tableEditor.load()
         await waitUntil {

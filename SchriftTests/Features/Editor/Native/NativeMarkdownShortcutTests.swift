@@ -203,7 +203,7 @@ final class NativeMarkdownShortcutTests: NativeEditingTestCase {
         let column = try unwrapped(
             await harness.session.openColumn(group: "cl", column: "c1"), "the column opens")
         addTeardownBlock { await column.close().value }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(column.textView)
         column.textView.frame = window.bounds
         window.isHidden = false

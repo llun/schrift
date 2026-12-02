@@ -738,7 +738,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
 }
 
 /// The online closure is sendable and read while the test flips it.
-private final class Online: @unchecked Sendable {
+@MainActor
+private final class Online {
     var value: Bool
     init(_ value: Bool) { self.value = value }
 }

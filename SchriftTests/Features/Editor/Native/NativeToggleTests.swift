@@ -39,8 +39,8 @@ final class NativeToggleTests: NativeEditingTestCase {
         ]
     }
 
-    private func host(_ harness: Harness) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
+    private func host(_ harness: Harness) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -80,7 +80,7 @@ final class NativeToggleTests: NativeEditingTestCase {
         let harness = try await makeHarness(seed() + [toggleHeading("h", "Section", [paragraph("h1", "Under")])])
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         XCTAssertEqual(session.surface.blocks.map(\.node).prefix(2), ["paragraph", "toggleListItem"])
         XCTAssertTrue(session.surface.blocks.allSatisfy { !$0.isOpaque }, "toggles are native blocks")
@@ -137,7 +137,7 @@ final class NativeToggleTests: NativeEditingTestCase {
     func testTheReadOnlyReaderFolds() async throws {
         let session = try await NativeEditorSession.seed(state: BlockNoteYjs.encode(seed(), clientID: 1))
         addTeardownBlock { await session.close().value }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
         session.textView.frame = window.bounds
         window.addSubview(session.textView)
         window.isHidden = false
@@ -157,7 +157,7 @@ final class NativeToggleTests: NativeEditingTestCase {
         let harness = try await makeHarness(seed())
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = host(harness)
+        let window = try host(harness)
         defer { window.isHidden = true }
         XCTAssertTrue(session.surface.isHidden(blockID: "c1"))
 

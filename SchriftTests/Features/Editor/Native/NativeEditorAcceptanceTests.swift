@@ -578,7 +578,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         let s2Session = try await NativeEditorSession.seed(state: s2State, clientID: 3)
         defer { Task { await s2Session.close().value } }
         s2Session.enableTyping(persist: { _, _ in })
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         s2Session.textView.frame = window.bounds
         window.addSubview(s2Session.textView)
         window.makeKeyAndVisible()
@@ -749,7 +749,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertNil(beforeFocus?.stages[NativeEditorStage.timeToEdit.rawValue])
 
         // Once the textView actually becomes first responder (e.g. inside a window), timeToEdit records.
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         session.textView.frame = window.bounds
         window.addSubview(session.textView)
         window.makeKeyAndVisible()

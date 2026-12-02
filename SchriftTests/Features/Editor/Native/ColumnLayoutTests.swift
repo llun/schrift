@@ -66,8 +66,8 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// A container in a key window of `size`, regular or compact, showing the model's columns.
     private func container(
         _ model: ColumnEditorModel, size: CGSize, regular: Bool, contentSize: UIContentSizeCategory = .large
-    ) -> ColumnTextContainer {
-        let window = makeTestWindow()
+    ) throws -> ColumnTextContainer {
+        let window = try makeTestWindow()
         window.frame = CGRect(origin: .zero, size: size)
         window.traitOverrides.horizontalSizeClass = regular ? .regular : .compact
         let container = ColumnTextContainer(frame: window.bounds)
@@ -105,7 +105,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// by side at those proportions, top-aligned in one scroll.
     func testRegularWidthPutsColumnsSideBySideAtTheirWidths() async throws {
         let (_, model) = try await editor(try fixture("widths"))
-        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        let container = try container(model, size: CGSize(width: 1024, height: 700), regular: true)
         XCTAssertEqual(container.layout, .sideBySide)
         let frames = container.frames.map(\.frame)
         XCTAssertEqual(frames.count, 3)
@@ -123,7 +123,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// each column's share infinite, and a view cannot take an infinite frame.
     func testAbsurdColumnWeightsStillLayOutFiniteColumns() async throws {
         let (_, model) = try await editor(try fixture("widths"))
-        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        let container = try container(model, size: CGSize(width: 1024, height: 700), regular: true)
         container.show(model.columns.map(\.textView), widths: [1e306, 1e306, 1e306], active: model.active)
         for _ in 0..<3 { container.layoutIfNeeded() }
         let frames = container.frames.map(\.frame)
@@ -136,7 +136,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// stacks the columns, one after the other, in one scroll.
     func testCompactWidthStacksTheColumns() async throws {
         let (_, model) = try await editor(try fixture("widths"))
-        let container = container(model, size: CGSize(width: 390, height: 2_000), regular: false)
+        let container = try container(model, size: CGSize(width: 390, height: 2_000), regular: false)
         XCTAssertEqual(container.layout, .stacked)
         let frames = container.frames.map(\.frame)
         XCTAssertTrue(frames.allSatisfy { $0.minX == 0 && $0.width == 390 }, "\(frames)")
@@ -154,7 +154,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// change is journaled once.
     func testChangingLayoutKeepsFocusSelectionMarkedTextAndAPendingKey() async throws {
         let (harness, model) = try await editor(try fixture("two"))
-        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        let container = try container(model, size: CGSize(width: 1024, height: 700), regular: true)
         XCTAssertEqual(container.layout, .sideBySide)
         let column = model.columns[1]
         XCTAssertTrue(column.textView.becomeFirstResponder())
@@ -185,7 +185,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// the narrowest column would be too narrow for the text.
     func testDynamicTypeRelaysOutWithoutClipping() async throws {
         let (_, model) = try await editor(try fixture("widths"))
-        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        let container = try container(model, size: CGSize(width: 1024, height: 700), regular: true)
         XCTAssertEqual(container.layout, .sideBySide)
         let before = model.columns[0].textView.contentSize.height
         let large = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
@@ -308,7 +308,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
         let load = ThreadCPUClock.now - start
         XCTAssertEqual(model.columns.count, 2)
         start = ThreadCPUClock.now
-        let container = container(model, size: CGSize(width: 390, height: 844), regular: false)
+        let container = try container(model, size: CGSize(width: 390, height: 844), regular: false)
         let firstFrame = ThreadCPUClock.now - start
         for (session, frame) in zip(model.columns, container.frames) {
             XCTAssertLessThan(realised(frame.textView, session), 60, "a screen of the column, not 1,000 blocks")
@@ -356,7 +356,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// Typing with the caret below the screen scrolls the container to it.
     func testTypingScrollsTheContainerToTheCaret() async throws {
         let (harness, model) = try await editor(try Self.groupState(columns: 2, perColumn: 40))
-        let container = container(model, size: CGSize(width: 390, height: 400), regular: false)
+        let container = try container(model, size: CGSize(width: 390, height: 400), regular: false)
         let second = model.columns[1]
         XCTAssertTrue(second.textView.becomeFirstResponder())
         container.contentOffset.y = 0
@@ -376,7 +376,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// the screen.
     func testALaterLayoutKeepsARevealedCaretInView() async throws {
         let (harness, model) = try await editor(try Self.groupState(columns: 2, perColumn: 40))
-        let container = container(model, size: CGSize(width: 390, height: 400), regular: false)
+        let container = try container(model, size: CGSize(width: 390, height: 400), regular: false)
         let second = model.columns[1]
         XCTAssertTrue(second.textView.becomeFirstResponder())
         container.contentOffset.y = 0
@@ -403,7 +403,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// next layout: only typing and selection moves pin the caret.
     func testAUserScrollAwayFromARevealedCaretIsNotUndone() async throws {
         let (harness, model) = try await editor(try Self.groupState(columns: 2, perColumn: 40))
-        let container = container(model, size: CGSize(width: 390, height: 400), regular: false)
+        let container = try container(model, size: CGSize(width: 390, height: 400), regular: false)
         let second = model.columns[1]
         XCTAssertTrue(second.textView.becomeFirstResponder())
         container.contentOffset.y = 0
@@ -426,7 +426,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// Columns rotor moves between the columns' text.
     func testEachColumnIsALabelledContainerWithAColumnsRotor() async throws {
         let (_, model) = try await editor(try fixture("widths"))
-        let container = container(model, size: CGSize(width: 1024, height: 700), regular: true)
+        let container = try container(model, size: CGSize(width: 1024, height: 700), regular: true)
         XCTAssertEqual(container.accessibilityElements?.count, 3)
         XCTAssertTrue(container.accessibilityElements?.first as AnyObject === container.frames[0])
         XCTAssertEqual(
@@ -459,7 +459,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     func testTheGroupCardAnnouncesItsColumns() async throws {
         let harness = try await makeHarness(state: try fixture("two"))
         addTeardownBlock { await harness.close() }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -583,7 +583,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     func testTypingAQueryNeverOpensTheColumnEditorAndADeliberateJumpOpensItOnce() async throws {
         let harness = try await makeHarness(state: try Self.groupState(columns: 2, perColumn: 40))
         addTeardownBlock { await harness.close() }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -611,7 +611,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// one opened from the card does.
     func testAnEditorOpenedAtAResultDoesNotTakeTheKeyboard() async throws {
         let (_, model) = try await editor(try fixture("two"), target: ("c2", "c"))
-        let window = makeTestWindow()
+        let window = try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
         let container = ColumnTextContainer(frame: window.bounds)
         container.takesFocusOnOpen = false

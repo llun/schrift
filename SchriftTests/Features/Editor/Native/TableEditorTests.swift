@@ -49,7 +49,7 @@ final class TableEditorTests: NativeEditingTestCase {
         XCTAssertTrue(harness.session.canType, "a document with a familiar table types")
         let table = try unwrapped(await harness.session.openTable("tbl"), "the table opens")
         addTeardownBlock { await table.close().value }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(table.textView)
         table.textView.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
         window.isHidden = false
@@ -156,12 +156,11 @@ final class TableEditorTests: NativeEditingTestCase {
 
     private func editor(_ harness: Harness) async throws -> TableEditorViewController {
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        // A scene's window when there is one, so the cell's text view can be
-        // first responder; else a plain window (focus is then not asserted).
+        // The scene's window, so the cell's text view can be first responder.
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -544,7 +543,7 @@ final class TableEditorTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         var opened: [String] = []
         harness.view.blockControls.onOpenTable = { opened.append($0) }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.addSubview(harness.view)
         harness.view.frame = window.bounds
         window.isHidden = false
@@ -1076,7 +1075,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -1231,7 +1230,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -1304,7 +1303,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -1381,7 +1380,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            makeTestWindow()
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = editor
         window.makeKeyAndVisible()
@@ -1429,7 +1428,8 @@ extension TableEditorTests {
 }
 
 /// `documentTitle` is a sendable closure; the test changes the title after the closure captures it.
-private final class Title: @unchecked Sendable {
+@MainActor
+private final class Title {
     var value: String
     init(_ value: String) { self.value = value }
 }

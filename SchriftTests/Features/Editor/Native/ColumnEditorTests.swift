@@ -40,7 +40,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         let session = try unwrapped(
             await harness.session.openColumn(group: "cl", column: column), "the column opens")
         addTeardownBlock { await session.close().value }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(session.textView)
         session.textView.frame = window.bounds
         window.isHidden = false
@@ -308,7 +308,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertEqual(model.columns.count, 2)
         XCTAssertEqual(model.group?.columns.map(\.id), ["c1", "c2"])
         let container = ColumnTextContainer(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
-        let window = makeTestWindow()
+        let window = try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
         window.addSubview(container)
         window.makeKeyAndVisible()
@@ -345,7 +345,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         let host = UIHostingController(
             rootView: ColumnEditorScreen(model: model, serverOrigin: "https://example.invalid")
                 .environment(LocalizationStore(userDefaults: defaults)))
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
@@ -381,7 +381,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertEqual(column.surface.blocks.map(\.id), ["x", "tbl"])
         let table = try unwrapped(await column.openTable("tbl"), "the table in the column opens")
         addTeardownBlock { await table.close().value }
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(table.textView)
         table.textView.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
         window.isHidden = false
@@ -509,7 +509,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         let host = UIHostingController(
             rootView: ColumnEditorScreen(model: model, serverOrigin: "https://example.invalid")
                 .environment(LocalizationStore(userDefaults: defaults)))
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
@@ -592,7 +592,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
                 inlinePickerSource: model.inlinePickerSource
             )
             .environment(loc))
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
@@ -724,7 +724,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
                 model: model, serverOrigin: origin, uploads: uploads
             )
             .environment(loc))
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)

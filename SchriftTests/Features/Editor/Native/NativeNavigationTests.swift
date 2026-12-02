@@ -25,8 +25,8 @@ final class NativeNavigationTests: NativeEditingTestCase {
     }
 
     @discardableResult
-    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 500) -> UIWindow {
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+    private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 500) throws -> UIWindow {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -76,7 +76,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
     /// and the selection stay as they were.
     func testHeadingJumpScrollsWithoutChangingContentOrSelection() async throws {
         let harness = try await makeHarness(long())
-        host(harness.view)
+        try host(harness.view)
         setSelection(harness, NSRange(location: try location(harness.session, "p2", 3), length: 4))
         await harness.settle()
         let navigation = harness.session.navigation
@@ -103,7 +103,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
                 node: "toggleListItem", props: Self.paragraphProps, runs: [InlineRun("Folded")], id: "t",
                 children: [paragraph("c1", "The hidden needle")]), at: 30)
         let harness = try await makeHarness(blocks)
-        host(harness.view)
+        try host(harness.view)
         XCTAssertTrue(harness.session.surface.isHidden(blockID: "c1"))
         let navigation = harness.session.navigation
         await navigation.refresh()
@@ -123,7 +123,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
     /// container) does not jump to the new one; a fresh read does.
     func testAStaleHandleDoesNotJump() async throws {
         let harness = try await makeHarness(long())
-        host(harness.view)
+        try host(harness.view)
         let navigation = harness.session.navigation
         await navigation.refresh()
         let stale = try id(navigation, "h45")
@@ -165,7 +165,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
             let documentID = UUID()
             let store = ReadingPositionStore(userDefaults: defaults)
             let first = try await makeHarness(long())
-            host(first.view, width: width)
+            try host(first.view, width: width)
             let leaving = first.session.navigation
             leaving.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
             await leaving.refresh()
@@ -177,7 +177,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
             await first.close()
 
             let second = try await makeHarness(long())
-            host(second.view, width: width)
+            try host(second.view, width: width)
             let reopened = second.session.navigation
             reopened.voiceOverEnabled = { false }
             reopened.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
@@ -201,7 +201,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
             blockID: UUID(), fingerprint: "x", blockIndex: 30, serverOrigin: "https://example.test",
             documentID: documentID)
         let harness = try await makeHarness(long())
-        host(harness.view)
+        try host(harness.view)
         let navigation = harness.session.navigation
         navigation.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
         await navigation.refresh()
@@ -222,7 +222,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
                 node: "toggleListItem", props: Self.paragraphProps, runs: [InlineRun("Title")], id: "t",
                 children: [paragraph("c1", "Hidden child")]),
         ])
-        host(harness.view)
+        try host(harness.view)
         let awareness = NativeAwarenessController(replica: try XCTUnwrap(harness.session.replica))
         harness.session.showAwareness(awareness)
         func position(_ block: String, _ offset: Int) async throws -> YRelativePositionJSON {
@@ -292,7 +292,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
         let documentID = UUID()
         let store = ReadingPositionStore(userDefaults: defaults)
         let harness = try await makeHarness(long())
-        host(harness.view)
+        try host(harness.view)
         let navigation = harness.session.navigation
         navigation.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
         await navigation.refresh()
@@ -320,7 +320,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
         let store = ReadingPositionStore(userDefaults: defaults)
         savePosition(store, at: 40, documentID: documentID)
         let harness = try await makeHarness(long())
-        let window = host(harness.view)
+        let window = try host(harness.view)
         window.makeKeyAndVisible()
         XCTAssertTrue(harness.view.becomeFirstResponder())
         let navigation = harness.session.navigation
@@ -339,7 +339,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
         let store = ReadingPositionStore(userDefaults: defaults)
         savePosition(store, at: 40, documentID: documentID)
         let harness = try await makeHarness(long())
-        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
         window.addSubview(harness.view)
         window.makeKeyAndVisible()
         harness.view.frame = CGRect(x: 0, y: 0, width: 390, height: 0)
