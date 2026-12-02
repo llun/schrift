@@ -71,36 +71,38 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(prepared)
     }
 
-    /// QuickTime and MPEG-4 are rewritten in any block but audio, named by extension or, failing that,
+    /// QuickTime and MPEG-4 are rewritten in any block, named by extension or, failing that,
     /// by content type; a container iOS cannot rewrite goes up as picked.
     func testOnlyQuickTimeAndMPEG4AreRewritten() {
-        func ext(_ slot: String, _ name: String, _ type: String) -> String? {
-            videoUploadExtension(slotNode: slot, fileName: name, contentType: type)
+        func ext(_ name: String, _ type: String) -> String? {
+            videoUploadExtension(fileName: name, contentType: type)
         }
-        XCTAssertEqual(ext("video", "clip.mov", "video/quicktime"), "mov")
-        XCTAssertEqual(ext("file", "clip.MP4", "application/octet-stream"), "mp4")
-        XCTAssertEqual(ext("file", "clip.m4v", "video/x-m4v"), "m4v")
+        XCTAssertEqual(ext("clip.mov", "video/quicktime"), "mov")
+        XCTAssertEqual(ext("clip.MP4", "application/octet-stream"), "mp4")
+        XCTAssertEqual(ext("clip.m4v", "video/x-m4v"), "m4v")
         // A .mov is rewritten whatever it claims to be.
-        XCTAssertEqual(ext("file", "clip.mov", "audio/mpeg"), "mov")
-        XCTAssertEqual(ext("file", "memo.mp4", "audio/mp4"), "mp4")
+        XCTAssertEqual(ext("clip.mov", "audio/mpeg"), "mov")
+        // A video or audio-only MPEG-4 in an audio block is rewritten too.
+        XCTAssertEqual(ext("memo.mp4", "audio/mp4"), "mp4")
         // A renamed or extensionless iPhone video is still rewritten, by its content type.
-        XCTAssertEqual(ext("video", "clip", "video/quicktime"), "mov")
-        XCTAssertEqual(ext("file", "clip.bin", "video/mp4"), "mp4")
+        XCTAssertEqual(ext("clip", "video/quicktime"), "mov")
+        XCTAssertEqual(ext("clip.bin", "video/mp4"), "mp4")
         for name in ["clip.webm", "clip.avi", "clip.mkv", "clip"] {
-            XCTAssertNil(ext("video", name, "video/webm"), name)
+            XCTAssertNil(ext(name, "video/webm"), name)
         }
-        XCTAssertNil(ext("file", "notes.pdf", "application/pdf"))
-        XCTAssertNil(ext("audio", "memo.mp4", "audio/mp4"))
+        XCTAssertNil(ext("notes.pdf", "application/pdf"))
+        // Plain audio stays as picked.
+        XCTAssertNil(ext("song.m4a", "audio/mp4"))
+        XCTAssertNil(ext("song.mp3", "audio/mpeg"))
         // iOS types .wma as video/x-ms-wma; it is still audio.
-        XCTAssertNil(ext("file", "song.wma", "video/x-ms-wma"))
+        XCTAssertNil(ext("song.wma", "video/x-ms-wma"))
     }
 
     /// A video with no telling name or type is still recognised by its first bytes; a WebM, an
     /// audio MPEG-4 and a HEIC image are not.
     func testAnUnnamedVideoIsRecognisedByItsHeader() async throws {
         func ext(_ data: Data) -> String? {
-            videoUploadExtension(
-                slotNode: "file", fileName: "clip", contentType: "application/octet-stream", data: data)
+            videoUploadExtension(fileName: "clip", contentType: "application/octet-stream", data: data)
         }
         func ftyp(_ brand: String) -> Data { Data([0, 0, 0, 0x18]) + Data("ftyp\(brand)".utf8) + Data(count: 12) }
         let mov = try await testMOVDataWithLocationAndDeviceMetadata()
@@ -111,9 +113,9 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(ext(ftyp("M4A ")))
         XCTAssertNil(ext(ftyp("heic")))
         XCTAssertNil(ext(Data([0x1A, 0x45, 0xDF, 0xA3]) + Data(count: 12)), "WebM goes as picked")
-        XCTAssertNil(
-            videoUploadExtension(
-                slotNode: "audio", fileName: "clip", contentType: "application/octet-stream", data: mov))
+        // A video in an audio block is still recognised and rewritten.
+        XCTAssertEqual(
+            videoUploadExtension(fileName: "clip", contentType: "application/octet-stream", data: mov), "mov")
     }
 
     func testAnAudioOnlyMP4IsRewrittenWithoutItsMetadata() async throws {

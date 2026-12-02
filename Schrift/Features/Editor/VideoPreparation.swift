@@ -4,9 +4,8 @@ import Foundation
 /// The container `preparedVideoData` rewrites a picked file as, or nil when it goes up as picked:
 /// QuickTime or MPEG-4 by its extension, else by its content type, else by its first bytes (a
 /// renamed or extensionless iPhone video is still rewritten). Other containers (WebM, AVI, MKV),
-/// which iOS cannot rewrite, and anything in an audio block go up as picked.
-func videoUploadExtension(slotNode: String, fileName: String, contentType: String, data: Data = Data()) -> String? {
-    guard slotNode != "audio" else { return nil }
+/// which iOS cannot rewrite, go up as picked. Applies in any block, audio included.
+func videoUploadExtension(fileName: String, contentType: String, data: Data = Data()) -> String? {
     let ext = (fileName as NSString).pathExtension.lowercased()
     if rewritableVideoType(forExtension: ext) != nil { return ext }
     switch contentType.lowercased() {
