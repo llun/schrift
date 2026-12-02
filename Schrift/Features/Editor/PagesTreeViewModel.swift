@@ -117,14 +117,14 @@ final class PagesTreeViewModel {
     init(
         rootID: UUID,
         client: DocsAPIClient,
-        cache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
+        cache: DocumentChildrenCacheStore? = nil,
         userDefaults: UserDefaults = .standard,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore()
     ) {
         self.rootID = rootID
         self.client = client
-        self.cache = cache
+        self.cache = cache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
         self.userDefaults = userDefaults
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser

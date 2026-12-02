@@ -59,7 +59,7 @@ struct OfflineControlsTestHost: View {
                     markdown: OfflineFixtureProtocol.markdown,
                     syncedAt: Date()))
         }
-        let lists = DocumentCacheStore(userDefaults: defaults)
+        let lists = DocumentCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin)
         let documents = try! JSONDecoder.docsAPI.decode(
             PaginatedResponse<Document>.self, from: OfflineFixtureProtocol.page
         )
@@ -67,7 +67,7 @@ struct OfflineControlsTestHost: View {
         let document = documents[0]
         lists.savePinnedDocuments([])
         lists.saveRecentDocuments(documents)
-        let children = DocumentChildrenCacheStore(userDefaults: defaults)
+        let children = DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin)
         children.save([], for: document.id)
         // The cached page is a native replica, so Home opens it offline and writable.
         // `--uncached` leaves the document with nothing on this device.

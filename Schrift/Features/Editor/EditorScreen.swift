@@ -40,7 +40,7 @@ struct EditorScreen: View {
         saveCoordinator: DocumentSaveCoordinator,
         entryIntent: NewDocumentEntryIntent? = nil,
         contentCache: DocumentContentCacheStore? = nil,
-        childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
+        childrenCache: DocumentChildrenCacheStore? = nil,
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability = OnlineAvailability(),
         signedInUser: SignedInUserStore = SignedInUserStore(),
@@ -56,6 +56,7 @@ struct EditorScreen: View {
         onCreatedDocument: ((Document) -> Void)? = nil,
         signInGeneration: Int = 0
     ) {
+        let childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
         let makeViewModel = { @MainActor (documentID: UUID, title: String, entryIntent: NewDocumentEntryIntent?) in
             EditorViewModel(
                 client: client,

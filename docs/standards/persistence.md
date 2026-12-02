@@ -46,7 +46,15 @@
 - **List-metadata caches** (`DocumentCacheStore`: pinned + recent (the
   unfiltered Home feed) + shared lists; `DocumentChildrenCacheStore`: sub-page
   lists keyed by parent document) make every document list instant and
-  offline-readable, following
+  offline-readable. Both are bound to one server at construction (`serverOrigin`,
+  production passes `client.serverOrigin`; bound to none they read and write nothing):
+  each list records the server it was fetched from beside its account stamp
+  (`<list key>.server`), and the sub-page lists keep one blob per server
+  (`dev.llun.Schrift.cachedDocumentChildren|<siteOrigin>`, capped per server; the
+  earlier shared blob is dropped when a store is built). Another server's list, or one
+  with no server recorded, reads as never cached, is left alone by every edit and
+  purge, and is replaced by this server's next fetch — they are re-downloadable, and
+  nothing unsent is kept in them. They follow
   the content cache's pattern: the VM seeds **synchronously** (init or the
   pre-await phase of `load()`), a loading placeholder may show only when there
   is **no local entry** — list loads return Optional (`loadPinnedDocuments()`

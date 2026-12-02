@@ -11,6 +11,11 @@ import Foundation
 /// under — and `documents(fetchedFor:)` answers only the lists written for that account.
 /// Home itself still renders whatever is cached; the stamp is for readers that must not show
 /// one account's titles to another, such as the editor's `[[` page picker.
+///
+/// Each list also records **the server it was fetched from**, and a store is bound to one server
+/// (`serverOrigin`, as `DocumentContentCacheStore` is): a list from another server, or one written
+/// before lists recorded a server, reads as never cached, is left alone by every edit, and is
+/// replaced by this server's next fetch. With no server known it reads and writes nothing.
 final class DocumentCacheStore {
     private static let pinnedKey = "dev.llun.Schrift.cachedPinnedDocuments"
     private static let recentKey = "dev.llun.Schrift.cachedRecentDocuments"
@@ -18,17 +23,22 @@ final class DocumentCacheStore {
     /// The account each list was last fetched for, as a user-id string, stored under the
     /// list's own key plus this suffix. Absent means unknown, which vouches for nobody.
     private static let ownerSuffix = ".fetchedFor"
+    /// The server (`siteOrigin`) each list was fetched from, under the list's key plus this suffix.
+    private static let serverSuffix = ".server"
     /// The server's total for the shared-with-me list, which pages and so can hold fewer rows
     /// than there are. Written with the list (a save without one clears it) and decremented when
     /// a row is stripped from it, so it never outlives or contradicts the rows it counts.
     private static let sharedWithMeTotalKey = sharedWithMeKey + ".totalCount"
 
     let userDefaults: UserDefaults
+    /// The server this store reads and writes for (`siteOrigin`, the same value as `client.serverOrigin`).
+    let serverOrigin: String
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    init(userDefaults: UserDefaults = .standard) {
+    init(userDefaults: UserDefaults = .standard, serverOrigin: String) {
         self.userDefaults = userDefaults
+        self.serverOrigin = serverOrigin
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         self.encoder = encoder
@@ -69,6 +79,7 @@ final class DocumentCacheStore {
     func saveSharedWithMeDocuments(
         _ documents: [Document], totalCount: Int? = nil, fetchedFor ownerUserID: UUID? = nil
     ) {
+        guard !serverOrigin.isEmpty else { return }
         save(documents, forKey: Self.sharedWithMeKey, fetchedFor: ownerUserID)
         if let totalCount {
             userDefaults.set(totalCount, forKey: Self.sharedWithMeTotalKey)
@@ -79,7 +90,8 @@ final class DocumentCacheStore {
 
     /// The server's total last saved with the shared-with-me list, or nil when none was.
     func loadSharedWithMeTotalCount() -> Int? {
-        userDefaults.object(forKey: Self.sharedWithMeTotalKey) as? Int
+        guard isThisServers(Self.sharedWithMeKey) else { return nil }
+        return userDefaults.object(forKey: Self.sharedWithMeTotalKey) as? Int
     }
 
     /// The account whose fetch last wrote the recents list, or nil when unknown. A list loaded
@@ -200,8 +212,14 @@ final class DocumentCacheStore {
         }
     }
 
+    /// Whether the list under `key` was written for the server this store is bound to.
+    private func isThisServers(_ key: String) -> Bool {
+        !serverOrigin.isEmpty && userDefaults.string(forKey: key + Self.serverSuffix) == serverOrigin
+    }
+
+    /// The list under `key`, or nil when it was never cached for this server.
     private func load(forKey key: String) -> [Document]? {
-        guard let data = userDefaults.data(forKey: key),
+        guard isThisServers(key), let data = userDefaults.data(forKey: key),
             let documents = try? decoder.decode([Document].self, from: data)
         else {
             return nil
@@ -209,17 +227,20 @@ final class DocumentCacheStore {
         return documents
     }
 
-    /// Rewrites a list and keeps its account stamp: for edits that only remove rows or flip a
-    /// flag, which cannot add another account's documents to it.
+    /// Rewrites a list and keeps its account and server stamps: for edits that only remove rows or
+    /// flip a flag, which cannot add another account's documents to it. Only ever called on a list
+    /// `load` returned, so the list is already this server's.
     private func save(_ documents: [Document], forKey key: String) {
         guard let data = try? encoder.encode(documents) else { return }
         userDefaults.set(data, forKey: key)
     }
 
-    /// Writes a list and replaces its account stamp, removing it when `ownerUserID` is nil.
+    /// Writes a list for this server and replaces its account stamp, removing it when `ownerUserID`
+    /// is nil.
     private func save(_ documents: [Document], forKey key: String, fetchedFor ownerUserID: UUID?) {
-        guard let data = try? encoder.encode(documents) else { return }
+        guard !serverOrigin.isEmpty, let data = try? encoder.encode(documents) else { return }
         userDefaults.set(data, forKey: key)
+        userDefaults.set(serverOrigin, forKey: key + Self.serverSuffix)
         if let ownerUserID {
             userDefaults.set(ownerUserID.uuidString, forKey: key + Self.ownerSuffix)
         } else if userDefaults.object(forKey: key + Self.ownerSuffix) != nil {
@@ -228,6 +249,7 @@ final class DocumentCacheStore {
     }
 
     private func owner(forKey key: String) -> UUID? {
-        userDefaults.string(forKey: key + Self.ownerSuffix).flatMap(UUID.init(uuidString:))
+        guard isThisServers(key) else { return nil }
+        return userDefaults.string(forKey: key + Self.ownerSuffix).flatMap(UUID.init(uuidString:))
     }
 }

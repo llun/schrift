@@ -467,8 +467,8 @@ final class DocumentSaveCoordinator {
         pinStore: PendingDocumentPinStore? = nil,
         attachmentStore: PendingAttachmentStore = PendingAttachmentStore(),
         attachmentCache: AttachmentCacheStore = AttachmentCacheStore(),
-        listCache: DocumentCacheStore = DocumentCacheStore(),
-        childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore(),
+        listCache: DocumentCacheStore? = nil,
+        childrenCache: DocumentChildrenCacheStore? = nil,
         serverOrigin: String = "",
         appBuild: String = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "",
         mediaCheckMaxAttempts: Int = 5,
@@ -480,7 +480,8 @@ final class DocumentSaveCoordinator {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         diagnostics: APIDiagnosticsLog? = nil
     ) {
-        // Drafts are shown, replayed and saved for the server this client talks to.
+        // Lists, drafts and bodies are shown, replayed and saved for the server this client talks to.
+        let listCache = listCache ?? DocumentCacheStore(serverOrigin: client.serverOrigin)
         let draftStore =
             draftStore ?? PendingDraftStore(userDefaults: listCache.userDefaults, serverOrigin: client.serverOrigin)
         self.client = client
@@ -513,7 +514,7 @@ final class DocumentSaveCoordinator {
         self.attachmentStore = attachmentStore
         self.attachmentCache = attachmentCache
         self.listCache = listCache
-        self.childrenCache = childrenCache
+        self.childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
         self.serverConfigStore = ServerConfigStore(userDefaults: listCache.userDefaults)
         self.serverCapabilityStore = ServerCapabilityStore(userDefaults: listCache.userDefaults)
         self.serverOrigin = serverOrigin
@@ -2097,7 +2098,7 @@ final class DocumentSaveCoordinator {
             return answer
         }
         // Offline: a remembered reader is no; only the account's own Home lists may say yes
-        // (review Z1: the subpage cache is neither account- nor origin-scoped).
+        // (review Z1: the subpage cache is not account-scoped).
         guard !isNativeReader(scope) else { return false }
         return listCache.documents(fetchedFor: scope.ownerUserID).first { $0.id == documentID }?.abilities.update
             == true

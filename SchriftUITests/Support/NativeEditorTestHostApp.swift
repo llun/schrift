@@ -229,7 +229,7 @@ private struct NativeOpenFixture: View {
         let client = DocsAPIClient(
             baseURL: URL(string: "\(origin)/api/v1.0/")!,
             session: URLSession(configuration: configuration), cookieProvider: { [] })
-        let listCache = DocumentCacheStore(userDefaults: defaults)
+        let listCache = DocumentCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin)
         if mode == .inlineObjects, listCache.loadRecentDocuments() == nil {
             listCache.saveRecentDocuments(InlineObjectsFixture.seededDocuments, fetchedFor: ownerID)
         }
@@ -243,7 +243,7 @@ private struct NativeOpenFixture: View {
             _ = try replicaStore.create(for: scope, checkpoint: checkpoint)
         }
         let content = DocumentContentCacheStore(directory: directory.appendingPathComponent("Content"))
-        let children = DocumentChildrenCacheStore(userDefaults: defaults)
+        let children = DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin)
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: replicaStore,

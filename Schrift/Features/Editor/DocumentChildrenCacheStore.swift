@@ -16,21 +16,36 @@ struct CachedChildrenEntry: Codable, Equatable, Sendable {
 /// Like the other stores it never throws; `children(for:)` returns nil when a
 /// parent was never cached — distinct from a cached empty list, which is a
 /// real fetch result.
+///
+/// A store is bound to one server (`serverOrigin`, as `DocumentContentCacheStore` is) and keeps
+/// that server's lists in a blob of their own, capped on its own: a page id is a page only on its
+/// own server, so the same parent id on two servers keeps two lists and neither is shown, edited
+/// or purged from the other. With no server known it reads and writes nothing.
 final class DocumentChildrenCacheStore {
-    private static let key = "dev.llun.Schrift.cachedDocumentChildren"
+    /// The one blob every server shared before lists were kept per server. Its lists name no
+    /// server, so it is dropped (they re-download); never read.
+    private static let unscopedKey = "dev.llun.Schrift.cachedDocumentChildren"
     /// Shared by every instance (the save coordinator, the editor and the Pages drawer each
     /// build one over `.standard`): it memoizes the decode of whatever bytes were last read, so
     /// a write by any of them is seen by all — see `DecodedBlobMemo`.
     private static let memo = DecodedBlobMemo<[UUID: CachedChildrenEntry]>()
 
     private let userDefaults: UserDefaults
+    /// The server this store reads and writes for (`siteOrigin`, the same value as `client.serverOrigin`).
+    let serverOrigin: String
+    /// This server's blob: the unscoped key plus the server, so no two servers share one.
+    private var key: String { Self.unscopedKey + "|" + serverOrigin }
     private let limit: Int
     private let now: () -> Date
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
 
-    init(userDefaults: UserDefaults = .standard, limit: Int = 100, now: @escaping () -> Date = Date.init) {
+    init(
+        userDefaults: UserDefaults = .standard, serverOrigin: String, limit: Int = 100,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.userDefaults = userDefaults
+        self.serverOrigin = serverOrigin
         self.limit = limit
         self.now = now
         // Millisecond precision, matching PendingDraftStore: plain .iso8601
@@ -42,6 +57,9 @@ final class DocumentChildrenCacheStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
         self.decoder = decoder
+        // Only when present: removing an absent key still invalidates AppStorage (see
+        // docs/standards/persistence.md, startup store reconstruction).
+        if userDefaults.object(forKey: Self.unscopedKey) != nil { userDefaults.removeObject(forKey: Self.unscopedKey) }
     }
 
     func children(for parentID: UUID) -> [Document]? {
@@ -55,10 +73,9 @@ final class DocumentChildrenCacheStore {
     /// The cached children of the given parents only, the most recently synced list first. A
     /// document listed under two of them appears twice; callers de-duplicate.
     ///
-    /// Deliberately not "every cached list": this store is neither account- nor server-scoped
-    /// and survives sign-out, so only a caller that can vouch for each parent (the editor's
-    /// `[[` page picker passes the open document and the pages this account is known to see)
-    /// may read its children.
+    /// Deliberately not "every cached list": this store is not account-scoped and survives
+    /// sign-out, so only a caller that can vouch for each parent (the editor's `[[` page picker
+    /// passes the open document and the pages this account is known to see) may read its children.
     func children(ofParents parentIDs: Set<UUID>) -> [Document] {
         loadEntries().filter { parentIDs.contains($0.key) }.values
             .sorted { $0.syncedAt > $1.syncedAt }
@@ -99,11 +116,11 @@ final class DocumentChildrenCacheStore {
     }
 
     func removeAll() {
-        userDefaults.removeObject(forKey: Self.key)
+        userDefaults.removeObject(forKey: key)
     }
 
     private func loadEntries() -> [UUID: CachedChildrenEntry] {
-        guard let data = userDefaults.data(forKey: Self.key), let entries = decoded(data) else {
+        guard !serverOrigin.isEmpty, let data = userDefaults.data(forKey: key), let entries = decoded(data) else {
             return [:]
         }
         return entries
@@ -117,7 +134,7 @@ final class DocumentChildrenCacheStore {
     }
 
     private func saveEntries(_ entries: [UUID: CachedChildrenEntry]) {
-        guard let data = try? encoder.encode(entries) else { return }
-        userDefaults.set(data, forKey: Self.key)
+        guard !serverOrigin.isEmpty, let data = try? encoder.encode(entries) else { return }
+        userDefaults.set(data, forKey: key)
     }
 }

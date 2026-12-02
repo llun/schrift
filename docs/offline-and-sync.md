@@ -428,7 +428,14 @@ stays classic and syncs through the classic replay.
 > §Subpages deferral below: sub-page lists are cached in
 > `DocumentChildrenCacheStore` (restored synchronously in `load()`, written
 > through on every successful fetch/create, purged on delete/404/403), and
-> `subpages == nil` now means "no fetched *or cached* knowledge".
+> `subpages == nil` now means "no fetched *or cached* knowledge". Both stores are
+> bound to one server (`client.serverOrigin`, as the content cache is): a list
+> records the server it was fetched from, and the sub-page lists keep one blob per
+> server, so the same parent id on two servers keeps two lists. A list from another
+> server, or one cached before lists recorded their server, reads as never cached
+> and is replaced by this server's next fetch (the earlier shared sub-page blob is
+> dropped). Nothing unsent lives in them: local rows are merged from the pending
+> stores at read time.
 >
 > **Amendment (2026-07-04):** a `.sessionExpired` revalidation failure is still
 > transient for the cache (kept, readable), but the shared API client's
@@ -1716,7 +1723,7 @@ checkpointed record via `syncedServerID(forLocalID:)`. What remains:
 list merges `pendingLocalDocuments(parentID: nil)`; the editor's Subpages section merges
 `pendingLocalDocuments(parentID: documentID)`. The second is not symmetry for its own
 sake: `appendChild` puts the new sub-page into the in-memory `subpages` — **never** the
-children cache, which is neither account-scoped nor cleared on sign-out, so a synthetic
+children cache, which is per server but neither account-scoped nor cleared on sign-out, so a synthetic
 persisted there reaches the next account's session (`load()` seeds `subpages` from it
 synchronously, and `mergedSubpages` can only add, never withhold). A successful
 `loadChildren` replaces `subpages` wholesale with the server's answer, which cannot
@@ -2625,7 +2632,7 @@ Every list that can show the document strikes it through and dims it, with a tra
 delete glyph: Home (pinned and recents), Shared, Search, the editor's Subpages section
 and the Pages drawer. Tapping offers the undo instead of opening. The predicate the rows
 ask is the **scoped** one (`isListablePendingDelete`) — tombstones survive sign-out and
-the metadata caches are neither account-scoped nor cleared, so an unscoped answer would
+the metadata caches are per server but neither account-scoped nor cleared, so an unscoped answer would
 strike one user's document through another's list and offer them a button cancelling a
 deletion they never made. `isPendingDelete`, unscoped, stays protective-only. The scoped
 predicate reads `pendingDeletesVersion` first, so a row calling it from a view body
