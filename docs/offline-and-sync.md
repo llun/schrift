@@ -698,7 +698,8 @@ Design decisions:
   loads its entire plist into memory. Store one JSON file per document in a
   dedicated directory under Application Support, one folder per account and server
   (`.../Application Support/dev.llun.Schrift/ContentCache/<user id>/<server>/<uuid>.json`, ids
-  lowercased, the server its `siteOrigin` percent-encoded). Application Support (not Caches) so the copy is durable and not silently
+  lowercased, the server a SHA-256 hex digest of its `siteOrigin`, so any origin fits the 255-byte
+  file-name limit). Application Support (not Caches) so the copy is durable and not silently
   reclaimed by the OS — "keep local" means it survives.
 - **Account- and server-scoped.** The folder is resolved from `SignedInUserStore` on every call,
   so an instance built before an account change (the coordinator, a screen that stays
@@ -708,15 +709,25 @@ Design decisions:
   and writes nothing. Bodies an earlier build kept flat in `ContentCache/` are moved
   into the account signed in at the first launch of this build
   (`moveEarlierBodiesIntoAccountFolder`, from `SchriftApp.init`, once behind a flag),
-  or deleted when none is known — they are re-downloadable. The server is the one the store
+  or deleted when none is known — they are re-downloadable. That includes a first launch with a
+  pending login handover: the account is forgotten before the move, so its flat bodies are
+  deleted and re-download. The server is the one the store
   is bound to (`client.serverOrigin`, as drafts are; a store bound to none reads and writes
   nothing), so a page id cached on one server is never shown, even read-only, for the same
   id and account on another, and the two keep separate entries. Bodies cached before servers
-  were recorded are filed once (`moveEarlierBodiesIntoServerFolders`, after the drafts' own
-  server assignment): under the server the account's unsent work on that page names, else
-  the signed-in account's under the stored server; others are deleted to re-download, except
-  one unsent work still names (a queued deletion's undo can revive from it), which is kept
-  in place and shown nowhere. A body fetched or saved under
+  were recorded are filed at launch (`moveEarlierBodiesIntoServerFolders`, after the drafts' own
+  server assignment) under the server the account's own unsent work on that page names: a
+  draft, queued deletion, create, photo or native replica with unsent edits. A queued deletion
+  decides when it names one (its undo revives the page from that body; a draft on another
+  server holds its own text); other work on two servers decides nothing. The signed-in
+  account gets no fallback to the stored server: one account id can exist on two servers, and
+  a body cached on one must not be shown on the other. The rest are deleted to re-download,
+  except one unsent work still names (or might: a pending store or replica folder that does
+  not read), which is kept loose in the account folder and shown nowhere until a sign-in, a
+  `/users/me/` or a draft repair that files that account's drafts also files it
+  (`fileLooseBodies`: only bodies whose unsent work now names that server; a loose copy of a
+  page the server already caches is dropped). The run's flag is set only when every file was
+  listed and moved or deleted, so a failure retries at the next launch. A body fetched or saved under
   one sign-in is written only while that sign-in is still in front of us
   (`save(_:during:)`), so a late response reaches neither another account's folder nor a
   folder a sign-out wiped. A view model that outlives a re-login (Attachments) asks for the
@@ -781,6 +792,7 @@ final class DocumentContentCacheStore {
     func save(_ entry: CachedDocumentContent)                      // + evict
     func remove(documentID: UUID)                                  // delete flow, 404/403 revalidate
     func removeAll()                                               // sign-out: every account's
+    func fileLooseBodies(of owner: UUID, replicaStore: ReplicaStore? = nil)  // beside assignServerToDraftsOf
 }
 ```
 
@@ -796,8 +808,8 @@ see the caption precedence in §4.)
 - Files keep **default iOS data protection**
   (`NSFileProtectionCompleteUntilFirstUserAuthentication`), matching the
   UserDefaults-backed stores. Never weaken protection.
-- **Excluded from backups**: the `ContentCache` root and every account and server folder are marked
-  `isExcludedFromBackup`. Cached content is re-downloadable from the server, so
+- **Excluded from backups**: the `ContentCache` root and every server folder are marked
+  `isExcludedFromBackup`; the account folders between them are covered by the root's mark. Cached content is re-downloadable from the server, so
   full document bodies from a private self-hosted instance should not flow into
   iCloud/device backups; unsaved work is still covered by `PendingDraftStore`,
   which backs up as today.
@@ -966,8 +978,8 @@ unchanged.
 
 `EditorScreen` and `EditorViewModel` gain a
 `contentCache: DocumentContentCacheStore? = nil` parameter (seam whose production default
-is a store bound to `client.serverOrigin`), as do `DocumentSaveCoordinator`, Search and
-Attachments. This is
+is a store bound to `client.serverOrigin`), as do `DocumentSaveCoordinator` and Search;
+Attachments binds its default from its own `serverOrigin` parameter. This is
 deliberately **not** the `saveCoordinator` pattern (a single app-scoped instance
 threaded everywhere as a required parameter): the content store is **stateless**
 (§1), so independently-constructed instances over the same directory are

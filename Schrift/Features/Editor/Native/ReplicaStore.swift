@@ -515,6 +515,25 @@ final class ReplicaStore: Sendable {
             && isProvisionalCleanLocked(in: folder, committed: committed)
     }
 
+    /// The scopes of replicas holding unsent edits (an outbox or uncommitted provisional text),
+    /// or nil when a folder cannot be read: its scope, and so whose work it is, is then unknown.
+    func unsentScopes() -> [ReplicaScope]? {
+        Self.io.withLock { _ in
+            var scopes: [ReplicaScope] = []
+            for entry in replicaFolders() {
+                switch read(folder: entry) {
+                case .uncommitted: continue
+                case .unreadable: return nil
+                case .manifest(let manifest):
+                    if !isCleanLocked(manifest: manifest, in: entry, keepingDocumentIDs: []) {
+                        scopes.append(manifest.scope)
+                    }
+                }
+            }
+            return scopes
+        }
+    }
+
     /// Removes only clean, valid replicas for the leaving account/origin that have
     /// no unsent outbox, no uncommitted provisional recovery text, and no protected
     /// document ids (`keepingDocumentIDs`). Dirty, provisional, conflicted, or

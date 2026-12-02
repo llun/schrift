@@ -696,6 +696,7 @@ final class DocumentSaveCoordinator {
     /// shown and its conflict can never be cleared on disk.
     func fileWaitingDrafts(of owner: UUID) {
         draftStore.assignServerToDraftsOf(owner)
+        contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore)
         draftsVersion &+= 1
     }
 
@@ -952,6 +953,8 @@ final class DocumentSaveCoordinator {
     @discardableResult
     func recoverQuarantinedDrafts() -> Bool {
         guard draftStore.recoverQuarantinedDrafts() else { return false }
+        // The recovery filed the signed-in account's waiting drafts here; their bodies follow.
+        if let owner = signedInUser.userID { contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore) }
         draftsVersion &+= 1
         for draft in draftStore.allDraftsOfEveryAccount() {
             // As `init`: this server's, or one waiting for a server.

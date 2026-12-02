@@ -249,4 +249,44 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             backgroundTasks: .noop, sleep: neverSleep)
     }
+
+    /// A cached body the launch left loose beside this account's draft, waiting for a server
+    /// (as an earlier build left both); returns the suite's defaults.
+    private func leaveLooseBodyBesideAWaitingDraft() throws -> UserDefaults {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: try XCTUnwrap(draftSuiteNames.last)))
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: documentID, title: "Doc", markdown: "# Waiting", updatedAt: Date(),
+                ownerUserID: signedInUserID))
+        DocumentContentCacheStore(
+            directory: cacheDirectory.appendingPathComponent(signedInUserID.uuidString.lowercased())
+        ).save(CachedDocumentContent(documentID: documentID, title: "Doc", markdown: "# Earlier", syncedAt: Date()))
+        return defaults
+    }
+
+    /// `/users/me/` naming the account files its waiting drafts here, and the bodies they name.
+    func testFilingWaitingDraftsFilesTheirLooseCachedBodies() throws {
+        let (coordinator, draftStore, contentCache) = makeCoordinator(accountScopedCache: true)
+        _ = try leaveLooseBodyBesideAWaitingDraft()
+        XCTAssertNil(contentCache.content(for: documentID))
+
+        coordinator.fileWaitingDrafts(of: signedInUserID)
+
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Waiting")
+        XCTAssertEqual(contentCache.content(for: documentID)?.markdown, "# Earlier")
+    }
+
+    /// A repair that recovers the account's waiting drafts files them here, and their bodies.
+    func testRecoveringQuarantinedDraftsFilesTheirLooseCachedBodies() throws {
+        let (coordinator, draftStore, contentCache) = makeCoordinator(accountScopedCache: true)
+        let defaults = try leaveLooseBodyBesideAWaitingDraft()
+        let live = try XCTUnwrap(defaults.data(forKey: "dev.llun.Schrift.pendingDrafts"))
+        defaults.set(live, forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
+        defaults.removeObject(forKey: "dev.llun.Schrift.pendingDrafts")
+
+        XCTAssertTrue(coordinator.recoverQuarantinedDrafts())
+
+        XCTAssertEqual(draftStore.draft(for: documentID)?.markdown, "# Waiting")
+        XCTAssertEqual(contentCache.content(for: documentID)?.markdown, "# Earlier")
+    }
 }
