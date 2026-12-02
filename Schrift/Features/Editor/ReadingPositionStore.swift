@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 /// Where a reader left a document: the block that was at the top of the screen.
@@ -134,19 +133,6 @@ func readingPositionUpdate(
     guard index >= nearTopBlockCount else { return .clear }
     return .save(
         blockID: topVisibleBlockID, fingerprint: readingPositionFingerprint(of: blocks[index]), blockIndex: index)
-}
-
-/// The block nearest the top edge of the viewport that still shows some of itself, from the
-/// frames the surfaces report in the scroll view's coordinate space. Layout is a single
-/// column, so the smallest `minY` among the blocks not yet scrolled off is the first one —
-/// no block order is needed.
-func topVisibleBlockID(in frames: [UUID: CGRect]) -> UUID? {
-    var best: (id: UUID, minY: CGFloat)?
-    for (id, frame) in frames where frame.maxY > 0 {
-        if let current = best, current.minY <= frame.minY { continue }
-        best = (id, frame.minY)
-    }
-    return best?.id
 }
 
 /// UserDefaults-backed reading positions, one per account and document, capped to the `limit`

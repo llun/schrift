@@ -311,23 +311,6 @@ final class ReadingPositionTests: XCTestCase {
             .save(blockID: blocks[4].id, fingerprint: readingPositionFingerprint(of: blocks[4]), blockIndex: 4))
     }
 
-    // MARK: - Top visible block
-
-    func testTopVisibleIsTheFirstBlockStillOnScreen() {
-        let (a, b, c) = (UUID(), UUID(), UUID())
-        let frames: [UUID: CGRect] = [
-            a: CGRect(x: 0, y: -300, width: 300, height: 100),
-            b: CGRect(x: 0, y: -20, width: 300, height: 100),
-            c: CGRect(x: 0, y: 100, width: 300, height: 100),
-        ]
-        XCTAssertEqual(topVisibleBlockID(in: frames), b)
-    }
-
-    func testTopVisibleIsNilWithoutFramesOrWhenEverythingIsAbove() {
-        XCTAssertNil(topVisibleBlockID(in: [:]))
-        XCTAssertNil(topVisibleBlockID(in: [UUID(): CGRect(x: 0, y: -200, width: 300, height: 100)]))
-    }
-
     // MARK: - Session
 
     @MainActor private func makeSession(
