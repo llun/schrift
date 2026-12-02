@@ -1445,9 +1445,12 @@ final class NativeEditorUITests: XCTestCase {
         editor.typeText(" @grace")
         let graceRow = app.buttons["editor.mentionPicker.row.bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]
         XCTAssertTrue(graceRow.waitForExistence(timeout: 5))
-        // Line 2 wraps `@grace` near `topParagraphY`; tap the start of line 1 (`user@example.com`).
-        let firstLineY = app.buttons["Options"].exists ? 112 : topParagraphY(in: app)
-        editor.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 22, dy: firstLineY)).tap()
+        // Tap the start of the paragraph's first line (`user@example.com`), away from `@grace`. The drag
+        // handle is centred on that line, so its frame follows the layout rather than a fixed offset.
+        let handle = app.descendants(matching: .any)["nativeEditor.dragHandle"].firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        editor.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 22, dy: handle.frame.midY - editor.frame.minY)).tap()
         XCTAssertTrue(mentionPicker.waitForNonExistence(timeout: 5), "Tapping outside dismisses mention picker")
         XCTAssertTrue(waitForText(of: editor, containing: "@grace"))
 

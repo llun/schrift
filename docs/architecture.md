@@ -980,7 +980,8 @@ mailbox. Each message is handled in one synchronous session turn, engine call, j
 append and delivery yield with no await between them, and each surface reads its
 deliveries in order. The owner chose option A for input: same-block typing is shown at
 once and journaled a few milliseconds later, in order; every other command is a barrier
-shown when its result arrives, with keys typed meanwhile held and replayed. This
+shown when its result arrives, with keys typed meanwhile held and replayed in order (a
+key UIKit delivers before they replay queues behind them). This
 redefines journal before publication: publication is the canonical advance, save
 scheduling or a network send, all of which still follow the append; a predicted
 keystroke on screen is provisional UI, like marked text. A failed or refused append

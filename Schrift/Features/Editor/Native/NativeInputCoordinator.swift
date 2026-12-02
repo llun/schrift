@@ -126,6 +126,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         case moveBlock(id: String, destination: NativeMoveDestination, onSettled: ((Bool) -> Void)?)
     }
     @ObservationIgnored private var intents: [Intent] = []
+    /// `replayIntents` is typing held keys: those keys are not held again.
+    @ObservationIgnored private var isReplayingIntents = false
     /// Editing ended with input still in flight: a step, or keys held behind one (see
     /// `whileFinishingInputAfterEditing`).
     @ObservationIgnored private var finishesInputAfterEditing = false
@@ -1093,6 +1095,14 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             || pendingCompositionCommit != nil
     }
 
+    /// A key must be held: something is in flight, or keys held before it have not been typed yet.
+    /// UIKit can deliver the keyboard's next key re-entrantly while a barrier's result is shown,
+    /// before `replayIntents` runs; typed at once it overtook the held keys (` @grace` after a
+    /// mention chip became `@egrac`).
+    private var holdsKeys: Bool {
+        isBusy || (!intents.isEmpty && !isReplayingIntents)
+    }
+
     /// True while a command, a held key, a composition result or a reset is in flight.
     var hasInFlightWork: Bool {
         barrier != nil || hasUnansweredPrediction || !intents.isEmpty || !pendingCopies.isEmpty || awaitsReset
@@ -1139,14 +1149,20 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         defer { if intents.isEmpty, barrier == nil { finishesInputAfterEditing = false } }
         guard !isBusy, !compositionOwnsView, !intents.isEmpty else { return }
         whileFinishingInputAfterEditing {
-            // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
-            while !isBusy, !compositionOwnsView, !intents.isEmpty {
-                switch intents.removeFirst() {
-                case .insert(let text): typeKey(text)
-                case .deleteBackward: deleteKey()
-                case .moveBlock(let id, let destination, let onSettled):
-                    if !moveBlock(id, to: destination, onSettled: onSettled) {
-                        onSettled?(false)
+            // One keyboard change, told after the loop: a key the keyboard delivers then comes
+            // after the held keys, typed or held behind the step one of them took.
+            asOneKeyboardChange {
+                isReplayingIntents = true
+                defer { isReplayingIntents = false }
+                // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
+                while !isBusy, !compositionOwnsView, !intents.isEmpty {
+                    switch intents.removeFirst() {
+                    case .insert(let text): typeKey(text)
+                    case .deleteBackward: deleteKey()
+                    case .moveBlock(let id, let destination, let onSettled):
+                        if !moveBlock(id, to: destination, onSettled: onSettled) {
+                            onSettled?(false)
+                        }
                     }
                 }
             }
@@ -1219,7 +1235,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             insertNewline()
             return
         }
-        if isBusy {
+        if holdsKeys {
             hold(.insert(text))
             return
         }
@@ -1270,7 +1286,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     /// The delete key: held while a barrier is in flight.
     func deleteKey() {
-        if isBusy {
+        if holdsKeys {
             hold(.deleteBackward)
             return
         }
@@ -1350,7 +1366,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 with: NSRange(location: direct.range.location, length: direct.text.utf16.count)) == direct.text
         {
             surface.restoreStorage(blockID: blockID)
-            if isBusy {
+            if holdsKeys {
                 // Behind a barrier, the keyboard's own character waits like any key.
                 selection.place(direct.range)
                 hold(.insert(direct.text))
@@ -1523,7 +1539,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         // and deleting the character before it are held like keys.
         // Typing over a selection is held the same way and replays over the
         // selection then current.
-        if isBusy, holdWhenBusy {
+        if holdsKeys, holdWhenBusy {
             if range == view.selectedRange, !text.isEmpty {
                 hold(.insert(text))
                 return true
