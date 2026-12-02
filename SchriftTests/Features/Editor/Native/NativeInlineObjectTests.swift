@@ -806,6 +806,54 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             harness.view.selectedRange, NSRange(location: NSMaxRange(entry.textRange) + 4, length: 0))
     }
 
+    /// A plain paragraph `p0`, then `p1`: a mention chip followed by `text`, with the caret at
+    /// `p1`'s end and a peer's edit of `p0` posted, so the next barrier comes back stale.
+    private func chipParagraphWithPeerEditPending(text: String) async throws -> Harness {
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(tx, into: group, after: &after, id: "p0", node: "paragraph", children: [.text("x")])
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [.inline(.mention(userID: "u1", fullName: "Ada")), .text(text)])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+        let peer = YDoc(clientID: 9, gc: true)
+        defer { peer.destroy() }
+        try peer.applyUpdate(YUpdateDecoder.decode(state))
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "p0", range: 0..<0, with: "Peer ")
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p1"))
+        harness.view.selectedRange = NSRange(location: NSMaxRange(entry.textRange), length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        harness.session.replica?.mailbox.post(.integrate(edit, reply: nil))
+        return harness
+    }
+
+    /// A stale key's retry takes its own place: held behind the keys typed after it, `gra` became `rag`.
+    func testAStaleKeysRetryIsTypedBeforeTheKeysHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "")
+        for key in ["g", "r", "a"] { harness.input.typeKey(key) }
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}gra")
+        let peerBlock = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p0" })
+        XCTAssertEqual(peerBlock.runs.map(\.text).joined(), "Peer x")
+        XCTAssertNil(harness.input.noticeKey, "the retry posted: nothing was unavailable")
+    }
+
+    /// A stale Backspace's retry deletes the character it was pressed after, not the key typed after it.
+    func testAStaleBackspacesRetryDeletesTheCharacterBeforeTheKeyHeldBehindIt() async throws {
+        let harness = try await chipParagraphWithPeerEditPending(text: "ab")
+        harness.input.deleteKey()
+        harness.input.typeKey("c")
+        await harness.settle()
+
+        let block = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "p1" })
+        XCTAssertEqual(block.runs.map(\.text).joined(), "\u{FFFC}ac")
+        XCTAssertNil(harness.input.noticeKey)
+    }
+
     func testBackspaceAndForwardDeleteRemoveChipAsOneUnitAndCoalesceXmlText() async throws {
         let state = try makeYDocState { tx, group in
             var after: YItem?
