@@ -16,19 +16,36 @@ import Foundation
 /// (`serverOrigin`, as `DocumentContentCacheStore` is): a list from another server, or one written
 /// before lists recorded a server, reads as never cached, is left alone by every edit, and is
 /// replaced by this server's next fetch. With no server known it reads and writes nothing.
+///
+/// A list, its server, its account stamp and (for shared with me) the server's total are **one
+/// value under one key** (`CachedList`), so no crash between writes, and no older build rewriting
+/// some keys but not others, can leave one server's rows under another server's stamp.
 final class DocumentCacheStore {
-    private static let pinnedKey = "dev.llun.Schrift.cachedPinnedDocuments"
-    private static let recentKey = "dev.llun.Schrift.cachedRecentDocuments"
-    private static let sharedWithMeKey = "dev.llun.Schrift.cachedSharedWithMeDocuments"
-    /// The account each list was last fetched for, as a user-id string, stored under the
-    /// list's own key plus this suffix. Absent means unknown, which vouches for nobody.
-    private static let ownerSuffix = ".fetchedFor"
-    /// The server (`siteOrigin`) each list was fetched from, under the list's key plus this suffix.
-    private static let serverSuffix = ".server"
-    /// The server's total for the shared-with-me list, which pages and so can hold fewer rows
-    /// than there are. Written with the list (a save without one clears it) and decremented when
-    /// a row is stripped from it, so it never outlives or contradicts the rows it counts.
-    private static let sharedWithMeTotalKey = sharedWithMeKey + ".totalCount"
+    private static let pinnedKey = "dev.llun.Schrift.cachedPinnedList"
+    private static let recentKey = "dev.llun.Schrift.cachedRecentList"
+    private static let sharedWithMeKey = "dev.llun.Schrift.cachedSharedWithMeList"
+    /// Where earlier builds kept each list as separate values (the rows under the bare key, the
+    /// server under `.server`, the account under `.fetchedFor`, the shared total under
+    /// `.totalCount`). Never read: they may not agree with each other, so they are dropped and
+    /// the lists re-download.
+    private static let legacyKeys =
+        ["Pinned", "Recent", "SharedWithMe"].flatMap { name -> [String] in
+            let key = "dev.llun.Schrift.cached\(name)Documents"
+            return [key, key + ".server", key + ".fetchedFor"]
+        } + ["dev.llun.Schrift.cachedSharedWithMeDocuments.totalCount", "dev.llun.Schrift.cachedSharedByMeDocuments"]
+
+    /// One cached list and everything that vouches for it, written and read whole.
+    private struct CachedList: Codable {
+        /// The server (`siteOrigin`) the list was fetched from.
+        var server: String
+        /// The account the fetch behind it was made for; nil vouches for nobody.
+        var fetchedFor: UUID?
+        /// The server's total for the shared-with-me list, which pages and so can hold fewer rows
+        /// than there are. Saved with the list (a save without one clears it) and decremented when
+        /// a row is stripped from it, so it never outlives or contradicts the rows it counts.
+        var totalCount: Int?
+        var documents: [Document]
+    }
 
     let userDefaults: UserDefaults
     /// The server this store reads and writes for (`siteOrigin`, the same value as `client.serverOrigin`).
@@ -45,12 +62,12 @@ final class DocumentCacheStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         self.decoder = decoder
-        // The shared-by-me list was removed; drop any entry a previous app
-        // version left stranded so it doesn't linger unread in UserDefaults. Only write
-        // when migration is needed: even removing an absent key invalidates AppStorage,
-        // which can reconstruct this store and prevent the first scene from settling.
-        let legacyKey = "dev.llun.Schrift.cachedSharedByMeDocuments"
-        if userDefaults.object(forKey: legacyKey) != nil { userDefaults.removeObject(forKey: legacyKey) }
+        // Drop what earlier builds left (including the removed shared-by-me list). Only write
+        // when present: even removing an absent key invalidates AppStorage, which can
+        // reconstruct this store and prevent the first scene from settling.
+        for key in Self.legacyKeys where userDefaults.object(forKey: key) != nil {
+            userDefaults.removeObject(forKey: key)
+        }
     }
 
     func loadPinnedDocuments() -> [Document] {
@@ -79,19 +96,12 @@ final class DocumentCacheStore {
     func saveSharedWithMeDocuments(
         _ documents: [Document], totalCount: Int? = nil, fetchedFor ownerUserID: UUID? = nil
     ) {
-        guard !serverOrigin.isEmpty else { return }
-        save(documents, forKey: Self.sharedWithMeKey, fetchedFor: ownerUserID)
-        if let totalCount {
-            userDefaults.set(totalCount, forKey: Self.sharedWithMeTotalKey)
-        } else if userDefaults.object(forKey: Self.sharedWithMeTotalKey) != nil {
-            userDefaults.removeObject(forKey: Self.sharedWithMeTotalKey)
-        }
+        save(documents, forKey: Self.sharedWithMeKey, fetchedFor: ownerUserID, totalCount: totalCount)
     }
 
     /// The server's total last saved with the shared-with-me list, or nil when none was.
     func loadSharedWithMeTotalCount() -> Int? {
-        guard isThisServers(Self.sharedWithMeKey) else { return nil }
-        return userDefaults.object(forKey: Self.sharedWithMeTotalKey) as? Int
+        list(forKey: Self.sharedWithMeKey)?.totalCount
     }
 
     /// The account whose fetch last wrote the recents list, or nil when unknown. A list loaded
@@ -109,8 +119,8 @@ final class DocumentCacheStore {
     /// document in more than one list appears more than once; callers de-duplicate.
     func documents(fetchedFor ownerUserID: UUID) -> [Document] {
         [Self.recentKey, Self.pinnedKey, Self.sharedWithMeKey].flatMap { key -> [Document] in
-            guard owner(forKey: key) == ownerUserID else { return [] }
-            return load(forKey: key) ?? []
+            guard let list = list(forKey: key), list.fetchedFor == ownerUserID else { return [] }
+            return list.documents
         }
     }
 
@@ -130,13 +140,12 @@ final class DocumentCacheStore {
     /// no-op for the common case.
     func removeDocument(_ documentID: UUID) {
         for key in [Self.pinnedKey, Self.recentKey, Self.sharedWithMeKey] {
-            guard let documents = load(forKey: key), documents.contains(where: { $0.id == documentID }) else {
+            guard var list = list(forKey: key), list.documents.contains(where: { $0.id == documentID }) else {
                 continue
             }
-            save(documents.filter { $0.id != documentID }, forKey: key)
-            if key == Self.sharedWithMeKey, let total = loadSharedWithMeTotalCount() {
-                userDefaults.set(max(total - 1, 0), forKey: Self.sharedWithMeTotalKey)
-            }
+            list.documents.removeAll { $0.id == documentID }
+            list.totalCount = list.totalCount.map { max($0 - 1, 0) }
+            write(list, forKey: key)
         }
     }
 
@@ -151,9 +160,10 @@ final class DocumentCacheStore {
     ///
     /// **Never fabricates**, for the same reason as its neighbours.
     func removeRecentDocument(_ documentID: UUID) {
-        guard let documents = load(forKey: Self.recentKey), documents.contains(where: { $0.id == documentID })
+        guard var list = list(forKey: Self.recentKey), list.documents.contains(where: { $0.id == documentID })
         else { return }
-        save(documents.filter { $0.id != documentID }, forKey: Self.recentKey)
+        list.documents.removeAll { $0.id == documentID }
+        write(list, forKey: Self.recentKey)
     }
 
     /// Put a document at the top of the cached recents list — what a promotion to the top level
@@ -166,10 +176,11 @@ final class DocumentCacheStore {
     /// and a list that may now mix two accounts' rows must vouch for neither until the next
     /// fetch rewrites it.
     func insertRecentDocument(_ document: Document) {
-        guard var recents = load(forKey: Self.recentKey), !recents.contains(where: { $0.id == document.id })
+        guard var list = list(forKey: Self.recentKey), !list.documents.contains(where: { $0.id == document.id })
         else { return }
-        recents.insert(document, at: 0)
-        save(recents, forKey: Self.recentKey, fetchedFor: nil)
+        list.documents.insert(document, at: 0)
+        list.fetchedFor = nil
+        write(list, forKey: Self.recentKey)
     }
 
     /// Reflect a pin/unpin in every cached list, so a relaunch — or an offline launch, which
@@ -188,68 +199,60 @@ final class DocumentCacheStore {
     func setFavorite(_ documentID: UUID, isFavorite: Bool, document: Document?) {
         // The flag, wherever the document appears.
         for key in [Self.recentKey, Self.sharedWithMeKey] {
-            guard let documents = load(forKey: key), documents.contains(where: { $0.id == documentID }) else {
+            guard var list = list(forKey: key), list.documents.contains(where: { $0.id == documentID }) else {
                 continue
             }
-            save(
-                applyingFavoriteFlag(documents, documentID: documentID, isFavorite: isFavorite),
-                forKey: key)
+            list.documents = applyingFavoriteFlag(list.documents, documentID: documentID, isFavorite: isFavorite)
+            write(list, forKey: key)
         }
 
         // …and membership of the pinned list.
-        guard var pinned = load(forKey: Self.pinnedKey) else { return }
-        let alreadyPinned = pinned.contains { $0.id == documentID }
+        guard var pinned = list(forKey: Self.pinnedKey) else { return }
+        let alreadyPinned = pinned.documents.contains { $0.id == documentID }
         if isFavorite {
             guard !alreadyPinned, var copy = document else { return }
             copy.isFavorite = true
-            pinned.insert(copy, at: 0)
+            pinned.documents.insert(copy, at: 0)
             // An inserted row clears the account stamp, for the reason `insertRecentDocument` gives.
-            save(pinned, forKey: Self.pinnedKey, fetchedFor: nil)
+            pinned.fetchedFor = nil
         } else {
             guard alreadyPinned else { return }
-            pinned.removeAll { $0.id == documentID }
-            save(pinned, forKey: Self.pinnedKey)
+            pinned.documents.removeAll { $0.id == documentID }
         }
+        write(pinned, forKey: Self.pinnedKey)
     }
 
-    /// Whether the list under `key` was written for the server this store is bound to.
-    private func isThisServers(_ key: String) -> Bool {
-        !serverOrigin.isEmpty && userDefaults.string(forKey: key + Self.serverSuffix) == serverOrigin
-    }
-
-    /// The list under `key`, or nil when it was never cached for this server.
-    private func load(forKey key: String) -> [Document]? {
-        guard isThisServers(key), let data = userDefaults.data(forKey: key),
-            let documents = try? decoder.decode([Document].self, from: data)
+    /// The list under `key` with its stamps, or nil when it was never cached for this server.
+    private func list(forKey key: String) -> CachedList? {
+        guard !serverOrigin.isEmpty, let data = userDefaults.data(forKey: key),
+            let list = try? decoder.decode(CachedList.self, from: data), list.server == serverOrigin
         else {
             return nil
         }
-        return documents
+        return list
     }
 
-    /// Rewrites a list and keeps its account and server stamps: for edits that only remove rows or
-    /// flip a flag, which cannot add another account's documents to it. Only ever called on a list
-    /// `load` returned, so the list is already this server's.
-    private func save(_ documents: [Document], forKey key: String) {
-        guard let data = try? encoder.encode(documents) else { return }
-        userDefaults.set(data, forKey: key)
-    }
-
-    /// Writes a list for this server and replaces its account stamp, removing it when `ownerUserID`
-    /// is nil.
-    private func save(_ documents: [Document], forKey key: String, fetchedFor ownerUserID: UUID?) {
-        guard !serverOrigin.isEmpty, let data = try? encoder.encode(documents) else { return }
-        userDefaults.set(data, forKey: key)
-        userDefaults.set(serverOrigin, forKey: key + Self.serverSuffix)
-        if let ownerUserID {
-            userDefaults.set(ownerUserID.uuidString, forKey: key + Self.ownerSuffix)
-        } else if userDefaults.object(forKey: key + Self.ownerSuffix) != nil {
-            userDefaults.removeObject(forKey: key + Self.ownerSuffix)
-        }
+    private func load(forKey key: String) -> [Document]? {
+        list(forKey: key)?.documents
     }
 
     private func owner(forKey key: String) -> UUID? {
-        guard isThisServers(key) else { return nil }
-        return userDefaults.string(forKey: key + Self.ownerSuffix).flatMap(UUID.init(uuidString:))
+        list(forKey: key)?.fetchedFor
+    }
+
+    /// Writes a whole list for this server, replacing its account stamp and total.
+    private func save(
+        _ documents: [Document], forKey key: String, fetchedFor ownerUserID: UUID?, totalCount: Int? = nil
+    ) {
+        write(
+            CachedList(server: serverOrigin, fetchedFor: ownerUserID, totalCount: totalCount, documents: documents),
+            forKey: key)
+    }
+
+    /// The one write every list goes through: the rows and everything vouching for them together.
+    /// Edits rewrite a list `list(forKey:)` returned, so its stamps are this server's and are kept.
+    private func write(_ list: CachedList, forKey key: String) {
+        guard !serverOrigin.isEmpty, let data = try? encoder.encode(list) else { return }
+        userDefaults.set(data, forKey: key)
     }
 }

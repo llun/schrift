@@ -48,10 +48,17 @@
   lists keyed by parent document) make every document list instant and
   offline-readable. Both are bound to one server at construction (`serverOrigin`,
   production passes `client.serverOrigin`; bound to none they read and write nothing):
-  each list records the server it was fetched from beside its account stamp
-  (`<list key>.server`), and the sub-page lists keep one blob per server
-  (`dev.llun.Schrift.cachedDocumentChildren|<siteOrigin>`, capped per server; the
-  earlier shared blob is dropped when a store is built). Another server's list, or one
+  each Home/Shared list is **one Codable value** under its key
+  (`dev.llun.Schrift.cached<Pinned|Recent|SharedWithMe>List`) holding the server it
+  was fetched from, its account stamp, the shared total and the rows, and every save
+  and edit rewrites it whole, so no crash or older build can leave one server's rows
+  under another's stamp (earlier builds' separate `cached…Documents`, `.server`,
+  `.fetchedFor` and `.totalCount` values are removed when a store is built, never
+  read). The sub-page lists keep one blob per server
+  (`dev.llun.Schrift.cachedDocumentChildren|<siteOrigin>`, capped per server); a
+  store's first write removes every other server's blob, so only the server in use
+  keeps lists, as with Home's; a store bound to a server drops the earlier shared blob
+  when built, and one bound to none removes nothing. Another server's list, or one
   with no server recorded, reads as never cached, is left alone by every edit and
   purge, and is replaced by this server's next fetch — they are re-downloadable, and
   nothing unsent is kept in them. They follow

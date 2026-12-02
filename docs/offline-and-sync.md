@@ -429,12 +429,15 @@ stays classic and syncs through the classic replay.
 > `DocumentChildrenCacheStore` (restored synchronously in `load()`, written
 > through on every successful fetch/create, purged on delete/404/403), and
 > `subpages == nil` now means "no fetched *or cached* knowledge". Both stores are
-> bound to one server (`client.serverOrigin`, as the content cache is): a list
-> records the server it was fetched from, and the sub-page lists keep one blob per
-> server, so the same parent id on two servers keeps two lists. A list from another
-> server, or one cached before lists recorded their server, reads as never cached
-> and is replaced by this server's next fetch (the earlier shared sub-page blob is
-> dropped). Nothing unsent lives in them: local rows are merged from the pending
+> bound to one server (`client.serverOrigin`, as the content cache is): a list is
+> one stored value holding its rows with the server it was fetched from, its account
+> stamp and (shared with me) the server's total, so no torn write can pair one
+> server's rows with another's stamp; the sub-page lists keep one blob per server, so
+> the same parent id on two servers is never shared, and a store's first write drops
+> every other server's blob (only the server in use keeps lists, as on Home). A list
+> from another server, or one cached by an earlier build (separate values, or the
+> shared sub-page blob), reads as never cached, is dropped, and is replaced by this
+> server's next fetch. Nothing unsent lives in them: local rows are merged from the pending
 > stores at read time.
 >
 > **Amendment (2026-07-04):** a `.sessionExpired` revalidation failure is still

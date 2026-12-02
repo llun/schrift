@@ -1878,8 +1878,8 @@ classic-editor fallback.
   answer, or an editor's (`becomeReader` → `noteNativeReader`), is remembered per scope
   (persisted, `nativeMediaReaderScopes`) and only the server saying update again lifts it; with no
   answer (offline, a 5xx, an expired session) a remembered reader is no, else only the account's
-  own Home lists decide (unknown is no: the record waits; the subpage cache is neither account- nor
-  origin-scoped and never decides); a 403, an API 404 and an answer naming another document id are
+  own Home lists decide (unknown is no: the record waits; the subpage cache is per server but not
+  account-scoped and never decides); a 403, an API 404 and an answer naming another document id are
   denials remembered like a reader answer, while a missing route (an HTML 404 from a proxy during a
   rollout), an unreadable body, a timeout, a 408, a 5xx, offline and an expired session are no
   answer at all (`DocumentAbilityAnswer`, one classifier shared with the editor open), so a rollout

@@ -19,8 +19,9 @@ struct CachedChildrenEntry: Codable, Equatable, Sendable {
 ///
 /// A store is bound to one server (`serverOrigin`, as `DocumentContentCacheStore` is) and keeps
 /// that server's lists in a blob of their own, capped on its own: a page id is a page only on its
-/// own server, so the same parent id on two servers keeps two lists and neither is shown, edited
-/// or purged from the other. With no server known it reads and writes nothing.
+/// own server, so the same parent id on two servers is never shown, edited or purged from the
+/// other. Only the server in use keeps its lists, as Home's lists do: a store's first write drops
+/// every other server's blob. With no server known it reads and writes nothing.
 final class DocumentChildrenCacheStore {
     /// The one blob every server shared before lists were kept per server. Its lists name no
     /// server, so it is dropped (they re-download); never read.
@@ -39,6 +40,8 @@ final class DocumentChildrenCacheStore {
     private let now: () -> Date
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
+    /// Whether this store has dropped the other servers' blobs, which its first write does.
+    private var droppedOtherServers = false
 
     init(
         userDefaults: UserDefaults = .standard, serverOrigin: String, limit: Int = 100,
@@ -59,7 +62,9 @@ final class DocumentChildrenCacheStore {
         self.decoder = decoder
         // Only when present: removing an absent key still invalidates AppStorage (see
         // docs/standards/persistence.md, startup store reconstruction).
-        if userDefaults.object(forKey: Self.unscopedKey) != nil { userDefaults.removeObject(forKey: Self.unscopedKey) }
+        if !serverOrigin.isEmpty, userDefaults.object(forKey: Self.unscopedKey) != nil {
+            userDefaults.removeObject(forKey: Self.unscopedKey)
+        }
     }
 
     func children(for parentID: UUID) -> [Document]? {
@@ -116,6 +121,7 @@ final class DocumentChildrenCacheStore {
     }
 
     func removeAll() {
+        guard !serverOrigin.isEmpty else { return }
         userDefaults.removeObject(forKey: key)
     }
 
@@ -135,6 +141,13 @@ final class DocumentChildrenCacheStore {
 
     private func saveEntries(_ entries: [UUID: CachedChildrenEntry]) {
         guard !serverOrigin.isEmpty, let data = try? encoder.encode(entries) else { return }
+        if !droppedOtherServers {
+            droppedOtherServers = true
+            let prefix = Self.unscopedKey + "|"
+            for other in userDefaults.dictionaryRepresentation().keys where other.hasPrefix(prefix) && other != key {
+                userDefaults.removeObject(forKey: other)
+            }
+        }
         userDefaults.set(data, forKey: key)
     }
 }

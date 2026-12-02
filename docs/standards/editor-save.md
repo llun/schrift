@@ -1889,8 +1889,8 @@ markdown write endpoint**. Understand this before touching the save path:
   `markedTextRange`) the card is hidden and nothing can be picked — the commit would
   overwrite an inserted chip.
   **Candidates are this device's caches only, and only what this account is known to
-  see** — neither metadata cache is cleared on sign-out and the children cache is not
-  account- or server-scoped, so reading them wholesale would offer the previous user's
+  see** — neither metadata cache is cleared on sign-out and the children cache is per
+  server but not account-scoped, so reading them wholesale would offer the previous user's
   titles (and write a dangling link into this account's document). So
   `EditorViewModel.nativePageLinkCandidates()` returns `subpages`; Home's cached lists
   (`DocumentCacheStore`, injected as `listCache`) only where a fetch for the signed-in

@@ -94,20 +94,25 @@ final class DocumentCacheStoreTests: XCTestCase {
         XCTAssertEqual(store.loadRecentDocuments(), [recent])
     }
 
-    /// A list written before lists recorded their server (the same stable key, no server stamp)
-    /// may be another server's: it reads as never cached, vouches for no account, is left alone by
-    /// edits, and the next fetch replaces it.
-    func testAListWithNoServerRecordedIsNotShownAndAFetchReplacesIt() {
-        let legacy = makeDocument(id: "77777777-7777-4777-8777-777777777777", title: "Legacy Doc")
+    /// Earlier builds kept a list's rows, server, account and total as separate values, so a crash
+    /// between those writes, or an older build rewriting the rows but not the server, could leave
+    /// another server's rows under this server's stamp. Those values are never read: the lists
+    /// read as never cached, vouch for no account, are removed, and the next fetch replaces them.
+    func testListsKeptAsSeparateValuesByEarlierBuildsAreNotShownAndAreRemoved() throws {
+        let legacy = makeDocument(id: "77777777-7777-4777-8777-777777777777", title: "Another server's doc")
         let account = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         for key in ["Recent", "Pinned", "SharedWithMe"] {
-            userDefaults.set(try! encoder.encode([legacy]), forKey: "dev.llun.Schrift.cached\(key)Documents")
+            userDefaults.set(try encoder.encode([legacy]), forKey: "dev.llun.Schrift.cached\(key)Documents")
             userDefaults.set(account.uuidString, forKey: "dev.llun.Schrift.cached\(key)Documents.fetchedFor")
+            userDefaults.set(listCacheTestServerOrigin, forKey: "dev.llun.Schrift.cached\(key)Documents.server")
         }
         userDefaults.set(9, forKey: "dev.llun.Schrift.cachedSharedWithMeDocuments.totalCount")
         let store = makeStore()
+
+        XCTAssertTrue(
+            (userDefaults.persistentDomain(forName: suiteName) ?? [:]).isEmpty, "the earlier values are removed")
 
         XCTAssertNil(store.loadRecentDocuments())
         XCTAssertEqual(store.loadPinnedDocuments(), [])
@@ -172,9 +177,52 @@ final class DocumentCacheStoreTests: XCTestCase {
         XCTAssertNil(unbound.loadRecentDocuments())
         XCTAssertNil(unbound.loadSharedWithMeDocuments())
         XCTAssertNil(unbound.loadSharedWithMeTotalCount())
-        XCTAssertNil(userDefaults.data(forKey: "dev.llun.Schrift.cachedRecentDocuments"))
-        XCTAssertNil(userDefaults.data(forKey: "dev.llun.Schrift.cachedPinnedDocuments"))
-        XCTAssertNil(userDefaults.object(forKey: "dev.llun.Schrift.cachedSharedWithMeDocuments.totalCount"))
+        XCTAssertTrue((userDefaults.persistentDomain(forName: suiteName) ?? [:]).isEmpty, "nothing written")
+    }
+
+    /// A list is one value: its rows, server, account and total are written and read together, so
+    /// no torn write can pair one server's rows with another's stamp.
+    func testAListIsOneValueHoldingItsServerAccountTotalAndRows() {
+        let doc = makeDocument(id: "11111111-1111-4111-8111-111111111111", title: "Shared")
+        makeStore().saveSharedWithMeDocuments([doc], totalCount: 7, fetchedFor: accountA)
+
+        XCTAssertEqual(Array((userDefaults.persistentDomain(forName: suiteName) ?? [:]).keys).count, 1, "one value")
+        let reopened = makeStore()
+        XCTAssertEqual(reopened.loadSharedWithMeDocuments(), [doc])
+        XCTAssertEqual(reopened.loadSharedWithMeTotalCount(), 7)
+        XCTAssertEqual(reopened.sharedWithMeDocumentsOwner(), accountA)
+        let otherServer = DocumentCacheStore(userDefaults: userDefaults, serverOrigin: "https://other.example.org")
+        XCTAssertNil(otherServer.loadSharedWithMeDocuments())
+        XCTAssertNil(otherServer.loadSharedWithMeTotalCount())
+        XCTAssertNil(otherServer.sharedWithMeDocumentsOwner())
+    }
+
+    /// Every edit rewrites the one value, keeping its server, account and total (one lower for a
+    /// stripped row), and adds no other value beside it.
+    func testEditsRewriteTheOneValueAndKeepItsStamps() {
+        let store = makeStore()
+        let kept = makeDocument(id: "11111111-1111-4111-8111-111111111111", title: "Kept")
+        let doomed = makeDocument(id: "22222222-2222-4222-8222-222222222222", title: "Doomed")
+        let filed = makeDocument(id: "33333333-3333-4333-8333-333333333333", title: "Filed")
+        store.saveRecentDocuments([kept, doomed, filed], fetchedFor: accountA)
+        store.savePinnedDocuments([kept, doomed], fetchedFor: accountA)
+        store.saveSharedWithMeDocuments([kept, doomed], totalCount: 40, fetchedFor: accountA)
+
+        store.removeRecentDocument(filed.id)
+        store.setFavorite(kept.id, isFavorite: true, document: kept)
+        store.removeDocument(doomed.id)
+
+        XCTAssertEqual(Array((userDefaults.persistentDomain(forName: suiteName) ?? [:]).keys).count, 3)
+        let reopened = makeStore()
+        XCTAssertEqual(reopened.loadRecentDocuments()?.map(\.id), [kept.id])
+        XCTAssertEqual(reopened.loadRecentDocuments()?.first?.isFavorite, true)
+        XCTAssertEqual(reopened.loadPinnedDocuments().map(\.id), [kept.id])
+        XCTAssertEqual(reopened.loadSharedWithMeDocuments()?.map(\.id), [kept.id])
+        XCTAssertEqual(reopened.loadSharedWithMeDocuments()?.first?.isFavorite, true)
+        XCTAssertEqual(reopened.loadSharedWithMeTotalCount(), 39)
+        XCTAssertEqual(reopened.recentDocumentsOwner(), accountA)
+        XCTAssertEqual(reopened.sharedWithMeDocumentsOwner(), accountA)
+        XCTAssertEqual(reopened.documents(fetchedFor: accountA).map(\.id), [kept.id, kept.id, kept.id])
     }
 
     func testLoadSharedWithMeDocumentsReturnsNilWhenNeverCached() {
@@ -220,7 +268,7 @@ final class DocumentCacheStoreTests: XCTestCase {
 
         XCTAssertNil(store.loadRecentDocuments())
         XCTAssertNil(store.loadSharedWithMeDocuments())
-        XCTAssertNil(userDefaults.data(forKey: "dev.llun.Schrift.cachedPinnedDocuments"))
+        XCTAssertTrue((userDefaults.persistentDomain(forName: suiteName) ?? [:]).isEmpty, "nothing written")
     }
 
     func testInitClearsStrandedSharedByMeCache() {
