@@ -441,15 +441,13 @@
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
-> The formatting accessory's text-style button (bold/italic/link), list button and
-> quote/code button each apply their
-> family's default kind on tap; a long press swaps the row for Close plus the
-> family's members (bold/italic/link, bulleted/numbered/checklist, or quote/code), the remembered
-> default drawn in the brand colour, and a pick becomes the new default.
-> The formatting accessory's five actions fit every supported iPhone column; the seven
-> on a list item fit the standard 343pt-or-wider column but scroll horizontally in
-> narrower ones (Display Zoom, Slide Over, a ⅓ split) rather than compressing the
-> buttons or widening the editor. The Sketch component library
+> The formatting bar (`NativeFormattingBar`) is one row of 44pt circles that do not
+> grow with Dynamic Type, each acting on a single tap with no long-press variants:
+> the block menu, Attach (a menu of Photo, File, Video, Audio and PDF), bold, italic,
+> underline, strikethrough, inline code, link, text colour and background colour
+> (each a menu of colours), Outdent and Indent. A mark that is on gets the brand fill.
+> The row scrolls horizontally wherever it is wider than the column rather than
+> compressing the buttons or widening the editor. The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
 
