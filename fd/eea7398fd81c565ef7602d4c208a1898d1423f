@@ -1,0 +1,225 @@
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 164,416,436,547,582,625,755,1079,1234,1307,1375,1378,1384
+  s_2cf15ef70efedd::t_945014e92682db 50,52,1413,1425-1426,1431-1436
+SchriftTests/Features/Editor/Native/NativePasteAsBlocksTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 49
+SchriftTests/Features/Editor/Native/TableScaleTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 59
+SchriftTests/Core/Yjs/YDeepNestingRecursionTests.swift
+  s_2cf15ef70efedd::t_0d27bfbbe6c6b9 35,64,77,87,89,106,122-123
+  s_2cf15ef70efedd::t_dc799205f0da8a 24
+SchriftTests/Features/Editor/Native/NativeEditorInlinePickerViewTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 41
+  s_2cf15ef70efedd::t_c311b25a0b03c2 18,21,638
+SchriftTests/Support/TestWindow.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 10
+  s_2cf15ef70efedd::t_3784681c2319a2 3-8,14-17
+  s_2cf15ef70efedd::t_69f8d0a7171d25 1-2,9,11-13,18-19
+SchriftTests/Features/Editor/Native/TableSelectionTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 32,305
+SchriftTests/Features/Editor/Native/NativeInlineObjectTests.swift
+  s_2cf15ef70efedd::t_fb822cea00d062 40,55
+  s_2cf15ef70efedd::t_4be8161d5b780c 945
+SchriftTests/App/AppearanceStoreTests.swift
+  s_4fb28ab57323fe::t_10e8307c52d659 10,15
+SchriftTests/App/LaunchPreferencesTests.swift
+  s_4fb28ab57323fe::t_f5e24d1040094a 41-42,47,49
+SchriftTests/App/ThemeStoreTests.swift
+  s_4fb28ab57323fe::t_472f1a295ed171 7,20,26
+SchriftTests/Core/Auth/SessionStoreTestCase.swift
+  s_4fb28ab57323fe::t_f343d62d30e318 14-15,20,22
+SchriftTests/Core/Localization/LocalizationStoreTests.swift
+  s_4fb28ab57323fe::t_6cfc7373fd9cdc 11,17
+SchriftTests/Core/Networking/OfflineAvailabilityTests.swift
+  s_4fb28ab57323fe::t_d0d6e02b1df62b 23-24,55,63
+SchriftTests/Core/Networking/OnlineAvailabilityTests.swift
+  s_4fb28ab57323fe::t_7ab02ca11c3557 19-20,33,37
+SchriftTests/Core/Yjs/YAfterTransactionTests.swift
+  s_4fb28ab57323fe::t_26c0d21d97b3fb 460,579
+SchriftTests/DesignSystem/Components/DocIdentityTests.swift
+  s_4fb28ab57323fe::t_1142d336b3aca7 165,171
+SchriftTests/DesignSystem/Components/SwipeRevealRowGeometryTests.swift
+  s_4fb28ab57323fe::t_f37c8ace6adb6d 27-28,33,36
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_4fb28ab57323fe::t_158faf02ff3e3f 27-28,34,37
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_4fb28ab57323fe::t_67c9c1a237ad93 31-32,38,41
+SchriftTests/Features/Connect/ServerSupportGateTests.swift
+  s_4fb28ab57323fe::t_a9e1c87d3a5928 11-12,17,19
+SchriftTests/Features/Connect/SilentReauthenticationAttemptTests.swift
+  s_4fb28ab57323fe::t_34873f4ae76b62 11-12
+SchriftTests/Features/Documents/DocumentActionsTestCase.swift
+  s_4fb28ab57323fe::t_79f62e3f0912a4 16,24
+SchriftTests/Features/Documents/DocumentPinDeletionTests.swift
+  s_4fb28ab57323fe::t_a83057ec08750a 70
+SchriftTests/Features/Documents/DocumentPinIdentityTests.swift
+  s_4fb28ab57323fe::t_698319081ad37d 37,82
+SchriftTests/Features/Documents/DocumentPinTestCase.swift
+  s_4fb28ab57323fe::t_9fdda91ff49a39 16-17,25,29
+SchriftTests/Features/Documents/MoveDocumentViewModelTests.swift
+  s_4fb28ab57323fe::t_09e5daf5426e1b 18,24
+SchriftTests/Features/Editor/AttachmentLoaderTests.swift
+  s_4fb28ab57323fe::t_9b23ff23800d3d 11-12,17,21
+SchriftTests/Features/Editor/DocumentSaveCoordinatorAttachmentHoldTests.swift
+  s_4fb28ab57323fe::t_3d636749848d19 31-32,38,44
+SchriftTests/Features/Editor/DocumentSaveCoordinatorAttachmentReplayTests.swift
+  s_4fb28ab57323fe::t_64fa5e133261b3 21-22,31,38
+SchriftTests/Features/Editor/DocumentSaveCoordinatorClassicConversionTests.swift
+  s_4fb28ab57323fe::t_bc33041bc79b19 30-31,42,50
+SchriftTests/Features/Editor/DocumentSaveCoordinatorCreateTests.swift
+  s_4fb28ab57323fe::t_778a7be2a40acd 19-20,26,32
+SchriftTests/Features/Editor/DocumentSaveCoordinatorDeleteTests.swift
+  s_4fb28ab57323fe::t_df80e4be5127e9 18-19,25,31
+SchriftTests/Features/Editor/DocumentSaveCoordinatorMoveTests.swift
+  s_4fb28ab57323fe::t_1835c33c075848 17,23
+SchriftTests/Features/Editor/DocumentSaveCoordinatorNativeRetryTests.swift
+  s_4fb28ab57323fe::t_b8e628389c50e6 269-270,280,644-645,685,739-744
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayTestCase.swift
+  s_4fb28ab57323fe::t_d967dbf8daff58 23-24,30,36
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayTests.swift
+  s_4fb28ab57323fe::t_ea3da04eae8f8e 893
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplicaOwnershipTests.swift
+  s_4fb28ab57323fe::t_e92c335396e925 14-15,20,24
+SchriftTests/Features/Editor/DocumentSaveCoordinatorTestCase.swift
+  s_4fb28ab57323fe::t_0f3db2a665e0aa 43-44,50,57
+SchriftTests/Features/Editor/EditorLoadingPlaceholderTests.swift
+  s_4fb28ab57323fe::t_5874cbe030d338 27-28,33,36
+SchriftTests/Features/Editor/EditorUnavailableDetailTests.swift
+  s_4fb28ab57323fe::t_391eaa2c5ec292 16-17,24,30
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_4fb28ab57323fe::t_394645d5bc91da 16-17,24,32
+SchriftTests/Features/Editor/EditorViewModelLinkTests.swift
+  s_4fb28ab57323fe::t_90388e7bee24f0 18-19,26,30
+SchriftTests/Features/Editor/EditorViewModelTestCase.swift
+  s_4fb28ab57323fe::t_d79e3e688e2e3e 19-20,27,34
+SchriftTests/Features/Editor/Engine/DocumentEngineReviewFixTests.swift
+  s_4fb28ab57323fe::t_2de95b35dc0c5e 174,217
+SchriftTests/Features/Editor/ImageLoaderTests.swift
+  s_4fb28ab57323fe::t_b413a4d8da05d9 12,17,133-134,150
+SchriftTests/Features/Editor/ImagePersistenceIntegrationTests.swift
+  s_4fb28ab57323fe::t_27003bdc41aaaf 13-14,18,21,113-114,136
+SchriftTests/Features/Editor/MarkdownBlockAttachmentTests.swift
+  s_4fb28ab57323fe::t_f3b8b1f5099f01 29-30,35,38
+SchriftTests/Features/Editor/Native/ColumnEditorTests.swift
+  s_4fb28ab57323fe::t_80b09c2074543a 40,43,196,199,311,348,382,384,409,512,595,727
+SchriftTests/Features/Editor/Native/ColumnLayoutTests.swift
+  s_3c5ce75a7f4f0b::t_190c81361e7127 70,462,586,614
+SchriftTests/Features/Editor/Native/ColumnStructureTests.swift
+  s_86ebb2614fb8a5::t_60b13a5a8d950a 284
+SchriftTests/Features/Editor/Native/NativeAccessibilityTests.swift
+  s_86ebb2614fb8a5::t_8df266f8588e1e 28
+SchriftTests/Features/Editor/Native/NativeAttachmentLayoutTests.swift
+  s_3c5ce75a7f4f0b::t_b874ce474e840b 159,1072
+SchriftTests/Features/Editor/Native/NativeAwarenessTests.swift
+  s_86ebb2614fb8a5::t_fa13e1cd6597ec 53
+SchriftTests/Features/Editor/Native/NativeBlockDragControllerTests.swift
+  s_86ebb2614fb8a5::t_8252f536ca1666 19,911,1474
+SchriftTests/Features/Editor/Native/NativeBlockPresentationTests.swift
+  s_86ebb2614fb8a5::t_da72687ab66947 53
+SchriftTests/Features/Editor/Native/NativeBlockReorderTests.swift
+  s_4fb28ab57323fe::t_239176ea61f333 88,91
+SchriftTests/Features/Editor/Native/NativeEditorAcceptanceTests.swift
+  s_86ebb2614fb8a5::t_6ed9d5459252f3 581,752
+SchriftTests/Features/Editor/Native/NativeEmptyDocumentSeedTests.swift
+  s_86ebb2614fb8a5::t_e538fb4a6262e8 15
+SchriftTests/Features/Editor/Native/NativeEmptyPageHintTests.swift
+  s_86ebb2614fb8a5::t_477a0da1d12459 18,180
+SchriftTests/Features/Editor/Native/NativeInlineMarkShortcutTests.swift
+  s_4fb28ab57323fe::t_99fb013a73f622 523
+SchriftTests/Features/Editor/Native/NativeLossyBlockTests.swift
+  s_4fb28ab57323fe::t_d58e74d0b8cb18 24-25,31,38
+SchriftTests/Features/Editor/Native/NativeMarkdownShortcutTests.swift
+  s_4fb28ab57323fe::t_01603d75fe7833 150,203,206
+SchriftTests/Features/Editor/Native/NativeMediaDropPasteTests.swift
+  s_4fb28ab57323fe::t_67e42e3291de35 172,214,1334
+SchriftTests/Features/Editor/Native/NativeMediaInspectorTests.swift
+  s_4fb28ab57323fe::t_5069520fbfc60f 108
+SchriftTests/Features/Editor/Native/NativeMediaPlaybackTests.swift
+  s_86ebb2614fb8a5::t_2975e4b42d2d46 122,475
+SchriftTests/Features/Editor/Native/NativeMentionAccessLoaderTests.swift
+  s_4fb28ab57323fe::t_3e5ac997fd6bf7 18-19,27,30
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_86ebb2614fb8a5::t_b6de7f07df11c8 29,342
+SchriftTests/Features/Editor/Native/NativeSelectionTests.swift
+  s_4fb28ab57323fe::t_eeb157a873af22 268
+SchriftTests/Features/Editor/Native/NativeSourceEditorTests.swift
+  s_4fb28ab57323fe::t_564562712002ae 16,480,483,490,498,504,561,912,968,974,988,1014,1245,1278,1322,1332,1659,1672,1684,1918
+SchriftTests/Features/Editor/Native/NativeSourcePreviewTests.swift
+  s_86ebb2614fb8a5::t_cf227c0144a731 14,25
+SchriftTests/Features/Editor/Native/NativeStructuralTests.swift
+  s_86ebb2614fb8a5::t_ecf8c8b5190798 482
+SchriftTests/Features/Editor/Native/NativeToggleTests.swift
+  s_86ebb2614fb8a5::t_2fdf0fd0cf5a1f 43,140
+SchriftTests/Features/Editor/Native/ReplicaOwnershipStoreTests.swift
+  s_4fb28ab57323fe::t_783a6d2cd0a3de 11-12,17,21
+SchriftTests/Features/Editor/Native/ReplicaSessionOrderingTests.swift
+  s_4fb28ab57323fe::t_e07149b4ffc5f8 867,871,1265,1269
+SchriftTests/Features/Editor/Native/ReplicaTypabilityTests.swift
+  s_4fb28ab57323fe::t_8fc36eaf293100 18-19,25,32
+SchriftTests/Features/Editor/Native/VideoPosterTests.swift
+  s_4fb28ab57323fe::t_57ed915349f023 183,752,765,779,784,787,908-913
+SchriftTests/Features/Editor/PagesTreeDrawerTests.swift
+  s_86ebb2614fb8a5::t_affd462b6bab56 111
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_4fb28ab57323fe::t_c02261a79cf936 19-20,27,31
+SchriftTests/Features/Editor/SaveStatusIndicatorTests.swift
+  s_4fb28ab57323fe::t_8ac9971b134265 64-65,70,73
+SchriftTests/Features/Home/HomeViewModelTestCase.swift
+  s_4fb28ab57323fe::t_beb9cc556d5658 13-14,19,27
+SchriftTests/Features/Home/MainTabViewTests.swift
+  s_4fb28ab57323fe::t_b25b70816074cc 11-12,21,24
+SchriftTests/Features/Options/OptionsViewModelTests.swift
+  s_4fb28ab57323fe::t_44ca2a0b4c1805 13,21
+SchriftTests/Features/Profile/AttachmentsViewModelTests.swift
+  s_4fb28ab57323fe::t_2de856c8666889 113-114,119,122
+SchriftTests/Features/Profile/ProfileViewModelFreshnessTests.swift
+  s_4fb28ab57323fe::t_278d65299541a6 11-12,16,19
+SchriftTests/Features/Profile/ProfileViewModelTests.swift
+  s_4fb28ab57323fe::t_26df26fe1936c1 11,17
+SchriftTests/Features/Search/SearchViewModelLocalTests.swift
+  s_4fb28ab57323fe::t_0c9f24a2c95abc 20-21,33,37
+SchriftTests/Features/Shared/SharedViewModelFreshnessTests.swift
+  s_4fb28ab57323fe::t_a51bd49a1f9c87 14-15,22,26
+SchriftTests/Features/Shared/SharedViewModelTests.swift
+  s_4fb28ab57323fe::t_b9981e3a4c80eb 14-15,42,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fdeea7398fd81c565ef7602d4c208a1898d1423f",
+  "prompts": {},
+  "sessions": {
+    "s_2cf15ef70efedd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "93af311b-928a-46fa-972f-5f39e4ef6dfb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_3c5ce75a7f4f0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "47d26486-99cb-460c-a345-5ccf69a56703",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_86ebb2614fb8a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d595986d-7445-4f76-beb7-480548257e04",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
