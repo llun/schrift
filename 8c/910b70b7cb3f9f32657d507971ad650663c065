@@ -1,0 +1,23 @@
+SchriftTests/Features/Editor/VideoPreparationTests.swift
+  s_0f27e3552bb93e::t_bd95ccfaff0417 57-60,64,67-68,75
+Schrift/Features/Editor/Native/NativeMediaUploads.swift
+  s_0f27e3552bb93e::t_bd95ccfaff0417 199-202
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_0f27e3552bb93e::t_bd95ccfaff0417 341-342
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c910b70b7cb3f9f32657d507971ad650663c065",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
