@@ -36,9 +36,8 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
 
     @discardableResult
     private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -53,7 +52,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: controller)
         window.makeKeyAndVisible()
@@ -943,7 +942,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         let docSnapshot = try XCTUnwrap(currentUpdate)
         let peer = try decodeDoc(docSnapshot)
         defer { peer.destroy() }
-        let peerSVBytes = try YStateEncoder.encodeStateVector(peer)
+        let peerSVBytes = YStateEncoder.encodeStateVector(peer)
         let peerSV = try YUpdateDecoder.decodeStateVector(peerSVBytes)
         let sinceMap = Dictionary(peerSV.map { ($0.client, $0.clock) }, uniquingKeysWith: max)
         try peer.transact { tx in

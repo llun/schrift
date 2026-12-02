@@ -457,7 +457,7 @@ final class YAfterTransactionTests: XCTestCase {
     func testConcurrentBoldCleanupMatchesYjs() throws {
         let doc = YDoc(clientID: 9, gc: false)
         defer { doc.destroy() }
-        doc.getText("t")
+        _ = doc.getText("t")
         let recorder = YChangeRecorder()
         recorder.attach(to: doc)
 
@@ -576,7 +576,7 @@ final class YAfterTransactionTests: XCTestCase {
     func testRemoteTypingDeltasAreComputedBeforeMerge() throws {
         let doc = YDoc(clientID: 9, gc: false)
         defer { doc.destroy() }
-        doc.getText("t")
+        _ = doc.getText("t")
         let recorder = YChangeRecorder()
         recorder.attach(to: doc)
 

@@ -8,8 +8,8 @@ import XCTest
 final class SilentReauthenticationAttemptTests: XCTestCase {
     private var escalations = 0
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         escalations = 0
     }
 

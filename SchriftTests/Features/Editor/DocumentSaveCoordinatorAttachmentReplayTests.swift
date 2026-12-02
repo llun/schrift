@@ -18,8 +18,8 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
 
     private static let mediaURL = "https://docs.example.org/media/key.jpg"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         let unique = UUID().uuidString
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("AttachReplay-\(unique)", isDirectory: true)
@@ -28,14 +28,14 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         suiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         try? FileManager.default.removeItem(at: attachmentDirectory)
         for name in suiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct Environment {

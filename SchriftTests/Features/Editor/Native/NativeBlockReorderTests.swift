@@ -85,10 +85,10 @@ final class NativeBlockReorderTests: NativeEditingTestCase {
     }
 
     private func columnSession(_ harness: Harness, _ column: String) async throws -> NativeEditorSession {
-        let session = try await unwrapped(
+        let session = try unwrapped(
             await harness.session.openColumn(group: "cl", column: column), "the column opens")
         addTeardownBlock { await session.close().value }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(session.textView)
         session.textView.frame = window.bounds
         window.isHidden = false

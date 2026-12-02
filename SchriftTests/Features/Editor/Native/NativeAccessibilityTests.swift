@@ -25,7 +25,7 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
     }
 
     private func host(_ view: NativeTextView, height: CGFloat = 800) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false

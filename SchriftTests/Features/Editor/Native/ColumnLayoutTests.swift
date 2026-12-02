@@ -67,8 +67,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     private func container(
         _ model: ColumnEditorModel, size: CGSize, regular: Bool, contentSize: UIContentSizeCategory = .large
     ) -> ColumnTextContainer {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = makeTestWindow()
         window.frame = CGRect(origin: .zero, size: size)
         window.traitOverrides.horizontalSizeClass = regular ? .regular : .compact
         let container = ColumnTextContainer(frame: window.bounds)
@@ -460,7 +459,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     func testTheGroupCardAnnouncesItsColumns() async throws {
         let harness = try await makeHarness(state: try fixture("two"))
         addTeardownBlock { await harness.close() }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -584,7 +583,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     func testTypingAQueryNeverOpensTheColumnEditorAndADeliberateJumpOpensItOnce() async throws {
         let harness = try await makeHarness(state: try Self.groupState(columns: 2, perColumn: 40))
         addTeardownBlock { await harness.close() }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -612,8 +611,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// one opened from the card does.
     func testAnEditorOpenedAtAResultDoesNotTakeTheKeyboard() async throws {
         let (_, model) = try await editor(try fixture("two"), target: ("c2", "c"))
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
         let container = ColumnTextContainer(frame: window.bounds)
         container.takesFocusOnOpen = false

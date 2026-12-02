@@ -26,7 +26,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
 
     @discardableResult
     private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 500) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -339,7 +339,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
         let store = ReadingPositionStore(userDefaults: defaults)
         savePosition(store, at: 40, documentID: documentID)
         let harness = try await makeHarness(long())
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
         window.addSubview(harness.view)
         window.makeKeyAndVisible()
         harness.view.frame = CGRect(x: 0, y: 0, width: 390, height: 0)

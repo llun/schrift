@@ -11,17 +11,17 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
     private var ownershipSuite: String!
     private var ownershipDefaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         ownershipSuite = "ReplicaOwnershipTests.\(UUID().uuidString)"
         ownershipDefaults = UserDefaults(suiteName: ownershipSuite)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         ownershipDefaults?.removePersistentDomain(forName: ownershipSuite)
         ownershipDefaults = nil
         ownershipSuite = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct Fixture {

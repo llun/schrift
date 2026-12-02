@@ -20,8 +20,8 @@ final class OfflineAvailabilityTests: XCTestCase {
         var update: (@Sendable (Bool) -> Void)?
     }
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = "OfflineAvailabilityTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
@@ -52,7 +52,7 @@ final class OfflineAvailabilityTests: XCTestCase {
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: directory)
@@ -60,7 +60,7 @@ final class OfflineAvailabilityTests: XCTestCase {
         client = nil
         availability = nil
         connectivity = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func workOffline(_ value: Bool) {

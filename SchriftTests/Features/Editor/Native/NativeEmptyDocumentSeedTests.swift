@@ -12,7 +12,7 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
     /// UIKit's real `textViewDidBeginEditing` lifecycle, and returns a cleanup
     /// closure for `defer`.
     private func mountInWindow(_ view: NativeTextView) -> () -> Void {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false

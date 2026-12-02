@@ -890,7 +890,7 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
     func testARouteNotFoundOnARootCreateRetriesRatherThanParking() async {
         let log = RequestRecorder()
         let env = makeEnvironment()
-        let local = env.coordinator.createLocalDocument(
+        _ = env.coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil, ownerUserID: user)
         // Django's own missing-route page: an HTML 404, which maps to `.routeNotFound`.
         stubUsersMeThen(log: log) { _ in

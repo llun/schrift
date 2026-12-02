@@ -180,8 +180,7 @@ final class VideoPosterTests: NativeEditingTestCase {
     }
 
     private func host(_ view: UIView, width: CGFloat = 390, height: CGFloat = 800) -> UIWindow {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -750,7 +749,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         let scopeA = ImageCacheScope(serverOrigin: Self.origin, sessionID: "session-a")
         let scopeB = ImageCacheScope(serverOrigin: Self.origin, sessionID: "session-b")
         let scopeOtherOrigin = ImageCacheScope(serverOrigin: "https://other.test", sessionID: "session-a")
-        var activeScope = scopeA
+        let activeScope = ScopeBox(scopeA)
 
         var fetchCount = 0
         let cache = ImageCacheStore(directory: tempDir("posters"))
@@ -763,7 +762,7 @@ final class VideoPosterTests: NativeEditingTestCase {
                 return (mp4, "video/mp4")
             },
             cookieProvider: { _ in [] },
-            scopeProvider: { activeScope },
+            scopeProvider: { activeScope.value },
             scratchDirectory: tempDir("scratch")
         )
 
@@ -777,15 +776,15 @@ final class VideoPosterTests: NativeEditingTestCase {
         // attachment cache is SessionStore's to clear (synchronously, at the account change): a clear here, at the
         // first video rendered afterwards, would refuse every attachment download started since.
         let generation = attachments.generation
-        activeScope = scopeB
+        activeScope.value = scopeB
         XCTAssertNil(loader.poster(for: attachmentURL), "memory cache must be isolated by sessionID")
         XCTAssertEqual(attachments.generation, generation, "a scope change seen by the poster loader must not clear")
 
         // Switching back to a different origin with the same sessionID also must not hit memory cache.
-        activeScope = scopeA
+        activeScope.value = scopeA
         _ = await loader.loadIfNeeded(attachmentURL)
         XCTAssertNotNil(loader.poster(for: attachmentURL))
-        activeScope = scopeOtherOrigin
+        activeScope.value = scopeOtherOrigin
         XCTAssertNil(loader.poster(for: attachmentURL), "memory cache must be isolated by serverOrigin")
     }
 
@@ -905,4 +904,10 @@ final class VideoPosterTests: NativeEditingTestCase {
         XCTAssertNotNil(poster, "cached .3gp video must produce a poster frame")
         XCTAssertTrue(transport.urls.isEmpty)
     }
+}
+
+/// The scope closure is sendable and read while the test switches accounts.
+private final class ScopeBox: @unchecked Sendable {
+    var value: ImageCacheScope
+    init(_ value: ImageCacheScope) { self.value = value }
 }

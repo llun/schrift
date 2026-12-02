@@ -40,7 +40,7 @@ final class NativeToggleTests: NativeEditingTestCase {
     }
 
     private func host(_ harness: Harness) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false
@@ -137,7 +137,7 @@ final class NativeToggleTests: NativeEditingTestCase {
     func testTheReadOnlyReaderFolds() async throws {
         let session = try await NativeEditorSession.seed(state: BlockNoteYjs.encode(seed(), clientID: 1))
         addTeardownBlock { await session.close().value }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 2_000))
         session.textView.frame = window.bounds
         window.addSubview(session.textView)
         window.isHidden = false

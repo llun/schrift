@@ -50,7 +50,7 @@ final class NativeAwarenessTests: NativeEditingTestCase {
 
     @discardableResult
     private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_000) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false

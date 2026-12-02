@@ -169,8 +169,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
     }
 
     private func hostInWindow(_ view: UIView, width: CGFloat = 390, height: CGFloat = 700) -> UIWindow {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         view.frame = window.bounds
         window.addSubview(view)
@@ -212,7 +211,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
     }
 
     @MainActor
-    private final class StubDropSession: NSObject, @preconcurrency UIDropSession {
+    private final class StubDropSession: NSObject, UIDropSession {
         var localDragSession: (any UIDragSession)?
         var progressIndicatorStyle: UIDropSessionProgressIndicatorStyle = .default
         var items: [UIDragItem]
@@ -1332,7 +1331,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
             byteLimit: 8,
             onValidated: {
                 if let handle = try? FileHandle(forUpdating: growingFile) {
-                    try? handle.seekToEnd()
+                    _ = try? handle.seekToEnd()
                     try? handle.write(contentsOf: Data("567890".utf8))
                     try? handle.close()
                 }

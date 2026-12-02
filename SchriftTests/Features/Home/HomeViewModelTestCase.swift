@@ -10,13 +10,13 @@ class HomeViewModelTestCase: XCTestCase {
     var preferences: UserDefaults!
     var preferencesSuiteName: String!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         preferencesSuiteName = "HomeViewModelTests.preferences.\(UUID().uuidString)"
         preferences = UserDefaults(suiteName: preferencesSuiteName)!
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         preferences.removePersistentDomain(forName: preferencesSuiteName)
         for name in coordinatorSuiteNames {
@@ -24,7 +24,7 @@ class HomeViewModelTestCase: XCTestCase {
         }
         coordinatorSuiteNames.removeAll()
         try? FileManager.default.removeItem(at: contentCacheDirectory)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// Every coordinator suite this test built, so its drafts and create records go with it.

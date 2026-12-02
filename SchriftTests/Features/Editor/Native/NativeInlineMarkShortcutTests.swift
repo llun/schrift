@@ -520,7 +520,7 @@ final class NativeInlineMarkShortcutTests: NativeEditingTestCase {
 
     func testShortcutConvertsInATableCellAndOneUndoRestoresDelimiters() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
-        let table = try await unwrapped(await harness.session.openTable("tbl"), "the table opens")
+        let table = try unwrapped(await harness.session.openTable("tbl"), "the table opens")
         addTeardownBlock { await table.close().value }
         let input = try XCTUnwrap(table.input)
         let cellID = table.surface.blocks[0].id

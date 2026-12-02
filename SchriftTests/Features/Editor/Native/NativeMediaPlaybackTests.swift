@@ -119,7 +119,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
     }
 
     private func show(_ view: NativeTextView) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = UIViewController()
         window.rootViewController?.view.addSubview(view)
         view.frame = window.bounds
@@ -472,7 +472,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
     func testEndingTheSessionStopsAPlayerWhoseControllerIsGone() throws {
         NativeMediaPresenter.endSession()
         let file = try XCTUnwrap(NativeMediaPresenter.stage(Data([0]), fileExtension: "mp4"))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
         let host = UIViewController()
         window.rootViewController = host
         window.makeKeyAndVisible()

@@ -8,17 +8,17 @@ final class AttachmentLoaderTests: XCTestCase {
     private let documentUUID = "11111111-1111-4111-8111-111111111111"
     private var directory: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("AttachmentLoaderTests.\(UUID().uuidString)", isDirectory: true)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: directory)
         directory = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeCache() -> AttachmentCacheStore {

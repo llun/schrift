@@ -8,15 +8,15 @@ final class ServerSupportGateTests: XCTestCase {
     private let suiteName = "dev.llun.Schrift.tests.ServerSupportGateTests"
     private let origin = "https://docs.example.org"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         userDefaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeGate() -> ServerSupportGate {

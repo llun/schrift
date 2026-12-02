@@ -105,6 +105,7 @@ final class NativeMediaInspectorTests: XCTestCase {
 
     /// Open opens only what a native edit could write, and names its host:
     /// userinfo that disguises the host, a script or a relative path is refused.
+    @MainActor
     func testOpenRefusesDisguisedAndNonWebURLs() {
         XCTAssertEqual(NativeMediaInspector.openTarget("https://docs.example/a.pdf")?.host, "docs.example")
         for url in [

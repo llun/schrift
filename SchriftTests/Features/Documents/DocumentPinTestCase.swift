@@ -13,8 +13,8 @@ class DocumentPinTestCase: XCTestCase {
     let id = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
     let origin = "https://docs.example.org"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = "DocumentPinCoordinatorTests.\(UUID())"
         defaults = UserDefaults(suiteName: suite)!
         replicaDirectory = FileManager.default.temporaryDirectory
@@ -22,11 +22,11 @@ class DocumentPinTestCase: XCTestCase {
         SignedInUserStore(userDefaults: defaults).remember(owner)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: replicaDirectory)
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func row(pinned: Bool = false) -> Document {

@@ -13,15 +13,15 @@ final class EditorViewModelChildrenTests: XCTestCase {
     /// The per-view-model suites, cleaned up so each test leaves no plist behind.
     private var suiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("EditorViewModelChildrenTests.\(UUID().uuidString)", isDirectory: true)
         childrenSuiteName = "EditorViewModelChildrenTests.children.\(UUID().uuidString)"
         childrenCache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         UserDefaults(suiteName: childrenSuiteName)?.removePersistentDomain(forName: childrenSuiteName)
@@ -29,7 +29,7 @@ final class EditorViewModelChildrenTests: XCTestCase {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
         suiteNames.removeAll()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(

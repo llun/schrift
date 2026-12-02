@@ -21,21 +21,21 @@ final class NativeLossyBlockTests: NativeEditingTestCase {
     private var cacheDirectory: URL!
     private var draftSuiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NativeLossyBlockTests.\(UUID().uuidString)", isDirectory: true)
         draftSuiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         cacheDirectory = nil
         for suite in draftSuiteNames {
             UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// A paragraph's props with `textAlignment` centered (appending a second

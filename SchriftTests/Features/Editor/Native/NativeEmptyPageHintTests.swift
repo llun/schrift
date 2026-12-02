@@ -15,7 +15,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
     /// Mounts `view` in an active window so focus and layout are real, and
     /// returns a cleanup closure for `defer`.
     private func mountInWindow(_ view: NativeTextView) -> () -> Void {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -177,7 +177,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             showsStandaloneChrome: false, footerContent: { AnyView(Color.clear.frame(height: 120)) },
             externalIsEditing: false, onRequestEdit: {})
         let host = UIHostingController(rootView: editor.environment(LocalizationStore(userDefaults: defaults)))
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }

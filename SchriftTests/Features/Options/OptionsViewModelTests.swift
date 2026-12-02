@@ -10,7 +10,7 @@ final class OptionsViewModelTests: XCTestCase {
     private var localSuiteNames: [String] = []
     private var localDirectories: [URL] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for name in localSuiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
@@ -18,7 +18,7 @@ final class OptionsViewModelTests: XCTestCase {
         for directory in localDirectories { try? FileManager.default.removeItem(at: directory) }
         localDirectories.removeAll()
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(isFavorite: Bool = false) -> OptionsViewModel {

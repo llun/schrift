@@ -16,19 +16,19 @@ final class PagesTreeViewModelTests: XCTestCase {
     private var defaults: UserDefaults!
     private var contentCacheDirectory: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "PagesTreeViewModelTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
         contentCacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("PagesTreeViewModelTests-\(UUID().uuidString)", isDirectory: true)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         defaults.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: contentCacheDirectory)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixtures

@@ -11,7 +11,7 @@ import XCTest
 final class NativeSourcePreviewTests: NativeEditingTestCase {
     @discardableResult
     private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 1_200) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -22,7 +22,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
     @discardableResult
     private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow
     {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()

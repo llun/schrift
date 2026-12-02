@@ -16,7 +16,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
     }
 
     private func mount(_ textView: NativeTextView, size: CGSize = CGSize(width: 390, height: 600)) -> UIWindow {
-        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        let window = makeTestWindow(frame: CGRect(origin: .zero, size: size))
         window.addSubview(textView)
         textView.frame = window.bounds
         window.isHidden = false
@@ -908,7 +908,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await col2.close().value
         }
 
-        let colWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
+        let colWindow = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
         let container = ColumnTextContainer(frame: colWindow.bounds)
         colWindow.addSubview(container)
         colWindow.isHidden = false
@@ -1471,7 +1471,7 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
             await col2.close().value
         }
 
-        let colWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
+        let colWindow = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 320))
         let container = ColumnTextContainer(frame: colWindow.bounds)
         colWindow.addSubview(container)
         colWindow.isHidden = false

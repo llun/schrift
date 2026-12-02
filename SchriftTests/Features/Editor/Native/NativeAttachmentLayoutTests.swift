@@ -156,7 +156,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
 
     @discardableResult
     private func host(_ view: NativeTextView, width: CGFloat = 390, height: CGFloat = 2_400) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         view.frame = window.bounds
         window.addSubview(view)
         window.isHidden = false
@@ -1069,8 +1069,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         }
         column.textView.blockControls.serverOrigin = Self.origin
 
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
+        let window = makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
         window.traitOverrides.horizontalSizeClass = .compact
         let containerView = ColumnTextContainer(frame: window.bounds)

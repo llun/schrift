@@ -50,7 +50,7 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
 
     /// Lays the view out in a window so fragments and controls exist.
     private func host(_ harness: Harness, height: CGFloat = 2_000) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: height))
         harness.view.frame = window.bounds
         window.addSubview(harness.view)
         window.isHidden = false

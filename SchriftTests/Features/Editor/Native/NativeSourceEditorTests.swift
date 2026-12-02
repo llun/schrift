@@ -13,7 +13,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
     @discardableResult
     private func hostController(_ controller: UIViewController, width: CGFloat = 390, height: CGFloat = 844) -> UIWindow
     {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()
@@ -477,17 +477,17 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
         // The recovery file is written on the replica's mailbox, off the main actor.
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
         tv.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         await sourceSession.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         // 2. Commit writes once and clears provisional.json.
         tv.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0))
         tv.unmarkText()
         await sourceSession.settle()
         await harness.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         let xmlAfterCommit = await harness.session.replicaDoc { YXMLString.fragment($0) }
         XCTAssertTrue(xmlAfterCommit?.contains("<mathblock>xに</mathblock>") == true, xmlAfterCommit ?? "")
 
@@ -495,13 +495,13 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.selectedRange = NSRange(location: 2, length: 0)
         tv.setMarkedText("ほ", selectedRange: NSRange(location: 1, length: 0))
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
         editor.close()
         window.isHidden = true
         await harness.settle()
 
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["ほ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["ほ"])
         await harness.session.close().value
 
         // 4. Cold relaunch restores committed "xに" and uncommitted recovery "ほ".
@@ -558,7 +558,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         await harness.settle()
         XCTAssertEqual(closed, 1)
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["あ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
     }
 
     // MARK: - Step 5 Matrix: Unicode, Blank/Multiline/Paste, Marks/IDs, Peer Replace, IME Recovery & Shared Undo
@@ -909,7 +909,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         await harness.settle()
         XCTAssertEqual(inlineClosed, 1)
         XCTAssertEqual(harness.input.composition.pendingRecoveries.map(\.text), ["あ"])
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["あ"])
     }
 
     func testInlineMathAndDiagramIMECommitCancelInterruptAndColdRecovery() async throws {
@@ -965,13 +965,13 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         diagTV.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
         diagTV.unmarkText()
         await diagEditor.sourceSession?.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         diagTV.setMarkedText("\nA-->B", selectedRange: NSRange(location: 6, length: 0))
         diagTV.unmarkText()
         await diagEditor.sourceSession?.settle()
         await harness.settle()
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         diagEditor.close()
         diagWindow.isHidden = true
 
@@ -985,7 +985,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         inlineTV.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
         // The recovery file is written on the replica's mailbox, off the main actor.
         await harness.settle()
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["か"])
         inlineEditor.close()
         inlineWindow.isHidden = true
         await harness.settle()
@@ -1011,7 +1011,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         restored.input?.discardRecovery(recovery)
         await restored.settle()
         XCTAssertTrue(restored.input?.composition.pendingRecoveries.isEmpty == true)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
     }
 
     func testSharedUndoRedoInsideSourceEditorAndFromParentDocument() async throws {
@@ -1242,7 +1242,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertTrue(mathTV.isEditable)
         XCTAssertEqual(mathInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertFalse(mathTV.text.contains("bad"))
-        XCTAssertEqual(try harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["bad\u{001B}"])
+        XCTAssertEqual(harness.store.provisionalRecoveries(for: harness.scope).map(\.text), ["bad\u{001B}"])
 
         mathTV.insertText("!")
         await mathSession.settle()
@@ -1275,7 +1275,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertTrue(inlineTV.isEditable)
         XCTAssertEqual(inlineInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("123456"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("123456"))
 
         // Subsequent valid IME commit of 2 chars fits within remaining maxMathUTF16 and succeeds.
         inlineTV.selectedRange = NSRange(location: 0, length: 0)
@@ -1319,7 +1319,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertFalse(pastedBad)
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.isEmpty)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         XCTAssertTrue(tv.isEditable)
         XCTAssertFalse(sourceInput.isFrozen)
 
@@ -1329,7 +1329,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertFalse(pastedTooLarge)
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.isEmpty)
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
 
         // 3. No epoch invalidation / barrierOnly lock-out: subsequent keystroke predicts synchronously on surface.
         tv.selectedRange = NSRange(location: 0, length: 0)
@@ -1656,7 +1656,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         tv.unmarkText()
         await sourceSession.settle()
         XCTAssertEqual(sourceInput.composition.pendingRecoveries, [])
-        XCTAssertTrue(try harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
+        XCTAssertTrue(harness.store.provisionalRecoveries(for: harness.scope).isEmpty)
         XCTAssertTrue(tv.text.hasPrefix("a b c"), tv.text ?? "")
 
         // 2. Remaining capacity is now 0; an overflow IME commit refuses cleanly and preserves the composed text.
@@ -1669,7 +1669,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_paste_too_large)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.map(\.text).contains("overflow"))
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("overflow"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("overflow"))
 
         // 3. Disallowed scalar commits (bidi format, control char) refuse and keep text recoverable without freezing.
         tv.selectedRange = NSRange(location: 0, length: 5)
@@ -1681,7 +1681,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertEqual(sourceInput.noticeKey, .native_editor_input_unavailable)
         XCTAssertTrue(sourceInput.composition.pendingRecoveries.map(\.text).contains("ok\u{202E}!"))
         XCTAssertTrue(
-            try harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("ok\u{202E}!"))
+            harness.store.provisionalRecoveries(for: harness.scope).map(\.text).contains("ok\u{202E}!"))
         editor.close()
     }
 
@@ -1915,7 +1915,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             node: "codeBlock", props: [("language", .string("swift"))], runs: [InlineRun("let x = 1")], id: "code")
         let codeHarness = try await makeHarness([code])
         addTeardownBlock { await codeHarness.close() }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         codeHarness.view.frame = window.bounds
         window.addSubview(codeHarness.view)
         window.isHidden = false

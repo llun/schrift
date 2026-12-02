@@ -108,7 +108,7 @@ final class PagesTreeDrawerTests: XCTestCase {
         host.view.frame = CGRect(x: 0, y: 0, width: PagesTreeLayout.panelWidth, height: 700)
         // A `GeometryReader` reports nothing until the view is in a window and
         // laid out — without one both measurements come back `.zero`.
-        let window = UIWindow(frame: host.view.frame)
+        let window = makeTestWindow(frame: host.view.frame)
         window.rootViewController = host
         window.isHidden = false
         host.view.setNeedsLayout()

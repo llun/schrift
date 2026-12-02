@@ -47,9 +47,9 @@ final class TableEditorTests: NativeEditingTestCase {
         let harness = try await makeHarness(state: try fixture(name))
         addTeardownBlock { await harness.close() }
         XCTAssertTrue(harness.session.canType, "a document with a familiar table types")
-        let table = try await unwrapped(await harness.session.openTable("tbl"), "the table opens")
+        let table = try unwrapped(await harness.session.openTable("tbl"), "the table opens")
         addTeardownBlock { await table.close().value }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         window.addSubview(table.textView)
         table.textView.frame = CGRect(x: 0, y: 0, width: 200, height: 100)
         window.isHidden = false
@@ -161,7 +161,7 @@ final class TableEditorTests: NativeEditingTestCase {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -413,7 +413,7 @@ final class TableEditorTests: NativeEditingTestCase {
         await table.settle()
         await table.close().value
         await harness.session.close().value
-        let restored = try await unwrapped(
+        let restored = try unwrapped(
             await NativeEditorSession.restore(store: harness.store, scope: harness.scope), "restored")
         addTeardownBlock { await restored.close().value }
         let text = await restored.engine { $0.tableGrid("tbl")?.rows[2][2].runs.map(\.text).joined() }
@@ -433,7 +433,7 @@ final class TableEditorTests: NativeEditingTestCase {
         seed.destroy()
         let harness = try await makeHarness(state: state)
         addTeardownBlock { await harness.close() }
-        let table = try await unwrapped(await harness.session.openTable("tbl"))
+        let table = try unwrapped(await harness.session.openTable("tbl"))
         addTeardownBlock { await table.close().value }
         let cell = table.surface.blocks[2]
         XCTAssertEqual(cell.runs.map(\.text).joined(), "Ada\nB")
@@ -544,7 +544,7 @@ final class TableEditorTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         var opened: [String] = []
         harness.view.blockControls.onOpenTable = { opened.append($0) }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.addSubview(harness.view)
         harness.view.frame = window.bounds
         window.isHidden = false
@@ -579,7 +579,7 @@ final class TableEditorTests: NativeEditingTestCase {
         XCTAssertFalse(harness.session.canType, "the peer's invalid heading took authoring away")
         XCTAssertTrue(harness.view.isEditable, "the stop waits for the composition")
 
-        let table = try await unwrapped(await harness.session.openTable("tbl"))
+        let table = try unwrapped(await harness.session.openTable("tbl"))
         addTeardownBlock { await table.close().value }
         XCTAssertNil(table.input, "the child never gets input")
         XCTAssertFalse(table.textView.isEditable)
@@ -622,7 +622,7 @@ final class TableEditorTests: NativeEditingTestCase {
     func testAMergedCellTakesMarksAndKeepsTheShadow() async throws {
         let harness = try await makeHarness(state: try fixture("merged"))
         addTeardownBlock { await harness.close() }
-        let table = try await unwrapped(await harness.session.openTable("tbl"))
+        let table = try unwrapped(await harness.session.openTable("tbl"))
         addTeardownBlock { await table.close().value }
         let input = try XCTUnwrap(table.input)
         let de = [ids(table)[3], ids(table)[4]]  // "d", "e"
@@ -752,7 +752,7 @@ final class TableEditorTests: NativeEditingTestCase {
         // Relaunch: the structure is journaled.
         await editor.cellSession?.close().value
         await harness.session.close().value
-        let restored = try await unwrapped(
+        let restored = try unwrapped(
             await NativeEditorSession.restore(store: harness.store, scope: harness.scope), "restored")
         addTeardownBlock { await restored.close().value }
         let rows = await restored.engine { $0.tableGrid("tbl")?.rows.count }
@@ -1076,7 +1076,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -1231,7 +1231,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -1304,7 +1304,7 @@ extension TableEditorTests {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -1372,16 +1372,16 @@ extension TableEditorTests {
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
         let loc = LocalizationStore(userDefaults: defaults)
-        var resolvedTitle = "Initial Title"
+        let resolvedTitle = Title("Initial Title")
         editor.theme = .white
         editor.localizationStore = loc
-        editor.documentTitle = { _ in resolvedTitle }
+        editor.documentTitle = { _ in resolvedTitle.value }
         editor.inlinePickerSource = source.makeSource()
 
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = editor
         window.makeKeyAndVisible()
@@ -1410,7 +1410,7 @@ extension TableEditorTests {
         // Reassigning identical theme, localizationStore, and unchanged documentTitle does no redundant work.
         editor.theme = .white
         editor.localizationStore = loc
-        editor.documentTitle = { _ in resolvedTitle }
+        editor.documentTitle = { _ in resolvedTitle.value }
         XCTAssertEqual(editor.inlinePickerOverlayUpdateCount, baselineOverlayUpdates)
         XCTAssertEqual(editor.documentTitleRefreshCount, baselineTitleRefreshes)
 
@@ -1422,10 +1422,16 @@ extension TableEditorTests {
         editor.localizationStore = otherLoc
         XCTAssertEqual(editor.inlinePickerOverlayUpdateCount, baselineOverlayUpdates + 2)
 
-        resolvedTitle = "Updated Title"
-        editor.documentTitle = { _ in resolvedTitle }
+        resolvedTitle.value = "Updated Title"
+        editor.documentTitle = { _ in resolvedTitle.value }
         XCTAssertEqual(editor.documentTitleRefreshCount, baselineTitleRefreshes + 1)
     }
+}
+
+/// `documentTitle` is a sendable closure; the test changes the title after the closure captures it.
+private final class Title: @unchecked Sendable {
+    var value: String
+    init(_ value: String) { self.value = value }
 }
 
 @MainActor @Observable
