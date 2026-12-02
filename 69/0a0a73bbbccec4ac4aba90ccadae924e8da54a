@@ -1,0 +1,33 @@
+Schrift/Features/Editor/EditorViewModel.swift
+  s_4fb28ab57323fe::t_2b7247a5ba1303 529-530,533
+  s_4fb28ab57323fe::t_14462d46398e91 546,551
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_4fb28ab57323fe::t_a84eb85e097843 261-274
+  s_4fb28ab57323fe::t_cf104ca3a6dee8 356-358
+SchriftTests/Core/Networking/DocsAPIErrorTests.swift
+  s_4fb28ab57323fe::t_02d6232a011f7f 39-53
+Schrift/Core/Networking/DocsAPIError.swift
+  s_4fb28ab57323fe::t_2a22e049fa28ac 61-67,72
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_4fb28ab57323fe::t_ce18da2d3c3d83 1404,1640,1642-1643,1662-1670,1673-1674,1679-1680,1690-1694,1701-1705,2087,2091-2093,2131-2133,2157,2162
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  s_4fb28ab57323fe::t_b93a2b17676394 877-878,880-894,902,905-906,913,918-920,923-938,940,991-992,996-998,1011,1096,1124-1148,1328-1417,1489-1490,1507
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_2e42ac3d40b4ff 837-852
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "690a0a73bbbccec4ac4aba90ccadae924e8da54a",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
