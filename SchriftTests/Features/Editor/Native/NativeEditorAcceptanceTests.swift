@@ -1188,7 +1188,9 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             let attachmentStore = PendingAttachmentStore(
                 userDefaults: defaults, directory: directory.appendingPathComponent("attachments"))
             let coordinator = DocumentSaveCoordinator(
-                client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+                client: client,
+                draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
+                replicaStore: replicaStore,
                 contentCache: content, createStore: PendingDocumentCreateStore(userDefaults: defaults),
                 deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
                 attachmentStore: attachmentStore,

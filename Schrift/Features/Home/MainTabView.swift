@@ -69,7 +69,8 @@ struct MainTabView: View {
         _profileViewModel = State(
             initialValue: ProfileViewModel(
                 client: viewModel.client,
-                onSignedInUserChanged: { [saveCoordinator = viewModel.saveCoordinator] in
+                onSignedInUserChanged: { [saveCoordinator = viewModel.saveCoordinator, user = viewModel.signedInUser] in
+                    if let id = user.userID { saveCoordinator.fileWaitingDrafts(of: id) }
                     saveCoordinator.pins.sessionIdentityDidChange()
                     // An edit parked under this account while another was signed in is only
                     // replayable now that Profile's fetch has named it.

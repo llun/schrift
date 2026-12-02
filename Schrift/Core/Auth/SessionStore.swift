@@ -118,6 +118,12 @@ final class SessionStore {
     /// image bytes survive offline relaunch; rotated whenever cookies change hands.
     private(set) var imageCacheSessionID: UUID?
 
+    /// The server address the last confirmed sign-in stored. Read it before constructing a store
+    /// when it matters: `init` forgets an address carrying credentials while signed out.
+    static func storedServerURL(userDefaults: UserDefaults = .standard) -> URL? {
+        userDefaults.url(forKey: serverURLKey)
+    }
+
     /// A definite "no sign-in marker": a Keychain read that fails (the device locked) is not
     /// one. `SchriftApp.init` clears the login web view's store on it, once per launch — not
     /// here, since SwiftUI may construct this store again while a sign-in is under way.
@@ -256,6 +262,11 @@ final class SessionStore {
         // so an interruption cannot restore new credentials with old images.
         forgetSignedInIdentity()
         signedInUser.remember(userID)
+        // Drafts from before servers were recorded that the launch left for this account, now that
+        // the server has named it.
+        if let userID, let origin = siteOrigin(for: serverURL) {
+            PendingDraftStore(userDefaults: userDefaults, serverOrigin: origin).assignServerToDraftsOf(userID)
+        }
         let cookiesPersisted = persistSessionCookies(for: serverURL)
         // The forget flag goes only with the cookies it was raised for: a failed snapshot leaves
         // the previous account's cookies in the Keychain, so the next launch must still forget
@@ -355,6 +366,26 @@ final class SessionStore {
         signInGeneration += 1
         // Ends only this login's announced switch: a later login's still holds the clock.
         generationClock.endSwitch(token)
+    }
+
+    /// The cookies the login web view just handed over, to seed the confirmation's own store:
+    /// those for the API base, so a cookie scoped to `/api/` comes along with the root-path ones.
+    func sessionCookies(for serverURL: URL) -> [HTTPCookie] {
+        cookieStorage.cookies(for: serverURL.appendingPathComponent("api/v1.0/")) ?? []
+    }
+
+    /// Mirrors a confirmation's store into the shared one: `handover` (what seeded it) minus
+    /// what the server deleted, plus what it set. Call it only once the login is known to be
+    /// current: a stale confirmation's cookie must never replace a later login's session.
+    /// `setCookies(_:for:)`, never `setCookie(_:)`: a cookie for another domain is dropped.
+    func installConfirmationCookies(_ cookies: [HTTPCookie], replacing handover: [HTTPCookie], for serverURL: URL) {
+        for cookie in handover
+        where !cookies.contains(where: {
+            $0.name == cookie.name && $0.domain == cookie.domain && $0.path == cookie.path
+        }) {
+            cookieStorage.deleteCookie(cookie)
+        }
+        cookieStorage.setCookies(cookies, for: serverURL, mainDocumentURL: nil)
     }
 
     /// Everything that answers *whose session is this*, forgotten together. One body, so a

@@ -179,7 +179,7 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: dir.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),

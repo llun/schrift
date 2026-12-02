@@ -417,7 +417,7 @@ final class VideoPosterTests: NativeEditingTestCase {
         )
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: replicaStore,
             contentCache: DocumentContentCacheStore(directory: directory.appendingPathComponent("cache")),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),

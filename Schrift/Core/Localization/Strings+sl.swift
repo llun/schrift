@@ -47,6 +47,8 @@ enum Strings_sl {
         .common_clear_search: "Počisti iskanje",
         .common_you: "(vi)",
         .common_loading: "Nalaganje",
+        .common_load_more_failed: "Več ni bilo mogoče naložiti",
+        .common_try_again: "Poskusi znova",
         .create_needs_online: "Pojdite na splet, da ustvarite stran.",
         .search_results_one: "%d rezultat",
         .search_results_other: "%d rezultatov",

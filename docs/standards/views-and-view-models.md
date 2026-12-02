@@ -98,6 +98,18 @@
     (`beginSession`/`invalidateLocalIndex`), and rebuilt for another account or availability
     token; a build that finishes after its session was reset is discarded. Every non-empty
     search clears `errorKey` first.
+  - **Paged lists end in a `LoadMoreFooter`** (Home's Recent and inline results, Shared, Search's
+    server rows; not Pinned, not "On this device"): two `SkeletonList` rows while a next page exists,
+    which call the view model's `loadMore…()` once scrolled into view, or "Couldn't load more" with Try
+    again after a failure — never the screen's `errorKey` — and nothing past the last page or offline.
+    The stacks are not lazy, so the trigger is `onScrollVisibilityChange`, not `onAppear`. A page is
+    asked for only while the rows on screen are still the signed-in account's (`SignedInSession
+    .ownsList`). For search, the rows must also answer the query on screen. A page is dropped if its
+    list started again or changed hands meanwhile (`PageCursor.generation`, the rows' sign-in; for
+    search also the query and session). Repeats of rows already listed are dropped. Asking the same
+    query again (a typo backspaced inside the debounce, Search reappearing) fetches its loaded pages
+    again, as the automatic re-check does for Recent and Shared (`docs/standards/persistence.md`).
+    Shared's header counts the server's total (`documentCount`), not the rows loaded.
   - Home (including Search) and Shared share one `editorScreen(for:path:)`
     builder. `.toolbar(.hidden, for: .tabBar)` hides the native bar while an
     editor is pushed and restores it on pop. Keep Profile's account destination.

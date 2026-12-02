@@ -82,7 +82,7 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
             PendingDocumentCreate(
                 localID: documentID, title: "Local", parentID: nil, createdAt: Date(),
                 serverOrigin: origin, ownerUserID: ownerUserID ?? user, syncedServerID: syncedServerID))
-        PendingDraftStore(userDefaults: defaults).save(
+        PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: documentID, title: "Local", markdown: markdown, updatedAt: Date(),
                 ownerUserID: ownerUserID ?? user))
@@ -126,7 +126,7 @@ final class DocumentSaveCoordinatorClassicConversionTests: XCTestCase {
     ) -> Environment {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         SignedInUserStore(userDefaults: defaults).remember(user)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let attachments = PendingAttachmentStore(userDefaults: defaults, directory: attachmentDirectory)
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let replicaStore = ReplicaStore(

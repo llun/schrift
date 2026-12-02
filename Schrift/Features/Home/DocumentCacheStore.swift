@@ -18,6 +18,10 @@ final class DocumentCacheStore {
     /// The account each list was last fetched for, as a user-id string, stored under the
     /// list's own key plus this suffix. Absent means unknown, which vouches for nobody.
     private static let ownerSuffix = ".fetchedFor"
+    /// The server's total for the shared-with-me list, which pages and so can hold fewer rows
+    /// than there are. Written with the list (a save without one clears it) and decremented when
+    /// a row is stripped from it, so it never outlives or contradicts the rows it counts.
+    private static let sharedWithMeTotalKey = sharedWithMeKey + ".totalCount"
 
     let userDefaults: UserDefaults
     private let encoder: JSONEncoder
@@ -62,8 +66,30 @@ final class DocumentCacheStore {
         save(documents, forKey: Self.recentKey, fetchedFor: ownerUserID)
     }
 
-    func saveSharedWithMeDocuments(_ documents: [Document], fetchedFor ownerUserID: UUID? = nil) {
+    func saveSharedWithMeDocuments(
+        _ documents: [Document], totalCount: Int? = nil, fetchedFor ownerUserID: UUID? = nil
+    ) {
         save(documents, forKey: Self.sharedWithMeKey, fetchedFor: ownerUserID)
+        if let totalCount {
+            userDefaults.set(totalCount, forKey: Self.sharedWithMeTotalKey)
+        } else if userDefaults.object(forKey: Self.sharedWithMeTotalKey) != nil {
+            userDefaults.removeObject(forKey: Self.sharedWithMeTotalKey)
+        }
+    }
+
+    /// The server's total last saved with the shared-with-me list, or nil when none was.
+    func loadSharedWithMeTotalCount() -> Int? {
+        userDefaults.object(forKey: Self.sharedWithMeTotalKey) as? Int
+    }
+
+    /// The account whose fetch last wrote the recents list, or nil when unknown. A list loaded
+    /// beyond its first page keeps those rows across a re-check only for that same account.
+    func recentDocumentsOwner() -> UUID? {
+        owner(forKey: Self.recentKey)
+    }
+
+    func sharedWithMeDocumentsOwner() -> UUID? {
+        owner(forKey: Self.sharedWithMeKey)
     }
 
     /// Every cached list that a fetch for `ownerUserID` wrote — recents, then pinned, then
@@ -96,6 +122,9 @@ final class DocumentCacheStore {
                 continue
             }
             save(documents.filter { $0.id != documentID }, forKey: key)
+            if key == Self.sharedWithMeKey, let total = loadSharedWithMeTotalCount() {
+                userDefaults.set(max(total - 1, 0), forKey: Self.sharedWithMeTotalKey)
+            }
         }
     }
 

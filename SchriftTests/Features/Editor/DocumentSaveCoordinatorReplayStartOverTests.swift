@@ -644,7 +644,7 @@ final class DocumentSaveCoordinatorReplayStartOverTests: DocumentSaveCoordinator
         let placeholder = pendingAttachmentPlaceholderURL(for: photoID)
         let bytes = Data([0xFF, 0xD8, 0xFF])
 
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
             userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("Attachments", isDirectory: true))

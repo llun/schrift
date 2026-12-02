@@ -391,7 +391,8 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
         stubSavePipeline(log: log)
         let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
-        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let draftStore = PendingDraftStore(
+            userDefaults: UserDefaults(suiteName: suiteName)!, serverOrigin: "https://docs.example.org")
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         // Every process shares one isolated replica store, as one install would.
@@ -439,7 +440,8 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
         let log = RequestRecorder()
         let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
-        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let draftStore = PendingDraftStore(
+            userDefaults: UserDefaults(suiteName: suiteName)!, serverOrigin: "https://docs.example.org")
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         // Every process shares one isolated replica store, as one install would.
@@ -494,7 +496,8 @@ final class DocumentSaveCoordinatorConflictTests: DocumentSaveCoordinatorTestCas
     func testAConflictDroppedOnA404StaysDroppedAcrossARelaunch() async {
         let suiteName = "DocumentSaveCoordinatorTests.\(UUID().uuidString)"
         draftSuiteNames.append(suiteName)
-        let draftStore = PendingDraftStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        let draftStore = PendingDraftStore(
+            userDefaults: UserDefaults(suiteName: suiteName)!, serverOrigin: "https://docs.example.org")
         SignedInUserStore(userDefaults: UserDefaults(suiteName: suiteName)!).remember(signedInUserID)
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         // Every process shares one isolated replica store, as one install would.

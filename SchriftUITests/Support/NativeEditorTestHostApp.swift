@@ -245,7 +245,8 @@ private struct NativeOpenFixture: View {
         let content = DocumentContentCacheStore(directory: directory.appendingPathComponent("Content"))
         let children = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: content, createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             attachmentStore: PendingAttachmentStore(

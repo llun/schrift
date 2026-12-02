@@ -4,6 +4,9 @@ actor DocsAPIClient {
     private let baseURL: URL
     private let session: URLSession
     private let cookieProvider: @Sendable () -> [HTTPCookie]
+    /// The sign-in confirmation's private cookie store (`confirmation`); nil for every other
+    /// client. Its requests also follow a redirect only within the server.
+    let confirmationCookieStore: HTTPCookieStorage?
     /// Fired on every real 401 (before `.sessionExpired` is thrown) so the app
     /// can raise its re-login flow. Consumers must be idempotent — concurrent
     /// requests can all 401 at once. Production default is a no-op.
@@ -66,10 +69,55 @@ actor DocsAPIClient {
         return URLSession(configuration: configuration)
     }()
 
+    /// The sign-in confirmation's session: an ephemeral configuration, so its own private
+    /// cookie store (not `HTTPCookieStorage.shared`), no credential store and no cache.
+    static func confirmationConfiguration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.urlCredentialStorage = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return configuration
+    }
+
+    /// A client for the login flows' confirming `GET users/me/` (and Connect's `config/`), and
+    /// both view models' production `apiClientFactory`. Its store starts with the handover's
+    /// `cookies` and takes the server's `Set-Cookie` as URLSession normally would, so a stale
+    /// confirmation's answer never reaches the shared store; the caller copies
+    /// `confirmationCookies()` there only once it is current.
+    static func confirmation(serverURL: URL, cookies: [HTTPCookie]) -> DocsAPIClient {
+        confirmation(serverURL: serverURL, cookies: cookies, configuration: confirmationConfiguration())
+    }
+
+    static func confirmation(
+        serverURL: URL, cookies: [HTTPCookie], configuration: URLSessionConfiguration
+    ) -> DocsAPIClient {
+        let store = configuration.httpCookieStorage
+        store?.setCookies(cookies, for: serverURL, mainDocumentURL: nil)
+        let baseURL = serverURL.appendingPathComponent("api/v1.0/")
+        return DocsAPIClient(
+            baseURL: baseURL,
+            session: URLSession(configuration: configuration),
+            cookieProvider: { store?.cookies(for: baseURL) ?? [] },
+            confirmationCookieStore: store
+        )
+    }
+
+    /// Every cookie in the confirmation's store, whatever its path: the handover's, as the
+    /// server's answers left them. A cookie the server deleted is missing.
+    func confirmationCookies() -> [HTTPCookie] {
+        confirmationCookieStore?.cookies ?? []
+    }
+
+    deinit {
+        // The confirmation's session keeps its store, a copy of the session cookies, until invalidated.
+        if confirmationCookieStore != nil { session.finishTasksAndInvalidate() }
+    }
+
     init(
         baseURL: URL,
         session: URLSession = DocsAPIClient.uncachedSession,
         cookieProvider: (@Sendable () -> [HTTPCookie])? = nil,
+        confirmationCookieStore: HTTPCookieStorage? = nil,
         onSessionExpired: @escaping @Sendable (ContinuousClock.Instant) -> Void = { _ in },
         onRequestFailure: @escaping @Sendable (RequestFailure) -> Void = { _ in },
         onTransportOutcome: @escaping @Sendable (TransportOutcome, ContinuousClock.Instant) -> Void = { _, _ in },
@@ -78,6 +126,7 @@ actor DocsAPIClient {
         self.baseURL = baseURL
         self.session = session
         self.cookieProvider = cookieProvider ?? { HTTPCookieStorage.shared.cookies(for: baseURL) ?? [] }
+        self.confirmationCookieStore = confirmationCookieStore
         self.onSessionExpired = onSessionExpired
         self.onRequestFailure = onRequestFailure
         self.onTransportOutcome = onTransportOutcome
@@ -257,6 +306,8 @@ actor DocsAPIClient {
         // timeout fires, and the monitor needs to know it began long before that.
         let startedAt = ContinuousClock.now
         do {
+            // A confirmation's session cookie must not follow a redirect off the server.
+            let delegate = delegate ?? (confirmationCookieStore == nil ? nil : ServerMediaRedirects())
             (data, response) = try await dataRetryingDroppedConnection(for: request, delegate: delegate)
         } catch {
             if isConnectivityFailure(error) {

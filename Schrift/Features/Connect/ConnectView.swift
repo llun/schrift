@@ -79,7 +79,7 @@ struct ConnectView: View {
                     serverHost: url.host ?? "",
                     onCookiesWillChange: { viewModel.cookiesWillChange() },
                     onLoginComplete: { token in
-                        Task { await viewModel.handleLoginComplete(token: token) }
+                        Task { await viewModel.handleLoginComplete(token: token, serverURL: url) }
                     }
                 )
             }

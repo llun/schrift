@@ -35,6 +35,42 @@ final class HomeViewModelSignedInUserTests: HomeViewModelTestCase {
         XCTAssertEqual(signedIn.userID, UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
     }
 
+    /// A `/users/me/` that names the account outside a sign-in (after an unconfirmed handover was
+    /// forgotten at launch) files that account's drafts waiting for a server on this server, or its
+    /// own page stays read-only with no reason shown. Another account's are not moved.
+    func testRefreshingTheSignedInUserFilesThatAccountsWaitingDrafts() async throws {
+        let userID = try XCTUnwrap(UUID(uuidString: "11111111-1111-4111-8111-111111111111"))
+        let empty = Self.emptyFixture
+        MockURLProtocol.stubHandler = { request in
+            if (request.url?.path ?? "").contains("users/me") {
+                return .init(
+                    statusCode: 200, headers: [:],
+                    body: Data(#"{"id":"11111111-1111-4111-8111-111111111111","email":"ada@example.org"}"#.utf8),
+                    error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: empty, error: nil)
+        }
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(userID: nil))
+        let suite = try XCTUnwrap(coordinatorSuiteNames.first { $0.hasPrefix("HomeViewModelTests.coordinator.") })
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let mine = UUID()
+        let theirs = UUID()
+        let someoneElse = UUID()
+        // Unbound: saved with no server, as the launch leaves drafts waiting for their account.
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(documentID: mine, title: "Doc", markdown: "# Mine", updatedAt: Date(), ownerUserID: userID))
+        PendingDraftStore(userDefaults: defaults).save(
+            PendingDraft(
+                documentID: theirs, title: "Doc", markdown: "# Theirs", updatedAt: Date(), ownerUserID: someoneElse))
+
+        await viewModel.refreshSignedInUser()
+
+        let here = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
+        XCTAssertEqual(here.draft(for: mine, owner: userID)?.markdown, "# Mine")
+        XCTAssertNil(here.draft(for: theirs, owner: someoneElse), "another account's waits for its own")
+        XCTAssertEqual(here.allDraftsOfEveryAccount().count, 2, "kept")
+    }
+
     /// Failing closed is right; staying closed is not. `SessionStore.noteSessionCookiesReplaced`
     /// leaves the identity unknown when a login's confirming `/users/me/` fails — and that sheet
     /// often completes unattended, so an ordinary blip reaches it with the *same* account signed

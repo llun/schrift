@@ -212,4 +212,39 @@ final class DocumentCacheStoreTests: XCTestCase {
         store.setFavorite(added.id, isFavorite: true, document: added)
         XCTAssertEqual(store.documents(fetchedFor: accountA), [])
     }
+
+    /// Shared pages, so its header counts the server's total; offline that total comes from here,
+    /// and it travels with the list: rewritten with it, cleared by a save without one, and one
+    /// lower when a deletion strips a row the list held.
+    func testTheSharedTotalIsSavedWithTheListAndFollowsItsRows() {
+        let store = makeStore()
+        let doomed = makeDocument(id: "11111111-1111-4111-8111-111111111111", title: "Doomed")
+        let kept = makeDocument(id: "22222222-2222-4222-8222-222222222222", title: "Kept")
+        XCTAssertNil(store.loadSharedWithMeTotalCount())
+
+        store.saveSharedWithMeDocuments([doomed, kept], totalCount: 57)
+        XCTAssertEqual(store.loadSharedWithMeTotalCount(), 57)
+
+        store.removeDocument(UUID(uuidString: "33333333-3333-4333-8333-333333333333")!)
+        XCTAssertEqual(store.loadSharedWithMeTotalCount(), 57, "a row the list never held")
+        store.removeDocument(doomed.id)
+        XCTAssertEqual(store.loadSharedWithMeTotalCount(), 56)
+
+        store.saveSharedWithMeDocuments([kept])
+        XCTAssertNil(store.loadSharedWithMeTotalCount(), "a list saved without a total keeps none")
+    }
+
+    /// Whose fetch wrote each paged list: a list loaded past page 1 keeps those rows across an
+    /// automatic re-check only for the same account.
+    func testListOwnersAreReadBack() {
+        let store = makeStore()
+        let account = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+        XCTAssertNil(store.recentDocumentsOwner())
+
+        store.saveRecentDocuments([], fetchedFor: account)
+        store.saveSharedWithMeDocuments([], fetchedFor: account)
+
+        XCTAssertEqual(store.recentDocumentsOwner(), account)
+        XCTAssertEqual(store.sharedWithMeDocumentsOwner(), account)
+    }
 }

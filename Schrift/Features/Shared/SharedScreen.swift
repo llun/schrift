@@ -55,9 +55,10 @@ struct SharedScreen: View {
                     // around them — matching Home's sections rather than the
                     // boxed list this used to be.
                     VStack(alignment: .leading, spacing: 0) {
+                        // The server's total, not the rows loaded so far: the list pages.
                         Text(
                             loc.plural(
-                                viewModel.documents.count, one: .shared_count_one,
+                                viewModel.documentCount, one: .shared_count_one,
                                 other: .shared_count_other,
                                 two: .shared_count_two, few: .shared_count_few
                             )
@@ -89,6 +90,9 @@ struct SharedScreen: View {
                                     }
                                 }
                             )
+                        }
+                        LoadMoreFooter(state: viewModel.loadMoreState, shape: .shared) {
+                            Task { await viewModel.loadMore() }
                         }
                     }
                     // Rows glide when a revalidation changes the list rather than snapping.

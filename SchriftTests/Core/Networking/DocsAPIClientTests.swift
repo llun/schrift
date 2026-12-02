@@ -448,4 +448,41 @@ final class DocsAPIClientTests: XCTestCase {
         XCTAssertTrue(configuration.httpCookieStorage === HTTPCookieStorage.shared, "sign-in cookies still apply")
         XCTAssertTrue(configuration.httpShouldSetCookies)
     }
+
+    /// The confirmation's session has its own cookie store, a fresh one per confirmation: a stale
+    /// confirmation's `Set-Cookie` lands there, never in the shared store. No credential store or
+    /// cache is shared either.
+    func testTheConfirmationSessionKeepsItsOwnCookieStore() throws {
+        let configuration = DocsAPIClient.confirmationConfiguration()
+        let store = try XCTUnwrap(configuration.httpCookieStorage)
+        XCTAssertFalse(store === HTTPCookieStorage.shared)
+        XCTAssertFalse(store === DocsAPIClient.confirmationConfiguration().httpCookieStorage)
+        // Not defaults: an ephemeral configuration has its own cache and credential store.
+        XCTAssertNil(configuration.urlCredentialStorage)
+        XCTAssertNil(configuration.urlCache)
+    }
+
+    /// The confirmation client sends the handover's cookies from its own store and keeps the
+    /// answer's `Set-Cookie` there, for the caller to install only if it is still current.
+    func testTheConfirmationClientKeepsSetCookieInItsOwnStore() async throws {
+        let serverURL = try XCTUnwrap(URL(string: "https://docs.example.org"))
+        let handover = try XCTUnwrap(
+            HTTPCookie(properties: [
+                .domain: "docs.example.org", .path: "/", .name: "sessionid", .value: "fake-handover",
+            ]))
+        MockURLProtocol.stubHandler = { _ in
+            .init(
+                statusCode: 200, headers: ["Set-Cookie": "sessionid=fake-rotated; Path=/"],
+                body: Data("{}".utf8), error: nil)
+        }
+        let client = DocsAPIClient.confirmation(
+            serverURL: serverURL, cookies: [handover],
+            configuration: MockURLProtocol.routing(DocsAPIClient.confirmationConfiguration()))
+        struct Empty: Decodable {}
+        _ = try await client.get("users/me/") as Empty
+
+        XCTAssertEqual(MockURLProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"), "sessionid=fake-handover")
+        let cookies = await client.confirmationCookies()
+        XCTAssertEqual(cookies.map(\.value), ["fake-rotated"])
+    }
 }

@@ -44,11 +44,10 @@ func applyingFavoriteFlag(_ documents: [Document], documentID: UUID, isFavorite:
 /// from `pinnedDocuments` (see `applyFavoriteChange`) — would leave the document in no section
 /// at all until the next successful fetch. Filtering at read time keeps the hand-back instant.
 ///
-/// **Accepted residual: Recent is subtracted from, never topped up.** Home has no pagination —
-/// both lists are page one — so a pinned document removed from Recent is not replaced by the
-/// next unpinned one, and a user whose whole first page is pinned sees no Recent section while
-/// their other documents sit on a page Home never requests. Fixing it properly means paging the
-/// feed, which is a larger change than this one. Related and deliberate: Recent no longer holds
+/// **Recent is topped up by paging, not by this filter.** Pinned is one page (`favoriteDocuments`);
+/// Recent loads its next page as its end row scrolls into view (`HomeViewModel.loadMoreRecent`),
+/// and while a next page exists its section stands with only that row, so a user whose whole
+/// first page is pinned can still reach the documents after it. Related and deliberate: Recent no longer holds
 /// the pinned document edited two minutes ago, so the `-updated_at` section no longer shows
 /// every recently-touched document. (Home's *top row* is `pinnedDocuments[0]` whenever anything
 /// is pinned. Pinned is ordered client-side by `stablePinnedOrder` (most recently edited first,
