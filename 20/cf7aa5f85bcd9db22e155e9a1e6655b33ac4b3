@@ -1,0 +1,19 @@
+SchriftUITests/Native/NativeEditorUITests.swift
+  s_86ebb2614fb8a5::t_3b593118dbdc5a 1448-1454,1457
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20cf7aa5f85bcd9db22e155e9a1e6655b33ac4b3",
+  "prompts": {},
+  "sessions": {
+    "s_86ebb2614fb8a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d595986d-7445-4f76-beb7-480548257e04",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
