@@ -57,7 +57,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         // later pass issue a real `/users/me/` that escapes MockURLProtocol and stalls the run),
         // but a test has no business leaving the others behind either.
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: contentCacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
@@ -822,7 +822,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let cache = DocumentChildrenCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: contentCacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),

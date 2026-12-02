@@ -97,7 +97,8 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)
         let deleteStore = PendingDocumentDeleteStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: content,
             createStore: createStore,
             deleteStore: deleteStore,

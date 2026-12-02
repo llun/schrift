@@ -86,7 +86,7 @@ class HomeViewModelTestCase: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         // One account, as in the app, where both read `UserDefaults.standard`.
         SignedInUserStore(userDefaults: defaults).remember(signedInUser?.userID)
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let coordinator = DocumentSaveCoordinator(
             client: client, draftStore: draftStore,
             // Its own directory too, never the real Application Support one: since this PR a

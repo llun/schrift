@@ -47,7 +47,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: defaults).remember(user)
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let createStore = PendingDocumentCreateStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
             client: client,
@@ -72,7 +72,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         SignedInUserStore(userDefaults: defaults).remember(user)
         let coordinator = DocumentSaveCoordinator(
             client: client,
-            draftStore: PendingDraftStore(userDefaults: defaults),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
@@ -471,7 +471,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         // A perfectly readable record — only the drafts are unknown.
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let seed = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: createStore, serverOrigin: origin, backgroundTasks: .noop, sleep: neverSleep)
@@ -479,7 +479,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         defaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
 
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: makeReplicaStore(defaults),
             contentCache: DocumentContentCacheStore(directory: cacheDirectory),
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
@@ -496,7 +496,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         // A write to an unrelated document must not clear the unknown-drafts
         // hold. This used to erase the damaged blob and let the next pass POST
         // the local document with an empty body.
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         drafts.remove(documentID: UUID())
         XCTAssertTrue(drafts.holdsUnreadableData)
         await coordinator.syncPendingDrafts()
@@ -528,7 +528,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: defaults).remember(user)
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         // Baseline-less and long stale, so `draftSyncDecision` reaches rule 3's tolerance and
         // answers `.discardServerWins`.
         draftStore.save(
@@ -571,7 +571,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: defaults).remember(user)
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let orphanedByCorruption = UUID()
         draftStore.save(
             PendingDraft(
@@ -986,7 +986,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: defaults).remember(user)
-        let drafts = draftStore ?? PendingDraftStore(userDefaults: defaults)
+        let drafts = draftStore ?? PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: drafts,

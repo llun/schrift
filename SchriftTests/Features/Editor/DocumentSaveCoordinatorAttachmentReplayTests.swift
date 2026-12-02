@@ -57,7 +57,7 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
                 SignedInUserStore(userDefaults: fresh).remember(owner)
                 return fresh
             }()
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: origin)
         let attachments = PendingAttachmentStore(userDefaults: defaults, directory: attachmentDirectory)
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         // Its own replica store: the ownership marker is suite-scoped, so an empty marker
@@ -223,7 +223,7 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         stubPipeline(log: log)
         let defaults = makeDefaults()
         let placeholder = seedPhoto(defaults, uploadedURLString: "/media/key.jpg")
-        PendingDraftStore(userDefaults: defaults).save(
+        PendingDraftStore(userDefaults: defaults, serverOrigin: origin).save(
             PendingDraft(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))", updatedAt: Date()))
         SignedInUserStore(userDefaults: defaults).clear()
         let env = makeEnvironment(sharing: defaults)
@@ -253,7 +253,7 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         }
         let defaults = makeDefaults()
         let placeholder = seedPhoto(defaults)
-        PendingDraftStore(userDefaults: defaults).save(
+        PendingDraftStore(userDefaults: defaults, serverOrigin: origin).save(
             PendingDraft(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))", updatedAt: Date()))
         let env = makeEnvironment(sharing: defaults)
 
@@ -308,6 +308,34 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         XCTAssertNotNil(env.attachments.attachment(for: localID), "still named by the other draft")
         XCTAssertNotNil(env.attachments.data(for: localID))
         XCTAssertEqual(elsewhere.draft(for: documentID)?.markdown, "![](\(placeholder))")
+    }
+
+    /// The photo kept for that other draft is committed again on every pass. With nothing of this
+    /// account's left to rewrite, a later draft of this account's is the sync pass's: it fetches
+    /// the server copy before pushing, never a blind overwrite from the commit.
+    func testAPhotoKeptForAHiddenDraftLeavesThisAccountsLaterDraftToTheSyncPass() async throws {
+        let log = RequestRecorder()
+        stubPipeline(log: log)
+        let defaults = makeDefaults()
+        let placeholder = seedPhoto(defaults, uploadedURLString: Self.mediaURL)
+        PendingDraftStore(userDefaults: defaults, serverOrigin: "https://other.example.org").save(
+            PendingDraft(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))", updatedAt: Date()))
+        let env = makeEnvironment(sharing: defaults)
+        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
+        await env.coordinator.syncPendingDrafts()
+        await waitUntil { self.contentPatches(log) == 1 && env.drafts.draft(for: self.documentID) == nil }
+        let fetchesBefore = log.count(ofMethod: "GET", urlContaining: "formatted-content")
+
+        env.drafts.save(
+            PendingDraft(documentID: documentID, title: "Doc", markdown: "# Typed later", updatedAt: Date()))
+        await env.coordinator.syncPendingDrafts()
+        await waitUntil { self.contentPatches(log) == 2 }
+
+        XCTAssertEqual(
+            log.count(ofMethod: "GET", urlContaining: "formatted-content"), fetchesBefore + 1,
+            "the second push follows the sync pass's fetch of the server copy")
+        let localID = try XCTUnwrap(pendingAttachmentID(fromPlaceholderURL: placeholder))
+        XCTAssertNotNil(env.attachments.attachment(for: localID), "still kept for the other draft")
     }
 
     // MARK: - Failure routing
@@ -563,7 +591,7 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         // is no parked save to release, so a release-based hand-back would upload the photo,
         // rewrite the draft, and then never push it — the document would sit resolved-but-unsent
         // until an unrelated keystroke. Re-enqueuing is what closes that.
-        PendingDraftStore(userDefaults: defaults)
+        PendingDraftStore(userDefaults: defaults, serverOrigin: origin)
             .save(
                 PendingDraft(
                     documentID: documentID, title: "Doc", markdown: "![](\(placeholder))",

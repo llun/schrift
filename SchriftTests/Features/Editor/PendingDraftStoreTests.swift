@@ -630,6 +630,116 @@ final class PendingDraftStoreTests: XCTestCase {
         XCTAssertTrue(onThisServer(defaults).allDraftsOfEveryAccount().isEmpty)
     }
 
+    private func ownedDraft(_ id: UUID, by account: UUID, markdown: String) -> PendingDraft {
+        PendingDraft(documentID: id, title: "Doc", markdown: markdown, updatedAt: Date(), ownerUserID: account)
+    }
+
+    /// Another account's earlier draft may have been written on another server, so the stored
+    /// server is no evidence for it: it waits, kept and shown nowhere, until that account's own
+    /// sign-in files it there. Placing one account's drafts never touches another's.
+    func testAnotherAccountsEarlierDraftWaitsForThatAccountsSignIn() throws {
+        let (_, defaults) = makeStore()
+        let mine = UUID()
+        let theirs = UUID()
+        try writeEarlierBlob(
+            [
+                "\(owner.uuidString)|\(mine.uuidString)": ownedDraft(mine, by: owner, markdown: "# Mine"),
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs"),
+            ], in: defaults)
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine", "the signed-in account's")
+        there.assignServerToDraftsOf(owner)
+
+        signIn(otherAccount, in: defaults)
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs), "not filed on the stored server")
+        XCTAssertNil(there.draft(for: theirs), "nor by another account's sign-in")
+        XCTAssertEqual(there.allDraftsOfEveryAccount().count, 2, "kept")
+
+        there.assignServerToDraftsOf(otherAccount)
+        XCTAssertEqual(there.draft(for: theirs)?.markdown, "# Theirs")
+        signIn(owner, in: defaults)
+        XCTAssertEqual(onThisServer(defaults).draft(for: mine)?.markdown, "# Mine", "never moved")
+    }
+
+    /// Signed out at the first launch, nobody's sign-in can be told apart: every earlier draft
+    /// goes to the stored server rather than wait.
+    func testWithNobodySignedInAnotherAccountsEarlierDraftGoesToTheStoredServer() throws {
+        let (_, defaults) = makeStore()
+        let theirs = UUID()
+        try writeEarlierBlob(
+            [
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs")
+            ],
+            in: defaults)
+        signIn(nil, in: defaults)
+
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        signIn(otherAccount, in: defaults)
+
+        XCTAssertEqual(onThisServer(defaults).draft(for: theirs)?.markdown, "# Theirs")
+    }
+
+    /// A photo the draft names was queued against a server: that is where the draft was written.
+    func testAnEarlierDraftGoesToTheServerAPhotoItNamesWasQueuedFor() throws {
+        let (_, defaults) = makeStore()
+        let photo = UUID()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        PendingAttachmentStore(userDefaults: defaults, directory: directory).save(
+            PendingAttachment(
+                localID: photo, documentID: UUID(), createdAt: Date(), serverOrigin: otherServer,
+                ownerUserID: otherAccount))
+        let theirs = UUID()
+        let markdown = "# Trip\n\n![](\(pendingAttachmentPlaceholderURL(for: photo)))"
+        try writeEarlierBlob(
+            [
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: markdown)
+            ],
+            in: defaults)
+
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        signIn(otherAccount, in: defaults)
+
+        XCTAssertEqual(
+            PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer).draft(for: theirs)?.markdown, markdown)
+    }
+
+    /// A blob repaired later is placed by the same evidence as the first launch's drafts, with the
+    /// account signed in then: another account's waits, and a create names its draft's server.
+    func testARepairedEarlierBlobPlacesDraftsByTheSameEvidence() throws {
+        let (_, defaults) = makeStore()
+        defaults.set(Data("damaged by an earlier build".utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+        onThisServer(defaults).assignServersToEarlierDrafts()
+        let theirs = UUID()
+        let created = UUID()
+        PendingDocumentCreateStore(userDefaults: defaults).save(
+            PendingDocumentCreate(
+                localID: created, title: "Doc", parentID: nil, createdAt: Date(), serverOrigin: otherServer,
+                ownerUserID: owner))
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(
+            try encoder.encode([
+                "\(otherAccount.uuidString)|\(theirs.uuidString)": ownedDraft(
+                    theirs, by: otherAccount, markdown: "# Theirs"),
+                "\(owner.uuidString)|\(created.uuidString)": ownedDraft(created, by: owner, markdown: "# Created"),
+            ]), forKey: "dev.llun.Schrift.pendingDrafts.unreadable")
+
+        XCTAssertTrue(onThisServer(defaults).recoverQuarantinedDrafts())
+
+        let there = PendingDraftStore(userDefaults: defaults, serverOrigin: otherServer)
+        XCTAssertEqual(there.draft(for: created)?.markdown, "# Created", "its create names the server")
+        XCTAssertNil(onThisServer(defaults).draft(for: created))
+        signIn(otherAccount, in: defaults)
+        XCTAssertNil(onThisServer(defaults).draft(for: theirs), "another account's waits for its own sign-in")
+        XCTAssertEqual(there.allDraftsOfEveryAccount().count, 2, "kept")
+    }
+
     func testAnEarlierBlobRepairedLaterGoesToTheFirstLaunchServer() throws {
         let (_, defaults) = makeStore()
         let key = "dev.llun.Schrift.pendingDrafts"

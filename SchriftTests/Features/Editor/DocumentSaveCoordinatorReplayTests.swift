@@ -951,4 +951,55 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
         XCTAssertEqual(savesInFlight(log), 0)
         XCTAssertEqual(env.creates.create(for: record.localID)?.syncedServerID, serverID, "the record is kept")
     }
+
+    /// Hidden under one id is enough: this store reads the local id's draft, but the owner's body
+    /// under the posted id sits on another server's slot, so resuming would settle the create
+    /// without it.
+    func testACheckpointedCreateIsHeldWhileItsPostedIDsDraftIsHiddenEvenWithAReadableLocalOne() async {
+        let log = RequestRecorder()
+        stubReplayPipeline(log: log)
+        let seeded = makeEnvironment()
+        var record = PendingDocumentCreate(
+            localID: UUID(), title: "Untitled document", parentID: nil, createdAt: Date(),
+            serverOrigin: origin, ownerUserID: user)
+        record.syncedServerID = serverID
+        seeded.creates.save(record)
+        seeded.drafts.save(
+            PendingDraft(documentID: record.localID, title: "Notes", markdown: "# Typed here", updatedAt: Date()))
+        PendingDraftStore(userDefaults: seeded.defaults, serverOrigin: "https://other.example.org").save(
+            PendingDraft(documentID: serverID, title: "Notes", markdown: "# Written offline", updatedAt: Date()))
+        let env = makeEnvironment(sharing: seeded.defaults)
+
+        await env.coordinator.syncPendingDrafts()
+
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "formatted-content"), 0)
+        XCTAssertEqual(savesInFlight(log), 0)
+        XCTAssertEqual(env.creates.create(for: record.localID)?.syncedServerID, serverID, "the record is kept")
+        XCTAssertFalse(
+            env.coordinator.discardClassicDraft(documentID: serverID),
+            "discarding would drop the record that leads back to the hidden body")
+        XCTAssertNotNil(env.creates.create(for: record.localID))
+    }
+
+    /// A local id is minted for one create, so any account's draft under it is that create's body.
+    func testACreateIsHeldWhileAnotherAccountsDraftSitsUnderItsLocalID() async {
+        let log = RequestRecorder()
+        stubReplayPipeline(log: log)
+        let seeded = makeEnvironment()
+        let localID = UUID()
+        seeded.creates.save(
+            PendingDocumentCreate(
+                localID: localID, title: "Untitled document", parentID: nil, createdAt: Date(),
+                serverOrigin: origin, ownerUserID: user))
+        seeded.drafts.save(
+            PendingDraft(
+                documentID: localID, title: "Notes", markdown: "# Written offline", updatedAt: Date(),
+                ownerUserID: UUID()))
+        let env = makeEnvironment(sharing: seeded.defaults)
+
+        await env.coordinator.syncPendingDrafts()
+
+        XCTAssertEqual(creates(log), 0, "an empty document is never created over a body that exists")
+        XCTAssertNotNil(env.creates.create(for: localID), "the record is kept")
+    }
 }

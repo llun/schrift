@@ -101,7 +101,9 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: device.defaults), replicaStore: device.store,
+            client: client,
+            draftStore: PendingDraftStore(userDefaults: device.defaults, serverOrigin: client.serverOrigin),
+            replicaStore: device.store,
             contentCache: DocumentContentCacheStore(directory: device.directory.appendingPathComponent("cache")),
             createStore: PendingDocumentCreateStore(userDefaults: device.defaults),
             attachmentStore: device.attachments, listCache: DocumentCacheStore(userDefaults: device.defaults),

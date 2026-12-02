@@ -40,7 +40,7 @@ final class EditorViewModelChildrenTests: XCTestCase {
         let suiteName = "EditorViewModelChildrenTests.\(UUID().uuidString)"
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
-        let draftStore = PendingDraftStore(userDefaults: defaults)
+        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let contentCache = DocumentContentCacheStore(directory: cacheDirectory)
         // **Every** store on this test's own suite, not just the draft store. A coordinator
         // whose createStore/deleteStore/listCache fall back to `UserDefaults.standard` writes

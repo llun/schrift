@@ -23,15 +23,18 @@ struct SchriftApp: App {
         // Before anything reads the account: an unfinished re-login must not pair the new
         // account with the previous one's restored cookies.
         SessionStore.forgetAccountAfterUnconfirmedHandover()
+        // Before the store is built: signed out, it forgets an address carrying credentials, and
+        // the drafts below still belong to that server.
+        let storedServer = SessionStore.storedServerURL().flatMap(siteOrigin(for:))
         // After the forget, so the restored cookies are never paired with an account learned
         // from an unconfirmed handover.
-        let sessionStore = SessionStore()
-        _sessionStore = State(initialValue: sessionStore)
+        _sessionStore = State(initialValue: SessionStore())
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
         // account, so they go to the one signed in now, and nobody's when none is known. Drafts
-        // carry no server either: they go to the one last signed in to, signed out or not.
+        // carry no server either: they go to the one last signed in to, signed out or not, unless
+        // another account wrote them (that account's next sign-in places them).
         PendingDraftStore().assignOwnersToEarlierDrafts()
-        PendingDraftStore(serverOrigin: sessionStore.serverURL.flatMap(siteOrigin(for:))).assignServersToEarlierDrafts()
+        PendingDraftStore(serverOrigin: storedServer).assignServersToEarlierDrafts()
         DocumentContentCacheStore.moveEarlierBodiesIntoAccountFolder()
         // Signed out at launch: nobody's login may linger in the web view, including one an
         // earlier build left at its sign-out (it kept those cookies) or an abandoned sign-in.

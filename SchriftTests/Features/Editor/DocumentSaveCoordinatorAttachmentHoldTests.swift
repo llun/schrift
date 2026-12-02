@@ -53,7 +53,7 @@ final class DocumentSaveCoordinatorAttachmentHoldTests: XCTestCase {
         suiteNames.append(name)
         let defaults = UserDefaults(suiteName: name)!
         SignedInUserStore(userDefaults: defaults).remember(UUID())
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: drafts,

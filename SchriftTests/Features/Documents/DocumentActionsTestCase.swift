@@ -42,7 +42,7 @@ class DocumentActionsTestCase: XCTestCase {
         let suiteName = "DocumentActionsTests.\(UUID().uuidString)"
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         // Its own directory, never the real Application Support one — these tests write and

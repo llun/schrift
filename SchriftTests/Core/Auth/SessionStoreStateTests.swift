@@ -47,6 +47,19 @@ final class SessionStoreStateTests: SessionStoreTestCase {
         XCTAssertNil(userDefaults.url(forKey: key), "left signed out by an earlier version")
     }
 
+    /// The launch's draft migration needs that forgotten address's server, so it reads the stored
+    /// address before building the store.
+    func testTheStoredServerIsReadableOnlyBeforeTheStoreForgetsACredentialedAddress() throws {
+        let credentialed = try XCTUnwrap(URL(string: "https://alice:secret@docs.example.org"))
+        userDefaults.set(credentialed, forKey: "dev.llun.Schrift.serverURL")
+
+        let stored = SessionStore.storedServerURL(userDefaults: userDefaults).flatMap(siteOrigin(for:))
+        _ = SessionStore(userDefaults: userDefaults, keychain: FakeKeychainStore())
+
+        XCTAssertEqual(stored, "https://docs.example.org")
+        XCTAssertNil(SessionStore.storedServerURL(userDefaults: userDefaults), "gone once the store is built")
+    }
+
     /// A marker the Keychain cannot read (the device is locked at launch) is not a sign-out: the session
     /// is restored at the next launch, and it needs its address then.
     func testAnUnreadableSignInMarkerKeepsTheStoredAddress() throws {

@@ -84,7 +84,7 @@ final class OptionsViewModelTests: XCTestCase {
         let suiteName = "OptionsViewModelTests.local.\(UUID().uuidString)"
         localSuiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let replicaDirectory = FileManager.default.temporaryDirectory
@@ -294,7 +294,7 @@ final class OptionsViewModelTests: XCTestCase {
             .appendingPathComponent("OptionsViewModelTests.\(UUID().uuidString)", isDirectory: true)
         localDirectories.append(replicaDirectory)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
             replicaStore: ReplicaStore(
                 directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
                 ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),

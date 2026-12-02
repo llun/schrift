@@ -2446,14 +2446,19 @@ final class DocumentSaveCoordinator {
         }
     }
 
-    /// The create's owner has a draft under its local or posted id that this server-scoped store
-    /// cannot read, and none it can. Another account's draft of the posted id is not its body.
+    /// Under its local id or its posted one, the create has a draft on the device that this
+    /// server-scoped store cannot read for its owner. Any account's under the local id (minted for
+    /// this create alone, so whatever sits there is its body); under the posted id, only the
+    /// owner's or one set aside — another account's draft of that document is not its body.
     private func hasHiddenDraft(for record: PendingDocumentCreate) -> Bool {
-        let ids = [record.localID, record.syncedServerID].compactMap { $0 }
-        guard ids.allSatisfy({ draftStore.draft(for: $0, owner: record.ownerUserID) == nil }) else { return false }
-        return draftStore.allDraftsOfEveryAccount().contains {
-            ids.contains($0.documentID) && ($0.owner == nil || $0.owner == record.ownerUserID)
+        let drafts = draftStore.allDraftsOfEveryAccount()
+        func isHidden(_ id: UUID, counts: (PendingDraft) -> Bool) -> Bool {
+            draftStore.draft(for: id, owner: record.ownerUserID) == nil
+                && drafts.contains { $0.documentID == id && counts($0) }
         }
+        if isHidden(record.localID, counts: { _ in true }) { return true }
+        guard let posted = record.syncedServerID else { return false }
+        return isHidden(posted) { $0.owner == nil || $0.owner == record.ownerUserID }
     }
 
     private func replayCreate(_ record: PendingDocumentCreate) async {
@@ -4689,10 +4694,12 @@ final class DocumentSaveCoordinator {
         guard draftStore.draft(for: documentID)?.replica == nil,
             queued[documentID]?.replicaRequest == nil
         else { return }
+        var rewroteAny = false
         if let draft = draftStore.draft(for: documentID) {
             let rewritten = markdownRewritingPendingAttachment(
                 draft.markdown, localID: localID, resolvedURL: resolvedURL)
             if rewritten != draft.markdown {
+                rewroteAny = true
                 // Rewritten **in place**: `enqueue` must stay the only creator of a draft, and
                 // every other field — the baseline, the last-pushed stamp, the conflict record,
                 // the client timestamp — is reconciliation evidence this pass has no business
@@ -4712,13 +4719,21 @@ final class DocumentSaveCoordinator {
             let rewritten = markdownRewritingPendingAttachment(
                 held.markdown, localID: localID, resolvedURL: resolvedURL)
             if rewritten != held.markdown {
+                rewroteAny = true
                 queued[documentID] = PendingSave(title: held.title, markdown: rewritten)
             }
         }
         // A draft this store cannot show (another server's, or set aside) may still name the
         // photo: its record and bytes stay until nothing does.
-        if let record = pendingAttachments[localID], !referencesPendingAttachment(record) {
-            removePendingAttachment(localID: localID)
+        if let record = pendingAttachments[localID] {
+            if !referencesPendingAttachment(record) {
+                removePendingAttachment(localID: localID)
+            } else if !rewroteAny {
+                // Kept for a hidden draft with nothing of this account's rewritten: every later
+                // pass lands here, and re-enqueueing would push this account's draft without the
+                // sync pass's fetch and decision. `runSyncPass` owns that draft.
+                return
+            }
         }
 
         // Hand the clean body back to the ordinary machinery. Re-`enqueue` rather than
@@ -5365,6 +5380,9 @@ final class DocumentSaveCoordinator {
         guard nativeOwnership(documentID: documentID) == .none else { return false }
         guard inFlight[documentID] == nil else { return false }
         let ownedCheckpointed = ownedCheckpointedRecord(forServerID: documentID)
+        // Its body is on the device where this store cannot read it: discarding would drop the
+        // record that is the way back to it.
+        if let ownedCheckpointed, hasHiddenDraft(for: ownedCheckpointed) { return false }
         let hasUnownedCheckpointed = pendingCreates.values.contains { record in
             record.syncedServerID == documentID && record.localID != ownedCheckpointed?.localID
         }

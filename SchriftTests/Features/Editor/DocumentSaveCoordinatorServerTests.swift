@@ -15,7 +15,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
     }
 
     func testADraftSavedThroughTheCoordinatorRecordsItsServer() {
-        let (coordinator, draftStore, _) = makeCoordinator(draftServer: thisServer)
+        let (coordinator, draftStore, _) = makeCoordinator()
 
         coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Mine")
 
@@ -27,7 +27,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
     func testOnlyThisServersDraftIsReplayedAndTheOtherServersIsKept() async throws {
         let log = RequestRecorder()
         stubSavePipeline(log: log)
-        let (coordinator, draftStore, _) = makeCoordinator(draftServer: thisServer)
+        let (coordinator, draftStore, _) = makeCoordinator()
         try otherServerStore().save(
             PendingDraft(documentID: documentID, title: "Doc", markdown: "# Other server's", updatedAt: Date()))
         XCTAssertNil(coordinator.storedDraft(documentID: documentID), "another server's draft is not shown here")
@@ -50,7 +50,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
 
     /// Another account's draft on another server locks nobody out here either.
     func testAnotherAccountsDraftOnAnotherServerDoesNotMakeThePageReadOnly() throws {
-        let (coordinator, _, _) = makeCoordinator(draftServer: thisServer)
+        let (coordinator, _, _) = makeCoordinator()
         try otherServerStore().save(
             PendingDraft(
                 documentID: documentID, title: "Doc", markdown: "# Theirs", updatedAt: Date(),
@@ -61,7 +61,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
 
     /// A conflict recorded against another server's draft is not this server's document's.
     func testAnotherServersConflictShowsNoPillHere() throws {
-        let (_, draftStore, _) = makeCoordinator(draftServer: thisServer)
+        let (_, draftStore, _) = makeCoordinator()
         try otherServerStore().save(
             PendingDraft(
                 documentID: documentID, title: "Doc", markdown: "# Other server's", updatedAt: Date(),
@@ -122,7 +122,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
     /// The same page id native on two servers: this server's replica decides who owns it here,
     /// even when another server's draft is newer.
     func testThisServersReplicaOwnsThePageOverANewerOneOnAnotherServer() throws {
-        let (coordinator, draftStore, _) = makeCoordinator(draftServer: thisServer)
+        let (coordinator, draftStore, _) = makeCoordinator()
         let (mine, myScope) = nativeDraft(
             server: thisServer, owner: signedInUserID, updatedAt: Date(timeIntervalSince1970: 1_000))
         draftStore.save(mine)
@@ -134,7 +134,7 @@ final class DocumentSaveCoordinatorServerTests: DocumentSaveCoordinatorTestCase 
 
     /// With no replica of its own here, another server's still keeps the page read-only.
     func testAnotherServersReplicaAloneStillKeepsThePageReadOnly() throws {
-        let (coordinator, _, _) = makeCoordinator(draftServer: thisServer)
+        let (coordinator, _, _) = makeCoordinator()
         try otherServerStore().save(
             nativeDraft(server: otherServer, owner: signedInUserID, updatedAt: Date()).0)
 

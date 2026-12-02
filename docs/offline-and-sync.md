@@ -979,9 +979,11 @@ the editor restore, the local-document titles and every replay in `DocumentSaveC
 fail closed exactly as the owner-scoped create and delete stores do. Nothing ever deletes
 another account's or another server's draft; it stays on disk, hidden, until that account
 signs in to that server again. Because a hidden draft is still someone's body, the create
-replay skips a record whose owner has a draft under its local or posted id that this store
-cannot read (the record stays), and an uploaded photo's record and bytes are collected only
-once no draft on any server still names it.
+replay skips — and Discard refuses to drop — a record with a draft this store cannot read for
+its owner under its local id (any account's) or its posted id (the owner's or a set-aside one);
+the record stays. An uploaded photo's record and bytes are collected only once no draft on any
+server still names it, and while one kept that way has nothing of this account's to rewrite,
+its commit leaves this account's draft to the sync pass rather than pushing it unfetched.
 
 Protections that must hold whoever is signed in read `allDraftsOfEveryAccount()` (every
 server's too) instead: backup protection, the replica purge/eviction keep-set, ownership
@@ -1079,13 +1081,19 @@ never to whoever is signed in at the repair, keeping one draft per account and d
 Drafts an older build writes after the migration also land on a bare key and stay set aside.
 Drafts from before servers were recorded are placed by `assignServersToEarlierDrafts()`, run
 right after (its own flag) on a store bound to the stored server — the last one a sign-in was
-confirmed for, so signed out or after a forgotten handover too. A draft's own evidence wins: a
-native draft takes its replica's server, and a draft under a pending create's local or posted id
-the server that create was minted against; every other draft goes to the stored server, and only
-with no server ever stored do they keep none and stay set aside. Two drafts placed in one slot
-keep the newer. Unreadable blobs are recorded with the stored server for
-`recoverQuarantinedDrafts`. An older build re-encodes drafts without
-`ownerUserID` or `serverOrigin`, so the store reads them back from the key.
+confirmed for, read before `SessionStore` is built (signed out, it forgets an address carrying
+credentials), so signed out or after a forgotten handover too. A draft's own evidence wins, in
+order: a native draft's replica server, the server a pending create under its local or posted id
+was minted against, the server a queued photo its body names (`schrift-attachment://<localID>`)
+was queued against. Otherwise it goes to the stored server only when it has no owner, its owner
+is the account signed in now, or nobody is: another account's draft may have been written on
+another server, so it keeps no server, set aside, until that account's next confirmed sign-in
+(`SessionStore.signIn` → `assignServerToDraftsOf`) files it on that sign-in's server (its own
+evidence still first); no other account's drafts move then. With no server ever stored the rest
+keep none and stay set aside. Two drafts placed in one slot keep the newer. Unreadable blobs are
+recorded with the stored server and the account signed in then, and `recoverQuarantinedDrafts`
+places their drafts by the same rule. An older build re-encodes drafts without `ownerUserID` or
+`serverOrigin`, so the store reads them back from the key.
 
 ### 6. Delete & sign-out keep local state consistent
 

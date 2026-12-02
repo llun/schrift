@@ -117,6 +117,7 @@ final class PendingDraftStore {
     private static let serversAssignedKey = "dev.llun.Schrift.pendingDrafts.serversAssigned"
     private static let serverlessBlobCountKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableCount"
     private static let serverlessBlobServerKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableServer"
+    private static let serverlessBlobSignedInKey = "dev.llun.Schrift.pendingDrafts.serversAssigned.unreadableSignedIn"
     private static let quarantineKey = "dev.llun.Schrift.pendingDrafts.unreadable"
     private static let additionalQuarantineKey = "dev.llun.Schrift.pendingDrafts.unreadable.additional"
     /// Shared by every instance and every `UserDefaults`: it memoizes the decode of whatever
@@ -283,33 +284,22 @@ final class PendingDraftStore {
 
     /// Run once, at launch after `assignOwnersToEarlierDrafts` and before any sign-in, on a store
     /// bound to the stored server — the last one a sign-in was confirmed for, whether or not an
-    /// account is signed in now: drafts from before servers were recorded go to the server their
-    /// own evidence names, else to that one. A native draft goes to its replica's server; a draft
-    /// of a local create (under its local or its posted id) to the server the create was minted
-    /// against. With no server ever stored they keep none and are set aside, and the flag keeps a
-    /// later sign-in, perhaps to another server, from claiming them. Two drafts placed in one
-    /// account's slot keep the newer, as `recoverQuarantinedDrafts` does.
+    /// account is signed in now: drafts from before servers were recorded go where `ServerEvidence`
+    /// places them. A draft it leaves without a server (another account's, written perhaps on
+    /// another server) waits for that account's next confirmed sign-in
+    /// (`assignServerToDraftsOf`); with no server ever stored the rest keep none and are set
+    /// aside, and the flag keeps a later sign-in, perhaps to another server, from claiming them.
+    /// Two drafts placed in one account's slot keep the newer, as `recoverQuarantinedDrafts` does.
     ///
-    /// Blobs that do not decode yet are recorded with that same server (or none), which
-    /// `recoverQuarantinedDrafts` gives their drafts with no server — exactly as for owners.
+    /// Blobs that do not decode yet are recorded with that same server (or none) and the account
+    /// signed in now, which `recoverQuarantinedDrafts` places their drafts with no server by.
     func assignServersToEarlierDrafts() {
         guard !userDefaults.bool(forKey: Self.serversAssignedKey) else { return }
         let server = serverOrigin
+        let signedIn = signedInUser.userID
         if let data = userDefaults.data(forKey: Self.draftsKey), var drafts = decoded(data)?.drafts {
-            var createServers: [UUID: String] = [:]
-            for create in PendingDocumentCreateStore(userDefaults: userDefaults).allCreates()
-            where !create.serverOrigin.isEmpty {
-                createServers[create.localID] = create.serverOrigin
-                if let posted = create.syncedServerID { createServers[posted] = create.serverOrigin }
-            }
-            for (key, draft) in drafts where draft.serverOrigin == nil {
-                guard let assigned = draft.server ?? createServers[draft.documentID] ?? server else { continue }
-                drafts[key] = nil
-                let placed = draft.on(server: assigned)
-                let newKey = placed.owner.map { Self.key(owner: $0, documentID: draft.documentID, server: assigned) }
-                if let kept = drafts[newKey ?? key], kept.updatedAt >= placed.updatedAt { continue }
-                drafts[newKey ?? key] = placed
-            }
+            let evidence = ServerEvidence(userDefaults: userDefaults)
+            Self.placeServerlessDrafts(in: &drafts) { evidence.server(for: $0, stored: server, signedIn: signedIn) }
             persist(drafts)
         }
         quarantineUnreadableDataIfNeeded()
@@ -317,8 +307,82 @@ final class PendingDraftStore {
         if unreadable > 0 {
             userDefaults.set(unreadable, forKey: Self.serverlessBlobCountKey)
             userDefaults.set(server, forKey: Self.serverlessBlobServerKey)
+            userDefaults.set(signedIn?.uuidString, forKey: Self.serverlessBlobSignedInKey)
         }
         userDefaults.set(true, forKey: Self.serversAssignedKey)
+    }
+
+    /// `owner` was just confirmed signed in to this store's server: its drafts the launch left with
+    /// no server (another account's then) are this server's — an account id belongs to one server —
+    /// unless their own evidence names another. Never touches another account's drafts.
+    func assignServerToDraftsOf(_ owner: UUID) {
+        guard let server = serverOrigin, var drafts = index()?.drafts,
+            drafts.values.contains(where: { $0.server == nil && $0.owner == owner })
+        else { return }
+        let evidence = ServerEvidence(userDefaults: userDefaults)
+        Self.placeServerlessDrafts(in: &drafts) {
+            $0.owner == owner ? evidence.server(for: $0, stored: server, signedIn: owner) : nil
+        }
+        persist(drafts)
+    }
+
+    /// Moves each draft with no server stamp that `place` names a server for into that server's
+    /// slot; of two drafts in one slot the newer is kept.
+    private static func placeServerlessDrafts(
+        in drafts: inout [String: PendingDraft], _ place: (PendingDraft) -> String?
+    ) {
+        for (key, draft) in drafts where draft.serverOrigin == nil {
+            guard let assigned = place(draft) else { continue }
+            drafts[key] = nil
+            let placed = draft.on(server: assigned)
+            let newKey = placed.owner.map { Self.key(owner: $0, documentID: draft.documentID, server: assigned) }
+            if let kept = drafts[newKey ?? key], kept.updatedAt >= placed.updatedAt { continue }
+            drafts[newKey ?? key] = placed
+        }
+    }
+
+    /// Where a draft from before servers were recorded belongs. Its own evidence first: its
+    /// replica's server, then the server a pending create under its local or posted id was minted
+    /// against, then the one a queued photo its body names was. Only then `stored`, the last
+    /// server a sign-in was confirmed for, and that only for a draft with no owner, `signedIn`'s,
+    /// or any while nobody is signed in: another account's may have been written on another
+    /// server, so it waits for that account's own sign-in rather than be filed where it is hidden.
+    private struct ServerEvidence {
+        private let creates: [UUID: String]
+        private let photos: [UUID: String]
+
+        init(userDefaults: UserDefaults) {
+            var creates: [UUID: String] = [:]
+            for create in PendingDocumentCreateStore(userDefaults: userDefaults).allCreates()
+            where !create.serverOrigin.isEmpty {
+                creates[create.localID] = create.serverOrigin
+                if let posted = create.syncedServerID { creates[posted] = create.serverOrigin }
+            }
+            self.creates = creates
+            var photos: [UUID: String] = [:]
+            for photo in PendingAttachmentStore(userDefaults: userDefaults).allAttachments()
+            where !photo.serverOrigin.isEmpty {
+                photos[photo.localID] = photo.serverOrigin
+            }
+            self.photos = photos
+        }
+
+        func server(for draft: PendingDraft, stored: String?, signedIn: UUID?) -> String? {
+            if let server = draft.server ?? creates[draft.documentID] ?? photoServer(named: draft.markdown) {
+                return server
+            }
+            guard draft.owner == nil || signedIn == nil || draft.owner == signedIn else { return nil }
+            return stored
+        }
+
+        private func photoServer(named markdown: String) -> String? {
+            guard !photos.isEmpty, markdownReferencesPendingAttachment(markdown) else { return nil }
+            return parseEditorBlocks(markdown).lazy.compactMap { block -> String? in
+                guard case .image(_, let url) = block.kind, let id = pendingAttachmentID(fromPlaceholderURL: url)
+                else { return nil }
+                return photos[id]
+            }.first
+        }
     }
 
     /// There is stored draft data and it does not decode — so the drafts are **unknown**,
@@ -382,6 +446,8 @@ final class PendingDraftStore {
         let earlierOwner = userDefaults.string(forKey: Self.earlierBlobOwnerKey).flatMap(UUID.init(uuidString:))
         let serverlessBlobs = userDefaults.integer(forKey: Self.serverlessBlobCountKey)
         let serverlessServer = userDefaults.string(forKey: Self.serverlessBlobServerKey)
+        let signedInThen = userDefaults.string(forKey: Self.serverlessBlobSignedInKey).flatMap(UUID.init(uuidString:))
+        let evidence = ServerEvidence(userDefaults: userDefaults)
         for (index, data) in quarantinedData.enumerated() {
             guard let recovered = decoded(data)?.drafts else { return false }
             for (key, draft) in recovered {
@@ -390,7 +456,8 @@ final class PendingDraftStore {
                 let isEarlier = index < earlierBlobs && draft.owner == nil && !key.contains("|")
                 var draft = isEarlier ? draft.owned(by: earlierOwner) : draft
                 if index < serverlessBlobs, draft.serverOrigin == nil {
-                    draft = draft.on(server: draft.server ?? serverlessServer)
+                    draft = draft.on(
+                        server: evidence.server(for: draft, stored: serverlessServer, signedIn: signedInThen))
                 }
                 guard let owner = draft.owner else {
                     if let live = drafts[key], live.updatedAt >= draft.updatedAt { continue }
@@ -412,6 +479,7 @@ final class PendingDraftStore {
         userDefaults.removeObject(forKey: Self.earlierBlobOwnerKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobCountKey)
         userDefaults.removeObject(forKey: Self.serverlessBlobServerKey)
+        userDefaults.removeObject(forKey: Self.serverlessBlobSignedInKey)
         return true
     }
 

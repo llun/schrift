@@ -413,7 +413,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
-        PendingDraftStore(userDefaults: fixture.defaults).save(
+        PendingDraftStore(userDefaults: fixture.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: fixture.model.documentID, title: "Local", markdown: "Arrived while loading",
                 updatedAt: Date()))
@@ -643,7 +643,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             MockURLProtocol.reset()
         }
         SignedInUserStore(userDefaults: fixture.defaults).remember(UUID())
-        PendingDraftStore(userDefaults: fixture.defaults).save(
+        PendingDraftStore(userDefaults: fixture.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(documentID: fixture.model.documentID, title: "Local", markdown: "Unsynced", updatedAt: Date()))
         let open = NativeEditorOpen()
         defer { open.close() }
@@ -685,7 +685,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         defer { open.close() }
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
-        PendingDraftStore(userDefaults: fixture.defaults).save(
+        PendingDraftStore(userDefaults: fixture.defaults, serverOrigin: "https://docs.example.org").save(
             PendingDraft(
                 documentID: fixture.model.documentID, title: "Local", markdown: "Arrived while loading",
                 updatedAt: Date()))
@@ -755,7 +755,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
             directory: directory.appendingPathComponent("ReplicaDrafts"), ownershipStore: ownership)
         let listCache = DocumentCacheStore(userDefaults: defaults)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: content,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
@@ -880,7 +881,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         let replicaStore = ReplicaStore(
             directory: directory.appendingPathComponent("ReplicaDrafts"), ownershipStore: ownership)
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: PendingDraftStore(userDefaults: defaults), replicaStore: replicaStore,
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: replicaStore,
             contentCache: content,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),

@@ -1361,7 +1361,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         func relaunch(documentID: UUID? = nil) -> EditorViewModel {
             let coordinator = DocumentSaveCoordinator(
                 client: model.client,
-                draftStore: PendingDraftStore(userDefaults: defaults),
+                draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
                 replicaStore: replicaStore,
                 contentCache: model.contentCache,
                 createStore: PendingDocumentCreateStore(userDefaults: defaults),
@@ -1407,7 +1407,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let replicaStore = ReplicaStore(
             directory: directory.appendingPathComponent("ReplicaDrafts"),
             ownershipStore: ownership)
-        let drafts = PendingDraftStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let creates = PendingDocumentCreateStore(userDefaults: defaults)
         let deletes = PendingDocumentDeleteStore(userDefaults: defaults)
         let attachments = PendingAttachmentStore(
