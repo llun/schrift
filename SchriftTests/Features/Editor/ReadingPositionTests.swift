@@ -1,10 +1,9 @@
-import CoreGraphics
 import XCTest
 
 @testable import Schrift
 
-/// The pure pieces of "continue reading": the fingerprint, the capped store, the restore
-/// decision and the top-of-screen lookup. The scrolling itself needs a device.
+/// The pure pieces of "continue reading": the fingerprint, the capped store and the restore
+/// decision. The scrolling itself needs a device.
 final class ReadingPositionTests: XCTestCase {
     private var userDefaults: UserDefaults!
     private var suiteName: String!
