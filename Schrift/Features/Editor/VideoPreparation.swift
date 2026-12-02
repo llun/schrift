@@ -1,17 +1,15 @@
 import AVFoundation
 import Foundation
-import UniformTypeIdentifiers
 
 /// The container `preparedVideoData` rewrites a picked file as, or nil when it goes up as picked:
 /// QuickTime or MPEG-4 by its extension, else by its content type, else by its first bytes (a
 /// renamed or extensionless iPhone video is still rewritten). Other containers (WebM, AVI, MKV),
-/// which iOS cannot rewrite, and audio named as audio (.m4a, .mp3, .wma), go up as picked. Applies
-/// in any block, audio included.
+/// which iOS cannot rewrite, and plain audio go up as picked. Applies in any block, audio
+/// included. A name never overrides the header: an .m4a whose header is an MPEG-4 movie brand is
+/// rewritten (and renamed .mp4), so a video renamed to look like audio still loses its location.
 func videoUploadExtension(fileName: String, contentType: String, data: Data = Data()) -> String? {
     let ext = (fileName as NSString).pathExtension.lowercased()
     if rewritableVideoType(forExtension: ext) != nil { return ext }
-    // An .m4a muxed with an `isom` brand would otherwise sniff as an MPEG-4 video.
-    if UTType(filenameExtension: ext)?.conforms(to: .audio) == true { return nil }
     switch contentType.lowercased() {
     case "video/quicktime": return "mov"
     case "video/mp4": return "mp4"

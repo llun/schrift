@@ -112,9 +112,9 @@ final class VideoPreparationTests: XCTestCase {
         XCTAssertNil(ext(ftyp("M4A ")))
         XCTAssertNil(ext(ftyp("heic")))
         XCTAssertNil(ext(Data([0x1A, 0x45, 0xDF, 0xA3]) + Data(count: 12)), "WebM goes as picked")
-        // Audio named as audio stays as picked, even when its header reads as an MPEG-4 movie.
+        // A name never overrides the header: a movie renamed to look like audio is still rewritten.
         for name in ["song.m4a", "song.aac", "song.wma"] {
-            XCTAssertNil(videoUploadExtension(fileName: name, contentType: "audio/mp4", data: mp4), name)
+            XCTAssertEqual(videoUploadExtension(fileName: name, contentType: "audio/mp4", data: mp4), "mp4", name)
         }
     }
 
