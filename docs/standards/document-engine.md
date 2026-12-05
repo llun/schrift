@@ -1974,7 +1974,7 @@ classic-editor fallback.
   directories and non-file web URLs); enforces text-before-media clipboard precedence (`HTML`/`RTF`
   with fallback PNG or plain URL stays text, Files `public.file-url` + filename routes as media),
   `maxItemsPerOperation = 10` (`native_editor_media_drop_limit`), and `attachmentImportByteLimit`
-  (50 MB) checked before reading bytes. `NativeMediaDropController` (`UIDropInteractionDelegate` +
+  (100 MB) checked before reading bytes. `NativeMediaDropController` (`UIDropInteractionDelegate` +
   `UITextDropDelegate`) on `NativeTextView` synchronously initiates non-backed-up `MediaDropStaging`
   file/data staging before `performDrop` returns, shows a 2 pt `brandFill` horizontal line or rounded
   replace border on root/column surfaces (activating the dropped-on column), refuses readers, table

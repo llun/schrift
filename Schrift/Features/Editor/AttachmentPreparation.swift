@@ -17,11 +17,12 @@ enum AttachmentImportError: Error, Equatable {
 
 /// Refused before a byte is read, not after.
 ///
-/// The server enforces its own cap (10 MB by default), so this is not the
-/// access-control limit — it is what keeps `Data(contentsOf:)` from taking the
-/// editor down on a file the user picked by accident. Set well above the server
-/// default so the server's own error is what a user normally sees.
-let attachmentImportByteLimit = 50 * 1024 * 1024
+/// The server's own cap (`DOCUMENT_IMAGE_MAX_SIZE`, checked after preparation) is the
+/// access-control limit; this one keeps `Data(contentsOf:)` from taking the editor down
+/// on a file picked by accident. It matches the largest cap a known server sets (100 MB
+/// on docs.llun.dev), so a video that server takes is never refused here first.
+/// shortcut: a fixed ceiling, raise it (or stream from disk) if a server allows more.
+let attachmentImportByteLimit = 100 * 1024 * 1024
 
 /// Makes a picked file's name safe for the two places it will be interpolated.
 ///
