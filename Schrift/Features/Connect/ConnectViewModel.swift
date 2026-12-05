@@ -105,8 +105,8 @@ final class ConnectViewModel {
             // A later login's cookies are live now: this answer is about the session they
             // replaced, so it must not sign in, remember or snapshot anything.
             guard isCurrent() else { return }
-            // Read the confirming answer's cookies before `config/`: its answer (a 401, 302 or
-            // 5xx with `Set-Cookie`) lands in the same private store and must not reach the shared one.
+            // Read the confirming answer's cookies before `config/`: its `Set-Cookie`, whatever its
+            // status (200, 401, 302, 5xx), lands in the same private store and must not reach the shared one.
             let cookies = await client.confirmationCookies()
             // Schrift supports only Docs 6+ servers, so learn the capability before signing in:
             // a pre-Docs 6 server is refused here rather than failing request by request later.

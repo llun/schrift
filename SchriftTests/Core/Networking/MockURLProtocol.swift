@@ -53,8 +53,10 @@ final class MockURLProtocol: URLProtocol {
 
         /// A 302 to `url`, handled as URLSession handles a real one: the task's own delegate is asked,
         /// then the handler answers the request it allows, or the task ends on the 302.
-        static func redirect(to url: URL) -> Stub {
-            var stub = Stub(statusCode: 302, headers: ["Location": url.absoluteString], body: Data(), error: nil)
+        static func redirect(to url: URL, headers: [String: String] = [:]) -> Stub {
+            var stub = Stub(
+                statusCode: 302, headers: headers.merging(["Location": url.absoluteString]) { $1 }, body: Data(),
+                error: nil)
             stub.redirect = url
             return stub
         }

@@ -2,6 +2,13 @@ import XCTest
 
 @testable import Schrift
 
+private final class LockedHosts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var hosts: [String] = []
+    func record(_ host: String?) { lock.withLock { hosts.append(host ?? "") } }
+    var all: [String] { lock.withLock { hosts } }
+}
+
 // File-scope so the `@Sendable` stub handlers can read them off the main actor.
 private let identityStub = MockURLProtocol.Stub(
     statusCode: 200, headers: [:],
@@ -366,11 +373,12 @@ final class ConnectViewModelTests: XCTestCase {
             ["fake-rotated-session"])
     }
 
-    /// A `config/` answer that resets the session (401, refused 302, 5xx; Max-Age=0 or a clobbering
-    /// value) must not reach the shared store or the Keychain snapshot: only `users/me/`'s answer counts.
+    /// A `config/` answer that resets the session (200, 401, a refused real 302, 5xx; Max-Age=0 or a
+    /// clobbering value) must not reach the shared store or the Keychain snapshot: only `users/me/`'s answer counts.
     func testAConfigAnswerThatResetsTheSessionNeverReplacesTheConfirmedCookie() async throws {
         let resets = ["docs_sessionid=; Max-Age=0; Path=/", "docs_sessionid=fake-clobbered; Path=/"]
-        let configs: [(Int, [String: String])] = [(401, [:]), (502, [:]), (302, ["Location": "https://evil.example/"])]
+        let evil = try XCTUnwrap(URL(string: "https://evil.example/"))
+        let configs: [(Int, [String: String])] = [(200, [:]), (401, [:]), (502, [:]), (302, [:])]
         for identityCookie in [nil, "docs_sessionid=fake-rotated-session; Path=/"] {
             for reset in resets {
                 for (status, extra) in configs {
@@ -381,14 +389,23 @@ final class ConnectViewModelTests: XCTestCase {
                     if let identityCookie { identityHeaders["Set-Cookie"] = identityCookie }
                     var configHeaders = extra
                     configHeaders["Set-Cookie"] = reset
-                    let viewModel = makeViewModel(
-                        keychain: keychain, cookieStorage: cookieStorage,
-                        stub: signInStub(
-                            identity: .init(
-                                statusCode: 200, headers: identityHeaders,
-                                body: Data(#"{"id":"11111111-1111-4111-8111-111111111111"}"#.utf8), error: nil),
-                            config: .init(
-                                statusCode: status, headers: configHeaders, body: Data("{}".utf8), error: nil)))
+                    let configStub: MockURLProtocol.Stub =
+                        status == 302
+                        ? .redirect(to: evil, headers: configHeaders)
+                        : .init(
+                            statusCode: status, headers: configHeaders,
+                            body: Data(status == 200 ? #"{"RELEASE_VERSION":"6.0.0"}"#.utf8 : "{}".utf8),
+                            error: nil)
+                    let hosts = LockedHosts()
+                    let answer = signInStub(
+                        identity: .init(
+                            statusCode: 200, headers: identityHeaders,
+                            body: Data(#"{"id":"11111111-1111-4111-8111-111111111111"}"#.utf8), error: nil),
+                        config: configStub)
+                    let viewModel = makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { request in
+                        hosts.record(request.url?.host)
+                        return answer(request)
+                    }
                     cookieStorage.setCookie(
                         try XCTUnwrap(
                             HTTPCookie(properties: [
@@ -403,6 +420,7 @@ final class ConnectViewModelTests: XCTestCase {
                     let context = "config \(status), reset \(reset), identity \(identityCookie ?? "none")"
                     let expected = identityCookie == nil ? "fake-fresh-session" : "fake-rotated-session"
                     XCTAssertTrue(viewModel.sessionStore.isAuthenticated, context)
+                    XCTAssertFalse(hosts.all.contains("evil.example"), "refused redirect was followed: \(context)")
                     XCTAssertEqual(cookieStorage.storedCookies.map(\.value), [expected], context)
                     let snapshot = try XCTUnwrap(try keychain.load(forKey: cookiesKeychainKey), context)
                     XCTAssertTrue(String(decoding: snapshot, as: UTF8.self).contains(expected), context)
