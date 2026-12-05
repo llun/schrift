@@ -62,7 +62,7 @@ final class ImagePreparationTests: XCTestCase {
     }
 
     /// The upload must not geotag the user. `preparedImageData` rebuilds the output
-    /// from a bare `CGImage`, passing only the compression quality — copying the
+    /// from a bare `CGImage`, passing no source properties — copying the
     /// source properties into `CGImageDestinationAddImage` is one line away and
     /// would silently ship GPS coordinates to the server.
     func testStripsGPSAndIdentifyingMetadata() throws {
