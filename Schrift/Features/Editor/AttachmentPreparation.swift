@@ -16,29 +16,6 @@ enum AttachmentImportError: Error, Equatable {
     case unreadable
 }
 
-/// A video picked from the photo library, copied out of the picker's temporary
-/// file before the transfer's closure returns (the system deletes that file
-/// afterwards).
-struct PickedVideoFile: Transferable {
-    let url: URL
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(importedContentType: .movie) { received in
-            Self(url: try copyPickedVideo(received.file))
-        }
-    }
-}
-
-/// Copies `source` into a fresh folder under `videoPreparationRoot` (removed at
-/// launch) and answers the copy.
-func copyPickedVideo(_ source: URL) throws -> URL {
-    let directory = videoPreparationRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let destination = directory.appendingPathComponent(source.lastPathComponent)
-    try FileManager.default.copyItem(at: source, to: destination)
-    return destination
-}
-
 /// Refused before a byte is read, not after.
 ///
 /// The server enforces its own cap (10 MB by default), so this is not the
