@@ -12,6 +12,8 @@ enum Strings_es {
         .native_editor_upload_elsewhere: "Subida en curso en otro lugar",
         .native_editor_media_upload_offline: "Para subir archivos, el documento debe estar guardado en el servidor.",
         .native_editor_media_upload_failed: "No se pudo subir el archivo. Inténtalo de nuevo.",
+        .native_editor_media_upload_too_large:
+            "Ese archivo es demasiado grande para subirlo. El límite de este servidor es %@.",
         .native_editor_media_upload_dropped: "El bloque cambió mientras se subía el archivo, así que no se añadió.",
         .native_editor_media_upload_stopped: "Error al subir · toca para reintentar",
         .native_editor_media_upload_waiting: "Se subirá cuando vuelvas a estar en línea.",

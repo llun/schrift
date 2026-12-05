@@ -13,6 +13,8 @@ enum Strings_de {
         .native_editor_media_upload_offline:
             "Zum Hochladen muss das Dokument auf dem Server gespeichert sein.",
         .native_editor_media_upload_failed: "Die Datei konnte nicht hochgeladen werden. Bitte versuche es erneut.",
+        .native_editor_media_upload_too_large:
+            "Diese Datei ist zu groß zum Hochladen. Das Limit dieses Servers ist %@.",
         .native_editor_media_upload_dropped:
             "Der Block hat sich während des Hochladens geändert, daher wurde die Datei nicht hinzugefügt.",
         .native_editor_media_upload_stopped: "Hochladen fehlgeschlagen · zum Wiederholen tippen",

@@ -245,7 +245,7 @@ struct NativeEditorView: View {
                     recoveryBanner(recovery, input: input)
                 }
                 if openMedia == nil, let failure = uploads?.failure {
-                    Text(loc[failure.key])
+                    Text(failure.text(loc))
                         .font(.footnote)
                         .padding()
                         .accessibilityIdentifier("nativeEditor.mediaNotice")
