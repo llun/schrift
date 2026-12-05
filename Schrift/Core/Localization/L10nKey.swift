@@ -518,6 +518,7 @@ enum L10nKey: String, CaseIterable, Sendable {
     case native_editor_toggle_expanded = "native.editor.toggle_expanded"  // "Expanded"
     case native_editor_toggle_collapsed = "native.editor.toggle_collapsed"  // "Collapsed"
     case native_editor_block_actions = "native.editor.block_actions"  // "Block actions"
+    case native_editor_attach_photos = "native.editor.attach_photos"  // "Photos & videos"
     case native_editor_block_move_up = "native.editor.block_move_up"  // "Move up"
     case native_editor_block_move_down = "native.editor.block_move_down"  // "Move down"
     case native_editor_block_duplicate = "native.editor.block_duplicate"  // "Duplicate"

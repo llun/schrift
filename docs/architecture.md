@@ -2371,9 +2371,12 @@ not the image block's prop list, which is longer and differently ordered.
 
 ### Inserting
 
-The formatting bar's **Attach** is a SwiftUI `Menu` over `NativeAttachChoice`
-(photo, file, video, audio, PDF); each choice calls `insertMediaBlock` at the
-caret and is disabled while `canInsertMediaBlock` is false. The slash menu offers
+The formatting bar's **Attach** is a SwiftUI `Menu`: Photos & videos opens the
+photo library (`PhotosPicker`, up to ten) and `insertPickedMedia` adds a block per
+item; the `NativeAttachChoice` entries (file, audio, PDF) call `insertMediaBlock`
+at the caret. Each is disabled while `canInsertMediaBlock` is false, and Photos &
+videos also while `canAcceptMediaDrop` is (no uploads, such as a local-only
+document). The slash menu offers
 the same blocks. A file block's inspector (`NativeMediaInspector`) and paste/drop
 (`NativeMediaDropPaste`) load the picked file with `loadPickedAttachmentFile`, which
 refuses an oversized file from the file system's own answer **before** the bytes are

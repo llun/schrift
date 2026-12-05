@@ -168,7 +168,8 @@ iPhone/iPad) using a Release/TestFlight build before a release:
    - Exercise bold/italic/underline/strike/code/link via both formatting bar and `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K`,
      `/divider` and `---` + Return, `/table` + `TableEditorViewController`, `/columns` +
      `ColumnEditorViewController`, `mathBlock`/`diagram`/`inlineMath` + `NativeSourceEditor`,
-     the formatting bar's **Attach** menu (Photo, File, Video, Audio, PDF insert after the
+     the formatting bar's **Attach** menu (Photos & videos opens the photo library directly, up to
+     ten images and videos, each its own block at the caret; File, Audio and PDF insert after the
      paragraph or in place of an empty one and open the inspector), and `[[` / `@` pickers;
      verify hardware keyboard undo/redo.
    - Type a markdown prefix at a paragraph's start (`# `, `## `, `### `, `- `, `* `, `+ `, `1. `,

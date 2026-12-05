@@ -454,6 +454,7 @@ enum Strings_pt {
         .native_editor_toggle_expanded: "Expandido",
         .native_editor_toggle_collapsed: "Recolhido",
         .native_editor_block_actions: "Ações do bloco",
+        .native_editor_attach_photos: "Fotos e vídeos",
         .native_editor_block_move_up: "Mover para cima",
         .native_editor_block_move_down: "Mover para baixo",
         .native_editor_block_duplicate: "Duplicar",

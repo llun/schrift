@@ -1783,10 +1783,14 @@ classic-editor fallback.
   it (`setMediaProps` returning true only means posted: a command and its retry can both go stale),
   so Done writes a lost submit again.
   **UI:** slash items Image/Video/Audio/File/PDF (`mediaSlashItems`, `SlashMenuAction.media`,
-  native only) and the formatting bar's Attach menu (Photo, File, Video, Audio, PDF —
+  native only) and the formatting bar's Attach menu (File, Audio, PDF —
   `NativeAttachChoice` → `insertMediaBlock(node:)`, the same path with no "/query" to consume;
-  Photo and File stand in for the image and file blocks, whose inspector holds the photo picker
-  and the file importer) insert and set `requestedMedia`, which opens the inspector. A media card tap or
+  File stands in for the file block, whose inspector holds the file importer). Photos & videos
+  opens the photo library directly (`PhotosPicker`, up to ten images and videos) and
+  `insertPickedMedia` inserts one block per item in pick order — an image block for a photo, a
+  video block for a movie — then starts each block's upload (`NativeMediaUploads`; a video is
+  copied out of the picker's temporary file by `PickedVideoFile`). The other choices insert and
+  set `requestedMedia`, which opens the inspector. A media card tap or
   VoiceOver activation is routed by `NativeMediaTap.route` (pure; `NativeMediaPlaybackTests`): video
   and audio play, image, file and PDF preview (`NativeMediaPresenter`: `AVPlayerViewController`,
   `QLPreviewController`), from a queued upload's bytes, this server's upload through

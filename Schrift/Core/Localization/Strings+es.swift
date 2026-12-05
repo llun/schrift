@@ -458,6 +458,7 @@ enum Strings_es {
         .native_editor_toggle_expanded: "Expandido",
         .native_editor_toggle_collapsed: "Contraído",
         .native_editor_block_actions: "Acciones del bloque",
+        .native_editor_attach_photos: "Fotos y vídeos",
         .native_editor_block_move_up: "Subir",
         .native_editor_block_move_down: "Bajar",
         .native_editor_block_duplicate: "Duplicar",

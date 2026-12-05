@@ -465,6 +465,7 @@ enum Strings_sl {
         .native_editor_toggle_expanded: "Razširjeno",
         .native_editor_toggle_collapsed: "Strnjeno",
         .native_editor_block_actions: "Dejanja bloka",
+        .native_editor_attach_photos: "Fotografije in videoposnetki",
         .native_editor_block_move_up: "Premakni gor",
         .native_editor_block_move_down: "Premakni dol",
         .native_editor_block_duplicate: "Podvoji",
