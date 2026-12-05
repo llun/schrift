@@ -437,6 +437,23 @@ final class AttachmentEndpointsClientTests: XCTestCase {
 
     /// A file on the server follows a redirect only within the server: any other host would learn that
     /// this reader opened the file. Both ways a file is fetched (into memory, streamed to disk) refuse.
+    /// The progress delegate replaces the client's redirect guard, so it must refuse an off-server
+    /// redirect itself: the upload (and any session cookie) never reaches another host.
+    func testAnUploadWithProgressNeverFollowsARedirectOffTheServer() async throws {
+        let away = try XCTUnwrap(URL(string: "https://cdn.example.net/upload"))
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return request.url?.host == "docs.example.org"
+                ? .redirect(to: away) : .init(statusCode: 201, headers: [:], body: Data(), error: nil)
+        }
+        _ = try? await makeClient().uploadAttachment(
+            documentID: UUID(), fileName: "photo.jpg", contentType: "image/jpeg", data: Data("jpeg".utf8),
+            onProgress: { _ in })
+        XCTAssertEqual(log.count(ofMethod: "POST", urlContaining: "cdn.example.net"), 0)
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "cdn.example.net"), 0)
+    }
+
     func testMediaDownloadsFollowARedirectOnlyWithinTheServer() async throws {
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("AttachmentEndpointsClientTests.\(UUID().uuidString).mp4")

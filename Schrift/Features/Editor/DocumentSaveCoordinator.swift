@@ -1929,7 +1929,7 @@ final class DocumentSaveCoordinator {
     }
     /// Native records whose run is under way: one runner per record, keyed to a per-run token so a
     /// stale progress callback from a finished attempt can never overwrite a retry.
-    private var nativeRuns: [UUID: UUID] = [:]
+    private(set) var nativeRuns: [UUID: UUID] = [:]
     /// Native records a run left behind for a later pass (offline, a gate, a busy block): their
     /// cards say they wait rather than upload (review Y3). In memory: a relaunch runs them anyway.
     private(set) var nativeWaiting: Set<UUID> = []
@@ -1938,9 +1938,12 @@ final class DocumentSaveCoordinator {
 
     /// Records a throttled progress fraction for an active upload run; ignores stale tokens,
     /// completed/failed records, and out-of-order regressions.
-    func updateNativeUploadProgress(_ localID: UUID, runToken: UUID, fraction: Double) {
+    func updateNativeUploadProgress(_ localID: UUID, runToken: UUID, documentID: UUID, fraction: Double) {
+        // documentID: a rekey (a dead server copy back to its local draft) keeps the run token, but
+        // the bytes still going to the old document must not show on the moved record.
         guard nativeRuns[localID] == runToken,
             let record = pendingAttachments[localID],
+            record.documentID == documentID,
             record.failedAt == nil,
             record.uploadedURLString == nil,
             fraction.isFinite
@@ -2040,10 +2043,12 @@ final class DocumentSaveCoordinator {
                 maxAttempts: mediaCheckMaxAttempts, retryInterval: mediaCheckRetryInterval, isCurrent: isCurrent)
             let answered: String?
             do {
-                answered = try await upload(record.documentID, target.fileName, target.contentType, bytes) {
+                let documentID = record.documentID
+                answered = try await upload(documentID, target.fileName, target.contentType, bytes) {
                     [weak self] fraction in
                     Task { @MainActor [weak self] in
-                        self?.updateNativeUploadProgress(localID, runToken: runToken, fraction: fraction)
+                        self?.updateNativeUploadProgress(
+                            localID, runToken: runToken, documentID: documentID, fraction: fraction)
                     }
                 }
             } catch let error as DocsAPIError {

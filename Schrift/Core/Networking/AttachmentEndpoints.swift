@@ -130,6 +130,15 @@ final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
             onProgress(fraction)
         }
     }
+
+    /// A caller delegate replaces the client's own redirect guard, so this one carries it: an upload
+    /// (and a confirmation's session cookie) never follows a redirect off the server.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(serverMediaRedirectAllowed(task, to: request) ? request : nil)
+    }
 }
 
 // MARK: - Endpoints

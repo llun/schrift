@@ -1326,8 +1326,17 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             XCTAssertNil(otherUploads.uploadProgress(for: "mx"))
 
             // A stale run token cannot overwrite the active run's progress.
-            app.coordinator.updateNativeUploadProgress(record.localID, runToken: UUID(), fraction: 0.9)
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: UUID(), documentID: record.documentID, fraction: 0.9)
             XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.4)
+            // Nor can the live run once its record moved to another document (a rekey).
+            let token = try XCTUnwrap(app.coordinator.nativeRuns[record.localID])
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: token, documentID: UUID(), fraction: 0.9)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.4)
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: token, documentID: record.documentID, fraction: 0.5)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.5, "the live run still reports")
 
             server.gate.value?.open()
             await waitUntil { uploads.record("mx") == nil }
@@ -1367,7 +1376,8 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.2)
 
             // Stale callback from the prior attempt cannot overwrite the retry.
-            app.coordinator.updateNativeUploadProgress(record.localID, runToken: UUID(), fraction: 0.85)
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: UUID(), documentID: record.documentID, fraction: 0.85)
             XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.2)
 
             // Mid-flight discard clears progress immediately.
