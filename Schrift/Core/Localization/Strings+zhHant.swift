@@ -442,6 +442,7 @@ enum Strings_zhHant {
         .native_editor_toggle_expanded: "已展開",
         .native_editor_toggle_collapsed: "已收合",
         .native_editor_block_actions: "區塊動作",
+        .native_editor_attach_photos: "照片和影片",
         .native_editor_block_move_up: "上移",
         .native_editor_block_move_down: "下移",
         .native_editor_block_duplicate: "製作副本",

@@ -345,4 +345,83 @@ final class NativeMediaTests: NativeEditingTestCase {
         XCTAssertTrue(written.contains(#"<blockcontainer id="\#(ids[1])">"#))
         try await assertConsistent(harness, localCommands: 1)
     }
+
+    // MARK: - The Attach menu's Photos & videos pick
+
+    /// A mixed pick inserts one block per item, in pick order (an image for a
+    /// photo, a video for a movie), and starts one upload per block.
+    func testAPickedBatchInsertsOneBlockPerItemInOrderAndStartsEachUpload() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+
+        // Held at the gate so every block is still preparing when the batch settles.
+        let gate = Latch()
+        let heldPhoto: NativeMediaUploads.Source = .photo {
+            await gate.passing()
+            return nil
+        }
+        let heldVideo: NativeMediaUploads.Source = .file {
+            await gate.passing()
+            return nil
+        }
+        let picked: [(node: String, source: NativeMediaUploads.Source)] = [
+            ("image", heldPhoto), ("video", heldVideo), ("image", heldPhoto),
+        ]
+        let posted = await harness.run { harness.input.insertPickedMedia(picked) }
+        XCTAssertTrue(posted)
+        let blocks = harness.session.surface.blocks
+        XCTAssertEqual(blocks.map(\.node), ["paragraph", "image", "video", "image", "paragraph"])
+        XCTAssertEqual(blocks[1].id, "q", "the empty paragraph became the first item in place")
+        XCTAssertEqual(uploads.preparing, Set(blocks[1...3].map(\.id)), "one upload per block")
+        gate.open()
+        await waitUntil { uploads.preparing.isEmpty }
+        try await assertConsistent(harness, localCommands: 1)
+    }
+
+    /// A cancelled pick settles empty: nothing is inserted and no upload starts.
+    func testAnEmptyPickInsertsNothing() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+
+        let posted = await harness.run { harness.input.insertPickedMedia([]) }
+        XCTAssertFalse(posted)
+        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "paragraph"])
+        XCTAssertTrue(uploads.preparing.isEmpty)
+        try await assertConsistent(harness, localCommands: 0)
+    }
+
+    /// The document's uploads over a real coordinator for the harness's scope.
+    /// Nothing is queued: the picked sources answer nil.
+    private func makeUploads(_ harness: Harness) throws -> NativeMediaUploads {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "NativeMediaPicked.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        SignedInUserStore(userDefaults: defaults).remember(harness.scope.ownerUserID)
+        let client = DocsAPIClient(
+            baseURL: URL(string: harness.scope.serverOrigin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let coordinator = DocumentSaveCoordinator(
+            client: client,
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: harness.store,
+            contentCache: DocumentContentCacheStore(directory: directory.appendingPathComponent("cache")),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: directory.appendingPathComponent("bytes")),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults), serverOrigin: client.serverOrigin,
+            backgroundTasks: .noop, sleep: neverSleep)
+        addTeardownBlock {
+            MockURLProtocol.reset()
+            try? FileManager.default.removeItem(at: directory)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        return NativeMediaUploads(scope: harness.scope, queue: coordinator)
+    }
 }

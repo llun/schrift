@@ -453,6 +453,7 @@ enum Strings_nl {
         .native_editor_toggle_expanded: "Uitgeklapt",
         .native_editor_toggle_collapsed: "Ingeklapt",
         .native_editor_block_actions: "Blokacties",
+        .native_editor_attach_photos: "Foto's en video's",
         .native_editor_block_move_up: "Omhoog verplaatsen",
         .native_editor_block_move_down: "Omlaag verplaatsen",
         .native_editor_block_duplicate: "Dupliceren",

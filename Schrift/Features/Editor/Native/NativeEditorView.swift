@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct NativeEditorView: View {
     let session: NativeEditorSession
@@ -710,19 +712,17 @@ private struct ColumnJump {
     var block: String
 }
 
-/// The Attach menu's choices: the slash menu's media blocks, with Photo and
-/// File standing in for the image and file blocks (their inspector holds the
-/// photo picker and the file importer).
+/// The Attach menu's choices: the slash menu's media blocks, with File standing
+/// in for the file block (its inspector holds the file importer). Photos and
+/// videos are the menu's own picker, not a block.
 private enum NativeAttachChoice: String, CaseIterable, Identifiable {
-    case photo, file, video, audio, pdf
+    case file, audio, pdf
 
     var id: String { rawValue }
 
     var node: String {
         switch self {
-        case .photo: "image"
         case .file: "file"
-        case .video: "video"
         case .audio: "audio"
         case .pdf: "pdf"
         }
@@ -730,9 +730,7 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
 
     var titleKey: L10nKey {
         switch self {
-        case .photo: .editor_slash_photo
         case .file: .editor_slash_file
-        case .video: .editor_slash_video
         case .audio: .editor_slash_audio
         case .pdf: .editor_slash_pdf
         }
@@ -740,9 +738,7 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .photo: "photo"
         case .file: "doc"
-        case .video: "video"
         case .audio: "waveform"
         case .pdf: "doc.richtext"
         }
@@ -757,6 +753,8 @@ struct NativeFormattingBar: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
     @State private var showsBlockMenu = false
+    @State private var showsPhotoPicker = false
+    @State private var pickedMedia: [PhotosPickerItem] = []
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -805,15 +803,33 @@ struct NativeFormattingBar: View {
         .glassEffect(.regular, in: Capsule())
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.bottom, DocsSpacing.space2xs)
+        .photosPicker(
+            isPresented: $showsPhotoPicker, selection: $pickedMedia,
+            maxSelectionCount: NativeMediaDropPaste.maxItemsPerOperation,
+            matching: .any(of: [.images, .videos])
+        )
+        .onChange(of: pickedMedia) { _, items in
+            // A cancelled pick settles empty: nothing is inserted.
+            guard !items.isEmpty else { return }
+            pickedMedia = []
+            input.insertPickedMedia(items.map(Self.pickedMedia))
+        }
     }
 
     private func isOn(_ key: String) -> Bool { input.activeMarks.contains { $0.key == key } }
 
-    /// The Attach menu: the media blocks the slash menu offers, with Photo and
-    /// File standing in for the image and file blocks (their inspector holds
-    /// the photo picker and the file importer). Each inserts at the caret.
+    /// The Attach menu: Photos & videos opens the photo library straight away
+    /// (up to ten items, each its own block); the rest are the slash menu's
+    /// media blocks, with File standing in for the file block (its inspector
+    /// holds the file importer). Each inserts at the caret.
     private var attach: some View {
         Menu {
+            Button {
+                showsPhotoPicker = true
+            } label: {
+                Label(loc[.native_editor_attach_photos], systemImage: "photo.on.rectangle")
+            }
+            .disabled(!input.canInsertMediaBlock)
             ForEach(NativeAttachChoice.allCases) { choice in
                 Button {
                     input.insertMediaBlock(node: choice.node)
@@ -827,6 +843,23 @@ struct NativeFormattingBar: View {
         }
         .accessibilityLabel(loc[.editor_format_attach])
         .accessibilityIdentifier("nativeEditor.format.attach")
+    }
+
+    /// A picked item as the block it becomes: a movie is a video block, anything
+    /// else an image block. A video is copied out of the picker's temporary file
+    /// before the transfer returns, then read and removed.
+    private static func pickedMedia(_ item: PhotosPickerItem) -> (node: String, source: NativeMediaUploads.Source) {
+        guard item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) else {
+            return ("image", .photo { try await item.loadTransferable(type: Data.self) })
+        }
+        return (
+            "video",
+            .file {
+                guard let picked = try await item.loadTransferable(type: PickedVideoFile.self) else { return nil }
+                defer { try? FileManager.default.removeItem(at: picked.url.deletingLastPathComponent()) }
+                return try loadPickedAttachmentFile(at: picked.url)
+            }
+        )
     }
 
     private func toggle(_ key: String, label: L10nKey, @ViewBuilder glyph: () -> some View) -> some View {

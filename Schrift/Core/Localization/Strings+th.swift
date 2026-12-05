@@ -444,6 +444,7 @@ enum Strings_th {
         .native_editor_toggle_expanded: "ขยายแล้ว",
         .native_editor_toggle_collapsed: "ย่อแล้ว",
         .native_editor_block_actions: "การทำงานของบล็อก",
+        .native_editor_attach_photos: "รูปภาพและวิดีโอ",
         .native_editor_block_move_up: "ย้ายขึ้น",
         .native_editor_block_move_down: "ย้ายลง",
         .native_editor_block_duplicate: "ทำสำเนา",

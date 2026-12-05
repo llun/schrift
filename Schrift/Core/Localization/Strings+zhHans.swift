@@ -442,6 +442,7 @@ enum Strings_zhHans {
         .native_editor_toggle_expanded: "已展开",
         .native_editor_toggle_collapsed: "已收起",
         .native_editor_block_actions: "块操作",
+        .native_editor_attach_photos: "照片和视频",
         .native_editor_block_move_up: "上移",
         .native_editor_block_move_down: "下移",
         .native_editor_block_duplicate: "创建副本",
