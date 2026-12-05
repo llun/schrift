@@ -105,12 +105,14 @@ final class ConnectViewModel {
             // A later login's cookies are live now: this answer is about the session they
             // replaced, so it must not sign in, remember or snapshot anything.
             guard isCurrent() else { return }
+            // Read the confirming answer's cookies before `config/`: its answer (a 401, 302 or
+            // 5xx with `Set-Cookie`) lands in the same private store and must not reach the shared one.
+            let cookies = await client.confirmationCookies()
             // Schrift supports only Docs 6+ servers, so learn the capability before signing in:
             // a pre-Docs 6 server is refused here rather than failing request by request later.
             // A fetch that proves nothing (offline, 5xx, undecodable) is *unknown*, never
             // legacy — it signs in normally and the launch gate re-checks next time.
             let configResult = await fetchServerConfig(client)
-            let cookies = await client.confirmationCookies()
             // The last await: everything below, up to `signIn`, runs with this login current.
             guard isCurrent() else { return }
             let capability = serverCapability(from: configResult)
