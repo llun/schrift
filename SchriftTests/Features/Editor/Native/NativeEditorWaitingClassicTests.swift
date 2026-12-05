@@ -630,12 +630,13 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         XCTAssertEqual(session.surface.blocks.map(\.visibleText).joined(separator: "\n"), serverText)
     }
 
-    func testDiscardOnlineAgainstMissingServerDocumentShowsUnavailableOpenFailed() async {
+    func testDiscardOnlineAgainstMissingServerDocumentSaysItIsNoLongerAvailable() async {
         let env = makeEnvironment()
         defer { env.clean() }
         let server = WaitingClassicServerStub(owner: owner, ydocState: serverYDocState("Unused"))
         server.formattedStatus = 404
         server.ydocStatus = 404
+        server.documentStatus = 404
         server.install()
 
         env.drafts.save(
@@ -653,9 +654,10 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         await open.discardWaitingClassicEdits(viewModel: env.model, isOffline: false, canUpdate: true)
         XCTAssertNil(env.drafts.draft(for: env.documentID))
         XCTAssertEqual(env.coordinator.state(for: env.documentID), .idle)
-        guard case .unavailable(.openFailed) = open.route else {
-            return XCTFail("Discard when server has no document must show .unavailable(.openFailed), got \(open.route)")
+        guard case .unavailable(.noLongerAvailable) = open.route else {
+            return XCTFail("Discard when the server has no document must say so, got \(open.route)")
         }
+        XCTAssertEqual(env.model.errorKey, .editor_unavailable)
     }
 
     func testDiscardOfflineWithStaleClassicCacheNeverFallsBackToClassic() async {
@@ -1023,7 +1025,7 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
         let closeGate = Latch(open: true)
         defer { closeGate.open() }
         let open = NativeEditorOpen(
-            replicaHooks: .init(beforeMessage: { await closeGate.passing() }))
+            replicaHooks: .init(beforeMessage: { _ in await closeGate.passing() }))
         defer { open.close() }
 
         // 1. Open document A natively so `close()` creates a `closing` task on its replica.
@@ -1498,6 +1500,7 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
     private var _formattedStatus = 200
     private var _formattedContentType = "application/json"
     private var _ydocStatus = 200
+    private var _documentStatus = 200
     private var _attachmentUploadStatus = 404
     var formattedGate: MockURLProtocol.ResponseGate?
     var patchGate: MockURLProtocol.ResponseGate?
@@ -1533,6 +1536,11 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
     var ydocStatus: Int {
         get { locked { _ydocStatus } }
         set { locked { _ydocStatus = newValue } }
+    }
+    /// Django's `documents/{id}/` GET.
+    var documentStatus: Int {
+        get { locked { _documentStatus } }
+        set { locked { _documentStatus = newValue } }
     }
     var attachmentUploadStatus: Int {
         get { locked { _attachmentUploadStatus } }
@@ -1657,6 +1665,9 @@ private final class WaitingClassicServerStub: @unchecked Sendable {
             }
             if url.contains("/documents/"), method == "PATCH" {
                 return .init(statusCode: 200, headers: json, body: Data("{}".utf8), error: nil)
+            }
+            if url.contains("/documents/"), method == "GET", self.documentStatus != 200 {
+                return .init(statusCode: self.documentStatus, headers: json, body: Data("{}".utf8), error: nil)
             }
             if url.contains("/documents/"), method == "GET" {
                 let docID =

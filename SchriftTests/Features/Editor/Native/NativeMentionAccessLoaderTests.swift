@@ -15,8 +15,8 @@ final class NativeMentionAccessLoaderTests: XCTestCase {
 
     private var client: DocsAPIClient!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         MockURLProtocol.reset()
         client = DocsAPIClient(
             baseURL: URL(string: "\(origin)/api/v1.0/")!,
@@ -24,10 +24,10 @@ final class NativeMentionAccessLoaderTests: XCTestCase {
             cookieProvider: { [] })
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         client = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeScope(

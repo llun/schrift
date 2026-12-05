@@ -9,12 +9,12 @@ import XCTest
     private let origin = "https://docs.example.org"
     private let url = URL(string: "https://docs.example.org/media/photo.png")!
 
-    override func setUp() {
+    override func setUp() async throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         scope = ImageCacheScope(serverOrigin: origin, sessionID: UUID())
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: directory)
     }
@@ -130,8 +130,8 @@ import XCTest
         let editing = Task { await subject.loadIfNeeded(url) }
         XCTAssertEqual(subject.state(for: url), .loading)
         gate.open()
-        await reading.value
-        await editing.value
+        _ = await reading.value
+        _ = await editing.value
         XCTAssertEqual(log.methods, ["GET"])
         XCTAssertNotNil(subject.image(for: url))
     }
@@ -147,7 +147,7 @@ import XCTest
         scope = ImageCacheScope(serverOrigin: origin, sessionID: UUID())
         XCTAssertNil(subject.image(for: url))
         gate.open()
-        await pending.value
+        _ = await pending.value
         XCTAssertNil(ImageCacheStore(directory: directory).cachedFileURL(for: url, scope: oldScope))
         await subject.loadIfNeeded(url, allowsNetwork: false)
         XCTAssertEqual(subject.state(for: url), .unavailableOffline)

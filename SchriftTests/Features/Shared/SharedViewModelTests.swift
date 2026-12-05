@@ -11,8 +11,8 @@ final class SharedViewModelTests: XCTestCase {
     private var preferences: UserDefaults!
     private var preferencesSuiteName: String!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheSuiteName = "SharedViewModelTests.\(UUID().uuidString)"
         cache = DocumentCacheStore(userDefaults: UserDefaults(suiteName: cacheSuiteName)!)
         preferencesSuiteName = "SharedViewModelTests.preferences.\(UUID().uuidString)"
@@ -39,11 +39,11 @@ final class SharedViewModelTests: XCTestCase {
         return SharedViewModel(client: client, cache: cache, userDefaults: preferences, availability: availability)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         UserDefaults(suiteName: cacheSuiteName)?.removePersistentDomain(forName: cacheSuiteName)
         preferences.removePersistentDomain(forName: preferencesSuiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel() -> SharedViewModel {
@@ -608,5 +608,16 @@ final class SharedViewModelTests: XCTestCase {
         await viewModel.load()
 
         XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// Production builds the Shared list cache itself, bound to its client's server.
+    func testTheDefaultListCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = SharedViewModel(client: client, userDefaults: preferences)
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
     }
 }

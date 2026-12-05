@@ -51,6 +51,9 @@ final class SessionStore {
     /// and sign-out.
     private let clearRecentSearches: () -> Void
     private let clearDiagnostics: () -> Void
+    /// Files the cached bodies the launch left loose for an account its server just named
+    /// (`DocumentContentCacheStore.fileLooseBodies`).
+    private let fileLooseCachedBodies: (_ owner: UUID, _ server: String) -> Void
     var imageCacheScope: String? { imageCacheSessionID?.uuidString }
 
     private(set) var serverURL: URL?
@@ -176,6 +179,7 @@ final class SessionStore {
         },
         clearRecentSearches: (() -> Void)? = nil,
         clearDiagnostics: @escaping () -> Void = { NativeEditorDiagnosticsStore.shared.reset() },
+        fileLooseCachedBodies: ((_ owner: UUID, _ server: String) -> Void)? = nil,
         now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         self.clearImageCache = clearImageCache
@@ -186,6 +190,10 @@ final class SessionStore {
         self.clearWebSiteData = clearWebSiteData
         self.clearRecentSearches = clearRecentSearches ?? { RecentSearchesStore(userDefaults: userDefaults).clear() }
         self.clearDiagnostics = clearDiagnostics
+        self.fileLooseCachedBodies =
+            fileLooseCachedBodies ?? {
+                DocumentContentCacheStore(serverOrigin: $1, userDefaults: userDefaults).fileLooseBodies(of: $0)
+            }
         self.now = now
         self.userDefaults = userDefaults
         self.keychain = keychain
@@ -266,6 +274,7 @@ final class SessionStore {
         // the server has named it.
         if let userID, let origin = siteOrigin(for: serverURL) {
             PendingDraftStore(userDefaults: userDefaults, serverOrigin: origin).assignServerToDraftsOf(userID)
+            fileLooseCachedBodies(userID, origin)
         }
         let cookiesPersisted = persistSessionCookies(for: serverURL)
         // The forget flag goes only with the cookies it was raised for: a failed snapshot leaves

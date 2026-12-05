@@ -110,16 +110,16 @@ final class AttachmentsViewModelTests: XCTestCase {
 
     private var directory: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("AttachmentsViewModelTests.\(UUID().uuidString)", isDirectory: true)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: directory)
         directory = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func testLoadReadsTheContentCache() async {
@@ -140,7 +140,7 @@ final class AttachmentsViewModelTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID())
-        let cache = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let cache = DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults)
         cache.save(content(docA, link("a.pdf", document: docA, file: fileOne), at: 1))
         let viewModel = AttachmentsViewModel(contentCache: cache, serverOrigin: origin, signedInUser: signedIn)
         await viewModel.load()
@@ -161,7 +161,7 @@ final class AttachmentsViewModelTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(UUID())
-        let cache = DocumentContentCacheStore(root: directory, userDefaults: defaults)
+        let cache = DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults)
         cache.save(content(docA, link("a.pdf", document: docA, file: fileOne), at: 1))
         let viewModel = AttachmentsViewModel(contentCache: cache, serverOrigin: origin, signedInUser: signedIn)
         await viewModel.load()
@@ -223,5 +223,12 @@ final class AttachmentsViewModelTests: XCTestCase {
         await first.value
         XCTAssertEqual(viewModel.groups.map(\.documentID), [docB], "the superseded read is dropped")
         XCTAssertTrue(viewModel.hasLoaded)
+    }
+
+    /// Production builds the body cache itself, bound to the server it lists attachments for.
+    func testTheDefaultContentCacheIsBoundToItsServer() {
+        let viewModel = AttachmentsViewModel(serverOrigin: "https://other.example.org")
+
+        XCTAssertEqual(viewModel.contentCache.serverOrigin, "https://other.example.org")
     }
 }

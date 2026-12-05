@@ -627,4 +627,75 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
         XCTAssertNil(viewModel.errorKey)
         XCTAssertNil(viewModel.errorDetail)
     }
+
+    /// Another server's cached lists are not this server's: offline, Home shows none of them and
+    /// keeps its never-fetched state, while a document created here still shows (it comes from the
+    /// pending create, never the list cache).
+    func testAnotherServersCachedListsAreNotShownButLocalRowsAre() async throws {
+        let cache = makeCache()
+        let otherServer = DocumentCacheStore(
+            userDefaults: cache.userDefaults, serverOrigin: "https://other.example.org")
+        let rows = try JSONDecoder.docsAPI.decode(
+            PaginatedResponse<Document>.self,
+            from: Self.paginatedFixture(
+                id: "5a5a5a5a-5a5a-4a5a-8a5a-5a5a5a5a5a5a", title: "Other Server Doc", isFavorite: true)
+        ).results
+        otherServer.savePinnedDocuments(rows)
+        otherServer.saveRecentDocuments(rows)
+        preferences.set(true, forKey: "schrift.workOffline")
+        let viewModel = makeViewModel(cache: cache, signedInUser: makeSignedInUser(), docs6Config: true)
+
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.pinnedDocuments, [], "another server's pinned list is not this server's")
+        XCTAssertEqual(viewModel.recentDocuments, [], "nor its recents")
+        XCTAssertFalse(viewModel.isCurrentListKnown, "this server's list was never fetched")
+
+        _ = await viewModel.createDocument()
+
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"], "a local row still shows")
+    }
+
+    /// The first fetch on this server replaces the other server's list in the shared key, and the
+    /// other server no longer reads it: it re-downloads when signed in there again.
+    func testAFetchReplacesAnotherServersCachedList() async throws {
+        let cache = makeCache()
+        let otherServer = DocumentCacheStore(
+            userDefaults: cache.userDefaults, serverOrigin: "https://other.example.org")
+        otherServer.saveRecentDocuments(
+            try JSONDecoder.docsAPI.decode(
+                PaginatedResponse<Document>.self,
+                from: Self.paginatedFixture(
+                    id: "5a5a5a5a-5a5a-4a5a-8a5a-5a5a5a5a5a5a", title: "Other Server Doc", isFavorite: false)
+            ).results)
+        let recentBody = Self.paginatedFixture(
+            id: "22222222-2222-4222-8222-222222222222", title: "This Server Doc", isFavorite: false)
+        let emptyBody = Data(#"{"count": 0, "next": null, "previous": null, "results": []}"#.utf8)
+        MockURLProtocol.stubHandler = { request in
+            let path = request.url?.path ?? ""
+            return .init(
+                statusCode: 200, headers: [:], body: path.contains("favorite_list") ? emptyBody : recentBody,
+                error: nil)
+        }
+        let viewModel = makeViewModel(cache: cache)
+
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["This Server Doc"])
+        XCTAssertEqual(cache.loadRecentDocuments()?.map(\.title), ["This Server Doc"])
+        XCTAssertNil(otherServer.loadRecentDocuments(), "the other server's list was dropped, to re-download there")
+    }
+
+    /// Production builds Home's list cache itself, bound to its client's server.
+    func testTheDefaultListCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = HomeViewModel(
+            client: client, saveCoordinator: makeViewModel().saveCoordinator, userDefaults: preferences,
+            signedInUser: makeSignedInUser(), cachedUser: CurrentUserCacheStore(userDefaults: preferences))
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
+    }
 }

@@ -1738,7 +1738,7 @@ classic-editor fallback.
   shown only through `MediaBlock.displayWidth` (in 1…10,000, else unset); `Int(1e20)` trapped. A2: a
   file picked for an **image** block is re-encoded by `preparedJPEGData` like a photo (name
   `<stem>.jpg`), so its EXIF/GPS never uploads, and a video is rewritten by `preparedVideoData`
-  by copying only its video and audio samples into a new movie with no metadata, so its location and device details stay behind (QuickTime and MPEG-4 only: WebM, AVI and MKV go as picked); other file blocks still
+  by copying only its video and audio samples into a new movie with no metadata, so its location and device details stay behind (QuickTime, MPEG-4 and 3GP only: WebM, AVI and MKV go as picked, and a 3G2 is written as a 3GP); other file blocks still
   go as picked. S2: a pasted
   media block must be `MediaBlock.isPastable` (familiar, every editable prop `isValidEdit`,
   `backgroundColor` a bounded string; `BlockNoteSubtreePayload.validateMedia`, paste only: copy and
@@ -1878,8 +1878,8 @@ classic-editor fallback.
   answer, or an editor's (`becomeReader` → `noteNativeReader`), is remembered per scope
   (persisted, `nativeMediaReaderScopes`) and only the server saying update again lifts it; with no
   answer (offline, a 5xx, an expired session) a remembered reader is no, else only the account's
-  own Home lists decide (unknown is no: the record waits; the subpage cache is neither account- nor
-  origin-scoped and never decides); a 403, an API 404 and an answer naming another document id are
+  own Home lists decide (unknown is no: the record waits; the subpage cache is per server but not
+  account-scoped and never decides); a 403, an API 404 and an answer naming another document id are
   denials remembered like a reader answer, while a missing route (an HTML 404 from a proxy during a
   rollout), an unreadable body, a timeout, a 408, a 5xx, offline and an expired session are no
   answer at all (`DocumentAbilityAnswer`, one classifier shared with the editor open), so a rollout

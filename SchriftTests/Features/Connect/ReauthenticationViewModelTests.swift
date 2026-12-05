@@ -28,17 +28,17 @@ final class ReauthenticationViewModelTests: XCTestCase {
     private let serverURL = URL(string: "https://docs.llun.dev")!
     private let cookiesKeychainKey = "dev.llun.Schrift.sessionCookies"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
         MockURLProtocol.reset()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         userDefaults.removePersistentDomain(forName: suiteName)
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(

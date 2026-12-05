@@ -412,7 +412,7 @@ final class NativeFormattingTests: NativeEditingTestCase {
     /// sheet's range is only exact while it still reads what the sheet opened on.
     func testSavingALinkChecksItsRangeStillReadsTheSameAtTheSameRevision() async throws {
         let gate = Latch(open: true)
-        let harness = try await makeHarness(hooks: .init(beforeMessage: { await gate.passing() }))
+        let harness = try await makeHarness(hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()
@@ -461,7 +461,7 @@ final class NativeFormattingTests: NativeEditingTestCase {
     /// revision and its old offset now lies in the next block, nothing is inserted there.
     func testSavingANewLinkChecksItsCaretIsStillInItsBlockAtTheSameRevision() async throws {
         let gate = Latch(open: true)
-        let harness = try await makeHarness(hooks: .init(beforeMessage: { await gate.passing() }))
+        let harness = try await makeHarness(hooks: .init(beforeMessage: { _ in await gate.passing() }))
         addTeardownBlock {
             gate.open()
             await harness.close()

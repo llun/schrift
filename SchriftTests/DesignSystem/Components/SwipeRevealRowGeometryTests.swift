@@ -24,16 +24,16 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
 
     private var defaults: UserDefaults!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         defaults = UserDefaults(suiteName: "SwipeRevealRowGeometryTests")
         defaults.removePersistentDomain(forName: "SwipeRevealRowGeometryTests")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: "SwipeRevealRowGeometryTests")
         defaults = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// English through an isolated suite, so this neither reads nor writes the host's

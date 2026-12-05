@@ -21,7 +21,7 @@ struct ChecklistTestHostApp: App {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
         try? FileManager.default.removeItem(at: directory)
         let content = DocumentContentCacheStore(directory: directory)
-        let children = DocumentChildrenCacheStore(userDefaults: defaults)
+        let children = DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin)
         let replicaStore = ReplicaStore(
             directory: directory.appendingPathComponent("ReplicaDrafts"),
             ownershipStore: ReplicaOwnershipStore(userDefaults: defaults))
@@ -41,7 +41,8 @@ struct ChecklistTestHostApp: App {
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             attachmentStore: PendingAttachmentStore(userDefaults: defaults, directory: directory),
-            listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: children,
+            listCache: DocumentCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            childrenCache: children,
             serverOrigin: "https://docs.example.org", backgroundTasks: .noop)
         let vm = EditorViewModel(
             client: client, documentID: documentID, title: "Checklist",

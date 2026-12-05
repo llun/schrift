@@ -181,7 +181,7 @@ final class NativeMediaUploads {
                     let stem = (file.fileName as NSString).deletingPathExtension
                     (fileName, contentType, data) = ((stem.isEmpty ? "photo" : stem) + ".jpg", "image/jpeg", jpeg)
                 } else if let fileExtension = videoUploadExtension(
-                    slotNode: slot.node, fileName: file.fileName, contentType: file.contentType, data: file.data)
+                    fileName: file.fileName, contentType: file.contentType, data: file.data)
                 {
                     // A video's location and device details never leave the device, like a photo's.
                     guard
@@ -196,7 +196,11 @@ final class NativeMediaUploads {
                     let name =
                         (file.fileName as NSString).pathExtension.lowercased() == fileExtension
                         ? file.fileName : (stem.isEmpty ? "video" : stem) + "." + fileExtension
-                    (fileName, contentType, data) = (name, file.contentType, video)
+                    // Written as a 3GP (a 3G2 included), so it is typed as one unless it claims 3GPP.
+                    let type =
+                        fileExtension == "3gp" && !file.contentType.lowercased().hasSuffix("/3gpp")
+                        ? "video/3gpp" : file.contentType
+                    (fileName, contentType, data) = (name, type, video)
                 } else {
                     (fileName, contentType, data) = (file.fileName, file.contentType, file.data)
                 }

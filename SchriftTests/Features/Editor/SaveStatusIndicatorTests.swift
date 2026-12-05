@@ -61,16 +61,16 @@ final class SaveStatusIndicatorTests: XCTestCase {
     /// not be: on a machine whose preferred language happened to be one of the
     /// longer ones, `testSaveKeepsItsWidthFloor…` would pass without the floor
     /// being there at all.
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         defaults = UserDefaults(suiteName: "SaveStatusIndicatorTests")
         defaults.removePersistentDomain(forName: "SaveStatusIndicatorTests")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: "SaveStatusIndicatorTests")
         defaults = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func english() -> LocalizationStore {

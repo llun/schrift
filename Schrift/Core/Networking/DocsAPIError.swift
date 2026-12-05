@@ -58,19 +58,28 @@ enum DocumentAbilityAnswer: Equatable {
 }
 
 enum DocsAPIErrorMapper {
-    static func map(statusCode: Int, headers: [String: String]) -> DocsAPIError {
+    /// `requiresJSONRefusal` (a read whose 404/403 may forget a page, `DocsAPIClient.refusalRead`):
+    /// Django (DRF) and the collaboration server refuse with JSON, so only an `application/json`
+    /// 403/404 is a refusal. Any other 403/404 — a proxy's, WAF's or SSO gateway's HTML page, a
+    /// router's plain-text 404 during a deploy, an empty body — is no answer about the document
+    /// (`.server`; an HTML 404 stays `.routeNotFound`, which the route detection reads). Everywhere
+    /// else a 403 stays `.forbidden` (a CSRF failure on a mutating route is an HTML 403 too).
+    static func map(statusCode: Int, headers: [String: String], requiresJSONRefusal: Bool = false)
+        -> DocsAPIError
+    {
         switch statusCode {
         case 401:
             return .sessionExpired
         case 403:
-            return .forbidden
+            return requiresJSONRefusal && !isJSON(headers) ? .server(statusCode: 403) : .forbidden
         case 404:
             // DRF answers a missing *object* with JSON (`{"detail": "Not found."}`); Django
             // answers a missing *route* with its HTML 404 page. Only positive evidence of
-            // HTML downgrades to `.routeNotFound` — an empty or unlabelled 404 stays
+            // HTML downgrades to `.routeNotFound` — elsewhere an empty or unlabelled 404 stays
             // `.notFound`, because the delete and cache-purge paths key off it and must not
-            // silently stop firing.
-            return isHTML(headers) ? .routeNotFound : .notFound
+            // silently stop firing; on a refusal read only JSON counts.
+            if isHTML(headers) { return .routeNotFound }
+            return requiresJSONRefusal && !isJSON(headers) ? .server(statusCode: 404) : .notFound
         case 429:
             let retryAfter = headers["Retry-After"].flatMap(TimeInterval.init)
             return .rateLimited(retryAfter: retryAfter)
@@ -79,10 +88,17 @@ enum DocsAPIErrorMapper {
         }
     }
 
-    /// HTTP header names are case-insensitive, and `HTTPURLResponse` does not normalize them.
     private static func isHTML(_ headers: [String: String]) -> Bool {
-        headers
-            .first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?
-            .value.lowercased().contains("html") ?? false
+        contentType(headers).contains("html")
+    }
+
+    private static func isJSON(_ headers: [String: String]) -> Bool {
+        contentType(headers).hasPrefix("application/json")
+    }
+
+    /// HTTP header names are case-insensitive, and `HTTPURLResponse` does not normalize them.
+    private static func contentType(_ headers: [String: String]) -> String {
+        headers.first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?
+            .value.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
     }
 }

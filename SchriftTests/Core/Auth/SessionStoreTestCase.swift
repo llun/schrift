@@ -11,15 +11,15 @@ class SessionStoreTestCase: XCTestCase {
     let cookiesKeychainKey = "dev.llun.Schrift.sessionCookies"
     let serverURL = URL(string: "https://docs.llun.dev")!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         userDefaults = UserDefaults(suiteName: suiteName)
         userDefaults.removePersistentDomain(forName: suiteName)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         userDefaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func makeCookie(name: String = "docs_sessionid", value: String = "fake-session-value") -> HTTPCookie {

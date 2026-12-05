@@ -1093,10 +1093,28 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             || pendingCompositionCommit != nil
     }
 
+    /// A key must be held: something is in flight, or keys held before it have not been typed yet.
+    /// UIKit can deliver the keyboard's next key re-entrantly while a barrier's result is shown,
+    /// before `replayIntents` runs; typed at once it overtook the held keys (` @grace` after a
+    /// mention chip became `@egrac`).
+    /// Two inputs go first anyway: the held key `replayIntents` itself types (`replayed`, passed down
+    /// its own call so a key UIKit delivers meanwhile still queues), and a stale step's retry
+    /// (`isRetrying`: any step — a key, paste, undo, Return split, slash item), which takes its
+    /// step's place ahead of the keys typed after it.
+    private func holdsKeys(replayed: Bool = false) -> Bool {
+        isBusy || (!intents.isEmpty && !replayed && !isRetrying)
+    }
+
     /// True while a command, a held key, a composition result or a reset is in flight.
     var hasInFlightWork: Bool {
         barrier != nil || hasUnansweredPrediction || !intents.isEmpty || !pendingCopies.isEmpty || awaitsReset
             || pendingCompositionCommit != nil || pendingSeed
+    }
+
+    /// Typing that has not reached the journal: in-flight work, marked text owning the view,
+    /// composition text not yet resolved, or a composing keyboard's direct character.
+    var hasUnsettledInput: Bool {
+        hasInFlightWork || compositionOwnsView || !composition.pendingRecoveries.isEmpty || directInsertion != nil
     }
 
     /// A prediction whose answer has not arrived (one queued behind a
@@ -1139,14 +1157,18 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         defer { if intents.isEmpty, barrier == nil { finishesInputAfterEditing = false } }
         guard !isBusy, !compositionOwnsView, !intents.isEmpty else { return }
         whileFinishingInputAfterEditing {
-            // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
-            while !isBusy, !compositionOwnsView, !intents.isEmpty {
-                switch intents.removeFirst() {
-                case .insert(let text): typeKey(text)
-                case .deleteBackward: deleteKey()
-                case .moveBlock(let id, let destination, let onSettled):
-                    if !moveBlock(id, to: destination, onSettled: onSettled) {
-                        onSettled?(false)
+            // One keyboard change, told after the loop: a key the keyboard delivers then comes
+            // after the held keys, typed or held behind the step one of them took.
+            asOneKeyboardChange {
+                // Held keys and queued drag moves wait for marked text too: they replay after it resolves.
+                while !isBusy, !compositionOwnsView, !intents.isEmpty {
+                    switch intents.removeFirst() {
+                    case .insert(let text): typeKey(text, replayed: true)
+                    case .deleteBackward: deleteKey(replayed: true)
+                    case .moveBlock(let id, let destination, let onSettled):
+                        if !moveBlock(id, to: destination, onSettled: onSettled) {
+                            onSettled?(false)
+                        }
                     }
                 }
             }
@@ -1213,25 +1235,25 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     // MARK: - Key input hooks (NativeTextView)
 
     /// A typed key: held while a barrier is in flight, else ordinary input.
-    func typeKey(_ text: String) {
+    func typeKey(_ text: String, replayed: Bool = false) {
         // Return during a composition commits it, whatever is in flight.
         if composition.isActive, text == "\n" || text == "\r" {
             insertNewline()
             return
         }
-        if isBusy {
+        if holdsKeys(replayed: replayed) {
             hold(.insert(text))
             return
         }
         guard let view else { return }
         if text == "\n" || text == "\r" {
-            insertNewline()
+            insertNewline(replayed: replayed)
         } else if text == "\t" {
-            insertTab()
+            insertTab(replayed: replayed)
         } else {
             let caret = view.selectedRange
             let blockID = surface.rangeIndex.entry(atUTF16: caret.location)?.blockID
-            let typed = replace(range: caret, with: text)
+            let typed = replace(range: caret, with: text, replayed: replayed)
             // A markdown prefix converts as its trailing space is typed, never
             // on paste or a multi-character insertion (those take other paths).
             if typed { shortcutCheckAfterTyping(text, blockID: blockID) }
@@ -1269,8 +1291,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// The delete key: held while a barrier is in flight.
-    func deleteKey() {
-        if isBusy {
+    func deleteKey(replayed: Bool = false) {
+        if holdsKeys(replayed: replayed) {
             hold(.deleteBackward)
             return
         }
@@ -1288,7 +1310,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             guard range.location > 0 else { return }
             range = (surface.storage.string as NSString).rangeOfComposedCharacterSequence(at: range.location - 1)
         }
-        replace(range: range, with: "")
+        replace(range: range, with: "", replayed: replayed)
     }
 
     func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -1350,7 +1372,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 with: NSRange(location: direct.range.location, length: direct.text.utf16.count)) == direct.text
         {
             surface.restoreStorage(blockID: blockID)
-            if isBusy {
+            if holdsKeys() {
                 // Behind a barrier, the keyboard's own character waits like any key.
                 selection.place(direct.range)
                 hold(.insert(direct.text))
@@ -1507,10 +1529,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// `marks`, when given, is the complete mark set the text carries (a link
-    /// edit); otherwise typing takes the marks at the caret.
+    /// edit); otherwise typing takes the marks at the caret. `replayed`: see `holdsKeys`.
     @discardableResult
     func replace(
-        range: NSRange, with text: String, marks: [TextMark]? = nil, holdWhenBusy: Bool = true
+        range: NSRange, with text: String, marks: [TextMark]? = nil, holdWhenBusy: Bool = true, replayed: Bool = false
     ) -> Bool {
         directInsertion = nil
         guard let view, view.isEditable, !isFrozen, !isDetached else { return false }
@@ -1523,7 +1545,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         // and deleting the character before it are held like keys.
         // Typing over a selection is held the same way and replays over the
         // selection then current.
-        if isBusy, holdWhenBusy {
+        if holdsKeys(replayed: replayed), holdWhenBusy {
             if range == view.selectedRange, !text.isEmpty {
                 hold(.insert(text))
                 return true
@@ -1709,7 +1731,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// replacement over a selection. While text is marked, Return commits the
     /// composition (PR03) and never splits it.
     @discardableResult
-    func insertNewline() -> Bool {
+    func insertNewline(replayed: Bool = false) -> Bool {
         directInsertion = nil
         guard let view, view.isEditable, !isFrozen, !isDetached else { return false }
         if composition.isActive {
@@ -1730,7 +1752,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             return true
         }
         let selection = view.selectedRange
-        if selection.length > 0, view.markedTextRange == nil { return replace(range: selection, with: "\n") }
+        if selection.length > 0, view.markedTextRange == nil {
+            return replace(range: selection, with: "\n", replayed: replayed)
+        }
         let effectiveSelection = clampedSourceRange(selection) ?? selection
         guard view.markedTextRange == nil, effectiveSelection.length == 0,
             let entry = surface.rangeIndex.entry(atUTF16: effectiveSelection.location),
@@ -1742,7 +1766,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             return false
         }
         // BlockNote's Enter in a code block inserts a line break in the block.
-        if isCode(entry.blockID) { return replace(range: effectiveSelection, with: "\n") }
+        if isCode(entry.blockID) { return replace(range: effectiveSelection, with: "\n", replayed: replayed) }
         let block = surface.blocks[position]
         // Plain `---`, `***`, `___` + Return converts the paragraph into a
         // divider; a ``` fence (with an optional language) becomes a code block.
@@ -1957,13 +1981,13 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// Hardware Tab: two spaces in a code block (BlockNote's
     /// `indentLineWithTab`), the next cell in a table, else `indent()`.
     @discardableResult
-    func insertTab() -> Bool {
+    func insertTab(replayed: Bool = false) -> Bool {
         if let tableMove { return compositionOwnsView ? false : tableMove(.next) || true }
         guard sourceKind != .inlineMath else { return false }
         guard let view else { return false }
         let effectiveSelection = clampedSourceRange(view.selectedRange) ?? view.selectedRange
         guard let entry = surface.rangeIndex.entry(atUTF16: effectiveSelection.location) else { return false }
-        return isCode(entry.blockID) ? replace(range: effectiveSelection, with: "  ") : indent()
+        return isCode(entry.blockID) ? replace(range: effectiveSelection, with: "  ", replayed: replayed) : indent()
     }
 
     /// Moves `id` and its nested subtree to `destination` as one durable,

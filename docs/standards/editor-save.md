@@ -368,8 +368,8 @@ markdown write endpoint**. Understand this before touching the save path:
   `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`), and
   `preparedVideoData` copies only a video's own video and audio samples into a new movie with no
   metadata (the export sharing filter alone keeps the device make and model, and a track whose
-  samples live in another file is refused; containers iOS cannot rewrite, such as WebM, and an
-  audio block's file go as picked)
+  samples live in another file is refused; containers iOS cannot rewrite, such as WebM, go as
+  picked; a 3G2 is written as a 3GP, the container iOS can write)
   (`VideoPreparationTests`). Anything
   ambiguous stays `.unknown` and renders **verbatim**: a relative url, an
   indented line, trailing text, a `]` in the alt, or a url with whitespace or
@@ -1889,8 +1889,8 @@ markdown write endpoint**. Understand this before touching the save path:
   `markedTextRange`) the card is hidden and nothing can be picked — the commit would
   overwrite an inserted chip.
   **Candidates are this device's caches only, and only what this account is known to
-  see** — neither metadata cache is cleared on sign-out and the children cache is not
-  account- or server-scoped, so reading them wholesale would offer the previous user's
+  see** — neither metadata cache is cleared on sign-out and the children cache is per
+  server but not account-scoped, so reading them wholesale would offer the previous user's
   titles (and write a dangling link into this account's document). So
   `EditorViewModel.nativePageLinkCandidates()` returns `subpages`; Home's cached lists
   (`DocumentCacheStore`, injected as `listCache`) only where a fetch for the signed-in

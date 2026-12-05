@@ -112,7 +112,7 @@ let pendingDraftClockTolerance: TimeInterval = 120
 /// account — a confirmed sign-in, a `/users/me/`, or a recovery while it is signed in — and files it
 /// there (`assignServerToDraftsOf`).
 final class PendingDraftStore {
-    private static let draftsKey = "dev.llun.Schrift.pendingDrafts"
+    static let draftsKey = "dev.llun.Schrift.pendingDrafts"
     private static let ownersAssignedKey = "dev.llun.Schrift.pendingDrafts.ownersAssigned"
     private static let earlierBlobCountKey = "dev.llun.Schrift.pendingDrafts.ownersAssigned.unreadableCount"
     private static let earlierBlobOwnerKey = "dev.llun.Schrift.pendingDrafts.ownersAssigned.unreadableOwner"

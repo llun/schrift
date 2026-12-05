@@ -67,7 +67,7 @@ final class DocumentPinDeletionTests: DocumentPinTestCase {
     func testDeleteCompletingDuringPinRequestCannotResurrectTheRowOrIntent() async {
         let gate = MockURLProtocol.ResponseGate()
         defer { gate.open() }
-        let log = stub(gate: gate)
+        _ = stub(gate: gate)
         let (coordinator, home, _, _, _) = environment()
         await home.toggleFavorite(row())
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }

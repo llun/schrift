@@ -15,20 +15,20 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
     private var cacheDirectory: URL!
     private var suiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("DeleteTests-\(UUID().uuidString)", isDirectory: true)
         suiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         for name in suiteNames {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct Environment {

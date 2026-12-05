@@ -16,19 +16,19 @@ final class PagesTreeViewModelTests: XCTestCase {
     private var defaults: UserDefaults!
     private var contentCacheDirectory: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "PagesTreeViewModelTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
         contentCacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("PagesTreeViewModelTests-\(UUID().uuidString)", isDirectory: true)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         defaults.removePersistentDomain(forName: suiteName)
         try? FileManager.default.removeItem(at: contentCacheDirectory)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixtures
@@ -937,5 +937,16 @@ final class PagesTreeViewModelTests: XCTestCase {
             viewModel.children[parentID],
             "the fetch predates the move, so its answer is discarded rather than installed")
         XCTAssertNil(env.cache.children(for: parentID), "and it must not reach the shared cache")
+    }
+
+    /// Production builds the drawer's subpage cache itself, bound to its client's server.
+    func testTheDefaultChildrenCacheIsBoundToTheClientsServer() throws {
+        let client = DocsAPIClient(
+            baseURL: try XCTUnwrap(URL(string: "https://other.example.org/api/v1.0/")),
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+
+        let viewModel = PagesTreeViewModel(rootID: rootID, client: client, userDefaults: defaults)
+
+        XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
     }
 }

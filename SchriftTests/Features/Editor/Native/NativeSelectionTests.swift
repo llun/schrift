@@ -265,7 +265,7 @@ final class NativeSelectionTests: NativeEditingTestCase {
 
 /// Records what the keyboard (`UITextView.inputDelegate`) is told.
 @MainActor
-private final class KeyboardInputDelegateSpy: NSObject, @preconcurrency UITextInputDelegate {
+private final class KeyboardInputDelegateSpy: NSObject, UITextInputDelegate {
     var events: [String] = []
     var depth = 0
     var strayCaretMoves = 0

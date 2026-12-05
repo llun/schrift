@@ -55,9 +55,8 @@ final class TableScaleTests: NativeEditingTestCase {
 
     private func editor(_ harness: Harness) async throws -> TableEditorViewController {
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()

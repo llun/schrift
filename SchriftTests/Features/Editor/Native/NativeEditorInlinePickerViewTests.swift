@@ -15,10 +15,10 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
     private let origin = "https://docs.example.org"
     private var windows: [(window: UIWindow, previous: UIWindow?)] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         windows.removeAll()
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     @MainActor
@@ -34,11 +34,11 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
 
     @MainActor
     @discardableResult
-    private func hostController(_ controller: UIViewController) -> UIWindow {
+    private func hostController(_ controller: UIViewController) throws -> UIWindow {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: controller)
         window.makeKeyAndVisible()
@@ -388,7 +388,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
                 documentTitle: { [model = env.model] id in model.cachedDocumentTitle(for: id) },
                 inlinePickerSource: source
             ).environment(LocalizationStore()))
-        _ = hostController(hosting)
+        _ = try hostController(hosting)
 
         let input = try XCTUnwrap(session.input)
         await waitUntil { input.inlinePickerSource != nil }
@@ -469,7 +469,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
                 documentTitle: { env.model.cachedDocumentTitle(for: $0) },
                 inlinePickerSource: source
             ).environment(LocalizationStore()))
-        _ = hostController(hosting)
+        _ = try hostController(hosting)
 
         let input = try XCTUnwrap(session.input)
         await waitUntil { input.inlinePickerSource != nil }
@@ -585,7 +585,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
                 genBox: genBox,
                 registry: registry,
                 loc: loc))
-        _ = hostController(hosting)
+        _ = try hostController(hosting)
 
         let scopeA = ReplicaScope(
             serverOrigin: origin, ownerUserID: owner, org: "docs", documentID: docID)
@@ -635,7 +635,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "/accesses/"), 2)
         await sessionA.close().value
         await sessionB.close().value
-        await registry.drainAll()
+        registry.drainAll()
         dismissHostedWindows()
         await Task.yield()
     }

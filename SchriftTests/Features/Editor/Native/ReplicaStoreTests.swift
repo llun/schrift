@@ -321,6 +321,18 @@ final class ReplicaStoreTests: XCTestCase {
             FileManager.default.fileExists(atPath: directory.path), "no replica directory exists without a marker")
     }
 
+    /// A replica folder that exists but cannot be listed holds unknown work: no scan reports it
+    /// empty and no repair writes a marker from it. A missing folder holds nothing.
+    func testAnUnlistableReplicaFolderIsUnknownNotEmpty() throws {
+        let (store, ownership) = ownedStore()
+        XCTAssertEqual(store.unsentScopes(), [])
+        XCTAssertTrue(FileManager.default.createFile(atPath: directory.path, contents: Data()))
+
+        XCTAssertNil(store.unsentScopes())
+        XCTAssertFalse(store.repairOwnership())
+        XCTAssertFalse(ownership.hasData)
+    }
+
     func testLostMarkerDataWithReplicaFilesIsUnreadable() throws {
         let (store, ownership) = ownedStore()
         XCTAssertEqual(store.ownership(documentID: scope.documentID, serverOrigin: scope.serverOrigin), .none)

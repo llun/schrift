@@ -29,7 +29,7 @@ final class TableSelectionTests: NativeEditingTestCase {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let previous = scene?.windows.first(where: \.isKeyWindow)
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()
@@ -301,9 +301,8 @@ final class TableSelectionTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
         editor.serverOrigin = "https://example.test"
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let window =
-            scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            try makeTestWindow()
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         window.rootViewController = UINavigationController(rootViewController: editor)
         window.makeKeyAndVisible()

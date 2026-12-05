@@ -38,15 +38,15 @@ final class LaunchPreferencesTests: XCTestCase {
     private let namespaceKey = "dev.llun.Schrift.imageCacheSessionID"
     private let legacyKey = "dev.llun.Schrift.cachedSharedByMeDocuments"
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = "LaunchPreferencesTests.\(UUID())"
         defaults = LaunchDefaults(suiteName: suite)!
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func authenticatedKeychain() throws -> FakeKeychainStore {

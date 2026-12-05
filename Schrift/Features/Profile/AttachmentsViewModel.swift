@@ -99,7 +99,7 @@ final class AttachmentsViewModel {
     private let readContents: (@Sendable () async -> [CachedDocumentContent])?
     /// The cache is one folder per account and this view model outlives a re-login (it is
     /// `MainTabView` state), so each load asks for the folder of the account in front of it.
-    private let contentCache: DocumentContentCacheStore
+    let contentCache: DocumentContentCacheStore
     private let signedInUser: SignedInUserStore
     /// The account the groups on screen were read for.
     private var loadedOwner: UUID?
@@ -115,13 +115,13 @@ final class AttachmentsViewModel {
     /// `readContents` replaces the cache read (tests hold it open to order two
     /// loads); nil reads `contentCache`.
     init(
-        contentCache: DocumentContentCacheStore = DocumentContentCacheStore(), serverOrigin: String,
+        contentCache: DocumentContentCacheStore? = nil, serverOrigin: String,
         signedInUser: SignedInUserStore = SignedInUserStore(),
         isPendingDelete: @escaping @MainActor (UUID) -> Bool = { _ in false },
         readContents: (@Sendable () async -> [CachedDocumentContent])? = nil
     ) {
         self.readContents = readContents
-        self.contentCache = contentCache
+        self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: serverOrigin)
         self.signedInUser = signedInUser
         self.serverOrigin = serverOrigin
         self.isPendingDelete = isPendingDelete

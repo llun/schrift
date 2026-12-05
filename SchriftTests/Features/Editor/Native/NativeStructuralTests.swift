@@ -479,7 +479,7 @@ final class NativeStructuralTests: DocumentEngineTestCase {
         let harness = try await makeHarness(blocks)
         addTeardownBlock { await harness.close() }
         let session = harness.session
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
         session.textView.frame = window.bounds
         window.addSubview(session.textView)
         window.isHidden = false

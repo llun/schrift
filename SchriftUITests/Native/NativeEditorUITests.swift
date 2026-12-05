@@ -1445,13 +1445,12 @@ final class NativeEditorUITests: XCTestCase {
         editor.typeText(" @grace")
         let graceRow = app.buttons["editor.mentionPicker.row.bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"]
         XCTAssertTrue(graceRow.waitForExistence(timeout: 5))
-        // Line 2 wraps `@grace`; tap the start of line 1 (`user@example.com`) beside the caret block's
-        // drag handle, centred on that line. A fixed offset into the editor missed it once iOS 27 moved the editor.
+        // Tap the start of the paragraph's first line (`user@example.com`), away from `@grace`. The drag
+        // handle is centred on that line, so its frame follows the layout rather than a fixed offset.
         let handle = app.descendants(matching: .any)["nativeEditor.dragHandle"].firstMatch
         XCTAssertTrue(handle.waitForExistence(timeout: 5))
-        XCTAssertTrue(handle.waitForStableFrame())
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: handle.frame.maxX + 8, dy: handle.frame.midY)).tap()
+        editor.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 22, dy: handle.frame.midY - editor.frame.minY)).tap()
         XCTAssertTrue(mentionPicker.waitForNonExistence(timeout: 5), "Tapping outside dismisses mention picker")
         XCTAssertTrue(waitForText(of: editor, containing: "@grace"))
         XCTAssertFalse(text(of: editor).contains("Mention: @Grace"), "dismissing writes no chip: \(text(of: editor))")

@@ -141,7 +141,8 @@ final class ReplicaStore: Sendable {
     private func repairOwnershipLocked(draftScopes: [ReplicaScope]) -> Bool {
         guard let ownershipStore else { return false }
         var candidates = draftScopes.map { (scope: $0, hasOutbox: false) }
-        for entry in replicaFolders() {
+        guard let folders = listedReplicaFolders() else { return false }
+        for entry in folders {
             switch read(folder: entry) {
             case .uncommitted: continue
             case .unreadable: return false
@@ -210,8 +211,14 @@ final class ReplicaStore: Sendable {
         case manifest(ReplicaManifest)
     }
 
-    private func replicaFolders() -> [URL] {
-        let entries = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    private func replicaFolders() -> [URL] { listedReplicaFolders() ?? [] }
+
+    /// nil when the store's folder exists but cannot be listed: what it holds is then unknown,
+    /// not absent. A missing folder holds nothing.
+    private func listedReplicaFolders() -> [URL]? {
+        guard fileManager.fileExists(atPath: directory.path) else { return [] }
+        guard let entries = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return nil }
         return entries.filter { $0.pathExtension != "removed" }
     }
 
@@ -515,6 +522,27 @@ final class ReplicaStore: Sendable {
             && isProvisionalCleanLocked(in: folder, committed: committed)
     }
 
+    /// The scopes of replicas holding unsent edits (an outbox or uncommitted provisional text),
+    /// or nil when the store's folder cannot be listed or a folder cannot be read: whose work it
+    /// holds is then unknown.
+    func unsentScopes() -> [ReplicaScope]? {
+        Self.io.withLock { _ in
+            var scopes: [ReplicaScope] = []
+            guard let folders = listedReplicaFolders() else { return nil }
+            for entry in folders {
+                switch read(folder: entry) {
+                case .uncommitted: continue
+                case .unreadable: return nil
+                case .manifest(let manifest):
+                    if !isCleanLocked(manifest: manifest, in: entry, keepingDocumentIDs: []) {
+                        scopes.append(manifest.scope)
+                    }
+                }
+            }
+            return scopes
+        }
+    }
+
     /// Removes only clean, valid replicas for the leaving account/origin that have
     /// no unsent outbox, no uncommitted provisional recovery text, and no protected
     /// document ids (`keepingDocumentIDs`). Dirty, provisional, conflicted, or
@@ -546,6 +574,38 @@ final class ReplicaStore: Sendable {
             }
             return removed
         }
+    }
+
+    /// Removes `scope`'s replica and its owner marker only while it is clean, as
+    /// `purgeCleanReplicas` judges it. Returns whether it was removed.
+    @MainActor
+    func removeIfClean(
+        for scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
+    ) -> Bool {
+        Self.io.withLock { _ in
+            guard isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+            else { return false }
+            return (try? removeLocked(for: scope)) != nil
+        }
+    }
+
+    /// Whether `removeIfClean` would remove `scope`'s replica now (an unreadable manifest or
+    /// `provisional.json` is not clean).
+    @MainActor
+    func isClean(_ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>) -> Bool {
+        Self.io.withLock { _ in
+            isCleanLocked(scope, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
+        }
+    }
+
+    private func isCleanLocked(
+        _ scope: ReplicaScope, keepingDocumentIDs: Set<UUID>, keepingScopes: Set<ReplicaScope>
+    ) -> Bool {
+        guard let entry = try? folder(for: scope), case .manifest(let manifest) = read(folder: entry) else {
+            return false
+        }
+        return isCleanLocked(
+            manifest: manifest, in: entry, keepingDocumentIDs: keepingDocumentIDs, keepingScopes: keepingScopes)
     }
 
     /// Evicts least-recently-opened clean replicas until total bytes on disk are at

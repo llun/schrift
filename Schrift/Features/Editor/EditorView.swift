@@ -272,13 +272,24 @@ func nativeEditorReopensOnSignInChange(route: NativeEditorOpen.Route) -> Bool {
     }
 }
 
+/// Whether an open that settled on `route` lists the page's subpages. A tombstoned page shows its
+/// cached body and the undo banner, and one the server no longer serves had its rows cleared: there
+/// is nothing to list.
+func nativeOpenListsChildren(route: NativeEditorOpen.Route) -> Bool {
+    switch route {
+    case .readOnly(.pendingDelete), .unavailable(.noLongerAvailable): return false
+    case .loading, .native, .waitingClassicEdits, .preservedUnavailable, .unavailable, .readOnly: return true
+    }
+}
+
 /// Presents the route NativeEditorOpen selects at each open or reopen.
 struct EditorView: View {
     let viewModel: EditorViewModel
     let reach: LinkReach
     let serverHost: String
     let serverOrigin: String
-    var childrenCache: DocumentChildrenCacheStore = DocumentChildrenCacheStore()
+    /// The Pages drawer's store; nil reads the view model's, which is bound to its server.
+    var childrenCache: DocumentChildrenCacheStore? = nil
     var linkRole: LinkRole? = nil
     var initialIsFavorite: Bool = false
     var pinRow: Document? = nil
@@ -313,7 +324,7 @@ struct EditorView: View {
                     reach: reach,
                     serverHost: serverHost,
                     serverOrigin: serverOrigin,
-                    childrenCache: childrenCache,
+                    childrenCache: childrenCache ?? viewModel.childrenCache,
                     linkRole: linkRole,
                     initialIsFavorite: initialIsFavorite,
                     pinRow: pinRow,
@@ -428,8 +439,7 @@ struct EditorView: View {
             canMention: pinRow?.abilities.mention == true)
         guard !Task.isCancelled else { return }
         syncMentionLoader()
-        // A tombstoned page shows its cached body and the undo banner; there is nothing to list.
-        if case .readOnly(.pendingDelete) = nativeOpen.route { return }
+        guard nativeOpenListsChildren(route: nativeOpen.route) else { return }
         await viewModel.loadChildren()
     }
 

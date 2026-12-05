@@ -40,21 +40,21 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
         }
     }
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("DocumentSaveCoordinatorTests.\(UUID().uuidString)", isDirectory: true)
         draftSuiteNames = []
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         cacheDirectory = nil
         for suiteName in draftSuiteNames {
             UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     func makeCoordinator(
@@ -73,7 +73,9 @@ class DocumentSaveCoordinatorTestCase: XCTestCase {
         // One folder per account, keyed on this suite's identity, when a test switches accounts.
         let contentCache =
             accountScopedCache
-            ? DocumentContentCacheStore(root: cacheDirectory, userDefaults: UserDefaults(suiteName: suiteName)!)
+            ? DocumentContentCacheStore(
+                root: cacheDirectory, serverOrigin: client.serverOrigin,
+                userDefaults: UserDefaults(suiteName: suiteName)!)
             : DocumentContentCacheStore(directory: cacheDirectory)
         // Isolate the owner marker and replica storage: the defaults would
         // otherwise be `UserDefaults.standard` and Application Support, where a

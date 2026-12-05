@@ -52,7 +52,7 @@ final class SharedViewModel {
     /// app). Offline means cache only, no request, no error; its token discards a response that
     /// crossed an offline/reconnect flip.
     let availability: OnlineAvailability
-    private let cache: DocumentCacheStore
+    let cache: DocumentCacheStore
     /// Optional: nil simply means "no queued deletions to annotate here", which is what every
     /// existing call site and `#Preview` gets.
     private let saveCoordinator: DocumentSaveCoordinator?
@@ -109,7 +109,7 @@ final class SharedViewModel {
 
     init(
         client: DocsAPIClient,
-        cache: DocumentCacheStore = DocumentCacheStore(),
+        cache: DocumentCacheStore? = nil,
         userDefaults: UserDefaults = .standard,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
@@ -118,7 +118,7 @@ final class SharedViewModel {
     ) {
         self.now = now
         self.client = client
-        self.cache = cache
+        self.cache = cache ?? DocumentCacheStore(serverOrigin: client.serverOrigin)
         self.availability = availability ?? OnlineAvailability(userDefaults: userDefaults)
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser
@@ -130,15 +130,15 @@ final class SharedViewModel {
             self?.dropDeletedDocument(documentID)
         }
 
-        if let withMe = cache.loadSharedWithMeDocuments() {
+        if let withMe = self.cache.loadSharedWithMeDocuments() {
             // Not `reseededSession(for:)`, which reads observed state: this initializer runs in a
             // view's body (`MainTabView`). See `HomeViewModel.init`.
             rowsSession =
-                cache.sharedWithMeDocumentsOwner().map {
+                self.cache.sharedWithMeDocumentsOwner().map {
                     SignedInSession(userID: $0, epoch: signedInUser.epoch)
                 } ?? SignedInSession(userID: nil, epoch: -1)
             rawDocuments = withMe
-            totalCount = cache.loadSharedWithMeTotalCount()
+            totalCount = self.cache.loadSharedWithMeTotalCount()
             hasLoaded = true
         }
     }

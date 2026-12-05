@@ -375,7 +375,7 @@ private func previewViewModel(variant: String) -> PagesTreeViewModel {
 
     let rootID = UUID()
     let guide = document("Onboarding guide", numchild: 2)
-    let cache = DocumentChildrenCacheStore(userDefaults: defaults)
+    let cache = DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
     cache.save([guide, document("Release notes"), document("")], for: rootID)
     cache.save([document("Week one"), document("Week two", numchild: 1)], for: guide.id)
 

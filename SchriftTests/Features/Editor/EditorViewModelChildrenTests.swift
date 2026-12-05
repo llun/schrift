@@ -13,15 +13,15 @@ final class EditorViewModelChildrenTests: XCTestCase {
     /// The per-view-model suites, cleaned up so each test leaves no plist behind.
     private var suiteNames: [String] = []
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("EditorViewModelChildrenTests.\(UUID().uuidString)", isDirectory: true)
         childrenSuiteName = "EditorViewModelChildrenTests.children.\(UUID().uuidString)"
         childrenCache = DocumentChildrenCacheStore(userDefaults: UserDefaults(suiteName: childrenSuiteName)!)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: cacheDirectory)
         UserDefaults(suiteName: childrenSuiteName)?.removePersistentDomain(forName: childrenSuiteName)
@@ -29,7 +29,7 @@ final class EditorViewModelChildrenTests: XCTestCase {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
         suiteNames.removeAll()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeViewModel(
@@ -691,5 +691,59 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .create_needs_online)
         XCTAssertEqual(log.methods.count, 0)
         XCTAssertEqual(viewModel.saveCoordinator.pendingCreatesVersion, 0, "nothing minted")
+    }
+
+    /// Another server's subpages for this same page id are not this page's: the open seeds none of
+    /// them, while a subpage created here offline still shows (it comes from the pending create).
+    func testAnotherServersSubpagesAreNotSeededButLocalOnesShow() async throws {
+        let otherServer = DocumentChildrenCacheStore(
+            userDefaults: UserDefaults(suiteName: childrenSuiteName)!, serverOrigin: "https://other.example.org")
+        otherServer.save(
+            [try decodeChild(id: "5a5a5a5a-5a5a-4a5a-8a5a-5a5a5a5a5a5a", title: "Other server child")], for: documentID)
+        let suite = "EditorViewModelChildrenTests.path.\(UUID().uuidString)"
+        suiteNames.append(suite)
+        let path = FakeNetworkPath(userDefaults: UserDefaults(suiteName: suite)!)
+        let viewModel = makeViewModel(
+            signedInUserID: UUID(uuidString: "11111111-1111-4111-8111-111111111111"),
+            availability: path.availability)
+        viewModel.saveCoordinator.noteServerConfig(ServerConfig(releaseVersion: "6.0.0"))
+        path.setSatisfied(false)
+        await waitUntil { path.availability.isOffline }
+
+        viewModel.seedNativeMetadataIfNeeded()
+
+        XCTAssertNil(viewModel.subpages, "another server's list for the same id is never seeded")
+
+        let child = await viewModel.addSubpage()
+
+        XCTAssertEqual(viewModel.mergedSubpages?.map(\.id), [try XCTUnwrap(child).id], "a local subpage still shows")
+    }
+
+    /// Production builds the editor's list stores itself, bound to its client's server.
+    func testTheDefaultListStoresAreBoundToTheClientsServer() {
+        let client = DocsAPIClient(
+            baseURL: URL(string: "https://other.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let suiteName = "EditorViewModelChildrenTests.\(UUID().uuidString)"
+        suiteNames.append(suiteName)
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let coordinator = DocumentSaveCoordinator(
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: ReplicaStore(
+                directory: cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            backgroundTasks: .noop, sleep: neverSleep)
+
+        let viewModel = EditorViewModel(
+            client: client, documentID: documentID, title: "Doc", saveCoordinator: coordinator,
+            signedInUser: SignedInUserStore(userDefaults: defaults),
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory))
+
+        XCTAssertEqual(viewModel.listCache.serverOrigin, "https://other.example.org")
+        XCTAssertEqual(viewModel.childrenCache.serverOrigin, "https://other.example.org")
     }
 }
