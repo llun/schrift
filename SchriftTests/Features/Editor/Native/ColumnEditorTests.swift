@@ -777,6 +777,126 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertTrue(col1.textView.blockControls.uploadingBlocks.contains(ids[0]))
         XCTAssertTrue(labels(in: col1.textView).contains(uploadingLabel))
     }
+
+    /// A held upload inside a column mirrors determinate progress through `NativeBlockControls`'s
+    /// observation loop into the realised card's `UIProgressView` and clears once committed.
+    func testColumnEditorMirrorsUploadProgressIntoRealisedCard() async throws {
+        let harness = try await makeHarness(state: try fixture("two"))
+        addTeardownBlock { await harness.close() }
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let storeSuite = "ColumnEditorProgressTests.\(UUID().uuidString)"
+        let storeDefaults = try XCTUnwrap(UserDefaults(suiteName: storeSuite))
+        let scope = harness.scope
+        let owner = scope.ownerUserID
+        SignedInUserStore(userDefaults: storeDefaults).remember(owner)
+        var abilities = DocumentAbilities()
+        abilities.update = true
+        let doc = Document(
+            id: scope.documentID, title: "Doc", excerpt: nil, abilities: abilities, linkReach: .restricted,
+            linkRole: .reader, isFavorite: false, depth: 1, numchild: 0, path: "0001", createdAt: Date(),
+            updatedAt: Date(), userRole: nil, creator: nil)
+        DocumentCacheStore(userDefaults: storeDefaults).saveRecentDocuments([doc], fetchedFor: owner)
+        addTeardownBlock {
+            MockURLProtocol.reset()
+            try? FileManager.default.removeItem(at: dir)
+            UserDefaults(suiteName: storeSuite)?.removePersistentDomain(forName: storeSuite)
+        }
+
+        let uploadGate = MockURLProtocol.ResponseGate()
+        let mediaPath =
+            "/media/\(scope.documentID.uuidString.lowercased())/attachments/5f0f6a54-0b1d-4a8e-9f8c-3d2e1f0a9b8c.pdf"
+        MockURLProtocol.stubHandler = { request in
+            let url = request.url?.absoluteString ?? ""
+            if request.httpMethod == "POST", url.contains("attachment-upload") {
+                return .init(
+                    statusCode: 201, headers: [:],
+                    body: Data(#"{"file": "/api/v1.0/documents/x/media-check/?key=k.pdf"}"#.utf8), error: nil,
+                    releasedBy: uploadGate, uploadProgressSteps: [(sent: 55, total: 100)])
+            }
+            return .init(
+                statusCode: 200, headers: [:],
+                body: Data(#"{"status": "ready", "file": "\#(mediaPath)"}"#.utf8), error: nil)
+        }
+
+        let origin = scope.serverOrigin
+        let client = DocsAPIClient(
+            baseURL: URL(string: origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let attachments = PendingAttachmentStore(
+            userDefaults: storeDefaults, directory: dir.appendingPathComponent("bytes"))
+        let queue = DocumentSaveCoordinator(
+            client: client, draftStore: PendingDraftStore(userDefaults: storeDefaults, serverOrigin: origin),
+            replicaStore: harness.store,
+            contentCache: DocumentContentCacheStore(directory: dir.appendingPathComponent("cache")),
+            createStore: PendingDocumentCreateStore(userDefaults: storeDefaults),
+            attachmentStore: attachments, listCache: DocumentCacheStore(userDefaults: storeDefaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: storeDefaults), serverOrigin: origin,
+            mediaCheckMaxAttempts: 1, mediaCheckRetryInterval: .milliseconds(1),
+            backgroundTasks: .noop, isOnline: { true }, sleep: neverSleep)
+        let registry = NativeSessionRegistry()
+        queue.nativeSessions = registry
+        queue.nativeCommitAttempts = 5
+        queue.nativeCommitInterval = .milliseconds(10)
+        addTeardownBlock { await registry.closeAll().value }
+        let uploads = NativeMediaUploads(scope: scope, queue: queue)
+
+        let model = ColumnEditorModel(document: harness.session, groupID: "cl")
+        addTeardownBlock { model.close() }
+
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let loc = LocalizationStore(userDefaults: defaults)
+        loc.language = .english
+        let host = UIHostingController(
+            rootView: ColumnEditorScreen(model: model, serverOrigin: origin, uploads: uploads).environment(loc))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        window.rootViewController = host
+        window.isHidden = false
+        windows.append(window)
+        await waitUntil {
+            host.view.layoutIfNeeded()
+            return model.isLoaded && model.columns.count == 2 && model.columns.allSatisfy { $0.textView.window != nil }
+        }
+
+        let col1 = model.columns[0]
+        let input1 = try XCTUnwrap(col1.input)
+        var inserted: [String]?
+        let ok = await col1.run {
+            input1.insertMediaBatch(nodes: ["pdf"], at: "b2", placement: .replaceOrAfter) { inserted = $0 }
+        }
+        XCTAssertTrue(ok)
+        let blockID = try XCTUnwrap(inserted?.first)
+
+        let slot = MediaBlock.Slot(node: "pdf", url: "")
+        await uploads.start(
+            .file {
+                PreparedAttachmentFile(
+                    fileName: "notes.pdf", contentType: "application/pdf", data: Data("%PDF-1.4".utf8))
+            },
+            into: blockID, slot: slot, in: col1)?.value
+
+        func realisedCard() -> NativeAttachmentView? {
+            col1.textView.blockControls.visibleAttachmentViews.first { $0.content.blockID == blockID }
+        }
+        await waitUntil {
+            host.view.layoutIfNeeded()
+            return col1.textView.blockControls.uploadProgress[blockID] == 0.55
+                && realisedCard()?.uploadProgressView?.isHidden == false
+        }
+        let card = try XCTUnwrap(realisedCard())
+        XCTAssertEqual(try XCTUnwrap(card.uploadProgressView?.progress), 0.55, accuracy: 0.001)
+        let expectedPercent = 0.55.formatted(.percent.precision(.fractionLength(0)))
+        XCTAssertEqual(
+            card.accessibilityValue, "\(col1.textView.blockControls.labels.mediaUploading), \(expectedPercent)")
+
+        uploadGate.open()
+        await waitUntil {
+            host.view.layoutIfNeeded()
+            return uploads.record(blockID) == nil && col1.textView.blockControls.uploadProgress[blockID] == nil
+        }
+        XCTAssertTrue(card.uploadProgressView?.isHidden ?? true)
+    }
 }
 
 extension ColumnEditorTests {

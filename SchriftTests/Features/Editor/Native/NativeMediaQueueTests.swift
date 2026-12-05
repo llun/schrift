@@ -46,6 +46,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
         let mediaPath = Locked(NativeMediaQueueTests.mediaPath)
         let offline = Locked(false)
         let gate = Locked<MockURLProtocol.ResponseGate?>(nil)
+        let uploadProgressSteps = Locked<[(sent: Int64, total: Int64)]>([])
         /// `documents/{id}/`'s `abilities.update`; nil fails as a transport error (the gate falls
         /// back to the Home lists). `documentStatus` other than 200 answers that status instead;
         /// `answeredID` is the id the answer names; `documentGate` holds it.
@@ -154,7 +155,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
                 return .init(
                     statusCode: server.uploadStatus.value, headers: [:],
                     body: Data(#"{"file": "/api/v1.0/documents/x/media-check/?key=k.png"}"#.utf8), error: nil,
-                    releasedBy: server.gate.value)
+                    releasedBy: server.gate.value, uploadProgressSteps: server.uploadProgressSteps.value)
             case "GET" where url.hasSuffix("documents/\(Self.documentID.uuidString.lowercased())/"):
                 if server.documentStatus.value != 200 {
                     return .init(statusCode: server.documentStatus.value, headers: [:], body: Data(), error: nil)
@@ -1332,5 +1333,117 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             XCTAssertEqual(MediaBlock.string("url", in: block.props), Self.mediaURL)
         }
         await editor.close().value
+    }
+
+    /// Determinate upload progress updates while an upload is in flight, stays scoped to the
+    /// owning account, rejects stale run tokens and regressions, and clears on commit, failure,
+    /// retry, offline wait, and mid-flight discard.
+    func testNativeUploadProgressLifecycleAndStaleTokenGuard() async throws {
+        // 1. In-flight progress updates, account isolation, and clearing on commit.
+        do {
+            let server = Server()
+            server.gate.value = MockURLProtocol.ResponseGate()
+            server.uploadProgressSteps.value = [(sent: 40, total: 100)]
+            let app = launch(try makeDevice(), server: server)
+            let editor = try await openEditor(app)
+            let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+            let otherScope = ReplicaScope(
+                serverOrigin: Self.origin, ownerUserID: UUID(), org: "docs", documentID: Self.documentID)
+            let otherUploads = NativeMediaUploads(scope: otherScope, queue: app.coordinator)
+
+            await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
+            let record = try XCTUnwrap(uploads.record("mx"))
+
+            await waitUntil { app.coordinator.nativeUploadProgress[record.localID] == 0.4 }
+            XCTAssertEqual(uploads.uploadProgress(for: "mx"), 0.4)
+            XCTAssertEqual(uploads.uploadProgress, ["mx": 0.4])
+            XCTAssertTrue(otherUploads.uploadProgress.isEmpty, "another account must never see this upload's progress")
+            XCTAssertNil(otherUploads.uploadProgress(for: "mx"))
+
+            // A stale run token cannot overwrite the active run's progress.
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: UUID(), documentID: record.documentID, fraction: 0.9)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.4)
+            // Nor can the live run once its record moved to another document (a rekey).
+            let token = try XCTUnwrap(app.coordinator.nativeRuns[record.localID])
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: token, documentID: UUID(), fraction: 0.9)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.4)
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: token, documentID: record.documentID, fraction: 0.5)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.5, "the live run still reports")
+
+            server.gate.value?.open()
+            await waitUntil { uploads.record("mx") == nil }
+            XCTAssertNil(app.coordinator.nativeUploadProgress[record.localID])
+            XCTAssertTrue(uploads.uploadProgress.isEmpty)
+            await editor.close().value
+        }
+
+        // 2. Failure clears progress; retry restarts from zero and rejects a stale token; mid-flight discard clears.
+        do {
+            let server = Server()
+            let failGate = MockURLProtocol.ResponseGate()
+            server.gate.value = failGate
+            server.uploadStatus.value = 413
+            server.uploadProgressSteps.value = [(sent: 60, total: 100)]
+            let app = launch(try makeDevice(), server: server)
+            let editor = try await openEditor(app)
+            let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+
+            await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
+            let record = try XCTUnwrap(uploads.record("mx"))
+            await waitUntil { uploads.uploadProgress(for: "mx") == 0.6 }
+
+            failGate.open()
+            await waitUntil { uploads.failedBlocks.contains("mx") }
+            XCTAssertNil(app.coordinator.nativeUploadProgress[record.localID])
+            XCTAssertNil(uploads.uploadProgress(for: "mx"))
+            XCTAssertTrue(uploads.uploadProgress.isEmpty)
+
+            // Retry starts fresh from 0.2 (lower than the failed attempt's 0.6).
+            let retryGate = MockURLProtocol.ResponseGate()
+            server.gate.value = retryGate
+            server.uploadStatus.value = 201
+            server.uploadProgressSteps.value = [(sent: 20, total: 100)]
+            uploads.retry("mx")
+            await waitUntil { uploads.uploadProgress(for: "mx") == 0.2 }
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.2)
+
+            // Stale callback from the prior attempt cannot overwrite the retry.
+            app.coordinator.updateNativeUploadProgress(
+                record.localID, runToken: UUID(), documentID: record.documentID, fraction: 0.85)
+            XCTAssertEqual(app.coordinator.nativeUploadProgress[record.localID], 0.2)
+
+            // Mid-flight discard clears progress immediately.
+            uploads.discard("mx")
+            XCTAssertNil(app.coordinator.nativeUploadProgress[record.localID])
+            XCTAssertTrue(uploads.uploadProgress.isEmpty)
+            retryGate.open()
+            await editor.close().value
+        }
+
+        // 3. Offline wait clears progress and exposes nil while waiting.
+        do {
+            let server = Server()
+            let offlineGate = MockURLProtocol.ResponseGate()
+            server.gate.value = offlineGate
+            server.uploadProgressSteps.value = [(sent: 35, total: 100)]
+            server.uploadStatus.value = 503
+            let app = launch(try makeDevice(), server: server, online: false)
+            let editor = try await openEditor(app)
+            let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+
+            await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
+            let record = try XCTUnwrap(uploads.record("mx"))
+            await waitUntil { uploads.uploadProgress(for: "mx") == 0.35 }
+
+            offlineGate.open()
+            await waitUntil { app.coordinator.nativeWaiting.contains(record.localID) }
+            XCTAssertNil(app.coordinator.nativeUploadProgress[record.localID])
+            XCTAssertNil(uploads.uploadProgress(for: "mx"))
+            XCTAssertTrue(uploads.uploadProgress.isEmpty)
+            await editor.close().value
+        }
     }
 }

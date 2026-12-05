@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 import UIKit
 
@@ -352,8 +353,15 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     /// Another site's video or audio (or this server's, off the attachment shape) downloads
     /// through this cookie-free client before it plays.
     var remoteMedia = RemoteMediaClient.shared
-    /// The editor's uploads: a queued upload's card plays its local bytes.
-    var mediaUploads: NativeMediaUploads? { textView?.inputCoordinator?.mediaUploads }
+    /// The editor's uploads: a queued upload's card plays its local bytes, and active uploads
+    /// mirror determinate progress here without re-rendering SwiftUI's text canvas.
+    weak var observedUploads: NativeMediaUploads? {
+        didSet {
+            guard observedUploads !== oldValue else { return }
+            syncUploadProgressObservation()
+        }
+    }
+    var mediaUploads: NativeMediaUploads? { observedUploads ?? textView?.inputCoordinator?.mediaUploads }
     /// A tap (or VoiceOver action) on an enabled inline page link chip opens
     /// that document (PR13c1), with the target UUID and optional `blockId`.
     var onOpenDocument: ((UUID, String) -> Void)?
@@ -366,6 +374,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         didSet {
             guard uploadingBlocks != oldValue else { return }
             for view in attachmentViews.allObjects { view.applyUploadState() }
+            syncUploadProgressObservation()
         }
     }
     var waitingUploads: Set<String> = [] {
@@ -378,6 +387,46 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         didSet {
             guard failedUploads != oldValue else { return }
             for view in attachmentViews.allObjects { view.applyUploadState() }
+        }
+    }
+    /// Determinate upload progress (0...1) per block id; updates only the realised card for each
+    /// changed block without touching `NSTextStorage` or SwiftUI.
+    var uploadProgress: [String: Double] = [:] {
+        didSet {
+            guard uploadProgress != oldValue else { return }
+            for view in attachmentViews.allObjects {
+                let id = view.content.blockID
+                if uploadProgress[id] != oldValue[id] {
+                    view.applyUploadState()
+                }
+            }
+        }
+    }
+    private var uploadProgressObservationID = 0
+
+    private func syncUploadProgressObservation() {
+        uploadProgressObservationID &+= 1
+        guard !uploadingBlocks.isEmpty, let uploads = observedUploads else {
+            if !uploadProgress.isEmpty { uploadProgress = [:] }
+            return
+        }
+        observeUploadProgress(uploads, generation: uploadProgressObservationID)
+    }
+
+    private func observeUploadProgress(_ uploads: NativeMediaUploads, generation: Int) {
+        guard generation == uploadProgressObservationID, !uploadingBlocks.isEmpty, observedUploads === uploads else {
+            return
+        }
+        let next = withObservationTracking {
+            uploads.uploadProgress
+        } onChange: { [weak self, weak uploads] in
+            Task { @MainActor [weak self, weak uploads] in
+                guard let self, let uploads else { return }
+                self.observeUploadProgress(uploads, generation: generation)
+            }
+        }
+        if uploadProgress != next {
+            uploadProgress = next
         }
     }
     /// Every preview view TextKit realised: the bounded-realisation seam.

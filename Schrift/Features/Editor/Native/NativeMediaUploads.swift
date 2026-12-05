@@ -23,8 +23,10 @@ final class NativeMediaUploads {
     /// nil when the server gave none): `uploadAttachment` then
     /// `readyMediaURLString` (`DocsAPIClient.mediaUploader`).
     typealias Upload =
-        @Sendable (_ documentID: UUID, _ fileName: String, _ contentType: String, _ data: Data)
-        async throws -> String?
+        @Sendable (
+            _ documentID: UUID, _ fileName: String, _ contentType: String, _ data: Data,
+            _ onProgress: (@Sendable (Double) -> Void)?
+        ) async throws -> String?
 
     enum Source: Sendable {
         /// A photo's original bytes; re-encoded without metadata, as PNG when
@@ -81,6 +83,29 @@ final class NativeMediaUploads {
     func state(of record: PendingAttachment) -> State {
         if record.failedAt != nil { return .failed }
         return queue.nativeWaiting.contains(record.localID) ? .waiting : .uploading
+    }
+
+    /// Determinate upload fraction (0...1) for `blockID` while bytes are being sent, nil otherwise.
+    func uploadProgress(for blockID: String) -> Double? {
+        guard let record = record(blockID), state(of: record) == .uploading else { return nil }
+        return queue.nativeUploadProgress[record.localID]
+    }
+
+    /// Active upload fractions keyed by block id for this document's account and scope.
+    var uploadProgress: [String: Double] {
+        guard let scope else { return [:] }
+        _ = queue.pendingAttachmentsVersion
+        // Read unconditionally before the early exit so `withObservationTracking` observes the first byte sent.
+        let progress = queue.nativeUploadProgress
+        guard !progress.isEmpty else { return [:] }
+        var result: [String: Double] = [:]
+        for record in queue.nativeAttachments(scope: scope) {
+            guard state(of: record) == .uploading, let blockID = record.native?.blockID,
+                let fraction = progress[record.localID]
+            else { continue }
+            result[blockID] = fraction
+        }
+        return result
     }
 
     private func blocks(_ wanted: State) -> Set<String> {
@@ -266,10 +291,10 @@ extension DocsAPIClient {
     nonisolated func mediaUploader(
         maxAttempts: Int = 5, retryInterval: Duration = .seconds(1), isCurrent: (@Sendable () -> Bool)? = nil
     ) -> NativeMediaUploads.Upload {
-        { [self] documentID, fileName, contentType, data in
+        { [self] documentID, fileName, contentType, data, onProgress in
             let path = try await uploadAttachment(
                 documentID: documentID, fileName: fileName, contentType: contentType, data: data,
-                isCurrent: isCurrent)
+                isCurrent: isCurrent, onProgress: onProgress)
             return await readyMediaURLString(
                 fromMediaCheckPath: path, maxAttempts: maxAttempts, retryInterval: retryInterval)
         }
