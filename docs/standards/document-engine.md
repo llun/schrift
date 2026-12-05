@@ -1783,7 +1783,7 @@ classic-editor fallback.
   it (`setMediaProps` returning true only means posted: a command and its retry can both go stale),
   so Done writes a lost submit again.
   **UI:** slash items Image/Video/Audio/File/PDF (`mediaSlashItems`, `SlashMenuAction.media`,
-  native only) and the formatting bar's Attach menu (Photos & videos, File, Audio, PDF —
+  native only) and the formatting bar's Attach menu (File, Audio, PDF —
   `NativeAttachChoice` → `insertMediaBlock(node:)`, the same path with no "/query" to consume;
   File stands in for the file block, whose inspector holds the file importer). Photos & videos
   opens the photo library directly (`PhotosPicker`, up to ten images and videos) and
