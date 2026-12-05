@@ -118,8 +118,9 @@
   copies; surviving sign-out is made safe by the record's **`ownerUserID`**, not by
   `serverOrigin` alone, which identifies the server and not the account) nor the
   tombstones in `PendingDocumentDeleteStore` (a queued deletion is work the user asked
-  for that has not happened yet, keyed `<server>|<owner>|<document>` — empty owner
-  segment for nil — with legacy bare `<document>` keys re-keyed on read keeping the newer
+  for that has not happened yet, keyed by the bare `<document>` id an earlier build can
+  still remove unless another tombstone shares it, then `<server>|<owner>|<document>` —
+  empty owner segment for nil — re-keyed on every read and write keeping the newer
   `requestedAt` without writing on launch, and scoped by `serverOrigin` and `ownerUserID`) nor the
   queued photos in `PendingAttachmentStore` (records *and* JPEG bytes, backup-included
   and owner-scoped for exactly the same reason — an un-uploaded photo exists nowhere
@@ -226,11 +227,11 @@
   signed-in user, and the editor reports the generic upload failure) — fail-closed, nothing
   written, nothing lost. A **queued deletion** shares the collapse in
   `isListablePendingDelete`, deliberately left: the row
-  stops drawing struck through and its tap opens the document instead of offering the undo,
-  and `EditorViewModel.isDocumentPendingDelete` and `undoPendingDeleteForThisDocument` are
-  both scoped to `(serverOrigin, signedInUser.userID)` so the pending-delete banner appears
-  if and only if Undo can act on it. Meanwhile `isPendingDelete` fails closed on the current
-  server when the owner is unknown or nil, and `hasPendingDeleteOnAnyServer` keeps
+  stops drawing struck through and its tap opens the document instead of offering the undo.
+  Meanwhile `isPendingDelete` fails closed on the current server when the owner is unknown or
+  nil and is the editor's gate (`EditorViewModel.isDocumentPendingDelete`): the banner shows
+  whenever it holds, its Undo only where `canUndoPendingDeleteForThisDocument` (scoped to
+  `(serverOrigin, signedInUser.userID)`, like `cancelPendingDelete`) says it can act; and `hasPendingDeleteOnAnyServer` keeps
   device-wide protections (replica keep-sets, open-editor sync kicks, refusal cache guards)
   in place until identity resolves. Starting a **new** deletion
   in the window is a third case: `DocumentActions` needs a known owner to queue a tombstone, so

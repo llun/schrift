@@ -959,9 +959,11 @@ markdown write endpoint**. Understand this before touching the save path:
   every other pipeline is held off that id until it lands.**
   `PendingDocumentDeleteStore` (`dev.llun.Schrift.pendingDeletes` + quarantine, sticky
   `holdsUnreadableData`, backup-included, survives sign-out) records
-  `PendingDocumentDelete { documentID, requestedAt, serverOrigin, ownerUserID }` keyed
-  `<server>|<owner>|<document>` (re-keying legacy bare `<document>` entries on read from
-  their own stamps without writing on launch, keeping the newer `requestedAt`), mirrored
+  `PendingDocumentDelete { documentID, requestedAt, serverOrigin, ownerUserID }` keyed by
+  the bare `<document>` id while no other tombstone shares it (so an earlier build's Undo can
+  still remove it) and `<server>|<owner>|<document>` only on a collision, re-keyed on every
+  read and write from their own stamps without writing on launch, keeping the newer
+  `requestedAt`; mirrored
   into the coordinator behind the observable `pendingDeletesVersion`. **`documentID` is
   always a *server* id** — that is what keeps tombstones and create records from ever
   describing the same thing, since a create record names an id the server has never seen.
@@ -970,13 +972,16 @@ markdown write endpoint**. Understand this before touching the save path:
   `syncedServerID`.
   **Three predicates, splitting UI, session gates, and device-wide protections.**
   `isListablePendingDelete` is scoped to `(serverOrigin, currentUserID)` and is what rows,
-  `EditorViewModel.isDocumentPendingDelete`, and `cancelPendingDelete` use — so the
-  strikethrough, editor banner and Undo appear if and only if Undo can act on that
-  tombstone. It reads `pendingDeletesVersion` first, which is what makes a row strike (and
+  the editor banner's Undo (`canUndoPendingDeleteForThisDocument`) and `cancelPendingDelete`
+  use — so the strikethrough and Undo appear if and only if Undo can act on that tombstone.
+  It reads `pendingDeletesVersion` first, which is what makes a row strike (and
   un-strike on undo) without a list fetch. `isPendingDelete` is scoped to `serverOrigin`
-  and the signed-in account (failing closed when `signedInUser.userID` or `ownerUserID` is
-  nil, matching `checkpointedRecord(forServerID:)`) so another server's or another
-  signed-in account's tombstone never blocks this session's pins, moves, subpages or saves.
+  and the signed-in account, failing closed when `signedInUser.userID` is nil (as
+  `checkpointedRecord(forServerID:)` does) and for a nil-owner tombstone (which
+  `checkpointedRecord` would not match), so another server's or another signed-in account's
+  tombstone never blocks this session's pins, moves, subpages or saves. It is also the
+  editor's gate (`EditorViewModel.isDocumentPendingDelete`): the banner shows whenever it
+  holds, Undo only where the scoped predicate does.
   `hasPendingDeleteOnAnyServer` is device-wide and reserved for protections only (replica
   keep-sets, open-editor sync kicks, refusal cache guards).
   **Queue time never reads `isOffline`** (a read/control availability signal, so wrong

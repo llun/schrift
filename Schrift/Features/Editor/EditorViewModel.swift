@@ -354,11 +354,18 @@ final class EditorViewModel {
     /// `NavigationPath` value outlives the deletion, and on iPad the detail column can still
     /// be holding it.
     ///
-    /// Scoped to this server and signed-in account (`isListablePendingDelete`), matching
-    /// `undoPendingDeleteForThisDocument` / `cancelPendingDelete`: the pending-delete banner
-    /// and read-only gate appear if and only if Undo can act on that tombstone. Device-wide
-    /// refusal cache protection asks `hasPendingDeleteOnAnyServer(documentID:)` instead.
+    /// The editor's gate (`isPendingDelete`: this server, failing closed while identity is
+    /// unknown or the tombstone's owner is), so no write reaches a document the coordinator
+    /// holds every save for. The banner shows whenever it holds; its Undo only where
+    /// `canUndoPendingDeleteForThisDocument` says Undo can act. Device-wide refusal cache
+    /// protection asks `hasPendingDeleteOnAnyServer(documentID:)` instead.
     var isDocumentPendingDelete: Bool {
+        saveCoordinator.isPendingDelete(documentID: documentID)
+    }
+
+    /// Whether the banner's Undo can clear the tombstone: the signed-in account's own, on this
+    /// server — the predicate `cancelPendingDelete` acts on.
+    var canUndoPendingDeleteForThisDocument: Bool {
         saveCoordinator.isListablePendingDelete(
             documentID: documentID, currentUserID: signedInUser.userID)
     }
@@ -729,8 +736,7 @@ final class EditorViewModel {
     }
 
     /// Cancel the signed-in account's queued deletion of **this** document on this server —
-    /// scoped to the same `(serverOrigin, signedInUser.userID)` predicate as
-    /// `isDocumentPendingDelete`, so the banner appears if and only if Undo can clear it.
+    /// offered only where `canUndoPendingDeleteForThisDocument` holds.
     func undoPendingDeleteForThisDocument() {
         saveCoordinator.cancelPendingDelete(documentID: documentID)
         let coordinator = saveCoordinator

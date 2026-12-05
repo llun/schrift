@@ -1037,6 +1037,12 @@ final class DocumentSaveCoordinator {
         pendingCreates[documentID] != nil
     }
 
+    /// `isPendingCreate`, narrowed to a record this session may act on (`belongsToSession`):
+    /// false while identity is unknown, and for another server's or account's record.
+    func isPendingCreateForThisSession(documentID: UUID) -> Bool {
+        pendingCreates[documentID].map { belongsToSession($0, currentUserID: signedInUser.userID) } ?? false
+    }
+
     /// Whether this record belongs to the session in front of us — the same test for
     /// **listing** it and for **sending** it, because seeing and editing someone else's
     /// unsynced document is the same disclosure as POSTing it into their account (worse,
@@ -1063,13 +1069,14 @@ final class DocumentSaveCoordinator {
     // MARK: - Deletions queued on this device
 
     /// Whether a deletion of this **server** id is queued and unsent on this server for the
-    /// signed-in account (or any account when identity is still unknown, or an unattributable
-    /// nil-owner tombstone). Matches `checkpointedRecord(forServerID:)`: another server's or
-    /// another signed-in account's tombstone never blocks this session's pins, moves, subpages,
-    /// or saves.
+    /// signed-in account — or for any account while identity is still unknown, or with an
+    /// unattributable nil-owner tombstone (both fail closed; `checkpointedRecord(forServerID:)`
+    /// shares the first rule but not the second). Another server's or another signed-in
+    /// account's tombstone never blocks this session's pins, moves, subpages, or saves.
     ///
-    /// Its stricter sibling `isListablePendingDelete` is what rows, the editor banner and undo
-    /// ask; device-wide protections ask `hasPendingDeleteOnAnyServer(documentID:)`.
+    /// Also the editor's gate (`EditorViewModel.isDocumentPendingDelete`). Its stricter sibling
+    /// `isListablePendingDelete` is what rows and Undo ask; device-wide protections ask
+    /// `hasPendingDeleteOnAnyServer(documentID:)`.
     func isPendingDelete(documentID: UUID) -> Bool {
         let currentUserID = signedInUser.userID
         return pendingDeletes.values.contains {
@@ -1700,13 +1707,11 @@ final class DocumentSaveCoordinator {
     /// would POST under a dead local id and be re-rooted by the probe anyway, just later and
     /// without the user's screen surviving intact. Its own sub-pages stay with it.
     ///
-    /// **Unscoped, like `isPendingCreate` and unlike the two listings** — it matches on
-    /// `parentID` alone, with no owner or origin test. Safe because the relation it follows can
-    /// only be built by `createLocalDocument`, which stamps the minting session's own account on
-    /// the child: a record belonging to someone else cannot name one of this session's local ids
-    /// as its parent. Scoping it would be worse than redundant, since a record it then declined
-    /// to visit would be left naming a parent this call is about to remove — the dangling-record
-    /// re-root the cascade exists to prevent.
+    /// **Scoped to the root's own server and owner**, not to the session: it follows only
+    /// children stamped like the root. `createLocalDocument` stamps the minting session's
+    /// account on the child, so every real descendant matches; a record from another server or
+    /// account that happens to name the same parent id is that account's work and is never
+    /// swept with this subtree.
     private func localDescendantsToDiscard(of parentLocalID: UUID) -> [UUID] {
         guard let root = pendingCreates[parentLocalID] else { return [] }
         var ordered: [UUID] = []
@@ -3230,9 +3235,9 @@ final class DocumentSaveCoordinator {
         // Snapshot first rather than iterating `pendingCreates.values` live, since
         // `updatePendingCreate` writes back into the dictionary being read.
         //
-        // Deliberately **not** scoped to replayable records, matching `isPendingCreate`:
-        // a child nothing here may send still must not be left naming an id that no longer
-        // exists, or it becomes the re-root above the moment anything does send it.
+        // Scoped to the parent record's own server and owner, not to the replaying session:
+        // every child minted under it carries those stamps, and must not be left naming an id
+        // that no longer exists, or it becomes the re-root above the moment anything sends it.
         for var child in pendingCreates.values.filter({
             $0.parentID == localID && $0.serverOrigin == record.serverOrigin && $0.ownerUserID == record.ownerUserID
         }) {

@@ -161,6 +161,35 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         XCTAssertNil(env.creates.create(for: document.id), "or a replay would re-POST it")
     }
 
+    /// A checkpointed record that is not this session's (another account here) names a server
+    /// copy this session must not DELETE; dropping the record instead would discard that
+    /// account's unsent work while reporting a deletion that never happened.
+    func testAnotherAccountsCheckpointedRecordIsNeitherDeletedNorReportedDeleted() async throws {
+        let log = RequestRecorder()
+        stubNoContent(log)
+        let env = makeEnvironment(signedInUserID: UUID())
+        let document = env.coordinator.createLocalDocument(
+            title: "Untitled document", parentID: nil, ownerUserID: ownerID)
+        var record = try XCTUnwrap(env.creates.create(for: document.id))
+        record.syncedServerID = serverID
+        env.creates.save(record)
+        let coordinator = DocumentSaveCoordinator(
+            client: env.client, draftStore: env.drafts, replicaStore: env.replicaStore,
+            contentCache: env.contentCache,
+            createStore: env.creates, deleteStore: env.deletes,
+            listCache: DocumentCacheStore(userDefaults: env.defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        let actions = DocumentActions(
+            client: env.client, saveCoordinator: coordinator, signedInUser: env.signedIn)
+
+        let outcome = await actions.delete(documentID: document.id)
+
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(log.count(ofMethod: "DELETE"), 0)
+        XCTAssertNotNil(env.creates.create(for: document.id), "the owner's unsent work must survive")
+    }
+
     /// **The resurrection guard.**
     ///
     /// A checkpointed record's document is met from a *list* under its **server** id, where

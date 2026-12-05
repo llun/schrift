@@ -1469,12 +1469,12 @@ photo, and no actions. It may not simply render the photo either — an unknown 
 fail-closed, nothing written and nothing lost, so it costs the attempt rather than any
 content. A **queued deletion** shares the collapse in
 `isListablePendingDelete` with a smaller consequence and is deliberately left: the row stops
-drawing struck through and its tap opens the document rather than offering the undo, and
-`EditorViewModel.isDocumentPendingDelete` uses the same `(serverOrigin, signedInUser.userID)`
-predicate as `undoPendingDeleteForThisDocument` so the pending-delete banner appears if and
-only if Undo can cancel that tombstone. Meanwhile `isPendingDelete` fails closed on the
-current server while identity is unknown (blocking saves, moves, pins and subpages) and
-`hasPendingDeleteOnAnyServer` holds device-wide protections (replica keep-sets, open-editor
+drawing struck through and its tap opens the document rather than offering the undo.
+Meanwhile `isPendingDelete` fails closed on the current server while identity is unknown
+(blocking saves, moves, pins and subpages) and is the editor's gate
+(`EditorViewModel.isDocumentPendingDelete`): the pending-delete banner shows whenever it holds,
+and its Undo only where `canUndoPendingDeleteForThisDocument` — the scoped predicate
+`cancelPendingDelete` acts on — says it can. `hasPendingDeleteOnAnyServer` holds device-wide protections (replica keep-sets, open-editor
 sync kicks, refusal cache guards) until identity heals. A **new** deletion started during the
 window is a third case rather than part of that one: `DocumentActions` requires a known owner
 to queue a tombstone, so a retryable failure surfaces the caller's error instead of queueing —
@@ -2500,10 +2500,12 @@ should be read side by side.
 
 `PendingDocumentDeleteStore` (`dev.llun.Schrift.pendingDeletes`, quarantine key
 `….unreadable`) holds `PendingDocumentDelete { documentID, requestedAt, serverOrigin,
-ownerUserID }`, keyed `<server>|<owner>|<document>` (`ownerUserID == nil` uses an empty
-owner segment). Legacy bare `<document>` entries from earlier builds are re-keyed on read
-from their own stamps (keeping the newer `requestedAt` if both keys exist, with no
-`UserDefaults` writes on launch), and `save`/`remove` match `(documentID, serverOrigin,
+ownerUserID }`, keyed by the bare `<document>` id while it is the device's only tombstone for
+that id — the key an earlier build reads and removes, so a downgraded build's Undo still clears
+it — and by `<server>|<owner>|<document>` (empty owner segment for nil) only while two servers'
+or accounts' tombstones share the id. Every read and write re-keys from the records' own stamps
+(keeping the newer `requestedAt` of two copies of one tombstone, with no `UserDefaults` writes
+on launch), and `save`/`remove` match `(documentID, serverOrigin,
 ownerUserID)` so records for other servers or accounts are never dropped. Same conventions
 as the create store — all-or-nothing decode,
 quarantine before every read-modify-write, a **sticky** `holdsUnreadableData`,
@@ -2678,7 +2680,8 @@ and the Pages drawer. Tapping offers the undo instead of opening. The predicate 
 ask is the **scoped** one (`isListablePendingDelete`) — tombstones survive sign-out and
 the metadata caches are per server but neither account-scoped nor cleared, so an unscoped answer would
 strike one user's document through another's list and offer them a button cancelling a
-deletion they never made. `isPendingDelete`, unscoped, stays protective-only. The scoped
+deletion they never made. `isPendingDelete` (this server, failing closed while identity or
+the tombstone's owner is unknown) gates writes and the editor, never rows. The scoped
 predicate reads `pendingDeletesVersion` first, so a row calling it from a view body
 re-renders the moment a deletion is queued or undone rather than at the next list fetch,
 which offline never comes.

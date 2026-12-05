@@ -187,9 +187,9 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
-    /// A tombstone from another server or another account — or while identity is unknown — must
-    /// never lock this editor into `.readOnly(.pendingDelete)` with a dead Undo button, while
-    /// device-wide refusal cache protection (`mayForgetPageAfterRefusal`) still holds.
+    /// A tombstone from another server or another account must never lock this editor into
+    /// `.readOnly(.pendingDelete)` with a dead Undo button, while device-wide refusal cache
+    /// protection (`mayForgetPageAfterRefusal`) still holds.
     func testAnotherServerOrAccountsTombstoneDoesNotLockEditorOrShowDeadUndoBanner() async {
         let ownerA = UUID()
         let ownerB = UUID()
@@ -253,18 +253,50 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         guard case .native = openAccountB.route else {
             return XCTFail("Account B must open natively despite Account A's tombstone: \(openAccountB.route)")
         }
+    }
 
-        // 3. Unknown identity (`signedIn: nil`): Undo cannot act, so the banner must not show.
-        let unknownUserFixture = makeFixture(signedIn: nil, documentID: sharedDocID) { defaults in
+    /// The editor gate fails closed where Undo cannot act: with identity unknown (a cookie
+    /// handover) a tombstone on this server still blocks writes, and an unattributable one
+    /// still locks the page read-only. The banner shows in both; its Undo does not.
+    func testUnknownIdentityOrUnattributedTombstoneGatesTheEditorWithoutUndo() async {
+        let owner = UUID()
+        let documentID = UUID()
+        let origin = ""  // the fixture's coordinator is built without a `serverOrigin`
+
+        // A. Identity unknown: "Add a subpage" must not reach the server.
+        let unknown = makeFixture(signedIn: nil, documentID: documentID) { defaults in
             PendingDocumentDeleteStore(userDefaults: defaults).save(
                 PendingDocumentDelete(
-                    documentID: sharedDocID, requestedAt: Date(),
-                    serverOrigin: "https://docs.example.org", ownerUserID: ownerA))
+                    documentID: documentID, requestedAt: Date(), serverOrigin: origin, ownerUserID: owner))
         }
-        defer { unknownUserFixture.clean() }
+        defer {
+            unknown.clean()
+            MockURLProtocol.reset()
+        }
+        XCTAssertTrue(unknown.model.isDocumentPendingDelete, "the gate must hold while identity is unknown")
+        XCTAssertFalse(unknown.model.canUndoPendingDeleteForThisDocument, "Undo cannot act without an identity")
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let created = await unknown.model.addSubpage()
+        XCTAssertNil(created)
+        XCTAssertNil(MockURLProtocol.lastRequest, "a subpage must not be created under a queued deletion")
+
+        // B. Unattributable tombstone, known user: read-only page, nothing fetched.
+        let unattributed = makeFixture(signedIn: owner, documentID: documentID) { defaults in
+            PendingDocumentDeleteStore(userDefaults: defaults).save(
+                PendingDocumentDelete(
+                    documentID: documentID, requestedAt: Date(), serverOrigin: origin, ownerUserID: nil))
+        }
+        defer { unattributed.clean() }
+        XCTAssertTrue(unattributed.model.isDocumentPendingDelete, "a nil-owner tombstone must gate the editor")
         XCTAssertFalse(
-            unknownUserFixture.model.isDocumentPendingDelete,
-            "banner must not show when signedInUser is nil and Undo would be a no-op")
+            unattributed.model.canUndoPendingDeleteForThisDocument, "Undo cannot clear a nil-owner tombstone")
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: unattributed.model, isOffline: false)
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("a nil-owner tombstone must lock the page read-only: \(open.route)")
+        }
+        XCTAssertNil(MockURLProtocol.lastRequest, "a tombstone must prevent even the config prefetch")
     }
 
     /// An undo from elsewhere (the sidebar row) clears the tombstone while the page still shows

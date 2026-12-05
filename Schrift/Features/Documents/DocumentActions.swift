@@ -101,6 +101,10 @@ struct DocumentActions {
         let actingUser = signedInUser.userID
         let isCurrent = saveCoordinator?.signInIsCurrent?()
         if let coordinator = saveCoordinator, coordinator.isPendingCreate(documentID: documentID) {
+            // Another account's record, or identity not known yet: its server copy is not this
+            // session's to DELETE (`syncedServerID` would answer nil), and dropping the record
+            // would destroy someone's unsent work while reporting a deletion that never happened.
+            guard coordinator.isPendingCreateForThisSession(documentID: documentID) else { return .failed }
             // Read **before** anything clears the record: the purge below drops it, after which
             // this answers nil and the server id's own caches and rows would be left behind.
             let checkpointedServerID = coordinator.syncedServerID(forLocalID: documentID)
@@ -306,9 +310,9 @@ struct DocumentActions {
             // rather than sending a request that cannot succeed.
             guard saveCoordinator?.isPendingCreate(documentID: parentID) != true else { return .failed }
             // …and a destination on its way out is no place to file work — the local twin
-            // refuses one, as does `PagesTreeViewModel.addPage`, and on the **unscoped**
-            // predicate deliberately: the scoped one answers false for an unattributable or
-            // foreign-account tombstone, which is protection this must not skip.
+            // refuses one, as does `PagesTreeViewModel.addPage`, and on `isPendingDelete`, not
+            // the listable predicate: that one answers false for an unattributable tombstone or
+            // while identity is unknown, both of which `isPendingDelete` fails closed on.
             guard saveCoordinator?.isPendingDelete(documentID: parentID) != true else { return .failed }
             targetID = parentID
             position = .lastChild

@@ -233,11 +233,54 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
             store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: second.ownerUserID), second)
     }
 
-    // MARK: - Migration from the bare document key
+    // MARK: - Storage keys an earlier build can still read
 
-    /// An earlier build keyed the blob by document id alone. The record's own stamps re-key it,
-    /// and the next write persists that — without dropping it.
-    func testALegacyBareKeyRecordIsMigratedAndKept() throws {
+    /// The blob as an earlier build decodes it.
+    private func storedBlob() throws -> [String: PendingDocumentDelete] {
+        let data = try XCTUnwrap(defaults.data(forKey: liveKey))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return try decoder.decode([String: PendingDocumentDelete].self, from: data)
+    }
+
+    /// The only tombstone for its document id is stored under the bare id, so an earlier build's
+    /// Undo (`deletes[documentID.uuidString] = nil`) still removes it after a downgrade, instead
+    /// of leaving a DELETE the user cancelled to be re-sent next launch.
+    func testALoneTombstoneIsStoredUnderTheBareKeyAnEarlierBuildRemoves() throws {
+        let lone = tombstone()
+        makeStore().save(lone)
+
+        var blob = try storedBlob()
+        XCTAssertEqual(blob, [lone.documentID.uuidString: lone])
+
+        // An earlier build's remove.
+        blob[lone.documentID.uuidString] = nil
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(try encoder.encode(blob), forKey: liveKey)
+
+        XCTAssertEqual(makeStore().allDeletes(), [], "the earlier build's Undo must have cleared it")
+    }
+
+    /// Two tombstones sharing a document id each take the composite key, so neither replaces the
+    /// other; once one is removed, the survivor returns to the bare key.
+    func testTombstonesSharingADocumentIDUseCompositeKeysOnlyWhileTheyShare() throws {
+        let store = makeStore()
+        let documentID = UUID()
+        let here = tombstone(documentID: documentID)
+        let elsewhere = tombstone(documentID: documentID, serverOrigin: "https://other.example.org")
+        store.save(here)
+        store.save(elsewhere)
+
+        XCTAssertEqual(try storedBlob(), [here.key: here, elsewhere.key: elsewhere])
+
+        store.remove(documentID: documentID, serverOrigin: origin, ownerUserID: here.ownerUserID)
+
+        XCTAssertEqual(try storedBlob(), [documentID.uuidString: elsewhere])
+    }
+
+    /// A legacy bare-key record is read from its own stamps and kept by the next write.
+    func testALegacyBareKeyRecordIsReadAndKept() throws {
         let legacy = tombstone()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970
@@ -247,16 +290,14 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
         XCTAssertEqual(
             store.pendingDelete(
                 for: legacy.documentID, serverOrigin: legacy.serverOrigin, ownerUserID: legacy.ownerUserID),
-            legacy, "readable under its scoped key before any write")
+            legacy, "readable from its stamps before any write")
 
-        store.save(tombstone())
+        let other = tombstone()
+        store.save(other)
 
-        let data = try XCTUnwrap(defaults.data(forKey: liveKey))
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .millisecondsSince1970
-        let stored = try decoder.decode([String: PendingDocumentDelete].self, from: data)
-        XCTAssertEqual(stored[legacy.key], legacy, "re-keyed on the next write, not dropped")
-        XCTAssertEqual(stored.count, 2)
+        XCTAssertEqual(
+            try storedBlob(), [legacy.documentID.uuidString: legacy, other.documentID.uuidString: other],
+            "kept, not dropped, by the next write")
     }
 
     /// A legacy record and a composite-keyed one for the same tombstone are one deletion: the
@@ -264,8 +305,10 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
     func testMigrationKeepsTheNewerCopyOfOneTombstoneAndEveryOtherRecord() throws {
         let documentID = UUID()
         let owner = UUID()
-        let older = tombstone(documentID: documentID, requestedAt: Date(timeIntervalSince1970: 1_000), ownerUserID: owner)
-        let newer = tombstone(documentID: documentID, requestedAt: Date(timeIntervalSince1970: 2_000), ownerUserID: owner)
+        let older = tombstone(
+            documentID: documentID, requestedAt: Date(timeIntervalSince1970: 1_000), ownerUserID: owner)
+        let newer = tombstone(
+            documentID: documentID, requestedAt: Date(timeIntervalSince1970: 2_000), ownerUserID: owner)
         let unrelated = tombstone()
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .millisecondsSince1970

@@ -12,6 +12,8 @@ struct EditorBannerStack: View {
     var limitedNativeOfflineRead: Bool = false
     let hasConflict: Bool
     let isDocumentPendingDelete: Bool
+    /// Undo only where it can act; the banner itself shows whenever the gate holds.
+    let canUndoPendingDelete: Bool
     let errorKey: L10nKey?
     let errorDetail: String?
     let onTapConflict: () -> Void
@@ -46,8 +48,10 @@ struct EditorBannerStack: View {
                     Text(loc[.editor_pending_delete])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.textSecondary)
-                    DocsButton(title: loc[.pending_delete_undo], variant: .secondary, size: .medium) {
-                        onUndoPendingDelete()
+                    if canUndoPendingDelete {
+                        DocsButton(title: loc[.pending_delete_undo], variant: .secondary, size: .medium) {
+                            onUndoPendingDelete()
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -515,6 +519,7 @@ struct NativeDocumentShellView: View {
                 limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,
+                canUndoPendingDelete: viewModel.canUndoPendingDeleteForThisDocument,
                 errorKey: viewModel.errorKey,
                 errorDetail: viewModel.errorDetail,
                 onTapConflict: {
