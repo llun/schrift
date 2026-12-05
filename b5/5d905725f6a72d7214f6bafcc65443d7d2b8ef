@@ -1,0 +1,26 @@
+Schrift/Features/Editor/ImagePreparation.swift
+  s_0f27e3552bb93e::t_a326a74a2130de 10-13,35-36,53-54,76-92,96,98,100
+docs/standards/networking.md
+  s_0f27e3552bb93e::t_a326a74a2130de 115-119
+SchriftTests/Features/Editor/ImagePreparationTests.swift
+  s_0f27e3552bb93e::t_a326a74a2130de 1,3,81,108,112-124,146-173
+  s_0f27e3552bb93e::t_792648501e1b22 174
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_0f27e3552bb93e::t_a326a74a2130de 1081-1098
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b55d905725f6a72d7214f6bafcc65443d7d2b8ef",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
