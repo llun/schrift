@@ -1,0 +1,27 @@
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_4fb28ab57323fe::t_1920b471e8c80d 8,187,189,322-324
+Schrift/Core/Networking/MediaDownload.swift
+  s_4fb28ab57323fe::t_81d5eb72fa4792 45-47
+SchriftTests/Core/Networking/DocsAPIClientTests.swift
+  s_4fb28ab57323fe::t_91537db4111d00 442-505
+docs/architecture.md
+  s_4fb28ab57323fe::t_c7d947c95ab0a5 1787
+docs/standards/networking.md
+  s_4fb28ab57323fe::t_9932d1c2461c9d 19-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d314d0c840e5190ff940b3bf9cf18f22800c3193",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
