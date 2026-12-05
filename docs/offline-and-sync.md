@@ -381,9 +381,12 @@ stays classic and syncs through the classic replay.
   conflict pill and `ConflictSheetView` via `NativeDocumentShellView`. **"Keep my version"**
   flushes pending saves (`nativeOpen.flushPendingSave()`), ensures a `ReplicaSaveRequest` is
   parked when outbox bytes exist, and calls `saveCoordinator.resolveConflictKeepingLocal(documentID:)`.
-  **"Keep the server version"** closes the mounted native session, calls
-  `saveCoordinator.resolveConflictKeepingServer(documentID:)` (discarding the replica), and
-  reopens via `nativeOpen.reopen(...)` so fresh server Yjs state is fetched and seeded cleanly.
+  **"Keep the server version"** first fetches the server's content and collaboration state;
+  only once both arrive does it close the mounted native session, call
+  `saveCoordinator.resolveConflictKeepingServer(documentID:)` (discarding the replica) and seed
+  the fetched state. A 404/403 counts as the page being gone only when Django confirms it (see
+  the 404/403 paragraph); otherwise the conflict, local text and replica stay and the retryable
+  refresh error shows.
 - **Offline local-create seeding & `migrateNativeCreatedDocument`.** `ServerConfigEndpoints`
   persists per-origin Docs 6 capabilities (`usesCollaborationYDocServer`, `collaborationOrg`).
   When the Docs 6 org is known,

@@ -2106,6 +2106,8 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 ("collaboration 403, Django HTML 403", "collaboration", 403, json, 403, html),
                 ("collaboration 404, Django plain-text 404", "collaboration", 404, json, 404, plainText),
                 ("collaboration 403, Django 5xx", "collaboration", 403, json, 500, json),
+                ("collaboration HTML 403, Django JSON 403", "collaboration", 403, html, 403, json),
+                ("collaboration plain-text 404, Django JSON 404", "collaboration", 404, plainText, 404, json),
                 ("formatted 404, Django 200", "formatted", 404, json, 200, json),
                 ("formatted 403, Django HTML 403", "formatted", 403, json, 403, html),
                 ("formatted proxy 403", "formatted", 403, html, 403, json),
@@ -2185,14 +2187,60 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.stateGate = gate
         server.stateStatus = 403
         server.detailStatus = 403
-        let readsBefore = server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/")
         let resolving = Task {
             await open.resolveConflictKeepingServer(viewModel: env.model, isOffline: false, canUpdate: true)
         }
-        await waitUntil {
-            server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == readsBefore + 1
-        }
+        // The gated refusal is registered (not merely recorded) before the handover starts.
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // Another login's cookies are on the way while this refusal is answered.
+        clock.beginSwitch()
+        gate.open()
+        await resolving.value
+
+        XCTAssertFalse(env.model.isUnavailable, "a handover changes nothing")
+        XCTAssertNil(env.model.errorKey, "a handover changes nothing")
+        XCTAssertNotNil(env.model.syncConflict, "the conflict stays")
+        XCTAssertNotNil(env.model.saveCoordinator.storedDraft(documentID: env.documentID), "the draft stays")
+        XCTAssertNotNil(try env.replicaStore.restore(for: scope), "the replica stays")
+        XCTAssertEqual(try env.replicaStore.manifest(for: scope)?.revision, revision)
+        XCTAssertNotNil(cache.content(for: env.documentID), "the cache stays")
+        guard case .native = open.route else { return XCTFail("the session stays mounted") }
+        XCTAssertTrue(text(session, block: 0).hasPrefix("Local "), "the local text stays")
+        XCTAssertEqual(env.model.title, "Local Title")
+    }
+
+    /// A handover that starts after the collaboration 403 has arrived but while Django is being
+    /// asked changes nothing either: the unconfirmed answer is not a failed fetch.
+    func testNativeConflictKeepServerHandoverDuringTheDjangoCheckChangesNothing() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let clock = SignInGenerationClock()
+        env.model.saveCoordinator.signInIsCurrent = { clock.isCurrent() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Base Title"
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        guard let session = await seedConflict(env, server: server, open: open) else {
+            return XCTFail("expected a native session with a conflict")
+        }
+        let scope = try XCTUnwrap(env.model.saveCoordinator.nativeOwnership(documentID: env.documentID).scope)
+        let revision = try XCTUnwrap(try env.replicaStore.manifest(for: scope)?.revision)
+        let cache = DocumentContentCacheStore(directory: env.directory)
+        cache.save(
+            CachedDocumentContent(
+                documentID: env.documentID, title: "Cached", markdown: "Cached body", syncedAt: Date()))
+
+        let gate = MockURLProtocol.ResponseGate()
+        server.detailGate = gate
+        server.stateStatus = 403
+        server.detailStatus = 403
+        let resolving = Task {
+            await open.resolveConflictKeepingServer(viewModel: env.model, isOffline: false, canUpdate: true)
+        }
+        // The collaboration 403 has arrived and both detail reads (the ability probe and Django's
+        // confirmation) are held: the handover starts before Django answers.
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 2 }
         clock.beginSwitch()
         gate.open()
         await resolving.value
@@ -2779,6 +2827,7 @@ private final class ServerStub: @unchecked Sendable {
     private var _patched: [Data] = []
     private var _titles: [String] = []
     private var _stateGate: MockURLProtocol.ResponseGate?
+    private var _detailGate: MockURLProtocol.ResponseGate?
     private var _contentGate: MockURLProtocol.ResponseGate?
     private var _patchGate: MockURLProtocol.ResponseGate?
     private var _onContentCompletion: (@Sendable () -> Void)?
@@ -2815,6 +2864,11 @@ private final class ServerStub: @unchecked Sendable {
     var stateGate: MockURLProtocol.ResponseGate? {
         get { locked { _stateGate } }
         set { locked { _stateGate = newValue } }
+    }
+    /// Holds the detail route's answer (the ability probe and Django's confirmation).
+    var detailGate: MockURLProtocol.ResponseGate? {
+        get { locked { _detailGate } }
+        set { locked { _detailGate = newValue } }
     }
     var contentGate: MockURLProtocol.ResponseGate? {
         get { locked { _contentGate } }
@@ -2995,7 +3049,9 @@ private final class ServerStub: @unchecked Sendable {
             {
                 if detailFails { return .init(statusCode: 503, headers: [:], body: Data(), error: nil) }
                 if detailStatus != 200 {
-                    return .init(statusCode: detailStatus, headers: detailHeaders, body: Data(), error: nil)
+                    return .init(
+                        statusCode: detailStatus, headers: detailHeaders, body: Data(), error: nil,
+                        releasedBy: detailGate)
                 }
                 switch detailFailure {
                 case .routeNotFound:

@@ -1984,12 +1984,16 @@ final class NativeEditorOpen {
             let confirmed = await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
             guard generation == requestGeneration else { return }
             guard confirmed else {
+                // A handover that started while Django was asked changes nothing either.
+                guard signIn?() != false else { return }
                 viewModel.recordNativeRefreshError(after: diagnosticsMarker)
                 return
             }
             viewModel.recordNativeUnavailableError(after: diagnosticsMarker)
         } catch {
             guard generation == requestGeneration else { return }
+            // A handover during the fetch (`refusalRead` throws `CancellationError`) changes nothing.
+            guard signIn?() != false else { return }
             viewModel.recordNativeRefreshError(after: diagnosticsMarker)
         }
     }
