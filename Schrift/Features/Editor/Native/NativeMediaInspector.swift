@@ -1,3 +1,4 @@
+import Foundation
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -29,6 +30,7 @@ struct NativeMediaInspector: View {
     @State private var link = ""
     @State private var linkRefused = false
     @State private var photo: PhotosPickerItem?
+    @State private var video: PhotosPickerItem?
     @State private var isImporting = false
     /// Done already wrote the fields: closing must not post them a second time before they are delivered.
     @State private var closedByDone = false
@@ -83,6 +85,18 @@ struct NativeMediaInspector: View {
             uploads?.start(
                 .photo { try await item.loadTransferable(type: Data.self) }, into: blockID, slot: slot(block),
                 in: session)
+        }
+        .onChange(of: video) { _, item in
+            guard let item, let block else { return }
+            video = nil
+            uploads?.start(
+                .file {
+                    guard let picked = try await item.loadTransferable(type: PickedVideoFile.self) else {
+                        return nil
+                    }
+                    defer { try? FileManager.default.removeItem(at: picked.url) }
+                    return try loadPickedAttachmentFile(at: picked.url)
+                }, into: blockID, slot: slot(block), in: session)
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: contentTypes) { result in
             guard case .success(let url) = result, let block else { return }
@@ -170,6 +184,13 @@ struct NativeMediaInspector: View {
                     }
                     .disabled(uploads?.canUpload(blockID) != true)
                     .accessibilityIdentifier("nativeMedia.uploadPhoto")
+                } else if block.node == "video" {
+                    let uploadVideoLabel = loc[.native_media_upload_video]
+                    PhotosPicker(selection: $video, matching: .videos) {
+                        Label(uploadVideoLabel, systemImage: "video")
+                    }
+                    .disabled(uploads?.canUpload(blockID) != true)
+                    .accessibilityIdentifier("nativeMedia.uploadVideo")
                 }
                 Button {
                     isImporting = true

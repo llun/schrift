@@ -1,3 +1,4 @@
+import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
@@ -228,4 +229,34 @@ func loadPickedAttachmentFile(
         fileName: sanitizedAttachmentFileName(url.lastPathComponent),
         contentType: attachmentContentType(forFileExtension: url.pathExtension),
         data: data)
+}
+
+/// A video the photo library handed over, copied into a file this app owns.
+///
+/// `PhotosPicker` deletes its own copy as soon as the import closure returns,
+/// so the bytes are copied out first and then read back through
+/// `loadPickedAttachmentFile` — the same capped, sanitized path a picked file
+/// takes. The caller removes the copy once it has read it.
+struct PickedVideoFile: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            PickedVideoFile(url: try copyPickedVideo(received.file))
+        }
+    }
+}
+
+/// Copies `source` under its own name into the app's temporary directory: a
+/// temp file is not one of the container paths `loadPickedAttachmentFile`
+/// refuses, and it outlives the picker's copy.
+func copyPickedVideo(_ source: URL) throws -> URL {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("PickedVideo", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let name = source.lastPathComponent.isEmpty ? "video.mov" : source.lastPathComponent
+    let target = directory.appendingPathComponent(name)
+    try? FileManager.default.removeItem(at: target)
+    try FileManager.default.copyItem(at: source, to: target)
+    return target
 }

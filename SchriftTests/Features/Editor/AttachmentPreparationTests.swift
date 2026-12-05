@@ -192,4 +192,40 @@ final class AttachmentPreparationTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - A video picked from Photos
+
+    /// The picker deletes its own copy when the import closure returns, so the
+    /// video is copied out first and read back through the same capped path a
+    /// picked file takes: its own name and a video type reach the upload.
+    func testAPickedVideoIsCopiedOutAndReadAsAVideo() throws {
+        let payload = Data("movie".utf8)
+        let picked = try write(payload, named: "clip.mov")
+        let copy = try copyPickedVideo(picked)
+        addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+
+        XCTAssertNotEqual(copy, picked)
+        XCTAssertEqual(copy.lastPathComponent, "clip.mov")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+
+        let file = try loadPickedAttachmentFile(at: copy)
+        XCTAssertEqual(file.data, payload)
+        XCTAssertEqual(file.fileName, "clip.mov")
+        XCTAssertEqual(file.contentType, "video/quicktime")
+    }
+
+    /// The copy is the app's own: it outlives the picker's file, and a second
+    /// pick of the same name replaces it rather than reading stale bytes.
+    func testTheCopyOutlivesThePickersFileAndIsReplacedByANewPick() throws {
+        let picked = try write(Data("first".utf8), named: "clip.mp4")
+        let copy = try copyPickedVideo(picked)
+        addTeardownBlock { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.removeItem(at: picked)
+        XCTAssertEqual(try loadPickedAttachmentFile(at: copy).data, Data("first".utf8))
+
+        let second = try write(Data("second".utf8), named: "clip.mp4")
+        let replaced = try copyPickedVideo(second)
+        XCTAssertEqual(replaced, copy)
+        XCTAssertEqual(try loadPickedAttachmentFile(at: replaced).data, Data("second".utf8))
+    }
 }
