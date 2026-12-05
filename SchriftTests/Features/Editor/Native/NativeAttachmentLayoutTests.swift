@@ -1403,4 +1403,95 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertTrue(value.contains("Video: flower.mp4"))
         XCTAssertTrue(value.contains("Math"))
     }
+
+    // MARK: - Upload progress bar
+
+    /// A `.file` card shows a determinate `UIProgressView` inside its existing bottom padding and
+    /// exposes a percentage `accessibilityValue` while uploading, without editing `NSTextStorage`
+    /// or changing card height (S2 invariant), and restores its prior state on wait/fail/idle.
+    func testUploadProgressBarAndAccessibilityValueWithoutRelayout() async throws {
+        let foreign = block(
+            "file", "ext",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("")), ("name", .string("spec.pdf")),
+                ("url", .string("https://cdn.other.test/files/spec.pdf")),
+            ])
+        let emptyImage = block(
+            "image", "up",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("")), ("name", .string("")),
+                ("url", .string("")),
+            ])
+        let harness = try await makeHarness(state: try state([paragraph("p", "Intro"), emptyImage, foreign]))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let controls = try XCTUnwrap(session.textView.blockControls)
+        controls.serverOrigin = Self.origin
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+
+        let uploadingView = try XCTUnwrap(realized(session, "up"))
+        let foreignView = try XCTUnwrap(realized(session, "ext"))
+        let bar = try XCTUnwrap(uploadingView.uploadProgressView)
+        let foreignBar = try XCTUnwrap(foreignView.uploadProgressView)
+        let initialSize = uploadingView.intrinsicContentSize
+        let initialStorage = NSAttributedString(attributedString: session.textView.textStorage)
+
+        // Idle: progress bar hidden, foreign host preserved.
+        XCTAssertTrue(bar.isHidden)
+        XCTAssertEqual(bar.progress, 0)
+        XCTAssertNil(uploadingView.accessibilityValue)
+        XCTAssertTrue(foreignBar.isHidden)
+        XCTAssertEqual(foreignView.accessibilityValue, "cdn.other.test")
+
+        // Preparing (uploadingBlocks without progress yet): bar stays hidden.
+        controls.uploadingBlocks = ["up", "ext"]
+        XCTAssertTrue(bar.isHidden)
+        XCTAssertNil(uploadingView.accessibilityValue)
+
+        // Active upload with progress: bar visible, matching progress, VoiceOver percentage, zero relayout.
+        controls.uploadProgress = ["up": 0.42, "ext": 0.75]
+        XCTAssertFalse(bar.isHidden)
+        XCTAssertEqual(bar.progress, 0.42, accuracy: 0.001)
+        let expectedPercent = 0.42.formatted(.percent.precision(.fractionLength(0)))
+        XCTAssertEqual(uploadingView.accessibilityValue, "\(controls.labels.mediaUploading), \(expectedPercent)")
+        XCTAssertEqual(uploadingView.intrinsicContentSize, initialSize)
+        XCTAssertTrue(session.textView.textStorage.isEqual(to: initialStorage), "progress must not edit textStorage")
+        assertS2Consistent(session)
+
+        // Theme tokens applied to progress bar.
+        controls.theme = .paper
+        uploadingView.applyTheme()
+        XCTAssertEqual(bar.progressTintColor, controls.color(\.brandFill))
+        XCTAssertEqual(bar.trackTintColor, controls.color(\.borderStrong))
+
+        // Foreign file card temporarily shows progress and restores its host once cleared.
+        XCTAssertFalse(foreignBar.isHidden)
+        XCTAssertEqual(foreignBar.progress, 0.75, accuracy: 0.001)
+        let foreignPercent = 0.75.formatted(.percent.precision(.fractionLength(0)))
+        XCTAssertEqual(foreignView.accessibilityValue, "\(controls.labels.mediaUploading), \(foreignPercent)")
+
+        // Waiting hides bar and restores base accessibilityValue.
+        controls.waitingUploads = ["up", "ext"]
+        XCTAssertTrue(bar.isHidden)
+        XCTAssertEqual(bar.progress, 0)
+        XCTAssertNil(uploadingView.accessibilityValue)
+        XCTAssertTrue(foreignBar.isHidden)
+        XCTAssertEqual(foreignView.accessibilityValue, "cdn.other.test")
+
+        // Failed hides bar and restores base accessibilityValue.
+        controls.waitingUploads = []
+        controls.failedUploads = ["up"]
+        XCTAssertTrue(bar.isHidden)
+        XCTAssertNil(uploadingView.accessibilityValue)
+
+        // Clearing back to idle hides bar and restores base accessibilityValue.
+        controls.failedUploads = []
+        controls.uploadingBlocks = []
+        controls.uploadProgress = [:]
+        XCTAssertTrue(bar.isHidden)
+        XCTAssertTrue(foreignBar.isHidden)
+        XCTAssertEqual(foreignView.accessibilityValue, "cdn.other.test")
+        XCTAssertTrue(session.textView.textStorage.isEqual(to: initialStorage))
+    }
 }

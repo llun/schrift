@@ -616,6 +616,7 @@ private struct ColumnTextHost: UIViewRepresentable {
             session.textView.blockControls.serverOrigin = serverOrigin
             session.input?.serverOrigin = serverOrigin
             session.input?.mediaUploads = uploads
+            session.textView.blockControls.observedUploads = uploads
             session.textView.blockControls.isOffline = isOffline
             session.textView.blockControls.uploadingBlocks = uploadingBlocks
             session.textView.blockControls.waitingUploads = waitingUploads

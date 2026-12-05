@@ -180,6 +180,10 @@ final class NativeAttachmentView: UIView {
     /// "External image/video · tap to load": a request only after this tap.
     private(set) var loadButton: UIButton?
     private(set) var loadTask: Task<Void, Never>?
+    /// Determinate bar drawn inside a `.file` card's bottom padding while bytes upload.
+    private(set) var uploadProgressView: UIProgressView?
+    /// Non-uploading `accessibilityValue` (e.g. a foreign file's host) restored once upload ends.
+    private var baseAccessibilityValue: String?
 
     init(content: NativeAttachmentContent, controls: NativeBlockControls?) {
         self.content = content
@@ -227,21 +231,38 @@ final class NativeAttachmentView: UIView {
     /// A file card's detail line and its text, which an upload replaces (PR13a).
     private var detail: (label: UILabel, text: String)?
 
-    /// "Uploading…" while this block's upload is queued or runs, "Upload
-    /// failed" once it failed; presentation only.
+    /// "Uploading…" (with determinate bar and percentage) while this block's upload runs,
+    /// "Waiting to upload" while parked, or "Upload failed" once it failed; presentation only.
     func applyUploadState() {
         guard let detail else { return }
         let id = content.blockID
-        detail.label.text =
-            if controls?.failedUploads.contains(id) == true {
-                labels.mediaUploadFailed
-            } else if controls?.waitingUploads.contains(id) == true {
-                labels.mediaUploadWaiting
-            } else if controls?.uploadingBlocks.contains(id) == true {
-                labels.mediaUploading
+        if controls?.failedUploads.contains(id) == true {
+            detail.label.text = labels.mediaUploadFailed
+            hideUploadProgress()
+        } else if controls?.waitingUploads.contains(id) == true {
+            detail.label.text = labels.mediaUploadWaiting
+            hideUploadProgress()
+        } else if controls?.uploadingBlocks.contains(id) == true {
+            detail.label.text = labels.mediaUploading
+            if let fraction = controls?.uploadProgress[id] {
+                let clamped = min(max(fraction, 0), 1)
+                uploadProgressView?.isHidden = false
+                uploadProgressView?.setProgress(Float(clamped), animated: false)
+                let percent = clamped.formatted(.percent.precision(.fractionLength(0)))
+                accessibilityValue = "\(labels.mediaUploading), \(percent)"
             } else {
-                detail.text
+                hideUploadProgress()
             }
+        } else {
+            detail.label.text = detail.text
+            hideUploadProgress()
+        }
+    }
+
+    private func hideUploadProgress() {
+        uploadProgressView?.isHidden = true
+        uploadProgressView?.progress = 0
+        accessibilityValue = baseAccessibilityValue
     }
 
     @objc private func openTable() {
@@ -307,6 +328,8 @@ final class NativeAttachmentView: UIView {
             label.textColor = label.tag == 1 ? controls.color(\.textPrimary) : controls.color(\.textTertiary)
         }
         loadButton?.tintColor = controls.color(\.textBrand)
+        uploadProgressView?.progressTintColor = controls.color(\.brandFill)
+        uploadProgressView?.trackTintColor = controls.color(\.borderStrong)
     }
 
     private var allSubviews: [UIView] {
@@ -358,10 +381,27 @@ final class NativeAttachmentView: UIView {
                 node == MediaBlock.uploadLoader
                 ? labels.uploadElsewhere
                 : url.isEmpty && MediaBlock.nodes.contains(node) ? labels.mediaEmpty : foreignHost ?? kind
-            if let foreignHost, detail == foreignHost { accessibilityValue = foreignHost }
+            if let foreignHost, detail == foreignHost {
+                baseAccessibilityValue = foreignHost
+                accessibilityValue = foreignHost
+            }
             let detailLabel = label(detail, primary: false, font: NativeAttachmentLayout.detailFont(traits))
             stack.addArrangedSubview(detailLabel)
             self.detail = (detailLabel, detail)
+            let progressView = UIProgressView(progressViewStyle: .bar)
+            progressView.translatesAutoresizingMaskIntoConstraints = false
+            progressView.layer.cornerRadius = 1.5
+            progressView.clipsToBounds = true
+            progressView.isAccessibilityElement = false
+            progressView.isHidden = true
+            addSubview(progressView)
+            NSLayoutConstraint.activate([
+                progressView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding),
+                progressView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding),
+                progressView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -DocsSpacing.space3xs),
+                progressView.heightAnchor.constraint(equalToConstant: 3),
+            ])
+            uploadProgressView = progressView
             applyUploadState()
         case .table(let cells, let rowCount, let columnCount):
             pin(0)

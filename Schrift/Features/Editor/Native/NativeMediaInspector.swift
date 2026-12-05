@@ -258,6 +258,11 @@ struct NativeMediaInspector: View {
             } else if record != nil || uploads?.isPreparing(blockID) == true {
                 Label(labels.mediaUploading, systemImage: "arrow.up.circle")
                     .accessibilityIdentifier("nativeMedia.uploading")
+                if let fraction = uploads?.uploadProgress(for: blockID) {
+                    ProgressView(value: min(max(fraction, 0), 1))
+                        .tint(theme.colors.brandFill)
+                        .accessibilityIdentifier("nativeMedia.uploadProgress")
+                }
                 if isOffline {
                     Text(loc[.native_editor_media_upload_waiting]).font(.footnote)
                         .foregroundStyle(theme.colors.textSecondary)
