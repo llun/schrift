@@ -2539,7 +2539,7 @@ tombstones are unknown.
 
 `OptionsViewModel.delete()` splits on the failure the server actually gave us, and
 **never on `isOffline`** — that flag is derived from Home's last *list* fetch, so it is
-wrong in both directions here. `retryableSaveFailure` (transport, 5xx, rate limit) plus
+wrong in both directions here. `retryableSaveFailure` (transport, 5xx, rate limit, a refused cross-origin redirect) plus
 a known signed-in user queues the tombstone, sets `didQueueDelete` and reports
 `didDelete` so the screen pops; anything else keeps the old error. A deletion nobody can
 be attributed to reports the error too — an unattributable tombstone would be neither

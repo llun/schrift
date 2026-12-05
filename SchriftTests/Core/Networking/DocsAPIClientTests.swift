@@ -439,6 +439,70 @@ final class DocsAPIClientTests: XCTestCase {
         XCTAssertEqual(url?.host, "docs.example.org")
     }
 
+    // MARK: - Redirects
+
+    /// An API request follows a redirect only within the server: anywhere else would carry the
+    /// session's cookies to a host the reader never chose and let its answer stand as the server's.
+    /// A refused redirect ends the request on the 3xx, which the status mapping reports.
+    func testGetFollowsARedirectOnlyWithinTheServer() async throws {
+        struct Config: Decodable, Equatable { let theme: String }
+        for (target, followed) in [
+            ("https://docs.example.org/api/v1.0/moved/", true),
+            ("https://cdn.example.net/api/v1.0/moved/", false),
+            ("http://docs.example.org/api/v1.0/moved/", false),
+            ("https://docs.example.org:8443/api/v1.0/moved/", false),
+            ("https://user@docs.example.org/api/v1.0/moved/", false),
+        ] {
+            let moved = try XCTUnwrap(URL(string: target))
+            let log = RequestRecorder()
+            MockURLProtocol.stubHandler = { request in
+                log.record(request)
+                return request.url?.path == "/api/v1.0/config"
+                    ? .redirect(to: moved)
+                    : .init(
+                        statusCode: 200, headers: [:], body: Data(#"{"theme": "indigo"}"#.utf8), error: nil)
+            }
+            let client = makeClient()
+
+            if followed {
+                let config: Config = try await client.get("config/")
+                XCTAssertEqual(config, Config(theme: "indigo"), target)
+            } else {
+                do {
+                    let _: Config = try await client.get("config/")
+                    XCTFail("Expected the redirect to \(target) to be refused")
+                } catch let error as DocsAPIError {
+                    XCTAssertEqual(error, .server(statusCode: 302), target)
+                }
+            }
+            XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/api/v1.0/config/"), 1, target)
+            XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "moved/"), followed ? 1 : 0, target)
+        }
+    }
+
+    /// A mutating request is refused the same way, so the other host never sees the POST or the
+    /// CSRF token and cookies that go with it.
+    func testMutatingRequestRefusesACrossHostRedirect() async throws {
+        let moved = try XCTUnwrap(URL(string: "https://cdn.example.net/api/v1.0/documents/"))
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return request.url?.path == "/api/v1.0/documents"
+                ? .redirect(to: moved)
+                : .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        let client = makeClient()
+
+        do {
+            try await client.sendVoid(path: "documents/", method: "POST", body: Data("{}".utf8))
+            XCTFail("Expected the redirect to be refused")
+        } catch let error as DocsAPIError {
+            XCTAssertEqual(error, .server(statusCode: 302))
+        }
+        XCTAssertEqual(log.count(ofMethod: "POST", urlContaining: "/api/v1.0/documents/"), 1)
+        XCTAssertEqual(log.count(ofMethod: "POST", urlContaining: "cdn.example.net"), 0)
+    }
+
     /// `URLCache` keys a response by URL alone, so the API session keeps none: the next account on
     /// the device is never answered from the previous one's cached document or attachment.
     func testTheDefaultSessionKeepsNoHTTPCacheButSharesTheCookieStore() {

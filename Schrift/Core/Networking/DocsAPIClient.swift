@@ -5,7 +5,7 @@ actor DocsAPIClient {
     private let session: URLSession
     private let cookieProvider: @Sendable () -> [HTTPCookie]
     /// The sign-in confirmation's private cookie store (`confirmation`); nil for every other
-    /// client. Its requests also follow a redirect only within the server.
+    /// client.
     let confirmationCookieStore: HTTPCookieStorage?
     /// Fired on every real 401 (before `.sessionExpired` is thrown) so the app
     /// can raise its re-login flow. Consumers must be idempotent — concurrent
@@ -184,10 +184,9 @@ actor DocsAPIClient {
         try await send(path: path, method: "GET", body: nil, accept: accept)
     }
 
-    /// A file's bytes. A redirect is followed only within the server (`ServerMediaRedirects`).
+    /// A file's bytes.
     func getRawData(_ path: String) async throws -> Data {
-        try await performRequest(
-            path: path, method: "GET", body: nil, contentType: nil, delegate: ServerMediaRedirects())
+        try await performRequest(path: path, method: "GET", body: nil, contentType: nil)
     }
 
     /// `getRawData` streamed to `destination` instead of memory (`downloadMediaFile`): refused past
@@ -325,8 +324,10 @@ actor DocsAPIClient {
         // timeout fires, and the monitor needs to know it began long before that.
         let startedAt = ContinuousClock.now
         do {
-            // A confirmation's session cookie must not follow a redirect off the server.
-            let delegate = delegate ?? (confirmationCookieStore == nil ? nil : ServerMediaRedirects())
+            // A redirect off the server would carry the session's cookies to a host the user never
+            // chose and let its answer stand as the server's; only a same-origin one is followed.
+            // A caller's delegate (upload progress) replaces this one, so it must carry the same guard.
+            let delegate = delegate ?? ServerMediaRedirects()
             if useUploadTask, let body {
                 (data, response) = try await session.upload(for: request, from: body, delegate: delegate)
             } else {

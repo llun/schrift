@@ -340,6 +340,10 @@ private func draftTitleOutcome(
 /// the server rejected on the merits, or an expired session, is not — it would just
 /// fail again on every resync trigger, so it stays a visible `.failed`.
 ///
+/// A 3xx is retryable too: it is a redirect this client refused (another origin, or an
+/// access gateway's login page), so the request never reached the server — the same
+/// "try again later" as a dropped connection, not a rejection.
+///
 /// Wired into `DocumentSaveCoordinator.finish()`, which routes a retryable failure
 /// to the `.pendingSync` save state.
 func retryableSaveFailure(_ error: DocsAPIError) -> Bool {
@@ -347,7 +351,7 @@ func retryableSaveFailure(_ error: DocsAPIError) -> Bool {
     case .network, .rateLimited:
         return true
     case .server(let statusCode):
-        return (500..<600).contains(statusCode)
+        return (300..<400).contains(statusCode) || (500..<600).contains(statusCode)
     case .sessionExpired, .forbidden, .notFound, .routeNotFound, .decoding:
         return false
     }
