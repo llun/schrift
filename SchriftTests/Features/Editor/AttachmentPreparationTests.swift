@@ -192,4 +192,45 @@ final class AttachmentPreparationTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - A video picked from Photos
+
+    /// The picker deletes its own copy when the import closure returns, so the
+    /// video is copied out first and read back through the same capped path a
+    /// picked file takes: its own name and a video type reach the upload.
+    func testAPickedVideoIsCopiedOutAndReadAsAVideo() throws {
+        let payload = Data("movie".utf8)
+        let picked = try write(payload, named: "clip.mov")
+        let copy = try copyPickedVideo(picked)
+        addTeardownBlock { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+
+        XCTAssertNotEqual(copy, picked)
+        XCTAssertEqual(copy.lastPathComponent, "clip.mov")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+
+        let file = try loadPickedAttachmentFile(at: copy)
+        XCTAssertEqual(file.data, payload)
+        XCTAssertEqual(file.fileName, "clip.mov")
+        XCTAssertEqual(file.contentType, "video/quicktime")
+    }
+
+    /// The copy is the app's own: it outlives the picker's file, sits where launch removes
+    /// leftover originals, and two picks of the same name never share a file.
+    func testTheCopyOutlivesThePickersFileInItsOwnFolderUnderTheLaunchCleanedRoot() throws {
+        let picked = try write(Data("first".utf8), named: "clip.mp4")
+        let copy = try copyPickedVideo(picked)
+        addTeardownBlock { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
+        try FileManager.default.removeItem(at: picked)
+        XCTAssertEqual(try loadPickedAttachmentFile(at: copy).data, Data("first".utf8))
+        XCTAssertEqual(
+            copy.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL,
+            videoPreparationRoot.standardizedFileURL)
+
+        let second = try write(Data("second".utf8), named: "clip.mp4")
+        let other = try copyPickedVideo(second)
+        addTeardownBlock { try? FileManager.default.removeItem(at: other.deletingLastPathComponent()) }
+        XCTAssertNotEqual(other, copy)
+        XCTAssertEqual(try loadPickedAttachmentFile(at: copy).data, Data("first".utf8))
+        XCTAssertEqual(try loadPickedAttachmentFile(at: other).data, Data("second".utf8))
+    }
 }

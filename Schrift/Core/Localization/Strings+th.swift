@@ -29,6 +29,7 @@ enum Strings_th {
         .native_media_align_right: "ขวา",
         .native_media_show_preview: "แสดงตัวอย่าง",
         .native_media_upload_photo: "อัปโหลดรูปภาพ",
+        .native_media_upload_video: "อัปโหลดวิดีโอ",
         .native_media_upload_file: "อัปโหลดไฟล์",
         .native_media_link: "ลิงก์",
         .native_media_link_apply: "ใช้ลิงก์",
