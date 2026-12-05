@@ -1,0 +1,67 @@
+Schrift/Core/Localization/Strings+de.swift
+  s_1aec3378c8c032::t_469777b65f4f74 16-17
+Schrift/Core/Localization/Strings+es.swift
+  s_1aec3378c8c032::t_2b6c6196bf7c39 15-16
+Schrift/Core/Localization/Strings+fr.swift
+  s_1aec3378c8c032::t_ada9b114a88680 16-17
+Schrift/Core/Localization/Strings+it.swift
+  s_1aec3378c8c032::t_76639dd2ef1e0f 15-16
+Schrift/Core/Localization/Strings+nl.swift
+  s_1aec3378c8c032::t_2e2115697942e6 16-17
+Schrift/Core/Localization/Strings+pt.swift
+  s_1aec3378c8c032::t_e95d58118648e7 15-16
+Schrift/Features/Editor/Native/NativeMediaUploads.swift
+  s_75a68c0918e106::t_670289365e27f4 41-54,144,230-237,250-251
+SchriftTests/Features/Editor/DocumentSaveCoordinatorAttachmentReplayTests.swift
+  s_1aec3378c8c032::t_dceb9a8810dfde 49,76-77,344,349,357,361-375
+Schrift/Core/Localization/L10nKey.swift
+  s_1aec3378c8c032::t_0ddb3106afef02 540-541
+Schrift/Core/Localization/Strings+en.swift
+  s_1aec3378c8c032::t_3d4b5f129fa8bf 16
+Schrift/Core/Localization/Strings+sl.swift
+  s_1aec3378c8c032::t_5ed709c65cb276 19
+Schrift/Core/Localization/Strings+th.swift
+  s_1aec3378c8c032::t_d3ab5de038ae6e 15
+Schrift/Core/Localization/Strings+zhHans.swift
+  s_1aec3378c8c032::t_540cf67331b0d6 13
+Schrift/Core/Localization/Strings+zhHant.swift
+  s_1aec3378c8c032::t_d4012b824d25db 13
+Schrift/Core/Networking/ServerConfigEndpoints.swift
+  s_1aec3378c8c032::t_c5219b410f767a 13-18,63,66
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_1aec3378c8c032::t_f3ee9c8c5d836b 1919-1923,2020-2023,4711-4713,4812-4822
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_1aec3378c8c032::t_62cdfd4179f715 478
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_1aec3378c8c032::t_759a48247fcb1a 246
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_1aec3378c8c032::t_b561fa676969a1 245,247
+SchriftTests/Core/Networking/ServerConfigClientTests.swift
+  s_1aec3378c8c032::t_8c42c278627d2a 62-81
+SchriftTests/Features/Editor/Native/NativeMediaQueueTests.swift
+  s_1aec3378c8c032::t_da30c20a6b3271 99-101,114,427,449-519
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6824e25fb69e6d7577156e5a1d67d0ee8957764b",
+  "prompts": {},
+  "sessions": {
+    "s_1aec3378c8c032": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "274049ae-7f4a-4594-9537-a0828fdc4d5f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_75a68c0918e106": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4631ace4-f04b-4551-9361-d2cdfd0023b1",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
