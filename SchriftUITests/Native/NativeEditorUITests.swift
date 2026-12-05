@@ -1453,6 +1453,7 @@ final class NativeEditorUITests: XCTestCase {
             .withOffset(CGVector(dx: 22, dy: handle.frame.midY - editor.frame.minY)).tap()
         XCTAssertTrue(mentionPicker.waitForNonExistence(timeout: 5), "Tapping outside dismisses mention picker")
         XCTAssertTrue(waitForText(of: editor, containing: "@grace"))
+        XCTAssertFalse(text(of: editor).contains("Mention: @Grace"), "dismissing writes no chip: \(text(of: editor))")
 
         waitForDurableJournal(in: app)
         app.terminate()
