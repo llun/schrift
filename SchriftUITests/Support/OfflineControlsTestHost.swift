@@ -35,7 +35,7 @@ struct OfflineControlsTestHost: View {
         }
         // Shared and Search read the standard list cache: a page an earlier launch loaded there
         // must not come back as Search's "On this device" matches.
-        let standardLists = DocumentCacheStore()
+        let standardLists = DocumentCacheStore(serverOrigin: "https://docs.example.org")
         standardLists.savePinnedDocuments([])
         standardLists.saveRecentDocuments([])
         standardLists.saveSharedWithMeDocuments([])
