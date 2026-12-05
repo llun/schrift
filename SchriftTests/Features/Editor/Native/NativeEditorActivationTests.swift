@@ -2058,6 +2058,157 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(env.model.title, "Server Won Title")
     }
 
+    /// Keep-server with a collaboration-route 404/403 Django confirms is still "the page is gone":
+    /// the page becomes unavailable and its caches are purged, as before.
+    func testNativeConflictKeepServerConfirmedRefusalBecomesUnavailable() async throws {
+        for status in [404, 403] {
+            let env = makeEnvironment(autosaveInterval: .seconds(30))
+            defer { env.clean() }
+            let server = ServerStub(owner: owner, state: seedState())
+            server.serverTitle = "Base Title"
+            server.install()
+            let open = NativeEditorOpen()
+            defer { open.close() }
+            guard await seedConflict(env, server: server, open: open) != nil else {
+                return XCTFail("\(status): expected a native session with a conflict")
+            }
+            let cache = DocumentContentCacheStore(directory: env.directory)
+            cache.save(
+                CachedDocumentContent(
+                    documentID: env.documentID, title: "Cached", markdown: "Cached body", syncedAt: Date()))
+
+            server.stateStatus = status
+            server.detailStatus = status
+            await open.resolveConflictKeepingServer(viewModel: env.model, isOffline: false, canUpdate: true)
+
+            XCTAssertTrue(env.model.isUnavailable, "\(status): a confirmed refusal says the page is gone")
+            XCTAssertEqual(env.model.errorKey, .editor_unavailable_with_draft, "\(status)")
+            XCTAssertNil(env.model.syncConflict, "\(status): the confirmed refusal drops the conflict record")
+            XCTAssertNil(cache.content(for: env.documentID), "\(status): the confirmed refusal purges the cache")
+            guard case .native = open.route else { return XCTFail("\(status): the session stays mounted") }
+        }
+    }
+
+    /// Keep-server with a collaboration-route or `formatted-content` 404/403 Django does not confirm
+    /// (a 200, an expired session, an HTML or plain-text refusal, a 5xx) is a failed fetch: the
+    /// conflict, the local text and the caches stay, and the retryable error is shown.
+    func testNativeConflictKeepServerUnconfirmedRefusalKeepsTheConflictAndLocalText() async throws {
+        let html = ["Content-Type": "text/html; charset=utf-8"]
+        let plainText = ["Content-Type": "text/plain"]
+        let json = ["Content-Type": "application/json"]
+        let cases:
+            [(
+                name: String, route: String, status: Int, headers: [String: String], django: Int,
+                djangoHeaders: [String: String]
+            )] = [
+                ("collaboration 404, Django 200", "collaboration", 404, json, 200, json),
+                ("collaboration 403, Django 401", "collaboration", 403, json, 401, json),
+                ("collaboration 403, Django HTML 403", "collaboration", 403, json, 403, html),
+                ("collaboration 404, Django plain-text 404", "collaboration", 404, json, 404, plainText),
+                ("collaboration 403, Django 5xx", "collaboration", 403, json, 500, json),
+                ("formatted 404, Django 200", "formatted", 404, json, 200, json),
+                ("formatted 403, Django HTML 403", "formatted", 403, json, 403, html),
+                ("formatted proxy 403", "formatted", 403, html, 403, json),
+                ("formatted plain-text 404", "formatted", 404, plainText, 404, json),
+                ("formatted 5xx", "formatted", 500, json, 404, json),
+            ]
+        for testCase in cases {
+            let env = makeEnvironment(autosaveInterval: .seconds(30))
+            defer { env.clean() }
+            let server = ServerStub(owner: owner, state: seedState())
+            server.serverTitle = "Base Title"
+            server.install()
+            let open = NativeEditorOpen()
+            defer { open.close() }
+            guard let session = await seedConflict(env, server: server, open: open) else {
+                return XCTFail("\(testCase.name): expected a native session with a conflict")
+            }
+            let scope = try XCTUnwrap(env.model.saveCoordinator.nativeOwnership(documentID: env.documentID).scope)
+            let revision = try XCTUnwrap(try env.replicaStore.manifest(for: scope)?.revision)
+            let cache = DocumentContentCacheStore(directory: env.directory)
+            cache.save(
+                CachedDocumentContent(
+                    documentID: env.documentID, title: "Cached", markdown: "Cached body", syncedAt: Date()))
+
+            if testCase.route == "collaboration" {
+                server.stateStatus = testCase.status
+                server.stateHeaders = testCase.headers
+            } else {
+                server.formattedStatus = testCase.status
+                server.formattedHeaders = testCase.headers
+            }
+            server.detailStatus = testCase.django
+            server.detailHeaders = testCase.djangoHeaders
+
+            await open.resolveConflictKeepingServer(viewModel: env.model, isOffline: false, canUpdate: true)
+
+            XCTAssertFalse(env.model.isUnavailable, "\(testCase.name): the page is not declared gone")
+            XCTAssertEqual(env.model.errorKey, .editor_error_refresh, "\(testCase.name): the retryable error")
+            XCTAssertNotNil(env.model.syncConflict, "\(testCase.name): the conflict stays")
+            XCTAssertNotNil(
+                env.model.saveCoordinator.storedDraft(documentID: env.documentID),
+                "\(testCase.name): the local draft stays")
+            XCTAssertNotNil(try env.replicaStore.restore(for: scope), "\(testCase.name): the replica stays")
+            XCTAssertEqual(try env.replicaStore.manifest(for: scope)?.revision, revision, testCase.name)
+            XCTAssertNotNil(cache.content(for: env.documentID), "\(testCase.name): the cache stays")
+            guard case .native = open.route else {
+                return XCTFail("\(testCase.name): the session stays mounted")
+            }
+            XCTAssertTrue(text(session, block: 0).hasPrefix("Local "), "\(testCase.name): the local text stays")
+            XCTAssertEqual(env.model.title, "Local Title", testCase.name)
+        }
+    }
+
+    /// A refusal answered while the sign-in is being handed over may be another login's: nothing
+    /// changes — no purge, no unavailable state, no error.
+    func testNativeConflictKeepServerRefusalDuringASignInHandoverChangesNothing() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let clock = SignInGenerationClock()
+        env.model.saveCoordinator.signInIsCurrent = { clock.isCurrent() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Base Title"
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        guard let session = await seedConflict(env, server: server, open: open) else {
+            return XCTFail("expected a native session with a conflict")
+        }
+        let scope = try XCTUnwrap(env.model.saveCoordinator.nativeOwnership(documentID: env.documentID).scope)
+        let revision = try XCTUnwrap(try env.replicaStore.manifest(for: scope)?.revision)
+        let cache = DocumentContentCacheStore(directory: env.directory)
+        cache.save(
+            CachedDocumentContent(
+                documentID: env.documentID, title: "Cached", markdown: "Cached body", syncedAt: Date()))
+
+        let gate = MockURLProtocol.ResponseGate()
+        server.stateGate = gate
+        server.stateStatus = 403
+        server.detailStatus = 403
+        let readsBefore = server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/")
+        let resolving = Task {
+            await open.resolveConflictKeepingServer(viewModel: env.model, isOffline: false, canUpdate: true)
+        }
+        await waitUntil {
+            server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == readsBefore + 1
+        }
+        // Another login's cookies are on the way while this refusal is answered.
+        clock.beginSwitch()
+        gate.open()
+        await resolving.value
+
+        XCTAssertFalse(env.model.isUnavailable, "a handover changes nothing")
+        XCTAssertNil(env.model.errorKey, "a handover changes nothing")
+        XCTAssertNotNil(env.model.syncConflict, "the conflict stays")
+        XCTAssertNotNil(env.model.saveCoordinator.storedDraft(documentID: env.documentID), "the draft stays")
+        XCTAssertNotNil(try env.replicaStore.restore(for: scope), "the replica stays")
+        XCTAssertEqual(try env.replicaStore.manifest(for: scope)?.revision, revision)
+        XCTAssertNotNil(cache.content(for: env.documentID), "the cache stays")
+        guard case .native = open.route else { return XCTFail("the session stays mounted") }
+        XCTAssertTrue(text(session, block: 0).hasPrefix("Local "), "the local text stays")
+        XCTAssertEqual(env.model.title, "Local Title")
+    }
+
     func testAccountBDoesNotSeeOrActOnAccountANativeConflictOrUnsavedIndicator() async throws {
         let env = makeEnvironment(autosaveInterval: .seconds(30))
         defer { env.clean() }
@@ -2404,6 +2555,31 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         return scope
     }
 
+    /// Opens the environment's document, queues an offline edit and lets the server advance, so a
+    /// conflict is recorded. Nil when the document did not open natively.
+    private func seedConflict(
+        _ env: Environment, server: ServerStub, open: NativeEditorOpen
+    ) async -> NativeEditorSession? {
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return nil }
+        server.isOffline = true
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("Local ")
+        await session.settle()
+        open.updateTitle("Local Title", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID)) }
+        server.serverUpdatedAt = "2026-11-08T12:00:00Z"
+        server.serverTitle = "Remote Title"
+        server.serverContent = "Remote edit"
+        server.isOffline = false
+        await env.model.saveCoordinator.syncPendingDrafts()
+        XCTAssertNotNil(env.model.syncConflict)
+        return session
+    }
+
     private func text(_ session: NativeEditorSession, block: Int) -> String {
         session.surface.blocks[block].runs.map(\.text).joined()
     }
@@ -2593,8 +2769,13 @@ private final class ServerStub: @unchecked Sendable {
     private var _canUpdate = true
     private var _detailFails = false
     private var _detailStatus = 200
+    private var _detailHeaders = ["Content-Type": "application/json"]
     private var _detailID: UUID?
     private var _detailFailure: DetailFailure?
+    private var _stateStatus = 200
+    private var _stateHeaders = ["Content-Type": "application/json"]
+    private var _formattedStatus = 200
+    private var _formattedHeaders = ["Content-Type": "application/json"]
     private var _patched: [Data] = []
     private var _titles: [String] = []
     private var _stateGate: MockURLProtocol.ResponseGate?
@@ -2671,6 +2852,29 @@ private final class ServerStub: @unchecked Sendable {
         get { locked { _detailStatus } }
         set { locked { _detailStatus = newValue } }
     }
+    /// The detail route's headers for a non-200 answer (a JSON refusal confirms; HTML does not).
+    var detailHeaders: [String: String] {
+        get { locked { _detailHeaders } }
+        set { locked { _detailHeaders = newValue } }
+    }
+    /// The collaboration route's status and headers (a 404/403 is a refusal only as JSON).
+    var stateStatus: Int {
+        get { locked { _stateStatus } }
+        set { locked { _stateStatus = newValue } }
+    }
+    var stateHeaders: [String: String] {
+        get { locked { _stateHeaders } }
+        set { locked { _stateHeaders = newValue } }
+    }
+    /// The `formatted-content` route's status and headers.
+    var formattedStatus: Int {
+        get { locked { _formattedStatus } }
+        set { locked { _formattedStatus = newValue } }
+    }
+    var formattedHeaders: [String: String] {
+        get { locked { _formattedHeaders } }
+        set { locked { _formattedHeaders = newValue } }
+    }
     /// The id the detail route's answer names (nil: the one asked for).
     var detailID: UUID? {
         get { locked { _detailID } }
@@ -2736,9 +2940,15 @@ private final class ServerStub: @unchecked Sendable {
                     return .init(statusCode: 204, headers: [:], body: Data(), error: nil, releasedBy: patchGate)
                 }
                 let body = try! JSONSerialization.data(withJSONObject: ["doc": mutableState.base64EncodedString()])
-                return .init(statusCode: 200, headers: json, body: body, error: nil, releasedBy: stateGate)
+                return .init(
+                    statusCode: stateStatus, headers: stateHeaders, body: body, error: nil, releasedBy: stateGate)
             }
             if url.contains("formatted-content") {
+                guard formattedStatus == 200 else {
+                    return .init(
+                        statusCode: formattedStatus, headers: formattedHeaders, body: Data(), error: nil,
+                        releasedBy: contentGate)
+                }
                 let id = request.url!.path.split(separator: "/").first { UUID(uuidString: String($0)) != nil }!
                 let object: [String: Any] = [
                     "id": String(id), "title": formattedTitle ?? serverTitle, "content": serverContent,
@@ -2785,7 +2995,7 @@ private final class ServerStub: @unchecked Sendable {
             {
                 if detailFails { return .init(statusCode: 503, headers: [:], body: Data(), error: nil) }
                 if detailStatus != 200 {
-                    return .init(statusCode: detailStatus, headers: [:], body: Data(), error: nil)
+                    return .init(statusCode: detailStatus, headers: detailHeaders, body: Data(), error: nil)
                 }
                 switch detailFailure {
                 case .routeNotFound:

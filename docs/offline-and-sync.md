@@ -884,7 +884,10 @@ these refusal reads only an `application/json` 403/404 is a refusal at all
 (`DocsAPIClient.refusalRead`, `requiresJSONRefusal`); any other is no answer (`.server`, an HTML
 404 still `.routeNotFound`), and everywhere else the mapping is unchanged. Every refusing read and the Django check are bound to the sign-in they
 were sent under (`signInIsCurrent`, as saves are), so a 403 answered during a cookie handover
-changes nothing. The open's fetch only reports the refusal; the purge and close happen after the
+changes nothing. The same holds for "Keep the server version": its `formatted-content` and
+collaboration reads are refusal reads, and a 404/403 Django does not confirm leaves the conflict,
+the local text and the caches in place with the retryable refresh error; only a confirmed one
+becomes unavailable. The open's fetch only reports the refusal; the purge and close happen after the
 open's currency, availability (Work Offline or a lost path) and cancellation checks, and with a
 page on screen availability and unsent work are looked at before Django is asked, after it
 answers, and again once the session has closed (a change then reopens the page as it was). An
