@@ -71,7 +71,10 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         let env = makeEnvironment()
         let outcome = await env.actions.delete(documentID: documentID)
         XCTAssertEqual(outcome, .queued(serverID: documentID))
-        XCTAssertEqual(env.deletes.pendingDelete(for: documentID)?.ownerUserID, ownerID)
+        XCTAssertEqual(
+            env.deletes.pendingDelete(
+                for: documentID, serverOrigin: "https://docs.example.org", ownerUserID: ownerID)?
+                .ownerUserID, ownerID)
     }
 
     func testEveryRetryableStatusQueues() async {
@@ -112,7 +115,9 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
 
         let outcome = await actions.delete(documentID: documentID)
         XCTAssertEqual(outcome, .failed)
-        XCTAssertNil(deletes.pendingDelete(for: documentID))
+        XCTAssertNil(
+            deletes.pendingDelete(
+                for: documentID, serverOrigin: "https://docs.example.org", ownerUserID: ownerID))
     }
 
     func testAnUncheckpointedLocalDocumentIsDeletedWithNoRequest() async {
@@ -220,7 +225,10 @@ final class DocumentActionsDeleteTests: DocumentActionsTestCase {
         XCTAssertEqual(outcome, .queued(serverID: serverID))
         XCTAssertNotNil(env.creates.create(for: document.id))
         XCTAssertNotNil(env.drafts.draft(for: document.id))
-        XCTAssertEqual(env.deletes.pendingDelete(for: serverID)?.ownerUserID, ownerID)
+        XCTAssertEqual(
+            env.deletes.pendingDelete(
+                for: serverID, serverOrigin: "https://docs.example.org", ownerUserID: ownerID)?
+                .ownerUserID, ownerID)
     }
 
     func testALocallyCreatedDocumentIsReportedAsLocal() {

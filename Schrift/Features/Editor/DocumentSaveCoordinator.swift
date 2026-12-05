@@ -441,13 +441,14 @@ final class DocumentSaveCoordinator {
     /// reinstall. The resume's other outcomes are harmless; only the branch that reads a 404
     /// as "start over" can re-POST a document the user deleted, so only that one waits.
     private let deleteStoreUnreadable: Bool
-    /// Deletions the user has asked for that the server has not been told about, keyed by the
-    /// **server** id the DELETE will address and mirrored from `deleteStore` so the hot
-    /// predicate (`isPendingDelete`, read on every sync pass and every row) is a dictionary
-    /// lookup rather than a UserDefaults decode. **Every** tombstone is mirrored, whatever
-    /// origin or user queued it — protection is unconditional, exactly as for
-    /// `pendingCreates`; see `isPendingDelete`.
-    private var pendingDeletes: [UUID: PendingDocumentDelete] = [:]
+    /// Deletions the user has asked for that the server has not been told about, keyed by
+    /// **server, account and the server id the DELETE will address** and mirrored from
+    /// `deleteStore` so the hot predicate (`isPendingDelete`, read on every sync pass and every
+    /// row) is a dictionary lookup rather than a UserDefaults decode. **Every** tombstone is
+    /// mirrored, whatever origin or user queued it — protection is unconditional, exactly as
+    /// for `pendingCreates`; see `isPendingDelete`. The composite key is what keeps two
+    /// servers' — or two accounts' — tombstones for one document id from replacing each other.
+    private var pendingDeletes: [String: PendingDocumentDelete] = [:]
     /// Bumped on every mutation of `pendingDeletes`, so an `@Observable` consumer can track
     /// "the set of queued deletions changed" without the dictionary itself being visible.
     /// The rows that strike a document through read it via `isListablePendingDelete`, which
@@ -570,7 +571,7 @@ final class DocumentSaveCoordinator {
         // tombstoned document. Its editor is gated before it loads, and its rows are drawn by
         // the pending-delete predicate rather than by a save state.
         for pendingDelete in deleteStore.allDeletes() {
-            pendingDeletes[pendingDelete.documentID] = pendingDelete
+            pendingDeletes[pendingDelete.key] = pendingDelete
         }
         // Same reasoning for queued photos: the save hold is content-keyed and works without
         // this, but every affordance that explains *why* a document is held reads the mirror.
@@ -843,7 +844,7 @@ final class DocumentSaveCoordinator {
         var keeping = Set(draftStore.allDraftsOfEveryAccount().map(\.documentID))
         keeping.formUnion(pendingCreates.keys)
         keeping.formUnion(pendingCreates.values.compactMap(\.syncedServerID))
-        keeping.formUnion(pendingDeletes.keys)
+        keeping.formUnion(pendingDeletes.values.map(\.documentID))
         keeping.formUnion(inFlight.keys)
         keeping.formUnion(inFlightContent.keys)
         keeping.formUnion(queued.keys)
@@ -961,7 +962,7 @@ final class DocumentSaveCoordinator {
             !draftStore.holdsUnreadableData,
             !draftStore.allDraftsOfEveryAccount().contains(where: { $0.documentID == id }),
             inFlight[id] == nil, queued[id] == nil,
-            anyCheckpointedRecord(forServerID: id) == nil
+            anyCheckpointedRecordOnAnyServer(forServerID: id) == nil
         else { return false }
         return replicaStore.clearOwnership(for: scope)
     }
@@ -1072,7 +1073,7 @@ final class DocumentSaveCoordinator {
     /// Its scoped sibling `isListablePendingDelete` is what the rows and the undo affordance
     /// ask; never use this one for UI.
     func isPendingDelete(documentID: UUID) -> Bool {
-        pendingDeletes[documentID] != nil
+        pendingDeletes.values.contains { $0.documentID == documentID }
     }
 
     /// Whether this session may be *shown* a struck-through row for this document, and
@@ -1091,9 +1092,10 @@ final class DocumentSaveCoordinator {
     /// `mergedSubpages` uses for `pendingCreatesVersion`.
     func isListablePendingDelete(documentID: UUID, currentUserID: UUID?) -> Bool {
         _ = pendingDeletesVersion
-        guard let queued = pendingDeletes[documentID] else { return false }
-        guard queued.serverOrigin == serverOrigin, let owner = queued.ownerUserID else { return false }
-        return owner == currentUserID
+        guard let currentUserID else { return false }
+        return pendingDeletes[
+            PendingDocumentDelete.key(
+                documentID: documentID, serverOrigin: serverOrigin, ownerUserID: currentUserID)] != nil
     }
 
     /// Queue a deletion the server could not be told about, so it replays on the next
@@ -1114,7 +1116,7 @@ final class DocumentSaveCoordinator {
         let tombstone = PendingDocumentDelete(
             documentID: documentID, requestedAt: Date(), serverOrigin: serverOrigin, ownerUserID: ownerUserID)
         deleteStore.save(tombstone)
-        pendingDeletes[documentID] = tombstone
+        pendingDeletes[tombstone.key] = tombstone
         pendingDeletesVersion += 1
     }
 
@@ -1129,9 +1131,14 @@ final class DocumentSaveCoordinator {
     /// Deliberately does not kick the sync funnel: the caller does, because it also knows
     /// whether a screen is waiting on the result.
     func cancelPendingDelete(documentID: UUID) {
-        guard pendingDeletes[documentID] != nil else { return }
-        deleteStore.remove(documentID: documentID)
-        pendingDeletes[documentID] = nil
+        // Only the signed-in account's tombstone: another account's deletion for the same
+        // document id on this server is that account's unsent work.
+        guard let owner = signedInUser.userID else { return }
+        let key = PendingDocumentDelete.key(
+            documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
+        guard pendingDeletes[key] != nil else { return }
+        deleteStore.remove(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
+        pendingDeletes[key] = nil
         pendingDeletesVersion += 1
         unwedgeHeldSave(documentID: documentID)
     }
@@ -2283,7 +2290,8 @@ final class DocumentSaveCoordinator {
             // it is the designed completion path.
             // A queued photo joins the same list: its collection is deferred while an editor is
             // open, and a photo queued while the network was up has no reconnect edge coming.
-            if isPendingCreate(documentID: documentID) || anyCheckpointedRecord(forServerID: documentID) != nil
+            if isPendingCreate(documentID: documentID)
+                || anyCheckpointedRecordOnAnyServer(forServerID: documentID) != nil
                 || isPendingDelete(documentID: documentID) || hasPendingAttachments(documentID: documentID)
             {
                 Task { await syncPendingDrafts() }
@@ -2319,10 +2327,28 @@ final class DocumentSaveCoordinator {
         openEditors[documentID] ?? 0
     }
 
-    /// Any pending record waiting to migrate onto this **server** id, regardless of session.
-    /// Used by device-wide protection guards (sweep/delete/move/alias) that must hold across
-    /// sign-out or transient identity gaps.
+    /// Any pending record waiting to migrate onto this **server** id, on this store's server and
+    /// for the signed-in account. Fails closed when no account is known: a record from another
+    /// server or account names a different document, and matching it would let a move, delete or
+    /// subtree cleanup on one server rewrite or remove another's unsent work.
+    ///
+    /// Device-wide protections (backup exclusion, replica purge, eviction keep-sets) read
+    /// `pendingCreates` directly instead — they must hold for every server and account.
     private func anyCheckpointedRecord(forServerID documentID: UUID) -> PendingDocumentCreate? {
+        guard let currentUserID = signedInUser.userID else { return nil }
+        return pendingCreates.values.first {
+            $0.syncedServerID == documentID
+                && $0.serverOrigin == serverOrigin
+                && $0.ownerUserID == currentUserID
+        }
+    }
+
+    /// Any record waiting to migrate onto this **server** id, on **any** server and for **any**
+    /// account. Only for device-wide protections that must hold for every server and account —
+    /// `clearNativeOwnership` (a replica must not be cleared while any account's record still
+    /// needs it) and the "is there any work for this id" sync kick. Never for a read that
+    /// decides what to show or do for the current session.
+    private func anyCheckpointedRecordOnAnyServer(forServerID documentID: UUID) -> PendingDocumentCreate? {
         pendingCreates.values.first { $0.syncedServerID == documentID }
     }
 
@@ -2346,19 +2372,6 @@ final class DocumentSaveCoordinator {
         _ = pendingCreatesVersion
         _ = pins.revision
         return checkpointedRecord(forServerID: documentID) != nil
-    }
-
-    /// A checkpointed record owned by the currently signed-in account on `client.serverOrigin`.
-    /// Unlike `checkpointedRecord(forServerID:)` (which fails closed when `signedInUser.userID`
-    /// is nil to block writes), display, retry and discard require a known matching owner so
-    /// another account's waiting edits are never shown, copied, retried or discarded.
-    private func ownedCheckpointedRecord(forServerID documentID: UUID) -> PendingDocumentCreate? {
-        guard let currentUserID = signedInUser.userID else { return nil }
-        return pendingCreates.values.first {
-            $0.syncedServerID == documentID
-                && $0.serverOrigin == client.serverOrigin
-                && $0.ownerUserID == currentUserID
-        }
     }
 
     // MARK: - Create replay
@@ -4227,7 +4240,7 @@ final class DocumentSaveCoordinator {
             // Re-read rather than trusting the snapshot: the loop awaits, and an undo can have
             // landed since. Sending on the stale copy would delete a document the user just
             // asked to keep.
-            guard let tombstone = pendingDeletes[snapshot.documentID] else { continue }
+            guard let tombstone = pendingDeletes[snapshot.key] else { continue }
             guard draftsAreScoped(to: currentUserID) else { return }
             // **Scoped before the send, not after.** A tombstone belonging to another account
             // must not be sent under this session's cookies: it would very likely take DRF's
@@ -4262,7 +4275,7 @@ final class DocumentSaveCoordinator {
                 // Not after a switch: a 403 under another account's cookies says nothing about
                 // this account's right to delete, and dropping the tombstone is irreversible.
                 guard draftsAreScoped(to: currentUserID) else { return }
-                dropPendingDelete(documentID: tombstone.documentID)
+                dropPendingDelete(tombstone)
                 unwedgeHeldSave(documentID: tombstone.documentID)
                 continue
             } catch {
@@ -4295,7 +4308,7 @@ final class DocumentSaveCoordinator {
             // document this device owns, carrying the body over, and the create replay POSTs
             // it. That is exactly what the checkpointed path already did for free through its
             // `.notFound` start-over — this gives the plain server document the same recovery.
-            guard pendingDeletes[tombstone.documentID] != nil else {
+            guard pendingDeletes[tombstone.key] != nil else {
                 // **Deliberately does not defer to an open editor**, unlike every other record
                 // remover here — deferring is unsafe. The tombstone is already gone, so nothing
                 // suppresses `runSyncPass` any more: later in this same pass it GETs a document
@@ -4326,7 +4339,7 @@ final class DocumentSaveCoordinator {
             {
                 continue
             }
-            completePendingDelete(documentID: tombstone.documentID)
+            completePendingDelete(tombstone)
         }
     }
 
@@ -4340,7 +4353,7 @@ final class DocumentSaveCoordinator {
     /// record and cache entries all survive: the row comes back, and a checkpointed record's
     /// resume re-POSTs the document the user deleted. Same argument, and the same direction,
     /// as `migrateCreatedDocument`'s "the record is removed last".
-    private func completePendingDelete(documentID: UUID) {
+    private func completePendingDelete(_ tombstone: PendingDocumentDelete) {
         // `discardPendingWork` first, because it is the one that reasons about the record: it
         // nils `queued` before clearing the conflict (so no parked save is released against a
         // document that is now gone), drops the draft, and — for a checkpointed record met
@@ -4348,10 +4361,10 @@ final class DocumentSaveCoordinator {
         // including the document's ghost in every other parent's cached level, or the row
         // survives in the list that was showing it until a revalidation that offline never
         // brings.
-        purgeLocalTraces(documentID: documentID)
-        dropPendingDelete(documentID: documentID)
+        purgeLocalTraces(documentID: tombstone.documentID, ownerUserID: tombstone.ownerUserID)
+        dropPendingDelete(tombstone)
         // Last, so a subscriber sees a fully settled state — same rule as `onDocumentMigrated`.
-        announceDocumentDeleted(documentID)
+        announceDocumentDeleted(tombstone.documentID)
     }
 
     /// A deletion that landed **immediately** — the twin of `completePendingDelete`, minus the
@@ -4377,7 +4390,7 @@ final class DocumentSaveCoordinator {
     /// the conflict discharge) — announcing there would un-strike a row whose deletion is
     /// still on its way.
     func completeImmediateDelete(documentID: UUID) {
-        purgeLocalTraces(documentID: documentID)
+        purgeLocalTraces(documentID: documentID, ownerUserID: signedInUser.userID)
         announceDocumentDeleted(documentID)
     }
 
@@ -4399,7 +4412,8 @@ final class DocumentSaveCoordinator {
     /// and the server already holds the truth, so a death part-way through is healed by the
     /// next ordinary fetch.
     func completeDocumentMove(documentID: UUID, row: Document?, newParentID: UUID?) {
-        pins.documentMoved(documentID: documentID, newParentID: newParentID)
+        pins.documentMoved(
+            documentID: documentID, newParentID: newParentID, ownerUserID: signedInUser.userID)
         // **A checkpointed record's `parentID` is not quite inert after all.** The POST has
         // landed, so nothing re-files the document from it — but the pending *migration* still
         // reads it twice: `insertIntoListCaches` would write this document back into the
@@ -4550,7 +4564,7 @@ final class DocumentSaveCoordinator {
             // Nothing to keep — no draft, no cached body. The document is gone and there is
             // no content to carry, so clean up rather than minting an empty document the user
             // never wrote.
-            purgeLocalTraces(documentID: documentID)
+            purgeLocalTraces(documentID: documentID, ownerUserID: ownerUserID)
             return
         }
         let known = draft?.title ?? cached?.title ?? knownServerTitles[documentID] ?? ""
@@ -4564,7 +4578,7 @@ final class DocumentSaveCoordinator {
         // that dead id on the next launch.
         _ = createLocalDocument(
             title: title, parentID: nil, ownerUserID: ownerUserID, seedMarkdown: markdown)
-        purgeLocalTraces(documentID: documentID)
+        purgeLocalTraces(documentID: documentID, ownerUserID: ownerUserID)
         // Announce it, exactly as a completion does: the old row is still in every list that
         // was showing it and — with the tombstone gone — has just **un-struck** back into
         // looking like a live document, which is the harm `onDocumentDeleted` exists for. The
@@ -4574,8 +4588,10 @@ final class DocumentSaveCoordinator {
 
     /// Everything keyed by a server id that no longer names a document. Shared by the
     /// completion and the revive, which differ only in whether the content is carried over.
-    private func purgeLocalTraces(documentID: UUID) {
-        pins.remove(documentID: documentID)
+    /// `ownerUserID` scopes the pin intent: another account's pin for the same document id on
+    /// this server is that account's unsent work and stays.
+    private func purgeLocalTraces(documentID: UUID, ownerUserID: UUID?) {
+        pins.remove(documentID: documentID, ownerUserID: ownerUserID)
         discardPendingWork(documentID: documentID)
         contentCache.remove(documentID: documentID)
         childrenCache.remove(parentID: documentID)
@@ -4617,9 +4633,11 @@ final class DocumentSaveCoordinator {
 
     /// Drop a tombstone without touching anything else — the shared tail of a completed
     /// deletion and of the `.forbidden` refusal, which must *not* clean up.
-    private func dropPendingDelete(documentID: UUID) {
-        deleteStore.remove(documentID: documentID)
-        pendingDeletes[documentID] = nil
+    private func dropPendingDelete(_ tombstone: PendingDocumentDelete) {
+        deleteStore.remove(
+            documentID: tombstone.documentID, serverOrigin: tombstone.serverOrigin,
+            ownerUserID: tombstone.ownerUserID)
+        pendingDeletes[tombstone.key] = nil
         pendingDeletesVersion += 1
     }
 
@@ -5336,7 +5354,7 @@ final class DocumentSaveCoordinator {
             return WaitingClassicContent(
                 title: draft.title, markdown: draft.markdown)
         }
-        if let checkpointed = ownedCheckpointedRecord(forServerID: documentID) {
+        if let checkpointed = anyCheckpointedRecord(forServerID: documentID) {
             if let pending = pendingSave(documentID: checkpointed.localID) {
                 return WaitingClassicContent(
                     title: pending.title, markdown: pending.markdown)
@@ -5374,7 +5392,7 @@ final class DocumentSaveCoordinator {
         _ = pendingAttachmentsVersion
         _ = pins.revision
         if case .failed = state(for: documentID) { return true }
-        let checkpointed = ownedCheckpointedRecord(forServerID: documentID)
+        let checkpointed = anyCheckpointedRecord(forServerID: documentID)
         if let checkpointed, case .failed = state(for: checkpointed.localID) { return true }
         let owner = signedInUser.userID
         return pendingAttachments.values.contains { record in
@@ -5416,7 +5434,7 @@ final class DocumentSaveCoordinator {
     func retryClassicDraft(documentID: UUID) async {
         guard inFlight[documentID] == nil else { return }
         guard hasWaitingClassicWork(documentID: documentID) else { return }
-        let checkpointed = ownedCheckpointedRecord(forServerID: documentID)
+        let checkpointed = anyCheckpointedRecord(forServerID: documentID)
         clearFailure(documentID)
         states[documentID] = .saving
         if let checkpointed, case .failed = state(for: checkpointed.localID) {
@@ -5445,7 +5463,7 @@ final class DocumentSaveCoordinator {
     func discardClassicDraft(documentID: UUID) -> Bool {
         guard nativeOwnership(documentID: documentID) == .none else { return false }
         guard inFlight[documentID] == nil else { return false }
-        let ownedCheckpointed = ownedCheckpointedRecord(forServerID: documentID)
+        let ownedCheckpointed = anyCheckpointedRecord(forServerID: documentID)
         // Its body is on the device where this store cannot read it: discarding would drop the
         // record that is the way back to it.
         if let ownedCheckpointed, hasHiddenDraft(for: ownedCheckpointed) { return false }

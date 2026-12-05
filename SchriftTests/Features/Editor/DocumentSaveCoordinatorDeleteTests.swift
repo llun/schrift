@@ -226,7 +226,9 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
 
         XCTAssertTrue(env.coordinator.isPendingDelete(documentID: serverID))
         XCTAssertGreaterThan(env.coordinator.pendingDeletesVersion, before, "so rows re-render")
-        XCTAssertEqual(env.deletes.pendingDelete(for: serverID)?.ownerUserID, user, "and it is on disk")
+        XCTAssertEqual(
+            env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user)?.ownerUserID,
+            user, "and it is on disk")
     }
 
     func testUndoingADeletionRemovesTheTombstoneEverywhere() {
@@ -237,7 +239,7 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         env.coordinator.cancelPendingDelete(documentID: serverID)
 
         XCTAssertFalse(env.coordinator.isPendingDelete(documentID: serverID))
-        XCTAssertNil(env.deletes.pendingDelete(for: serverID))
+        XCTAssertNil(env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user))
         XCTAssertGreaterThan(env.coordinator.pendingDeletesVersion, queued, "so rows un-strike")
     }
 
@@ -276,6 +278,57 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         XCTAssertFalse(
             here.coordinator.isListablePendingDelete(documentID: serverID, currentUserID: user),
             "but never shown to this session")
+    }
+
+    /// The same document id on two servers is two documents. A deletion on server B must not
+    /// purge server A's checkpointed create — its record, its draft, or its sub-pages.
+    func testADeletionOnAnotherServerNeverTouchesThisServersCheckpointedRecord() throws {
+        let env = makeEnvironment()
+        let local = env.coordinator.createLocalDocument(title: "Local", parentID: nil, ownerUserID: user)
+        var record = try XCTUnwrap(env.creates.create(for: local.id))
+        record.syncedServerID = serverID
+        env.creates.save(record)
+
+        let elsewhere = makeEnvironment(sharing: env.defaults, serverOrigin: "https://other.example.org")
+        elsewhere.coordinator.completeImmediateDelete(documentID: serverID)
+
+        XCTAssertNotNil(env.creates.create(for: local.id), "server A's create survives a delete on server B")
+        XCTAssertNotNil(env.drafts.draft(for: local.id), "and so does its draft")
+    }
+
+    /// B's editor must not see A's tombstone, and its undo must not cancel A's queued deletion.
+    func testAnotherServersTombstoneIsNeverShownOrUndoneHere() {
+        let env = makeEnvironment()
+        env.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: user)
+
+        let elsewhere = makeEnvironment(sharing: env.defaults, serverOrigin: "https://other.example.org")
+        XCTAssertFalse(
+            elsewhere.coordinator.isListablePendingDelete(documentID: serverID, currentUserID: user),
+            "server B's editor is not offered an undo of server A's deletion")
+
+        elsewhere.coordinator.cancelPendingDelete(documentID: serverID)
+
+        XCTAssertNotNil(
+            env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user),
+            "server A's queued deletion is untouched by an undo on server B")
+    }
+
+    /// Each server keeps its own tombstone for the same document id, and an undo removes only
+    /// the one it was made against.
+    func testEachServerKeepsItsOwnTombstoneForTheSameDocument() {
+        let env = makeEnvironment()
+        env.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: user)
+        let elsewhere = makeEnvironment(sharing: env.defaults, serverOrigin: "https://other.example.org")
+        elsewhere.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: user)
+
+        XCTAssertEqual(env.deletes.allDeletes().count, 2)
+
+        elsewhere.coordinator.cancelPendingDelete(documentID: serverID)
+
+        XCTAssertNotNil(env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user))
+        XCTAssertNil(
+            env.deletes.pendingDelete(
+                for: serverID, serverOrigin: "https://other.example.org", ownerUserID: user))
     }
 
     // MARK: - What may be shown
@@ -513,7 +566,9 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         await env.coordinator.syncPendingDrafts()
 
         XCTAssertFalse(env.coordinator.isPendingDelete(documentID: serverID))
-        XCTAssertNil(env.deletes.pendingDelete(for: serverID), "and off disk, so no pass retries it")
+        XCTAssertNil(
+            env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user),
+            "and off disk, so no pass retries it")
     }
 
     /// Terminal, and the one outcome that gives the document back: this session may not make
@@ -916,8 +971,8 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
     func testATombstoneFromThisOriginButAnotherAccountIsNeverSent() async {
         let log = RequestRecorder()
         let env = makeEnvironment()
-        // Same origin as the coordinator; only the owner differs.
-        env.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: user)
+        // Same origin as the coordinator; only the owner differs. The signed-in account has no
+        // tombstone of its own, so anything sent here would be the other account's.
         env.deletes.save(
             PendingDocumentDelete(
                 documentID: serverID, requestedAt: Date(), serverOrigin: origin, ownerUserID: otherUser))

@@ -33,6 +33,15 @@ struct PendingDocumentDelete: Codable, Equatable, Sendable {
     /// coordinator's `recordPendingDelete` takes a non-optional one, so nil can only mean "we
     /// don't know", which resolves to neither sent nor listed.
     let ownerUserID: UUID?
+
+    /// `<server>|<owner>|<document>`, so two servers' — or two accounts' — tombstones for one
+    /// document id never replace each other. An unattributable record keeps an empty owner
+    /// segment and is still stored, protected, and never sent.
+    var key: String { Self.key(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: ownerUserID) }
+
+    static func key(documentID: UUID, serverOrigin: String, ownerUserID: UUID?) -> String {
+        "\(serverOrigin)|\(ownerUserID?.uuidString ?? "")|\(documentID.uuidString)"
+    }
 }
 
 /// Persists the deletions queued on this device, following the same UserDefaults-store
@@ -43,6 +52,12 @@ struct PendingDocumentDelete: Codable, Equatable, Sendable {
 /// `PendingDraftStore`: a queued deletion is work the user asked for that has not happened
 /// yet, and `ownerUserID` — not the absence of the record — is what keeps it from reaching
 /// the wrong account.
+///
+/// Stored under `<server>|<owner>|<document>`, so two servers' — or two accounts' — tombstones
+/// for one document id never replace each other. A bare `<document>` key is a tombstone an
+/// earlier build wrote; `loadAll` re-keys it from the record's own stamps, keeping the newer
+/// of two copies and never dropping one. An unattributable record (nil owner) keeps an empty
+/// owner segment: protected, never shown, never sent.
 ///
 /// **One deliberate divergence from the create store: there is no batch remove.** That
 /// store's one-write rule exists for the sub-page cascade, where a partially-removed subtree
@@ -76,20 +91,30 @@ final class PendingDocumentDeleteStore {
         // could not decode but which are still deletions the user is owed.
         quarantineUnreadableDataIfNeeded()
         var deletes = loadAll()
-        deletes[pendingDelete.documentID.uuidString] = pendingDelete
+        // One tombstone per server, account and document, whichever key an earlier build left
+        // it under.
+        deletes = deletes.filter { !Self.isSlot(of: $0.value, as: pendingDelete) }
+        deletes[pendingDelete.key] = pendingDelete
         persist(deletes)
     }
 
-    func pendingDelete(for documentID: UUID) -> PendingDocumentDelete? {
-        loadAll()[documentID.uuidString]
+    /// The tombstone for this document **on this server, for this account**. A record from
+    /// another server or account is a different deletion and is never returned.
+    func pendingDelete(for documentID: UUID, serverOrigin: String, ownerUserID: UUID?) -> PendingDocumentDelete? {
+        loadAll()[PendingDocumentDelete.key(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: ownerUserID)]
     }
 
-    func remove(documentID: UUID) {
+    func remove(documentID: UUID, serverOrigin: String, ownerUserID: UUID?) {
         // Same reasoning as `save`: this is a read-modify-write, so on a corrupt blob the
         // `loadAll` below reads `[:]` and the `persist` overwrites it.
         quarantineUnreadableDataIfNeeded()
         var deletes = loadAll()
-        deletes[documentID.uuidString] = nil
+        // Matched on the record's own stamps, not its key, so a tombstone an earlier build
+        // wrote under a bare document id is removed too.
+        deletes = deletes.filter {
+            $0.value.documentID != documentID || $0.value.serverOrigin != serverOrigin
+                || $0.value.ownerUserID != ownerUserID
+        }
         persist(deletes)
     }
 
@@ -160,7 +185,27 @@ final class PendingDocumentDeleteStore {
         else {
             return [:]
         }
-        return deletes
+        return Self.rekeyed(deletes)
+    }
+
+    /// A tombstone an earlier build wrote sits under its bare document id. Move it to the
+    /// composite key its own stamps name; of two copies of one tombstone keep the newer
+    /// request. Never drops a record — a key that already names a different tombstone is left
+    /// alone, and an unattributable one keeps its empty owner segment.
+    private static func rekeyed(_ deletes: [String: PendingDocumentDelete]) -> [String: PendingDocumentDelete] {
+        var result: [String: PendingDocumentDelete] = [:]
+        for tombstone in deletes.values {
+            let key = tombstone.key
+            if let existing = result[key], existing.requestedAt >= tombstone.requestedAt { continue }
+            result[key] = tombstone
+        }
+        return result
+    }
+
+    /// `tombstone` holds the slot `saved` replaces: the same document, server and account.
+    private static func isSlot(of tombstone: PendingDocumentDelete, as saved: PendingDocumentDelete) -> Bool {
+        tombstone.documentID == saved.documentID && tombstone.serverOrigin == saved.serverOrigin
+            && tombstone.ownerUserID == saved.ownerUserID
     }
 
     private func persist(_ deletes: [String: PendingDocumentDelete]) {
@@ -169,9 +214,12 @@ final class PendingDocumentDeleteStore {
     }
 }
 
-/// Replay order: `requestedAt`, then `documentID` so equal timestamps still order the same
-/// way on every run. The deletion twin of `orderedByCreation`.
+/// Replay order: `requestedAt`, then `documentID`, then server and account so equal
+/// timestamps still order the same way on every run. The deletion twin of
+/// `orderedByCreation`.
 func orderedByDeletionRequest(_ lhs: PendingDocumentDelete, _ rhs: PendingDocumentDelete) -> Bool {
     if lhs.requestedAt != rhs.requestedAt { return lhs.requestedAt < rhs.requestedAt }
-    return lhs.documentID.uuidString < rhs.documentID.uuidString
+    if lhs.documentID != rhs.documentID { return lhs.documentID.uuidString < rhs.documentID.uuidString }
+    if lhs.serverOrigin != rhs.serverOrigin { return lhs.serverOrigin < rhs.serverOrigin }
+    return (lhs.ownerUserID?.uuidString ?? "") < (rhs.ownerUserID?.uuidString ?? "")
 }

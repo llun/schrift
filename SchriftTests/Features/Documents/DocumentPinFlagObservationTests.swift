@@ -87,7 +87,7 @@ final class DocumentPinFlagObservationTests: DocumentPinTestCase {
         await pins.sync(isBlocked: { _ in false })
         pins.didReadFlags([row()], ownerUserID: owner, fetchedAt: pins.revision)
         XCTAssertFalse(self.pins().value(for: id, fallback: true, ownerUserID: owner, fetchedAt: -1))
-        pins.documentMoved(documentID: id, newParentID: UUID())
+        pins.documentMoved(documentID: id, newParentID: UUID(), ownerUserID: owner)
         XCTAssertTrue(self.pins().resolve(pinned: [], recent: [], ownerUserID: owner, fetchedAt: -1).recent.isEmpty)
     }
 
@@ -123,7 +123,7 @@ final class DocumentPinFlagObservationTests: DocumentPinTestCase {
             XCTAssertTrue(queue(restored, pinned: !known, row: row(pinned: !known)))
             await restored.sync(isBlocked: { _ in false })
             XCTAssertEqual(restored.value(for: id, fallback: !known, ownerUserID: owner, fetchedAt: -1), known)
-            restored.remove(documentID: id)
+            restored.remove(documentID: id, ownerUserID: owner)
         }
     }
 

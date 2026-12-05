@@ -285,17 +285,21 @@ final class DocumentPinCoordinator {
 
     /// Placement is independent of pin state. A landed filing must not be undone by
     /// the metadata fallback of an outstanding unpin; real future feed rows still win.
-    func documentMoved(documentID: UUID, newParentID: UUID?) {
+    /// Scoped to the account that moved it: another account's intent for the same document id
+    /// on this server is that account's unsent work.
+    func documentMoved(documentID: UUID, newParentID: UUID?, ownerUserID: UUID?) {
+        guard let ownerUserID else { return }
         for key in Array(pending.keys) {
             guard var intent = pending[key], intent.documentID == documentID,
-                intent.serverOrigin == serverOrigin
+                intent.serverOrigin == serverOrigin, intent.ownerUserID == ownerUserID
             else { continue }
             intent.allowsRecentFallback = newParentID == nil
             if store.save(intent) { pending[key] = intent }
         }
         for key in Array(settled.keys) {
             guard var completed = settled[key], completed.intent.documentID == documentID,
-                completed.intent.serverOrigin == serverOrigin
+                completed.intent.serverOrigin == serverOrigin,
+                completed.intent.ownerUserID == ownerUserID
             else { continue }
             var updated = completed.intent
             updated.allowsRecentFallback = newParentID == nil
@@ -309,19 +313,27 @@ final class DocumentPinCoordinator {
     }
 
     /// A completed deletion supersedes this session's pin. A queued deletion merely holds
-    /// it, so undo can still replay the user's original pin intent.
-    func remove(documentID: UUID) {
-        let keys = pending.values.filter { $0.documentID == documentID && $0.serverOrigin == serverOrigin }.map(\.key)
+    /// it, so undo can still replay the user's original pin intent. Scoped to the account whose
+    /// document was deleted: another account's intent for the same document id on this server
+    /// stays.
+    func remove(documentID: UUID, ownerUserID: UUID?) {
+        guard let ownerUserID else { return }
+        let keys = pending.values.filter {
+            $0.documentID == documentID && $0.serverOrigin == serverOrigin && $0.ownerUserID == ownerUserID
+        }.map(\.key)
         for key in keys {
             if let intent = pending[key] { store.remove(intent) }
             pending[key] = nil
         }
         for completed in settled.values
-        where completed.intent.documentID == documentID && completed.intent.serverOrigin == serverOrigin {
+        where completed.intent.documentID == documentID && completed.intent.serverOrigin == serverOrigin
+            && completed.intent.ownerUserID == ownerUserID
+        {
             store.removeSettled(completed.intent)
         }
         settled = settled.filter {
             $0.value.intent.documentID != documentID || $0.value.intent.serverOrigin != serverOrigin
+                || $0.value.intent.ownerUserID != ownerUserID
         }
         revision += 1
     }

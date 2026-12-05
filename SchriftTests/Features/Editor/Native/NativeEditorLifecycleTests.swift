@@ -160,12 +160,13 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     func testPendingDeletionShowsReadOnlyWithoutFetchingAndUndoReopensNatively() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
-        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
+        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: owner)
         XCTAssertTrue(fixture.model.isDocumentPendingDelete)
         let open = NativeEditorOpen()
         defer { open.close() }
@@ -189,13 +190,14 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     /// An undo from elsewhere (the sidebar row) clears the tombstone while the page still shows
     /// `.readOnly(.pendingDelete)`: the reopen must land natively rather than leave it stuck.
     func testUndoFromElsewhereReopensAPendingDeletePageNatively() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
         fixture.model.saveCoordinator.recordPendingDelete(
-            documentID: fixture.model.documentID, ownerUserID: UUID())
+            documentID: fixture.model.documentID, ownerUserID: owner)
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)

@@ -33,11 +33,18 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let defaults: UserDefaults
     }
 
-    private func makeEnvironment() -> Environment {
+    private func makeEnvironment(
+        serverOrigin: String = "https://docs.example.org", sharing shared: UserDefaults? = nil
+    ) -> Environment {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
-        let suiteName = "DocumentSaveCoordinatorMoveTests.\(UUID().uuidString)"
-        suiteNames.append(suiteName)
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults: UserDefaults
+        if let shared {
+            defaults = shared
+        } else {
+            let suiteName = "DocumentSaveCoordinatorMoveTests.\(UUID().uuidString)"
+            suiteNames.append(suiteName)
+            defaults = UserDefaults(suiteName: suiteName)!
+        }
         // The replay passes read drafts through the signed-in account, as in the app.
         SignedInUserStore(userDefaults: defaults).remember(ownerID)
         let cacheDirectory = FileManager.default.temporaryDirectory
@@ -60,7 +67,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
             attachmentStore: PendingAttachmentStore(
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("attachments")),
             listCache: listCache, childrenCache: childrenCache,
-            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+            serverOrigin: serverOrigin, backgroundTasks: .noop, sleep: neverSleep)
         return Environment(
             coordinator: coordinator, creates: creates, listCache: listCache,
             childrenCache: childrenCache, contentCache: contentCache, cacheDirectory: cacheDirectory,
@@ -128,6 +135,24 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
 
         XCTAssertFalse(coordinator.moveLocalDocument(documentID: child.id, newParentID: parent.id))
         XCTAssertNil(env.creates.create(for: child.id)?.parentID, "unchanged")
+    }
+
+    /// A move on server B must not rewrite server A's pending create for the same document id.
+    /// The record's `parentID` is read by the migration, so a cross-server match would file A's
+    /// document under B's parent.
+    func testAMoveOnAnotherServerNeverRewritesThisServersCheckpointedRecord() {
+        let env = makeEnvironment()
+        let local = env.coordinator.createLocalDocument(title: "Local", parentID: nil, ownerUserID: ownerID)
+        var record = env.creates.create(for: local.id)!
+        record.syncedServerID = documentID
+        env.creates.save(record)
+
+        let elsewhere = makeEnvironment(serverOrigin: "https://other.example.org", sharing: env.defaults)
+        elsewhere.coordinator.completeDocumentMove(documentID: documentID, row: nil, newParentID: parentID)
+
+        XCTAssertNil(
+            env.creates.create(for: local.id)?.parentID,
+            "server A's record is untouched by a move on server B")
     }
 
     func testMovingALocalDocumentIntoItselfIsRefused() {
