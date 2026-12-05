@@ -6,41 +6,60 @@ import zlib
 
 final class ImagePreparationTests: XCTestCase {
     func testDownscalesLargeImagesToMaxEdge() throws {
-        let jpeg = try XCTUnwrap(preparedJPEGData(from: testPNGData(width: 3000, height: 1500)))
+        let jpeg = try XCTUnwrap(preparedImageData(from: testPNGData(width: 3000, height: 1500))?.data)
         let size = try XCTUnwrap(testPixelSize(of: jpeg))
         XCTAssertEqual(size.width, 2048)
         XCTAssertEqual(size.height, 1024)
     }
 
     func testDownscalesOnTheLongEdgeWhateverItsOrientation() throws {
-        let jpeg = try XCTUnwrap(preparedJPEGData(from: testPNGData(width: 1500, height: 3000)))
+        let jpeg = try XCTUnwrap(preparedImageData(from: testPNGData(width: 1500, height: 3000))?.data)
         let size = try XCTUnwrap(testPixelSize(of: jpeg))
         XCTAssertEqual(size.width, 1024)
         XCTAssertEqual(size.height, 2048)
     }
 
     func testSmallImagesAreNotUpscaled() throws {
-        let jpeg = try XCTUnwrap(preparedJPEGData(from: testPNGData(width: 100, height: 80)))
+        let jpeg = try XCTUnwrap(preparedImageData(from: testPNGData(width: 100, height: 80))?.data)
         let size = try XCTUnwrap(testPixelSize(of: jpeg))
         XCTAssertEqual(size.width, 100)
         XCTAssertEqual(size.height, 80)
     }
 
-    /// The filename extension we upload (`photo.jpg`) must match the sniffed
-    /// bytes, or the backend stores the attachment `-unsafe` and it won't render.
+    /// The filename extension we upload must match the sniffed bytes, or the
+    /// backend stores the attachment `-unsafe` and it won't render.
     func testOutputIsJPEG() throws {
-        let jpeg = try XCTUnwrap(preparedJPEGData(from: testPNGData(width: 10, height: 10)))
-        XCTAssertEqual(jpeg.prefix(2), Data([0xFF, 0xD8]))
+        let prepared = try XCTUnwrap(preparedImageData(from: testPNGData(width: 10, height: 10)))
+        XCTAssertEqual(prepared.contentType, "image/jpeg")
+        XCTAssertEqual(prepared.fileExtension, "jpg")
+        XCTAssertEqual(prepared.data.prefix(2), Data([0xFF, 0xD8]))
+    }
+
+    /// A PNG with an alpha channel whose every pixel is opaque is still a JPEG:
+    /// only real transparency is worth the larger PNG.
+    func testAlphaChannelWithAllOpaquePixelsIsJPEG() throws {
+        let original = testPNGData(width: 40, height: 30)
+        let sourceProperties = try XCTUnwrap(testImageProperties(of: original))
+        XCTAssertEqual(
+            (sourceProperties[kCGImagePropertyHasAlpha] as? NSNumber)?.boolValue, true,
+            "fixture must carry an alpha channel")
+
+        let prepared = try XCTUnwrap(preparedImageData(from: original))
+
+        XCTAssertEqual(prepared.contentType, "image/jpeg")
+        XCTAssertEqual(prepared.fileExtension, "jpg")
+        XCTAssertEqual(prepared.data.prefix(2), Data([0xFF, 0xD8]))
     }
 
     func testHonoursACustomMaxPixelSize() throws {
-        let jpeg = try XCTUnwrap(preparedJPEGData(from: testPNGData(width: 800, height: 400), maxPixelSize: 200))
+        let jpeg = try XCTUnwrap(
+            preparedImageData(from: testPNGData(width: 800, height: 400), maxPixelSize: 200)?.data)
         let size = try XCTUnwrap(testPixelSize(of: jpeg))
         XCTAssertEqual(size.width, 200)
         XCTAssertEqual(size.height, 100)
     }
 
-    /// The upload must not geotag the user. `preparedJPEGData` rebuilds the output
+    /// The upload must not geotag the user. `preparedImageData` rebuilds the output
     /// from a bare `CGImage`, passing only the compression quality — copying the
     /// source properties into `CGImageDestinationAddImage` is one line away and
     /// would silently ship GPS coordinates to the server.
@@ -49,7 +68,7 @@ final class ImagePreparationTests: XCTestCase {
         let sourceProperties = try XCTUnwrap(testImageProperties(of: original))
         XCTAssertNotNil(sourceProperties[kCGImagePropertyGPSDictionary], "fixture must actually carry GPS")
 
-        let prepared = try XCTUnwrap(preparedJPEGData(from: original))
+        let prepared = try XCTUnwrap(preparedImageData(from: original)?.data)
 
         let properties = try XCTUnwrap(testImageProperties(of: prepared))
         XCTAssertNil(properties[kCGImagePropertyGPSDictionary], "GPS coordinates must never be uploaded")
@@ -57,16 +76,43 @@ final class ImagePreparationTests: XCTestCase {
         // Belt and braces: the identifying strings must not survive anywhere in the
         // bytes, not merely be absent from the parsed property dictionaries.
         for secret in ["SecretLens 50mm", "SecretMake", "2026:07:08 12:00:00"] {
-            XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
+            XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\\(secret)\" leaked into the upload")
+        }
+    }
+
+    /// A see-through image keeps its transparency: it goes as PNG, with the same
+    /// metadata stripping as the JPEG path.
+    func testTransparentPNGStaysPNGWithoutMetadata() throws {
+        let original = testTransparentPNGDataWithGPSMetadata(width: 60, height: 40)
+        let sourceProperties = try XCTUnwrap(testImageProperties(of: original))
+        XCTAssertNotNil(sourceProperties[kCGImagePropertyGPSDictionary], "fixture must actually carry GPS")
+        XCTAssertTrue(testHasTransparentPixels(of: original), "fixture must actually be see-through")
+
+        let prepared = try XCTUnwrap(preparedImageData(from: original))
+
+        XCTAssertEqual(prepared.contentType, "image/png")
+        XCTAssertEqual(prepared.fileExtension, "png")
+        XCTAssertEqual(prepared.data.prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
+        XCTAssertTrue(testHasTransparentPixels(of: prepared.data), "alpha must survive the re-encode")
+        let properties = try XCTUnwrap(testImageProperties(of: prepared.data))
+        XCTAssertNil(properties[kCGImagePropertyGPSDictionary], "GPS coordinates must never be uploaded")
+        XCTAssertNil(properties[kCGImagePropertyTIFFDictionary])
+        // ImageIO writes a minimal EXIF block (dimensions, colour space) into a PNG;
+        // what must not survive is the original's identifying EXIF.
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        XCTAssertNil(exif?[kCGImagePropertyExifLensModel])
+        XCTAssertNil(exif?[kCGImagePropertyExifDateTimeOriginal])
+        for secret in ["SecretLens 50mm", "SecretMake", "2026:07:08 12:00:00"] {
+            XCTAssertNil(prepared.data.range(of: Data(secret.utf8)), "\"\\(secret)\" leaked into the upload")
         }
     }
 
     func testNonImageDataReturnsNil() {
-        XCTAssertNil(preparedJPEGData(from: Data([0x00, 0x01, 0x02])))
+        XCTAssertNil(preparedImageData(from: Data([0x00, 0x01, 0x02])))
     }
 
     func testEmptyDataReturnsNil() {
-        XCTAssertNil(preparedJPEGData(from: Data()))
+        XCTAssertNil(preparedImageData(from: Data()))
     }
 
     func testDecompressionBombAbovePixelLimitReturnsNil() throws {
@@ -79,7 +125,7 @@ final class ImagePreparationTests: XCTestCase {
         XCTAssertEqual(props[kCGImagePropertyPixelWidth] as? Int, 10_001)
         XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 10_001)
 
-        XCTAssertNil(preparedJPEGData(from: bomb))
+        XCTAssertNil(preparedImageData(from: bomb))
     }
 
     private func makeMinimal1BitPNG(width: Int, height: Int) -> Data {

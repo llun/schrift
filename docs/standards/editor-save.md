@@ -361,11 +361,12 @@ markdown write endpoint**. Understand this before touching the save path:
   notice. `PhotosPicker` is the out-of-process system picker — **no**
   photo-library usage description and **no** `project.yml` change (never pass
   `photoLibrary:`, which makes it in-process and *would* need one).
-  `preparedJPEGData` rebuilds the upload from a bare `CGImage`, passing only the
+  `preparedImageData` rebuilds the upload from a bare `CGImage`, passing only the
   compression quality, so the original photo's EXIF — **including GPS
   coordinates** — is dropped: never copy the source properties into
   `CGImageDestinationAddImage` (locked by
-  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`), and
+  `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`). A see-through
+  image is written as PNG instead, keeping its alpha, and
   `preparedVideoData` copies only a video's own video and audio samples into a new movie with no
   metadata (the export sharing filter alone keeps the device make and model, and a track whose
   samples live in another file is refused; containers iOS cannot rewrite, such as WebM, go as
@@ -1318,7 +1319,7 @@ markdown write endpoint**. Understand this before touching the save path:
 - **A photo picked with no network becomes a placeholder image block, and a
   *content-keyed* save hold is what keeps it off the wire.**
   `PendingAttachmentStore` mints `schrift-attachment://<localID>` and stores the prepared
-  JPEG beside the record (UserDefaults records + files under Application Support
+  image beside the record (UserDefaults records + files under Application Support
   `dev.llun.Schrift/PendingAttachments`, **backup-included** — until the upload lands
   those bytes exist nowhere else, so this deliberately omits
   `DocumentContentCacheStore`'s `isExcludedFromBackup` line and has **no eviction**;

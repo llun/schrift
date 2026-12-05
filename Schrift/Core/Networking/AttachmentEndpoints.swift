@@ -35,7 +35,8 @@ func isSafeMultipartToken(_ token: String) -> Bool {
 /// user or server data.
 ///
 /// Returns nil if any interpolated token could break out of its header. The only
-/// caller passes app constants (`photo.jpg`, `image/jpeg`), but the signature
+/// caller passes app constants (`photo.jpg`/`image/jpeg`, or `photo.png`/`image/png`),
+/// but the signature
 /// invites a future caller to pass the picked asset's real filename — which is
 /// user-controlled — so the guard lives here rather than in a comment.
 func multipartFormDataBody(
