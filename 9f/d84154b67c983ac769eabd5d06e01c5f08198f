@@ -1,0 +1,37 @@
+Schrift/Features/Documents/DocumentActions.swift
+  s_a627edb5ca0c69::t_eb2313165b9014 101-102,109-111,123,138,163-165,173,181,322-323,325-328,332
+Schrift/Features/Documents/DocumentPinCoordinator.swift
+  s_a627edb5ca0c69::t_ec34cece8dc1be 164-167,179-180,185-188,196-198,200-206,208-210,350
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_a627edb5ca0c69::t_6f0b99f79f8101 563-566,1065-1069,1071-1072,1074-1085,1513,1578-1581,1583-1588,1670-1673,1675,1679-1682,1711,1716-1719,1812-1815,1853-1856,2324,3236-3238,3457-3459,3614-3616,4242,4525-4529,4533-4537,4546-4549,5447,5495,5519-5520,5539-5542,5635-5636
+Schrift/Features/Editor/EditorViewModel.swift
+  s_a627edb5ca0c69::t_bdb5c6288ff9c5 357-360,362-363,520-521,731-733
+SchriftTests/Features/Editor/DocumentSaveCoordinatorDeleteTests.swift
+  s_a627edb5ca0c69::t_8924536d9406dc 267-271,278-281,284,822-827,831,853-855,997-998,1366-1369,1373-1509
+SchriftTests/Features/Editor/DocumentSaveCoordinatorMoveTests.swift
+  s_a627edb5ca0c69::t_be3277eb552ade 565-612
+SchriftTests/Features/Editor/Native/NativeEditorLifecycleTests.swift
+  s_a627edb5ca0c69::t_b7a75c61b4bdc5 190-269,359-360,372,656-657,688,697-698,700-703
+docs/offline-and-sync.md
+  s_a627edb5ca0c69::t_ef5bf1aa2af4b3 1472-1478,2379-2381,2503-2508,2744-2748,2808-2811
+docs/standards/editor-save.md
+  s_a627edb5ca0c69::t_ad90a0ca9dfc3f 962-964,971-981,1075-1077,1185-1188,1204-1205
+docs/standards/persistence.md
+  s_a627edb5ca0c69::t_660610772e89bd 121-123,230-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9fd84154b67c983ac769eabd5d06e01c5f08198f",
+  "prompts": {},
+  "sessions": {
+    "s_a627edb5ca0c69": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_a627edb5ca0c69",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
