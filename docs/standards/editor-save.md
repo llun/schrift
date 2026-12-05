@@ -959,21 +959,26 @@ markdown write endpoint**. Understand this before touching the save path:
   every other pipeline is held off that id until it lands.**
   `PendingDocumentDeleteStore` (`dev.llun.Schrift.pendingDeletes` + quarantine, sticky
   `holdsUnreadableData`, backup-included, survives sign-out) records
-  `PendingDocumentDelete { documentID, requestedAt, serverOrigin, ownerUserID }`, mirrored
+  `PendingDocumentDelete { documentID, requestedAt, serverOrigin, ownerUserID }` keyed
+  `<server>|<owner>|<document>` (re-keying legacy bare `<document>` entries on read from
+  their own stamps without writing on launch, keeping the newer `requestedAt`), mirrored
   into the coordinator behind the observable `pendingDeletesVersion`. **`documentID` is
   always a *server* id** — that is what keeps tombstones and create records from ever
   describing the same thing, since a create record names an id the server has never seen.
   A document that exists only here has nothing to DELETE, so `OptionsViewModel` completes
   that case locally and never mints one; a *checkpointed* record is tombstoned under its
   `syncedServerID`.
-  **Two predicates, and the split is the same one `isPendingCreate`/`isListable` makes.**
-  `isPendingDelete` is unscoped — protection is unconditional, and `runSyncPass` walks
-  every draft on the device regardless of origin. `isListablePendingDelete` is scoped to
-  origin **and** owner and is the only one the UI may ask: tombstones survive sign-out and
-  the metadata caches are neither account-scoped nor cleared, so an unscoped row predicate
-  would strike user A's document through user B's list and offer B a button cancelling A's
-  deletion. It reads `pendingDeletesVersion` first, which is what makes a row strike (and
-  un-strike on undo) without a list fetch.
+  **Three predicates, splitting UI, session gates, and device-wide protections.**
+  `isListablePendingDelete` is scoped to `(serverOrigin, currentUserID)` and is what rows,
+  `EditorViewModel.isDocumentPendingDelete`, and `cancelPendingDelete` use — so the
+  strikethrough, editor banner and Undo appear if and only if Undo can act on that
+  tombstone. It reads `pendingDeletesVersion` first, which is what makes a row strike (and
+  un-strike on undo) without a list fetch. `isPendingDelete` is scoped to `serverOrigin`
+  and the signed-in account (failing closed when `signedInUser.userID` or `ownerUserID` is
+  nil, matching `checkpointedRecord(forServerID:)`) so another server's or another
+  signed-in account's tombstone never blocks this session's pins, moves, subpages or saves.
+  `hasPendingDeleteOnAnyServer` is device-wide and reserved for protections only (replica
+  keep-sets, open-editor sync kicks, refusal cache guards).
   **Queue time never reads `isOffline`** (a read/control availability signal, so wrong
   in both directions): `retryableSaveFailure` plus a known `ownerUserID` queues, anything
   else keeps the error, and an unattributable deletion errors rather than silently going
@@ -1067,7 +1072,9 @@ markdown write endpoint**. Understand this before touching the save path:
   document is met from a list under its *server* id, where `isPendingCreate` is false, so
   nothing clears the create record; the next resume takes the expected 404, clears the
   checkpoint, and the pass after that re-POSTs the document the user deleted.
-  `purgeLocalTraces` → `discardPendingWork`'s `checkpointedRecord(forServerID:)` branch is
+  `purgeLocalTraces` → `discardPendingWork`'s `anyCheckpointedRecord(forServerID:)` branch
+  (scoped to `(serverOrigin, signedInUser.userID)`, while device-wide protections use
+  `pendingCreates` / `anyCheckpointedRecordOnAnyServer(forServerID:)`) is
   what closes it. Consequently `EditorView`'s `onDeleted` no longer calls
   `handleDidDelete()` for a made deletion — the announcement reaches the screen's own
   `noteDocumentDeleted` → `handleDeletionLanded`, which does that *and* goes terminal, so
@@ -1175,8 +1182,10 @@ markdown write endpoint**. Understand this before touching the save path:
   scoped overlay instead of writing optimistic flags into the unscoped metadata caches.
   A fetch agreeing with an **unsent** intent must never remove it. The normal sync funnel
   runs pins after deletions; deletion holds replay, undo releases it, and completed deletion
-  removes pending and settled pin projections. Replay verifies `/users/me/` against the
-  remembered owner and rechecks owner, deletion holds and intent after every await. An owner
+  removes pending, settled and failure pin state for `(serverOrigin, ownerUserID)` only.
+  Replay binds `DocsAPIClient.$saveIsCurrent` per pass, verifies `/users/me/` against the
+  remembered owner and rechecks owner, sign-in currency, deletion holds and intent after
+  every await. An owner
   change or failed verification must honor a coalesced trigger by starting the requested pass
   with the current identity; never discard it through an early return. Transport,
   auth, rate-limit and 5xx errors remain pending; permission, missing endpoint/object and other
@@ -1192,7 +1201,8 @@ markdown write endpoint**. Understand this before touching the save path:
   networking; reconnect, foreground, launch, leaving Work Offline and successful re-login
   resume replay, including when a previously unknown identity is learned. Options receives
   the real navigation row, with cache lookup as a fallback. A landed move updates durable
-  Recent fallback placement, so an outstanding unpin cannot reinsert a filed row. Fresh
+  Recent fallback placement for `(serverOrigin, ownerUserID)` only, so an outstanding unpin
+  cannot reinsert a filed row without touching another server or account's pin. Fresh
   favorites-page membership remains independent of propagated flags; paginated absence
   cannot prove an unpin. Fresh Search/Shared/children flags reconcile settled observations,
   scoped to the owner and revision captured before the request. Projection helpers read

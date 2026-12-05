@@ -118,7 +118,9 @@
   copies; surviving sign-out is made safe by the record's **`ownerUserID`**, not by
   `serverOrigin` alone, which identifies the server and not the account) nor the
   tombstones in `PendingDocumentDeleteStore` (a queued deletion is work the user asked
-  for that has not happened yet, scoped the same way by `ownerUserID`) nor the
+  for that has not happened yet, keyed `<server>|<owner>|<document>` — empty owner
+  segment for nil — with legacy bare `<document>` keys re-keyed on read keeping the newer
+  `requestedAt` without writing on launch, and scoped by `serverOrigin` and `ownerUserID`) nor the
   queued photos in `PendingAttachmentStore` (records *and* JPEG bytes, backup-included
   and owner-scoped for exactly the same reason — an un-uploaded photo exists nowhere
   else); the full bodies in `DocumentContentCacheStore` are, and so is the account
@@ -225,10 +227,12 @@
   written, nothing lost. A **queued deletion** shares the collapse in
   `isListablePendingDelete`, deliberately left: the row
   stops drawing struck through and its tap opens the document instead of offering the undo,
-  but the unscoped `isPendingDelete` still protects the tombstone, so it costs the undo
-  affordance rather than the deletion and heals with the identity — and milder still, since
-  `EditorViewModel.isDocumentPendingDelete` and `undoPendingDeleteForThisDocument` are both
-  unscoped, the undo is reachable one tap deeper rather than lost. Starting a **new** deletion
+  and `EditorViewModel.isDocumentPendingDelete` and `undoPendingDeleteForThisDocument` are
+  both scoped to `(serverOrigin, signedInUser.userID)` so the pending-delete banner appears
+  if and only if Undo can act on it. Meanwhile `isPendingDelete` fails closed on the current
+  server when the owner is unknown or nil, and `hasPendingDeleteOnAnyServer` keeps
+  device-wide protections (replica keep-sets, open-editor sync kicks, refusal cache guards)
+  in place until identity resolves. Starting a **new** deletion
   in the window is a third case: `DocumentActions` needs a known owner to queue a tombstone, so
   a retryable failure surfaces the error instead of queueing — fail-closed, nothing lost. **Fail-closed needs a way back open**, or a
   transient blip strands the user until a relaunch: the store's other writers run at

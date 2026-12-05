@@ -98,13 +98,17 @@ struct DocumentActions {
         //    the case that must not be treated as purely local: doing so leaves the server
         //    copy alive, and it returns in Home's next list fetch with nothing on the device
         //    that knows about it.
+        let actingUser = signedInUser.userID
+        let isCurrent = saveCoordinator?.signInIsCurrent?()
         if let coordinator = saveCoordinator, coordinator.isPendingCreate(documentID: documentID) {
             // Read **before** anything clears the record: the purge below drops it, after which
             // this answers nil and the server id's own caches and rows would be left behind.
             let checkpointedServerID = coordinator.syncedServerID(forLocalID: documentID)
             if let serverID = checkpointedServerID {
                 do {
-                    try await client.deleteDocument(documentID: serverID)
+                    try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                        try await client.deleteDocument(documentID: serverID)
+                    }
                 } catch let error as DocsAPIError where error == .notFound {
                     // **Already gone — fall through and clear, do not report.** A 404 here is
                     // indistinguishable from a co-author having deleted it first, and treating
@@ -116,6 +120,7 @@ struct DocumentActions {
                     // is provably nothing left to strand, which is precisely when clearing is
                     // the safe direction.
                 } catch {
+                    guard isCurrent?() != false, signedInUser.userID == actingUser else { return .failed }
                     // Worth retrying — offline, a 5xx, a rate limit — so queue it and let the
                     // replay send it. **Nothing local is cleared on this path**, deliberately:
                     // the record, its draft and its subtree are what the undo restores, and
@@ -130,6 +135,7 @@ struct DocumentActions {
                     // the local trace would strand it permanently with no way to reach it.
                     return .failed
                 }
+                guard isCurrent?() != false, signedInUser.userID == actingUser else { return .failed }
             }
             // Drops the record *and* its draft, so no replay can resurrect what the user threw
             // away — and purges the caches and **announces**, which is what
@@ -154,7 +160,9 @@ struct DocumentActions {
             return .deleted
         }
         do {
-            try await client.deleteDocument(documentID: documentID)
+            try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                try await client.deleteDocument(documentID: documentID)
+            }
         } catch let error as DocsAPIError where error == .notFound {
             // **Already gone reads as deleted, not as a failure.** The same reasoning the
             // checkpointed branch has always had, which this branch was once missing: a 404
@@ -162,6 +170,7 @@ struct DocumentActions {
             // document" about a document that is already gone asks the user to retry
             // something that has no work left in it.
         } catch {
+            guard isCurrent?() != false, signedInUser.userID == actingUser else { return .failed }
             if let coordinator = saveCoordinator,
                 let queued = queueDeletion(of: documentID, coordinator: coordinator, failure: error)
             {
@@ -169,6 +178,7 @@ struct DocumentActions {
             }
             return .failed
         }
+        guard isCurrent?() != false, signedInUser.userID == actingUser else { return .failed }
         // **Everything a landed deletion owes the device.**
         //
         // The editor used to be the only thing that did this — `EditorView`'s `onDeleted`
@@ -309,12 +319,17 @@ struct DocumentActions {
             targetID = siblingRootID
             position = .lastSibling
         }
+        let actingUser = signedInUser.userID
+        let isCurrent = saveCoordinator?.signInIsCurrent?()
         do {
-            try await client.moveDocument(
-                documentID: serverID, targetDocumentID: targetID, position: position)
+            try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                try await client.moveDocument(
+                    documentID: serverID, targetDocumentID: targetID, position: position)
+            }
         } catch {
             return .failed
         }
+        guard isCurrent?() != false, signedInUser.userID == actingUser else { return .failed }
         let newParentID: UUID? = if case .under(let parentID) = destination { parentID } else { nil }
         // Everything the landed move owes the device — the caches, then the announcement that
         // is the single writer for every on-screen list. As with `delete`, the calling surface

@@ -560,12 +560,10 @@ final class DocumentSaveCoordinator {
         // of a document the user has already deleted, and let a checkpointed record resume
         // and re-POST it.
         //
-        // **Every tombstone is mirrored, whatever origin or account queued it** — the same
-        // rule as the records above, and for the same reason: `runSyncPass` walks
-        // `draftStore.allDrafts()`, which is not scoped to this injected origin, so a foreign
-        // tombstone that was not mirrored would leave its document's draft unsuppressed. Origin
-        // and owner decide what may be **sent** and **shown** (`isListablePendingDelete`), never
-        // what is protected.
+        // **Every tombstone is mirrored, whatever origin or account queued it** — device-wide
+        // protections (replica keep-sets, open-editor sync kicks, refusal cache guards) must hold
+        // for every server and account. Session-scoped predicates (`isPendingDelete`,
+        // `isListablePendingDelete`) and replay still filter by `serverOrigin` and `ownerUserID`.
         //
         // No `states` seeding, unlike the records: nothing renders a save state for a
         // tombstoned document. Its editor is gated before it loads, and its rows are drawn by
@@ -1064,15 +1062,27 @@ final class DocumentSaveCoordinator {
 
     // MARK: - Deletions queued on this device
 
-    /// Whether a deletion of this **server** id is queued and unsent — the predicate the
-    /// suppressions key off. Deliberately **not** scoped, exactly like `isPendingCreate`:
-    /// protection is unconditional. A tombstone queued by another account still names a
-    /// document this session must not push a draft to, must not mark failed or conflicted, and
-    /// must not resume a checkpointed record onto.
+    /// Whether a deletion of this **server** id is queued and unsent on this server for the
+    /// signed-in account (or any account when identity is still unknown, or an unattributable
+    /// nil-owner tombstone). Matches `checkpointedRecord(forServerID:)`: another server's or
+    /// another signed-in account's tombstone never blocks this session's pins, moves, subpages,
+    /// or saves.
     ///
-    /// Its scoped sibling `isListablePendingDelete` is what the rows and the undo affordance
-    /// ask; never use this one for UI.
+    /// Its stricter sibling `isListablePendingDelete` is what rows, the editor banner and undo
+    /// ask; device-wide protections ask `hasPendingDeleteOnAnyServer(documentID:)`.
     func isPendingDelete(documentID: UUID) -> Bool {
+        let currentUserID = signedInUser.userID
+        return pendingDeletes.values.contains {
+            $0.documentID == documentID
+                && $0.serverOrigin == serverOrigin
+                && (currentUserID == nil || $0.ownerUserID == nil || $0.ownerUserID == currentUserID)
+        }
+    }
+
+    /// Whether any server or account on this device has a queued deletion for this document id.
+    /// Only for device-wide protections (replica keep-sets, open-editor sync kicks, refusal
+    /// cache guards); never for a read that decides what to show or allow for this session.
+    func hasPendingDeleteOnAnyServer(documentID: UUID) -> Bool {
         pendingDeletes.values.contains { $0.documentID == documentID }
     }
 
@@ -1500,7 +1510,7 @@ final class DocumentSaveCoordinator {
         // `pendingLocalDocuments` it has no requested id to resolve — so picking a side is
         // picking which caller to fail. See `parentIDAliases`.
         var grouped: [UUID: [PendingDocumentCreate]] = [:]
-        let checkpointedLocalIDs = localIDsByCheckpointedServerID()
+        let checkpointedLocalIDs = localIDsByCheckpointedServerID(currentUserID: currentUserID)
         for create in pendingCreates.values where isListable(create, currentUserID: currentUserID) {
             guard let parentID = create.parentID else { continue }
             for key in aliases(of: parentID, checkpointedLocalID: checkpointedLocalIDs[parentID]) {
@@ -1565,12 +1575,17 @@ final class DocumentSaveCoordinator {
         return aliases
     }
 
-    /// Reverse index of the checkpoint: the id the server gave a record → the id it is keyed by
-    /// here. `uniquingKeysWith` keeps the first, matching `checkpointedRecord`'s own `.first` —
-    /// two records sharing a `syncedServerID` would need the server to reissue an id.
-    private func localIDsByCheckpointedServerID() -> [UUID: UUID] {
+    /// Reverse index of the checkpoint for this session: the id the server gave a record → the
+    /// id it is keyed by here. Scoped to `(serverOrigin, currentUserID)` matching
+    /// `parentIDAliases` so another server or account's checkpoint never shadows this session's.
+    private func localIDsByCheckpointedServerID(currentUserID: UUID?) -> [UUID: UUID] {
         Dictionary(
-            pendingCreates.values.compactMap { record in record.syncedServerID.map { ($0, record.localID) } },
+            pendingCreates.values.compactMap { record in
+                guard belongsToSession(record, currentUserID: currentUserID),
+                    let serverID = record.syncedServerID
+                else { return nil }
+                return (serverID, record.localID)
+            },
             uniquingKeysWith: { first, _ in first })
     }
 
@@ -1652,15 +1667,19 @@ final class DocumentSaveCoordinator {
     ///  - A sub-page minted against a checkpointed parent's **server** id is covered by neither
     ///    this nor the cascade, the same residual as the plain server parent above.
     func hasPendingLocalChildren(documentID: UUID) -> Bool {
-        let localID: UUID
-        if isPendingCreate(documentID: documentID) {
-            localID = documentID
+        let currentUserID = signedInUser.userID
+        let record: PendingDocumentCreate
+        if let direct = pendingCreates[documentID], belongsToSession(direct, currentUserID: currentUserID) {
+            record = direct
         } else if let checkpointed = anyCheckpointedRecord(forServerID: documentID) {
-            localID = checkpointed.localID
+            record = checkpointed
         } else {
             return false
         }
-        return pendingCreates.values.contains { $0.parentID == localID }
+        return pendingCreates.values.contains {
+            $0.parentID == record.localID && $0.serverOrigin == record.serverOrigin
+                && $0.ownerUserID == record.ownerUserID
+        }
     }
 
     /// The local documents filed under this one, **parents before their own children**, with
@@ -1689,11 +1708,15 @@ final class DocumentSaveCoordinator {
     /// to visit would be left naming a parent this call is about to remove — the dangling-record
     /// re-root the cascade exists to prevent.
     private func localDescendantsToDiscard(of parentLocalID: UUID) -> [UUID] {
+        guard let root = pendingCreates[parentLocalID] else { return [] }
         var ordered: [UUID] = []
         var visited: Set<UUID> = [parentLocalID]
         var frontier = [parentLocalID]
         while let next = frontier.popLast() {
-            for child in pendingCreates.values.filter({ $0.parentID == next }) {
+            for child in pendingCreates.values.filter({
+                $0.parentID == next && $0.serverOrigin == root.serverOrigin
+                    && $0.ownerUserID == root.ownerUserID
+            }) {
                 guard visited.insert(child.localID).inserted else { continue }
                 if hasOpenEditor(documentID: child.localID) {
                     var promoted = child
@@ -1786,7 +1809,10 @@ final class DocumentSaveCoordinator {
     /// draft while leaving the server copy alive, and it would reappear in Home on the next
     /// list fetch with nothing on the device that knows about it.
     func syncedServerID(forLocalID localID: UUID) -> UUID? {
-        pendingCreates[localID]?.syncedServerID
+        guard let record = pendingCreates[localID],
+            belongsToSession(record, currentUserID: signedInUser.userID)
+        else { return nil }
+        return record.syncedServerID
     }
 
     /// Local ids whose create has migrated, so a screen still holding the local id can follow
@@ -1824,7 +1850,10 @@ final class DocumentSaveCoordinator {
     /// The move picker asks so it can tell "already at the top level" (nothing to promote)
     /// from "filed under something" without needing a `depth` the server has never assigned.
     func pendingCreateParentID(forLocalID localID: UUID) -> UUID? {
-        pendingCreates[localID]?.parentID
+        guard let record = pendingCreates[localID],
+            belongsToSession(record, currentUserID: signedInUser.userID)
+        else { return nil }
+        return record.parentID
     }
 
     /// The one way to rewrite a mirrored record. Both the disk copy and the in-memory mirror
@@ -2292,7 +2321,7 @@ final class DocumentSaveCoordinator {
             // open, and a photo queued while the network was up has no reconnect edge coming.
             if isPendingCreate(documentID: documentID)
                 || anyCheckpointedRecordOnAnyServer(forServerID: documentID) != nil
-                || isPendingDelete(documentID: documentID) || hasPendingAttachments(documentID: documentID)
+                || hasPendingDeleteOnAnyServer(documentID: documentID) || hasPendingAttachments(documentID: documentID)
             {
                 Task { await syncPendingDrafts() }
             }
@@ -3204,7 +3233,9 @@ final class DocumentSaveCoordinator {
         // Deliberately **not** scoped to replayable records, matching `isPendingCreate`:
         // a child nothing here may send still must not be left naming an id that no longer
         // exists, or it becomes the re-root above the moment anything does send it.
-        for var child in pendingCreates.values.filter({ $0.parentID == localID }) {
+        for var child in pendingCreates.values.filter({
+            $0.parentID == localID && $0.serverOrigin == record.serverOrigin && $0.ownerUserID == record.ownerUserID
+        }) {
             child.parentID = serverID
             updatePendingCreate(child)
         }
@@ -3423,7 +3454,9 @@ final class DocumentSaveCoordinator {
             let liveParentID = pendingCreates[localID].map(\.parentID) ?? record.parentID
             insertIntoListCaches(document, parentID: liveParentID)
         }
-        for var child in pendingCreates.values.filter({ $0.parentID == localID }) {
+        for var child in pendingCreates.values.filter({
+            $0.parentID == localID && $0.serverOrigin == record.serverOrigin && $0.ownerUserID == record.ownerUserID
+        }) {
             child.parentID = serverID
             updatePendingCreate(child)
         }
@@ -3578,7 +3611,9 @@ final class DocumentSaveCoordinator {
             let liveParentID = pendingCreates[localID].map(\.parentID) ?? record.parentID
             insertIntoListCaches(document, parentID: liveParentID)
         }
-        for var child in pendingCreates.values.filter({ $0.parentID == localID }) {
+        for var child in pendingCreates.values.filter({
+            $0.parentID == localID && $0.serverOrigin == record.serverOrigin && $0.ownerUserID == record.ownerUserID
+        }) {
             child.parentID = serverID
             updatePendingCreate(child)
         }
@@ -4204,7 +4239,7 @@ final class DocumentSaveCoordinator {
     }
 
     func syncPendingPins() async {
-        await pins.sync { [self] documentID in
+        await pins.sync(signInIsCurrent: signInIsCurrent) { [self] documentID in
             isPendingCreate(documentID: documentID) || isPendingDelete(documentID: documentID)
         }
     }
@@ -4487,10 +4522,19 @@ final class DocumentSaveCoordinator {
     ///    being deleted, which is `addPage`'s gate for the same reason.
     @discardableResult
     func moveLocalDocument(documentID: UUID, newParentID: UUID?) -> Bool {
-        guard var record = pendingCreates[documentID], record.syncedServerID == nil else { return false }
+        let currentUserID = signedInUser.userID
+        guard var record = pendingCreates[documentID],
+            belongsToSession(record, currentUserID: currentUserID),
+            record.syncedServerID == nil
+        else { return false }
         guard !createPostsInFlight.contains(documentID) else { return false }
         if let newParentID {
             guard newParentID != documentID, !isPendingDelete(documentID: newParentID) else { return false }
+            if let destination = pendingCreates[newParentID],
+                !belongsToSession(destination, currentUserID: currentUserID)
+            {
+                return false
+            }
             // Walk up from the destination: if this document is anywhere above it, the move
             // would make a cycle. Iterative and `visited`-guarded like `localDescendantsToDiscard`
             // — this reads decoded data, where the shape is a tree only by construction, and a
@@ -4499,7 +4543,10 @@ final class DocumentSaveCoordinator {
             var cursor: UUID? = newParentID
             while let current = cursor {
                 guard current != documentID, visited.insert(current).inserted else { return false }
-                cursor = (pendingCreates[current] ?? anyCheckpointedRecord(forServerID: current))?.parentID
+                let currentRecord =
+                    pendingCreates[current].flatMap { belongsToSession($0, currentUserID: currentUserID) ? $0 : nil }
+                    ?? anyCheckpointedRecord(forServerID: current)
+                cursor = currentRecord?.parentID
             }
         }
         record.parentID = newParentID
@@ -5397,6 +5444,7 @@ final class DocumentSaveCoordinator {
         let owner = signedInUser.userID
         return pendingAttachments.values.contains { record in
             record.native == nil && record.failedAt != nil
+                && record.serverOrigin == serverOrigin
                 && owner != nil && record.ownerUserID == owner
                 && (record.documentID == documentID || record.documentID == checkpointed?.localID)
         }
@@ -5444,7 +5492,7 @@ final class DocumentSaveCoordinator {
         let owner = signedInUser.userID
         for record in pendingAttachments.values where record.native == nil && record.failedAt != nil {
             guard record.documentID == documentID || record.documentID == checkpointed?.localID else { continue }
-            guard owner != nil, record.ownerUserID == owner else { continue }
+            guard record.serverOrigin == serverOrigin, owner != nil, record.ownerUserID == owner else { continue }
             var cleared = record
             cleared.failedAt = nil
             updatePendingAttachment(cleared)
@@ -5468,7 +5516,8 @@ final class DocumentSaveCoordinator {
         // record that is the way back to it.
         if let ownedCheckpointed, hasHiddenDraft(for: ownedCheckpointed) { return false }
         let hasUnownedCheckpointed = pendingCreates.values.contains { record in
-            record.syncedServerID == documentID && record.localID != ownedCheckpointed?.localID
+            record.syncedServerID == documentID && record.serverOrigin == serverOrigin
+                && record.localID != ownedCheckpointed?.localID
         }
         guard !hasUnownedCheckpointed else { return false }
         guard hasWaitingClassicWork(documentID: documentID) else { return false }
@@ -5487,7 +5536,10 @@ final class DocumentSaveCoordinator {
                 guard discardNativeReplica(documentID: checkpointed.localID) else { return false }
                 // Re-parent any local subpages onto `documentID` so discarding this document's
                 // unsynced edits never destroys separate subpages filed under it.
-                for var child in pendingCreates.values where child.parentID == checkpointed.localID {
+                for var child in pendingCreates.values
+                where child.parentID == checkpointed.localID && child.serverOrigin == checkpointed.serverOrigin
+                    && child.ownerUserID == checkpointed.ownerUserID
+                {
                     child.parentID = documentID
                     updatePendingCreate(child)
                 }
@@ -5580,8 +5632,8 @@ final class DocumentSaveCoordinator {
         // whose DELETE 404s for this account and so reads as done) is that account's unsent
         // work: its record, sub-pages and draft all stay.
         let account = signedInSession.userID
-        if isPendingCreate(documentID: documentID) {
-            if account != nil, pendingCreates[documentID]?.ownerUserID == account {
+        if let record = pendingCreates[documentID] {
+            if belongsToSession(record, currentUserID: account) {
                 discardLocalSubtree(rootedAt: documentID)
                 states[documentID] = .idle
                 clearFailure(documentID)

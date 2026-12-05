@@ -264,20 +264,24 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         XCTAssertTrue(relaunched.coordinator.isPendingDelete(documentID: serverID))
     }
 
-    /// **Protection is unconditional.** A tombstone queued against another server — or by
-    /// another account — is still mirrored, because `runSyncPass` walks every draft on the
-    /// device and is not origin-scoped either. Mirroring only the matching ones would leave a
-    /// foreign tombstone's draft unsuppressed, and the pass would mark it failed on the 404.
+    /// **Device-wide protection is unconditional, while session gates are scoped.** A tombstone
+    /// queued against another server — or by another account — is still mirrored so device-wide
+    /// protections (`hasPendingDeleteOnAnyServer`) keep replicas and caches safe, while
+    /// `isPendingDelete` and `isListablePendingDelete` stay false so it never blocks or locks
+    /// this session.
     func testAForeignTombstoneIsStillProtective() {
         let elsewhere = makeEnvironment(serverOrigin: "https://other.example.org")
         elsewhere.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: otherUser)
 
         let here = makeEnvironment(sharing: elsewhere.defaults)
 
-        XCTAssertTrue(here.coordinator.isPendingDelete(documentID: serverID), "protected")
+        XCTAssertTrue(here.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID), "device-wide protection")
+        XCTAssertFalse(
+            here.coordinator.isPendingDelete(documentID: serverID),
+            "never blocks this server's session")
         XCTAssertFalse(
             here.coordinator.isListablePendingDelete(documentID: serverID, currentUserID: user),
-            "but never shown to this session")
+            "and never shown to this session")
     }
 
     /// The same document id on two servers is two documents. A deletion on server B must not
@@ -815,10 +819,16 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         deleteGate.open()
         await pass.value
 
-        XCTAssertTrue(env.coordinator.isPendingDelete(documentID: serverID), "completed by the owner's pass")
+        XCTAssertTrue(
+            env.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID),
+            "completed by the owner's pass")
+        XCTAssertFalse(
+            env.coordinator.isPendingDelete(documentID: serverID),
+            "owner's tombstone does not block the newly signed-in account")
         XCTAssertEqual(env.drafts.draft(for: serverID)?.markdown, "the other account's")
         signedIn.clear()
         signedIn.remember(user)
+        XCTAssertTrue(env.coordinator.isPendingDelete(documentID: serverID), "still pending for the owner")
         XCTAssertEqual(env.drafts.draft(for: serverID)?.markdown, "the user's only copy")
     }
 
@@ -840,7 +850,9 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         deleteGate.open()
         await pass.value
 
-        XCTAssertTrue(env.coordinator.isPendingDelete(documentID: serverID))
+        XCTAssertTrue(env.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID))
+        XCTAssertNotNil(env.deletes.pendingDelete(for: serverID, serverOrigin: origin, ownerUserID: user))
+        XCTAssertFalse(env.coordinator.isPendingDelete(documentID: serverID))
     }
 
     /// The pass is bound to the sign-in generation it started in: once a login has begun writing
@@ -982,7 +994,8 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         await relaunched.coordinator.syncPendingDrafts()
 
         XCTAssertEqual(log.methods.filter { $0 == "DELETE" }.count, 0, "the owner half of the gate binds")
-        XCTAssertTrue(relaunched.coordinator.isPendingDelete(documentID: serverID))
+        XCTAssertTrue(relaunched.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID))
+        XCTAssertFalse(relaunched.coordinator.isPendingDelete(documentID: serverID))
     }
 
     /// Nothing may PATCH a document whose deletion is queued. The screen that deleted it pops
@@ -1350,8 +1363,148 @@ final class DocumentSaveCoordinatorDeleteTests: XCTestCase {
         await env.coordinator.syncPendingDrafts()
 
         XCTAssertEqual(log.methods.filter { $0 == "DELETE" }.count, 0)
-        XCTAssertTrue(env.coordinator.isPendingDelete(documentID: serverID), "still owed to its own session")
+        XCTAssertTrue(
+            env.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID),
+            "still owed to its own session")
+        XCTAssertFalse(env.coordinator.isPendingDelete(documentID: serverID))
         XCTAssertNotNil(env.drafts.draft(for: serverID))
+    }
+
+    /// Another server's or another account's tombstone for the same document id must not block
+    /// moves, pins, or saves on this session.
+    func testForeignServerAndOtherAccountTombstonesDoNotBlockMovePinOrSave() async {
+        let log = RequestRecorder()
+        let envA = makeEnvironment()
+        envA.coordinator.recordPendingDelete(documentID: serverID, ownerUserID: user)
+
+        // 1. Server B, same user, same document id.
+        let envB = makeEnvironment(sharing: envA.defaults, serverOrigin: "https://other.example.org")
+        XCTAssertFalse(envB.coordinator.isPendingDelete(documentID: serverID))
+        XCTAssertTrue(envB.coordinator.hasPendingDeleteOnAnyServer(documentID: serverID))
+
+        let localB = envB.coordinator.createLocalDocument(title: "Child B", parentID: nil, ownerUserID: user)
+        XCTAssertTrue(
+            envB.coordinator.moveLocalDocument(documentID: localB.id, newParentID: serverID),
+            "Server A's tombstone must not block filing a local doc under Server B's document")
+
+        let actionsB = DocumentActions(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: envB.coordinator, signedInUser: SignedInUserStore(userDefaults: envB.defaults))
+        let pinOutcomeB = await actionsB.setFavorite(documentID: serverID, isFavorite: true, isOffline: true)
+        guard case .queued(isFavorite: true) = pinOutcomeB else {
+            return XCTFail("Server A's tombstone must not block pinning on Server B: \(pinOutcomeB)")
+        }
+
+        let docID = serverID
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            let body: Data
+            if request.url?.path.contains("move") == true {
+                body = Data("{}".utf8)
+            } else {
+                body = Data(
+                    """
+                    {"id":"\(docID.uuidString.lowercased())","title":"B","content":"",\
+                    "abilities":{},"link_reach":"restricted","link_role":"reader","depth":1,\
+                    "numchild":0,"path":"0001","created_at":"2026-08-01T10:00:00Z",\
+                    "updated_at":"2026-08-01T10:00:00Z"}
+                    """.utf8)
+            }
+            return .init(statusCode: 200, headers: [:], body: body, error: nil)
+        }
+        let moveOutcomeB = await actionsB.move(
+            documentID: serverID, row: nil, to: .under(parentID: otherServerID))
+        guard case .moved = moveOutcomeB else {
+            return XCTFail("Server A's tombstone must not block moving on Server B: \(moveOutcomeB)")
+        }
+
+        envB.coordinator.enqueue(documentID: serverID, title: "B", markdown: "edited on B")
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "documents/\(self.serverID.uuidString.lowercased())/") > 0
+        }
+
+        // 2. Server A, Account B, same document id.
+        let signedIn = SignedInUserStore(userDefaults: envA.defaults)
+        signedIn.clear()
+        signedIn.remember(otherUser)
+        XCTAssertFalse(envA.coordinator.isPendingDelete(documentID: serverID))
+        let actionsAccountB = DocumentActions(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: envA.coordinator, signedInUser: signedIn)
+        let pinOutcomeAccountB = await actionsAccountB.setFavorite(
+            documentID: serverID, isFavorite: true, isOffline: true)
+        guard case .queued(isFavorite: true) = pinOutcomeAccountB else {
+            return XCTFail("Account A's tombstone must not block Account B's pin: \(pinOutcomeAccountB)")
+        }
+    }
+
+    /// Deleting or inspecting a local document id from another server (even with the same userID)
+    /// or another account must never leak its checkpointed serverID, send a DELETE, or discard
+    /// the owner's create record or children.
+    func testDeletingLocalIDOnAnotherServerOrAccountNeverTouchesOwnerCreateOrSubtree() async throws {
+        let log = RequestRecorder()
+        let envA = makeEnvironment()
+        let parent = envA.coordinator.createLocalDocument(title: "Parent", parentID: nil, ownerUserID: user)
+        let child = envA.coordinator.createLocalDocument(title: "Child", parentID: parent.id, ownerUserID: user)
+        var record = try XCTUnwrap(envA.creates.create(for: parent.id))
+        record.syncedServerID = serverID
+        envA.creates.save(record)
+
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+        }
+
+        // Server B with the SAME userID.
+        let envB = makeEnvironment(sharing: envA.defaults, serverOrigin: "https://other.example.org")
+        XCTAssertNil(envB.coordinator.syncedServerID(forLocalID: parent.id))
+        XCTAssertNil(envB.coordinator.pendingCreateParentID(forLocalID: child.id))
+        XCTAssertFalse(envB.coordinator.hasPendingLocalChildren(documentID: parent.id))
+        let actionsB = DocumentActions(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: envB.coordinator, signedInUser: SignedInUserStore(userDefaults: envB.defaults))
+        _ = await actionsB.delete(documentID: parent.id)
+
+        XCTAssertEqual(log.count(ofMethod: "DELETE"), 0, "must not send Server A's syncedServerID to Server B")
+        XCTAssertNotNil(envA.creates.create(for: parent.id), "Server A's parent create survives")
+        XCTAssertNotNil(envA.creates.create(for: child.id), "Server A's child create survives")
+
+        // Server A under Account B.
+        let signedIn = SignedInUserStore(userDefaults: envA.defaults)
+        signedIn.clear()
+        signedIn.remember(otherUser)
+        let relaunchedA = makeEnvironment(sharing: envA.defaults)
+        XCTAssertNil(relaunchedA.coordinator.syncedServerID(forLocalID: parent.id))
+        XCTAssertNil(relaunchedA.coordinator.pendingCreateParentID(forLocalID: child.id))
+        XCTAssertFalse(relaunchedA.coordinator.hasPendingLocalChildren(documentID: parent.id))
+        let actionsAccountB = DocumentActions(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: relaunchedA.coordinator, signedInUser: signedIn)
+        _ = await actionsAccountB.delete(documentID: parent.id)
+
+        XCTAssertEqual(log.count(ofMethod: "DELETE"), 0, "must not send Account A's syncedServerID under Account B")
+        XCTAssertNotNil(envA.creates.create(for: parent.id), "Account A's parent create survives")
+        XCTAssertNotNil(envA.creates.create(for: child.id), "Account A's child create survives")
+    }
+
+    /// Standalone `syncPendingPins()` must bind `signInIsCurrent` so a cookie handover cannot
+    /// send the previous account's pin under the new account's cookies.
+    func testStandaloneSyncPendingPinsRespectsSignInCurrency() async {
+        let log = RequestRecorder()
+        let env = makeEnvironment()
+        XCTAssertTrue(
+            env.coordinator.pins.queue(
+                documentID: serverID, isPinned: true, row: nil, ownerUserID: user))
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data(), error: nil)
+        }
+        env.coordinator.signInIsCurrent = { { false } }
+
+        await env.coordinator.syncPendingPins()
+
+        XCTAssertEqual(log.methods.count, 0, "stale sign-in generation must send no pin requests")
+        XCTAssertEqual(env.coordinator.pins.desiredValue(for: serverID, fallback: false, ownerUserID: user), true)
     }
 
     /// The cheap gate: a pass with nothing this session could send costs no round trip at

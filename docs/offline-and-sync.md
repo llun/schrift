@@ -1469,12 +1469,13 @@ photo, and no actions. It may not simply render the photo either — an unknown 
 fail-closed, nothing written and nothing lost, so it costs the attempt rather than any
 content. A **queued deletion** shares the collapse in
 `isListablePendingDelete` with a smaller consequence and is deliberately left: the row stops
-drawing struck through and its tap opens the document rather than offering the undo, but the
-tombstone is protected by the unscoped `isPendingDelete`, so the window costs the undo
-affordance rather than the deletion, and it heals with the identity. (Milder still than that
-reads: `EditorViewModel.isDocumentPendingDelete` uses the *unscoped* predicate, so opening
-the document lands on the gated screen, whose `undoPendingDeleteForThisDocument` is unscoped
-too — the undo is reachable one tap deeper, not lost.) A **new** deletion started during the
+drawing struck through and its tap opens the document rather than offering the undo, and
+`EditorViewModel.isDocumentPendingDelete` uses the same `(serverOrigin, signedInUser.userID)`
+predicate as `undoPendingDeleteForThisDocument` so the pending-delete banner appears if and
+only if Undo can cancel that tombstone. Meanwhile `isPendingDelete` fails closed on the
+current server while identity is unknown (blocking saves, moves, pins and subpages) and
+`hasPendingDeleteOnAnyServer` holds device-wide protections (replica keep-sets, open-editor
+sync kicks, refusal cache guards) until identity heals. A **new** deletion started during the
 window is a third case rather than part of that one: `DocumentActions` requires a known owner
 to queue a tombstone, so a retryable failure surfaces the caller's error instead of queueing —
 fail-closed, nothing written, nothing lost. **Fail-closed
@@ -2375,7 +2376,9 @@ background pass with no screen open.
 *local* id, so it does not cover the draft the migration writes under `serverID` before
 removing the local one — and in that window that draft is the **only copy**. The sweep's
 404/403 refusal and `.discardServerWins` branches therefore also skip any id a checkpointed
-record is waiting to migrate onto (`anyCheckpointedRecord(forServerID:)`). Only those
+record is waiting to migrate onto (`anyCheckpointedRecord(forServerID:)`, scoped to
+`(serverOrigin, signedInUser.userID)`, while device-wide protections read `pendingCreates`
+or `anyCheckpointedRecordOnAnyServer(forServerID:)`). Only those
 branches, never the push: the push is what clears `finishMigration`'s both-drafts guard.
 Without it a `.forbidden` resume — or any pass where the record is not replayable this
 session — marks that draft `.failed` or stamps a conflict instead of keeping it untouched.
@@ -2497,7 +2500,12 @@ should be read side by side.
 
 `PendingDocumentDeleteStore` (`dev.llun.Schrift.pendingDeletes`, quarantine key
 `….unreadable`) holds `PendingDocumentDelete { documentID, requestedAt, serverOrigin,
-ownerUserID }`. Same conventions as the create store — all-or-nothing decode,
+ownerUserID }`, keyed `<server>|<owner>|<document>` (`ownerUserID == nil` uses an empty
+owner segment). Legacy bare `<document>` entries from earlier builds are re-keyed on read
+from their own stamps (keeping the newer `requestedAt` if both keys exist, with no
+`UserDefaults` writes on launch), and `save`/`remove` match `(documentID, serverOrigin,
+ownerUserID)` so records for other servers or accounts are never dropped. Same conventions
+as the create store — all-or-nothing decode,
 quarantine before every read-modify-write, a **sticky** `holdsUnreadableData`,
 millisecond dates because `requestedAt` carries replay order, every future field
 Optional-on-decode. Backup-included and surviving sign-out, because a queued deletion
@@ -2733,12 +2741,11 @@ old one still point at something gone.
   returned on the latch, so every keystroke reached neither disk nor server
   nor an error. The body as of the undo is safe in the revived document; edits made on that
   screen between the undo and the announcement are not carried across.
-- **A gated editor's undo is unscoped.** The row annotations are account-scoped, so a
-  tombstone this session cannot see leaves the row looking alive — and the editor gate is
-  *not* scoped, so opening it lands on the pending-delete notice. That notice carries its
-  own undo, which is what keeps the state from being a permanent dead end; the trade is
-  that whoever is in front of the screen can cancel a deletion queued by another account.
-  Recoverable (the deletion can simply be made again) in a way the dead end was not.
+- **A gated editor's banner and undo are both scoped to `(serverOrigin, signedInUser.userID)`.**
+  Another server's or account's tombstone never locks this session's editor behind a dead
+  Undo button, and `cancelPendingDelete` only cancels the signed-in account's tombstone on
+  the current server. Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect
+  replicas, open-editor sync kicks, and refusal cache clears across servers and accounts.
 - **Deleting a server parent still re-roots its local sub-pages.** Unchanged, and already
   recorded as owed above: the cascade only runs for a *local* subtree.
 - **An unreadable delete store stops deletions replaying** until it is quarantined and
@@ -2798,7 +2805,10 @@ the persisted record releases membership protection for those cached pages; it k
 known flag for older metadata and the next toggle's rollback baseline. Home identifies
 cache reads explicitly, so switching to Work Offline and relaunching preserve the same
 partial-page membership without mistaking it for an older screen snapshot. Deletion removes
-these scoped records. This closes success → stale cache overwrite → relaunch without
+these scoped records for `(serverOrigin, ownerUserID)` only (including any recorded pin
+failure), and a landed move updates `allowsRecentFallback` only for `(serverOrigin,
+ownerUserID)` so another server or account's pin intent is untouched. This closes success →
+stale cache overwrite → relaunch without
 vetoing newer server reads or inventing favorites-page membership.
 Fresh Search, Shared and children reads reconcile changed flags for older Options too.
 They capture both account and pin revision before the read; old responses and account

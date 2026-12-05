@@ -161,7 +161,10 @@ final class DocumentPinCoordinator {
 
     /// Called from the existing launch/foreground/reconnect funnel and after an online
     /// toggle. Overlapping triggers coalesce; every await rechecks identity and intent.
-    func sync(isBlocked: @MainActor (UUID) -> Bool) async {
+    func sync(
+        signInIsCurrent: (() -> @Sendable () -> Bool)? = nil,
+        isBlocked: @MainActor (UUID) -> Bool
+    ) async {
         guard !userDefaults.bool(forKey: "schrift.workOffline") else { return }
         guard !isSyncing else {
             needsAnotherPass = true
@@ -173,12 +176,16 @@ final class DocumentPinCoordinator {
             needsAnotherPass = false
             guard !userDefaults.bool(forKey: "schrift.workOffline") else { return }
             guard let owner = signedInUser.userID else { return }
+            let isCurrent = signInIsCurrent?()
+            guard isCurrent?() != false else { return }
             let candidates = pending.values.filter {
                 $0.serverOrigin == serverOrigin && $0.ownerUserID == owner && !isBlocked($0.documentID)
             }.sorted { $0.key < $1.key }
             guard !candidates.isEmpty else { return }
-            guard let verifiedOwner = try? await client.currentUser().id,
-                verifiedOwner == owner, signedInUser.userID == owner
+            let verifiedOwner = await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                try? await client.currentUser().id
+            }
+            guard let verifiedOwner, verifiedOwner == owner, signedInUser.userID == owner, isCurrent?() != false
             else {
                 // A reconnect/re-login arriving during verification still owns a pass,
                 // even if this answer belongs to an account that has since signed out.
@@ -186,16 +193,21 @@ final class DocumentPinCoordinator {
                 return
             }
             for candidate in candidates {
-                guard signedInUser.userID == owner, !userDefaults.bool(forKey: "schrift.workOffline") else { break }
+                guard signedInUser.userID == owner, isCurrent?() != false,
+                    !userDefaults.bool(forKey: "schrift.workOffline")
+                else { break }
                 guard let sent = pending[candidate.key], !isBlocked(sent.documentID) else { continue }
-                let failure: DocsAPIError?
-                do {
-                    try await client.setFavorite(documentID: sent.documentID, isFavorite: sent.isPinned)
-                    failure = nil
-                } catch {
-                    failure = (error as? DocsAPIError) ?? .network("Pin request failed")
+                let failure: DocsAPIError? = await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                    do {
+                        try await client.setFavorite(documentID: sent.documentID, isFavorite: sent.isPinned)
+                        return nil
+                    } catch {
+                        return (error as? DocsAPIError) ?? .network("Pin request failed")
+                    }
                 }
-                guard signedInUser.userID == owner, let latest = pending[sent.key], !isBlocked(sent.documentID) else {
+                guard signedInUser.userID == owner, isCurrent?() != false, let latest = pending[sent.key],
+                    !isBlocked(sent.documentID)
+                else {
                     continue
                 }
                 if let failure, !terminalPinFailure(failure) {
@@ -335,6 +347,7 @@ final class DocumentPinCoordinator {
             $0.value.intent.documentID != documentID || $0.value.intent.serverOrigin != serverOrigin
                 || $0.value.intent.ownerUserID != ownerUserID
         }
+        failures.remove(key(documentID, ownerUserID))
         revision += 1
     }
 }
