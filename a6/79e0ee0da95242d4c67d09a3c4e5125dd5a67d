@@ -1,0 +1,51 @@
+Schrift/Core/Localization/L10nKey.swift
+  s_0f27e3552bb93e::t_745f0c9d7aa270 557
+Schrift/Core/Localization/Strings+de.swift
+  s_0f27e3552bb93e::t_f9bfc26b757e79 34
+Schrift/Core/Localization/Strings+en.swift
+  s_0f27e3552bb93e::t_c89e61c9c375fa 33
+Schrift/Core/Localization/Strings+es.swift
+  s_0f27e3552bb93e::t_a027a30e735fc9 32
+Schrift/Core/Localization/Strings+fr.swift
+  s_0f27e3552bb93e::t_7740286f3d0086 33
+Schrift/Core/Localization/Strings+it.swift
+  s_0f27e3552bb93e::t_eb362fe5bd6bfd 33
+Schrift/Core/Localization/Strings+nl.swift
+  s_0f27e3552bb93e::t_2963a1eb9ad626 34
+Schrift/Core/Localization/Strings+pt.swift
+  s_0f27e3552bb93e::t_d209e44f6d1a67 33
+Schrift/Core/Localization/Strings+sl.swift
+  s_0f27e3552bb93e::t_c142120a350974 36
+Schrift/Core/Localization/Strings+th.swift
+  s_0f27e3552bb93e::t_ee28685bd38443 32
+Schrift/Core/Localization/Strings+zhHans.swift
+  s_0f27e3552bb93e::t_64a3242f1dda51 30
+Schrift/Core/Localization/Strings+zhHant.swift
+  s_0f27e3552bb93e::t_eb1336092bf38c 30
+Schrift/Features/Editor/AttachmentPreparation.swift
+  s_0f27e3552bb93e::t_47b95bc1fa69f1 1,233-262
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_0f27e3552bb93e::t_317911843df7ce 1,33,89-100,187-193
+SchriftTests/Features/Editor/AttachmentPreparationTests.swift
+  s_0f27e3552bb93e::t_a476189e2d1235 195-230
+docs/architecture.md
+  s_0f27e3552bb93e::t_91c2083c883bac 1167-1168
+docs/standards/document-engine.md
+  s_0f27e3552bb93e::t_85d8048d36a56b 1806-1807
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a679e0ee0da95242d4c67d09a3c4e5125dd5a67d",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
