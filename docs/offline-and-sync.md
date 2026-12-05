@@ -381,9 +381,12 @@ stays classic and syncs through the classic replay.
   conflict pill and `ConflictSheetView` via `NativeDocumentShellView`. **"Keep my version"**
   flushes pending saves (`nativeOpen.flushPendingSave()`), ensures a `ReplicaSaveRequest` is
   parked when outbox bytes exist, and calls `saveCoordinator.resolveConflictKeepingLocal(documentID:)`.
-  **"Keep the server version"** closes the mounted native session, calls
-  `saveCoordinator.resolveConflictKeepingServer(documentID:)` (discarding the replica), and
-  reopens via `nativeOpen.reopen(...)` so fresh server Yjs state is fetched and seeded cleanly.
+  **"Keep the server version"** first fetches the server's content and collaboration state;
+  only once both arrive does it close the mounted native session, call
+  `saveCoordinator.resolveConflictKeepingServer(documentID:)` (discarding the replica) and seed
+  the fetched state. A 404/403 counts as the page being gone only when Django confirms it (see
+  the 404/403 paragraph); otherwise the conflict, local text and replica stay and the retryable
+  refresh error shows.
 - **Offline local-create seeding & `migrateNativeCreatedDocument`.** `ServerConfigEndpoints`
   persists per-origin Docs 6 capabilities (`usesCollaborationYDocServer`, `collaborationOrg`).
   When the Docs 6 org is known,
@@ -884,7 +887,10 @@ these refusal reads only an `application/json` 403/404 is a refusal at all
 (`DocsAPIClient.refusalRead`, `requiresJSONRefusal`); any other is no answer (`.server`, an HTML
 404 still `.routeNotFound`), and everywhere else the mapping is unchanged. Every refusing read and the Django check are bound to the sign-in they
 were sent under (`signInIsCurrent`, as saves are), so a 403 answered during a cookie handover
-changes nothing. The open's fetch only reports the refusal; the purge and close happen after the
+changes nothing. The same holds for "Keep the server version": its `formatted-content` and
+collaboration reads are refusal reads, and a 404/403 Django does not confirm leaves the conflict,
+the local text and the caches in place with the retryable refresh error; only a confirmed one
+becomes unavailable. The open's fetch only reports the refusal; the purge and close happen after the
 open's currency, availability (Work Offline or a lost path) and cancellation checks, and with a
 page on screen availability and unsent work are looked at before Django is asked, after it
 answers, and again once the session has closed (a change then reopens the page as it was). An

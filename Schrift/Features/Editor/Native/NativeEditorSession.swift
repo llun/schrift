@@ -1891,15 +1891,21 @@ final class NativeEditorOpen {
         let scope = coordinator.nativeOwnership(documentID: documentID).scope ?? discardedDraft?.replica?.scope
         let revisionAtChoice = try? scope.flatMap { try coordinator.replicaStore.manifest(for: $0)?.revision }
         let requestGeneration = generation
+        // Bound to the sign-in it is sent under, as the fresh open's reads are.
+        let signIn = coordinator.signInIsCurrent?()
         do {
             let config = try await viewModel.client.serverConfig()
-            let fetched = try await viewModel.client.formattedContent(documentID: documentID)
+            let fetched = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                try await viewModel.client.formattedContent(documentID: documentID)
+            }
             let (formatted, leafNesting) = await viewModel.recoveringLeafNestingForNative(fetched)
             let resolvedState: (state: Data, ability: ServerAbilityAnswer?)?
             if config.usesCollaborationYDocServer {
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
-                let state = try await viewModel.client.collaborationYDocState(
-                    documentID: documentID, org: config.collaborationOrg)
+                let state = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                    try await viewModel.client.collaborationYDocState(
+                        documentID: documentID, org: config.collaborationOrg)
+                }
                 resolvedState = (state, await ability)
             } else {
                 resolvedState = nil
@@ -1970,9 +1976,24 @@ final class NativeEditorOpen {
             }
         } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
             guard generation == requestGeneration else { return }
+            // A 404/403 from the collaboration route or `formatted-content` is not evidence on its
+            // own (an expired session, a proxy, a missing route or a transient access recompute can
+            // answer it). Only Django's own JSON 403/404 confirms the page is gone; otherwise this
+            // is a failed fetch: the conflict, the local text and the caches stay, retryably.
+            guard signIn?() != false else { return }
+            let confirmed = await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
+            guard generation == requestGeneration else { return }
+            guard confirmed else {
+                // A handover that started while Django was asked changes nothing either.
+                guard signIn?() != false else { return }
+                viewModel.recordNativeRefreshError(after: diagnosticsMarker)
+                return
+            }
             viewModel.recordNativeUnavailableError(after: diagnosticsMarker)
         } catch {
             guard generation == requestGeneration else { return }
+            // A handover during the fetch (`refusalRead` throws `CancellationError`) changes nothing.
+            guard signIn?() != false else { return }
             viewModel.recordNativeRefreshError(after: diagnosticsMarker)
         }
     }
