@@ -161,6 +161,21 @@ enum NativeMediaPresenter {
         let playback = AVPlayer(playerItem: AVPlayerItem(asset: asset))
         if player === activePlayer { activeAVPlayer = playback }
         player.player = playback
+        // A cached file resolves mid-presentation, and on device a play() then leaves the player
+        // paused on screen: start once the player is up.
+        guard player.isBeingPresented, let transition = player.transitionCoordinator else {
+            return startPlayback(playback, in: player)
+        }
+        transition.animate(alongsideTransition: nil) { context in
+            if !context.isCancelled { startPlayback(playback, in: player) }
+        }
+    }
+
+    private static func startPlayback(_ playback: AVPlayer, in player: AVPlayerViewController) {
+        // Closed before it was up (or replaced by a newer tap or sign-out): never starts.
+        guard player.player === playback, playback.currentItem != nil, player.presentingViewController != nil,
+            !player.isBeingDismissed
+        else { return }
         playback.play()
     }
 
