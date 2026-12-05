@@ -938,9 +938,12 @@ slower read rather than the sum. It keeps its own latest-wins `childrenGeneratio
 every purge bumps. `subpages` is optional (`[Document]?`, nil = not fetched this
 session), so the empty-state copy is suppressed until a fetch has succeeded; a document
 created on this device reports its level as known-empty. `mergedSubpages` folds the
-session-scoped local creates in at read time. "Add a subpage" is ungated: `addSubpage`
-mints locally when the POST cannot be taken, and shows `create.needs_online` when there
-is no saved server setup to mint against.
+session-scoped local creates in at read time. "Add a subpage" is gated only on the page
+being available: it is hidden, and `addSubpage` refuses, while the page is unavailable or
+no longer available (a conflict 404 or a landed deletion keeps the `.native` route, so the
+route alone is not enough). Otherwise it mints locally when the POST cannot be taken, and
+shows `create.needs_online` when there is no saved server setup to mint against. The
+drawer's "New page" follows the same gate.
 
 ### 3. Cache stays consistent on save
 

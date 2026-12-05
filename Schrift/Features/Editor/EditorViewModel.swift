@@ -865,6 +865,12 @@ final class EditorViewModel {
         guard !isAddingSubpage else { return nil }
         isAddingSubpage = true
         defer { isAddingSubpage = false }
+        // **A page the server says is gone has no parent to file a child under.** The screen
+        // still renders the Subpages section under the refusal banner, so the affordance is
+        // hidden there too; this is the guard behind it. It runs before `clearError()` so a
+        // stray call cannot take the banner down and, offline, mint a local child naming a
+        // parent the server no longer serves.
+        guard !isUnavailable else { return nil }
         clearError()
         // **Nothing may be filed inside a document that has just been deleted.** The screen
         // stays interactive for the moment between the Options sheet dismissing and

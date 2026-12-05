@@ -233,6 +233,39 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertNil(cache.children(for: rootID), "and nothing is written to the shared cache")
     }
 
+    /// A page the server says is gone has no parent to file a child under. The footer hides
+    /// "New page" there; this guard refuses a stray call before it can, offline, mint a local
+    /// child naming the dead parent that the probe later re-roots as a stray root page.
+    func testAddingAPageUnderAnUnavailableParentIsRefusedWithoutARequest() async {
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { [createdID] request in
+            log.record(request)
+            return .init(
+                statusCode: 201, headers: [:],
+                body: Data(Self.documentFixture(id: createdID, title: "Untitled subpage").utf8), error: nil)
+        }
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let cache = DocumentChildrenCacheStore(userDefaults: defaults)
+        var unavailable = true
+        let viewModel = PagesTreeViewModel(
+            rootID: rootID, client: client, cache: cache, userDefaults: defaults,
+            isParentUnavailable: { _ in unavailable })
+
+        let created = await viewModel.addPage(under: rootID)
+
+        XCTAssertNil(created)
+        XCTAssertEqual(log.count(ofMethod: "POST"), 0, "no page is created under a page the server no longer serves")
+        XCTAssertEqual(viewModel.createErrorKey, .editor_unavailable)
+
+        // The guard is the page's state, not a permanent refusal.
+        unavailable = false
+        let retried = await viewModel.addPage(under: rootID)
+
+        XCTAssertEqual(retried?.id, createdID)
+        XCTAssertEqual(log.count(ofMethod: "POST"), 1)
+        XCTAssertNil(viewModel.createErrorKey)
+    }
+
     /// A slow POST must not let repeated taps on "New page" mint a page each.
     func testASecondAddPageWhileOneIsInFlightIsRefusedWithoutARequest() async {
         let (viewModel, _) = makeViewModel()

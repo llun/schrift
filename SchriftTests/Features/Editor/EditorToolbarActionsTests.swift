@@ -37,6 +37,31 @@ final class EditorToolbarActionsTests: XCTestCase {
         XCTAssertNil(presentedPeerCount(peerCount: 3, isOffline: true))
         XCTAssertNil(presentedPeerCount(peerCount: 0, isOffline: true))
     }
+
+    // MARK: - Subpages
+
+    /// A page the server no longer serves has no parent to file a child under, so the
+    /// Subpages section offers no "Add a subpage" there. Every route that lists children
+    /// still offers it.
+    func testAddSubpageIsOfferedOnlyWhereChildrenAreListed() {
+        XCTAssertFalse(nativeOpenListsChildren(route: .unavailable(.noLongerAvailable)))
+        XCTAssertTrue(nativeOpenListsChildren(route: .loading))
+        XCTAssertTrue(nativeOpenListsChildren(route: .unavailable(.openFailed)))
+        XCTAssertTrue(nativeOpenListsChildren(route: .readOnly(.offlineCached)))
+    }
+
+    /// A conflict 404 or a landed deletion keeps the `.native` route while the page is marked
+    /// unavailable, so the route alone would leave an inert "Add a subpage" (and drawer "New
+    /// page") on screen. Every other route keeps it, as before.
+    func testAddChildIsOfferedOnlyWhileThePageIsAvailable() {
+        XCTAssertFalse(nativeOffersAddChild(route: .unavailable(.noLongerAvailable), isUnavailable: true))
+        XCTAssertFalse(
+            nativeOffersAddChild(route: .loading, isUnavailable: true),
+            "a gone page whose route stays `.native` offers nothing")
+        XCTAssertTrue(nativeOffersAddChild(route: .loading, isUnavailable: false))
+        XCTAssertTrue(nativeOffersAddChild(route: .unavailable(.openFailed), isUnavailable: false))
+        XCTAssertTrue(nativeOffersAddChild(route: .readOnly(.offlineCached), isUnavailable: false))
+    }
 }
 
 // MARK: - Outline hand-off
