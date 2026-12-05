@@ -1164,8 +1164,8 @@ in the browser, and its audio, file or PDF card names its host. A block with no 
 card's Options button (editing only) and
 the block menu's Options open its inspector: name, caption, width, alignment and preview are
 each one `updateBlock`-shaped command (an unset width
-is removed, as the web removes it), and the file comes from Upload photo, Upload file or a
-typed http(s) link. An upload goes through the existing attachment upload and media-check poll
+is removed, as the web removes it), and the file comes from Upload photo (image), Upload video
+(video), Upload file or a typed http(s) link. An upload goes through the existing attachment upload and media-check poll
 to the document the editor had open when it started; the URL it returns must be this server's
 media URL for that document, and it is committed only while the block still has the kind and
 URL the upload started from (a block deleted, converted or filled meanwhile keeps what it has).

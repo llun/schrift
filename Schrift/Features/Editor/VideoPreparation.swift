@@ -57,7 +57,7 @@ func removeVideoPreparationRoot() {
     try? FileManager.default.removeItem(at: videoPreparationRoot)
 }
 
-private var videoPreparationRoot: URL {
+var videoPreparationRoot: URL {
     FileManager.default.temporaryDirectory.appendingPathComponent("VideoPreparation", isDirectory: true)
 }
 

@@ -33,6 +33,7 @@ enum Strings_nl {
         .native_media_align_right: "Rechts",
         .native_media_show_preview: "Voorbeeld tonen",
         .native_media_upload_photo: "Foto uploaden",
+        .native_media_upload_video: "Video uploaden",
         .native_media_upload_file: "Bestand uploaden",
         .native_media_link: "Link",
         .native_media_link_apply: "Link gebruiken",

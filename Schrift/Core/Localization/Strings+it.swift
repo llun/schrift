@@ -32,6 +32,7 @@ enum Strings_it {
         .native_media_align_right: "Destra",
         .native_media_show_preview: "Mostra anteprima",
         .native_media_upload_photo: "Carica foto",
+        .native_media_upload_video: "Carica video",
         .native_media_upload_file: "Carica file",
         .native_media_link: "Link",
         .native_media_link_apply: "Usa link",
