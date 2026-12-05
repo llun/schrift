@@ -16,6 +16,13 @@
   cached document or attachment could answer the next account without a server
   check. Account-scoped data lives in the app's own caches; launch purges
   `URLCache.shared` for responses earlier builds stored.
+- **Every request follows a redirect only within the server.** `performRequest`
+  hands each request `ServerMediaRedirects` unless a caller passes its own
+  delegate, so a 3xx to another scheme, host or port (or with userinfo) ends the
+  request on the 3xx — `.server(statusCode:)` — instead of carrying the session's
+  cookies to a host the user never chose and trusting its answer as the server's.
+  Same-origin redirects (Django's `APPEND_SLASH`, a moved route) still follow.
+  `getRawFile`'s streamed download and the image/media clients pin the same origin.
 - `performRequest` retries a `GET` **once** on `URLError.networkConnectionLost`
   (-1005: a pooled connection that went stale while the app slept, common on the
   first request after a resume). Unsafe methods are never retried, since the server

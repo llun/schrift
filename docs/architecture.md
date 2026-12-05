@@ -1784,7 +1784,7 @@ Mutating requests (`POST`/`PATCH`/`PUT`/`DELETE`) must include Django's CSRF tok
 
 ## Networking & data model
 
-`DocsAPIClient` wraps `URLSession`, base URL `https://{server}/api/v1.0/`. Key endpoints used in v1:
+`DocsAPIClient` wraps `URLSession`, base URL `https://{server}/api/v1.0/`. Every request follows a redirect only within the server origin (scheme, host, port, no userinfo); a 3xx anywhere else ends the request as `.server(statusCode:)` rather than carrying the session's cookies to a host the user never chose. Key endpoints used in v1:
 
 | Purpose | Endpoint |
 |---|---|
