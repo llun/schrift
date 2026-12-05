@@ -94,7 +94,7 @@ struct NativeMediaInspector: View {
                     guard let picked = try await item.loadTransferable(type: PickedVideoFile.self) else {
                         return nil
                     }
-                    defer { try? FileManager.default.removeItem(at: picked.url) }
+                    defer { try? FileManager.default.removeItem(at: picked.url.deletingLastPathComponent()) }
                     return try loadPickedAttachmentFile(at: picked.url)
                 }, into: blockID, slot: slot(block), in: session)
         }

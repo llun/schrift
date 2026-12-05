@@ -247,16 +247,19 @@ struct PickedVideoFile: Transferable {
     }
 }
 
-/// Copies `source` under its own name into the app's temporary directory: a
-/// temp file is not one of the container paths `loadPickedAttachmentFile`
-/// refuses, and it outlives the picker's copy.
+/// Copies `source` under its own name into a fresh folder in `videoPreparationRoot`: the copy is
+/// the unstripped original, so it lives where launch removes leftovers, and it outlives the
+/// picker's copy. The caller removes the folder (`url.deletingLastPathComponent()`).
 func copyPickedVideo(_ source: URL) throws -> URL {
-    let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("PickedVideo", isDirectory: true)
+    let directory = videoPreparationRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let name = source.lastPathComponent.isEmpty ? "video.mov" : source.lastPathComponent
-    let target = directory.appendingPathComponent(name)
-    try? FileManager.default.removeItem(at: target)
-    try FileManager.default.copyItem(at: source, to: target)
+    let name = source.lastPathComponent
+    let target = directory.appendingPathComponent(["", ".", ".."].contains(name) ? "video.mov" : name)
+    do {
+        try FileManager.default.copyItem(at: source, to: target)
+    } catch {
+        try? FileManager.default.removeItem(at: directory)
+        throw error
+    }
     return target
 }
