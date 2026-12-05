@@ -60,6 +60,15 @@ final class ServerURLInputTests: XCTestCase {
         XCTAssertEqual(normalizedServerURL(from: "Notes.Liiib.RE")?.host, "notes.liiib.re")
     }
 
+    /// A fully qualified name is the same server, and the cookie and login-host checks compare
+    /// the host as stored: one spelling, without the root dot. A host of only the dot is refused.
+    func testTrailingDotOfTheHostIsDropped() {
+        XCTAssertEqual(normalizedServerURL(from: "Docs.llun.dev.")?.absoluteString, "https://docs.llun.dev")
+        XCTAssertEqual(
+            normalizedServerURL(from: "http://docs.llun.dev.:8000/x")?.absoluteString, "http://docs.llun.dev:8000")
+        XCTAssertNil(normalizedServerURL(from: "https://./"))
+    }
+
     func testPortSurvivesHostLowercasing() {
         XCTAssertEqual(
             normalizedServerURL(from: "Docs.Example.ORG:8443")?.absoluteString, "https://docs.example.org:8443")

@@ -48,4 +48,13 @@ final class CSRFTests: XCTestCase {
         let other = makeCookie(name: "csrftoken", value: "other", domain: "sso.example.org")
         XCTAssertNil(csrfToken(from: [other], host: "docs.example.org"))
     }
+
+    /// Two parent domains of the host on the same path: the closer one is the server's.
+    func testPrefersTheCloserOfTwoParentDomains() {
+        let far = makeCookie(name: "csrftoken", value: "far", domain: ".example.org")
+        let near = makeCookie(name: "csrftoken", value: "near", domain: ".docs.example.org")
+        for cookies in [[far, near], [near, far]] {
+            XCTAssertEqual(csrfToken(from: cookies, host: "eu.docs.example.org"), "near")
+        }
+    }
 }

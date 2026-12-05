@@ -3,11 +3,13 @@ import Foundation
 @testable import Schrift
 
 /// Shared in-memory `CookieStoring` fake: `cookies(for:)` matches by domain
-/// suffix the way `HTTPCookieStorage` does (exact host or leading-dot domain)
+/// suffix the way `HTTPCookieStorage` does (exact host or leading-dot domain, case-insensitively)
 /// and by RFC 6265 path match, so a cookie scoped to `/api/` is not one of the
 /// server root's. Expiry is not modelled.
 final class FakeCookieStorage: CookieStoring {
     private(set) var storedCookies: [HTTPCookie] = []
+
+    var cookies: [HTTPCookie]? { storedCookies }
 
     func setCookie(_ cookie: HTTPCookie) {
         storedCookies.removeAll { $0.name == cookie.name && $0.domain == cookie.domain && $0.path == cookie.path }
@@ -28,7 +30,8 @@ final class FakeCookieStorage: CookieStoring {
     }
 
     private static func domain(of cookie: HTTPCookie, matches host: String) -> Bool {
-        let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+        let domain = (cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain).lowercased()
+        let host = host.lowercased()
         return host == domain || host.hasSuffix("." + domain)
     }
 

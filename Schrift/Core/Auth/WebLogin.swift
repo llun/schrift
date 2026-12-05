@@ -21,17 +21,31 @@ protocol CookieStoring {
     /// Drops any cookie whose domain does not domain-match `URL`'s host, unlike `setCookie(_:)`.
     func setCookies(_ cookies: [HTTPCookie], for URL: URL?, mainDocumentURL: URL?)
     func cookies(for url: URL) -> [HTTPCookie]?
+    /// Every cookie in the storage, whatever its domain or path.
+    var cookies: [HTTPCookie]? { get }
     func deleteCookie(_ cookie: HTTPCookie)
     func removeCookies(since date: Date)
 }
 
 extension HTTPCookieStorage: CookieStoring {}
 
-/// Writes only `serverCookies(_:host:)` of `cookies`: the login web view's store also holds the
-/// IdP's, sibling sites' and earlier servers' cookies, and none of those belong in the API's jar.
-func syncCookies(_ cookies: [HTTPCookie], serverHost: String, into storage: CookieStoring) {
-    for cookie in serverCookies(cookies, host: serverHost) {
-        storage.setCookie(cookie)
+/// Writes only `serverCookies(_:host:)` of `cookies` (the login web view's store also holds the
+/// IdP's, sibling sites' and earlier servers' cookies), through `setCookies(_:for:)` so CFNetwork's
+/// own domain and public-suffix checks apply too, then prunes the jar to the server's cookies.
+func syncCookies(_ cookies: [HTTPCookie], for serverURL: URL, into storage: CookieStoring) {
+    storage.setCookies(serverCookies(cookies, host: serverURL.host ?? ""), for: serverURL, mainDocumentURL: nil)
+    pruneCookies(in: storage, keepingFor: serverURL)
+}
+
+/// Deletes every cookie in `storage` that `serverCookies(_:host:)` does not keep for `serverURL`.
+/// Filtering what goes in is not enough: older builds copied every WebKit cookie here, persistent
+/// ones survive upgrades, and a shadowing parent-domain `csrftoken`/`sessionid` left in the jar is
+/// still sent, where Django reads the last duplicate.
+func pruneCookies(in storage: CookieStoring, keepingFor serverURL: URL) {
+    let all = storage.cookies ?? []
+    let kept = serverCookies(all, host: serverURL.host ?? "")
+    for cookie in all where !kept.contains(where: { $0 === cookie }) {
+        storage.deleteCookie(cookie)
     }
 }
 
@@ -53,17 +67,33 @@ func serverCookies(_ cookies: [HTTPCookie], host: String) -> [HTTPCookie] {
 
 /// Set by the server for its own host: host-only (`host`) or `Domain=host` (`.host`).
 func isServerHostCookie(_ cookie: HTTPCookie, host: String) -> Bool {
-    let domain = cookie.domain.lowercased()
-    let host = host.lowercased()
-    return domain == host || domain == "." + host
+    let domain = canonicalCookieHost(cookie.domain)
+    let host = canonicalCookieHost(host)
+    return !host.isEmpty && (domain == host || domain == "." + host)
 }
 
-/// RFC 6265 domain match, case-insensitive: `.example.org` matches that host and its subdomains,
-/// a domain without the leading dot (host-only) matches only that exact host.
+/// Lowercased, without the trailing dot of a fully qualified name (`docs.llun.dev.`).
+func canonicalCookieHost(_ name: String) -> String {
+    let name = name.lowercased()
+    return name.hasSuffix(".") ? String(name.dropLast()) : name
+}
+
+/// RFC 6265 domain match, case-insensitive and ignoring a trailing dot: `.example.org` matches that
+/// host and its subdomains, a domain without the leading dot (host-only) matches only that exact
+/// host. An empty host or domain (`""`, `"."`) matches nothing, and an IP address only exactly.
 func cookieDomain(_ domain: String, matches host: String) -> Bool {
-    let domain = domain.lowercased()
-    let host = host.lowercased()
-    return domain.hasPrefix(".") ? host == domain.dropFirst() || host.hasSuffix(domain) : host == domain
+    let domain = canonicalCookieHost(domain)
+    let host = canonicalCookieHost(host)
+    let bare = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
+    guard !host.isEmpty, !bare.isEmpty else { return false }
+    return host == bare || (domain.hasPrefix(".") && !isIPAddressHost(host) && host.hasSuffix(domain))
+}
+
+/// An IPv6 literal (has a colon) or IPv4 (numeric last label, as WHATWG URL parsing treats it).
+/// shortcut: hex last labels (`0x7f`) are not recognised; no real cookie domain targets one.
+func isIPAddressHost(_ host: String) -> Bool {
+    let last = host.split(separator: ".").last ?? ""
+    return host.contains(":") || (!last.isEmpty && last.allSatisfy { $0.isASCII && $0.isNumber })
 }
 
 /// RFC 6265 path match of a request path against a cookie's path (an empty path counts as "/").

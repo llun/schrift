@@ -302,19 +302,30 @@
   `performRequest`. New mutating endpoints must go through `send`/`sendVoid` so
   those headers are applied — see [Safety](../../AGENTS.md#safety--never-add-anything-dangerous).
   `csrfToken(from:host:)` prefers the server's own `csrftoken` — exact host, then
-  `.host`, then a parent domain, the longest path breaking a tie — never the first
-  match, so a sibling app's parent-domain `csrftoken` cannot be the one sent.
+  `.host`, then a parent domain, the longest path then the closest domain breaking a
+  tie — never the first match, so a sibling app's parent-domain `csrftoken` cannot
+  be the one sent.
 - **Only the server's cookies enter the API jar.** The login web view's store also
   holds the IdP's, sibling hosts' (`sso.llun.dev`), other parent-domain sites' and
   earlier servers' cookies. `serverCookies(_:host:)` (`WebLogin.swift`, pure) keeps
   those that RFC 6265 domain-match the server host — a parent-domain one included,
   since some deployments set `SESSION_COOKIE_DOMAIN` to the parent domain on purpose
   — and drops a parent-domain cookie whose name the server's own cookie (`host` or
-  `.host`) already uses on an overlapping path, so it cannot shadow it. Every path
-  into `HTTPCookieStorage.shared` or the Keychain snapshot applies it: the login
-  handover (`syncCookies(_:serverHost:into:)`), `sessionCookies(for:)`,
-  `installConfirmationCookies`, the snapshot (`persistableCookies`) and the launch
-  restore.
+  `.host`) already uses on an overlapping path, so it cannot shadow it. Domain
+  matching (`cookieDomain`) ignores case and a trailing dot, matches nothing for an
+  empty host or domain, and never suffix-matches an IP address. Every path into
+  `HTTPCookieStorage.shared` or the Keychain snapshot applies it: the login handover
+  (`syncCookies(_:for:into:)`, through `setCookies(_:for:)` so CFNetwork's
+  public-suffix rules apply too), `sessionCookies(for:)`,
+  `installConfirmationCookies`, the snapshot (`persistableCookies`, every path, so
+  an `/api/`-scoped cookie is kept) and the launch restore.
+- **The jar is pruned, not just filtered.** Filtering decides only what is added;
+  older builds copied every WebKit cookie here, persistent cookies survive upgrades,
+  and an unconfirmed login to another host leaves its own. A shadowing parent-domain
+  `csrftoken`/`sessionid` left behind is still sent, and Django reads the last
+  duplicate (a 403 CSRF, or another account's session). `pruneCookies(in:keepingFor:)`
+  deletes every cookie `serverCookies` does not keep, at the handover, at the
+  confirmation install and at launch. Sign-out still wipes the whole jar.
 - **The server host must be lowercase everywhere.** Hostnames are case-insensitive
   per DNS, but nothing that compares them is. iOS autocapitalizes the first letter
   of a plain text field, so a user typing their address gets `Docs.llun.dev`, and

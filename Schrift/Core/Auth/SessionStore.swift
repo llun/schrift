@@ -239,6 +239,8 @@ final class SessionStore {
             if restoreSessionCookies(), Self.isForgetPending(userDefaults) {
                 userDefaults.set(false, forKey: Self.forgetAccountAtLaunchKey)
             }
+            // Whatever an older build, or an unconfirmed login to another host, left in the jar.
+            if let serverURL { pruneCookies(in: cookieStorage, keepingFor: serverURL) }
         }
     }
 
@@ -388,7 +390,8 @@ final class SessionStore {
     /// what the server deleted, plus what it set. Call it only once the login is known to be
     /// current: a stale confirmation's cookie must never replace a later login's session.
     /// `setCookies(_:for:)`, never `setCookie(_:)`: a cookie for another domain is dropped, and
-    /// `serverCookies(_:host:)` drops a parent-domain cookie the server's own cookie shadows.
+    /// `serverCookies(_:host:)` drops a parent-domain cookie the server's own cookie shadows; the
+    /// jar is then pruned to the server's cookies.
     func installConfirmationCookies(_ cookies: [HTTPCookie], replacing handover: [HTTPCookie], for serverURL: URL) {
         let cookies = serverCookies(cookies, host: serverURL.host ?? "")
         for cookie in handover
@@ -398,6 +401,7 @@ final class SessionStore {
             cookieStorage.deleteCookie(cookie)
         }
         cookieStorage.setCookies(cookies, for: serverURL, mainDocumentURL: nil)
+        pruneCookies(in: cookieStorage, keepingFor: serverURL)
     }
 
     /// Everything that answers *whose session is this*, forgotten together. One body, so a
@@ -602,18 +606,18 @@ final class SessionStore {
     /// once the cookies it protects are actually back.
     @discardableResult
     private func restoreSessionCookies() -> Bool {
-        guard let data = try? keychain.load(forKey: Self.sessionCookiesKeychainKey),
+        guard let serverURL, let data = try? keychain.load(forKey: Self.sessionCookiesKeychainKey),
             let stored = try? JSONDecoder().decode([StoredCookie].self, from: data)
         else { return false }
         // A snapshot from a build that kept every cookie: only the server's go back.
-        syncCookies(
-            validStoredCookies(stored).compactMap(\.httpCookie), serverHost: serverURL?.host ?? "", into: cookieStorage)
+        syncCookies(validStoredCookies(stored).compactMap(\.httpCookie), for: serverURL, into: cookieStorage)
         return true
     }
 
-    /// The server's cookies in the shared storage, by the same rule as the login handover.
+    /// The server's cookies in the shared storage on every path (an `/api/`-scoped one included),
+    /// by the same rule as the login handover.
     private func persistableCookies(for serverURL: URL) -> [HTTPCookie] {
-        serverCookies(cookieStorage.cookies(for: serverURL) ?? [], host: serverURL.host ?? "")
+        serverCookies(cookieStorage.cookies ?? [], host: serverURL.host ?? "")
     }
 
 }

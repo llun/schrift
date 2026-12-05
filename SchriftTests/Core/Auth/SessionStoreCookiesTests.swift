@@ -338,8 +338,8 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
             Set((cookieStorage.cookies ?? []).map(\.value)), ["fake-rotated-session", "fake-csrf-value"])
     }
 
-    private func makeDomainCookie(_ name: String, _ value: String, domain: String) -> HTTPCookie {
-        HTTPCookie(properties: [.domain: domain, .path: "/", .name: name, .value: value])!
+    private func makeDomainCookie(_ name: String, _ value: String, domain: String, path: String = "/") -> HTTPCookie {
+        HTTPCookie(properties: [.domain: domain, .path: path, .name: name, .value: value])!
     }
 
     /// The Keychain snapshot follows the handover's rule: a sibling app's parent-domain
@@ -401,5 +401,72 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
             ],
             replacing: [], for: serverURL)
         XCTAssertEqual(installed.storedCookies.map(\.value), ["fake-rotated-session"])
+    }
+
+    /// The launch prunes what older builds (which copied every WebKit cookie) or an unconfirmed
+    /// login to another host left in the jar: the IdP's, a sibling host's and a parent-domain
+    /// `csrftoken` the server's own shadows go; the server's and a lone parent-domain `sessionid`
+    /// stay. A launch with no snapshot to restore prunes too.
+    func testLaunchPrunesTheJarToTheServersCookies() throws {
+        let keychain = FakeKeychainStore()
+        let first = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+        try first.signIn(serverURL: serverURL)
+        try keychain.delete(forKey: cookiesKeychainKey)
+        let jar = FakeCookieStorage()
+        jar.setCookie(makeIdPCookie())
+        jar.setCookie(makeDomainCookie("sso", "fake-sibling", domain: "sso.llun.dev"))
+        jar.setCookie(makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev"))
+        jar.setCookie(makeDomainCookie("sessionid", "fake-parent-session", domain: ".llun.dev"))
+        jar.setCookie(makeCookie(name: "csrftoken", value: "fake-csrf-value"))
+
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: jar)
+
+        XCTAssertEqual(Set(jar.storedCookies.map(\.value)), ["fake-parent-session", "fake-csrf-value"])
+    }
+
+    /// With no server address on record there is no server to restore cookies for.
+    func testLaunchWithoutAStoredServerRestoresNothing() throws {
+        let keychain = FakeKeychainStore()
+        try keychain.save(Data([1]), forKey: "dev.llun.Schrift.isAuthenticated")
+        try keychain.save(JSONEncoder().encode([StoredCookie(makeCookie())]), forKey: cookiesKeychainKey)
+        let storage = FakeCookieStorage()
+
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+
+        XCTAssertTrue(storage.storedCookies.isEmpty)
+    }
+
+    /// The confirmation's install deletes, from the shared jar, a parent-domain handover cookie the
+    /// server's own shadows, and prunes what else is there that is not the server's.
+    func testConfirmationInstallDeletesAShadowedParentDomainCookieAndPrunesTheJar() {
+        let jar = FakeCookieStorage()
+        let store = SessionStore(userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: jar)
+        let sibling = makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev")
+        let own = makeCookie(name: "csrftoken", value: "fake-csrf-value")
+        jar.setCookie(sibling)
+        jar.setCookie(own)
+        jar.setCookie(makeIdPCookie())
+
+        store.installConfirmationCookies(
+            [sibling, own, makeCookie(value: "fake-rotated-session")], replacing: [sibling, own], for: serverURL)
+
+        XCTAssertEqual(Set(jar.storedCookies.map(\.value)), ["fake-csrf-value", "fake-rotated-session"])
+    }
+
+    /// The snapshot takes the server's cookies on every path: an `/api/`-scoped `csrftoken` is
+    /// kept, and the parent-domain one it shadows stays out even though only it applies at "/".
+    func testSnapshotKeepsAnAPIScopedCookieAndDropsTheParentOneItShadows() throws {
+        let keychain = FakeKeychainStore()
+        let jar = FakeCookieStorage()
+        jar.setCookie(makeCookie())
+        jar.setCookie(makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev"))
+        jar.setCookie(makeDomainCookie("csrftoken", "fake-csrf-value", domain: "docs.llun.dev", path: "/api/"))
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: jar)
+
+        try store.signIn(serverURL: serverURL)
+
+        let data = try XCTUnwrap(try keychain.load(forKey: cookiesKeychainKey))
+        let stored = try JSONDecoder().decode([StoredCookie].self, from: data)
+        XCTAssertEqual(Set(stored.map(\.value)), ["fake-session-value", "fake-csrf-value"])
     }
 }

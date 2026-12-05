@@ -75,8 +75,7 @@ struct ConnectView: View {
         .sheet(isPresented: $viewModel.isPresentingWebLogin) {
             if let url = viewModel.pendingServerURL {
                 WebLoginView(
-                    url: authenticationURL(server: url),
-                    serverHost: url.host ?? "",
+                    serverURL: url,
                     onCookiesWillChange: { viewModel.cookiesWillChange() },
                     onLoginComplete: { token in
                         Task { await viewModel.handleLoginComplete(token: token, serverURL: url) }
