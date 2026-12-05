@@ -1,0 +1,55 @@
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_4fb28ab57323fe::t_242a83b37e4522 35
+SchriftTests/Features/Connect/ServerURLInputTests.swift
+  s_4fb28ab57323fe::t_c57c17fcb0fe6c 63-66,69-71
+  s_4fb28ab57323fe::t_c77d352ad230f3 67-68
+Schrift/Core/Auth/WebLogin.swift
+  s_4fb28ab57323fe::t_9a0983fe24a025 24-25,32-35,37-46,48,70-78,81-83,90-96
+  s_4fb28ab57323fe::t_b41fd540c842a6 36,47,85-89
+Schrift/Features/Connect/SilentReauthenticationView.swift
+  s_4fb28ab57323fe::t_242a83b37e4522 35
+Schrift/Features/Connect/ConnectView.swift
+  s_4fb28ab57323fe::t_242a83b37e4522 78
+Schrift/Core/Networking/CSRF.swift
+  s_4fb28ab57323fe::t_779720f42b4d08 4-5,7-9
+  s_4fb28ab57323fe::t_a00309d217ecca 10
+SchriftTests/Core/Auth/WebLoginTests.swift
+  s_4fb28ab57323fe::t_b51156bcf30ad4 54-55,68,76,96,117,126-127,136-182
+Schrift/Features/Connect/WebLoginView.swift
+  s_4fb28ab57323fe::t_242a83b37e4522 20-22,38,52,62,74,80,87
+Schrift/Core/Auth/SessionStore.swift
+  s_4fb28ab57323fe::t_b41fd540c842a6 620
+  s_4fb28ab57323fe::t_57f9db452638f1 242-243,393-394,404,609,613,617-618
+SchriftTests/Core/Auth/FakeCookieStorage.swift
+  s_4fb28ab57323fe::t_473e1f33ef8cbe 6,12-13,33-34
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_4fb28ab57323fe::t_242a83b37e4522 17,22,38
+Schrift/Features/Connect/ServerURLInput.swift
+  s_4fb28ab57323fe::t_e838760099455b 23
+  s_4fb28ab57323fe::t_7323b260a34e58 24
+SchriftTests/Core/Networking/CSRFTests.swift
+  s_4fb28ab57323fe::t_76820093ee1dff 51-59
+docs/standards/networking.md
+  s_4fb28ab57323fe::t_c77d352ad230f3 305
+  s_4fb28ab57323fe::t_f74430a2d11564 306-307
+  s_4fb28ab57323fe::t_5211c3a7909fc8 314-328
+SchriftTests/Core/Auth/SessionStoreCookiesTests.swift
+  s_4fb28ab57323fe::t_76820093ee1dff 341-342,405-408,410-413,415-471
+  s_4fb28ab57323fe::t_ee1a670702db15 409,414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4b009286fb944d69fec484e8e108c92e7c7cc2d7",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
