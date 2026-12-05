@@ -7,6 +7,10 @@ import UniformTypeIdentifiers
 /// Accommodates 48 MP ProRAW photos while rejecting gigapixel decompression bombs.
 let maximumPreparedImagePixels = 100_000_000
 
+/// A lossless PNG above this size is re-encoded as JPEG instead: a see-through
+/// photo can otherwise exceed the server's 10 MB upload default.
+let maximumPNGBytes = 8 * 1024 * 1024
+
 /// A prepared upload image: its bytes and the type they were encoded as, so the
 /// caller names the file and its content type to match.
 struct PreparedImageData: Equatable, Sendable {
@@ -28,6 +32,8 @@ func isNonSVGRasterImageData(_ data: Data) -> Bool {
 
 /// Downscales an image (HEIC/PNG/JPEG…) to at most `maxPixelSize` on its long
 /// edge and re-encodes it: PNG when it has transparent pixels, JPEG otherwise.
+/// A PNG larger than `pngByteLimit` falls back to JPEG, since lossless PNG has
+/// no size bound.
 /// Uses ImageIO's thumbnail path so the full-resolution bitmap is never decoded
 /// into memory, and bakes in the EXIF orientation so the upload displays upright
 /// everywhere.
@@ -44,7 +50,8 @@ func isNonSVGRasterImageData(_ data: Data) -> Bool {
 ///
 /// Returns nil for undecodable or oversized (> 100 MP) images.
 func preparedImageData(
-    from data: Data, maxPixelSize: Int = 2048, compressionQuality: Double = 0.8
+    from data: Data, maxPixelSize: Int = 2048, compressionQuality: Double = 0.8,
+    pngByteLimit: Int = maximumPNGBytes
 ) -> PreparedImageData? {
     guard !data.isEmpty, maxPixelSize > 0,
         let source = CGImageSourceCreateWithData(
@@ -66,19 +73,31 @@ func preparedImageData(
         return nil
     }
     let transparent = hasTransparentPixels(image)
+    if transparent,
+        let png = encodedImageData(image, as: .png, options: [:]),
+        png.count <= pngByteLimit
+    {
+        return PreparedImageData(data: png, contentType: "image/png", fileExtension: "png")
+    }
+    // shortcut: a large see-through image loses its transparency; revisit once uploads stream from disk / the cap is raised.
+    guard
+        let jpeg = encodedImageData(
+            image, as: .jpeg, options: [kCGImageDestinationLossyCompressionQuality: compressionQuality])
+    else { return nil }
+    return PreparedImageData(data: jpeg, contentType: "image/jpeg", fileExtension: "jpg")
+}
+
+/// Encodes `image` as `type`, passing only `options` to the destination so no
+/// source metadata (EXIF/GPS) is carried over.
+private func encodedImageData(_ image: CGImage, as type: UTType, options: [CFString: Any]) -> Data? {
     let output = NSMutableData()
     guard
         let destination = CGImageDestinationCreateWithData(
-            output, (transparent ? UTType.png : UTType.jpeg).identifier as CFString, 1, nil)
+            output, type.identifier as CFString, 1, nil)
     else { return nil }
-    let destinationOptions: [CFString: Any] =
-        transparent ? [:] : [kCGImageDestinationLossyCompressionQuality: compressionQuality]
-    CGImageDestinationAddImage(destination, image, destinationOptions as CFDictionary)
+    CGImageDestinationAddImage(destination, image, options as CFDictionary)
     guard CGImageDestinationFinalize(destination) else { return nil }
-    return PreparedImageData(
-        data: output as Data,
-        contentType: transparent ? "image/png" : "image/jpeg",
-        fileExtension: transparent ? "png" : "jpg")
+    return output as Data
 }
 
 /// Whether `image` has an alpha channel with at least one pixel below fully

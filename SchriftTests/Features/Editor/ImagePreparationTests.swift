@@ -1,4 +1,6 @@
+import CoreGraphics
 import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 import zlib
 
@@ -76,7 +78,7 @@ final class ImagePreparationTests: XCTestCase {
         // Belt and braces: the identifying strings must not survive anywhere in the
         // bytes, not merely be absent from the parsed property dictionaries.
         for secret in ["SecretLens 50mm", "SecretMake", "2026:07:08 12:00:00"] {
-            XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\\(secret)\" leaked into the upload")
+            XCTAssertNil(prepared.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
         }
     }
 
@@ -103,8 +105,21 @@ final class ImagePreparationTests: XCTestCase {
         XCTAssertNil(exif?[kCGImagePropertyExifLensModel])
         XCTAssertNil(exif?[kCGImagePropertyExifDateTimeOriginal])
         for secret in ["SecretLens 50mm", "SecretMake", "2026:07:08 12:00:00"] {
-            XCTAssertNil(prepared.data.range(of: Data(secret.utf8)), "\"\\(secret)\" leaked into the upload")
+            XCTAssertNil(prepared.data.range(of: Data(secret.utf8)), "\"\(secret)\" leaked into the upload")
         }
+    }
+
+    /// A lossless PNG has no size bound: a noisy see-through image that encodes
+    /// past the cap falls back to JPEG rather than uploading an oversized file.
+    func testOversizedPNGFallsBackToJPEG() throws {
+        let original = noisyTransparentPNGData(width: 64, height: 64)
+        XCTAssertTrue(testHasTransparentPixels(of: original), "fixture must actually be see-through")
+
+        let prepared = try XCTUnwrap(preparedImageData(from: original, pngByteLimit: 1_000))
+
+        XCTAssertEqual(prepared.contentType, "image/jpeg")
+        XCTAssertEqual(prepared.fileExtension, "jpg")
+        XCTAssertEqual(prepared.data.prefix(2), Data([0xFF, 0xD8]))
     }
 
     func testNonImageDataReturnsNil() {
@@ -126,6 +141,35 @@ final class ImagePreparationTests: XCTestCase {
         XCTAssertEqual(props[kCGImagePropertyPixelHeight] as? Int, 10_001)
 
         XCTAssertNil(preparedImageData(from: bomb))
+    }
+
+    /// A noisy, mostly-opaque PNG with one see-through pixel: it takes the PNG
+    /// path but compresses poorly, so it can exceed a small `pngByteLimit`.
+    private func noisyTransparentPNGData(width: Int, height: Int) -> Data {
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let pixels = context.data!.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        var seed: UInt32 = 0x9E37_79B9
+        for pixel in 0..<(width * height) {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let base = pixel * 4
+            pixels[base] = UInt8(truncatingIfNeeded: seed >> 8)
+            pixels[base + 1] = UInt8(truncatingIfNeeded: seed >> 16)
+            pixels[base + 2] = UInt8(truncatingIfNeeded: seed >> 24)
+            pixels[base + 3] = 255
+        }
+        pixels[0] = 0
+        pixels[1] = 0
+        pixels[2] = 0
+        pixels[3] = 0
+        let image = context.makeImage()!
+        let output = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationFinalize(destination)
+        return output as Data
     }
 
     private func makeMinimal1BitPNG(width: Int, height: Int) -> Data {
