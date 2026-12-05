@@ -287,7 +287,8 @@ confirm itself. A handover already overtaken sends nothing. Each confirmation al
 on its own private cookie store (an ephemeral session seeded with the handover's cookies
 whose path covers the API base, following redirects only within the server). Only
 when the confirmation is still current is that store mirrored into the shared one: its
-cookies copied with `setCookies(_:for:)`, which drops any for another domain, and a
+cookies, read right after `users/me/` answers (so a later `config/` answer's `Set-Cookie`,
+whatever its status, never reaches it), copied with `setCookies(_:for:)`, which drops any for another domain, and a
 handover cookie the server deleted deleted there too. So a stale confirmation cannot
 replace or delete a later login's live session, and the store is released with its
 client. The clock counts announced cookie writes rather than flagging one, so
