@@ -1,0 +1,30 @@
+Schrift/Features/Editor/Native/NativeMediaPlayback.swift
+  s_0f27e3552bb93e::t_e83bca777dcfe4 164-165,167-175
+  s_3c5ce75a7f4f0b::t_af6b9843f49a92 166
+SchriftTests/Features/Editor/Native/NativeMediaPlaybackTests.swift
+  s_0f27e3552bb93e::t_88e16995623461 416-444
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c49f8e81d6473e0a23b0ed0cb7374bfd8d8bb1c",
+  "prompts": {},
+  "sessions": {
+    "s_0f27e3552bb93e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3e697899-33b4-4d90-9cfb-c6fa5371b15e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_3c5ce75a7f4f0b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "47d26486-99cb-460c-a345-5ccf69a56703",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
