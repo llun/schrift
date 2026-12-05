@@ -35,9 +35,10 @@ struct SilentReauthenticationView: View {
             url: authenticationURL(server: viewModel.serverURL),
             serverHost: viewModel.serverURL.host ?? "",
             onCookiesWillChange: { viewModel.cookiesWillChange() },
-            onLoginComplete: { token in
+            onCookiesAbandoned: { viewModel.sessionStore.generationClock.abandonSwitch($0) },
+            onLoginComplete: { token, cookies in
                 Task {
-                    let succeeded = await viewModel.handleLoginComplete(token: token)
+                    let succeeded = await viewModel.handleLoginComplete(token: token, cookies: cookies)
                     // A stale login (false, no error) is not a failure to escalate to the sheet.
                     attempt.confirmationFinished(succeeded: succeeded || viewModel.errorKey == nil)
                     if succeeded { onAuthenticated() }

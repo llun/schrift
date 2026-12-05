@@ -63,6 +63,12 @@ final class ReauthenticationViewModelTests: XCTestCase {
         )
     }
 
+    /// What a login web view captures: the server's session cookie.
+    private func sessionCookie(_ value: String) throws -> HTTPCookie {
+        try XCTUnwrap(
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: value]))
+    }
+
     func testHandleLoginCompleteSuccessClearsFlagAndRepersistsCookies() async throws {
         let keychain = FakeKeychainStore()
         let cookieStorage = FakeCookieStorage()
@@ -75,7 +81,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
             ])!)
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertNil(viewModel.errorKey)
         XCTAssertFalse(viewModel.sessionStore.needsReauthentication)
@@ -89,7 +95,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
     func testHandleLoginCompleteFailureShowsErrorAndKeepsFlag() async throws {
         let viewModel = try makeViewModel { _ in .init(statusCode: 401, headers: [:], body: Data(), error: nil) }
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
         XCTAssertTrue(viewModel.sessionStore.needsReauthentication)
@@ -111,7 +117,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         signedIn.remember(previousUser)
         cache.remember(CurrentUser(id: previousUser, email: "ada@example.org"))
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
         XCTAssertNil(signedIn.userID, "nothing local may be listed or replayed under an account we cannot name")
@@ -130,7 +136,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         let signedIn = SignedInUserStore(userDefaults: userDefaults)
         signedIn.remember(UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
         XCTAssertNil(signedIn.userID)
@@ -147,7 +153,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         signedIn.remember(account)
         let generation = viewModel.sessionStore.signInGeneration
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertNil(viewModel.errorKey)
         XCTAssertGreaterThan(viewModel.sessionStore.signInGeneration, generation)
@@ -159,7 +165,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
             .init(statusCode: 200, headers: [:], body: Data(#"{"id":42}"#.utf8), error: nil)
         }
 
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertNil(viewModel.errorKey)
         XCTAssertFalse(viewModel.sessionStore.needsReauthentication)
@@ -175,7 +181,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .init(statusCode: status, headers: [:], body: Data("{}".utf8), error: nil, releasedBy: gate)
             }
 
-            let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+            let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: []) }
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
             try viewModel.sessionStore.signOut()
             gate.open()
@@ -200,7 +206,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         let generation = viewModel.sessionStore.signInGeneration
         viewModel.sessionStore.beginSignOut()
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertFalse(signedIn)
         XCTAssertNil(viewModel.errorKey)
@@ -222,7 +228,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-late-session",
             ])!)
 
-        let signedIn = await viewModel.handleLoginComplete(token: token)
+        let signedIn = await viewModel.handleLoginComplete(token: token, cookies: [])
 
         XCTAssertFalse(signedIn)
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
@@ -249,7 +255,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-first-session",
             ])!)
 
-        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: []) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // A second login's web view writes its cookies before its own completion runs.
         viewModel.sessionStore.noteSessionCookiesWillChange()
@@ -287,7 +293,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         // L1's web view announces its write; L2's announces its own before L1's handover is noted.
         let l1 = viewModel.cookiesWillChange()
         viewModel.sessionStore.noteSessionCookiesWillChange()
-        let signedIn = await viewModel.handleLoginComplete(token: l1)
+        let signedIn = await viewModel.handleLoginComplete(token: l1, cookies: [])
 
         XCTAssertFalse(signedIn)
         XCTAssertTrue(log.methods.isEmpty, "an overtaken handover sends nothing")
@@ -296,6 +302,59 @@ final class ReauthenticationViewModelTests: XCTestCase {
             [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
         XCTAssertTrue(stored.isEmpty, "the later login's cookies must not be snapshotted")
         XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID, "nor its account remembered")
+    }
+
+    /// Two logins overlap and the later one hands over and confirms first. The earlier login's
+    /// cookie capture landing afterwards must change nothing: no cookie write over the later
+    /// session, no forgotten account, no generation bump, no confirmation.
+    func testALateCaptureFromASupersededLoginLeavesTheLaterLoginSignedIn() async throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        let log = RequestRecorder()
+        let account = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let viewModel = try makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { request in
+            log.record(request)
+            return .init(
+                statusCode: 200, headers: [:], body: Data(#"{"id":"\#(account.uuidString)"}"#.utf8), error: nil)
+        }
+        let first = viewModel.cookiesWillChange()
+        let second = viewModel.cookiesWillChange()
+
+        let secondSignedIn = await viewModel.handleLoginComplete(
+            token: second, cookies: [try sessionCookie("fake-second-session")])
+        XCTAssertTrue(secondSignedIn)
+        let generation = viewModel.sessionStore.signInGeneration
+
+        let firstSignedIn = await viewModel.handleLoginComplete(
+            token: first, cookies: [try sessionCookie("fake-first-session")])
+
+        XCTAssertFalse(firstSignedIn)
+        XCTAssertNil(viewModel.errorKey, "superseded, not failed")
+        XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
+        XCTAssertEqual(log.methods.count, 1, "only the later login confirmed")
+        XCTAssertEqual(viewModel.sessionStore.signInGeneration, generation)
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, account)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-second-session"])
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertEqual(stored.map(\.value), ["fake-second-session"])
+    }
+
+    /// A cookie capture that never answered releases the clock and fails like a confirmation,
+    /// which is also what makes a silent re-login escalate to the sheet.
+    func testACaptureThatTimedOutReleasesTheClockAndReportsSignInFailed() async throws {
+        let log = RequestRecorder()
+        let viewModel = try makeViewModel { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: nil)
+
+        XCTAssertFalse(signedIn)
+        XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
+        XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()(), "later logins and saves are not blocked")
+        XCTAssertTrue(log.methods.isEmpty)
     }
 
     /// One login, announced and handed over: the clock is clear again and the confirmation signs in.
@@ -312,7 +371,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
             ])!)
 
         let token = viewModel.cookiesWillChange()
-        let signedIn = await viewModel.handleLoginComplete(token: token)
+        let signedIn = await viewModel.handleLoginComplete(token: token, cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertNil(viewModel.errorKey)
@@ -338,7 +397,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
             ])!)
 
-        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: []) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // A later login's web view writes its cookies while this confirmation is on the wire.
         viewModel.sessionStore.noteSessionCookiesWillChange()
@@ -366,7 +425,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
             ])!)
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertEqual(cookieStorage.cookies(for: serverURL)?.map(\.value), ["fake-rotated-session"])
@@ -386,7 +445,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
             ])!)
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertEqual(box.cookie, "docs_sessionid=fake-fresh-session")
@@ -404,7 +463,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                 body: Data("{}".utf8), error: nil)
         }
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertFalse(cookieStorage.storedCookies.contains { $0.name == "planted" })
@@ -431,7 +490,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                     .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-fresh-session",
                 ])))
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertFalse(signedIn)
         XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
@@ -455,7 +514,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                     .domain: "docs.llun.dev", .path: "/api/", .name: "docs_sessionid", .value: "fake-api-session",
                 ])))
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertEqual(box.cookie, "docs_sessionid=fake-api-session")
@@ -477,7 +536,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                     HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: name, .value: value])))
         }
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange())
+        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
 
         XCTAssertTrue(signedIn)
         XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-fresh-session"])
@@ -498,7 +557,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
                     HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: name, .value: value])))
         }
 
-        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange()) }
+        let login = Task { await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: []) }
         await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
         // A later login's web view writes its cookies while this confirmation is on the wire.
         viewModel.sessionStore.noteSessionCookiesWillChange()

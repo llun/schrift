@@ -79,14 +79,24 @@ final class ConnectViewModel {
     }
 
     /// `serverURL` is the server the login sheet was opened for, not `pendingServerURL` read later.
-    func handleLoginComplete(token: SignInGenerationClock.Token, serverURL: URL) async {
+    /// `cookies` is nil when the web view's cookie capture never answered.
+    func handleLoginComplete(token: SignInGenerationClock.Token, cookies: [HTTPCookie]?, serverURL: URL) async {
+        guard let cookies else {
+            // Release the clock and fail as any sign-in does — unless a later login already
+            // superseded this one, which then owns the sheet.
+            guard sessionStore.generationClock.abandonSwitch(token) else { return }
+            isPresentingWebLogin = false
+            errorKey = .connect_error_sign_in_failed
+            return
+        }
+        // The same handover the re-login sheet makes: this login's cookies go live in the shared
+        // storage, whatever the confirmation below does. A sign-out has normally emptied the
+        // identity stores long before anyone reaches this screen, so there is usually nothing to
+        // forget — but the rule belongs to the cookie handover, not to whichever path happened to
+        // precede it. Superseded by a later login, it writes and forgets nothing, and this login
+        // does nothing more. See `SessionStore.noteSessionCookiesReplaced`.
+        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies) else { return }
         isPresentingWebLogin = false
-        // The same handover the re-login sheet makes: this login's cookies are already live in
-        // the shared storage, whatever the confirmation below does. A sign-out has normally
-        // emptied the identity stores long before anyone reaches this screen, so there is
-        // usually nothing to forget — but the rule belongs to the cookie handover, not to
-        // whichever path happened to precede it. See `SessionStore.noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced(token)
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this
         // flow's own handover, the last move it owns.

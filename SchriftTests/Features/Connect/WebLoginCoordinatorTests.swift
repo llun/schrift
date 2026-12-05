@@ -20,11 +20,12 @@ final class WebLoginCoordinatorTests: XCTestCase {
     ) -> WebLoginView.Coordinator {
         WebLoginView.Coordinator(
             serverHost: serverHost,
-            onLoginComplete: onLoginComplete,
+            onLoginComplete: { token, _ in onLoginComplete(token) },
             onProgress: onProgress,
-            onCookiesWillChange: { SignInGenerationClock.Token(epoch: 0, id: UUID()) },
+            onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
+            onCookiesAbandoned: { _ in },
             // Skip the live WebKit cookie store; just run the completion.
-            captureCookies: { completion in Task { @MainActor in completion() } }
+            captureCookies: { completion in Task { @MainActor in completion([]) } }
         )
     }
 
@@ -32,22 +33,68 @@ final class WebLoginCoordinatorTests: XCTestCase {
     /// the cookies are written, never after.
     func testTheCookieChangeIsAnnouncedBeforeTheCookiesAreWritten() async {
         var events: [String] = []
-        let token = SignInGenerationClock.Token(epoch: 0, id: UUID())
+        let token = SignInGenerationClock.Token(sequence: 0)
         var completedWith: SignInGenerationClock.Token?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { completedWith = $0 },
+            serverHost: "docs.llun.dev", onLoginComplete: { token, _ in completedWith = token },
             onCookiesWillChange: {
                 events.append("willChange")
                 return token
             },
+            onCookiesAbandoned: { _ in },
             captureCookies: { completion in
                 events.append("write")
-                Task { @MainActor in completion() }
+                Task { @MainActor in completion([]) }
             })
         coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
         await waitUntil { completedWith != nil }
         XCTAssertEqual(events, ["willChange", "write"])
         XCTAssertEqual(completedWith, token, "the login's own token reaches its completion")
+    }
+
+    /// A login view dismissed while WebKit is still reading its cookies must release the clock
+    /// at once, or every later sign-in and save waits for a callback that may never come; one
+    /// that does come afterwards reports nothing.
+    func testDismantlingMidCaptureReleasesTheClockAndIgnoresALateCapture() async throws {
+        let clock = SignInGenerationClock()
+        var completed = false
+        var capture: (@MainActor ([HTTPCookie]) -> Void)?
+        let coordinator = WebLoginView.Coordinator(
+            serverHost: "docs.llun.dev", onLoginComplete: { _, _ in completed = true },
+            onCookiesWillChange: { clock.beginSwitch() },
+            onCookiesAbandoned: { clock.abandonSwitch($0) },
+            captureCookies: { capture = $0 },
+            cookieCaptureTimeout: .milliseconds(50))
+        coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+        XCTAssertFalse(clock.isCurrent()(), "the switch holds the clock while the capture is outstanding")
+
+        WebLoginView.dismantleUIView(makeLoginWebView(), coordinator: coordinator)
+
+        XCTAssertTrue(clock.isCurrent()(), "the dismantled login released its switch")
+        try XCTUnwrap(capture)([])
+        await waitAndConfirmNever { completed }
+    }
+
+    /// `getAllCookies` can fail to answer at all: past the timeout the login completes with no
+    /// cookies, which the view models report as a failed sign-in, and a late answer is ignored.
+    func testAHungCaptureCompletesWithoutCookiesAfterTheTimeout() async throws {
+        var completions: [[HTTPCookie]?] = []
+        var capture: (@MainActor ([HTTPCookie]) -> Void)?
+        let coordinator = WebLoginView.Coordinator(
+            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in completions.append(cookies) },
+            onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
+            onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
+            captureCookies: { capture = $0 },
+            cookieCaptureTimeout: .milliseconds(50))
+        coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+
+        await waitUntil { !completions.isEmpty }
+        XCTAssertEqual(completions.count, 1)
+        XCTAssertNil(try XCTUnwrap(completions.first))
+
+        try XCTUnwrap(capture)([])
+        WebLoginView.dismantleUIView(makeLoginWebView(), coordinator: coordinator)
+        await waitAndConfirmNever { completions.count > 1 }
     }
 
     func testCommittedNavigationBackToAppReportsCompletion() async {

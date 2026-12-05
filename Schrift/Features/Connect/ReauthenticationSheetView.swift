@@ -35,9 +35,10 @@ struct ReauthenticationSheetView: View {
                     url: authenticationURL(server: viewModel.serverURL),
                     serverHost: viewModel.serverURL.host ?? "",
                     onCookiesWillChange: { viewModel.cookiesWillChange() },
-                    onLoginComplete: { token in
+                    onCookiesAbandoned: { viewModel.sessionStore.generationClock.abandonSwitch($0) },
+                    onLoginComplete: { token, cookies in
                         Task {
-                            if await viewModel.handleLoginComplete(token: token) {
+                            if await viewModel.handleLoginComplete(token: token, cookies: cookies) {
                                 onAuthenticated()
                             }
                         }

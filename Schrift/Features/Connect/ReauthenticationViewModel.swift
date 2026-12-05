@@ -42,18 +42,25 @@ final class ReauthenticationViewModel {
 
     /// Whether this login signed the session back in. False without an error when a sign-out
     /// is under way or the session changed hands while the confirmation was on the wire (a
-    /// sign-out, another login): this login is stale and must not undo that.
+    /// sign-out, another login): this login is stale and must not undo that. `cookies` is nil
+    /// when the web view's cookie capture never answered, which fails like a confirmation.
     @discardableResult
-    func handleLoginComplete(token: SignInGenerationClock.Token) async -> Bool {
+    func handleLoginComplete(token: SignInGenerationClock.Token, cookies: [HTTPCookie]?) async -> Bool {
         guard sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
             sessionStore.discardStaleLoginCookies(token)
             return false
         }
-        // Before the confirmation, not after it. The web view has already put this login's
-        // cookies in the shared storage, so whoever was signed in a moment ago may no longer be
-        // whose session this is — and the confirmation below can fail, leaving a perfectly
-        // valid session that never 401s again to correct it. See `noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced(token)
+        guard let cookies else {
+            // Superseded by a later login already: stale, not failed.
+            if sessionStore.generationClock.abandonSwitch(token) { errorKey = .reauth_error_sign_in_failed }
+            return false
+        }
+        // Before the confirmation, not after it. This puts the login's cookies in the shared
+        // storage, so whoever was signed in a moment ago may no longer be whose session this
+        // is — and the confirmation below can fail, leaving a perfectly valid session that
+        // never 401s again to correct it. Superseded by a later login, it writes and forgets
+        // nothing, and this login is stale. See `noteSessionCookiesReplaced`.
+        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies) else { return false }
         let generation = sessionStore.signInGeneration
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this

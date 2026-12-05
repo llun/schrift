@@ -66,7 +66,13 @@ final class ConnectViewModelTests: XCTestCase {
     /// The login sheet's handover, for the server it was opened for.
     private func completeLogin(_ viewModel: ConnectViewModel) async throws {
         let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), serverURL: serverURL)
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [], serverURL: serverURL)
+    }
+
+    /// What a login web view captures: the server's session cookie.
+    private func sessionCookie(_ value: String) throws -> HTTPCookie {
+        try XCTUnwrap(
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: value]))
     }
 
     /// Answers `/users/me/` and `/config/` separately: sign-in now asks both, and one blanket
@@ -410,11 +416,90 @@ final class ConnectViewModelTests: XCTestCase {
         // A later login's web view writes its cookies before this handover completes.
         viewModel.sessionStore.noteSessionCookiesWillChange()
 
-        await viewModel.handleLoginComplete(token: token, serverURL: serverURL)
+        await viewModel.handleLoginComplete(token: token, cookies: [], serverURL: serverURL)
 
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertNil(viewModel.errorKey)
         XCTAssertTrue(log.methods.isEmpty)
+    }
+
+    /// Two logins overlap and the later one hands over and confirms first. The earlier login's
+    /// cookie capture landing afterwards must change nothing: before, its handover wrote its
+    /// cookies over the later session, forgot the confirmed account, and — the clock then
+    /// clear — signed itself in instead.
+    func testALateCaptureFromASupersededLoginLeavesTheLaterLoginSignedIn() async throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        let log = RequestRecorder()
+        let viewModel = makeViewModel(keychain: keychain, cookieStorage: cookieStorage) { request in
+            log.record(request)
+            return request.url?.absoluteString.hasSuffix("/config/") == true ? docs6ConfigStub : identityStub
+        }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+        let first = viewModel.cookiesWillChange()
+        let second = viewModel.cookiesWillChange()
+
+        await viewModel.handleLoginComplete(
+            token: second, cookies: [try sessionCookie("fake-second-session")], serverURL: serverURL)
+        XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
+        let generation = viewModel.sessionStore.signInGeneration
+        let requests = log.methods.count
+        viewModel.isPresentingWebLogin = true  // a sheet the late callback must not close
+
+        await viewModel.handleLoginComplete(
+            token: first, cookies: [try sessionCookie("fake-first-session")], serverURL: serverURL)
+
+        XCTAssertTrue(viewModel.sessionStore.isAuthenticated)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+        XCTAssertEqual(log.methods.count, requests, "the superseded login sends nothing")
+        XCTAssertEqual(viewModel.sessionStore.signInGeneration, generation)
+        XCTAssertEqual(
+            SignedInUserStore(userDefaults: userDefaults).userID,
+            UUID(uuidString: "11111111-1111-4111-8111-111111111111"))
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-second-session"])
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertEqual(stored.map(\.value), ["fake-second-session"])
+    }
+
+    /// A cookie capture that never answered releases the clock and fails like any sign-in.
+    func testACaptureThatTimedOutReleasesTheClockAndReportsSignInFailed() async throws {
+        let log = RequestRecorder()
+        let viewModel = makeViewModel { request in
+            log.record(request)
+            return identityStub
+        }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+
+        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: nil, serverURL: serverURL)
+
+        XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
+        XCTAssertFalse(viewModel.isPresentingWebLogin)
+        XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()(), "the next sign-in is not blocked")
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
+        XCTAssertTrue(log.methods.isEmpty)
+    }
+
+    /// A timed-out capture a later login already superseded is stale: that login owns the sheet.
+    func testASupersededCaptureThatTimedOutReportsNothing() async throws {
+        let viewModel = makeViewModel { _ in identityStub }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+        let first = viewModel.cookiesWillChange()
+        _ = viewModel.cookiesWillChange()
+        viewModel.isPresentingWebLogin = true
+
+        await viewModel.handleLoginComplete(token: first, cookies: nil, serverURL: serverURL)
+
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+        XCTAssertFalse(viewModel.sessionStore.generationClock.isCurrent()(), "the later login still holds the clock")
     }
 
     /// A cookie the server deletes on the confirming answer is deleted from the shared store

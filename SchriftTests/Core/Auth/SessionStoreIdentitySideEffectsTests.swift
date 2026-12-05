@@ -18,7 +18,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         first.noteSessionExpired()
         first.cancelReauthentication()
         XCTAssertEqual(first.imageCacheSessionID, initial)
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange(), cookies: [])
         XCTAssertNotEqual(first.imageCacheSessionID, initial)
         let handedOver = first.imageCacheSessionID
         try first.signIn(serverURL: serverURL)
@@ -37,7 +37,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             let isCurrent = store.generationClock.isCurrent()
             XCTAssertTrue(isCurrent(), change)
             switch change {
-            case "handover": store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+            case "handover": store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
             case "signIn": try store.signIn(serverURL: serverURL)
             default: try store.signOut()
             }
@@ -56,23 +56,40 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertFalse(before())
         let during = store.generationClock.isCurrent()
         XCTAssertFalse(during(), "bound while switching")
-        store.noteSessionCookiesReplaced(token)
+        store.noteSessionCookiesReplaced(token, cookies: [])
         XCTAssertFalse(during())
         XCTAssertTrue(store.generationClock.isCurrent()(), "the new session's requests pass")
     }
 
-    /// Two logins can overlap: the first's handover must end only its own announced switch, or
-    /// its confirmation would pass the clock check and sign in with the second's cookies.
-    func testAnEarlierHandoverDoesNotEndALaterLoginsAnnouncedSwitch() {
+    /// Two logins can overlap, and the latest one wins whichever hands over first: the later
+    /// login's handover ends the switch even though the earlier one never did, and the earlier
+    /// login's late handover (or abandonment) changes nothing.
+    func testTheLatestLoginWinsWhicheverHandsOverFirst() {
         let clock = SignInGenerationClock()
         let first = clock.beginSwitch()
         let second = clock.beginSwitch()
-        clock.endSwitch(first)
-        XCTAssertFalse(clock.isCurrent()(), "the second login's switch still holds the clock")
-        clock.endSwitch(second)
+
+        XCTAssertTrue(clock.endSwitch(second))
+        let afterSecond = clock.isCurrent()
+        XCTAssertTrue(afterSecond(), "the later login's confirmation goes ahead")
+
+        XCTAssertFalse(clock.endSwitch(first), "the superseded login may not write its cookies")
+        XCTAssertFalse(clock.abandonSwitch(first))
+        XCTAssertFalse(clock.endSwitch(second), "a switch ends once")
+        XCTAssertTrue(afterSecond(), "nothing the earlier login did moved the clock")
+    }
+
+    /// The other order: the earlier login handing over while the later one is still capturing
+    /// is refused and leaves the later login's switch holding the clock.
+    func testAnEarlierHandoverCannotEndALaterLoginsSwitch() {
+        let clock = SignInGenerationClock()
+        let first = clock.beginSwitch()
+        let second = clock.beginSwitch()
+
+        XCTAssertFalse(clock.endSwitch(first))
+        XCTAssertFalse(clock.isCurrent()(), "the later login's switch still holds the clock")
+        XCTAssertTrue(clock.endSwitch(second))
         XCTAssertTrue(clock.isCurrent()())
-        clock.endSwitch(second)
-        XCTAssertTrue(clock.isCurrent()(), "a stray end never goes below zero")
     }
 
     /// A login that announced its write and is then discarded must end its switch, or every
@@ -106,7 +123,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertFalse(duringL2(), "L2's cookie write is still under way")
         XCTAssertFalse(store.generationClock.isCurrent()(), "a confirmation captured now is not current")
 
-        store.noteSessionCookiesReplaced(l2)
+        store.noteSessionCookiesReplaced(l2, cookies: [])
 
         XCTAssertTrue(store.generationClock.isCurrent()(), "L2's own handover ends its switch")
     }
@@ -257,7 +274,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         cache.remember(
             CurrentUser(id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, email: "ada@example.org"))
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
 
         XCTAssertNil(signedIn.userID, "fails closed until the server says whose session this is")
         XCTAssertNil(cache.user, "the previous account's name and email must not outlive its cookies")
@@ -273,7 +290,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         try store.signIn(serverURL: serverURL)
         let afterSignIn = store.signInGeneration
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
 
         XCTAssertEqual(store.signInGeneration, afterSignIn + 1)
     }
@@ -301,7 +318,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertEqual(stagingClears, 1)
         XCTAssertEqual(playbackEnds, 1)
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         XCTAssertEqual(attachmentClears, 2)
         XCTAssertEqual(stagingClears, 2)
         XCTAssertEqual(playbackEnds, 2, "an account switch stops the player")
@@ -327,7 +344,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         store.noteSessionExpired()
         store.cancelReauthentication()
         XCTAssertEqual(webCacheClears, 1, "mere expiry must keep caches")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         XCTAssertEqual(webCacheClears, 2)
         // A relaunch before the handover is confirmed clears it again, like the attachment cache.
         var coldClears = 0
@@ -374,21 +391,21 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             clearWebSiteData: { clears.append($0) })
         XCTAssertEqual(clears, [], "constructing the store clears nothing; SchriftApp does at launch")
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, [], "a first sign-in")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, [], "the same account re-logging in keeps single sign-on and its site data")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountB)
         XCTAssertEqual(clears, [false], "an account change: site data, not cookies")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: nil)
         XCTAssertEqual(clears, [false, false], "an account nobody can name counts as a change")
         try store.signOut()
         XCTAssertEqual(clears, [false, false, true], "sign-out: everything, cookies included")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountB)
         XCTAssertEqual(clears, [false, false, true], "signing in after a sign-out")
     }
@@ -400,14 +417,15 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         var clears: [Bool] = []
         let keychain = FakeKeychainStore()
         let first = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange(), cookies: [])
         try first.signIn(serverURL: serverURL, userID: accountA)
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())  // another account's login, never confirmed
+        // Another account's login, never confirmed.
+        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange(), cookies: [])
 
         let relaunched = SessionStore(
             userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage(),
             clearWebSiteData: { clears.append($0) })
-        relaunched.noteSessionCookiesReplaced(relaunched.noteSessionCookiesWillChange())
+        relaunched.noteSessionCookiesReplaced(relaunched.noteSessionCookiesWillChange(), cookies: [])
         try relaunched.signIn(serverURL: serverURL, userID: accountA)
 
         XCTAssertEqual(clears, [false])
@@ -456,7 +474,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             let keychain = FakeKeychainStore()
             let first = SessionStore(
                 userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
-            first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+            first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange(), cookies: [])
             try first.signIn(serverURL: serverURL, userID: previous)
             keychain.failingLoadKeys = ["dev.llun.Schrift.isAuthenticated"]
             var clears: [Bool] = []
@@ -467,7 +485,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             XCTAssertFalse(SessionStore.hasNoSignInMarker(keychain: keychain), "a failed read is not a sign-out")
             keychain.failingLoadKeys = []
 
-            locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange())
+            locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange(), cookies: [])
             try locked.signIn(serverURL: serverURL, userID: accountB)
 
             XCTAssertEqual(clears, [false], "\(String(describing: previous))")
@@ -486,7 +504,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             clearWebSiteData: { clears.append($0) })
         keychain.failingLoadKeys = []
 
-        locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange())
+        locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange(), cookies: [])
         try locked.signIn(serverURL: serverURL, userID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
 
         XCTAssertEqual(clears, [false])
@@ -527,12 +545,12 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         let store = SessionStore(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage(),
             clearWebSiteData: { _ in }, clearRecentSearches: { clears += 1 })
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountA)
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, 0, "a first sign-in and the same account re-logging in")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         try store.signIn(serverURL: serverURL, userID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
         XCTAssertEqual(clears, 1, "an account change")
         try store.signOut()
@@ -595,7 +613,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertNotNil(AttachmentCacheStore(directory: cacheDir).cachedFileURL(for: display))
 
         // Unconfirmed cookie handover drops the persisted session key; B writes to AttachmentCacheStore before relaunch.
-        confirmedRelaunch.noteSessionCookiesReplaced(confirmedRelaunch.noteSessionCookiesWillChange())
+        confirmedRelaunch.noteSessionCookiesReplaced(confirmedRelaunch.noteSessionCookiesWillChange(), cookies: [])
         let unconfirmedCache = AttachmentCacheStore(directory: cacheDir)
         XCTAssertNotNil(
             unconfirmedCache.store(
@@ -650,7 +668,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
 
             if change == "handover" {
-                store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+                store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
             } else {
                 try store.signOut()
             }
@@ -725,7 +743,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             cookieStorage: FakeCookieStorage(),
             clearDiagnostics: { resetCount += 1 })
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [])
         XCTAssertEqual(resetCount, 1)
 
         try store.signIn(serverURL: serverURL, userID: UUID())
