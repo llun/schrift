@@ -114,7 +114,7 @@
   free function with a caller-supplied boundary — never interpolate user data into
   it. The uploaded bytes must match their name and content type, as
   `PreparedImageData` gives them (`.jpg`/`image/jpeg`, or `.png`/`image/png` for a
-  see-through image): the backend magic-sniffs the content and stores a mismatched
+  see-through image under 8 MB): the backend magic-sniffs the content and stores a mismatched
   file under an `-unsafe` key that never renders inline. **Reading** an
   attachment's bytes back is
   `mediaData(path:)` — `isSameOriginPath` + `getRawData` (video and audio:

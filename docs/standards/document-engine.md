@@ -1737,7 +1737,7 @@ classic-editor fallback.
   (before, Done wiped an upload's name and reverted peers' edits). S1/A1: the width a peer stored is
   shown only through `MediaBlock.displayWidth` (in 1…10,000, else unset); `Int(1e20)` trapped. A2: a
   file picked for an **image** block is re-encoded by `preparedImageData` like a photo (name
-  `<stem>.jpg`, or `<stem>.png` when any pixel is transparent), so its EXIF/GPS never uploads,
+  `<stem>.jpg`, or `<stem>.png` when any pixel is transparent and the PNG stays under 8 MB), so its EXIF/GPS never uploads,
   and a video is rewritten by `preparedVideoData`
   by copying only its video and audio samples into a new movie with no metadata, so its location and device details stay behind (QuickTime, MPEG-4 and 3GP only: WebM, AVI and MKV go as picked, and a 3G2 is written as a 3GP); other file blocks still
   go as picked. S2: a pasted

@@ -28,7 +28,7 @@ final class NativeMediaUploads {
 
     enum Source: Sendable {
         /// A photo's original bytes; re-encoded without metadata, as PNG when
-        /// transparent and JPEG otherwise.
+        /// transparent (and under 8 MB) and JPEG otherwise.
         case photo(@Sendable () async throws -> Data?)
         /// A picked file, sized and named by `loadPickedAttachmentFile`.
         case file(@Sendable () async throws -> PreparedAttachmentFile?)

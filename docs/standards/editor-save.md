@@ -361,12 +361,12 @@ markdown write endpoint**. Understand this before touching the save path:
   notice. `PhotosPicker` is the out-of-process system picker — **no**
   photo-library usage description and **no** `project.yml` change (never pass
   `photoLibrary:`, which makes it in-process and *would* need one).
-  `preparedImageData` rebuilds the upload from a bare `CGImage`, passing only the
-  compression quality, so the original photo's EXIF — **including GPS
+  `preparedImageData` rebuilds the upload from a bare `CGImage`, passing no source
+  properties (only the JPEG quality), so the original photo's EXIF — **including GPS
   coordinates** — is dropped: never copy the source properties into
   `CGImageDestinationAddImage` (locked by
   `ImagePreparationTests.testStripsGPSAndIdentifyingMetadata`). A see-through
-  image is written as PNG instead, keeping its alpha, and
+  image is written as PNG instead, keeping its alpha (JPEG past 8 MB), and
   `preparedVideoData` copies only a video's own video and audio samples into a new movie with no
   metadata (the export sharing filter alone keeps the device make and model, and a track whose
   samples live in another file is refused; containers iOS cannot rewrite, such as WebM, go as

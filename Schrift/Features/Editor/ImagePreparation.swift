@@ -43,8 +43,8 @@ func isNonSVGRasterImageData(_ data: Data) -> Bool {
 /// with the filename extension. Always pairing this output's `fileExtension` and
 /// `contentType` keeps the two in agreement.
 ///
-/// **Privacy:** the output is rebuilt from a bare `CGImage`, passing only the
-/// compression quality to the destination — so the original photo's EXIF
+/// **Privacy:** the output is rebuilt from a bare `CGImage`, passing no source
+/// properties to the destination (only the JPEG quality) — so the original photo's EXIF
 /// (including **GPS coordinates**) is dropped. Never copy the source properties
 /// into `CGImageDestinationAddImage`; that would silently upload geotags.
 ///
