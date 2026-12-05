@@ -1916,6 +1916,13 @@ final class DocumentSaveCoordinator {
     /// The largest replayed file (review X4): the picker's own limit, so bytes on disk are never
     /// read past what a pick could have stored (tests shorten it).
     var nativeAttachmentByteLimit = attachmentImportByteLimit
+    /// The server's own upload cap (`DOCUMENT_IMAGE_MAX_SIZE`), 10 MB when it advertises none:
+    /// a file past it is refused before its bytes are queued.
+    var nativeUploadByteLimit: Int {
+        // A zero or negative value is a misconfiguration, not "refuse everything".
+        cachedServerConfig()?.documentImageMaxSize.flatMap { $0 > 0 ? $0 : nil }
+            ?? ServerConfig.defaultDocumentImageMaxSize
+    }
     /// Native records whose run is under way: one runner per record, so a pass and a queue kick
     /// never upload the same bytes twice.
     private var nativeRuns: Set<UUID> = []
@@ -2012,9 +2019,10 @@ final class DocumentSaveCoordinator {
             do {
                 answered = try await upload(record.documentID, target.fileName, target.contentType, bytes)
             } catch let error as DocsAPIError {
-                // Transient (offline, a 5xx, an expired session): the next pass carries it.
-                if retryableSaveFailure(error) || error == .sessionExpired { return }
-                return markAttachmentFailed(localID: localID)
+                // A 413 is the server's own cap; a transient failure while online is the user's
+                // to retry now. Offline, or with an expired session, the next pass carries it.
+                if uploadFailureIsTerminal(error) { return markAttachmentFailed(localID: localID) }
+                return
             } catch {
                 // A sign-in switch refused the request: nothing was sent.
                 return
@@ -4702,10 +4710,9 @@ final class DocumentSaveCoordinator {
                     maxAttempts: mediaCheckMaxAttempts,
                     retryInterval: mediaCheckRetryInterval)
             } catch let error as DocsAPIError {
-                // Transient — including `.sessionExpired`, where the re-login sheet is already up
-                // and the next pass carries it. Leave the record for that pass.
-                if retryableSaveFailure(error) || error == .sessionExpired { return }
-                markAttachmentFailed(localID: record.localID)
+                // A 413 is the server's own cap; a transient failure while online is the user's
+                // to retry now. Offline, or with an expired session, the next pass carries it.
+                if uploadFailureIsTerminal(error) { markAttachmentFailed(localID: record.localID) }
                 return
             } catch {
                 return
@@ -4802,6 +4809,17 @@ final class DocumentSaveCoordinator {
         guard var record = pendingAttachments[localID], record.failedAt == nil else { return }
         record.failedAt = Date()
         updatePendingAttachment(record)
+    }
+
+    /// Whether a failed upload is shown as failed now rather than left for a later pass.
+    ///
+    /// A 413 is the server's own cap and is not retryable, so the same bytes can never succeed.
+    /// A transient failure (a dropped connection, a timeout, a 5xx, a rate limit) is the user's
+    /// to retry at once while online; offline it waits for the reconnect. An expired session
+    /// waits for the re-login sheet.
+    private func uploadFailureIsTerminal(_ error: DocsAPIError) -> Bool {
+        if error == .sessionExpired { return false }
+        return !retryableSaveFailure(error) || isOnline()
     }
 
     private func runSyncPass() async {

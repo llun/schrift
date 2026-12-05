@@ -10,6 +10,7 @@ enum Strings_zhHans {
         .native_editor_upload_elsewhere: "正在其他地方上传",
         .native_editor_media_upload_offline: "上传需要文档已保存到服务器。",
         .native_editor_media_upload_failed: "无法上传文件。请重试。",
+        .native_editor_media_upload_too_large: "该文件过大，无法上传。此服务器的上限为 %@。",
         .native_editor_media_upload_dropped: "上传期间该块已更改，因此未添加文件。",
         .native_editor_media_upload_stopped: "上传失败 · 轻点重试",
         .native_editor_media_upload_waiting: "恢复联网后将上传。",

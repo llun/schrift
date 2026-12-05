@@ -13,6 +13,8 @@ enum Strings_fr {
         .native_editor_media_upload_offline:
             "L’envoi nécessite un document enregistré sur le serveur.",
         .native_editor_media_upload_failed: "Impossible d’envoyer le fichier. Veuillez réessayer.",
+        .native_editor_media_upload_too_large:
+            "Ce fichier est trop volumineux pour être envoyé. La limite de ce serveur est %@.",
         .native_editor_media_upload_dropped: "Le bloc a changé pendant l’envoi, le fichier n’a donc pas été ajouté.",
         .native_editor_media_upload_stopped: "Échec de l’envoi · touchez pour réessayer",
         .native_editor_media_upload_waiting: "Sera envoyé dès que vous serez de nouveau en ligne.",

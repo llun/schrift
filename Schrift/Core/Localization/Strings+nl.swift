@@ -13,6 +13,8 @@ enum Strings_nl {
         .native_editor_media_upload_offline:
             "Uploaden kan pas als het document op de server is opgeslagen.",
         .native_editor_media_upload_failed: "Kan het bestand niet uploaden. Probeer het opnieuw.",
+        .native_editor_media_upload_too_large:
+            "Dit bestand is te groot om te uploaden. De limiet van deze server is %@.",
         .native_editor_media_upload_dropped:
             "Het blok is tijdens het uploaden gewijzigd, dus het bestand is niet toegevoegd.",
         .native_editor_media_upload_stopped: "Uploaden mislukt · tik om opnieuw te proberen",

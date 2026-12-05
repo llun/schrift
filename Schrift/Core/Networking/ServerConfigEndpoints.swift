@@ -10,6 +10,12 @@ struct ServerConfig: Codable, Equatable, Sendable {
     /// The backend's `COLLABORATION_WS_URL` (snake_case-converted). Present when
     /// the deployment runs the y-provider collaboration server.
     let collaborationWsUrl: String?
+    /// The backend's `DOCUMENT_IMAGE_MAX_SIZE` (snake_case-converted): the upload cap this
+    /// deployment enforces, in bytes. Nil when it does not advertise one.
+    let documentImageMaxSize: Int?
+
+    /// The Docs default when a deployment does not advertise `DOCUMENT_IMAGE_MAX_SIZE`.
+    static let defaultDocumentImageMaxSize = 10 * 1024 * 1024
 
     /// Convenience alias for the Profile row.
     var version: String? { releaseVersion }
@@ -54,9 +60,10 @@ struct ServerConfig: Codable, Equatable, Sendable {
         return components[components.count - 1]
     }
 
-    init(releaseVersion: String? = nil, collaborationWsUrl: String? = nil) {
+    init(releaseVersion: String? = nil, collaborationWsUrl: String? = nil, documentImageMaxSize: Int? = nil) {
         self.releaseVersion = releaseVersion
         self.collaborationWsUrl = collaborationWsUrl
+        self.documentImageMaxSize = documentImageMaxSize
     }
 }
 

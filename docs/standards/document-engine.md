@@ -1842,8 +1842,8 @@ classic-editor fallback.
   **this** document and `isAuthoredURL` (`isDocumentMediaURL`, else failed), the URL
   **checkpointed** on the record, the URL checked again right before the commit (a checkpoint read
   back from disk included), then the headless commit; `.committed` or
-  `.gone` removes the record. Transient failures (offline, 5xx, an expired session, a refused
-  switch) wait for the next pass; a rejection sets `failedAt`. The classic pass `continue`s past
+  `.gone` removes the record. Offline transient failures, an expired session and a refused
+  switch wait for the next pass; a rejection, a 413, or a transient failure while online sets `failedAt`. The classic pass `continue`s past
   native records: no Markdown names them, so its collection would delete them; the pass runs the
   native records after every classic one, so a blocked commit's retries (about 5 s) never delay a
   classic photo. An editor that starts typing (`installTyping`) runs its scope's waiting records
@@ -1913,7 +1913,9 @@ classic-editor fallback.
   **UI:** a file-style card (an empty block, a file, audio, a hidden preview) says "Uploading…" for
   every block with a live record or being prepared (`NativeBlockControls.uploadingBlocks`) and
   "Upload failed · tap to retry" for a failed one (`failedUploads`), "Waiting to upload" for one a
-  run left for a later pass (offline, the gate, a busy block: `nativeWaiting`, `waitingUploads`;
+  run left for a later pass (offline, an expired session, the gate, a busy block: `nativeWaiting`, `waitingUploads`;
+  a 413 or a transient failure while online fails at once, and a prepared file past the server's
+  `DOCUMENT_IMAGE_MAX_SIZE` (10 MB when the config has none) is refused before it is queued, naming the limit;
   the inspector says the same); an image or video card showing
   its picture shows no state (the inspector does); the inspector shows the same, "Uploads when you're back online." offline, and
   Retry upload / Discard upload for a failed record (`nativeMedia.retryUpload`/`discardUpload`);
@@ -1973,7 +1975,7 @@ classic-editor fallback.
   directories and non-file web URLs); enforces text-before-media clipboard precedence (`HTML`/`RTF`
   with fallback PNG or plain URL stays text, Files `public.file-url` + filename routes as media),
   `maxItemsPerOperation = 10` (`native_editor_media_drop_limit`), and `attachmentImportByteLimit`
-  (50 MB) checked before reading bytes. `NativeMediaDropController` (`UIDropInteractionDelegate` +
+  (100 MB) checked before reading bytes. `NativeMediaDropController` (`UIDropInteractionDelegate` +
   `UITextDropDelegate`) on `NativeTextView` synchronously initiates non-backed-up `MediaDropStaging`
   file/data staging before `performDrop` returns, shows a 2 pt `brandFill` horizontal line or rounded
   replace border on root/column surfaces (activating the dropped-on column), refuses readers, table
