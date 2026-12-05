@@ -28,6 +28,8 @@ final class MockURLProtocol: URLProtocol {
         let onCompletion: (@Sendable () -> Void)?
         /// Set by `redirect(to:)`. A stubbed 3xx status alone is delivered as the final response.
         fileprivate(set) var redirect: URL?
+        /// Upload progress callbacks delivered to `task.delegate` when the request starts.
+        let uploadProgressSteps: [(sent: Int64, total: Int64)]
 
         init(
             statusCode: Int,
@@ -36,7 +38,8 @@ final class MockURLProtocol: URLProtocol {
             error: Error?,
             delay: TimeInterval = 0,
             releasedBy gate: ResponseGate? = nil,
-            onCompletion: (@Sendable () -> Void)? = nil
+            onCompletion: (@Sendable () -> Void)? = nil,
+            uploadProgressSteps: [(sent: Int64, total: Int64)] = []
         ) {
             self.statusCode = statusCode
             self.headers = headers
@@ -45,6 +48,7 @@ final class MockURLProtocol: URLProtocol {
             self.delay = delay
             self.gate = gate
             self.onCompletion = onCompletion
+            self.uploadProgressSteps = uploadProgressSteps
         }
 
         /// A 302 to `url`, handled as URLSession handles a real one: the task's own delegate is asked,
@@ -185,6 +189,14 @@ final class MockURLProtocol: URLProtocol {
         }
     }
 
+    nonisolated(unsafe) private static var _lastTaskIsUpload = false
+    /// Whether the most recent request arrived on a `URLSessionUploadTask`.
+    static var lastTaskIsUpload: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return _lastTaskIsUpload
+    }
+
     /// Deferred deliveries still scheduled, so `reset()` can cancel them. One that
     /// outlives its test reports into a torn-down `URLSession`, which hangs or kills
     /// the test *process* and blames whichever unrelated test was running.
@@ -270,6 +282,7 @@ final class MockURLProtocol: URLProtocol {
             return
         }
         MockURLProtocol._lastRequest = loaded
+        MockURLProtocol._lastTaskIsUpload = task is URLSessionUploadTask
         let handler = MockURLProtocol._stubHandler
         MockURLProtocol.lock.unlock()
         guard let handler else {
@@ -277,6 +290,16 @@ final class MockURLProtocol: URLProtocol {
             return
         }
         let stub = handler(loaded)
+        if !stub.uploadProgressSteps.isEmpty, let task {
+            var previousSent: Int64 = 0
+            for step in stub.uploadProgressSteps {
+                let delta = max(0, step.sent - previousSent)
+                previousSent = step.sent
+                task.delegate?.urlSession?(
+                    .shared, task: task, didSendBodyData: delta,
+                    totalBytesSent: step.sent, totalBytesExpectedToSend: step.total)
+            }
+        }
         if let gate = stub.gate {
             hold(stub, until: gate)
             return
@@ -388,6 +411,7 @@ final class MockURLProtocol: URLProtocol {
         lock.lock()
         _stubHandler = nil
         _lastRequest = nil
+        _lastTaskIsUpload = false
         let items = pendingDeliveries
         pendingDeliveries = []
         _deferredDeliveryCount = 0

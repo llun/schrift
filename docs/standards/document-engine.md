@@ -1916,13 +1916,18 @@ classic-editor fallback.
   server), after it only commits, and a commit that landed before the record went is refused by
   its own slot (url no longer ""), so a block never gets two photos and no photo is lost.
   **UI:** a file-style card (an empty block, a file, audio, a hidden preview) says "Uploading…" for
-  every block with a live record or being prepared (`NativeBlockControls.uploadingBlocks`) and
-  "Upload failed · tap to retry" for a failed one (`failedUploads`), "Waiting to upload" for one a
+  every block with a live record or being prepared (`NativeBlockControls.uploadingBlocks`), shows a
+  determinate `UIProgressView` inside its existing bottom padding with percentage `accessibilityValue`
+  while bytes send (in-memory `DocumentSaveCoordinator.nativeUploadProgress`, run-token guarded and
+  cleared on every exit, mirrored via `NativeBlockControls.observedUploads` with `withObservationTracking`
+  only while uploads are active so SwiftUI never rebuilds the canvas and TextKit never relayouts), and
+  says "Upload failed · tap to retry" for a failed one (`failedUploads`), "Waiting to upload" for one a
   run left for a later pass (offline, an expired session, the gate, a busy block: `nativeWaiting`, `waitingUploads`;
   a 413 or a transient failure while online fails at once, and a prepared file past the server's
   `DOCUMENT_IMAGE_MAX_SIZE` (10 MB when the config has none) is refused before it is queued, naming the limit;
   the inspector says the same); an image or video card showing
-  its picture shows no state (the inspector does); the inspector shows the same, "Uploads when you're back online." offline, and
+  its picture shows no state (the inspector does); the inspector shows the same (including a determinate
+  `ProgressView` while bytes send), "Uploads when you're back online." offline, and
   Retry upload / Discard upload for a failed record (`nativeMedia.retryUpload`/`discardUpload`);
   Delete also discards the block's record; uploads no longer refuse offline (only a local document
   says `native_editor_media_upload_offline`, now "Uploading needs a document saved to the

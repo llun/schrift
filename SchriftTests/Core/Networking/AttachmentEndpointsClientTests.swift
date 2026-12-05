@@ -437,6 +437,23 @@ final class AttachmentEndpointsClientTests: XCTestCase {
 
     /// A file on the server follows a redirect only within the server: any other host would learn that
     /// this reader opened the file. Both ways a file is fetched (into memory, streamed to disk) refuse.
+    /// The progress delegate replaces the client's redirect guard, so it must refuse an off-server
+    /// redirect itself: the upload (and any session cookie) never reaches another host.
+    func testAnUploadWithProgressNeverFollowsARedirectOffTheServer() async throws {
+        let away = try XCTUnwrap(URL(string: "https://cdn.example.net/upload"))
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return request.url?.host == "docs.example.org"
+                ? .redirect(to: away) : .init(statusCode: 201, headers: [:], body: Data(), error: nil)
+        }
+        _ = try? await makeClient().uploadAttachment(
+            documentID: UUID(), fileName: "photo.jpg", contentType: "image/jpeg", data: Data("jpeg".utf8),
+            onProgress: { _ in })
+        XCTAssertEqual(log.count(ofMethod: "POST", urlContaining: "cdn.example.net"), 0)
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "cdn.example.net"), 0)
+    }
+
     func testMediaDownloadsFollowARedirectOnlyWithinTheServer() async throws {
         let destination = FileManager.default.temporaryDirectory
             .appendingPathComponent("AttachmentEndpointsClientTests.\(UUID().uuidString).mp4")
@@ -469,5 +486,92 @@ final class AttachmentEndpointsClientTests: XCTestCase {
             XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/media/a.mp4"), 2, target)
             XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "moved.mp4"), followed ? 2 : 0, target)
         }
+    }
+
+    // MARK: - Upload progress
+
+    func testUploadProgressDelegateClampsFallsBackThrottlesAndEmitsTerminal() {
+        let clock = Locked(ContinuousClock.now)
+        let emitted = Locked<[Double]>([])
+        let delegate = UploadProgressDelegate(
+            totalBytes: 1_000,
+            minInterval: .milliseconds(100),
+            minDelta: 0.01,
+            now: { clock.value },
+            onProgress: { fraction in emitted.update { $0.append(fraction) } }
+        )
+
+        // First callback emits immediately, using fallback total when expected is unknown (-1) and clamping < 0.
+        delegate.record(totalBytesSent: -50, totalBytesExpectedToSend: NSURLSessionTransferSizeUnknown)
+        XCTAssertEqual(emitted.value, [0.0])
+
+        // Under 100 ms: skipped even though delta >= 1%.
+        clock.value = clock.value.advanced(by: .milliseconds(50))
+        delegate.record(totalBytesSent: 100, totalBytesExpectedToSend: NSURLSessionTransferSizeUnknown)
+        XCTAssertEqual(emitted.value, [0.0])
+
+        // At 100 ms but delta < 1% (0.005): skipped.
+        clock.value = clock.value.advanced(by: .milliseconds(50))
+        delegate.record(totalBytesSent: 5, totalBytesExpectedToSend: NSURLSessionTransferSizeUnknown)
+        XCTAssertEqual(emitted.value, [0.0])
+
+        // At 100 ms with delta >= 1% (0.25): emitted.
+        delegate.record(totalBytesSent: 250, totalBytesExpectedToSend: 1_000)
+        XCTAssertEqual(emitted.value, [0.0, 0.25])
+
+        // Terminal 1.0 (clamped when sent > total) emits even under 100 ms, and a duplicate 1.0 is suppressed.
+        clock.value = clock.value.advanced(by: .milliseconds(10))
+        delegate.record(totalBytesSent: 1_200, totalBytesExpectedToSend: 1_000)
+        delegate.record(totalBytesSent: 1_200, totalBytesExpectedToSend: 1_000)
+        XCTAssertEqual(emitted.value, [0.0, 0.25, 1.0])
+
+        // Zero total and zero fallback never divide by zero or emit NaN.
+        let emptyEmitted = Locked<[Double]>([])
+        let zeroDelegate = UploadProgressDelegate(
+            totalBytes: 0, onProgress: { f in emptyEmitted.update { $0.append(f) } })
+        zeroDelegate.record(totalBytesSent: 10, totalBytesExpectedToSend: NSURLSessionTransferSizeUnknown)
+        XCTAssertTrue(emptyEmitted.value.isEmpty)
+    }
+
+    func testUploadAttachmentUsesUploadTaskAndReportsProgressWithIdenticalHeadersAndBody() async throws {
+        let responseBody = Data(
+            #"{"file": "/api/v1.0/documents/11111111-1111-4111-8111-111111111111/media-check/?key=k.jpg"}"#.utf8)
+        MockURLProtocol.stubHandler = { request in
+            if request.httpMethod == "POST" {
+                return .init(
+                    statusCode: 201, headers: [:], body: responseBody, error: nil,
+                    uploadProgressSteps: [(sent: 30, total: 100), (sent: 100, total: 100)])
+            }
+            return .init(
+                statusCode: 200, headers: [:], body: Data(#"{"status": "ready", "file": "/media/k.jpg"}"#.utf8),
+                error: nil)
+        }
+        let cookie = HTTPCookie(properties: [
+            .domain: "docs.example.org", .path: "/", .name: "csrftoken", .value: "tok999",
+        ])!
+        let client = DocsAPIClient(
+            baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [cookie] })
+        let payload = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x01, 0x02])
+        let reported = Locked<[Double]>([])
+
+        let path = try await client.uploadAttachment(
+            documentID: documentID, fileName: "photo.jpg", contentType: "image/jpeg", data: payload,
+            onProgress: { fraction in reported.update { $0.append(fraction) } })
+
+        XCTAssertTrue(path.hasSuffix("key=k.jpg"))
+        XCTAssertTrue(MockURLProtocol.lastTaskIsUpload, "uploadAttachment must run on a URLSessionUploadTask")
+        XCTAssertEqual(reported.value, [0.3, 1.0])
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-CSRFToken"), "tok999")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), "https://docs.example.org")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Referer"), "https://docs.example.org/")
+        let body = try XCTUnwrap(bodyData(from: request))
+        XCTAssertNotNil(body.range(of: payload))
+
+        // Non-upload requests remain regular data tasks.
+        _ = try await client.checkMedia(path: "/api/v1.0/documents/1/media-check/?key=k.jpg")
+        XCTAssertFalse(MockURLProtocol.lastTaskIsUpload)
     }
 }

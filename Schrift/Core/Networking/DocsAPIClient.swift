@@ -216,10 +216,12 @@ actor DocsAPIClient {
 
     func send<T: Decodable>(
         path: String, method: String, body: Data?, contentType: String? = "application/json", accept: String? = nil,
-        isCurrent: (@Sendable () -> Bool)? = nil
+        isCurrent: (@Sendable () -> Bool)? = nil, delegate: (any URLSessionTaskDelegate)? = nil,
+        useUploadTask: Bool = false
     ) async throws -> T {
         let data = try await performRequest(
-            path: path, method: method, body: body, contentType: contentType, accept: accept, isCurrent: isCurrent)
+            path: path, method: method, body: body, contentType: contentType, accept: accept, isCurrent: isCurrent,
+            delegate: delegate, useUploadTask: useUploadTask)
         do {
             return try JSONDecoder.docsAPI.decode(T.self, from: data)
         } catch {
@@ -276,7 +278,8 @@ actor DocsAPIClient {
     /// `CancellationError` (the session changed under a request that waited).
     private func performRequest(
         path: String, method: String, body: Data?, contentType: String?, accept: String? = nil,
-        isCurrent: (@Sendable () -> Bool)? = nil
+        isCurrent: (@Sendable () -> Bool)? = nil, delegate: (any URLSessionTaskDelegate)? = nil,
+        useUploadTask: Bool = false
     ) async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw DocsAPIError.network("Invalid path: \(path)")
@@ -288,7 +291,9 @@ actor DocsAPIClient {
         }
 
         if let body {
-            request.httpBody = body
+            if !useUploadTask {
+                request.httpBody = body
+            }
             if let contentType {
                 request.setValue(contentType, forHTTPHeaderField: "Content-Type")
             }
@@ -321,8 +326,13 @@ actor DocsAPIClient {
         do {
             // A redirect off the server would carry the session's cookies to a host the user never
             // chose and let its answer stand as the server's; only a same-origin one is followed.
-            (data, response) = try await dataRetryingDroppedConnection(
-                for: request, delegate: ServerMediaRedirects())
+            // A caller's delegate (upload progress) replaces this one, so it must carry the same guard.
+            let delegate = delegate ?? ServerMediaRedirects()
+            if useUploadTask, let body {
+                (data, response) = try await session.upload(for: request, from: body, delegate: delegate)
+            } else {
+                (data, response) = try await dataRetryingDroppedConnection(for: request, delegate: delegate)
+            }
         } catch {
             if isConnectivityFailure(error) {
                 onTransportOutcome(.unreachable, startedAt)

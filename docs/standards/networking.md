@@ -17,9 +17,9 @@
   check. Account-scoped data lives in the app's own caches; launch purges
   `URLCache.shared` for responses earlier builds stored.
 - **Every request follows a redirect only within the server.** `performRequest`
-  always hands each request `ServerMediaRedirects` — there is no per-caller
-  delegate to replace it, so a task delegate that wants progress must compose
-  with it — and a 3xx to another scheme, host or port (or with userinfo) ends the
+  hands each request `ServerMediaRedirects` unless a caller passes its own task
+  delegate, which must carry the same guard (`UploadProgressDelegate` does) —
+  and a 3xx to another scheme, host or port (or with userinfo) ends the
   request on the 3xx — `.server(statusCode:)` — instead of carrying the session's
   cookies to a host the user never chose and trusting its answer as the server's.
   Same-origin redirects (Django's `APPEND_SLASH`, a moved route) still follow.
@@ -120,7 +120,9 @@
 - **Attachments** (`AttachmentEndpoints.swift`): `POST documents/{id}/attachment-upload/`
   is multipart with **exactly one field, `file`** — `file_name`/`content_type`/
   `expected_extension`/`is_unsafe` are computed server-side and are *not* client
-  fields. Its `201` returns a server-relative **media-check path**, not a media
+  fields — sent through `send(..., useUploadTask: true)` (`URLSession.upload(for:from:delegate:)`)
+  so callers can attach `UploadProgressDelegate` (Mutex-throttled to ≤10 Hz and ≥1% steps, falling
+  back to body length when expected total is unknown). Its `201` returns a server-relative **media-check path**, not a media
   URL: `GET` that path until `{"status":"ready","file":"/media/{key}"}`, then embed
   the **absolute** `https://{host}/media/{key}` (what the web client persists, and
   what `extract_attachments()` regex-matches). The multipart body builder is a pure
