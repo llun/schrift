@@ -277,6 +277,29 @@ final class DocumentSaveCoordinatorTests: DocumentSaveCoordinatorTestCase {
         XCTAssertEqual(savesInFlight(log), 0)
     }
 
+    /// A refused redirect (an access gateway's login page) is not a rejection: the replay
+    /// never reached the server, so the waiting draft stays queued instead of being marked
+    /// failed.
+    func testRecoverDraftsKeepsAClassicDraftOnARefusedRedirect() async {
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 302, headers: [:], body: Data(), error: nil)
+        }
+        let (coordinator, draftStore, _) = makeCoordinator()
+        draftStore.save(
+            PendingDraft(documentID: documentID, title: "Doc", markdown: "# Waiting", updatedAt: Date()))
+
+        await coordinator.recoverDrafts()
+
+        XCTAssertEqual(
+            draftStore.draft(for: documentID)?.markdown, "# Waiting",
+            "a refused redirect must keep the waiting draft rather than deleting it")
+        XCTAssertFalse(isFailed(coordinator.state(for: documentID)), "a 302 is retryable, not a rejection")
+        XCTAssertNil(coordinator.failureReport(for: documentID))
+        XCTAssertEqual(savesInFlight(log), 0)
+    }
+
     /// A 404/403 landing after the draft was removed or replaced during the await must not
     /// stamp `.failed` onto a document that has moved on.
     func testSyncPassDoesNotMarkFailedWhenDraftChangesDuring404Fetch() async {

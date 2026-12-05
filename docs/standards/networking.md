@@ -17,12 +17,18 @@
   check. Account-scoped data lives in the app's own caches; launch purges
   `URLCache.shared` for responses earlier builds stored.
 - **Every request follows a redirect only within the server.** `performRequest`
-  hands each request `ServerMediaRedirects` unless a caller passes its own
-  delegate, so a 3xx to another scheme, host or port (or with userinfo) ends the
+  always hands each request `ServerMediaRedirects` — there is no per-caller
+  delegate to replace it, so a task delegate that wants progress must compose
+  with it — and a 3xx to another scheme, host or port (or with userinfo) ends the
   request on the 3xx — `.server(statusCode:)` — instead of carrying the session's
   cookies to a host the user never chose and trusting its answer as the server's.
   Same-origin redirects (Django's `APPEND_SLASH`, a moved route) still follow.
-  `getRawFile`'s streamed download and the image/media clients pin the same origin.
+  A refused 3xx is transient, not a rejection: queued creates, draft replays,
+  uploads and pin/delete replays wait and retry, because an access gateway
+  (Cloudflare Access, oauth2-proxy) whose own session lapsed 302s every call to
+  its login host. `getRawFile`'s streamed download and the image clients pin the
+  same origin; `RemoteMediaClient` follows any https redirect but carries no
+  cookies.
 - `performRequest` retries a `GET` **once** on `URLError.networkConnectionLost`
   (-1005: a pooled connection that went stale while the app slept, common on the
   first request after a resume). Unsafe methods are never retried, since the server

@@ -628,6 +628,25 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
         }
     }
 
+    /// A refused redirect (an access gateway's login page) is not a merits rejection: the
+    /// POST never reached the server, so the create stays queued for the next pass instead of
+    /// parking at `.failed` with no Retry.
+    func testARefusedRedirectLeavesTheCreateForTheNextPass() async {
+        let log = RequestRecorder()
+        let env = makeEnvironment()
+        let local = env.coordinator.createLocalDocument(
+            title: "Untitled document", parentID: nil, ownerUserID: user)
+        stubUsersMeThen(log: log) { _ in .init(statusCode: 302, headers: [:], body: Data(), error: nil) }
+
+        await env.coordinator.syncPendingDrafts()
+
+        XCTAssertNotNil(env.creates.create(for: local.id))
+        XCTAssertTrue(env.coordinator.isPendingCreate(documentID: local.id))
+        if case .failed = env.coordinator.state(for: local.id) {
+            XCTFail("a refused redirect is retryable — parking at .failed strands it until relaunch")
+        }
+    }
+
     /// Offline, `/users/me/` fails — so no record is replayable, which is the right answer
     /// rather than a reason to guess at the account.
     func testNothingIsReplayedWhenTheCurrentUserIsUnknown() async {

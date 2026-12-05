@@ -276,7 +276,7 @@ actor DocsAPIClient {
     /// `CancellationError` (the session changed under a request that waited).
     private func performRequest(
         path: String, method: String, body: Data?, contentType: String?, accept: String? = nil,
-        isCurrent: (@Sendable () -> Bool)? = nil, delegate: (any URLSessionTaskDelegate)? = nil
+        isCurrent: (@Sendable () -> Bool)? = nil
     ) async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL) else {
             throw DocsAPIError.network("Invalid path: \(path)")
@@ -321,8 +321,8 @@ actor DocsAPIClient {
         do {
             // A redirect off the server would carry the session's cookies to a host the user never
             // chose and let its answer stand as the server's; only a same-origin one is followed.
-            let delegate = delegate ?? ServerMediaRedirects()
-            (data, response) = try await dataRetryingDroppedConnection(for: request, delegate: delegate)
+            (data, response) = try await dataRetryingDroppedConnection(
+                for: request, delegate: ServerMediaRedirects())
         } catch {
             if isConnectivityFailure(error) {
                 onTransportOutcome(.unreachable, startedAt)
