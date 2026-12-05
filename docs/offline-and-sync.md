@@ -356,8 +356,8 @@ never leaves its scheduler as the editor's, and re-checks every URL, a
 checkpoint read back from disk included, right before the commit; stored bytes over the picker's
 limit fail unread. Every save (native and classic, body and title) runs bound to the sign-in
 generation it started in: a cookie handover meanwhile sends nothing more and leaves the save
-pending. Offline and transient failures wait for the next pass
-(reconnect, foreground, launch); a rejection marks the record failed, answered from the inspector
+pending. An upload that fails offline, or on an expired session, waits for the next pass
+(reconnect, foreground, launch); a rejection, a 413 or any failure while online marks the record failed, answered from the inspector
 (Retry or Discard). Deleting the document or keeping the server version drops the signed-in account's records for it
 (another account's stay); a record waiting for a later pass says so on its card.
 Existing server-document Markdown drafts sync through the classic replay while rendering

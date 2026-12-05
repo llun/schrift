@@ -1841,8 +1841,8 @@ classic-editor fallback.
   **this** document and `isAuthoredURL` (`isDocumentMediaURL`, else failed), the URL
   **checkpointed** on the record, the URL checked again right before the commit (a checkpoint read
   back from disk included), then the headless commit; `.committed` or
-  `.gone` removes the record. Transient failures (offline, 5xx, an expired session, a refused
-  switch) wait for the next pass; a rejection sets `failedAt`. The classic pass `continue`s past
+  `.gone` removes the record. Offline transient failures, an expired session and a refused
+  switch wait for the next pass; a rejection, a 413, or a transient failure while online sets `failedAt`. The classic pass `continue`s past
   native records: no Markdown names them, so its collection would delete them; the pass runs the
   native records after every classic one, so a blocked commit's retries (about 5 s) never delay a
   classic photo. An editor that starts typing (`installTyping`) runs its scope's waiting records
