@@ -27,6 +27,7 @@ enum Strings_zhHant {
         .native_media_align_right: "靠右",
         .native_media_show_preview: "顯示預覽",
         .native_media_upload_photo: "上傳照片",
+        .native_media_upload_video: "上傳影片",
         .native_media_upload_file: "上傳檔案",
         .native_media_link: "連結",
         .native_media_link_apply: "使用連結",

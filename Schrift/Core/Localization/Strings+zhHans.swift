@@ -27,6 +27,7 @@ enum Strings_zhHans {
         .native_media_align_right: "右对齐",
         .native_media_show_preview: "显示预览",
         .native_media_upload_photo: "上传照片",
+        .native_media_upload_video: "上传视频",
         .native_media_upload_file: "上传文件",
         .native_media_link: "链接",
         .native_media_link_apply: "使用链接",

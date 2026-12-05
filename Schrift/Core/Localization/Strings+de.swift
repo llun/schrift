@@ -31,6 +31,7 @@ enum Strings_de {
         .native_media_align_right: "Rechts",
         .native_media_show_preview: "Vorschau anzeigen",
         .native_media_upload_photo: "Foto hochladen",
+        .native_media_upload_video: "Video hochladen",
         .native_media_upload_file: "Datei hochladen",
         .native_media_link: "Link",
         .native_media_link_apply: "Link verwenden",

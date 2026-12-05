@@ -555,6 +555,7 @@ enum L10nKey: String, CaseIterable, Sendable {
     case native_media_align_right = "native.media.align_right"  // "Right"
     case native_media_show_preview = "native.media.show_preview"  // "Show preview"
     case native_media_upload_photo = "native.media.upload_photo"  // "Upload photo"
+    case native_media_upload_video = "native.media.upload_video"  // "Upload video"
     case native_media_upload_file = "native.media.upload_file"  // "Upload file"
     case native_media_link = "native.media.link"  // "Link"
     case native_media_link_apply = "native.media.link_apply"  // "Use link"

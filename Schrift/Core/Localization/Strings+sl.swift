@@ -33,6 +33,7 @@ enum Strings_sl {
         .native_media_align_right: "Desno",
         .native_media_show_preview: "Pokaži predogled",
         .native_media_upload_photo: "Naloži fotografijo",
+        .native_media_upload_video: "Naloži videoposnetek",
         .native_media_upload_file: "Naloži datoteko",
         .native_media_link: "Povezava",
         .native_media_link_apply: "Uporabi povezavo",
