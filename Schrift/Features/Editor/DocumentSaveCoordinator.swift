@@ -1919,7 +1919,9 @@ final class DocumentSaveCoordinator {
     /// The server's own upload cap (`DOCUMENT_IMAGE_MAX_SIZE`), 10 MB when it advertises none:
     /// a file past it is refused before its bytes are queued.
     var nativeUploadByteLimit: Int {
-        cachedServerConfig()?.documentImageMaxSize ?? ServerConfig.defaultDocumentImageMaxSize
+        // A zero or negative value is a misconfiguration, not "refuse everything".
+        cachedServerConfig()?.documentImageMaxSize.flatMap { $0 > 0 ? $0 : nil }
+            ?? ServerConfig.defaultDocumentImageMaxSize
     }
     /// Native records whose run is under way: one runner per record, so a pass and a queue kick
     /// never upload the same bytes twice.

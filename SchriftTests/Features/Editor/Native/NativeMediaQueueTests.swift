@@ -473,10 +473,11 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     }
 
     /// A 413 is the server's own cap: permanent, so the card offers Retry rather than waiting.
+    /// Offline, so only the 413 rule (not the online one) can fail it.
     func testA413FailsTheUploadAtOnce() async throws {
         let server = Server()
         server.uploadStatus.value = 413
-        let app = launch(try makeDevice(), server: server)
+        let app = launch(try makeDevice(), server: server, online: false)
         let editor = try await openEditor(app)
         let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
         await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
@@ -497,8 +498,11 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             fileName: "notes.txt", contentType: "text/plain", data: Data(repeating: 0x41, count: 200))
         await uploads.start(.file { big }, into: "mx", slot: fileSlot, in: editor)?.value
         XCTAssertEqual(uploads.failure?.key, .native_editor_media_upload_too_large)
-        XCTAssertEqual(
-            uploads.failure?.argument, ByteCountFormatter.string(fromByteCount: 100, countStyle: .binary))
+        let limit = ByteCountFormatter.string(fromByteCount: 100, countStyle: .binary)
+        XCTAssertEqual(uploads.failure?.argument, limit)
+        let loc = LocalizationStore(userDefaults: UserDefaults(suiteName: "NativeMediaQueueTests.limit")!)
+        XCTAssertEqual(uploads.failure?.text(loc), loc.format(.native_editor_media_upload_too_large, limit))
+        XCTAssertTrue(uploads.failure?.text(loc).contains(limit) == true, "the notice names the limit")
         XCTAssertTrue(app.coordinator.nativeAttachments(scope: app.device.scope).isEmpty, "nothing is queued")
 
         let small = PreparedAttachmentFile(
