@@ -33,6 +33,12 @@ struct OfflineControlsTestHost: View {
             recentSearches.add("Roadmap")
             recentSearches.add("Meeting notes")
         }
+        // Shared and Search read the standard list cache: a page an earlier launch loaded there
+        // must not come back as Search's "On this device" matches.
+        let standardLists = DocumentCacheStore()
+        standardLists.savePinnedDocuments([])
+        standardLists.saveRecentDocuments([])
+        standardLists.saveSharedWithMeDocuments([])
         self.defaults = defaults
         let path = OfflineFixturePath()
         self.path = path
