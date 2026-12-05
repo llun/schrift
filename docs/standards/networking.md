@@ -112,9 +112,11 @@
   the **absolute** `https://{host}/media/{key}` (what the web client persists, and
   what `extract_attachments()` regex-matches). The multipart body builder is a pure
   free function with a caller-supplied boundary — never interpolate user data into
-  it. The uploaded bytes must be a real JPEG named `photo.jpg`: the backend
-  magic-sniffs the content and stores a mismatched file under an `-unsafe` key that
-  never renders inline. **Reading** an attachment's bytes back is
+  it. The uploaded bytes must match their name and content type, as
+  `PreparedImageData` gives them (`.jpg`/`image/jpeg`, or `.png`/`image/png` for a
+  see-through image under 8 MB): the backend magic-sniffs the content and stores a mismatched
+  file under an `-unsafe` key that never renders inline. **Reading** an
+  attachment's bytes back is
   `mediaData(path:)` — `isSameOriginPath` + `getRawData` (video and audio:
   `mediaFile(path:to:byteLimit:)` + `getRawFile`, streamed to disk), the same rooted-path
   contract as `checkMedia`, because its path also derives from a string the app

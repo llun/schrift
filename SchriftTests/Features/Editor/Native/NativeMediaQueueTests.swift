@@ -1138,6 +1138,41 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
         await editor.close().value
     }
 
+    /// A see-through pick keeps its transparency: it is queued as a PNG, not
+    /// flattened to black by the JPEG path.
+    func testATransparentPickIsQueuedAsPNG() async throws {
+        let app = launch(try makeDevice(), server: Server(), leases: false)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        let original = testTransparentPNGDataWithGPSMetadata(width: 60, height: 40)
+        await uploads.start(.photo { original }, into: "mx", slot: slot, in: editor)?.value
+        let photo = try XCTUnwrap(uploads.record("mx"))
+        XCTAssertEqual(photo.native?.fileName, "photo.png")
+        XCTAssertEqual(photo.native?.contentType, "image/png")
+        let bytes = try XCTUnwrap(app.device.attachments.data(for: photo.localID))
+        XCTAssertTrue(testHasTransparentPixels(of: bytes), "the queued bytes must stay see-through")
+        XCTAssertNil(testImageProperties(of: bytes)?[kCGImagePropertyGPSDictionary], "no GPS queued")
+        await editor.close().value
+    }
+
+    /// A see-through file picked into an image block keeps its transparency too:
+    /// it is queued as a PNG named after the pick.
+    func testATransparentFilePickIsQueuedAsPNG() async throws {
+        let app = launch(try makeDevice(), server: Server(), leases: false)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        let picked = PreparedAttachmentFile(
+            fileName: "sticker.png", contentType: "image/png",
+            data: testTransparentPNGDataWithGPSMetadata(width: 60, height: 40))
+        await uploads.start(.file { picked }, into: "mx", slot: slot, in: editor)?.value
+        let file = try XCTUnwrap(uploads.record("mx"))
+        XCTAssertEqual(file.native?.fileName, "sticker.png")
+        XCTAssertEqual(file.native?.contentType, "image/png")
+        let bytes = try XCTUnwrap(app.device.attachments.data(for: file.localID))
+        XCTAssertTrue(testHasTransparentPixels(of: bytes), "the queued bytes must stay see-through")
+        await editor.close().value
+    }
+
     /// The editor closes (another account's reopen, a sign-out) while a photo
     /// is prepared: nothing is queued (review A3); a too-large file fails with
     /// its own notice; a local document cannot upload.

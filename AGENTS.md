@@ -77,7 +77,7 @@ Do **not** do any of the following without explicit human sign-off:
 - **Never add telemetry, analytics, crash reporting, or any network call to a
   third-party host.** The app only talks to the user's self-hosted server; no
   beacons, remote logging, or hardcoded external endpoints.
-- **Never upload original photo or video metadata.** `preparedJPEGData` re-encodes
+- **Never upload original photo or video metadata.** `preparedImageData` rebuilds
   a bare `CGImage` to strip EXIF/GPS (never copy source properties into
   `CGImageDestinationAddImage`); `preparedVideoData` copies tracks, not metadata
   (QuickTime/MPEG-4/3GP/3G2; rest as picked). Tests lock both.
