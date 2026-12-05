@@ -125,6 +125,9 @@ struct EditorSubpagesSection: View {
     @Environment(LocalizationStore.self) private var loc
 
     let viewModel: EditorViewModel
+    /// False on a route that lists no children (a page the server no longer serves): there is
+    /// no parent to file a new child under.
+    let showsAddSubpage: Bool
     @Binding var subpageSwipe: SwipeRevealState<UUID>
     @Binding var documentPendingUndo: Document?
     @Binding var subpagePendingDeleteConfirmation: Document?
@@ -172,26 +175,28 @@ struct EditorSubpagesSection: View {
                     }
                 }
 
-                Button {
-                    Task {
-                        if let child = await viewModel.addSubpage() {
-                            onNavigate(.created(child))
+                if showsAddSubpage {
+                    Button {
+                        Task {
+                            if let child = await viewModel.addSubpage() {
+                                onNavigate(.created(child))
+                            }
                         }
+                    } label: {
+                        HStack(spacing: DocsSpacing.spaceXS) {
+                            MaterialSymbol(.add, size: 22)
+                            Text(loc[.editor_add_subpage])
+                                .docsScaledFont(size: 15, weight: .semibold, relativeTo: .subheadline)
+                        }
+                        .foregroundStyle(theme.colors.textBrand)
+                        .padding(.horizontal, DocsSpacing.spaceXS)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                } label: {
-                    HStack(spacing: DocsSpacing.spaceXS) {
-                        MaterialSymbol(.add, size: 22)
-                        Text(loc[.editor_add_subpage])
-                            .docsScaledFont(size: 15, weight: .semibold, relativeTo: .subheadline)
-                    }
-                    .foregroundStyle(theme.colors.textBrand)
-                    .padding(.horizontal, DocsSpacing.spaceXS)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .disabled(viewModel.isAddingSubpage)
                 }
-                .buttonStyle(.plain)
-                .disabled(viewModel.isAddingSubpage)
             }
             .padding(.top, DocsSpacing.spaceBase)
         }
@@ -824,6 +829,7 @@ struct NativeDocumentShellView: View {
     private var subpagesSection: some View {
         EditorSubpagesSection(
             viewModel: viewModel,
+            showsAddSubpage: nativeOpenListsChildren(route: route),
             subpageSwipe: $subpageSwipe,
             documentPendingUndo: $documentPendingUndo,
             subpagePendingDeleteConfirmation: $subpagePendingDeleteConfirmation,

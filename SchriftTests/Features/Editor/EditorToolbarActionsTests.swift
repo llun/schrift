@@ -37,6 +37,18 @@ final class EditorToolbarActionsTests: XCTestCase {
         XCTAssertNil(presentedPeerCount(peerCount: 3, isOffline: true))
         XCTAssertNil(presentedPeerCount(peerCount: 0, isOffline: true))
     }
+
+    // MARK: - Subpages
+
+    /// A page the server no longer serves has no parent to file a child under, so the
+    /// Subpages section offers no "Add a subpage" there. Every route that lists children
+    /// still offers it.
+    func testAddSubpageIsOfferedOnlyWhereChildrenAreListed() {
+        XCTAssertFalse(nativeOpenListsChildren(route: .unavailable(.noLongerAvailable)))
+        XCTAssertTrue(nativeOpenListsChildren(route: .loading))
+        XCTAssertTrue(nativeOpenListsChildren(route: .unavailable(.openFailed)))
+        XCTAssertTrue(nativeOpenListsChildren(route: .readOnly(.offlineCached)))
+    }
 }
 
 // MARK: - Outline hand-off

@@ -123,12 +123,14 @@ final class EditorUnavailableDetailTests: XCTestCase {
     func testANewErrorMessageNeverInheritsThePreviousDetail() async {
         let diagnostics = APIDiagnosticsLog()
         let viewModel = makeViewModel(diagnostics: diagnostics)
-        MockURLProtocol.stubHandler = { _ in
-            .init(
-                statusCode: 404, headers: ["Content-Type": "application/json"],
-                body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
-        }
-        await readBodyAndReportUnavailable(viewModel, diagnostics: diagnostics)
+        // A previous failure with a detail of its own, from a path that leaves the page open
+        // (a page the server says is gone refuses `addSubpage` before it can report anything).
+        let marker = diagnostics.marker()
+        diagnostics.record(
+            RequestFailure(
+                method: "GET", path: "documents/", statusCode: 404,
+                body: Data(#"{"detail":"Not found."}"#.utf8)))
+        viewModel.recordNativeRefreshError(after: marker)
         XCTAssertEqual(viewModel.errorDetail, "HTTP 404: Not found.")
 
         // A different failure, from a code path that carries no detail of its own. It must be
