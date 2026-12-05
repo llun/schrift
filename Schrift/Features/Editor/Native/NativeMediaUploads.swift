@@ -39,8 +39,20 @@ final class NativeMediaUploads {
     /// Serializes off-main byte preparation so multi-item batches only keep one
     /// decoded image or file buffer in memory at a time.
     @ObservationIgnored private var preparationTail: Task<Void, Never>?
-    /// The last failure, for the block it was for.
-    private(set) var failure: (blockID: String, key: L10nKey)?
+    /// The last failure, for the block it was for. `argument` fills the key's `%@` (the
+    /// server's upload limit), so the notice can name it.
+    struct Failure {
+        let blockID: String
+        let key: L10nKey
+        let argument: String?
+
+        @MainActor
+        func text(_ loc: LocalizationStore) -> String {
+            argument.map { loc.format(key, $0) } ?? loc[key]
+        }
+    }
+
+    private(set) var failure: Failure?
     /// The document's replica scope (its server id and account); nil for a
     /// document only this device knows, which cannot upload. Every record
     /// shown, retried or discarded is this account's (review X5).
@@ -130,7 +142,7 @@ final class NativeMediaUploads {
         failure = nil
         guard let scope, session.scope == scope else {
             onCleanup?()
-            failure = (blockID, .native_editor_media_upload_offline)
+            fail(blockID, .native_editor_media_upload_offline)
             return nil
         }
         guard canUpload(blockID) else {
@@ -221,6 +233,14 @@ final class NativeMediaUploads {
         guard target.session.map({ !$0.isClosed }) == true else {
             return fail(blockID, .native_editor_media_upload_dropped)
         }
+        // The server's own cap, read from its config: a file it will refuse is refused here,
+        // before its bytes are queued, with the limit named.
+        let limit = queue.nativeUploadByteLimit
+        guard data.count <= limit else {
+            return fail(
+                blockID, .native_editor_media_upload_too_large,
+                argument: ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .binary))
+        }
         let queued = queue.queueNativeAttachment(
             scope: scope,
             target: NativeMediaTarget(
@@ -233,8 +253,8 @@ final class NativeMediaUploads {
         weak var session: NativeEditorSession?
     }
 
-    private func fail(_ blockID: String, _ key: L10nKey) {
-        failure = (blockID, key)
+    private func fail(_ blockID: String, _ key: L10nKey, argument: String? = nil) {
+        failure = Failure(blockID: blockID, key: key, argument: argument)
     }
 }
 

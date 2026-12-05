@@ -59,6 +59,26 @@ final class ServerConfigClientTests: XCTestCase {
         XCTAssertNil(config.collaborationWsUrl)
     }
 
+    /// The deployment's upload cap, which the native upload path refuses past before queueing.
+    func testDecodesDocumentImageMaxSize() async throws {
+        let body = #"{"RELEASE_VERSION":"5.4.1","DOCUMENT_IMAGE_MAX_SIZE":10485760}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let config = try await makeClient().serverConfig()
+
+        XCTAssertEqual(config.documentImageMaxSize, 10_485_760)
+    }
+
+    func testAbsentDocumentImageMaxSizeDecodesToNil() async throws {
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: "{}".data(using: .utf8)!, error: nil)
+        }
+
+        let config = try await makeClient().serverConfig()
+
+        XCTAssertNil(config.documentImageMaxSize)
+    }
+
     // MARK: - Docs 6 (yhub)
 
     /// A Docs 6 release uses yhub even when its advertised URL has the legacy shape;

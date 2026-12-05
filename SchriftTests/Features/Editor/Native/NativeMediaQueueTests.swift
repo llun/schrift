@@ -96,7 +96,9 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     }
 
     /// The app on `device`: a fresh coordinator and registry over its stores (a launch).
-    private func launch(_ device: Device, server: Server, leases: Bool = true, writable: Bool = true) -> App {
+    private func launch(
+        _ device: Device, server: Server, leases: Bool = true, writable: Bool = true, online: Bool = true
+    ) -> App {
         let client = DocsAPIClient(
             baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
@@ -109,7 +111,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             attachmentStore: device.attachments, listCache: DocumentCacheStore(userDefaults: device.defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: device.defaults), serverOrigin: Self.origin,
             mediaCheckMaxAttempts: 1, mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop,
-            sleep: neverSleep)
+            isOnline: { online }, sleep: neverSleep)
         let registry = NativeSessionRegistry()
         if leases { coordinator.nativeSessions = registry }
         // The headless typing gate (review X2): the account may update the document.
@@ -422,7 +424,7 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
     func testOfflineQueuesAndTheNextPassCommits() async throws {
         let server = Server()
         server.offline.value = true
-        let app = launch(try makeDevice(), server: server)
+        let app = launch(try makeDevice(), server: server, online: false)
         let editor = try await openEditor(app)
         let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
         await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
@@ -442,6 +444,81 @@ final class NativeMediaQueueTests: NativeEditingTestCase {
             Self.mediaURL)
         XCTAssertNil(app.device.attachments.data(for: waiting.localID), "the bytes go with the record")
         await editor.close().value
+    }
+
+    /// A transient failure while online fails at once, so the card offers Retry instead of
+    /// sitting on "Waiting to upload"; offline the same failure still waits for the reconnect.
+    func testATransientFailureOnlineFailsAtOnceAndOfflineWaits() async throws {
+        let server = Server()
+        server.offline.value = true
+
+        let online = launch(try makeDevice(), server: server)
+        let onlineEditor = try await openEditor(online)
+        let onlineUploads = NativeMediaUploads(scope: online.device.scope, queue: online.coordinator)
+        await onlineUploads.start(.file { Self.file }, into: "mx", slot: slot, in: onlineEditor)?.value
+        await waitUntil { onlineUploads.failedBlocks == ["mx"] }
+        let failed = try XCTUnwrap(onlineUploads.record("mx"))
+        XCTAssertNil(failed.uploadedURLString)
+        XCTAssertNotNil(online.device.attachments.data(for: failed.localID), "Retry needs the bytes")
+        await onlineEditor.close().value
+
+        let offline = launch(try makeDevice(), server: server, online: false)
+        let offlineEditor = try await openEditor(offline)
+        let offlineUploads = NativeMediaUploads(scope: offline.device.scope, queue: offline.coordinator)
+        await offlineUploads.start(.file { Self.file }, into: "mx", slot: slot, in: offlineEditor)?.value
+        let waiting = try XCTUnwrap(offlineUploads.record("mx"))
+        await waitUntil { offline.coordinator.nativeWaiting.contains(waiting.localID) }
+        XCTAssertNil(offlineUploads.record("mx")?.failedAt, "offline is transient")
+        await offlineEditor.close().value
+    }
+
+    /// A 413 is the server's own cap: permanent, so the card offers Retry rather than waiting.
+    /// Offline, so only the 413 rule (not the online one) can fail it.
+    func testA413FailsTheUploadAtOnce() async throws {
+        let server = Server()
+        server.uploadStatus.value = 413
+        let app = launch(try makeDevice(), server: server, online: false)
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        await uploads.start(.file { Self.file }, into: "mx", slot: slot, in: editor)?.value
+        await waitUntil { uploads.failedBlocks == ["mx"] }
+        XCTAssertNotNil(app.device.attachments.data(for: try XCTUnwrap(uploads.record("mx")).localID))
+        await editor.close().value
+    }
+
+    /// A file past the server's advertised cap is refused before it is queued, naming the
+    /// limit; one under it queues.
+    func testAFilePastTheServersCapIsRefusedBeforeQueueing() async throws {
+        let app = launch(try makeDevice(), server: Server(), leases: false)
+        app.coordinator.noteServerConfig(ServerConfig(documentImageMaxSize: 100))
+        let editor = try await openEditor(app)
+        let uploads = NativeMediaUploads(scope: app.device.scope, queue: app.coordinator)
+        let fileSlot = MediaBlock.Slot(node: "file", url: "")
+        let big = PreparedAttachmentFile(
+            fileName: "notes.txt", contentType: "text/plain", data: Data(repeating: 0x41, count: 200))
+        await uploads.start(.file { big }, into: "mx", slot: fileSlot, in: editor)?.value
+        XCTAssertEqual(uploads.failure?.key, .native_editor_media_upload_too_large)
+        let limit = ByteCountFormatter.string(fromByteCount: 100, countStyle: .binary)
+        XCTAssertEqual(uploads.failure?.argument, limit)
+        let loc = LocalizationStore(userDefaults: UserDefaults(suiteName: "NativeMediaQueueTests.limit")!)
+        XCTAssertEqual(uploads.failure?.text(loc), loc.format(.native_editor_media_upload_too_large, limit))
+        XCTAssertTrue(uploads.failure?.text(loc).contains(limit) == true, "the notice names the limit")
+        XCTAssertTrue(app.coordinator.nativeAttachments(scope: app.device.scope).isEmpty, "nothing is queued")
+
+        let small = PreparedAttachmentFile(
+            fileName: "notes.txt", contentType: "text/plain", data: Data(repeating: 0x41, count: 50))
+        await uploads.start(.file { small }, into: "mx", slot: fileSlot, in: editor)?.value
+        XCTAssertNil(uploads.failure)
+        XCTAssertNotNil(uploads.record("mx"), "under the cap it queues")
+        await editor.close().value
+    }
+
+    /// Without an advertised cap the Docs default (10 MB) applies.
+    func testTheUploadCapFallsBackToTenMegabytes() throws {
+        let app = launch(try makeDevice(), server: Server(), leases: false)
+        XCTAssertEqual(app.coordinator.nativeUploadByteLimit, 10_485_760)
+        app.coordinator.noteServerConfig(ServerConfig(documentImageMaxSize: 100))
+        XCTAssertEqual(app.coordinator.nativeUploadByteLimit, 100)
     }
 
     /// Kill and relaunch: a record killed mid-upload uploads once on the next

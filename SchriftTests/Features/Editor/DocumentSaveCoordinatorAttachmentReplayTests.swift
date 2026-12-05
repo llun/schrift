@@ -46,7 +46,7 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
         let defaults: UserDefaults
     }
 
-    private func makeEnvironment(sharing defaults: UserDefaults? = nil) -> Environment {
+    private func makeEnvironment(sharing defaults: UserDefaults? = nil, online: Bool = true) -> Environment {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let defaults =
             defaults
@@ -73,7 +73,8 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
             serverOrigin: origin, mediaCheckMaxAttempts: 2,
-            mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop, sleep: neverSleep)
+            mediaCheckRetryInterval: .milliseconds(1), backgroundTasks: .noop, isOnline: { online },
+            sleep: neverSleep)
         return Environment(
             coordinator: coordinator,
             drafts: drafts, attachments: attachments, creates: creates, defaults: defaults)
@@ -340,7 +341,24 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
 
     // MARK: - Failure routing
 
-    func testATransientUploadFailureKeepsTheRecordAndTheHold() async {
+    func testATransientUploadFailureOfflineKeepsTheRecordAndTheHold() async {
+        let log = RequestRecorder()
+        stubPipeline(log: log, uploadStatus: 500)
+        let defaults = makeDefaults()
+        let placeholder = seedPhoto(defaults)
+        let env = makeEnvironment(sharing: defaults, online: false)
+        let localID = pendingAttachmentID(fromPlaceholderURL: placeholder)!
+        env.coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "![](\(placeholder))")
+
+        await env.coordinator.syncPendingDrafts()
+
+        await waitAndConfirmNever { self.contentPatches(log) > 0 }
+        XCTAssertNotNil(env.attachments.attachment(for: localID))
+        XCTAssertNil(env.attachments.attachment(for: localID)?.failedAt, "offline, the reconnect carries it")
+        XCTAssertNotNil(env.attachments.data(for: localID), "the photo must survive for the retry")
+    }
+
+    func testATransientUploadFailureOnlineIsMarkedFailedAtOnce() async {
         let log = RequestRecorder()
         stubPipeline(log: log, uploadStatus: 500)
         let defaults = makeDefaults()
@@ -351,10 +369,8 @@ final class DocumentSaveCoordinatorAttachmentReplayTests: XCTestCase {
 
         await env.coordinator.syncPendingDrafts()
 
-        await waitAndConfirmNever { self.contentPatches(log) > 0 }
-        XCTAssertNotNil(env.attachments.attachment(for: localID))
-        XCTAssertNil(env.attachments.attachment(for: localID)?.failedAt, "5xx is retryable, not terminal")
-        XCTAssertNotNil(env.attachments.data(for: localID), "the photo must survive for the retry")
+        await waitUntil { env.attachments.attachment(for: localID)?.failedAt != nil }
+        XCTAssertNotNil(env.attachments.data(for: localID), "Retry needs the photo")
     }
 
     func testATerminalRejectionIsRecordedAndStillHoldsTheSave() async {

@@ -12,6 +12,8 @@ enum Strings_it {
         .native_editor_upload_elsewhere: "Caricamento in corso altrove",
         .native_editor_media_upload_offline: "Per caricare serve un documento salvato sul server.",
         .native_editor_media_upload_failed: "Impossibile caricare il file. Riprova.",
+        .native_editor_media_upload_too_large:
+            "Questo file è troppo grande per essere caricato. Il limite di questo server è %@.",
         .native_editor_media_upload_dropped:
             "Il blocco è cambiato durante il caricamento, quindi il file non è stato aggiunto.",
         .native_editor_media_upload_stopped: "Caricamento non riuscito · tocca per riprovare",

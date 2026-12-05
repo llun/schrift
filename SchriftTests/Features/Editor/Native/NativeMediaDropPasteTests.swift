@@ -722,10 +722,10 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         XCTAssertTrue(env.attachments.allAttachments().isEmpty)
     }
 
-    // MARK: - 8. >50 MB File Limit
+    // MARK: - 8. File Limit
 
     func testOversizeFileRefusedBeforeQueueingBytes() async throws {
-        // 1. Direct staging check with sparse >50 MB file on disk (uses zero real data blocks).
+        // 1. Direct staging check with sparse over-limit file on disk (uses zero real data blocks).
         let dir = try tempDir("oversize")
         let hugeURL = dir.appendingPathComponent("huge.bin")
         FileManager.default.createFile(atPath: hugeURL.path, contents: nil)
