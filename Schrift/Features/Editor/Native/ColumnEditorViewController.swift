@@ -475,7 +475,7 @@ struct ColumnEditorScreen: View {
             if let input = model.activeSession?.input {
                 VStack(spacing: 0) {
                     if model.openMedia == nil, let failure = uploads?.failure {
-                        Text(loc[failure.key])
+                        Text(failure.text(loc))
                             .font(.footnote)
                             .padding()
                             .accessibilityIdentifier("nativeEditor.mediaNotice")

@@ -12,6 +12,8 @@ enum Strings_pt {
         .native_editor_upload_elsewhere: "Carregamento em curso noutro local",
         .native_editor_media_upload_offline: "Para enviar, o documento tem de estar guardado no servidor.",
         .native_editor_media_upload_failed: "Não foi possível carregar o ficheiro. Tente novamente.",
+        .native_editor_media_upload_too_large:
+            "Esse ficheiro é demasiado grande para enviar. O limite deste servidor é %@.",
         .native_editor_media_upload_dropped:
             "O bloco mudou durante o carregamento, por isso o ficheiro não foi adicionado.",
         .native_editor_media_upload_stopped: "Falha no envio · toque para tentar de novo",

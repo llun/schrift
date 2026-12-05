@@ -242,9 +242,9 @@ struct NativeMediaInspector: View {
                         .foregroundStyle(theme.colors.textSecondary)
                 }
             } else if let failure = uploads?.failure, failure.blockID == blockID {
-                Text(loc[failure.key]).foregroundStyle(theme.colors.danger)
+                Text(failure.text(loc)).foregroundStyle(theme.colors.danger)
                     .accessibilityIdentifier("nativeMedia.failure")
-                    .announcedToVoiceOver(loc[failure.key])
+                    .announcedToVoiceOver(failure.text(loc))
             } else if block.node == MediaBlock.uploadLoader {
                 Text(labels.uploadElsewhere)
             } else if url.isEmpty {
