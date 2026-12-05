@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 @testable import Schrift
@@ -391,6 +392,17 @@ final class NativeMediaTests: NativeEditingTestCase {
         XCTAssertEqual(uploads.record(blocks[2].id)?.native?.fileName, "clipA.mov")
         XCTAssertEqual(uploads.record(blocks[3].id)?.native?.fileName, "clipB.mov")
         try await assertConsistent(harness, localCommands: 1)
+    }
+
+    /// A picked item is a video only when it offers a movie type and no image
+    /// type: a Live Photo, which lists both, stays a photo.
+    func testAPickedItemIsAVideoOnlyWithoutAnImageType() {
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.quickTimeMovie]), "video")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.mpeg4Movie]), "video")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.livePhoto, .heic, .quickTimeMovie]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.heic, .jpeg]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.gif]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: []), "image")
     }
 
     /// A pick while the editor cannot format (a frozen document) is refused with

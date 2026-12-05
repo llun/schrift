@@ -851,10 +851,7 @@ struct NativeFormattingBar: View {
     /// the picker's temporary file before the transfer returns, then read and
     /// removed.
     private static func pickedMedia(_ item: PhotosPickerItem) -> (node: String, source: NativeMediaUploads.Source) {
-        let types = item.supportedContentTypes
-        guard !types.contains(where: { $0.conforms(to: .image) }),
-            types.contains(where: { $0.conforms(to: .movie) })
-        else {
+        guard pickedNode(for: item.supportedContentTypes) == "video" else {
             return ("image", .photo { try await item.loadTransferable(type: Data.self) })
         }
         return (
@@ -865,6 +862,12 @@ struct NativeFormattingBar: View {
                 return try loadPickedAttachmentFile(at: picked.url)
             }
         )
+    }
+
+    /// The block a picked item becomes, from its offered types (see `pickedMedia`).
+    static func pickedNode(for types: [UTType]) -> String {
+        !types.contains(where: { $0.conforms(to: .image) }) && types.contains(where: { $0.conforms(to: .movie) })
+            ? "video" : "image"
     }
 
     private func toggle(_ key: String, label: L10nKey, @ViewBuilder glyph: () -> some View) -> some View {
