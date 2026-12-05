@@ -172,7 +172,10 @@ enum NativeMediaPresenter {
     }
 
     private static func startPlayback(_ playback: AVPlayer, in player: AVPlayerViewController) {
-        guard player.player === playback, playback.currentItem != nil else { return }
+        // Closed before it was up (or replaced by a newer tap or sign-out): never starts.
+        guard player.player === playback, playback.currentItem != nil, player.presentingViewController != nil,
+            !player.isBeingDismissed
+        else { return }
         playback.play()
     }
 

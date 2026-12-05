@@ -432,6 +432,7 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         let player = AVPlayerViewController()
         host.present(player, animated: true)
         XCTAssertTrue(player.isBeingPresented)
+        NativeMediaPresenter.adoptForTesting(player)
 
         NativeMediaPresenter.start(file, in: player)
 
