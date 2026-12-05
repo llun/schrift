@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 @testable import Schrift
@@ -344,5 +345,129 @@ final class NativeMediaTests: NativeEditingTestCase {
         XCTAssertTrue(written.contains(#"<blockcontainer id="\#(ids[0])">"#))
         XCTAssertTrue(written.contains(#"<blockcontainer id="\#(ids[1])">"#))
         try await assertConsistent(harness, localCommands: 1)
+    }
+
+    // MARK: - The Attach menu's Photos & videos pick
+
+    /// A mixed pick inserts one block per item, in pick order (an image for a
+    /// photo, a video for a movie), and starts one upload per block, each named
+    /// for the item that went into it.
+    func testAPickedBatchInsertsOneBlockPerItemInOrderAndStartsEachUpload() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+
+        // Held at the gate so every block is still preparing when the batch settles.
+        let gate = Latch()
+        let photo = testJPEGDataWithGPSMetadata(width: 8, height: 8)
+        let movie = try await testMOVDataWithLocationAndDeviceMetadata()
+        let heldPhoto: NativeMediaUploads.Source = .photo {
+            await gate.passing()
+            return photo
+        }
+        let heldClipA: NativeMediaUploads.Source = .file {
+            await gate.passing()
+            return PreparedAttachmentFile(fileName: "clipA.mov", contentType: "video/quicktime", data: movie)
+        }
+        let heldClipB: NativeMediaUploads.Source = .file {
+            await gate.passing()
+            return PreparedAttachmentFile(fileName: "clipB.mov", contentType: "video/quicktime", data: movie)
+        }
+        let picked: [(node: String, source: NativeMediaUploads.Source)] = [
+            ("image", heldPhoto), ("video", heldClipA), ("video", heldClipB),
+        ]
+        let posted = await harness.run { harness.input.insertPickedMedia(picked) }
+        XCTAssertTrue(posted)
+        let blocks = harness.session.surface.blocks
+        XCTAssertEqual(blocks.map(\.node), ["paragraph", "image", "video", "video", "paragraph"])
+        XCTAssertEqual(blocks[1].id, "q", "the empty paragraph became the first item in place")
+        XCTAssertEqual(uploads.preparing, Set(blocks[1...3].map(\.id)), "one upload per block")
+        gate.open()
+        await waitUntil { uploads.preparing.isEmpty }
+        // Each block's queued upload is named for the item that went into it: a
+        // reversed batch would put clipB in the image block.
+        XCTAssertEqual(uploads.record(blocks[1].id)?.native?.fileName, "photo.jpg")
+        XCTAssertEqual(uploads.record(blocks[2].id)?.native?.fileName, "clipA.mov")
+        XCTAssertEqual(uploads.record(blocks[3].id)?.native?.fileName, "clipB.mov")
+        try await assertConsistent(harness, localCommands: 1)
+    }
+
+    /// A picked item is a video only when it offers a movie type and no image
+    /// type: a Live Photo, which lists both, stays a photo.
+    func testAPickedItemIsAVideoOnlyWithoutAnImageType() {
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.quickTimeMovie]), "video")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.mpeg4Movie]), "video")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.livePhoto, .heic, .quickTimeMovie]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.heic, .jpeg]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: [.gif]), "image")
+        XCTAssertEqual(NativeFormattingBar.pickedNode(for: []), "image")
+    }
+
+    /// A pick while the editor cannot format (a frozen document) is refused with
+    /// the input-unavailable notice, not the storage-failure one, and inserts
+    /// nothing.
+    func testAPickWhileTheEditorCannotFormatSetsTheInputUnavailableNotice() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+        harness.session.freezeAuthoring()
+
+        let posted = await harness.run {
+            harness.input.insertPickedMedia([("image", .photo { nil })])
+        }
+        XCTAssertFalse(posted)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_input_unavailable)
+        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "paragraph"])
+        XCTAssertTrue(uploads.preparing.isEmpty)
+        try await assertConsistent(harness, localCommands: 0, expectedEditable: false)
+    }
+
+    /// A cancelled pick settles empty: nothing is inserted and no upload starts.
+    func testAnEmptyPickInsertsNothing() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+
+        let posted = await harness.run { harness.input.insertPickedMedia([]) }
+        XCTAssertFalse(posted)
+        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "paragraph"])
+        XCTAssertTrue(uploads.preparing.isEmpty)
+        try await assertConsistent(harness, localCommands: 0)
+    }
+
+    /// The document's uploads over a real coordinator for the harness's scope.
+    /// Its `nativeSessions` is nil, so a queued upload waits instead of reaching
+    /// the network.
+    private func makeUploads(_ harness: Harness) throws -> NativeMediaUploads {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "NativeMediaPicked.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        SignedInUserStore(userDefaults: defaults).remember(harness.scope.ownerUserID)
+        let client = DocsAPIClient(
+            baseURL: URL(string: harness.scope.serverOrigin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let coordinator = DocumentSaveCoordinator(
+            client: client,
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: harness.store,
+            contentCache: DocumentContentCacheStore(directory: directory.appendingPathComponent("cache")),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: directory.appendingPathComponent("bytes")),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults), serverOrigin: client.serverOrigin,
+            backgroundTasks: .noop, sleep: neverSleep)
+        addTeardownBlock {
+            MockURLProtocol.reset()
+            try? FileManager.default.removeItem(at: directory)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        return NativeMediaUploads(scope: harness.scope, queue: coordinator)
     }
 }

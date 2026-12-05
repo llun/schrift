@@ -1718,7 +1718,7 @@ classic-editor fallback.
   block has no shadow). The engine's table rules now cover media (`rootOnlyNodes`): nothing indents
   under one, none indents or moves below the root, a paste never nests one. **Uploads** (`Native/NativeMediaUploads.swift`): one at a
   time per document (the view owns it, the column editor shares it), the classic pipeline
-  (`preparedJPEGData`, `loadPickedAttachmentFile`, `DocsAPIClient.mediaUploader` =
+  (`preparedImageData`, `loadPickedAttachmentFile`, `DocsAPIClient.mediaUploader` =
   `uploadAttachment` + `readyMediaURLString`) to the document id captured at start; the answered
   URL must parse as this server's attachment for **that** document (`parseAttachmentLink`, document
   UUID compared) and pass `isAuthoredURL`, else nothing is written. The commit is
@@ -1736,8 +1736,9 @@ classic-editor fallback.
   delivery (an upload's name, a peer's caption) and Done writes only the fields the user changed
   (before, Done wiped an upload's name and reverted peers' edits). S1/A1: the width a peer stored is
   shown only through `MediaBlock.displayWidth` (in 1…10,000, else unset); `Int(1e20)` trapped. A2: a
-  file picked for an **image** block is re-encoded by `preparedJPEGData` like a photo (name
-  `<stem>.jpg`), so its EXIF/GPS never uploads, and a video is rewritten by `preparedVideoData`
+  file picked for an **image** block is re-encoded by `preparedImageData` like a photo (name
+  `<stem>.jpg`, or `<stem>.png` when any pixel is transparent and the PNG stays under 8 MB), so its EXIF/GPS never uploads,
+  and a video is rewritten by `preparedVideoData`
   by copying only its video and audio samples into a new movie with no metadata, so its location and device details stay behind (QuickTime, MPEG-4 and 3GP only: WebM, AVI and MKV go as picked, and a 3G2 is written as a 3GP); other file blocks still
   go as picked. S2: a pasted
   media block must be `MediaBlock.isPastable` (familiar, every editable prop `isValidEdit`,
@@ -1783,10 +1784,14 @@ classic-editor fallback.
   it (`setMediaProps` returning true only means posted: a command and its retry can both go stale),
   so Done writes a lost submit again.
   **UI:** slash items Image/Video/Audio/File/PDF (`mediaSlashItems`, `SlashMenuAction.media`,
-  native only) and the formatting bar's Attach menu (Photo, File, Video, Audio, PDF —
+  native only) and the formatting bar's Attach menu (File, Audio, PDF —
   `NativeAttachChoice` → `insertMediaBlock(node:)`, the same path with no "/query" to consume;
-  Photo and File stand in for the image and file blocks, whose inspector holds the photo picker
-  and the file importer) insert and set `requestedMedia`, which opens the inspector. A media card tap or
+  File stands in for the file block, whose inspector holds the file importer). Photos & videos
+  opens the photo library directly (`PhotosPicker`, up to ten images and videos) and
+  `insertPickedMedia` inserts one block per item in pick order — an image block for a photo, a
+  video block for a movie — then starts each block's upload (`NativeMediaUploads`; a video is
+  copied out of the picker's temporary file by `PickedVideoFile`). The other choices insert and
+  set `requestedMedia`, which opens the inspector. A media card tap or
   VoiceOver activation is routed by `NativeMediaTap.route` (pure; `NativeMediaPlaybackTests`): video
   and audio play, image, file and PDF preview (`NativeMediaPresenter`: `AVPlayerViewController`,
   `QLPreviewController`), from a queued upload's bytes, this server's upload through
@@ -1950,7 +1955,7 @@ classic-editor fallback.
   remembered denial keeping the open off the socket), a delete keeping another account's
   records, a deleted block (nothing sent), a
   block filled during the upload, a rejection then Retry and Discard, another document's URL,
-  another account's record, a sign-in switch, the classic pass, document delete, JPEG preparation,
+  another account's record, a sign-in switch, the classic pass, document delete, image preparation,
   a close during preparation, too large and local); PR13a's upload cases moved there, and
   `testAMediaCaptionEditedInTheInspectorSurvivesRelaunch` now expects Upload file offered offline.
   `RootView` sets `nativeSessions` and `signInIsCurrent`; a host without them queues and waits.

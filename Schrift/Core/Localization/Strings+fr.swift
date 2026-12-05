@@ -457,6 +457,7 @@ enum Strings_fr {
         .native_editor_toggle_expanded: "Déplié",
         .native_editor_toggle_collapsed: "Replié",
         .native_editor_block_actions: "Actions du bloc",
+        .native_editor_attach_photos: "Photos et vidéos",
         .native_editor_block_move_up: "Monter",
         .native_editor_block_move_down: "Descendre",
         .native_editor_block_duplicate: "Dupliquer",

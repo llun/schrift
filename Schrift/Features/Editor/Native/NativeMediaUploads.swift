@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The native editor's media uploads (PR13a, queued since PR13b): the
-/// classic preparation (`preparedJPEGData`, `loadPickedAttachmentFile`)
+/// classic preparation (`preparedImageData`, `loadPickedAttachmentFile`)
 /// feeding the coordinator's durable native queue.
 ///
 /// The block exists before its upload (the slash menu inserts it empty, as the
@@ -29,7 +29,8 @@ final class NativeMediaUploads {
         ) async throws -> String?
 
     enum Source: Sendable {
-        /// A photo's original bytes; re-encoded as JPEG without metadata.
+        /// A photo's original bytes; re-encoded without metadata, as PNG when
+        /// transparent (and under 8 MB) and JPEG otherwise.
         case photo(@Sendable () async throws -> Data?)
         /// A picked file, sized and named by `loadPickedAttachmentFile`.
         case file(@Sendable () async throws -> PreparedAttachmentFile?)
@@ -200,23 +201,28 @@ final class NativeMediaUploads {
                 guard let original = try await load() else { return }
                 // Off the main actor: decoding a 48 MP HEIC must not freeze the editor.
                 guard
-                    let jpeg = await Task.detached(
-                        priority: .userInitiated, operation: { preparedJPEGData(from: original) }
+                    let prepared = await Task.detached(
+                        priority: .userInitiated, operation: { preparedImageData(from: original) }
                     ).value
                 else { return fail(blockID, .native_editor_media_upload_failed) }
-                (fileName, contentType, data) = ("photo.jpg", "image/jpeg", jpeg)
+                (fileName, contentType, data) = (
+                    "photo." + prepared.fileExtension, prepared.contentType, prepared.data
+                )
             case .file(let load):
                 guard let file = try await load() else { return }
                 if slot.node == "image" || isNonSVGRasterImageData(file.data) {
                     // Any raster image (even under-claimed as a generic `.file`) is
                     // re-encoded without metadata so EXIF/GPS never leaves the device.
                     guard
-                        let jpeg = await Task.detached(
-                            priority: .userInitiated, operation: { preparedJPEGData(from: file.data) }
+                        let prepared = await Task.detached(
+                            priority: .userInitiated, operation: { preparedImageData(from: file.data) }
                         ).value
                     else { return fail(blockID, .native_editor_media_upload_failed) }
                     let stem = (file.fileName as NSString).deletingPathExtension
-                    (fileName, contentType, data) = ((stem.isEmpty ? "photo" : stem) + ".jpg", "image/jpeg", jpeg)
+                    (fileName, contentType, data) = (
+                        (stem.isEmpty ? "photo" : stem) + "." + prepared.fileExtension,
+                        prepared.contentType, prepared.data
+                    )
                 } else if let fileExtension = videoUploadExtension(
                     fileName: file.fileName, contentType: file.contentType, data: file.data)
                 {

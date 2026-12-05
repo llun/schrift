@@ -2130,6 +2130,39 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             })
     }
 
+    /// The formatting bar's Photos & videos pick: one media block per item, in
+    /// pick order, each uploading through `mediaUploads` (a photo's bytes, or a
+    /// video copied out of the picker's temporary file). An empty pick inserts
+    /// nothing.
+    @discardableResult
+    func insertPickedMedia(_ items: [(node: String, source: NativeMediaUploads.Source)]) -> Bool {
+        guard tableMove == nil, tableKey == nil, !items.isEmpty else { return false }
+        guard items.count <= NativeMediaDropPaste.maxItemsPerOperation else {
+            noticeKey = .native_editor_media_drop_limit
+            return false
+        }
+        guard mediaUploads?.canStartAnyUpload == true else {
+            noticeKey = .native_editor_media_upload_offline
+            return false
+        }
+        guard !isBusy else {
+            noticeKey = .native_editor_input_busy
+            return false
+        }
+        guard let (entry, _) = mediaInsertionTarget(), let session, let mediaUploads else {
+            noticeKey = .native_editor_input_unavailable
+            return false
+        }
+        return insertMediaBatch(nodes: items.map(\.node), at: entry.blockID, placement: .replaceOrAfter) {
+            [weak session, weak mediaUploads] insertedIDs in
+            guard !insertedIDs.isEmpty, let session, !session.isClosed, let mediaUploads else { return }
+            for (blockID, item) in zip(insertedIDs, items) {
+                mediaUploads.start(
+                    item.source, into: blockID, slot: MediaBlock.Slot(node: item.node, url: ""), in: session)
+            }
+        }
+    }
+
     func placeCaretInFirstVisibleBlock() {
         let index =
             surface.blocks.indices.first {

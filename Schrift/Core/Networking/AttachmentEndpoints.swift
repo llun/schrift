@@ -35,10 +35,10 @@ func isSafeMultipartToken(_ token: String) -> Bool {
 /// given boundary so tests can assert exact bytes. Never derive the boundary from
 /// user or server data.
 ///
-/// Returns nil if any interpolated token could break out of its header. The only
-/// caller passes app constants (`photo.jpg`, `image/jpeg`), but the signature
-/// invites a future caller to pass the picked asset's real filename — which is
-/// user-controlled — so the guard lives here rather than in a comment.
+/// Returns nil if any interpolated token could break out of its header. Callers
+/// pass a sanitized stem with the prepared extension (`photo.jpg`, `sticker.png`),
+/// but a stem starts as a user-controlled file name, so the guard lives here
+/// rather than in a comment.
 func multipartFormDataBody(
     boundary: String, fieldName: String, fileName: String, contentType: String, fileData: Data
 ) -> Data? {

@@ -460,6 +460,7 @@ enum Strings_de {
         .native_editor_toggle_expanded: "Aufgeklappt",
         .native_editor_toggle_collapsed: "Zugeklappt",
         .native_editor_block_actions: "Blockaktionen",
+        .native_editor_attach_photos: "Fotos und Videos",
         .native_editor_block_move_up: "Nach oben verschieben",
         .native_editor_block_move_down: "Nach unten verschieben",
         .native_editor_block_duplicate: "Duplizieren",
