@@ -102,7 +102,7 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         XCTAssertTrue(restored.contains("csrftoken"), "CSRF cookie lost on restore — every write would 403")
     }
 
-    /// `csrfToken(from:)` is what `performRequest` calls to build the `X-CSRFToken` header,
+    /// `csrfToken(from:host:)` is what `performRequest` calls to build the `X-CSRFToken` header,
     /// and it reads the restored jar. Pin the whole chain, not just the cookie names.
     func testRestoredCookiesStillYieldACSRFTokenForTheRequestHeader() throws {
         let keychain = FakeKeychainStore()
@@ -121,7 +121,7 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: secondStorage)
 
         let cookies = try XCTUnwrap(secondStorage.cookies(for: serverURL))
-        XCTAssertEqual(csrfToken(from: cookies), "fake-csrf-value")
+        XCTAssertEqual(csrfToken(from: cookies, host: "docs.llun.dev"), "fake-csrf-value")
     }
 
     /// Django gives `csrftoken` a one-year expiry. If that expiry has passed — or the device
@@ -336,5 +336,70 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
 
         XCTAssertEqual(
             Set((cookieStorage.cookies ?? []).map(\.value)), ["fake-rotated-session", "fake-csrf-value"])
+    }
+
+    private func makeDomainCookie(_ name: String, _ value: String, domain: String) -> HTTPCookie {
+        HTTPCookie(properties: [.domain: domain, .path: "/", .name: name, .value: value])!
+    }
+
+    /// The Keychain snapshot follows the handover's rule: a sibling app's parent-domain
+    /// `csrftoken` the server's own shadows stays out, a lone parent-domain session cookie (the
+    /// server's `SESSION_COOKIE_DOMAIN`) goes in.
+    func testSignInSnapshotDropsAShadowedParentDomainCookieButKeepsALoneOne() throws {
+        let keychain = FakeKeychainStore()
+        let cookieStorage = FakeCookieStorage()
+        cookieStorage.setCookie(makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev"))
+        cookieStorage.setCookie(makeDomainCookie("sessionid", "fake-parent-session", domain: ".llun.dev"))
+        cookieStorage.setCookie(makeCookie(name: "csrftoken", value: "fake-csrf-value"))
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
+
+        try store.signIn(serverURL: serverURL)
+
+        let data = try XCTUnwrap(try keychain.load(forKey: cookiesKeychainKey))
+        let stored = try JSONDecoder().decode([StoredCookie].self, from: data)
+        XCTAssertEqual(Set(stored.map(\.value)), ["fake-parent-session", "fake-csrf-value"])
+    }
+
+    /// A snapshot saved before the handover filter may hold the IdP's, a sibling's and a shadowing
+    /// parent-domain cookie: the launch restore puts back only the server's.
+    func testLaunchRestoresOnlyTheServersCookiesFromAnOlderSnapshot() throws {
+        let keychain = FakeKeychainStore()
+        let first = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
+        try first.signIn(serverURL: serverURL)
+        let snapshot = [
+            makeIdPCookie(), makeDomainCookie("sso", "fake-sibling", domain: "sso.llun.dev"),
+            makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev"),
+            makeDomainCookie("sessionid", "fake-parent-session", domain: ".llun.dev"),
+            makeCookie(name: "csrftoken", value: "fake-csrf-value"),
+        ].map(StoredCookie.init)
+        try keychain.save(try JSONEncoder().encode(snapshot), forKey: cookiesKeychainKey)
+
+        let restored = FakeCookieStorage()
+        _ = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: restored)
+
+        XCTAssertEqual(Set(restored.storedCookies.map(\.value)), ["fake-parent-session", "fake-csrf-value"])
+    }
+
+    /// The handover seeding the confirmation and the confirmation's own cookies both drop a
+    /// parent-domain cookie that the server's host cookie of the same name shadows.
+    func testHandoverAndConfirmationDropAShadowedParentDomainCookie() throws {
+        let cookieStorage = FakeCookieStorage()
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookieStorage)
+        cookieStorage.setCookie(makeDomainCookie("csrftoken", "fake-sibling-csrf", domain: ".llun.dev"))
+        cookieStorage.setCookie(makeCookie(name: "csrftoken", value: "fake-csrf-value"))
+
+        XCTAssertEqual(store.sessionCookies(for: serverURL).map(\.value), ["fake-csrf-value"])
+
+        let installed = FakeCookieStorage()
+        let installing = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: installed)
+        installing.installConfirmationCookies(
+            [
+                makeDomainCookie("sessionid", "fake-sibling-session", domain: ".llun.dev"),
+                makeCookie(name: "sessionid", value: "fake-rotated-session"),
+            ],
+            replacing: [], for: serverURL)
+        XCTAssertEqual(installed.storedCookies.map(\.value), ["fake-rotated-session"])
     }
 }

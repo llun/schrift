@@ -301,6 +301,20 @@
 - CSRF/`Origin`/`Referer` headers are attached only on non-GET requests inside
   `performRequest`. New mutating endpoints must go through `send`/`sendVoid` so
   those headers are applied — see [Safety](../../AGENTS.md#safety--never-add-anything-dangerous).
+  `csrfToken(from:host:)` prefers the server's own `csrftoken` — exact host, then
+  `.host`, then a parent domain, the longest path breaking a tie — never the first
+  match, so a sibling app's parent-domain `csrftoken` cannot be the one sent.
+- **Only the server's cookies enter the API jar.** The login web view's store also
+  holds the IdP's, sibling hosts' (`sso.llun.dev`), other parent-domain sites' and
+  earlier servers' cookies. `serverCookies(_:host:)` (`WebLogin.swift`, pure) keeps
+  those that RFC 6265 domain-match the server host — a parent-domain one included,
+  since some deployments set `SESSION_COOKIE_DOMAIN` to the parent domain on purpose
+  — and drops a parent-domain cookie whose name the server's own cookie (`host` or
+  `.host`) already uses on an overlapping path, so it cannot shadow it. Every path
+  into `HTTPCookieStorage.shared` or the Keychain snapshot applies it: the login
+  handover (`syncCookies(_:serverHost:into:)`), `sessionCookies(for:)`,
+  `installConfirmationCookies`, the snapshot (`persistableCookies`) and the launch
+  restore.
 - **The server host must be lowercase everywhere.** Hostnames are case-insensitive
   per DNS, but nothing that compares them is. iOS autocapitalizes the first letter
   of a plain text field, so a user typing their address gets `Docs.llun.dev`, and

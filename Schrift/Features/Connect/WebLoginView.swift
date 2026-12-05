@@ -58,7 +58,7 @@ struct WebLoginView: UIViewRepresentable {
         private let onLoginComplete: @MainActor (SignInGenerationClock.Token) -> Void
         private let onProgress: (@MainActor (WebLoginProgress) -> Void)?
         private let onCookiesWillChange: @MainActor () -> SignInGenerationClock.Token
-        /// Syncs the web view's cookies into `HTTPCookieStorage.shared` (so the
+        /// Syncs the web view's cookies for `serverHost` into `HTTPCookieStorage.shared` (so the
         /// native API client inherits the freshly authenticated session), then
         /// runs `completion` on the main actor. Injected as a seam so tests can
         /// drive completion without a live WebKit cookie store; the completion is
@@ -74,18 +74,19 @@ struct WebLoginView: UIViewRepresentable {
             onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void,
             onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
             onCookiesWillChange: @escaping @MainActor () -> SignInGenerationClock.Token,
-            captureCookies: @escaping (_ completion: @escaping @MainActor () -> Void) -> Void = { completion in
-                WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
-                    syncCookies(cookies, into: HTTPCookieStorage.shared)
-                    Task { @MainActor in completion() }
-                }
-            }
+            captureCookies: ((_ completion: @escaping @MainActor () -> Void) -> Void)? = nil
         ) {
             self.serverHost = serverHost
             self.onLoginComplete = onLoginComplete
             self.onProgress = onProgress
             self.onCookiesWillChange = onCookiesWillChange
-            self.captureCookies = captureCookies
+            self.captureCookies =
+                captureCookies ?? { completion in
+                    WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
+                        syncCookies(cookies, serverHost: serverHost, into: HTTPCookieStorage.shared)
+                        Task { @MainActor in completion() }
+                    }
+                }
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

@@ -51,16 +51,19 @@ final class WebLoginTests: XCTestCase {
         }
     }
 
-    func testSyncCookiesForwardsEachCookieToStorage() {
-        let sessionCookie = HTTPCookie(properties: [
-            .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "abc",
-        ])!
-        let csrfCookie = HTTPCookie(properties: [
-            .domain: "docs.llun.dev", .path: "/", .name: "csrftoken", .value: "xyz",
-        ])!
+    private func cookie(_ name: String, _ value: String, domain: String, path: String = "/") -> HTTPCookie {
+        HTTPCookie(properties: [.domain: domain, .path: path, .name: name, .value: value])!
+    }
+
+    func testSyncCookiesForwardsEachServerCookieToStorage() {
         let fake = FakeCookieStorage()
 
-        syncCookies([sessionCookie, csrfCookie], into: fake)
+        syncCookies(
+            [
+                cookie("docs_sessionid", "abc", domain: "docs.llun.dev"),
+                cookie("csrftoken", "xyz", domain: "docs.llun.dev"),
+            ],
+            serverHost: "docs.llun.dev", into: fake)
 
         XCTAssertEqual(fake.storedCookies.count, 2)
         XCTAssertEqual(Set(fake.storedCookies.map(\.name)), Set(["docs_sessionid", "csrftoken"]))
@@ -68,7 +71,64 @@ final class WebLoginTests: XCTestCase {
 
     func testSyncCookiesWithEmptyArrayDoesNothing() {
         let fake = FakeCookieStorage()
-        syncCookies([], into: fake)
+        syncCookies([], serverHost: "docs.llun.dev", into: fake)
         XCTAssertTrue(fake.storedCookies.isEmpty)
+    }
+
+    /// The login web view's store holds the IdP's and sibling sites' cookies too; only the
+    /// server's reach the API jar. A lone parent-domain session cookie is the server's
+    /// (`SESSION_COOKIE_DOMAIN` set to the parent domain) and is kept; the host is matched
+    /// case-insensitively.
+    func testSyncCookiesKeepsOnlyCookiesThatApplyToTheServer() {
+        let fake = FakeCookieStorage()
+
+        syncCookies(
+            [
+                cookie("KEYCLOAK_SESSION", "idp", domain: "idp.example.org"),
+                cookie("sso_session", "sibling", domain: "sso.llun.dev"),
+                cookie("other", "elsewhere", domain: ".example.org"),
+                cookie("sessionid", "parent-session", domain: ".llun.dev"),
+                cookie("csrftoken", "host-csrf", domain: "docs.llun.dev"),
+                cookie("lang", "en", domain: ".docs.llun.dev"),
+            ],
+            serverHost: "Docs.llun.dev", into: fake)
+
+        XCTAssertEqual(
+            Set(fake.storedCookies.map { "\($0.name)@\($0.domain)" }),
+            ["sessionid@.llun.dev", "csrftoken@docs.llun.dev", "lang@.docs.llun.dev"])
+    }
+
+    /// A sibling app's parent-domain `csrftoken`/`sessionid` must not shadow the server's own:
+    /// on a name clash with an overlapping path only the server's host cookie survives, in either
+    /// order; a parent-domain cookie whose name the server does not use is kept.
+    func testSyncCookiesDropsAParentDomainCookieTheServersOwnCookieShadows() {
+        let parentFirst = [
+            cookie("csrftoken", "sibling-csrf", domain: ".llun.dev"),
+            cookie("sessionid", "sibling-session", domain: ".llun.dev", path: "/api/"),
+            cookie("theme", "dark", domain: ".llun.dev"),
+            cookie("csrftoken", "host-csrf", domain: "docs.llun.dev"),
+            cookie("sessionid", "host-session", domain: ".docs.llun.dev"),
+        ]
+        for cookies in [parentFirst, parentFirst.reversed()] {
+            let fake = FakeCookieStorage()
+
+            syncCookies(cookies, serverHost: "docs.llun.dev", into: fake)
+
+            XCTAssertEqual(
+                Set(fake.storedCookies.map { "\($0.name)=\($0.value)" }),
+                ["csrftoken=host-csrf", "sessionid=host-session", "theme=dark"])
+        }
+    }
+
+    /// Domain matching is RFC 6265's: a leading dot covers subdomains, a host-only domain only
+    /// itself, and a look-alike suffix never matches.
+    func testCookieDomainMatching() {
+        XCTAssertTrue(cookieDomain(".llun.dev", matches: "docs.llun.dev"))
+        XCTAssertTrue(cookieDomain(".llun.dev", matches: "llun.dev"))
+        XCTAssertTrue(cookieDomain("DOCS.llun.dev", matches: "docs.LLUN.dev"))
+        XCTAssertFalse(cookieDomain("llun.dev", matches: "docs.llun.dev"))
+        XCTAssertFalse(cookieDomain(".un.dev", matches: "docs.llun.dev"))
+        XCTAssertFalse(cookieDomain(".docs.llun.dev", matches: "llun.dev"))
+        XCTAssertFalse(cookieDomain("sso.llun.dev", matches: "docs.llun.dev"))
     }
 }
