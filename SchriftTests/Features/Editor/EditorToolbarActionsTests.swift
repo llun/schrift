@@ -49,6 +49,19 @@ final class EditorToolbarActionsTests: XCTestCase {
         XCTAssertTrue(nativeOpenListsChildren(route: .unavailable(.openFailed)))
         XCTAssertTrue(nativeOpenListsChildren(route: .readOnly(.offlineCached)))
     }
+
+    /// A conflict 404 or a landed deletion keeps the `.native` route while the page is marked
+    /// unavailable, so the route alone would leave an inert "Add a subpage" (and drawer "New
+    /// page") on screen. Every other route keeps it, as before.
+    func testAddChildIsOfferedOnlyWhileThePageIsAvailable() {
+        XCTAssertFalse(nativeOffersAddChild(route: .unavailable(.noLongerAvailable), isUnavailable: true))
+        XCTAssertFalse(
+            nativeOffersAddChild(route: .loading, isUnavailable: true),
+            "a gone page whose route stays `.native` offers nothing")
+        XCTAssertTrue(nativeOffersAddChild(route: .loading, isUnavailable: false))
+        XCTAssertTrue(nativeOffersAddChild(route: .unavailable(.openFailed), isUnavailable: false))
+        XCTAssertTrue(nativeOffersAddChild(route: .readOnly(.offlineCached), isUnavailable: false))
+    }
 }
 
 // MARK: - Outline hand-off

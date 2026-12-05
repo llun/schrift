@@ -406,7 +406,10 @@ struct NativeDocumentShellView: View {
         _pagesTreeViewModel = State(
             initialValue: PagesTreeViewModel(
                 rootID: viewModel.documentID, client: viewModel.client, cache: childrenCache,
-                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser))
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                // The drawer's root is this screen's document, so the editor's own gone state
+                // is the signal its "New page" guard needs.
+                isParentUnavailable: { $0 == viewModel.documentID && viewModel.isUnavailable }))
     }
 
     var body: some View {
@@ -829,7 +832,7 @@ struct NativeDocumentShellView: View {
     private var subpagesSection: some View {
         EditorSubpagesSection(
             viewModel: viewModel,
-            showsAddSubpage: nativeOpenListsChildren(route: route),
+            showsAddSubpage: nativeOffersAddChild(route: route, isUnavailable: viewModel.isUnavailable),
             subpageSwipe: $subpageSwipe,
             documentPendingUndo: $documentPendingUndo,
             subpagePendingDeleteConfirmation: $subpagePendingDeleteConfirmation,
@@ -1007,6 +1010,7 @@ struct NativeDocumentShellView: View {
         PagesTreeDrawer(
             viewModel: pagesTreeViewModel,
             rootTitle: viewModel.title.isEmpty ? loc[.common_untitled] : viewModel.title,
+            showsNewPage: nativeOffersAddChild(route: route, isUnavailable: viewModel.isUnavailable),
             onOpen: { document in
                 guard !viewModel.isDeletePending(document) else {
                     isPresentingPagesTree = false
