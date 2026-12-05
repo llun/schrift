@@ -829,7 +829,7 @@ struct NativeFormattingBar: View {
             } label: {
                 Label(loc[.native_editor_attach_photos], systemImage: "photo.on.rectangle")
             }
-            .disabled(!input.canInsertMediaBlock)
+            .disabled(!input.canInsertMediaBlock || !input.canAcceptMediaDrop)
             ForEach(NativeAttachChoice.allCases) { choice in
                 Button {
                     input.insertMediaBlock(node: choice.node)
@@ -845,11 +845,16 @@ struct NativeFormattingBar: View {
         .accessibilityIdentifier("nativeEditor.format.attach")
     }
 
-    /// A picked item as the block it becomes: a movie is a video block, anything
-    /// else an image block. A video is copied out of the picker's temporary file
-    /// before the transfer returns, then read and removed.
+    /// A picked item as the block it becomes: an image when any of its types is
+    /// an image (a Live Photo lists its paired movie too), a video when only a
+    /// movie type is offered, anything else an image. A video is copied out of
+    /// the picker's temporary file before the transfer returns, then read and
+    /// removed.
     private static func pickedMedia(_ item: PhotosPickerItem) -> (node: String, source: NativeMediaUploads.Source) {
-        guard item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) else {
+        let types = item.supportedContentTypes
+        guard !types.contains(where: { $0.conforms(to: .image) }),
+            types.contains(where: { $0.conforms(to: .movie) })
+        else {
             return ("image", .photo { try await item.loadTransferable(type: Data.self) })
         }
         return (

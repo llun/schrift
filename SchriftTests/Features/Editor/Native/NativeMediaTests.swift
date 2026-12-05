@@ -349,7 +349,8 @@ final class NativeMediaTests: NativeEditingTestCase {
     // MARK: - The Attach menu's Photos & videos pick
 
     /// A mixed pick inserts one block per item, in pick order (an image for a
-    /// photo, a video for a movie), and starts one upload per block.
+    /// photo, a video for a movie), and starts one upload per block, each named
+    /// for the item that went into it.
     func testAPickedBatchInsertsOneBlockPerItemInOrderAndStartsEachUpload() async throws {
         let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
         addTeardownBlock { await harness.close() }
@@ -359,26 +360,58 @@ final class NativeMediaTests: NativeEditingTestCase {
 
         // Held at the gate so every block is still preparing when the batch settles.
         let gate = Latch()
+        let photo = testJPEGDataWithGPSMetadata(width: 8, height: 8)
+        let movie = try await testMOVDataWithLocationAndDeviceMetadata()
         let heldPhoto: NativeMediaUploads.Source = .photo {
             await gate.passing()
-            return nil
+            return photo
         }
-        let heldVideo: NativeMediaUploads.Source = .file {
+        let heldClipA: NativeMediaUploads.Source = .file {
             await gate.passing()
-            return nil
+            return PreparedAttachmentFile(fileName: "clipA.mov", contentType: "video/quicktime", data: movie)
+        }
+        let heldClipB: NativeMediaUploads.Source = .file {
+            await gate.passing()
+            return PreparedAttachmentFile(fileName: "clipB.mov", contentType: "video/quicktime", data: movie)
         }
         let picked: [(node: String, source: NativeMediaUploads.Source)] = [
-            ("image", heldPhoto), ("video", heldVideo), ("image", heldPhoto),
+            ("image", heldPhoto), ("video", heldClipA), ("video", heldClipB),
         ]
         let posted = await harness.run { harness.input.insertPickedMedia(picked) }
         XCTAssertTrue(posted)
         let blocks = harness.session.surface.blocks
-        XCTAssertEqual(blocks.map(\.node), ["paragraph", "image", "video", "image", "paragraph"])
+        XCTAssertEqual(blocks.map(\.node), ["paragraph", "image", "video", "video", "paragraph"])
         XCTAssertEqual(blocks[1].id, "q", "the empty paragraph became the first item in place")
         XCTAssertEqual(uploads.preparing, Set(blocks[1...3].map(\.id)), "one upload per block")
         gate.open()
         await waitUntil { uploads.preparing.isEmpty }
+        // Each block's queued upload is named for the item that went into it: a
+        // reversed batch would put clipB in the image block.
+        XCTAssertEqual(uploads.record(blocks[1].id)?.native?.fileName, "photo.jpg")
+        XCTAssertEqual(uploads.record(blocks[2].id)?.native?.fileName, "clipA.mov")
+        XCTAssertEqual(uploads.record(blocks[3].id)?.native?.fileName, "clipB.mov")
         try await assertConsistent(harness, localCommands: 1)
+    }
+
+    /// A pick while the editor cannot format (a frozen document) is refused with
+    /// the input-unavailable notice, not the storage-failure one, and inserts
+    /// nothing.
+    func testAPickWhileTheEditorCannotFormatSetsTheInputUnavailableNotice() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes"), paragraph("q", "")])
+        addTeardownBlock { await harness.close() }
+        let uploads = try makeUploads(harness)
+        harness.input.mediaUploads = uploads
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+        harness.session.freezeAuthoring()
+
+        let posted = await harness.run {
+            harness.input.insertPickedMedia([("image", .photo { nil })])
+        }
+        XCTAssertFalse(posted)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_input_unavailable)
+        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "paragraph"])
+        XCTAssertTrue(uploads.preparing.isEmpty)
+        try await assertConsistent(harness, localCommands: 0, expectedEditable: false)
     }
 
     /// A cancelled pick settles empty: nothing is inserted and no upload starts.
@@ -397,7 +430,8 @@ final class NativeMediaTests: NativeEditingTestCase {
     }
 
     /// The document's uploads over a real coordinator for the harness's scope.
-    /// Nothing is queued: the picked sources answer nil.
+    /// Its `nativeSessions` is nil, so a queued upload waits instead of reaching
+    /// the network.
     private func makeUploads(_ harness: Harness) throws -> NativeMediaUploads {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "NativeMediaPicked.\(UUID().uuidString)"

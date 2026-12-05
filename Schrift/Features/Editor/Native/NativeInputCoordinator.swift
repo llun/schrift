@@ -2136,7 +2136,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// nothing.
     @discardableResult
     func insertPickedMedia(_ items: [(node: String, source: NativeMediaUploads.Source)]) -> Bool {
-        guard canFormat, tableMove == nil, tableKey == nil, !items.isEmpty else { return false }
+        guard tableMove == nil, tableKey == nil, !items.isEmpty else { return false }
         guard items.count <= NativeMediaDropPaste.maxItemsPerOperation else {
             noticeKey = .native_editor_media_drop_limit
             return false
