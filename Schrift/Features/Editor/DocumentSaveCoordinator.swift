@@ -1868,6 +1868,7 @@ final class DocumentSaveCoordinator {
     func retryPendingAttachment(localID: UUID) {
         guard var record = pendingAttachments[localID], record.failedAt != nil else { return }
         record.failedAt = nil
+        nativeUploadProgress[localID] = nil
         updatePendingAttachment(record)
         Task { await syncPendingDrafts() }
     }
@@ -1891,7 +1892,10 @@ final class DocumentSaveCoordinator {
         }.map(\.localID)
         guard !localIDs.isEmpty else { return }
         attachmentStore.remove(localIDs: localIDs)
-        for localID in localIDs { pendingAttachments[localID] = nil }
+        for localID in localIDs {
+            pendingAttachments[localID] = nil
+            nativeUploadProgress[localID] = nil
+        }
         pendingAttachmentsVersion += 1
         syncBackupExclusion(for: documentID)
     }
@@ -1923,12 +1927,28 @@ final class DocumentSaveCoordinator {
         cachedServerConfig()?.documentImageMaxSize.flatMap { $0 > 0 ? $0 : nil }
             ?? ServerConfig.defaultDocumentImageMaxSize
     }
-    /// Native records whose run is under way: one runner per record, so a pass and a queue kick
-    /// never upload the same bytes twice.
-    private var nativeRuns: Set<UUID> = []
+    /// Native records whose run is under way: one runner per record, keyed to a per-run token so a
+    /// stale progress callback from a finished attempt can never overwrite a retry.
+    private var nativeRuns: [UUID: UUID] = [:]
     /// Native records a run left behind for a later pass (offline, a gate, a busy block): their
     /// cards say they wait rather than upload (review Y3). In memory: a relaunch runs them anyway.
     private(set) var nativeWaiting: Set<UUID> = []
+    /// In-memory upload fraction (0...1) per active native attachment; never persisted to disk.
+    private(set) var nativeUploadProgress: [UUID: Double] = [:]
+
+    /// Records a throttled progress fraction for an active upload run; ignores stale tokens,
+    /// completed/failed records, and out-of-order regressions.
+    func updateNativeUploadProgress(_ localID: UUID, runToken: UUID, fraction: Double) {
+        guard nativeRuns[localID] == runToken,
+            let record = pendingAttachments[localID],
+            record.failedAt == nil,
+            record.uploadedURLString == nil,
+            fraction.isFinite
+        else { return }
+        let clamped = min(max(fraction, 0), 1)
+        guard (nativeUploadProgress[localID] ?? -1) < clamped else { return }
+        nativeUploadProgress[localID] = clamped
+    }
 
     /// Queues a native media upload (PR13b), online or offline alike: bytes, then the record, then
     /// the run starts at once. Nil when nothing was queued (the store is unreadable, the bytes did
@@ -1986,11 +2006,14 @@ final class DocumentSaveCoordinator {
     /// that landed before the record went is refused by its own slot (the url changed), so a block
     /// never gets a second photo.
     private func runNativeAttachment(_ localID: UUID, isCurrent: (@Sendable () -> Bool)?) async {
-        guard !nativeRuns.contains(localID) else { return }
-        nativeRuns.insert(localID)
+        guard nativeRuns[localID] == nil else { return }
+        let runToken = UUID()
+        nativeRuns[localID] = runToken
         nativeWaiting.remove(localID)
+        nativeUploadProgress[localID] = nil
         defer {
-            nativeRuns.remove(localID)
+            if nativeRuns[localID] == runToken { nativeRuns[localID] = nil }
+            nativeUploadProgress[localID] = nil
             if let left = pendingAttachments[localID], left.failedAt == nil { nativeWaiting.insert(localID) }
         }
         guard let record = pendingAttachments[localID], let target = record.native, record.failedAt == nil,
@@ -2017,7 +2040,12 @@ final class DocumentSaveCoordinator {
                 maxAttempts: mediaCheckMaxAttempts, retryInterval: mediaCheckRetryInterval, isCurrent: isCurrent)
             let answered: String?
             do {
-                answered = try await upload(record.documentID, target.fileName, target.contentType, bytes)
+                answered = try await upload(record.documentID, target.fileName, target.contentType, bytes) {
+                    [weak self] fraction in
+                    Task { @MainActor [weak self] in
+                        self?.updateNativeUploadProgress(localID, runToken: runToken, fraction: fraction)
+                    }
+                }
             } catch let error as DocsAPIError {
                 // A 413 is the server's own cap; a transient failure while online is the user's
                 // to retry now. Offline, or with an expired session, the next pass carries it.
@@ -2203,6 +2231,7 @@ final class DocumentSaveCoordinator {
             // one the re-POST makes, and its 404 says nothing about that one.
             attachment.uploadedURLString = nil
             attachment.failedAt = nil
+            nativeUploadProgress[attachment.localID] = nil
             updatePendingAttachment(attachment)
         }
     }
@@ -2218,6 +2247,7 @@ final class DocumentSaveCoordinator {
         let documentID = pendingAttachments[localID]?.documentID
         attachmentStore.remove(localID: localID)
         pendingAttachments[localID] = nil
+        nativeUploadProgress[localID] = nil
         pendingAttachmentsVersion += 1
         if let documentID {
             syncBackupExclusion(for: documentID)
@@ -4808,6 +4838,7 @@ final class DocumentSaveCoordinator {
     private func markAttachmentFailed(localID: UUID) {
         guard var record = pendingAttachments[localID], record.failedAt == nil else { return }
         record.failedAt = Date()
+        nativeUploadProgress[localID] = nil
         updatePendingAttachment(record)
     }
 

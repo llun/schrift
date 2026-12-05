@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // MARK: - Models
 
@@ -67,6 +68,70 @@ func isSameOriginPath(_ path: String) -> Bool {
     path.hasPrefix("/") && !path.hasPrefix("//") && URLComponents(string: path)?.scheme == nil
 }
 
+// MARK: - Upload progress
+
+/// Turns `URLSessionTaskDelegate` send callbacks into clamped 0...1 fractions, throttled on
+/// URLSession's delegate queue so fast uploads do not flood the main actor.
+final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private struct State {
+        var lastFraction: Double?
+        var lastEmitted: ContinuousClock.Instant?
+    }
+
+    private let fallbackTotalBytes: Int64
+    private let minInterval: Duration
+    private let minDelta: Double
+    private let now: @Sendable () -> ContinuousClock.Instant
+    private let onProgress: @Sendable (Double) -> Void
+    private let state = Mutex(State())
+
+    init(
+        totalBytes: Int64,
+        minInterval: Duration = .milliseconds(100),
+        minDelta: Double = 0.01,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) {
+        self.fallbackTotalBytes = totalBytes
+        self.minInterval = minInterval
+        self.minDelta = minDelta
+        self.now = now
+        self.onProgress = onProgress
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64, totalBytesExpectedToSend: Int64
+    ) {
+        record(totalBytesSent: totalBytesSent, totalBytesExpectedToSend: totalBytesExpectedToSend)
+    }
+
+    func record(totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        let expected = totalBytesExpectedToSend > 0 ? totalBytesExpectedToSend : fallbackTotalBytes
+        guard expected > 0 else { return }
+        let fraction = min(max(Double(totalBytesSent) / Double(expected), 0), 1)
+        let shouldEmit = state.withLock { state -> Bool in
+            let timestamp = now()
+            let emit: Bool
+            if let lastFraction = state.lastFraction, let lastEmitted = state.lastEmitted {
+                emit =
+                    (fraction >= 1.0 && lastFraction < 1.0)
+                    || (abs(fraction - lastFraction) >= minDelta && (timestamp - lastEmitted) >= minInterval)
+            } else {
+                emit = true
+            }
+            if emit {
+                state.lastFraction = fraction
+                state.lastEmitted = timestamp
+            }
+            return emit
+        }
+        if shouldEmit {
+            onProgress(fraction)
+        }
+    }
+}
+
 // MARK: - Endpoints
 
 extension DocsAPIClient {
@@ -77,17 +142,20 @@ extension DocsAPIClient {
     /// inline). Returns the raw `file` string: a media-check path, not a URL.
     /// `isCurrent` (PR13a review V1): asked when the request is built; false sends nothing.
     func uploadAttachment(
-        documentID: UUID, fileName: String, contentType: String, data: Data, isCurrent: (@Sendable () -> Bool)? = nil
+        documentID: UUID, fileName: String, contentType: String, data: Data,
+        isCurrent: (@Sendable () -> Bool)? = nil, onProgress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> String {
         let boundary = "schrift-" + UUID().uuidString
         guard
             let body = multipartFormDataBody(
                 boundary: boundary, fieldName: "file", fileName: fileName, contentType: contentType, fileData: data)
         else { throw DocsAPIError.network("Invalid multipart metadata") }
+        let delegate = onProgress.map { UploadProgressDelegate(totalBytes: Int64(body.count), onProgress: $0) }
         let response: AttachmentUploadResponse = try await send(
             path: "documents/\(documentID.uuidString.lowercased())/attachment-upload/",
             method: "POST", body: body,
-            contentType: "multipart/form-data; boundary=\(boundary)", isCurrent: isCurrent)
+            contentType: "multipart/form-data; boundary=\(boundary)", isCurrent: isCurrent,
+            delegate: delegate, useUploadTask: true)
         return response.file
     }
 

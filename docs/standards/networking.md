@@ -107,7 +107,9 @@
 - **Attachments** (`AttachmentEndpoints.swift`): `POST documents/{id}/attachment-upload/`
   is multipart with **exactly one field, `file`** — `file_name`/`content_type`/
   `expected_extension`/`is_unsafe` are computed server-side and are *not* client
-  fields. Its `201` returns a server-relative **media-check path**, not a media
+  fields — sent through `send(..., useUploadTask: true)` (`URLSession.upload(for:from:delegate:)`)
+  so callers can attach `UploadProgressDelegate` (Mutex-throttled to ≤10 Hz and ≥1% steps, falling
+  back to body length when expected total is unknown). Its `201` returns a server-relative **media-check path**, not a media
   URL: `GET` that path until `{"status":"ready","file":"/media/{key}"}`, then embed
   the **absolute** `https://{host}/media/{key}` (what the web client persists, and
   what `extract_attachments()` regex-matches). The multipart body builder is a pure
