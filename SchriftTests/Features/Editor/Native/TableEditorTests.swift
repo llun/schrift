@@ -4,6 +4,7 @@ import UIKit.UIGestureRecognizerSubclass
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A long press whose state and location the test sets, to drive the editor's drag handler.
 private final class FakePress: UILongPressGestureRecognizer {

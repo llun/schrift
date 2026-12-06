@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocumentMoveClientTests: XCTestCase {
     private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!

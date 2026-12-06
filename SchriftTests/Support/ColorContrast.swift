@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// WCAG relative luminance of a raw `0xRRGGBB` value.
 func relativeLuminance(_ hex: UInt32) -> Double {

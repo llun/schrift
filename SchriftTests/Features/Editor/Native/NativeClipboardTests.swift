@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR04b's plain-text clipboard, through the view's own `copy:`/`cut:`/
 /// `paste:` actions: copy is one line per block and writes nothing; cut is copy

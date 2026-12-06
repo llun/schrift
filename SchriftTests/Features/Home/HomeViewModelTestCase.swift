@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared fixtures and wiring for the `HomeViewModel…Tests` classes (one per concern). Holds no tests.
 @MainActor

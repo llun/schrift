@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `BlockNoteAlignment.align` decides which server blocks the Docs 6 save leaves untouched,
 /// which it reconciles in place, and which it removes or inserts. Each case pins one rule.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Parsing and serializing `BlockKind.attachment`.
 ///

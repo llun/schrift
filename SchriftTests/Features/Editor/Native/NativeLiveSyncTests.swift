@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A y-websocket relay in memory, like Docs 6's collaboration server: it holds
 /// its own replica, sends SyncStep1 when a socket connects, answers a step1

@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06d: the block menu's subtree commands (move up/down, duplicate, delete,
 /// insert above/below) are one durable clone-and-delete or insert command

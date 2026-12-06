@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocsAPIErrorTests: XCTestCase {
     /// The 401 → `sessionExpired` mapping is exercised end to end by `DocsAPIClientTests`.

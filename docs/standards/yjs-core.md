@@ -1,6 +1,6 @@
-# The Yjs CRDT core (`Core/Yjs`) — the live replica
+# The Yjs CRDT core (`Yjs/` in SchriftCore) — the live replica
 
-Separate from the from-scratch save encoder below, `Core/Yjs` holds a hand-written
+Separate from the from-scratch save encoder below, the package's `Yjs/` holds a hand-written
 Yjs **replica** (struct store + YATA integration) for live collaboration. Rules
 that are easy to violate and expensive to discover:
 
@@ -233,7 +233,7 @@ that are easy to violate and expensive to discover:
   the scanner is unchanged (see the inline-scanner rules under "Editor & the
   on-device save").
 - **The local-edit write path (`YWrite`, `TextSpanDiff`, `BlockNoteWrite`) is
-  pure `Core/Yjs`; the incremental save wires it in.** `YWrite` is the
+  pure `Yjs/`; the incremental save wires it in.** `YWrite` is the
   local-mutation primitive layer — list insert/delete (`typeListInsertGenericsAfter`/
   `typeListInsertGenerics`/`typeListDelete`) and map set (`typeMapSet`), each a
   faithful transliteration that mints local `YItem`s and integrates them through the

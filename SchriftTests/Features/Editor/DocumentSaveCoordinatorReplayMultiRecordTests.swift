@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay across more than one record: one record's skip, failure or deletion
 /// must not affect its siblings.

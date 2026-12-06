@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests for `YBlockProjection.project` — the structural walk that projects a
 /// live Yjs replica back into BlockNote blocks (B5, the read side of the live

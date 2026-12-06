@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Step 3 of native inline pickers (`PR13c2`): `NativeEditorOpen.canMention`,
 /// `EditorViewModel.nativePageLinkCandidates()`, `NativeMentionPickerView`,

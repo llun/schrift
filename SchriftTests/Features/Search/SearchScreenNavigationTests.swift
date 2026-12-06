@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Hosted coverage for Search's system field when it is a pushed destination. This catches
 /// lifecycle changes (including search dismissal clearing text) that a model-only test misses.

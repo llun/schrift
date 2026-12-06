@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ButtonStyleResolverTests: XCTestCase {
     private let variants: [ButtonVariant] = [.primary, .secondary, .tertiary, .outline]

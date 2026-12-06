@@ -43,8 +43,9 @@ Schrift is a SwiftUI app with **zero third-party dependencies** — SwiftUI view
 The one surprising piece: the Docs backend stores content as an opaque base64
 **Yjs CRDT** blob and has no markdown write endpoint, so Schrift saves by
 converting the editor's markdown to a Yjs update **on-device** — a hand-written
-lib0/Yjs-v1 encoder in [`Schrift/Core/Yjs`](Schrift/Core/Yjs) — and `PATCH`ing the
-bytes directly. See the design spec's "Editing & save mechanism" for details.
+lib0/Yjs-v1 encoder in the [`SchriftCore` package](Packages/SchriftCore) — and
+`PATCH`ing the bytes directly. See the design spec's "Editing & save mechanism"
+for details.
 
 ## Code standards
 
@@ -106,7 +107,7 @@ toolchain; config in [`.swift-format`](.swift-format)). CI rejects unformatted
 code, so format before pushing:
 
 ```sh
-swift format --recursive --in-place Schrift SchriftTests SchriftUITests
+swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages
 ```
 
 ## Distribution (TestFlight)

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Slice B: the production open route types into a durable replica behind the
 /// default-off switch, saves through the coordinator and refuses stale accounts.

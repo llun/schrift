@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR12b against real BlockNote 0.56 (`BlockNoteColumnStructureCaptures`):
 /// every column-structure command, Move up/down next to and inside a group

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class LoadFreshnessTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_000_000)

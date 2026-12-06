@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Records every socket the manager builds, and the request used, so tests can
 /// inspect handshakes and reconnects. Lock-guarded because the factory is

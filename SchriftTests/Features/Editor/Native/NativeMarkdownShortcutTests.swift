@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR09: markdown typing shortcuts in the native editor. A paragraph that
 /// starts with a markdown prefix converts as its trailing space is typed, the

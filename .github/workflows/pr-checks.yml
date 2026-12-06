@@ -68,11 +68,25 @@ jobs:
       - name: Check formatting
         run: |
           swift format --version
-          swift format --recursive --in-place Schrift SchriftTests SchriftUITests
+          swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages
           if ! git diff --exit-code -- '*.swift'; then
-            echo "::error::Swift sources are not formatted. Run: swift format --recursive --in-place Schrift SchriftTests SchriftUITests"
+            echo "::error::Swift sources are not formatted. Run: swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages"
             exit 1
           fi
+
+      # SchriftCore is shared with the planned Mac (Catalyst) and watchOS apps: build it for
+      # both so a UIKit/WebKit-only API in it fails here, not when those targets arrive.
+      - name: Build SchriftCore for watchOS and Mac Catalyst
+        working-directory: Packages/SchriftCore
+        run: |
+          set -o pipefail
+          formatter=cat
+          command -v xcbeautify >/dev/null && formatter=xcbeautify
+          for destination in "generic/platform=watchOS Simulator" "generic/platform=macOS,variant=Mac Catalyst"; do
+            xcodebuild build -scheme SchriftCore -destination "$destination" \
+              -derivedDataPath "$RUNNER_TEMP/CoreDerivedData" COMPILER_INDEX_STORE_ENABLE=NO \
+              | "$formatter"
+          done
 
       - name: Install XcodeGen
         run: brew install xcodegen

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The Profile row's own title, which is the email and not `accountDisplayName` (the handoff
 /// puts the address there). Blank-vs-absent is the whole point: a server sending `""` used to

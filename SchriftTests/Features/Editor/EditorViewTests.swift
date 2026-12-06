@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class EditorViewTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_000_000)

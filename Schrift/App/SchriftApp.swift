@@ -28,7 +28,7 @@ struct SchriftApp: App {
         let storedServer = SessionStore.storedServerURL().flatMap(siteOrigin(for:))
         // After the forget, so the restored cookies are never paired with an account learned
         // from an unconfirmed handover.
-        let sessionStore = SessionStore()
+        let sessionStore = SessionStore.withAppStores()
         _sessionStore = State(initialValue: sessionStore)
         // Before any sign-in can name an account: work and bodies from earlier builds carry no
         // account, so they go to the one signed in now, and nobody's when none is known. Drafts

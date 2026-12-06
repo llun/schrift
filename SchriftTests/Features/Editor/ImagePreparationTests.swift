@@ -5,6 +5,7 @@ import XCTest
 import zlib
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ImagePreparationTests: XCTestCase {
     func testDownscalesLargeImagesToMaxEdge() throws {

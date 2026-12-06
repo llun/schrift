@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06a: Tab / Shift-Tab and the bar's Indent / Outdent are one durable
 /// clone-and-delete tree move each (BlockNote's `nestBlock`/`unnestBlock`),

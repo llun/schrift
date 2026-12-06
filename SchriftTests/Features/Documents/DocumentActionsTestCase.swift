@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared environment for the `DocumentActions…Tests` classes (delete, pin, move). Holds no tests.
 @MainActor

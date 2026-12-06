@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Loading the server's search results past their first page (`loadMore`). The on-device
 /// matches are not paged.

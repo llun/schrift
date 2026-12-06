@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared fixtures for the `DocumentSaveCoordinator*Tests` suites that exercise the coordinator
 /// through a stubbed save pipeline (save, conflict, marker, rename and live-snapshot suites). Holds

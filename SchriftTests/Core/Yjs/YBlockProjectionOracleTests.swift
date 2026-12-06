@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Web-authored oracle fixtures for `YBlockProjection` (B5 Task 6) — replica
 /// shapes the app's own encoder (`MarkdownYjs`/`BlockNoteYjs`) can never

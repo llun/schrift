@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DraftSyncDecisionTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_000_000)

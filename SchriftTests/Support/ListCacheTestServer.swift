@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The server the list caches in tests are bound to (production binds each to its client's
 /// `serverOrigin`). The tests that are about server scoping pass `serverOrigin:` themselves.

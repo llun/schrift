@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR04b: a replacement over a range that may span blocks is one durable
 /// command in one grouped transaction (delete the span, join the first and

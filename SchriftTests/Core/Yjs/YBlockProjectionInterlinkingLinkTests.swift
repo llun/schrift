@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures for the web editor's `interlinkingLinkInline` custom inline
 /// node (B5 Task 5) — captured from real **yjs@13.6.31**, not hand-built:

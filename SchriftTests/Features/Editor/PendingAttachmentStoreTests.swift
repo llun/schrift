@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The queued-photo store: records in UserDefaults, bytes as backup-included files, and the
 /// quarantine discipline that keeps a schema slip from destroying photos nothing else holds.

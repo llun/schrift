@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The durable owner marker's effect on the coordinator: a native-owned document
 /// is never written by the classic writer, and an explicit discard removes the

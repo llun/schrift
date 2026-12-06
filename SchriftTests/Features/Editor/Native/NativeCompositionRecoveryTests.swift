@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Provisional IME text is persisted beside the journal, never in it: no
 /// outbox entry, no broadcast, no automatic commit after a crash. A relaunch

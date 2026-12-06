@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Token values themselves are visual and are checked in the `#Preview` catalogs and the Sketch library;
 /// these tests pin only the relationships the design system promises and that an edit could break.

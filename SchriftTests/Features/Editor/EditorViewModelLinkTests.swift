@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `openLinkedDocument` — resolving a `/docs/<uuid>/` link tapped in the reading
 /// surface into the `Document` the view pushes. The URL classification it acts on

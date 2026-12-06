@@ -2,6 +2,7 @@ import CoreGraphics
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure pieces of `Skeleton`'s shimmer. That the sweep looks right is a device question;
 /// that it stops under Reduce Motion and stays inside one pass is not.

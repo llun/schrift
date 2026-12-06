@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A 404 is not proof of a deletion. Older docs backends have no `formatted-content/` route
 /// at all, and every 404 maps to `.notFound`, so a whole server's documents used to render as

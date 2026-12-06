@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The account `signedInDraftStore` signs in, for a fixture that does not care which.
 let fixtureSignedInUserID = UUID(uuidString: "5E5E5E5E-5E5E-4E5E-8E5E-5E5E5E5E5E5E")!

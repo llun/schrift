@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Verbatim copy of the pre-optimization `[Character]` parser from `origin/main`,
 /// kept strictly in `SchriftTests` as a differential-testing oracle.

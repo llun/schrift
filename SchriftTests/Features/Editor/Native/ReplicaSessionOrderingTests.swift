@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A gate a background thread waits at until the test opens it; once open it
 /// stays open (it latches), so nothing can strand behind it.
@@ -300,12 +301,17 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
     /// The main-actor editor files never name the live graph's types, and the
     /// session file has no unchecked sendability.
     func testMainActorFilesDoNotReferenceTheLiveGraph() throws {
-        let native = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Schrift/Features/Editor/Native")
-        let files = try FileManager.default.contentsOfDirectory(at: native, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
-        XCTAssertFalse(files.isEmpty)
+        let native = root.appendingPathComponent("Schrift/Features/Editor/Native")
+        // The native editor's UI-free files moved to the SchriftCore package; scan both.
+        let files = try [native, root.appendingPathComponent("Packages/SchriftCore/Sources/SchriftCore/Editor/Native")]
+            .flatMap { folder in
+                let swift = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "swift" }
+                XCTAssertFalse(swift.isEmpty, folder.path)
+                return swift
+            }
         // Owner decision (PR08): the save capture's throwaway decode stays on main.
         let exempt: Set<String> = ["ReplicaSaveAdapter.swift"]
         let forbidden = ["YDoc", "DocumentEngine", "YUndoManager", "ReplicaHistory"]

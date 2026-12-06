@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay's migration when the *server* id is live too: deferral while an editor,
 /// queued save or in-flight save holds it, draft adoption and the conflict/baseline rules.

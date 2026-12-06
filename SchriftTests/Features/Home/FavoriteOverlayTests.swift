@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class FavoriteOverlayTests: XCTestCase {
     private func document(_ id: UUID, isFavorite: Bool = false) -> Document {

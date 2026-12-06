@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Deletions queued while the server could not be reached: the tombstone mirror, and the
 /// suppressions that keep every other pipeline off a document the user has asked to delete.

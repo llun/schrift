@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The on-device half of Search: results from the cached lists before (and without) the server.
 @MainActor

@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Step 3 of PR14: exact `.source` block previews (labelled as source, no
 /// rendering, no syntax-validity claims) and `.math` inline chips (Dynamic Type,

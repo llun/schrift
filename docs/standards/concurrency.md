@@ -5,7 +5,7 @@
   `ObservableObject`/`@Published`/Combine.
 - **Networking** is a single `actor DocsAPIClient`; every endpoint method is
   `async throws` and runs on the actor.
-- **Pure logic layers** (`Core/Yjs`, markdown parser/serializer, design-system
+- **Pure logic layers** (`Yjs/` in the package, markdown parser/serializer, design-system
   style resolvers, path/query builders) use **no concurrency annotations** — they
   are synchronous, side-effect-free value code (caseless `enum` namespaces +
   `static`/free functions over `Sendable` value types) callable from any
@@ -18,7 +18,7 @@
     and stays synchronous, but it is **not `Sendable`** and must not be made so:
     a replica is mutable shared state, so exactly one owner may touch it — the
     **main actor**, through `DocumentCollaborationManager` (`@MainActor final
-    class`, `Schrift/Core/Collaboration/DocumentCollaborationManager.swift`),
+    class`, `Collaboration/DocumentCollaborationManager.swift` in the package),
     which holds one `YDoc` per document (C1). The native route instead
     has a separate owner off the main actor, `actor DocumentReplicaSession`
     (PR08b); it never attaches to the manager's replica. Pass updates and
@@ -27,7 +27,7 @@
   - **The document engine and its native history are confined, not isolated**
     (PR08a). `DocumentEngine` and `ReplicaHistory` carry no actor annotation (a
     plain `deinit`; `DocumentEngineBoundaryTests` fails on `@MainActor` in
-    `Engine/`): each belongs to whichever domain creates it with its replica, the
+    `Editor/Engine/`): each belongs to whichever domain creates it with its replica, the
     main actor today. They are not `Sendable`; their outputs are, compiler-checked
     with no `@unchecked`: `BlockPatch`, `BlockChange`, `TextDelta`, `BlockSnapshot`,
     `BlockPatchOrigin`, `EditorPosition`, `EditorSelection`,

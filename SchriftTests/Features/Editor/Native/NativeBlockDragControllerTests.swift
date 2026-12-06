@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Unit and coordinator tests for `NativeBlockDragController` and its pure
 /// slot/depth, auto-scroll, handle-visibility, and announcement helpers.

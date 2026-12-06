@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The origin-pinned WebSocket URL / header builders. The dialed URL must always
 /// derive from the user's server origin (never a config value), map the scheme

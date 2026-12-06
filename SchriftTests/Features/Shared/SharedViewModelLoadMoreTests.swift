@@ -2,6 +2,7 @@ import Observation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Loading Shared past its first page (`loadMore`), and the header's server total.
 @MainActor

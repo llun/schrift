@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `DocumentReplicaSession.validateInstallable` is the gate the keep-server
 /// conflict path runs before it discards the local replica: it must accept

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class BlockNoteWriterOracleTests: XCTestCase {
     typealias Checkpoint = (label: String, updateBase64: String, xml: String)

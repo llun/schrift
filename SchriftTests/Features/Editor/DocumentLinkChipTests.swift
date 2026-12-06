@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The page chip is drawn by two frameworks, so what keeps them identical is
 /// the shared geometry: the slot width both surfaces reserve, the icon band both

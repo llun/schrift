@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Unit tests for the live store's mutable content model (`YContent.swift`) — the
 /// per-kind `length`/`isCountable`/`ref` table and the two operations the store

@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Step 2 of native inline pickers (`PR13c2`): coordinator trigger tracking,
 /// slash "Link a page" replacement without persisted `mentionSearchInline`,

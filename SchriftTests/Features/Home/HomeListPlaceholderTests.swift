@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class HomeListPlaceholderTests: XCTestCase {
     /// The skeleton stands in only for a first load with nothing cached and nothing on screen. A cached

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared client wiring and list fixture for the `DocumentEndpoints…` client tests. Holds no tests.
 class DocumentEndpointsClientTestCase: XCTestCase {

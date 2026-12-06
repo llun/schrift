@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `InlineMarkdownWriter` is the inverse of `InlineMarkdown`'s scanner:
 /// `[InlineRun]` → markdown source. `InlineMarkdown.parse` is the oracle —

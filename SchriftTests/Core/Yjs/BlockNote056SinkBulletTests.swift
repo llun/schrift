@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Sinking a bullet into a nested list.
 /// Captured from yjs 13.6.33 + BlockNote 0.56.0 with the session-local S3 harness.

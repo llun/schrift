@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class APIDiagnosticsLogTests: XCTestCase {
     private func failure(_ statusCode: Int) -> RequestFailure {

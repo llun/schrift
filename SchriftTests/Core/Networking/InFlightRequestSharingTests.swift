@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `serverConfig()` shares a request that is already on the wire, and nothing more: no cache, so a
 /// call made after one settles always asks the server. `currentUser()` never shares.

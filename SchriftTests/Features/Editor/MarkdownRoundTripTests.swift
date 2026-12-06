@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class MarkdownRoundTripTests: XCTestCase {
     /// Any block array the editor can produce (no empty paragraphs) must

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The native editor's live gate: the server's Docs 6 collaboration socket and
 /// the document's `abilities.update`.

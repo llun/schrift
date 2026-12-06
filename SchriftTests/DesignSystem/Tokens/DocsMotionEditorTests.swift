@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The editor's micro-motion rules (`DocsMotion+Editor`). Reduce Motion removes movement —
 /// scale, slides, springs — and leaves either an instant change or a plain opacity crossfade;

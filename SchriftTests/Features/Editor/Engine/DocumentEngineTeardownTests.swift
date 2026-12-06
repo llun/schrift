@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The owner destroys the replica on a fail-safe and on a suspend teardown.
 /// The engine borrowed it, so it must let go: no hook into a destroyed store,

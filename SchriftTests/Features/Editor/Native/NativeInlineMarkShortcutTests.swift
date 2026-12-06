@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Inline markdown mark typing shortcuts in the native editor: `**x**` and
 /// `__x__` (bold), `*x*` and `_x_` (italic), `` `x` `` (code), `~~x~~` (strike).

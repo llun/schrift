@@ -5,69 +5,14 @@ Schrift/
 ├── App/                 app entry (SchriftApp), root navigation (RootView),
 │                        the tab shell lives in Features/Home/MainTabView,
 │                        AppAppearance + AppearanceStore (dark-mode preference)
-├── Core/
-│   ├── Auth/            SignedInUserStore (the account id offline creation needs),
-│   │                    CurrentUserCacheStore (the account's *displayed* profile,
-│   │                    so Profile has a name to show with no network),
-│   │                    SessionStore (persists session cookies in the Keychain and
-│   │                    exposes needsReauthentication), SessionCookies (Codable
-│   │                    HTTPCookie snapshot), WebLogin (WKWebView cookie login),
-│   │                    KeychainStore
-│   ├── Collaboration/   Hocuspocus + y-websocket/Yjs layer — pure wire
-│   │                    codecs (HocuspocusMessage, SyncMessage, AwarenessCodec),
-│   │                    origin-pinned endpoint builders (CollaborationEndpoint),
-│   │                    the WebSocket transport (WebSocketConnecting seam +
-│   │                    URLSessionWebSocket adapter, CollaborationTransport actor,
-│   │                    CollaborationEvents), the session state machine
-│   │                    (DocumentCollaborationSession: handshake, inbound
-│   │                    step2/update bytes to its owner, awareness, disconnect
-│   │                    classification), and the app-scoped
-│   │                    DocumentCollaborationManager (dials the native editor's
-│   │                    socket via nativeTransport, holds our awareness,
-│   │                    scenePhase suspend/resume, reconnect on the
-│   │                    ConnectivityMonitor edge) wired in RootView. The native
-│   │                    editor's NativeCollaborationBinding owns its replica and
-│   │                    session; nothing here tracks a per-document socket.
-│   ├── Localization/    in-code catalog: AppLanguage (11 langs), L10nKey,
-│   │                    Strings+<lang>.swift tables, LocalizationStore, PluralRule,
-│   │                    RelativeDateFormatterCache (one shared relative-date formatter
-│   │                    per locale)
-│   ├── Networking/      actor DocsAPIClient + per-feature endpoint extensions
-│   │                    (incl. AttachmentEndpoints: multipart upload + media-check;
-│   │                    VersionEndpoints: read-only version list;
-│   │                    CollaborationYDocEndpoints: ContentSaveRoute + the Docs 6
-│   │                    collaboration-server body save), Codable models,
-│   │                    DocsAPIError, CSRF, ConnectivityMonitor (NWPathMonitor →
-│   │                    the reconnect trigger for draft sync)
-│   └── Yjs/             two halves. (a) the on-device Markdown→BlockNote→Yjs
-│                        encoder that builds the base64 content payload for saves
-│                        (MarkdownYjs, BlockNoteDocument, InlineMarkdown,
-│                        YjsUpdateEncoder + its YEncoderItem/YEncoderContent model);
-│                        (b) the CRDT core — Lib0Decoder (read-side lib0 primitives,
-│                        shared with Core/Collaboration), YUpdateDecoder (v1 wire
-│                        model + byte-identical re-encode), the live replica:
-│                        YContent, YStruct/YItem/YGC/YSkip, YType/YDoc, YStructStore,
-│                        YDeleteSet, YTransaction, YStructIntegrator, YStateEncoder
-│                        (B3: encode the live store → v1 update / state vector,
-│                        byte-identical to yjs), YTextCleanup (B4: remote-change
-│                        format cleanup), YUndoManager (PR07a: yjs's
-│                        UndoManager, the native editor's history since
-│                        PR07b) — a literal transliteration of
-│                        yjs 13.6.33, gc on by default — and YBlockProjection +
-│                        InlineMarkdownWriter (B5: total, never-trapping read-out of
-│                        an integrated replica → BlockNote-vocabulary blocks →
-│                        editor markdown, with per-block fidelity flags); plus the
-│                        Docs 6 save's incremental half — BlockNoteAlignment (give
-│                        parsed blocks the server replica's ids) and
-│                        BlockNoteIncrementalSave (server state + markdown →
-│                        incremental update via BlockNoteWrite.applyEdit)
 ├── DesignSystem/
 │   ├── Tokens/          DocsColor, DocsTypography (DocsFont/DocsTracking),
 │   │                    DocsSpacing, DocsRadius, DocsMotion (Reduce Motion → animation),
 │   │                    HexColor (light+dark adaptive),
 │   │                    MaterialIcon (the app's icon set — Material Symbols)
 │   └── Components/      Avatar, AvatarGroup, Badge, Button, DocIcon, DocIdentity, DocRow, PinnedCard,
-│                        IconButton, LinkReachPill, ListRow, ListSection,
+│                        IconButton, LinkReachPill (its LinkReach classifier is in
+│                        the package's Networking/), ListRow, ListSection,
 │                        MaterialSymbol, OfflineBanner, SearchField, SheetHeader,
 │                        ShareMemberRow, Skeleton, SwipeRevealRow, Switch, TextField,
 │                        Toast (SwiftUI + style resolvers, each with light+dark hex)
@@ -96,25 +41,21 @@ Schrift/
 │   │                    attachments listing API)
 │   ├── Options/ Share/
 │   └── Editor/          native editor, save coordinator, drafts, content cache,
-│                        file attachments (AttachmentDisplay classifier +
-│                        AttachmentLoader + AttachmentCacheStore + AttachmentCardView),
+│                        file attachments (AttachmentLoader + AttachmentCardView),
 │                        Pages tree drawer (PagesTreeDrawer + PagesTreeViewModel,
 │                        lazy per-level children via the children cache; PagesDrawerPan:
 │                        the edge pull / drag-to-close, progress-driven, back-swipe aware),
 │                        the "In this document" outline + find sheet for the OPEN document
 │                        (DocumentOutline: pure outline/find/section counts/stepping;
 │                        DocumentOutlineSheet; opened from Options or Command-F),
-│                        offline sync + detect-and-ask conflicts (DraftSyncDecision,
-│                        ConflictSheetView), documents created on-device
-│                        (PendingDocumentCreateStore + the replay; Home/editor create UI),
-│                        documents deleted on-device (PendingDocumentDeleteStore + runDeletePass,
-│                        strikethrough rows + PendingDeleteUndo),
-│                        photo insert (ImagePreparation),
-│                        leaf nesting restored from the block tree (LeafNestingOverlay),
+│                        offline sync + detect-and-ask conflicts (ConflictSheetView),
+│                        documents created on-device (the replay; Home/editor create UI),
+│                        documents deleted on-device (runDeletePass, strikethrough rows +
+│                        PendingDeleteUndo), photo insert (ImagePreparation),
 │                        in-app document links (DocumentLink),
 │                        inline rendering (AttributedDocumentProjection) + link
 │                        authoring (LinkEditorSheet, the `[[` page picker: PageLinkPicker +
-│                        PageLinkPickerView) and link URL validation (MarkdownLinkEditing),
+│                        PageLinkPickerView),
 │                        the reading surface's style table (EditorBlockStyle:
 │                        EditorBlockMetrics, blockTextAppearance, editorBlockDecoration,
 │                        EditorBlockAdornment) + the shared EditorDocumentHeader and
@@ -123,7 +64,85 @@ Schrift/
 │                        BackToTopPill — see Persistence),
 │                        read-only version history (VersionHistoryViewModel,
 │                        VersionHistorySheetView — see Networking)
-└── Assets.xcassets/
+├── Assets.xcassets/
+
+Packages/SchriftCore/    local Swift package — the app's UI-free core (module and
+                         library SchriftCore; iOS 26, macOS 26, watchOS 26)
+└── Sources/SchriftCore/
+    ├── Auth/            SignedInUserStore (the account id offline creation needs),
+    │                    CurrentUserCacheStore (the account's *displayed* profile,
+    │                    so Profile has a name to show with no network),
+    │                    SessionStore (persists session cookies in the Keychain and
+    │                    exposes needsReauthentication; its image-cache/media-staging/
+    │                    playback clears are injected by SchriftApp), SessionCookies
+    │                    (Codable HTTPCookie snapshot), WebLogin (WKWebView cookie
+    │                    login, behind #if canImport(WebKit)), KeychainStore
+    ├── Collaboration/   Hocuspocus + y-websocket/Yjs layer — pure wire
+    │                    codecs (HocuspocusMessage, SyncMessage, AwarenessCodec),
+    │                    origin-pinned endpoint builders (CollaborationEndpoint),
+    │                    the WebSocket transport (WebSocketConnecting seam +
+    │                    URLSessionWebSocket adapter, CollaborationTransport actor,
+    │                    CollaborationEvents), the session state machine
+    │                    (DocumentCollaborationSession: handshake, inbound
+    │                    step2/update bytes to its owner, awareness, disconnect
+    │                    classification), AwarenessLimits (the awareness bounds
+    │                    NativeAwarenessController reads), and the app-scoped
+    │                    DocumentCollaborationManager (dials the native editor's
+    │                    socket via nativeTransport, holds our awareness,
+    │                    scenePhase suspend/resume, reconnect on the
+    │                    ConnectivityMonitor edge) wired in RootView. The native
+    │                    editor's NativeCollaborationBinding owns its replica and
+    │                    session; nothing here tracks a per-document socket.
+    ├── Localization/    in-code catalog: AppLanguage (11 langs), L10nKey,
+    │                    Strings+<lang>.swift tables, LocalizationStore, PluralRule,
+    │                    RelativeDateFormatterCache (one shared relative-date formatter
+    │                    per locale)
+    ├── Networking/      actor DocsAPIClient + per-feature endpoint extensions
+    │                    (incl. AttachmentEndpoints: multipart upload + media-check;
+    │                    VersionEndpoints: read-only version list;
+    │                    CollaborationYDocEndpoints: ContentSaveRoute + the Docs 6
+    │                    collaboration-server body save), Codable models,
+    │                    DocsAPIError, CSRF, ConnectivityMonitor (NWPathMonitor →
+    │                    the reconnect trigger for draft sync), LinkReach (the
+    │                    reach classifier split out of the pill view)
+    ├── Search/          RecentSearchesStore (one list per account)
+    ├── Editor/          the UI-free editor model: EditorBlock, MarkdownParser,
+    │                    MarkdownSerializer, MarkdownTable (model + parser; the
+    │                    layout/view stay in the app's file), MarkdownLinkEditing,
+    │                    AttachmentDisplay, ImageLoadPolicy, LeafNestingOverlay,
+    │                    DraftSyncDecision, DecodedBlobMemo, the pending stores
+    │                    (PendingAttachmentStore, PendingDraftStore,
+    │                    PendingDocumentCreateStore, PendingDocumentDeleteStore),
+    │                    AttachmentCacheStore, DocumentContentCacheStore
+    │   ├── Engine/      EditorSurface (model → UI protocol), BlockIndex
+    │   └── Native/      ReplicaManifest, ReplicaStore, ReplicaOwnershipStore,
+    │                    ReplicaSaveAdapter, NativeEditCommand, NativeRangeCommand,
+    │                    NativeBlockReorder, NativeEditorDiagnostics, NativeMark +
+    │                    NativeFormattingCommands, NativeClipboard (UI-free part;
+    │                    the app keeps an extension with text-surface members)
+    └── Yjs/             two halves. (a) the on-device Markdown→BlockNote→Yjs
+                         encoder that builds the base64 content payload for saves
+                         (MarkdownYjs, BlockNoteDocument, InlineMarkdown,
+                         YjsUpdateEncoder + its YEncoderItem/YEncoderContent model);
+                         (b) the CRDT core — Lib0Decoder (read-side lib0 primitives,
+                         shared with Collaboration/), YUpdateDecoder (v1 wire
+                         model + byte-identical re-encode), the live replica:
+                         YContent, YStruct/YItem/YGC/YSkip, YType/YDoc, YStructStore,
+                         YDeleteSet, YTransaction, YStructIntegrator, YStateEncoder
+                         (B3: encode the live store → v1 update / state vector,
+                         byte-identical to yjs), YTextCleanup (B4: remote-change
+                         format cleanup), YUndoManager (yjs's
+                         UndoManager, the native editor's history) — a
+                         literal transliteration of
+                         yjs 13.6.33, gc on by default — and YBlockProjection +
+                         InlineMarkdownWriter (B5: total, never-trapping read-out of
+                         an integrated replica → BlockNote-vocabulary blocks →
+                         editor markdown, with per-block fidelity flags); plus the
+                         Docs 6 save's incremental half — BlockNoteAlignment (give
+                         parsed blocks the server replica's ids) and
+                         BlockNoteIncrementalSave (server state + markdown →
+                         incremental update via BlockNoteWrite.applyEdit)
+
 SchriftTests/            XCTest suite; mirrors the source tree by directory (see below)
 SchriftUITests/          checklist UI tests + isolated production-row host entry point
 docs/                    living project docs — architecture.md, offline-and-sync.md,
@@ -145,7 +164,10 @@ but test files are named for the primary type or behavior under test when that
 differs from the file name (`YjsUpdateEncoder.swift` → `YjsEncoderTests.swift`,
 `WebLoginView.swift`'s coordinator → `WebLoginCoordinatorTests.swift`, the
 component style resolvers → `<X>StyleResolverTests.swift`), so search the
-mirrored directory before adding a new test file. Test doubles and shared
+mirrored directory before adding a new test file. Package sources are tested
+with `@testable import SchriftCore` from `SchriftTests/Core/` (core) and
+`SchriftTests/Features/Editor/` (the editor model, where they lived before); they stay in the app's test bundle because the
+Keychain tests need the app host. Test doubles and shared
 helpers have no source counterpart: fakes live beside the code they fake
 (`SchriftTests/Core/Networking/MockURLProtocol.swift`,
 `SchriftTests/Core/Auth/FakeKeychainStore.swift` / `FakeCookieStorage.swift`),

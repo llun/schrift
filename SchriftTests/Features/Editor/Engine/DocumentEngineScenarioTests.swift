@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The C2 scenarios, rebuilt so they assert what they claim: after every step
 /// the surface's block list equals the replica's projection, and the patch that

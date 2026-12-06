@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared in-memory `CookieStoring` fake: `cookies(for:)` matches by domain
 /// suffix the way `HTTPCookieStorage` does (exact host or leading-dot domain, case-insensitively)

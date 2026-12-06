@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The attachment replay: upload a photo queued on this device, checkpoint the resolved URL,
 /// rewrite the placeholder, and let the ordinary save machinery push the now-clean body.

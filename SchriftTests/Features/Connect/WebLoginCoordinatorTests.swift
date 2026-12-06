@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests the `WebLoginView.Coordinator` completion logic in isolation from
 /// WebKit by driving its navigation-observation core (`handleNavigation(to:)`)

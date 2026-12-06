@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR07b: the native editor's collaborative undo. Undo and redo are durable
 /// engine commands over a real `NativeTextView` and a restored durable replica

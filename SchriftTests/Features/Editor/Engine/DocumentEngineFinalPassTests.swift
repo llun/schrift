@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The final review pass: mark order the event delta cannot see, delivery
 /// after detach, release without detach, and per-block changes for ids the

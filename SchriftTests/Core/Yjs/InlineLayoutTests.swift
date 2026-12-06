@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `InlineMarkdown.layout(of:)` is what the block editor styles from, and
 /// `InlineMarkdown.parse(_:)` is what the full-overwrite save encodes. They are

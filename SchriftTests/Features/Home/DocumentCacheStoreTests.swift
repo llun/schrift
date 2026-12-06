@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocumentCacheStoreTests: XCTestCase {
     private var userDefaults: UserDefaults!

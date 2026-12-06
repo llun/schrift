@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class TextFieldStyleResolverTests: XCTestCase {
     private let states: [TextFieldState] = [.normal, .focused, .error, .disabled]

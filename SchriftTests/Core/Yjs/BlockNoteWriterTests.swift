@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class BlockNoteWriterTests: XCTestCase {
     private func seeded(_ checkpoints: [(label: String, updateBase64: String, xml: String)]) throws -> YDoc {

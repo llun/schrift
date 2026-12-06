@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class AttachmentCardViewTests: XCTestCase {
     private let file = URL(fileURLWithPath: "/tmp/22222222-2222-4222-8222-222222222222.pdf")

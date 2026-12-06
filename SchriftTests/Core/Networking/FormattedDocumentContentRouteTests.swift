@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Older docs releases have no `formatted-content/` route; the client detects that, confirms it
 /// with a probe, and falls back to `content/`. These pin the detection and its guard rails.

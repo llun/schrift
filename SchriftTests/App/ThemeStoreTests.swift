@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 private final class ThemeDefaults: UserDefaults {
     var writes = 0

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Collects what the client hands the diagnostics hook, from whatever thread it fires on.
 private final class FailureRecorder: @unchecked Sendable {

@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The save status used to sit directly above the canvas in a
 /// `VStack(spacing: 0)`, where a height it *insisted* on was not clipped — it

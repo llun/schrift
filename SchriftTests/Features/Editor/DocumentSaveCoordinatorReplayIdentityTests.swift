@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay authorises on a live `/users/me/` but reads the body through the stored
 /// identity, so it must change nothing while the two disagree: an unknown stored identity reads

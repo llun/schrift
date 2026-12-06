@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures captured from the pinned yjs 13.6.33 in node for `Doc`'s
 /// `'update'` event (`cleanupTransactions` @3388-3392): every transaction with content emits its

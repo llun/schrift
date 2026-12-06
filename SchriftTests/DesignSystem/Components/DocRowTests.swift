@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocRowTests: XCTestCase {
     func testRestrictedShowsNoIndicator() {

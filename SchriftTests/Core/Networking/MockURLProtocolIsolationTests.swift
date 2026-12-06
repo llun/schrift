@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `MockURLProtocol.stubHandler` is a single global closure, read fresh inside
 /// `startLoading`. A `DocumentSaveCoordinator` save runs in an unstructured `Task`

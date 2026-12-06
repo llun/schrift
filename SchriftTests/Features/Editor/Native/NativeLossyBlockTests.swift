@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Owner choice A1 for `.lossy` blocks:
 /// - **Styled** (every lossy reason is a non-default value of `textColor`,

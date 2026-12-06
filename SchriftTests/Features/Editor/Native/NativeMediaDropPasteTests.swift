@@ -7,6 +7,7 @@ import XCTest
 import zlib
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13b2 Step 4: `NativeMediaDropPaste`, `NativeMediaDropController` (`UIDropInteraction`
 /// + `UITextDropDelegate` + drop indicator), clipboard precedence, size/type/count limits,

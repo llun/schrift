@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A draft is shown and replayed only for the signed-in account it belongs to, while the
 /// protections that hold whoever is signed in still see every account's.

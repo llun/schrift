@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The **live** reconcile (`BlockNoteWrite.applyEdit`, the writer path) against
 /// the legacy reconcile (`applyEditLegacy`, the Docs 6 save) — the split gate of

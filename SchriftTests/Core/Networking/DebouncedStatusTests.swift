@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The offline banner's anti-flash rule: show after sustained evidence, hide after sustained
 /// recovery, and let a flip back before the delay cancel the change. The sleep seam is replaced

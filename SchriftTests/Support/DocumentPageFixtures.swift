@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A distinct, readable document id per number: `pagedID(7)` is `…-000000000007`.
 func pagedID(_ number: Int) -> UUID {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Nested list items: the pure nesting rules in `EditorBlock.swift`.
 @MainActor

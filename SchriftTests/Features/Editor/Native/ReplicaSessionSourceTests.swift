@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR14 Step 2: `DocumentReplicaSession` scoped source adapters (`openSource`
 /// via `attach(surfaceID:source:)`, surface isolation, predicted rebase and

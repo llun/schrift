@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Unit tests for the struct store's primitives (`YStructStore.swift`) and its
 /// delete set (`YDeleteSet.swift`) — the pieces `YIntegration*Tests` exercises only

@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13b: the native media queue end to end on real stores. A coordinator over
 /// `MockURLProtocol` (nothing reaches a network), a real registry and

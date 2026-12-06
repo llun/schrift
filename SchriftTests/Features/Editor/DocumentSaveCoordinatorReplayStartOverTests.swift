@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay's start-over and take-back paths: a checkpointed record whose server
 /// document is gone, and what must survive it.

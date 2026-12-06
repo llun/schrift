@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Proves `MarkdownBlockView` actually *renders* a card for an attachment block.
 ///

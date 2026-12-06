@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The editing session's status slot. Its one non-obvious rule is precedence: a recorded
 /// conflict **holds** the push, so the status must not claim a sync or offer a retry that

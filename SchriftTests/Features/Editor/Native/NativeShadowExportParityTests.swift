@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The native save's Markdown shadow becomes `lastPushedMarkdown`, which
 /// `draftSyncDecision` compares (`syncCanonicalMarkdown`) with the server's

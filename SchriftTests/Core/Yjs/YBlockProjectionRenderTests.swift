@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests for `YBlockProjection.editorBlock`/`projectedMarkdown` — B5 Task 4:
 /// the render side of the read projection, and the self-verifying whole-

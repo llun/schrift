@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ImageCacheStoreTests: XCTestCase {
     private var directory: URL!

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ProjectionRangeIndexTests: XCTestCase {
     func testUTF16AndStructuralSeparatorBoundaries() throws {

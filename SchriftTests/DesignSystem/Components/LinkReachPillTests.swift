@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class LinkReachPillTests: XCTestCase {
     private let reaches: [LinkReach] = [.restricted, .authenticated, .public]

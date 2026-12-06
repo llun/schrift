@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A re-login that handed over cookies but was never confirmed leaves the previous account's
 /// cookies in the Keychain; the account learned meanwhile must not survive the relaunch.

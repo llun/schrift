@@ -21,6 +21,11 @@
   run a single class or method by appending
   `-only-testing:SchriftTests/<ClassName>` (or `…/<ClassName>/<testMethod>`)
   to the same command; run the full suite before declaring work done.
+- The UI-free core is the local package `Packages/SchriftCore`; it builds on its
+  own (`xcodebuild build -scheme SchriftCore -destination 'generic/platform=watchOS
+  Simulator'` and `…platform=macOS,variant=Mac Catalyst`, from `Packages/SchriftCore`).
+  CI builds both so a UIKit/WebKit-only API in the package fails there, not when a
+  Mac or watch target arrives.
 - The `Schrift` scheme includes unit/rendering tests and
   `SchriftChecklistUITests`. The latter launches `SchriftChecklistTestHost`,
   a test-only app built from the production rows with its own entry point and
@@ -84,7 +89,7 @@
   configured by [`.swift-format`](../.swift-format) at the repo root (4-space
   indent, 120-column lines, defaults otherwise). Format before pushing:
   ```sh
-  swift format --recursive --in-place Schrift SchriftTests SchriftUITests
+  swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages
   ```
   The PR checks fail on any unformatted file. **CI's Xcode-bundled
   swift-format is canonical** — if a runner toolchain bump changes its output,
@@ -104,7 +109,7 @@
 - **All checks must pass before a PR is merge-ready.** Work-in-progress pushes
   don't have to run everything locally every time, but a push that makes a PR
   ready for review/merge must arrive with the checks already satisfied: run the
-  formatter (`swift format --recursive --in-place Schrift SchriftTests SchriftUITests`) and the
+  formatter (`swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages`) and the
   full test suite locally first (except on Linux, where
   the test suite cannot run and the formatter may be unavailable — see
   [Working without Xcode (Linux)](../AGENTS.md#working-without-xcode-linux)),

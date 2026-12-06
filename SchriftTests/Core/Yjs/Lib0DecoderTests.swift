@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Byte-exact tests for the lib0 read primitives. Every golden hex string is
 /// output captured from the real `lib0` 0.2.117 encoder (`lib0/encoding`), so a

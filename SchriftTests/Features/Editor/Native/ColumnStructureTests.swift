@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR12b in real sessions: the column editor's menu changes the group as the
 /// web does and follows the result; a peer's added, removed or dissolved

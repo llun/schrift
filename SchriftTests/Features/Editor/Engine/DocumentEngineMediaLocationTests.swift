@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13b review F1b: `DocumentEngine.mediaLocation`'s search. Only a block id
 /// absent from the whole document answers nil (an upload is dropped only

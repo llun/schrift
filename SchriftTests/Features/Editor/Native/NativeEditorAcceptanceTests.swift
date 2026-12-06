@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR15 §5A acceptance suite: whole-family preserve/read/edit/round-trip,
 /// switch-off rollback & retained rich drafts, new-doc/subpage & offline

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A draft is shown, replayed and held only on the server it was written for, while another
 /// server's draft stays on the device untouched.

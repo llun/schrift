@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The memo is what makes a store read cheap, and it is only safe because it answers for the
 /// exact bytes it decoded — these pin both halves.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ServerURLInputTests: XCTestCase {
     func testBareHostnameGetsHTTPSScheme() {

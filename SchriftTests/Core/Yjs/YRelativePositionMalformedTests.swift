@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Malformed relative-position input: every case must throw or resolve to nil
 /// exactly where yjs does, and **never trap** — these bytes can arrive from a peer

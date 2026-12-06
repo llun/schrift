@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ImageLoadPolicyTests: XCTestCase {
     private let serverOrigin = "https://docs.example.org"

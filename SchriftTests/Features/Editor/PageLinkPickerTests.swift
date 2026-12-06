@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The `[[` page picker's pure pieces: ranking and the picker's key/state helpers.
 final class PageLinkPickerTests: XCTestCase {

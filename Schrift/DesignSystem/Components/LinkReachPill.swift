@@ -1,11 +1,5 @@
 import SwiftUI
 
-enum LinkReach: String {
-    case restricted
-    case authenticated
-    case `public`
-}
-
 struct LinkReachPillStyleHex: Equatable {
     let backgroundLightHex: UInt32
     let backgroundDarkHex: UInt32

@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A media card's tap plays video and audio and previews image, file and PDF;
 /// settings move to the card's Options button (editing only). Another site's

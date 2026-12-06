@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 private final class RequestLog: @unchecked Sendable {
     var requests: [URLRequest] = []

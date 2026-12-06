@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `SwipeRevealRow` wraps a row that is already laid out and already sized. The property
 /// that matters is that wrapping changes **neither** dimension: the action strip is drawn as

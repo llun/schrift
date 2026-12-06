@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The maths and the arbitration behind the Pages drawer following a finger.
 ///

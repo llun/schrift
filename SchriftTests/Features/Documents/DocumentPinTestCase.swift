@@ -2,6 +2,7 @@ import Observation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared wiring for the `DocumentPin…Tests` classes (one per concern). Holds no tests.
 @MainActor

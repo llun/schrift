@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Records the `Cookie` header a stub handler saw, off the main actor.
 private final class CookieHeaderBox: @unchecked Sendable {

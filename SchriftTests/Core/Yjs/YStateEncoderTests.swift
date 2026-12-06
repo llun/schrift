@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures captured from yjs 13.6.31 (`new Y.Doc({gc:false})`, capture
 /// script in the B3 session's fuzz harness). Pins `YStateEncoder` output —

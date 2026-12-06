@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `pagesTreeRows` is the whole layout rule of the drawer: which nodes are
 /// visible, at what depth, and with what disclosure state.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13a against real BlockNote 0.56 media blocks and Docs' server `pdf` and
 /// `uploadLoader` specs (`BlockNoteMediaCaptures`, media.mjs): every

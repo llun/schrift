@@ -2,6 +2,7 @@ import Observation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Loading Recent and the inline search results past their first page (`loadMoreRecent`,
 /// `loadMoreSearchResults`): the cursor, the failure row, the refresh policy and the cache.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests for `NativeEditUnavailableReason` copy, icon mapping, projection refusal diagnostics,
 /// `NativeEditorOpen.resolveUnavailableReason`, and `NativeEditorOpen.editUnavailableReason`.

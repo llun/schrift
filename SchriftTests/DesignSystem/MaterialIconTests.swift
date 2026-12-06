@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class MaterialIconTests: XCTestCase {
     func testBundledFontHasAGlyphForEveryIcon() {

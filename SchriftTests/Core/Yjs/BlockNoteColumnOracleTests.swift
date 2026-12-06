@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR12a against real BlockNote 0.56 column groups (`BlockNoteColumnCaptures`,
 /// `@blocknote/xl-multi-column`): every web-authored group is familiar, its

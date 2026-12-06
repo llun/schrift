@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The drawer's loading rules. The ones that matter are the destructive ones:
 /// the children cache it writes is shared with the editor's own Subpages list,

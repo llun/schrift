@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class ImageDataClientTests: XCTestCase {
     private let origin = "https://docs.example.org"

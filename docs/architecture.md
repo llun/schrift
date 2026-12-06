@@ -12,7 +12,7 @@
 Notable behavior that post-dates the original v1 scope and is reflected below:
 
 - **Saving is fully on-device.** The app builds a byte-exact Yjs update with a
-  hand-written encoder in `Core/Yjs` and `PATCH`es it directly — no temporary
+  hand-written encoder in the package's `Yjs/` and `PATCH`es it directly — no temporary
   document is created.
 - **Offline reading, editing, and lists.** Previously-opened documents and every
   document list are cached on-device and render instantly with silent background
@@ -110,32 +110,42 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 ├── App/                  — app entry point, root navigation (RootView), appearance store. The tab shell is Features/Home/MainTabView: one system TabView (Home, Shared, Profile last) with independent navigation per tab, the docs tab hosting HomeSplitView at regular width. The swipe-back restorer is gone — the system back button restores the gesture itself
 ├── DesignSystem/         — tokens ported from tokens/*.css (indigo theme), and components: Button, IconButton, Avatar, AvatarGroup, Badge, DocIcon, DocIdentity, MaterialSymbol, SearchField, Switch, TextField, ListRow, ListSection, DocRow, PinnedCard, LinkReachPill, ShareMemberRow, OfflineBanner, SheetHeader, Skeleton, Toast
 ├── DesignSystemCatalog/  — visual QA catalog of every component
-├── Core/
-│   ├── Networking/       — DocsAPIClient (URLSession + async/await), endpoint definitions, Codable models mirroring DRF serializers, error types
-│   ├── Auth/             — SessionStore (Keychain-backed session-cookie + server URL persistence, re-auth flag), SessionCookies (Codable HTTPCookie snapshot), WebLogin free functions (login-URL/completion detection, cookie sync), KeychainStore
-│   ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, and the native editor's transport), always on when the server advertises a socket
-│   └── Yjs/              — the Yjs layer, two halves: the on-device Markdown→BlockNote→Yjs *encoder* (hand-written lib0/Yjs-v1 wire format) that builds the base64 content payload for saves, and the *CRDT core* (lib0 decoder, update decoder, struct store + YATA integration, the B3 store encoder `YStateEncoder`, and the B5 replica→editor projection `YBlockProjection`/`InlineMarkdownWriter`) — see "The Yjs CRDT core"
 ├── Features/
 │   ├── Connect/          — server URL entry, recent servers, WebLoginView (WKWebView OIDC login sheet), session-expiry re-login sheet
 │   ├── Home/             — MainTabView (the tab shell), document list: pinned/recent, pin toggle, offline list cache
 │   ├── Search/ Shared/ Profile/ — Search is pushed from compact Home; Shared and Profile are the other primary tabs
-│   ├── Editor/           — read rendering + edit + save, drafts, content cache
+│   ├── Editor/           — read rendering + edit + save, drafts, content cache (the UI-free model is in the package)
 │   ├── Share/            — Share sheet (members, invite, link reach)
 │   └── Options/          — Options sheet (pin, copy link, share, version history, delete)
-└── Assets.xcassets/
+├── Assets.xcassets/
+
+Packages/SchriftCore/     — local Swift package: the app's UI-free core (module and
+                            library SchriftCore; iOS 26, macOS 26, watchOS 26)
+└── Sources/SchriftCore/
+    ├── Auth/             — SessionStore (Keychain-backed session-cookie + server URL persistence, re-auth flag), SessionCookies (Codable HTTPCookie snapshot), WebLogin free functions (login-URL/completion detection, cookie sync), KeychainStore
+    ├── Collaboration/    — Hocuspocus/Yjs live-collaboration layer (wire codecs, WebSocket transport, session state machine, presence, awareness bounds, and the native editor's transport), always on when the server advertises a socket
+    ├── Localization/     — the in-code catalog (AppLanguage, L10nKey, Strings+<lang>, LocalizationStore, PluralRule)
+    ├── Networking/       — DocsAPIClient (URLSession + async/await), endpoint definitions, Codable models mirroring DRF serializers, error types, LinkReach
+    ├── Search/           — RecentSearchesStore
+    ├── Editor/           — the UI-free editor model: EditorBlock, markdown parser/serializer, MarkdownTable (model + parser), drafts and pending stores, attachment/content caches, ImageLoadPolicy, DraftSyncDecision
+    │   ├── Engine/       — EditorSurface, BlockIndex
+    │   └── Native/       — replica store/manifest/ownership/save adapter, native edit/range/reorder commands, NativeMark, NativeEditorDiagnostics
+    └── Yjs/              — the Yjs layer, two halves: the on-device Markdown→BlockNote→Yjs *encoder* (hand-written lib0/Yjs-v1 wire format) that builds the base64 content payload for saves, and the *CRDT core* (lib0 decoder, update decoder, struct store + YATA integration, the B3 store encoder `YStateEncoder`, and the B5 replica→editor projection `YBlockProjection`/`InlineMarkdownWriter`) — see "The Yjs CRDT core"
 SchriftTests/             — XCTest suite mirroring the source tree by directory
                             (sibling of Schrift/ at the repo root)
 ```
 
+The UI-free core — Yjs, networking, collaboration, auth, localization, the editor model and its engine — is a local Swift package, `Packages/SchriftCore` (module and library `SchriftCore`). The app sees it through one `@_exported import SchriftCore` in `Schrift/App/SchriftCoreImport.swift`; what the app uses is `public`. The package never imports UIKit or SwiftUI, and its WebKit code sits behind `#if canImport(WebKit)` (watchOS has none). Core unit tests stay in `SchriftTests/Core` — they need the app host — and reach internals with `@testable import SchriftCore`.
+
 ### Why no third-party CRDT/networking dependencies
 
-The app *constructs* Yjs binary updates to save (see "Editing & save mechanism" below), but does so with a small hand-written lib0/Yjs-v1 encoder (`Core/Yjs`) rather than pulling in a CRDT library. This keeps third-party dependencies at zero.
+The app *constructs* Yjs binary updates to save (see "Editing & save mechanism" below), but does so with a small hand-written lib0/Yjs-v1 encoder (`Yjs/` in the package) rather than pulling in a CRDT library. This keeps third-party dependencies at zero.
 
-> **Revised 2026-07-17.** This section used to add "It never needs to *parse* incoming Yjs — reads go through `formatted-content`." That is no longer true: `Core/Yjs` now also *reads* Yjs, and is growing into a full CRDT replica for live editing (see "The Yjs CRDT core"). The zero-dependency rule is unchanged — the replica is hand-written too.
+> **Revised 2026-07-17.** This section used to add "It never needs to *parse* incoming Yjs — reads go through `formatted-content`." That is no longer true: the package's `Yjs/` now also *reads* Yjs, and is growing into a full CRDT replica for live editing (see "The Yjs CRDT core"). The zero-dependency rule is unchanged — the replica is hand-written too.
 
 ## The Yjs CRDT core
 
-`Core/Yjs` is being built out into a Swift Yjs replica so the app can join the same
+The package's `Yjs/` is being built out into a Swift Yjs replica so the app can join the same
 Hocuspocus room as the web client and speak real Yjs, rather than PATCHing a
 full-overwrite blob that a live web session would silently overwrite. It lands in
 stages; today it can **decode** an update, **integrate** it into a live document,
@@ -331,7 +341,7 @@ nested block) stay with the caller.
 
 ### Local-edit transactions (B6)
 
-**B6 is the write side** — a pure `Core/Yjs` layer that turns an editor edit (old
+**B6 is the write side** — a pure `Yjs/` layer in the package that turns an editor edit (old
 blocks → new blocks) into local Yjs operations against a replica and encodes only the
 incremental update those operations minted. The Docs 6 save reaches it through
 `BlockNoteIncrementalSave`.
@@ -476,7 +486,7 @@ them, which is BlockNote's own rule. No incremental byte pin moved.
 ### The headless document engine (B6a/B6b)
 
 The native editor's foundation; this engine backs its TextKit 2 surface.
-`Features/Editor/Engine/` holds these pieces:
+`Editor/Engine/` in the package holds these pieces:
 
 - **`EditorSurface`** — the model → UI protocol: one `applyPatch(BlockPatch)`.
   A patch is a list of `BlockChange`s: `.text(blockID, [TextDelta])` (a
@@ -928,7 +938,7 @@ card as one element ("Image: alt", "Video: clip.mp4", "Table, 3 by 4", "Columns,
 "Math"), and the text view's value reads the label in place of the attachment character.
 Opening, scrolling, a download and a restyle write no Yjs.
 
-**PR07a Undo core.** `Core/Yjs/YUndoManager` transliterates yjs 13.6.33's `UndoManager`
+**Undo core.** `YUndoManager` in the package's `Yjs/` transliterates yjs 13.6.33's `UndoManager`
 with `redoItem`, `followRedone`, `keepItem` and `isParentOf`. It listens through
 `YDoc`'s afterTransaction observer list (the engine keeps the single
 `afterTransaction` slot), captures tracked origins over a scope of types, merges
@@ -1412,7 +1422,7 @@ later intents throwing `DocumentEngineError.detached` — and releasing the engi
 detaches it too (a plain `deinit`), so a fail-safe or suspend teardown can never leave a hook pointing at a
 destroyed store.
 
-**No UIKit in the model.** `Engine/` mentions no `NSRange`, `NSText*`, `UIView`,
+**No UIKit in the model.** `Editor/Engine/` mentions no `NSRange`, `NSText*`, `UIView`,
 `UITextView` or `UndoManager`; offsets are block-relative `Range<Int>` UTF-16
 values, and `BlockNoteWriter` carries `Range<Int>` overloads so the engine never
 spells `NSRange`.
@@ -2046,7 +2056,7 @@ This is the part with no direct backend support, so it's called out explicitly:
    block ID because filtered and full layouts cannot share raw content offsets.
 2. **Legacy save** (the replay path for a draft an older build left behind; the native save is the live path):
    a. Take the draft's Markdown.
-   b. Convert Markdown → a Yjs v1 update entirely **on-device** (`Core/Yjs`: `MarkdownYjs.encode`, backed by the hand-written `YjsUpdateEncoder`).
+   b. Convert Markdown → a Yjs v1 update entirely **on-device** (`Yjs/` in the package: `MarkdownYjs.encode`, backed by the hand-written `YjsUpdateEncoder`).
    c. `PATCH /documents/{id}/content/` with the base64-encoded Yjs bytes.
    d. `PATCH /documents/{id}/` to persist the title.
 
@@ -2470,7 +2480,7 @@ Static assets (logo, illustrations, doc-type icons) are copied from the handoff'
 ## Testing
 
 - Unit tests for `DocsAPIClient` and Codable models against mocked `URLSession` responses (fixture JSON matching the real serializer shapes documented above).
-- Unit tests for the on-device Markdown→Yjs encoder (`Core/Yjs` — `YjsEncoderTests`, `MarkdownYjsTests`, `InlineMarkdownTests`, verifying valid Yjs-v1 update bytes) and for the save flow (`DocumentSaveTests` / `DocumentSaveCoordinator*Tests`, verifying `saveDocumentContent` issues `PATCH /content/` then `PATCH /{id}/` for the title; `CollaborationYDocSaveClientTests` for the Docs 6 route choice and request shapes, with `BlockNoteIncrementalSaveTests`/`BlockNoteAlignmentTests` checking at the document level that the incremental update makes the served state read exactly like the saved markdown).
+- Unit tests for the on-device Markdown→Yjs encoder (`Yjs/` in the package — `YjsEncoderTests`, `MarkdownYjsTests`, `InlineMarkdownTests`, verifying valid Yjs-v1 update bytes) and for the save flow (`DocumentSaveTests` / `DocumentSaveCoordinator*Tests`, verifying `saveDocumentContent` issues `PATCH /content/` then `PATCH /{id}/` for the title; `CollaborationYDocSaveClientTests` for the Docs 6 route choice and request shapes, with `BlockNoteIncrementalSaveTests`/`BlockNoteAlignmentTests` checking at the document level that the incremental update makes the served state read exactly like the saved markdown).
 - `BlockNote056*Tests` inline eight yjs 13.6.33 / BlockNote 0.56 captures from the phase 0 S3 spike (the editing-scenario harness, not object storage), checking seed XML and every incremental edit (17 steps) with nothing pending.
   These tests hold XML and update bytes only; the captures' text deltas are not committed yet. B2's cursor positions are pinned separately by `YRelativePositionTests` (relative positions captured from yjs 13.6.33).
 - `NativeEditorAcceptanceTests` and `SchriftNativeUITests` (`NativeEditorUITests`, including `--native-diagnostics` and the `CADisplayLink` `--native-scroll-sampler` S2 sweep) cover whole-family round-trips, offline local-create replica migration, mode handoff, memory reclamation, clean-replica sign-out, and bounded work counters — see [`native-editor-acceptance.md`](native-editor-acceptance.md).
@@ -2496,7 +2506,7 @@ High-level phases; the implementation plan will break each into small, separatel
 
 - Save is a full-content overwrite with no conflict detection — concurrent edits in the web app can be clobbered.
 - WebView-based login means periodic re-auth; no silent token refresh.
-- Save depends on the on-device Yjs encoder (`Core/Yjs`) producing bytes the backend's Yjs content-validator accepts and BlockNote can interpret. If the backend's Yjs/BlockNote schema changes, saves could break — worth verifying against the target server and surfacing a clear error if the server rejects the content. (Byte-exact golden tests against the real Yjs library guard the encoder itself.)
+- Save depends on the on-device Yjs encoder (`Yjs/` in the package) producing bytes the backend's Yjs content-validator accepts and BlockNote can interpret. If the backend's Yjs/BlockNote schema changes, saves could break — worth verifying against the target server and surfacing a clear error if the server rejects the content. (Byte-exact golden tests against the real Yjs library guard the encoder itself.)
 - ~~Material Symbols vs SF Symbols decision deferred to implementation (visual fidelity vs native idiom trade-off).~~ **Resolved** — the app bundles the exact Material Symbols font (see the notes at the top of this document and the Icons bullet); no longer open.
 - Download/export remains explicitly deferred past v1. Version history
   **browsing** shipped (read-only); **restoring** a version is still

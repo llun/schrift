@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The coordinator's half of offline creation: minting a local document, and the **gates**
 /// that keep a document the server has never seen from being addressed as if it had. They

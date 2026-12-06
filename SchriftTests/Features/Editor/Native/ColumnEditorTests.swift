@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR12a: the native column editor over a durable replica. A column surface
 /// (`NativeEditorSession.openColumn`) types into a web-authored group's

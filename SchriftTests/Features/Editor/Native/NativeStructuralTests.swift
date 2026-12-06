@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR04a: Return and Backspace at a block start are structural, each one
 /// durable command through journal-before-publication. Real `NativeTextView`

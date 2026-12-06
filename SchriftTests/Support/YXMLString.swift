@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Comparison-only port of the session-local S3 harness's XML renderer, adapted to Schrift's core.
 /// Mirrors yjs 13.6.33 `YXmlFragment.toString` (yjs.cjs @7786), `YXmlElement.toString`

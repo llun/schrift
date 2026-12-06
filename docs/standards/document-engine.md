@@ -1,4 +1,4 @@
-# The document engine (`Features/Editor/Engine`, B6a/B6b)
+# The document engine (`Editor/Engine/` in SchriftCore, B6a/B6b)
 
 The layer the native reader sits on. The native editor is always on; there is no
 classic-editor fallback.
@@ -409,7 +409,7 @@ classic-editor fallback.
   `NativeAccessibilityTests`, the host UI test `testCheckboxTapSurvivesRelaunch`
   (`--native-blocks` seeds a heading, checklist, code, lists, quote and divider).
 
-- **PR06a tree projection, nested prose, indent/outdent.** `Core/Yjs/NativeBlockProjection`
+- **Tree projection, nested prose, indent/outdent.** `Yjs/NativeBlockProjection`
   projects the whole `blockGroup → blockContainer → blockGroup …` tree in preorder: each
   block reads exactly as `YBlockProjection.projectBlock(…, nestedChildren: true)` (the
   classic per-block read; the default `false` keeps a block with children opaque for
@@ -587,7 +587,7 @@ classic-editor fallback.
   are unchanged and these blocks stay preserved and read-only (PR11–PR14 author them; a
   familiar table's cells are edited in the table editor since PR11a, media blocks in their
   inspector since PR13a, bullets below).
-  The preview data is `Core/Yjs/NativeBlockPreview`, read by `NativeBlockProjection.projectBlock`
+  The preview data is `Yjs/NativeBlockPreview`, read by `NativeBlockProjection.projectBlock`
   into `NativeBlockSnapshot.preview` / `BlockSnapshot.preview` (a duplicate-id rewrite gets a
   `.preserved` one), so it travels in every snapshot, reset and `.replaceBlock` and a peer's
   table edit reaches the card. It is bounded (`Limits`: 6 × 4 cells, 4 columns × 3 lines, 4
@@ -675,7 +675,7 @@ classic-editor fallback.
   representation, `BlockNoteSubtreePayload.validate` over the raw `snapshot` (so a table
   of known nodes can be copied and deleted, an unknown node can be neither); inserting
   beside either is fine. `snapshot` now refuses an XmlText with attributes rather than drop
-  them. **Payload** (`Core/Yjs/BlockNoteSubtreePayload.swift`, pasteboard type
+  them. **Payload** (`Yjs/BlockNoteSubtreePayload.swift`, pasteboard type
   `dev.llun.schrift.blocknote-subtrees`): the copied containers as the Yjs v1 update of a
   scratch `YDoc` whose `document-store` holds one `blockGroup` of them (the same shape
   `BlockNoteYjs.encode` writes), lossless by construction. `decode` is a trust boundary:
@@ -1182,7 +1182,7 @@ classic-editor fallback.
 
 - **PR11a Native tables: the grid, preservation and cell text.** The staging plan (11a here; 11b
   structure commands and concurrency; 11c rectangular selection, clipboard, VoiceOver grid and
-  scale) lives outside the repo. **The grid** (`Core/Yjs/TableGridModel.swift`, `TableGrid.read`)
+  scale) lives outside the repo. **The grid** (`Yjs/TableGridModel.swift`, `TableGrid.read`)
   is BlockNote 0.56's `table → tableRow → tableCell|tableHeader → tableParagraph+`: cell
   attributes as stored (unknown keys kept), `colwidth` (one entry per spanned column), the slot
   grid prosemirror-tables' `TableMap` makes (first free slot, `colspan × rowspan`), Tab order
@@ -1280,7 +1280,7 @@ classic-editor fallback.
   paragraph refused) and the host UI test `testTypingInATableCellSurvivesRelaunch`
   (`--native-open --native-table`: a web-shaped 2 × 2 table).
 
-- **PR11b Table structure, hard breaks and concurrency.** `Core/Yjs/BlockNoteTableCommands.swift`:
+- **Table structure, hard breaks and concurrency.** `Yjs/BlockNoteTableCommands.swift`:
   `BlockNoteTableCommand` (slot coordinates) is one `NativeEditCommand.Kind.table` on the table
   block through `applyStructural`, prepared whole before arming (`BlockNoteWriter.prepareTable`,
   so `canApplyStructural` is the menus' availability) and written in one transaction. Each is a
@@ -1355,7 +1355,7 @@ classic-editor fallback.
   four edges, each row's target cells replaced), then `fixTables`. Growth is bounded
   (`maxCells` slots) before any cell is allocated. Merging a selection is the existing `.merge`
   on its corners. `TableModel.content(from:to:)` is `CellSelection.content()` (edge cells
-  clipped, emptied when they start outside). **Clipboard** (`Core/Yjs/BlockNoteTableClipboard
+  clipped, emptied when they start outside). **Clipboard** (`Yjs/BlockNoteTableClipboard
   .swift`): a copy (`DocumentEngine.tableCopy`, mailbox `.tableCopy`, read in mailbox order)
   writes `public.html` as BlockNote's external HTML (every cell a `td`, props as `data-*`,
   `colwidth` only on spanning cells from the first row's widths, marks in schema rank through
@@ -1434,7 +1434,7 @@ classic-editor fallback.
 - **PR12a Native columns: the group, preservation and column editing.** The staging plan (12a
   here; 12b group/column structure, widths, boundary moves, concurrency and awareness; 12c
   side-by-side presentation, scale, VoiceOver, find/outline) lives outside the repo. **The group**
-  (`Core/Yjs/ColumnGroupModel.swift`, `ColumnGroup.read`) is `@blocknote/xl-multi-column` 0.56's
+  (`Yjs/ColumnGroupModel.swift`, `ColumnGroup.read`) is `@blocknote/xl-multi-column` 0.56's
   shape: a `columnList` **directly in a `blockGroup`** with its own `id`, holding `column`
   elements (attributes `id`, `width`, BlockNote's default 1) that hold `blockContainer`s
   **directly** (no `blockGroup`). **Familiar** = at least two columns (the schema's `min: 2`), each
@@ -1536,7 +1536,7 @@ classic-editor fallback.
   (`--native-open --native-columns`).
 - **PR12b Column structure, moves across a column's edge, the group as a block.** Every command
   produces the web's XML (`BlockNoteColumnStructureCaptures`, cols2.mjs: 33 web operations).
-  **Column commands** (`Core/Yjs/BlockNoteColumnCommands.swift`, `BlockNoteColumnCommand`, one
+  **Column commands** (`Yjs/BlockNoteColumnCommands.swift`, `BlockNoteColumnCommand`, one
   `NativeEditCommand.Kind.columns` on the group's id, `DocumentEngine.prepareColumnCommand`,
   validated before arming, open or closed group): `add` (a column of one empty paragraph, width 1,
   the others' widths first normalised to an average of 1 when it is outside 0.99...1.01, as the
@@ -1679,7 +1679,7 @@ classic-editor fallback.
   no editor, and opens it with Next.
 - **PR13a Native media: model, export shadow, props, insertion, online upload.** The staging plan
   (13a here; 13b the native offline queue, headless commits and drag/drop; 13c mentions and page
-  links) lives outside the repo. **The model** (`Core/Yjs/BlockNoteMediaCommands.swift`,
+  links) lives outside the repo. **The model** (`Yjs/BlockNoteMediaCommands.swift`,
   `MediaBlock`): BlockNote 0.56's `image`, `video`, `audio`, `file` and Docs' `pdf` and
   `uploadLoader`, props in schema order (`MediaBlock.schemas`, the order y-prosemirror sets a new
   element's attributes; `pdf`/`uploadLoader` are Docs' **server** specs,
@@ -2351,7 +2351,7 @@ classic-editor fallback.
   a local keystroke). The builder always sends the complete set, including `[]`
   for "no marks in force", in the projection's format-item order — never
   `Dictionary` order.
-- **No UIKit, no `NSRange`, in `Engine/`.** The model speaks block-relative
+- **No UIKit, no `NSRange`, in `Editor/Engine/`.** The model speaks block-relative
   `Range<Int>` UTF-16 offsets only; `BlockNoteWriter` carries `Range<Int>`
   overloads so the engine never spells `NSRange`. Grep the folder for
   `NSRange`/`NSText*`/`UIView`/`UITextView`/`UndoManager` and expect zero hits.

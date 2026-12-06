@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR08c: one replica session per scope, shared by every surface open on it,
 /// with a serial lifecycle per scope, and bounded delivery. Real replica
