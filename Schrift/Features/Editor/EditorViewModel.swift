@@ -354,11 +354,20 @@ final class EditorViewModel {
     /// `NavigationPath` value outlives the deletion, and on iPad the detail column can still
     /// be holding it.
     ///
-    /// Unscoped on purpose (`isPendingDelete`, not its listable sibling): whether *this*
-    /// session may see the strikethrough is a question about rows, but a document being
-    /// deleted is one nothing should be fetching or editing whoever queued it.
+    /// The editor's gate (`isPendingDelete`: this server, failing closed while identity is
+    /// unknown or the tombstone's owner is), so no write reaches a document the coordinator
+    /// holds every save for. The banner shows whenever it holds; its Undo only where
+    /// `canUndoPendingDeleteForThisDocument` says Undo can act. Device-wide refusal cache
+    /// protection asks `hasPendingDeleteOnAnyServer(documentID:)` instead.
     var isDocumentPendingDelete: Bool {
         saveCoordinator.isPendingDelete(documentID: documentID)
+    }
+
+    /// Whether the banner's Undo can clear the tombstone: the signed-in account's own, on this
+    /// server — the predicate `cancelPendingDelete` acts on.
+    var canUndoPendingDeleteForThisDocument: Bool {
+        saveCoordinator.isListablePendingDelete(
+            documentID: documentID, currentUserID: signedInUser.userID)
     }
 
     /// A screen is now writing under this document's id — defer any create replay that would
@@ -515,7 +524,8 @@ final class EditorViewModel {
     /// from the cached body, and a revived deletion its markdown, so the cache stays for as long
     /// as that work can still be sent. Nor while a store of unsent work cannot be read.
     func mayForgetPageAfterRefusal(hasUnsentNativeWork: Bool = false) -> Bool {
-        loadedSessionIsCurrent && !hasUnsentNativeWork && !isLocalDocument && !isDocumentPendingDelete
+        loadedSessionIsCurrent && !hasUnsentNativeWork && !isLocalDocument
+            && !saveCoordinator.hasPendingDeleteOnAnyServer(documentID: documentID)
             && saveCoordinator.canSafelyRemoveCleanReplicas
             && !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
             && !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID)
@@ -725,14 +735,8 @@ final class EditorViewModel {
             documentID: document.id, currentUserID: signedInUser.userID)
     }
 
-    /// Cancel the queued deletion of **this** document — the escape hatch on the gated screen.
-    ///
-    /// Deliberately keyed on the unscoped predicate, unlike the row annotations: this is the
-    /// only affordance that does not require finding a list row, and the rows are
-    /// account-scoped. A tombstone this session cannot see would otherwise leave the document
-    /// permanently unopenable with nothing anywhere able to clear it. Letting whoever is in
-    /// front of the screen cancel it is recoverable in a way that dead end is not — the
-    /// deletion can simply be made again.
+    /// Cancel the signed-in account's queued deletion of **this** document on this server —
+    /// offered only where `canUndoPendingDeleteForThisDocument` holds.
     func undoPendingDeleteForThisDocument() {
         saveCoordinator.cancelPendingDelete(documentID: documentID)
         let coordinator = saveCoordinator

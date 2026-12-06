@@ -63,7 +63,7 @@ final class HomeViewModelDeletionTests: HomeViewModelTestCase {
             documentID: document.id, ownerUserID: UUID(uuidString: "99999999-9999-4999-8999-999999999999")!)
 
         XCTAssertTrue(
-            viewModel.saveCoordinator.isPendingDelete(documentID: document.id),
+            viewModel.saveCoordinator.hasPendingDeleteOnAnyServer(documentID: document.id),
             "precondition: it really was queued — protected, just not this session's to see")
         XCTAssertFalse(viewModel.isDeletePending(document))
     }

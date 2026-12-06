@@ -22,7 +22,7 @@ final class DocumentPinDeletionTests: DocumentPinTestCase {
         XCTAssertTrue(queue(pins, pinned: true))
         await pins.sync(isBlocked: { _ in false })
         XCTAssertTrue(queue(pins, pinned: false))
-        pins.remove(documentID: id)
+        pins.remove(documentID: id, ownerUserID: owner)
         XCTAssertTrue(PendingDocumentPinStore(userDefaults: defaults).allPins().isEmpty)
         XCTAssertTrue(pins.resolve(pinned: [], recent: [], ownerUserID: owner, fetchedAt: -1).pinned.isEmpty)
     }
@@ -88,7 +88,7 @@ final class DocumentPinDeletionTests: DocumentPinTestCase {
         let local = pins()
         XCTAssertTrue(queue(local, pinned: true))
         await local.sync(isBlocked: { _ in false })
-        local.remove(documentID: id)
+        local.remove(documentID: id, ownerUserID: owner)
         XCTAssertEqual(
             PendingDocumentPinStore(userDefaults: defaults).allSettled().map(\.serverOrigin),
             ["https://other.example.org"])

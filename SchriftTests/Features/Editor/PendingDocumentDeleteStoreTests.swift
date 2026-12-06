@@ -43,7 +43,10 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
 
         store.save(saved)
 
-        XCTAssertEqual(makeStore().pendingDelete(for: saved.documentID), saved)
+        XCTAssertEqual(
+            makeStore().pendingDelete(
+                for: saved.documentID, serverOrigin: saved.serverOrigin, ownerUserID: saved.ownerUserID),
+            saved)
     }
 
     func testRemovingATombstoneLeavesTheRest() {
@@ -53,13 +56,17 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
         store.save(kept)
         store.save(dropped)
 
-        store.remove(documentID: dropped.documentID)
+        store.remove(
+            documentID: dropped.documentID, serverOrigin: dropped.serverOrigin,
+            ownerUserID: dropped.ownerUserID)
 
         XCTAssertEqual(makeStore().allDeletes().map(\.documentID), [kept.documentID])
     }
 
     func testAnUnknownDocumentHasNoTombstone() {
-        XCTAssertNil(makeStore().pendingDelete(for: UUID()))
+        XCTAssertNil(
+            makeStore().pendingDelete(
+                for: UUID(), serverOrigin: origin, ownerUserID: tombstone().ownerUserID))
     }
 
     /// The record must tolerate an owner it cannot attribute — an older or damaged schema.
@@ -71,7 +78,10 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
 
         store.save(unattributed)
 
-        XCTAssertEqual(makeStore().pendingDelete(for: unattributed.documentID)?.ownerUserID, nil)
+        XCTAssertEqual(
+            makeStore().pendingDelete(
+                for: unattributed.documentID, serverOrigin: unattributed.serverOrigin,
+                ownerUserID: nil)?.ownerUserID, nil)
         XCTAssertEqual(makeStore().allDeletes().count, 1, "kept, even though nothing may send it")
     }
 
@@ -132,7 +142,7 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
         let corrupt = Data("not json".utf8)
         defaults.set(corrupt, forKey: liveKey)
 
-        makeStore().remove(documentID: UUID())
+        makeStore().remove(documentID: UUID(), serverOrigin: origin, ownerUserID: tombstone().ownerUserID)
 
         XCTAssertEqual(defaults.data(forKey: quarantineKey), corrupt)
     }
@@ -175,5 +185,148 @@ final class PendingDocumentDeleteStoreTests: XCTestCase {
 
         XCTAssertEqual(defaults.data(forKey: quarantineKey), first)
         XCTAssertTrue(makeStore().holdsUnreadableData)
+    }
+
+    // MARK: - One document id on two servers or two accounts
+
+    /// The same server document id can exist on two servers. Each tombstone is its own
+    /// deletion: neither replaces the other, and removing one leaves the other.
+    func testTheSameDocumentOnTwoServersKeepsBothTombstones() {
+        let store = makeStore()
+        let documentID = UUID()
+        let here = tombstone(documentID: documentID, serverOrigin: origin)
+        let elsewhere = tombstone(documentID: documentID, serverOrigin: "https://other.example.org")
+        store.save(here)
+        store.save(elsewhere)
+
+        XCTAssertEqual(store.allDeletes().count, 2)
+        XCTAssertEqual(
+            store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: here.ownerUserID), here)
+        XCTAssertEqual(
+            store.pendingDelete(
+                for: documentID, serverOrigin: "https://other.example.org", ownerUserID: elsewhere.ownerUserID),
+            elsewhere)
+
+        store.remove(documentID: documentID, serverOrigin: origin, ownerUserID: here.ownerUserID)
+
+        XCTAssertNil(store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: here.ownerUserID))
+        XCTAssertEqual(
+            store.pendingDelete(
+                for: documentID, serverOrigin: "https://other.example.org", ownerUserID: elsewhere.ownerUserID),
+            elsewhere, "the other server's deletion is untouched")
+    }
+
+    /// Two accounts on one server can both have queued a deletion of the same document id.
+    func testTheSameDocumentForTwoAccountsKeepsBothTombstones() {
+        let store = makeStore()
+        let documentID = UUID()
+        let first = tombstone(documentID: documentID, ownerUserID: UUID())
+        let second = tombstone(documentID: documentID, ownerUserID: UUID())
+        store.save(first)
+        store.save(second)
+
+        XCTAssertEqual(store.allDeletes().count, 2)
+        store.remove(documentID: documentID, serverOrigin: origin, ownerUserID: first.ownerUserID)
+
+        XCTAssertNil(store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: first.ownerUserID))
+        XCTAssertEqual(
+            store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: second.ownerUserID), second)
+    }
+
+    // MARK: - Storage keys an earlier build can still read
+
+    /// The blob as an earlier build decodes it.
+    private func storedBlob() throws -> [String: PendingDocumentDelete] {
+        let data = try XCTUnwrap(defaults.data(forKey: liveKey))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return try decoder.decode([String: PendingDocumentDelete].self, from: data)
+    }
+
+    /// The only tombstone for its document id is stored under the bare id, so an earlier build's
+    /// Undo (`deletes[documentID.uuidString] = nil`) still removes it after a downgrade, instead
+    /// of leaving a DELETE the user cancelled to be re-sent next launch.
+    func testALoneTombstoneIsStoredUnderTheBareKeyAnEarlierBuildRemoves() throws {
+        let lone = tombstone()
+        makeStore().save(lone)
+
+        var blob = try storedBlob()
+        XCTAssertEqual(blob, [lone.documentID.uuidString: lone])
+
+        // An earlier build's remove.
+        blob[lone.documentID.uuidString] = nil
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(try encoder.encode(blob), forKey: liveKey)
+
+        XCTAssertEqual(makeStore().allDeletes(), [], "the earlier build's Undo must have cleared it")
+    }
+
+    /// Two tombstones sharing a document id each take the composite key, so neither replaces the
+    /// other; once one is removed, the survivor returns to the bare key.
+    func testTombstonesSharingADocumentIDUseCompositeKeysOnlyWhileTheyShare() throws {
+        let store = makeStore()
+        let documentID = UUID()
+        let here = tombstone(documentID: documentID)
+        let elsewhere = tombstone(documentID: documentID, serverOrigin: "https://other.example.org")
+        store.save(here)
+        store.save(elsewhere)
+
+        XCTAssertEqual(try storedBlob(), [here.key: here, elsewhere.key: elsewhere])
+
+        store.remove(documentID: documentID, serverOrigin: origin, ownerUserID: here.ownerUserID)
+
+        XCTAssertEqual(try storedBlob(), [documentID.uuidString: elsewhere])
+    }
+
+    /// A legacy bare-key record is read from its own stamps and kept by the next write.
+    func testALegacyBareKeyRecordIsReadAndKept() throws {
+        let legacy = tombstone()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(try encoder.encode([legacy.documentID.uuidString: legacy]), forKey: liveKey)
+
+        let store = makeStore()
+        XCTAssertEqual(
+            store.pendingDelete(
+                for: legacy.documentID, serverOrigin: legacy.serverOrigin, ownerUserID: legacy.ownerUserID),
+            legacy, "readable from its stamps before any write")
+
+        let other = tombstone()
+        store.save(other)
+
+        XCTAssertEqual(
+            try storedBlob(), [legacy.documentID.uuidString: legacy, other.documentID.uuidString: other],
+            "kept, not dropped, by the next write")
+    }
+
+    /// A legacy record and a composite-keyed one for the same tombstone are one deletion: the
+    /// newer request wins, and nothing else is lost.
+    func testMigrationKeepsTheNewerCopyOfOneTombstoneAndEveryOtherRecord() throws {
+        let documentID = UUID()
+        let owner = UUID()
+        let older = tombstone(
+            documentID: documentID, requestedAt: Date(timeIntervalSince1970: 1_000), ownerUserID: owner)
+        let newer = tombstone(
+            documentID: documentID, requestedAt: Date(timeIntervalSince1970: 2_000), ownerUserID: owner)
+        let unrelated = tombstone()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        defaults.set(
+            try encoder.encode([
+                older.documentID.uuidString: older,
+                newer.key: newer,
+                unrelated.documentID.uuidString: unrelated,
+            ]), forKey: liveKey)
+
+        let store = makeStore()
+
+        XCTAssertEqual(store.allDeletes().count, 2, "one copy of the duplicated tombstone, plus the unrelated one")
+        XCTAssertEqual(
+            store.pendingDelete(for: documentID, serverOrigin: origin, ownerUserID: owner), newer)
+        XCTAssertEqual(
+            store.pendingDelete(
+                for: unrelated.documentID, serverOrigin: unrelated.serverOrigin,
+                ownerUserID: unrelated.ownerUserID), unrelated)
     }
 }
