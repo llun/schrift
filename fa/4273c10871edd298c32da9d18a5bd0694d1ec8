@@ -1,0 +1,43 @@
+Schrift/Core/Auth/SessionStore.swift
+  s_4fb28ab57323fe::t_289c7f788f3a5a 95-98,297,365-367,377-390,397,458-461,463,509,641-642
+Schrift/Features/Connect/ConnectView.swift
+  s_4fb28ab57323fe::t_0dce898b2b8f6e 81
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_4fb28ab57323fe::t_c6e3c64420d304 81-84,91
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_4fb28ab57323fe::t_678367da794ca4 38
+Schrift/Features/Connect/ReauthenticationViewModel.swift
+  s_4fb28ab57323fe::t_2285a6ce49d9c8 20-22,26-29,41,48-58,71-74,77,95-97,99-101
+Schrift/Features/Connect/SilentReauthenticationView.swift
+  s_4fb28ab57323fe::t_2500a6748ddb5e 34-54,59-63
+Schrift/Features/Connect/WebLoginView.swift
+  s_4fb28ab57323fe::t_6913d039b098ec 2,77-79,97-98,107,180-186,197,207
+SchriftTests/Core/Auth/SessionStoreIdentitySideEffectsTests.swift
+  s_4fb28ab57323fe::t_d8d7426265e6a5 434-436,445,447,452-488
+SchriftTests/Core/Auth/SessionStoreRelaunchAccountTests.swift
+  s_4fb28ab57323fe::t_ba6bcf83baa5ca 265-329
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_4fb28ab57323fe::t_b4dcd122256ffa 550
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_4fb28ab57323fe::t_f7164a1871ac8c 47,51-53,210,213,221-224,226,231-235,237-238,242-273,395-397,623-745
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_4fb28ab57323fe::t_bc5d451e4a2070 100-174
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_2e27899118e1e6 297-305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa4273c10871edd298c32da9d18a5bd0694d1ec8",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
