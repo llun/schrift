@@ -17,8 +17,15 @@ final class ReauthenticationViewModel {
 
     let serverURL: URL
     let sessionStore: SessionStore
+    /// The re-authentication attempt this view model was built for; a cancelled or superseded
+    /// sheet must not mutate `sessionStore` or show an error.
+    private let attempt: Int
     /// Not private: a test proves the production default confirms on a private cookie store.
     let apiClientFactory: (URL, [HTTPCookie]) -> DocsAPIClient
+
+    private var isCurrentAttempt: Bool {
+        sessionStore.needsReauthentication && sessionStore.reauthenticationAttempt == attempt
+    }
 
     init(
         serverURL: URL,
@@ -31,29 +38,51 @@ final class ReauthenticationViewModel {
     ) {
         self.serverURL = serverURL
         self.sessionStore = sessionStore
+        self.attempt = sessionStore.reauthenticationAttempt
         self.apiClientFactory = apiClientFactory
     }
 
     /// The web login is about to write its cookies (PR13a review W1). The returned token is
     /// this login's alone, so its handover can end only the switch it announced.
     func cookiesWillChange() -> SignInGenerationClock.Token {
-        sessionStore.noteSessionCookiesWillChange()
+        guard isCurrentAttempt, sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
+            return .stale
+        }
+        return sessionStore.noteSessionCookiesWillChange()
+    }
+
+    /// Ends an abandoned capture's switch and restores pre-switch flags when this login was
+    /// still the pending one.
+    @discardableResult
+    func abandonCookieCapture(_ token: SignInGenerationClock.Token) -> Bool {
+        sessionStore.abandonSessionCookiesChange(token)
     }
 
     /// Whether this login signed the session back in. False without an error when a sign-out
     /// is under way or the session changed hands while the confirmation was on the wire (a
-    /// sign-out, another login): this login is stale and must not undo that.
+    /// sign-out, another login): this login is stale and must not undo that. `cookies` is nil
+    /// when the web view's cookie capture never answered, which fails like a confirmation.
     @discardableResult
-    func handleLoginComplete(token: SignInGenerationClock.Token) async -> Bool {
+    func handleLoginComplete(token: SignInGenerationClock.Token, cookies: [HTTPCookie]?) async -> Bool {
         guard sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
             sessionStore.discardStaleLoginCookies(token)
             return false
         }
-        // Before the confirmation, not after it. The web view has already put this login's
-        // cookies in the shared storage, so whoever was signed in a moment ago may no longer be
-        // whose session this is — and the confirmation below can fail, leaving a perfectly
-        // valid session that never 401s again to correct it. See `noteSessionCookiesReplaced`.
-        sessionStore.noteSessionCookiesReplaced(token)
+        guard isCurrentAttempt else {
+            sessionStore.abandonSessionCookiesChange(token)
+            return false
+        }
+        guard let cookies else {
+            // Superseded by a later login already: stale, not failed.
+            if sessionStore.abandonSessionCookiesChange(token) { errorKey = .reauth_error_sign_in_failed }
+            return false
+        }
+        // Before the confirmation, not after it. This puts the login's cookies in the shared
+        // storage, so whoever was signed in a moment ago may no longer be whose session this
+        // is — and the confirmation below can fail, leaving a perfectly valid session that
+        // never 401s again to correct it. Superseded by a later login, it writes and forgets
+        // nothing, and this login is stale. See `noteSessionCookiesReplaced`.
+        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies, for: serverURL) else { return false }
         let generation = sessionStore.signInGeneration
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this
@@ -63,19 +92,13 @@ final class ReauthenticationViewModel {
         errorKey = nil
         defer { isConfirming = false }
 
-        // Checked before the confirmation and after it, failed or not: a sign-out or another
-        // login meanwhile makes this login stale, and a stale one sends nothing and shows no error.
+        // Checked before the confirmation and after it, failed or not: a sign-out, a cancelled
+        // sheet, or another login meanwhile makes this login stale, and a stale one sends nothing
+        // and shows no error.
         func isStale() -> Bool {
-            guard sessionStore.isAuthenticated, !sessionStore.isSigningOut,
-                sessionStore.signInGeneration == generation, isCurrent()
-            else {
-                // Signed out meanwhile: the login web view may have written its cookies after
-                // the delete (the confirmation's own stay in its private store).
-                // (Signed in, a newer login owns the identity; leave it be.)
-                if !sessionStore.isAuthenticated { sessionStore.discardStaleLoginCookies(token) }
-                return true
-            }
-            return false
+            !sessionStore.isAuthenticated || sessionStore.isSigningOut
+                || !isCurrentAttempt
+                || sessionStore.signInGeneration != generation || !isCurrent()
         }
         guard !isStale() else { return false }
         let handover = sessionStore.sessionCookies(for: serverURL)

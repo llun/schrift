@@ -31,12 +31,38 @@ struct SilentReauthenticationView: View {
     }
 
     var body: some View {
+        Self.makeWebLoginView(viewModel: viewModel, attempt: attempt, onAuthenticated: onAuthenticated)
+            // Laid out (a web view with no size may never be scheduled to load) but never seen,
+            // touched or read aloud. Transparency, not `isHidden`/`.hidden()`: WebKit throttles a
+            // hidden view's page, and this page has to keep running its redirects and scripts.
+            .frame(width: 1, height: 1)
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onDisappear { attempt.cancel() }
+            // `initial`: an attempt that begins while the scene is already backgrounded (a 401
+            // landing as the app leaves) starts paused instead of timing out while suspended.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { attempt.resume() } else { attempt.pause() }
+            }
+    }
+
+    static func makeWebLoginView(
+        viewModel: ReauthenticationViewModel,
+        attempt: SilentReauthenticationAttempt,
+        onAuthenticated: @escaping () -> Void
+    ) -> WebLoginView {
         WebLoginView(
             serverURL: viewModel.serverURL,
             onCookiesWillChange: { viewModel.cookiesWillChange() },
-            onLoginComplete: { token in
+            onCookiesAbandoned: {
+                if viewModel.abandonCookieCapture($0) {
+                    attempt.confirmationFinished(succeeded: false)
+                }
+            },
+            onLoginComplete: { token, cookies in
                 Task {
-                    let succeeded = await viewModel.handleLoginComplete(token: token)
+                    let succeeded = await viewModel.handleLoginComplete(token: token, cookies: cookies)
                     // A stale login (false, no error) is not a failure to escalate to the sheet.
                     attempt.confirmationFinished(succeeded: succeeded || viewModel.errorKey == nil)
                     if succeeded { onAuthenticated() }
@@ -44,18 +70,5 @@ struct SilentReauthenticationView: View {
             },
             onProgress: { attempt.handle($0) }
         )
-        // Laid out (a web view with no size may never be scheduled to load) but never seen,
-        // touched or read aloud. Transparency, not `isHidden`/`.hidden()`: WebKit throttles a
-        // hidden view's page, and this page has to keep running its redirects and scripts.
-        .frame(width: 1, height: 1)
-        .opacity(0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onDisappear { attempt.cancel() }
-        // `initial`: an attempt that begins while the scene is already backgrounded (a 401
-        // landing as the app leaves) starts paused instead of timing out while suspended.
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { attempt.resume() } else { attempt.pause() }
-        }
     }
 }

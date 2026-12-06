@@ -77,8 +77,9 @@ struct ConnectView: View {
                 WebLoginView(
                     serverURL: url,
                     onCookiesWillChange: { viewModel.cookiesWillChange() },
-                    onLoginComplete: { token in
-                        Task { await viewModel.handleLoginComplete(token: token, serverURL: url) }
+                    onCookiesAbandoned: { viewModel.abandonCookieCapture($0) },
+                    onLoginComplete: { token, cookies in
+                        Task { await viewModel.handleLoginComplete(token: token, cookies: cookies, serverURL: url) }
                     }
                 )
             }

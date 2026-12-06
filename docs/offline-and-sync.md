@@ -293,9 +293,18 @@ for another domain (and `serverCookies`, a parent-domain one the server's own co
 shadows), and a
 handover cookie the server deleted deleted there too. So a stale confirmation cannot
 replace or delete a later login's live session, and the store is released with its
-client. The clock counts announced cookie writes rather than flagging one, so
-overlapping logins end only their own: the earlier handover cannot clear the later
-login's switch and let its own confirmation through. From the moment a web view
+client. The latest login wins: a web view's announcement supersedes any earlier one
+still pending, and its handover writes the cookies it captured into the shared store
+only while its switch is still the pending one, so a superseded login finishing late,
+in either order, writes no cookie, wipes no store, forgets no identity and sends nothing.
+A login view dismantled before WebKit returns its cookies releases its switch (restoring
+the pre-switch unconfirmed and launch-forget flags since no cookies changed hands, and
+escalating a silent re-login to the sheet), and a capture that has not answered within
+five seconds while the app is active releases it, restores those flags and fails the
+sign-in as a failed confirmation does (a silent re-login escalates to the sheet; if the
+app is not active when the timer fires, the timer restarts), so a lost callback cannot
+block later sign-ins and saves. Re-authentication actions are also bound to their
+attempt id, so a cancelled or superseded sheet mutates nothing. From the moment a web view
 announces its write the cookies on hand count as unconfirmed, so a background
 transition in the gap before the handover note cannot persist them or clear the
 launch-forget flag. A flush while the account is unknown (the cookie-handover

@@ -19,7 +19,8 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
         let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
         storage.setCookie(makeCookie())
         try store.signIn(serverURL: serverURL, userID: accountA)
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         SignedInUserStore(userDefaults: userDefaults).remember(accountB)
         CurrentUserCacheStore(userDefaults: userDefaults).remember(CurrentUser(id: accountB, email: "b@example.org"))
         return store
@@ -261,5 +262,70 @@ final class SessionStoreRelaunchAccountTests: SessionStoreTestCase {
         XCTAssertTrue(launched.isAuthenticated)
         XCTAssertEqual(coldStorage.cookies(for: serverURL)?.first?.value, "fake-session-value")
         XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID)
+    }
+
+    /// Abandoning a still-current switch that never wrote cookies (dismantle or timeout)
+    /// restores both `forgetAccountAtLaunch` and `cookiesAwaitingConfirmation`, so an offline
+    /// relaunch keeps the account and background cookie refreshes stay enabled.
+    func testAbandoningACurrentSwitchRestoresPreSwitchFlags() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+        storage.setCookie(makeCookie(value: "fake-initial-session"))
+        try store.signIn(serverURL: serverURL, userID: accountA)
+
+        let token = store.noteSessionCookiesWillChange()
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey))
+
+        XCTAssertTrue(store.abandonSessionCookiesChange(token))
+        XCTAssertFalse(userDefaults.bool(forKey: forgetAccountAtLaunchKey))
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        XCTAssertEqual(SignedInUserStore(userDefaults: userDefaults).userID, accountA)
+
+        storage.setCookie(makeCookie(value: "fake-rotated-session"))
+        store.refreshPersistedSessionCookies()
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertEqual(stored.map(\.value), ["fake-rotated-session"], "background refresh is re-enabled")
+    }
+
+    /// If an earlier unconfirmed handover already raised the flags, abandoning a later switch
+    /// must restore them as set rather than clearing them.
+    func testAbandoningASwitchPreservesEarlierUnconfirmedFlags() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        let store = try unfinishedHandover(keychain: keychain, storage: storage)
+
+        let token = store.noteSessionCookiesWillChange()
+        XCTAssertTrue(store.abandonSessionCookiesChange(token))
+
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey))
+        storage.setCookie(makeCookie(value: "fake-unconfirmed-session"))
+        store.refreshPersistedSessionCookies()
+        let stored = try JSONDecoder().decode(
+            [StoredCookie].self, from: try XCTUnwrap(keychain.load(forKey: cookiesKeychainKey)))
+        XCTAssertEqual(stored.map(\.value), ["fake-session-value"], "unconfirmed cookies stay out of Keychain")
+
+        SessionStore.forgetAccountAfterUnconfirmedHandover(userDefaults: userDefaults)
+        XCTAssertNil(SignedInUserStore(userDefaults: userDefaults).userID)
+    }
+
+    /// Abandoning a superseded switch leaves the flags raised until the superseding switch ends.
+    func testAbandoningASupersededSwitchDoesNotClearFlags() throws {
+        let keychain = FakeKeychainStore()
+        let storage = FakeCookieStorage()
+        let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: storage)
+        storage.setCookie(makeCookie(value: "fake-initial-session"))
+        try store.signIn(serverURL: serverURL, userID: accountA)
+
+        let first = store.noteSessionCookiesWillChange()
+        let second = store.noteSessionCookiesWillChange()
+
+        XCTAssertFalse(store.abandonSessionCookiesChange(first))
+        XCTAssertTrue(userDefaults.bool(forKey: forgetAccountAtLaunchKey))
+
+        XCTAssertTrue(store.abandonSessionCookiesChange(second))
+        XCTAssertFalse(userDefaults.bool(forKey: forgetAccountAtLaunchKey))
     }
 }

@@ -18,7 +18,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         first.noteSessionExpired()
         first.cancelReauthentication()
         XCTAssertEqual(first.imageCacheSessionID, initial)
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+        first.noteSessionCookiesReplaced(
+            first.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         XCTAssertNotEqual(first.imageCacheSessionID, initial)
         let handedOver = first.imageCacheSessionID
         try first.signIn(serverURL: serverURL)
@@ -37,7 +38,9 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             let isCurrent = store.generationClock.isCurrent()
             XCTAssertTrue(isCurrent(), change)
             switch change {
-            case "handover": store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+            case "handover":
+                store.noteSessionCookiesReplaced(
+                    store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
             case "signIn": try store.signIn(serverURL: serverURL)
             default: try store.signOut()
             }
@@ -56,23 +59,40 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertFalse(before())
         let during = store.generationClock.isCurrent()
         XCTAssertFalse(during(), "bound while switching")
-        store.noteSessionCookiesReplaced(token)
+        store.noteSessionCookiesReplaced(token, cookies: [], for: URL(string: "https://docs.llun.dev")!)
         XCTAssertFalse(during())
         XCTAssertTrue(store.generationClock.isCurrent()(), "the new session's requests pass")
     }
 
-    /// Two logins can overlap: the first's handover must end only its own announced switch, or
-    /// its confirmation would pass the clock check and sign in with the second's cookies.
-    func testAnEarlierHandoverDoesNotEndALaterLoginsAnnouncedSwitch() {
+    /// Two logins can overlap, and the latest one wins whichever hands over first: the later
+    /// login's handover ends the switch even though the earlier one never did, and the earlier
+    /// login's late handover (or abandonment) changes nothing.
+    func testTheLatestLoginWinsWhicheverHandsOverFirst() {
         let clock = SignInGenerationClock()
         let first = clock.beginSwitch()
         let second = clock.beginSwitch()
-        clock.endSwitch(first)
-        XCTAssertFalse(clock.isCurrent()(), "the second login's switch still holds the clock")
-        clock.endSwitch(second)
+
+        XCTAssertTrue(clock.endSwitch(second))
+        let afterSecond = clock.isCurrent()
+        XCTAssertTrue(afterSecond(), "the later login's confirmation goes ahead")
+
+        XCTAssertFalse(clock.endSwitch(first), "the superseded login may not write its cookies")
+        XCTAssertFalse(clock.abandonSwitch(first))
+        XCTAssertFalse(clock.endSwitch(second), "a switch ends once")
+        XCTAssertTrue(afterSecond(), "nothing the earlier login did moved the clock")
+    }
+
+    /// The other order: the earlier login handing over while the later one is still capturing
+    /// is refused and leaves the later login's switch holding the clock.
+    func testAnEarlierHandoverCannotEndALaterLoginsSwitch() {
+        let clock = SignInGenerationClock()
+        let first = clock.beginSwitch()
+        let second = clock.beginSwitch()
+
+        XCTAssertFalse(clock.endSwitch(first))
+        XCTAssertFalse(clock.isCurrent()(), "the later login's switch still holds the clock")
+        XCTAssertTrue(clock.endSwitch(second))
         XCTAssertTrue(clock.isCurrent()())
-        clock.endSwitch(second)
-        XCTAssertTrue(clock.isCurrent()(), "a stray end never goes below zero")
     }
 
     /// A login that announced its write and is then discarded must end its switch, or every
@@ -106,7 +126,7 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertFalse(duringL2(), "L2's cookie write is still under way")
         XCTAssertFalse(store.generationClock.isCurrent()(), "a confirmation captured now is not current")
 
-        store.noteSessionCookiesReplaced(l2)
+        store.noteSessionCookiesReplaced(l2, cookies: [], for: URL(string: "https://docs.llun.dev")!)
 
         XCTAssertTrue(store.generationClock.isCurrent()(), "L2's own handover ends its switch")
     }
@@ -257,7 +277,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         cache.remember(
             CurrentUser(id: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!, email: "ada@example.org"))
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
 
         XCTAssertNil(signedIn.userID, "fails closed until the server says whose session this is")
         XCTAssertNil(cache.user, "the previous account's name and email must not outlive its cookies")
@@ -273,7 +294,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         try store.signIn(serverURL: serverURL)
         let afterSignIn = store.signInGeneration
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
 
         XCTAssertEqual(store.signInGeneration, afterSignIn + 1)
     }
@@ -301,7 +323,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertEqual(stagingClears, 1)
         XCTAssertEqual(playbackEnds, 1)
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         XCTAssertEqual(attachmentClears, 2)
         XCTAssertEqual(stagingClears, 2)
         XCTAssertEqual(playbackEnds, 2, "an account switch stops the player")
@@ -327,7 +350,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         store.noteSessionExpired()
         store.cancelReauthentication()
         XCTAssertEqual(webCacheClears, 1, "mere expiry must keep caches")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         XCTAssertEqual(webCacheClears, 2)
         // A relaunch before the handover is confirmed clears it again, like the attachment cache.
         var coldClears = 0
@@ -374,21 +398,26 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             clearWebSiteData: { clears.append($0) })
         XCTAssertEqual(clears, [], "constructing the store clears nothing; SchriftApp does at launch")
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, [], "a first sign-in")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, [], "the same account re-logging in keeps single sign-on and its site data")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountB)
         XCTAssertEqual(clears, [false], "an account change: site data, not cookies")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: nil)
         XCTAssertEqual(clears, [false, false], "an account nobody can name counts as a change")
         try store.signOut()
         XCTAssertEqual(clears, [false, false, true], "sign-out: everything, cookies included")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountB)
         XCTAssertEqual(clears, [false, false, true], "signing in after a sign-out")
     }
@@ -400,37 +429,78 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         var clears: [Bool] = []
         let keychain = FakeKeychainStore()
         let first = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+        first.noteSessionCookiesReplaced(
+            first.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try first.signIn(serverURL: serverURL, userID: accountA)
-        first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())  // another account's login, never confirmed
+        // Another account's login, never confirmed.
+        first.noteSessionCookiesReplaced(
+            first.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
 
         let relaunched = SessionStore(
             userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage(),
             clearWebSiteData: { clears.append($0) })
-        relaunched.noteSessionCookiesReplaced(relaunched.noteSessionCookiesWillChange())
+        relaunched.noteSessionCookiesReplaced(
+            relaunched.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try relaunched.signIn(serverURL: serverURL, userID: accountA)
 
         XCTAssertEqual(clears, [false])
     }
 
-    /// A stale login landing after the sign-out undoes what it wrote, in both cookie stores.
-    func testAStaleLoginAfterTheSignOutClearsEverythingAgain() throws {
+    /// A still-current login landing while signed out clears WebKit's site data and releases
+    /// the clock, without wiping the shared cookie store (which `WebLoginView` no longer writes).
+    func testDiscardingAStillCurrentLoginWhileSignedOutClearsOnlyWebKitSiteData() throws {
         var clears: [Bool] = []
         let cookies = FakeCookieStorage()
         let store = SessionStore(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookies,
             clearWebSiteData: { clears.append($0) })
         try store.signIn(serverURL: serverURL)
-        let token = store.noteSessionCookiesWillChange()
         try store.signOut()
         clears = []
+        let token = store.noteSessionCookiesWillChange()
         cookies.setCookie(
-            HTTPCookie(properties: [.domain: "idp.example.org", .path: "/", .name: "idp_session", .value: "fake"])!)
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake"])!)
 
         store.discardStaleLoginCookies(token)
 
         XCTAssertEqual(clears, [true])
-        XCTAssertEqual(cookies.storedCookies, [])
+        XCTAssertEqual(cookies.storedCookies.map(\.value), ["fake"], "shared store is never wiped")
+        XCTAssertTrue(store.generationClock.isCurrent()(), "the switch was released")
+    }
+
+    /// A superseded token must do nothing: while signed out it must not wipe a later login's
+    /// shared cookies or WebKit site data, and while signing out it must not forget a later
+    /// account's identity.
+    func testDiscardingASupersededTokenDoesNothing() throws {
+        let accountB = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        var clears: [Bool] = []
+        let cookies = FakeCookieStorage()
+        let signedIn = SignedInUserStore(userDefaults: userDefaults)
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookies,
+            signedInUser: signedIn, clearWebSiteData: { clears.append($0) })
+        try store.signIn(serverURL: serverURL)
+        let beforeSignOut = store.noteSessionCookiesWillChange()
+        try store.signOut()
+        clears = []
+        let laterSwitch = store.noteSessionCookiesWillChange()
+        cookies.setCookie(
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-new"])!
+        )
+
+        store.discardStaleLoginCookies(beforeSignOut)
+
+        XCTAssertEqual(clears, [], "a superseded token must not clear WebKit site data")
+        XCTAssertEqual(cookies.storedCookies.map(\.value), ["fake-new"], "nor wipe the shared cookie store")
+        XCTAssertFalse(store.generationClock.isCurrent()(), "nor end the later login's switch")
+
+        store.noteSessionCookiesReplaced(laterSwitch, cookies: [], for: URL(string: "https://docs.llun.dev")!)
+        try store.signIn(serverURL: serverURL, userID: accountB)
+        store.beginSignOut()
+
+        store.discardStaleLoginCookies(beforeSignOut)
+
+        XCTAssertEqual(signedIn.userID, accountB, "a superseded token must never forget a later user's identity")
     }
 
     /// Starting a sign-out unmounts a re-login in progress, so none answers the IdP mid-wipe.
@@ -456,7 +526,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             let keychain = FakeKeychainStore()
             let first = SessionStore(
                 userDefaults: userDefaults, keychain: keychain, cookieStorage: FakeCookieStorage())
-            first.noteSessionCookiesReplaced(first.noteSessionCookiesWillChange())
+            first.noteSessionCookiesReplaced(
+                first.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
             try first.signIn(serverURL: serverURL, userID: previous)
             keychain.failingLoadKeys = ["dev.llun.Schrift.isAuthenticated"]
             var clears: [Bool] = []
@@ -467,7 +538,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             XCTAssertFalse(SessionStore.hasNoSignInMarker(keychain: keychain), "a failed read is not a sign-out")
             keychain.failingLoadKeys = []
 
-            locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange())
+            locked.noteSessionCookiesReplaced(
+                locked.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
             try locked.signIn(serverURL: serverURL, userID: accountB)
 
             XCTAssertEqual(clears, [false], "\(String(describing: previous))")
@@ -486,7 +558,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             clearWebSiteData: { clears.append($0) })
         keychain.failingLoadKeys = []
 
-        locked.noteSessionCookiesReplaced(locked.noteSessionCookiesWillChange())
+        locked.noteSessionCookiesReplaced(
+            locked.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try locked.signIn(serverURL: serverURL, userID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
 
         XCTAssertEqual(clears, [false])
@@ -527,12 +600,15 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         let store = SessionStore(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage(),
             clearWebSiteData: { _ in }, clearRecentSearches: { clears += 1 })
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountA)
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: accountA)
         XCTAssertEqual(clears, 0, "a first sign-in and the same account re-logging in")
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL, userID: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
         XCTAssertEqual(clears, 1, "an account change")
         try store.signOut()
@@ -595,7 +671,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertNotNil(AttachmentCacheStore(directory: cacheDir).cachedFileURL(for: display))
 
         // Unconfirmed cookie handover drops the persisted session key; B writes to AttachmentCacheStore before relaunch.
-        confirmedRelaunch.noteSessionCookiesReplaced(confirmedRelaunch.noteSessionCookiesWillChange())
+        confirmedRelaunch.noteSessionCookiesReplaced(
+            confirmedRelaunch.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         let unconfirmedCache = AttachmentCacheStore(directory: cacheDir)
         XCTAssertNotNil(
             unconfirmedCache.store(
@@ -650,7 +727,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
 
             if change == "handover" {
-                store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+                store.noteSessionCookiesReplaced(
+                    store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
             } else {
                 try store.signOut()
             }
@@ -725,7 +803,8 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             cookieStorage: FakeCookieStorage(),
             clearDiagnostics: { resetCount += 1 })
 
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange())
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         XCTAssertEqual(resetCount, 1)
 
         try store.signIn(serverURL: serverURL, userID: UUID())

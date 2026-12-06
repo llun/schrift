@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 /// Hosts the server's OIDC login in a `WKWebView` and reports back once the flow
@@ -26,7 +27,12 @@ struct WebLoginView: UIViewRepresentable {
     /// returns the token that lets this login — and only this login — end its
     /// own switch.
     let onCookiesWillChange: @MainActor () -> SignInGenerationClock.Token
-    let onLoginComplete: @MainActor (SignInGenerationClock.Token) -> Void
+    /// The view went away before the cookies were captured: the login ends its switch and
+    /// reports nothing.
+    let onCookiesAbandoned: @MainActor (SignInGenerationClock.Token) -> Void
+    /// The captured cookies, for the handover to write once it knows this login is still the
+    /// latest; nil when the capture did not answer within the coordinator's timeout.
+    let onLoginComplete: @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void
     /// Where the login has got to (`WebLoginProgress`). The interactive sheet ignores it; the
     /// silent re-login uses it to decide when to stop waiting and hand over to the sheet, since
     /// a hidden login form can never be filled in.
@@ -42,52 +48,64 @@ struct WebLoginView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     /// A login view leaving mid-redirect (a sign-out, a dismissed sheet) must not keep writing
-    /// cookies or site data into the store behind it.
+    /// cookies or site data into the store behind it, nor leave its switch holding the clock.
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.stopLoading()
+        coordinator.abandonCookieCapture()
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
             serverURL: serverURL, onLoginComplete: onLoginComplete, onProgress: onProgress,
-            onCookiesWillChange: onCookiesWillChange)
+            onCookiesWillChange: onCookiesWillChange, onCookiesAbandoned: onCookiesAbandoned)
     }
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate {
         private let serverHost: String
-        private let onLoginComplete: @MainActor (SignInGenerationClock.Token) -> Void
+        private let onLoginComplete: @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void
         private let onProgress: (@MainActor (WebLoginProgress) -> Void)?
         private let onCookiesWillChange: @MainActor () -> SignInGenerationClock.Token
-        /// Syncs the web view's cookies for the server into `HTTPCookieStorage.shared` (so the
-        /// native API client inherits the freshly authenticated session), then
-        /// runs `completion` on the main actor. Injected as a seam so tests can
-        /// drive completion without a live WebKit cookie store; the completion is
-        /// `@MainActor` (hence `Sendable`) so no non-`Sendable` cookie value ever
-        /// crosses a concurrency boundary.
-        private let captureCookies: (_ completion: @escaping @MainActor () -> Void) -> Void
+        private let onCookiesAbandoned: @MainActor (SignInGenerationClock.Token) -> Void
+        /// Reads the web view's cookies and hands them to `completion` on the main actor. It
+        /// writes nothing: the handover writes them into the shared storage only if this login
+        /// is still the latest. Injected as a seam so tests can drive completion without a live
+        /// WebKit cookie store.
+        private let captureCookies: @MainActor (_ completion: @escaping @MainActor ([HTTPCookie]) -> Void) -> Void
+        /// How long the capture may take before the login is reported failed: a callback that
+        /// never comes must not hold the clock (and every later sign-in and save) forever.
+        private let cookieCaptureTimeout: Duration
+        /// Whether the app is currently active; a timeout firing while backgrounded/inactive
+        /// restarts instead of failing a login that was merely suspended.
+        private let isAppActive: @MainActor () -> Bool
         /// Latches the one-shot completion so the several navigation callbacks a
         /// single login produces report back exactly once.
         private var didComplete = false
+        /// This login's switch while its cookie capture is outstanding; cleared by whichever of
+        /// the capture, its timeout or the view's dismantling comes first, so only one reports.
+        private var pendingToken: SignInGenerationClock.Token?
+        private var captureTimeout: Task<Void, any Error>?
 
         init(
             serverURL: URL,
-            onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void,
+            onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void,
             onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
             onCookiesWillChange: @escaping @MainActor () -> SignInGenerationClock.Token,
-            captureCookies: ((_ completion: @escaping @MainActor () -> Void) -> Void)? = nil
+            onCookiesAbandoned: @escaping @MainActor (SignInGenerationClock.Token) -> Void,
+            captureCookies: @escaping @MainActor (_ completion: @escaping @MainActor ([HTTPCookie]) -> Void) -> Void = {
+                WKWebsiteDataStore.default().httpCookieStore.getAllCookies($0)
+            },
+            cookieCaptureTimeout: Duration = .seconds(5),
+            isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
         ) {
             self.serverHost = serverURL.host ?? ""
             self.onLoginComplete = onLoginComplete
             self.onProgress = onProgress
             self.onCookiesWillChange = onCookiesWillChange
-            self.captureCookies =
-                captureCookies ?? { completion in
-                    WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
-                        syncCookies(cookies, for: serverURL, into: HTTPCookieStorage.shared)
-                        Task { @MainActor in completion() }
-                    }
-                }
+            self.onCookiesAbandoned = onCookiesAbandoned
+            self.captureCookies = captureCookies
+            self.cookieCaptureTimeout = cookieCaptureTimeout
+            self.isAppActive = isAppActive
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -159,11 +177,36 @@ struct WebLoginView: UIViewRepresentable {
             didComplete = true
             // Before the cookie write, never after it (W1). The token is this login's alone:
             // only it may end the switch announced here.
-            let token = onCookiesWillChange()
-
-            captureCookies { [onLoginComplete] in
-                onLoginComplete(token)
+            pendingToken = onCookiesWillChange()
+            // Capture `self` strongly so a coordinator released without `dismantleUIView` still
+            // releases its switch on timeout; finishing or abandoning clears the task.
+            captureTimeout = Task {
+                repeat {
+                    try await Task.sleep(for: self.cookieCaptureTimeout)
+                } while !self.isAppActive()
+                self.finishCookieCapture(nil)
             }
+            captureCookies { [weak self] cookies in
+                self?.finishCookieCapture(cookies)
+            }
+        }
+
+        private func finishCookieCapture(_ cookies: [HTTPCookie]?) {
+            guard let token = pendingToken else { return }
+            pendingToken = nil
+            captureTimeout?.cancel()
+            captureTimeout = nil
+            onLoginComplete(token, cookies)
+        }
+
+        /// The view is going away: a capture still outstanding ends its switch, and its late
+        /// callback (if WebKit ever sends one) reports nothing.
+        func abandonCookieCapture() {
+            guard let token = pendingToken else { return }
+            pendingToken = nil
+            captureTimeout?.cancel()
+            captureTimeout = nil
+            onCookiesAbandoned(token)
         }
     }
 }
