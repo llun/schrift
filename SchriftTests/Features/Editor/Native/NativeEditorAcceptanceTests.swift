@@ -292,9 +292,10 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
 
         // Stage a native pending attachment tied to an image block in the local replica.
         var insertedIDs: [String] = []
+        let firstBlockID = try XCTUnwrap(localSession.surface.blocks.first?.id)
         XCTAssertTrue(
             localSession.input?.insertMediaBatch(
-                nodes: ["image"], at: localSession.surface.blocks[0].id, placement: .after,
+                nodes: ["image"], at: firstBlockID, placement: .after,
                 onApplied: { insertedIDs = $0 }) == true)
         _ = await localSession.settle()
         let imageBlockID = try XCTUnwrap(insertedIDs.first)
@@ -1169,7 +1170,8 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     ) -> AcceptanceEnv {
         MockURLProtocol.reset()
         let suite = "NativeEditorAcceptanceTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: suite)!
+        // In memory: the simulator's cfprefsd has dropped a suite's values mid-test on CI.
+        let defaults: UserDefaults = InMemoryUserDefaults()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let documentID = UUID()
         SignedInUserStore(userDefaults: defaults).remember(owner)
