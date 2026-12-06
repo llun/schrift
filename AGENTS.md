@@ -13,8 +13,8 @@ This file is the shorter, operational "how we write code here" companion.
 - A native **SwiftUI iOS/iPadOS client** for
   [La Suite Numérique Docs](https://github.com/suitenumerique/docs), talking to a
   self-hosted instance (`docs.llun.dev`).
-- **Swift 6**, minimum deployment **iOS 26.0**, universal (iPhone + iPad). The
-  floor is 26 so the app can use the current system components unconditionally
+- **Swift 6**, minimum deployment **iOS 26.0**, iPhone, iPad, Mac (Catalyst). The
+  floor is 26 so the app can use current system components unconditionally
   — they render Liquid Glass when built against that SDK — with no
   `#available` fallbacks to keep visually in sync.
 - **Zero third-party runtime dependencies.** Everything — including the Yjs CRDT
