@@ -1,0 +1,54 @@
+Schrift/App/Schrift-Mac.entitlements
+  s_5c24cc7d657e9b::t_7621ecdc578591 1-8,15-16
+  s_5c24cc7d657e9b::t_5c805ab8abd3f2 9-10
+  s_5c24cc7d657e9b::t_ee437453a1fa77 11-14
+project.yml
+  s_5c24cc7d657e9b::t_7621ecdc578591 82-85,90,94
+  s_5c24cc7d657e9b::t_84e8a5a353613d 86,89
+  s_5c24cc7d657e9b::t_5d769a9f665263 87-88
+README.md
+  s_5c24cc7d657e9b::t_75e5bcf19ebb31 5
+Schrift/App/SchriftApp.swift
+  s_5c24cc7d657e9b::t_1915c9d863e64b 79-80
+  s_5c24cc7d657e9b::t_8de5bf99f5b54d 64,68-78
+context-budget.json
+  s_5c24cc7d657e9b::t_6f4800637a8691 4
+AGENTS.md
+  s_5c24cc7d657e9b::t_75e5bcf19ebb31 16-17
+SchriftTests/App/MacEntitlementsTests.swift
+  s_5c24cc7d657e9b::t_5c805ab8abd3f2 1-8,10-11,22-30
+  s_5c24cc7d657e9b::t_5d769a9f665263 9,12-21
+docs/architecture.md
+  s_5c24cc7d657e9b::t_5d769a9f665263 106
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_5c24cc7d657e9b::t_51362bee93da74 118-141
+Schrift/Features/Connect/ConnectView.swift
+  s_5c24cc7d657e9b::t_51362bee93da74 51-53
+  s_5c24cc7d657e9b::t_0e9d3fb342ada9 88
+Schrift/Features/Connect/WebLoginView.swift
+  s_5c24cc7d657e9b::t_156b6359929c59 249-250
+  s_5c24cc7d657e9b::t_0e9d3fb342ada9 220,227-248,251-275
+  s_5c24cc7d657e9b::t_10e9ee090948fd 276
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_5c24cc7d657e9b::t_0e9d3fb342ada9 70
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_5c24cc7d657e9b::t_51362bee93da74 39-40,42
+SchriftTests/Features/Connect/WebLoginViewTests.swift
+  s_5c24cc7d657e9b::t_d0fc6399fcc477 16-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f743717b9c3d4f1a54c36a57a6baa593acbe62c",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}

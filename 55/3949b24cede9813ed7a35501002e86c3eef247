@@ -1,0 +1,21 @@
+Schrift/Features/Home/MacTitleBar.swift
+  s_5c24cc7d657e9b::t_b4fce4bc8b28a9 1-85
+Schrift/Features/Home/MainTabView.swift
+  s_5c24cc7d657e9b::t_b4fce4bc8b28a9 90,96,102,109-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "553949b24cede9813ed7a35501002e86c3eef247",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
