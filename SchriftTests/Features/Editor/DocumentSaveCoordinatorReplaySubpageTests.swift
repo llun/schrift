@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay's ordering for sub-pages of a document this device also created.
 @MainActor

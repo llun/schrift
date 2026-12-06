@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR12c: the column editor's presentation. Regular width puts the columns
 /// side by side at their relative widths, compact width stacks them, both in

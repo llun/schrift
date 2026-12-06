@@ -1,0 +1,137 @@
+import Foundation
+
+extension JSONDecoder {
+    static let docsAPI: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+
+        // `ISO8601DateFormatter` is thread-safe for parsing but not `Sendable`; the
+        // decoder's `@Sendable` strategy closure reads them from any thread.
+        nonisolated(unsafe) let withFractionalSeconds = ISO8601DateFormatter()
+        withFractionalSeconds.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        nonisolated(unsafe) let withoutFractionalSeconds = ISO8601DateFormatter()
+        withoutFractionalSeconds.formatOptions = [.withInternetDateTime]
+
+        decoder.dateDecodingStrategy = .custom { dateDecoder in
+            let container = try dateDecoder.singleValueContainer()
+            let string = try container.decode(String.self)
+            if let date = withFractionalSeconds.date(from: string) {
+                return date
+            }
+            if let date = withoutFractionalSeconds.date(from: string) {
+                return date
+            }
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "Expected ISO8601 date, got \(string)"
+            )
+        }
+        return decoder
+    }()
+}
+
+extension LinkReach: Codable {}
+
+public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
+    public var update: Bool = false
+    var partialUpdate: Bool = false
+    public var destroy: Bool = false
+    var linkConfiguration: Bool = false
+    var accessesManage: Bool = false
+    var favorite: Bool = false
+    var duplicate: Bool = false
+    var childrenCreate: Bool = false
+    public var mention: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case update, partialUpdate, destroy, linkConfiguration, accessesManage, favorite, duplicate, childrenCreate,
+            mention
+    }
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        update = try container.decodeIfPresent(Bool.self, forKey: .update) ?? false
+        partialUpdate = try container.decodeIfPresent(Bool.self, forKey: .partialUpdate) ?? false
+        destroy = try container.decodeIfPresent(Bool.self, forKey: .destroy) ?? false
+        linkConfiguration = try container.decodeIfPresent(Bool.self, forKey: .linkConfiguration) ?? false
+        accessesManage = try container.decodeIfPresent(Bool.self, forKey: .accessesManage) ?? false
+        favorite = try container.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
+        duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
+        childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
+        mention = try container.decodeIfPresent(Bool.self, forKey: .mention) ?? false
+    }
+}
+
+public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
+    public let id: UUID
+    public var title: String?
+    public var excerpt: String?
+    public let abilities: DocumentAbilities
+    public var linkReach: LinkReach
+    public var linkRole: LinkRole
+    var computedLinkReach: LinkReach?
+    var computedLinkRole: LinkRole?
+    public var isFavorite: Bool
+    public let depth: Int
+    public let numchild: Int
+    public let path: String
+    public let createdAt: Date
+    public let updatedAt: Date
+    let userRole: DocumentRole?
+    public let creator: UUID?
+
+    public init(
+        id: UUID, title: String? = nil, excerpt: String? = nil, abilities: DocumentAbilities, linkReach: LinkReach,
+        linkRole: LinkRole, computedLinkReach: LinkReach? = nil, computedLinkRole: LinkRole? = nil, isFavorite: Bool,
+        depth: Int, numchild: Int, path: String, createdAt: Date, updatedAt: Date, userRole: DocumentRole?,
+        creator: UUID?
+    ) {
+        self.id = id
+        self.title = title
+        self.excerpt = excerpt
+        self.abilities = abilities
+        self.linkReach = linkReach
+        self.linkRole = linkRole
+        self.computedLinkReach = computedLinkReach
+        self.computedLinkRole = computedLinkRole
+        self.isFavorite = isFavorite
+        self.depth = depth
+        self.numchild = numchild
+        self.path = path
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.userRole = userRole
+        self.creator = creator
+    }
+}
+
+// The decoder lives in an extension so the memberwise initializer survives — `SubpageRow`'s
+// preview builds a `Document` with it.
+extension Document {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decodeIfPresent(String.self, forKey: .title)
+        excerpt = try container.decodeIfPresent(String.self, forKey: .excerpt)
+        abilities = try container.decode(DocumentAbilities.self, forKey: .abilities)
+        linkReach = try container.decode(LinkReach.self, forKey: .linkReach)
+        linkRole = try container.decode(LinkRole.self, forKey: .linkRole)
+        computedLinkReach = try container.decodeIfPresent(LinkReach.self, forKey: .computedLinkReach)
+        computedLinkRole = try container.decodeIfPresent(LinkRole.self, forKey: .computedLinkRole)
+        // `is_favorite` is a queryset annotation the *list* endpoints add. `POST documents/`
+        // and `POST documents/{id}/children/` serialize a freshly created instance that
+        // carries no such attribute, so the key is absent from both create responses.
+        // Requiring it made every create fail with `keyNotFound` — after the server had
+        // already created the document. A brand-new document is never a favorite.
+        isFavorite = try container.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        depth = try container.decode(Int.self, forKey: .depth)
+        numchild = try container.decode(Int.self, forKey: .numchild)
+        path = try container.decode(String.self, forKey: .path)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        userRole = try container.decodeIfPresent(DocumentRole.self, forKey: .userRole)
+        creator = try container.decodeIfPresent(UUID.self, forKey: .creator)
+    }
+}

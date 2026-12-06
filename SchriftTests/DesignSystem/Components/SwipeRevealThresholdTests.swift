@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The haptic half of `SwipeRevealRow`: when a live drag counts as having crossed the open
 /// threshold. The tick itself (`.sensoryFeedback`) is not observable from here; the decision

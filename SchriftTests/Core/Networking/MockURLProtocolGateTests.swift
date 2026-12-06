@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `MockURLProtocol.ResponseGate` — the "hold this response until I say so" stub.
 ///

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pending-attachment save hold: a body still naming an un-uploaded photo may be written to
 /// disk and queued, but never pushed. Every path that can reach `start` is covered here, each

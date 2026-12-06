@@ -19,7 +19,7 @@ sign-off log for the native BlockNote/Yjs editor (`NativeEditorView` / `NativeDo
 
 ## 2. How to enable & capture diagnostics
 
-`NativeEditorDiagnosticsStore` (`Schrift/Features/Editor/Native/NativeEditorDiagnostics.swift`)
+`NativeEditorDiagnosticsStore` (`Editor/Native/NativeEditorDiagnostics.swift` in the package)
 instruments the pipeline with zero document text, titles, markdown shadows, raw Yjs bytes,
 block IDs, URLs, server hosts, org slugs, user IDs, or credentials. Only monotonic session
 sequence integers (`sessionSeq`), static stage identifiers, counts, byte sizes, and millisecond

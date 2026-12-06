@@ -119,23 +119,25 @@ names the section with the details.
    from a known-green state.
 3. **Copy the closest exemplar.** New code must read like the code around it
    ([Coding standards](#coding-standards)) — start from the nearest existing
-   example and its tests:
+   example and its tests. Paths without `Schrift/` are in the `SchriftCore`
+   package (`Packages/SchriftCore/Sources/SchriftCore`); UI-free code for a
+   future Mac or watch target goes there:
 
    | Adding | Start from |
    |---|---|
-   | An API endpoint | `Schrift/Core/Networking/ShareEndpoints.swift` (+ its `…ClientTests`) |
-   | A Codable API model | `Schrift/Core/Networking/ShareModels.swift` |
+   | An API endpoint | `Networking/ShareEndpoints.swift` (+ its `…ClientTests`) |
+   | A Codable API model | `Networking/ShareModels.swift` |
    | A design-system component | `Schrift/DesignSystem/Components/Badge.swift` (style resolver) |
    | A screen + view model | `Schrift/Features/Shared/` (cached list) or `Schrift/Features/Options/` (sheet) |
-   | A UserDefaults store | `Schrift/Features/Search/RecentSearchesStore.swift` |
+   | A UserDefaults store | `Search/RecentSearchesStore.swift` |
    | An offline cache store | `Schrift/Features/Editor/DocumentChildrenCacheStore.swift` |
-   | A new localized string | `Schrift/Core/Localization/L10nKey.swift` + `Strings+en.swift` (English only — see [Localization & appearance](docs/standards/localization-and-appearance.md#localization--appearance)) |
+   | A new localized string | `Localization/L10nKey.swift` + `Strings+en.swift` (English only — see [Localization & appearance](docs/standards/localization-and-appearance.md#localization--appearance)) |
 
 4. **Work test-first.** Every behavior change lands with tests in the same
    change ([Testing conventions](docs/standards/testing.md#testing-conventions)); iterate with
    `-only-testing:`, finish with the full suite.
 5. **Verify by change type**, beyond the tests themselves:
-   - `Core/Yjs`: the golden hex tests must pass **unchanged** — if you think
+   - The package's `Yjs/`: the golden hex tests must pass **unchanged** — if you think
      the bytes must change, stop and get human sign-off first.
    - Design system: update the component's `#Preview` catalog. Token values are
      visual and are not unit-tested; a new color token must be added to the
@@ -151,7 +153,7 @@ names the section with the details.
      ([Docs convention](#docs-convention)).
 6. **Definition of done** — a change is finished only when all of these hold
    (the PR template, `.github/PULL_REQUEST_TEMPLATE.md`, embeds this list):
-   - `swift format --recursive --in-place Schrift SchriftTests SchriftUITests` has been run;
+   - `swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages` has been run;
    - the full test suite passes locally;
      (on Linux the test suite cannot run, and the formatter only can when a
      Swift toolchain is available — see
@@ -180,11 +182,11 @@ ones your change touches in full before editing, and only those.
 | Views & view models (MVVM) | [`docs/standards/views-and-view-models.md`](docs/standards/views-and-view-models.md) |
 | Localization & appearance | [`docs/standards/localization-and-appearance.md`](docs/standards/localization-and-appearance.md) |
 | Dependency injection & testability | [`docs/standards/dependency-injection.md`](docs/standards/dependency-injection.md) |
-| Networking (`Core/Networking`) | [`docs/standards/networking.md`](docs/standards/networking.md) |
+| Networking (`Networking/` in the package) | [`docs/standards/networking.md`](docs/standards/networking.md) |
 | Design system (`DesignSystem`) | [`docs/standards/design-system.md`](docs/standards/design-system.md) |
-| The Yjs CRDT core (`Core/Yjs`) — the live replica | [`docs/standards/yjs-core.md`](docs/standards/yjs-core.md) |
-| The document engine (`Features/Editor/Engine`, B6a/B6b) | [`docs/standards/document-engine.md`](docs/standards/document-engine.md) |
-| Editor & the on-device save (`Core/Yjs`) | [`docs/standards/editor-save.md`](docs/standards/editor-save.md) |
+| The Yjs CRDT core (`Yjs/`) — the live replica | [`docs/standards/yjs-core.md`](docs/standards/yjs-core.md) |
+| The document engine (`Editor/Engine/`, B6a/B6b) | [`docs/standards/document-engine.md`](docs/standards/document-engine.md) |
+| Editor & the on-device save (`Yjs/`) | [`docs/standards/editor-save.md`](docs/standards/editor-save.md) |
 | Persistence (`*Store` types) | [`docs/standards/persistence.md`](docs/standards/persistence.md) |
 | Style & comments | [`docs/standards/style-and-comments.md`](docs/standards/style-and-comments.md) |
 | Testing conventions | [`docs/standards/testing.md`](docs/standards/testing.md) |
@@ -200,14 +202,12 @@ Some environments (for example a Linux container) have **no Xcode**, no
   ([`.github/workflows/pr-checks.yml`](.github/workflows/pr-checks.yml)) is
   the **source of truth for build and test results** — push the branch and
   read the check, don't try to reproduce it locally on Linux.
-- **There are currently no Linux-testable targets.** The repo has no
-  `Package.swift`; everything is built via XcodeGen + `xcodebuild` on macOS.
-  (`Core/Yjs` and the other pure-logic layers are Foundation-only and could be
-  extracted into a SwiftPM package to enable `swift test` on Linux, but that
-  is a deliberate, separate change — don't do it as a side effect.)
+- **No Linux-testable targets yet.** The UI-free core is a local Swift package
+  (`Packages/SchriftCore`), but its tests need the app host, so `swift test`
+  cannot run them; everything else builds with XcodeGen + `xcodebuild` on macOS.
 - **Before every push, do what Linux allows:**
   - Formatting: if a Swift 6 toolchain is available, run
-    `swift format --recursive --in-place Schrift SchriftTests SchriftUITests` and commit the
+    `swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages` and commit the
     result — the PR checks fail on any unformatted file. If no toolchain is
     available, match the surrounding style (`.swift-format`: 4-space indent,
     120 columns) and expect the CI formatting gate to be the arbiter.

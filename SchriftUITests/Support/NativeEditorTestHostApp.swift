@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Fixture replicas are written with the core's internal Yjs API; the host only builds in Debug (testable).
+@testable import SchriftCore
+
 /// Disposable raw replicas exercise the production surface without an account,
 /// network, save coordinator, or changes to the shipping app's launch arguments.
 @main

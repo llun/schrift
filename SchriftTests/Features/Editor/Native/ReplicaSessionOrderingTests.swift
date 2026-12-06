@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A gate a background thread waits at until the test opens it; once open it
 /// stays open (it latches), so nothing can strand behind it.

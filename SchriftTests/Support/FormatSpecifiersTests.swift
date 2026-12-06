@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The localization gate is only as good as this parser, and the gate it
 /// replaces looked right while being unable to tell `%d` from `%@` — so the

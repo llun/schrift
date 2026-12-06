@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR05a: inline marks, links and colours on the native selection. Each
 /// action is one durable `.marks` (or typing) command through the engine; a

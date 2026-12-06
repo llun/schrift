@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The two rules the three swipe surfaces must not drift on. A free function rather than
 /// logic inlined in three `ForEach` bodies is exactly so these can be stated once.

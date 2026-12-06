@@ -13,6 +13,9 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  SchriftCore:
+    path: Packages/SchriftCore
 targets:
   Schrift:
     type: application
@@ -25,6 +28,8 @@ targets:
       Release: Signing.xcconfig
     sources:
       - path: Schrift
+    dependencies:
+      - package: SchriftCore
     # Advertises the in-code-localized languages (Core/Localization) to the OS —
     # there are no per-language .lproj resource bundles, so Xcode can't infer this
     # from disk the way it does for string-table localizations, and there is no
@@ -101,6 +106,9 @@ targets:
       - path: SchriftTests
     dependencies:
       - target: Schrift
+      # Compile-time only: the host app already links SchriftCore, a second copy would duplicate statics.
+      - package: SchriftCore
+        link: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.Tests
@@ -118,6 +126,8 @@ targets:
           - App/SchriftApp.swift
       - path: SchriftUITests/Support/ChecklistTestHostApp.swift
       - path: SchriftUITests/Support/OfflineControlsTestHost.swift
+    dependencies:
+      - package: SchriftCore
     info:
       path: Generated/ChecklistTestHost-Info.plist
       properties:
@@ -156,6 +166,8 @@ targets:
         excludes:
           - App/SchriftApp.swift
       - path: SchriftUITests/Support/NativeEditorTestHostApp.swift
+    dependencies:
+      - package: SchriftCore
     info:
       path: Generated/NativeTestHost-Info.plist
       properties:

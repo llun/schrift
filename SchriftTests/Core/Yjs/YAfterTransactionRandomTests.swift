@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The change signal against the yjs 13.6.33 oracle's random two-peer run: a base
 /// update and 40 edits on a nested `XmlText` (inserts including emoji, deletes,

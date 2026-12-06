@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 // `bodyData(from:)` now lives in SchriftTests/Support/RequestBodyHelpers.swift —
 // the multipart attachment tests need the same stream-draining helper.

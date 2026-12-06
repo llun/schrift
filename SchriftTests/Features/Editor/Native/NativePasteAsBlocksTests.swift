@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Coordinator-level paste-as-blocks tests: web HTML, Markdown plain text,
 /// plain-text non-regression, mid-paragraph/selection slice merge, headings/

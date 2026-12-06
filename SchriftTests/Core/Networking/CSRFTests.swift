@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class CSRFTests: XCTestCase {
     private func makeCookie(name: String, value: String, domain: String = "docs.example.org", path: String = "/")

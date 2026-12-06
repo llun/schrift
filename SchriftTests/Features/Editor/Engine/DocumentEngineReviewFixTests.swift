@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// One test per review-round-1 finding on the B6a engine. Each is written to
 /// fail with its fix reverted; the PR records the break/run/restore table.

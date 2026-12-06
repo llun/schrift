@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A tick made while "Hide completed" is on keeps its row, checked, for a beat before it hides
 /// (`ChecklistSettling`), so the row never collapses away still drawn unticked.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The stack's lengths all come from one diameter, so the thing worth pinning is
 /// that they move *together*: a scaled disc beside a fixed overlap is what makes

@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR11c: the table editor's CellSelection, clipboard, arrows and VoiceOver
 /// data table over a durable replica. Every write is one journaled table

@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 @MainActor final class ImageLoaderTests: XCTestCase {
     private var directory: URL!

@@ -2,6 +2,7 @@ import AVFoundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class VideoPreparationTests: XCTestCase {
     func testStripsLocationAndDeviceDetails() async throws {

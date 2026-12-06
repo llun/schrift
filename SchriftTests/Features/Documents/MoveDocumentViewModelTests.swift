@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// What the destination picker offers, and what it sends.
 @MainActor

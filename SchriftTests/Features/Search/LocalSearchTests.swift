@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class LocalSearchTests: XCTestCase {
     private let en = Locale(identifier: "en_US")

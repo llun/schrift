@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The editor paints its page colour behind the column the loading placeholder sits in, so
 /// it has to claim the whole proposal. Sized to the spinner, the column was a

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Oracle fixtures captured from **yjs 13.6.33** (the version the Docs 6 frontend
 /// lockfile resolves) with a session-local node script (never committed — the

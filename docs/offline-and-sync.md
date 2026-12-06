@@ -692,7 +692,7 @@ the async boundary stays at the networking layer.
 
 ### 1. New store: `DocumentContentCacheStore`
 
-New file `Schrift/Features/Editor/DocumentContentCacheStore.swift`. Persists one
+New file `Editor/DocumentContentCacheStore.swift` in the `SchriftCore` package. Persists one
 cache entry per document:
 
 ```swift
@@ -781,7 +781,7 @@ Design decisions:
   conflict UX. **Block-level/incremental CRDT sync** does: per-doc Yjs update
   logs, state vectors, and pending-update queues need transactional multi-row
   writes, where SQLite is the right tool — but that feature's dominant cost is
-  a bidirectional Yjs implementation (decode + merge; today's `Core/Yjs` is a
+  a bidirectional Yjs implementation (decode + merge; today's `Yjs/` in the package is a
   write-only encoder), not storage, and its schema shares nothing with this
   cache, so adopting SQLite early would pre-build nothing.
 - **Stateless.** The store holds **no in-memory state** — the eviction index is

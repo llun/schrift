@@ -1,5 +1,8 @@
 import SwiftUI
 
+// The fixture uses core internals (network-path stub, markdown-to-Yjs); the host only builds in Debug (testable).
+@testable import SchriftCore
+
 /// Disposable fixture hosting the real Home navigation, editor and Options surfaces.
 /// The shipping app has no launch-argument branches or test-network hooks.
 struct OfflineControlsTestHost: View {

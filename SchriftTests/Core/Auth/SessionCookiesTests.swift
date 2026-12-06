@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 // Fixture values are obviously fake — never anything resembling a real
 // session token — and no test prints cookie values.

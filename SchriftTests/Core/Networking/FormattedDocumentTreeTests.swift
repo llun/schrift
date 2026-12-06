@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `formatted-content/?content_format=json` — the BlockNote tree the leaf-nesting overlay reads.
 /// Decoding is deliberately minimal and defensive, and its nesting is bounded.

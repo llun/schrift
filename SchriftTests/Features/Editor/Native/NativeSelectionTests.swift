@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR04b: the native selection is kept as directed engine relative positions
 /// across blocks. It survives peer edits and rebuilds with affinity, and falls

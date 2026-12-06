@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class AccessibilityAnnouncementTests: XCTestCase {
     /// A lasting notice is spoken once, not again each time its screen comes back; new text is

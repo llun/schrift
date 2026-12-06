@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR11a against real BlockNote 0.56 tables (`BlockNoteTableCaptures`): every
 /// web-authored fixture (header row and column, colours, widths, alignment,

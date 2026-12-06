@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR11b against the web: every table structure operation BlockNote 0.56's
 /// menus run (`BlockNoteTableOperationCaptures`: prosemirror-tables'

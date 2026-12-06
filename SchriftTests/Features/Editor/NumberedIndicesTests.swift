@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class NumberedIndicesTests: XCTestCase {
     /// The one-pass numbering is only a speed-up; it must agree with the per-row scan on

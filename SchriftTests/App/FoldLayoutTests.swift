@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class FoldLayoutTests: XCTestCase {
     // The iPhone Duo unfolded in landscape: 951pt wide, crease down the middle.

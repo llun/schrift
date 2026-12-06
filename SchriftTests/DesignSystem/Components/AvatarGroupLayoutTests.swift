@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The out-of-range `max` cases for `avatarGroupLayout`; the in-range ones live in `AvatarGroupTests`.
 final class AvatarGroupLayoutTests: XCTestCase {

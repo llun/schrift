@@ -118,7 +118,7 @@
     go through **`scaledUIFont(_:for:dynamicTypeSize:)`**
     (`UIFontMetrics`). Scaling changes only the rendered size, never the buffer,
     so every `NSRange` stays the source offset it always was — see the
-    zero-width-syntax rule under [Editor](editor-save.md#editor--the-on-device-save-coreyjs).
+    zero-width-syntax rule under [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore).
     The size is an **argument, not ambient state**: a `UIFont` is baked in when
     the body runs, so the calling row reads `@Environment(\.dynamicTypeSize)`
     and passes it down. Without that dependency SwiftUI has no reason to re-run

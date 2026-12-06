@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The Docs 6 save must leave a server block the markdown cannot spell (a table, a callout, a
 /// toggle, a video, a coloured paragraph, a page break) exactly as it is when the user did not

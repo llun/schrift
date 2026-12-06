@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests for the first local mutation primitive, `YWrite` (B6). Two layers:
 /// fast, oracle-free structural assertions over the resulting child list, and a

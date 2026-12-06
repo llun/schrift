@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure core of `SwipeRevealRow` — the shape of every mapping the gesture drives.
 ///

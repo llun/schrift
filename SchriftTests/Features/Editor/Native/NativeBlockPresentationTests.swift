@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR05b: block chrome and block controls. Every block type renders from the
 /// replica without a marker character in storage or Yjs; prop edits (checked,

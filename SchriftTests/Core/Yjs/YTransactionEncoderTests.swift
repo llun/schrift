@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Update-event oracles captured with node yjs 13.6.33 (whose transaction encoding
 /// matches 13.6.31), gc on, deterministic clientIDs. Session-local capture:

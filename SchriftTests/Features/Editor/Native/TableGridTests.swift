@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR11a: `TableGrid` reads only the tables it understands. Every shape
 /// prosemirror-tables would rewrite (`fixTables`) or the native editor does

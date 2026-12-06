@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06a: the native tree projection (preorder, any depth, handles), the
 /// index that mirrors it, nested rendering, and typing, split, join, range,

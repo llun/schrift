@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class StringsCompletenessTests: XCTestCase {
     /// New UI copy lands in reviewed English first, per the localization convention: its key is

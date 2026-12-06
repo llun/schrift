@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `BlockNoteTreeCommands` against real BlockNote 0.56.0 + yjs 13.6.33
 /// captures: `f-sink-bullet` (Tab, prosemirror-schema-list `sinkListItem`)

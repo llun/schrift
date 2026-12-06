@@ -43,8 +43,8 @@ struct PeerCursorPlaces: Equatable, Sendable {
 ///   replica reports none, and a reader's socket never publishes.
 @MainActor @Observable
 final class NativeAwarenessController {
-    nonisolated static let maxStateBytes = 8_192
-    nonisolated static let maxPeers = 64
+    nonisolated static let maxStateBytes = AwarenessLimits.maxStateBytes
+    nonisolated static let maxPeers = AwarenessLimits.maxPeers
 
     struct Peer: Equatable {
         var peer: CollaborationPeer

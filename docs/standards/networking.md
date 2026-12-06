@@ -1,4 +1,4 @@
-# Networking (`Core/Networking`)
+# Networking (`Networking/` in SchriftCore)
 
 - Everything goes through `DocsAPIClient`'s primitives
   (`get`/`getRawData`/`send`/`sendVoid`) over one private `performRequest`, plus
@@ -98,7 +98,7 @@
   `accept:`) answers `{"doc": "<base64 Yjs v1 update>"}`, and `PATCH`
   with `{"update": "<base64>"}` applies an **incremental** update — so a
   from-scratch document would be *appended* and duplicate everything; see
-  [Editor & the on-device save](editor-save.md#editor--the-on-device-save-coreyjs) for the diff.
+  [Editor & the on-device save](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore) for the diff.
   The route is decided by `serverConfig()` as a side effect whenever config is
   definitive (release major ≥ 6, or a yhub-shaped `…/ws/v1/{org}` collaboration
   URL ⇒ collaboration; a parsable pre-6 version ⇒ legacy) — `RootView`'s launch
@@ -136,7 +136,7 @@
   `mediaFile(path:to:byteLimit:)` + `getRawFile`, streamed to disk), the same rooted-path
   contract as `checkMedia`, because its path also derives from a string the app
   did not author (see the attachment rules under
-  [Editor](editor-save.md#editor--the-on-device-save-coreyjs)).
+  [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)).
 - **Version history is read-only; in-app restore is deferred.**
   `VersionEndpoints.swift`'s `documentVersions(documentID:)` is
   `GET documents/{id}/versions/` — **removed in Docs 6**, which moved history into
@@ -152,7 +152,7 @@
   re-PATCHing a version's own stored Yjs bytes back as the content — feasible
   without a Yjs *decoder* since the app never has to interpret them — but it
   touches the safety-critical full-overwrite save path (see
-  [Editor & the on-device save](editor-save.md#editor--the-on-device-save-coreyjs)) and the
+  [Editor & the on-device save](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)) and the
   exact `versions/{id}/` response shape couldn't be verified end-to-end in this
   headless environment. Don't wire up a "Restore" button without that
   on-device verification first.
@@ -265,7 +265,7 @@
   failure memoizes nothing. Its
   one caller treats every failure as "no tree", so nothing here may ever reach a
   teardown catch or put tree data on screen; it only re-levels blocks the markdown
-  already has (see the leaf-nesting bullet under [Editor](editor-save.md#editor--the-on-device-save-coreyjs)).
+  already has (see the leaf-nesting bullet under [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)).
 - **Favorites routes are versioned.** Docs **5.7.0** renamed
   `documents/favorite_list/` to `documents/favorites/` (upstream #2540).
   `favoriteDocuments()` checks `config/`'s `RELEASE_VERSION` with a numeric

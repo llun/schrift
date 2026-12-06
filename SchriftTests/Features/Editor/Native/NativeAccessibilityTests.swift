@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR05b: the native editor's block controls are real, labelled UIKit
 /// controls, headings carry their level, and the system Headings rotor walks

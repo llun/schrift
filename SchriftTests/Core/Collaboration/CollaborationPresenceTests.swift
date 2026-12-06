@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure presence value types: local awareness JSON, peer parsing, and the
 /// fold that turns awareness entries into a stable peer list.

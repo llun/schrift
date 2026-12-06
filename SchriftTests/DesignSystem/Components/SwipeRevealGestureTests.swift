@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The gesture half of `SwipeRevealRow` — the half that decides whether the enclosing
 /// `ScrollView` keeps the touch.

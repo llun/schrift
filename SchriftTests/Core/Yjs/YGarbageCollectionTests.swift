@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures captured from **yjs@13.6.31** with `new Y.Doc({ gc: true })`.
 ///

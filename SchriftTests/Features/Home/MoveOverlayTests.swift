@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The race guard for a move made while a list fetch was in flight — and the property that
 /// makes it safe: it retires on **fetch ordering**, never on what a fetch says.

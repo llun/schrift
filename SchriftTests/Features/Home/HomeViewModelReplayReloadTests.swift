@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Home's reload after a reconnect replay lands. The reconnect `load()` races the replay's
 /// PATCHes and usually re-caches the pre-push list, so the push landing must trigger another.

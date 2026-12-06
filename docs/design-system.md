@@ -1170,7 +1170,7 @@ friction), makes **live switching trivial**, and makes **completeness testable**
   Centralizing keys enables the completeness test and prevents typos.
 - One table per language: `enum Strings_en { static let table: [L10n.Key: String] }`
   … `Strings_zhHant`, each in its own file (`Strings+en.swift` …
-  `Strings+zhHant.swift`) under `Schrift/Core/Localization/`.
+  `Strings+zhHant.swift`) under `Localization/` in the package.
 - Resolution: `table[language]?[key] ?? Strings_en.table[key] ?? key.rawValue`
   (English is the guaranteed fallback).
 
@@ -1702,7 +1702,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > canvas and shoved the document down ~52pt.
 >
 > The fix is structural, not a round of matched constants — matched constants are
-> what had drifted. **`Schrift/Features/Editor/EditorBlockStyle.swift`** is now
+> what had drifted. **`EditorBlockStyle.swift`** in `Schrift/Features/Editor/` is now
 > the one table both surfaces read:
 >
 > - `EditorBlockMetrics` — gutter (`DocsSpacing.gutter`, like every other screen

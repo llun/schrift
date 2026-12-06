@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure rules behind the "In this document" sheet: what an outline lists, what find matches,
 /// which section a match counts toward, and how previous/next wrap.

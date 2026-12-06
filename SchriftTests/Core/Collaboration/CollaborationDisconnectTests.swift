@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 private final class RedirectRequestCapture: @unchecked Sendable {
     private let lock = NSLock()

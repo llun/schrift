@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Review round 2: the `.text` fast path is narrowed to one shape, and every
 /// other touched block is rebuilt from its projection.

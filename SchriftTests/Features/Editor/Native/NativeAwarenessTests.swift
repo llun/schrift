@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR10a: collaborators' awareness on the native editor. Peers' cursors are
 /// untrusted wire data resolved on the replica session; our own selection is

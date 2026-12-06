@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocumentLinkTests: XCTestCase {
     private let serverHost = "docs.example.org"

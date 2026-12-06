@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared fixtures for the headless engine tests: a seeded replica, the
 /// surface/projection assertions, and the one two-replica harness the

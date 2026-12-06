@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Images, attachments and link lines nested under a list item: the pure rules in
 /// `EditorBlock.swift` (`blockNestsAsLeaf`, `nestingBase`, the normalization) and the

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The two halves of a move the coordinator owns: the local re-parent, and what a landed
 /// server move owes the device's caches before it announces.

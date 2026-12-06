@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR10b: outline, find and "continue reading" on the native editor, over
 /// the classic rules and sheet. Jumps go through generation-safe

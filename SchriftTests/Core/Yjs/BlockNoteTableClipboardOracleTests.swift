@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR11c against the web: a CellSelection's copy writes BlockNote 0.56's
 /// `text/html` and `text/plain`, and paste (HTML from the web or another app,

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The Docs 6 save's core: the update `BlockNoteIncrementalSave` builds must make the
 /// server's own state read exactly like the editor's markdown when the server applies it

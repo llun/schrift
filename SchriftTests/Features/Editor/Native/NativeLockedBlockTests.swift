@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR02: a document whose only non-modeled content is locked preserved cards
 /// (opaque blocks) opens typeable. The cards keep their rendering and no native

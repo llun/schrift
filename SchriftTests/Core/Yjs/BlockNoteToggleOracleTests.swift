@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06b: the native engine's toggle commands against real BlockNote 0.56.0
 /// + yjs 13.6.33 captures (`BlockNoteToggleCaptures`). Each command runs

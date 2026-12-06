@@ -4,6 +4,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A writable page with no blocks is not an empty state: it mounts the canvas
 /// with the first line's hint, and only a page the user cannot edit shows the

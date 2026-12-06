@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06e: every block the native editor does not author yet is one
 /// attachment character with a bounded, read-only preview. The S2 sizing fix

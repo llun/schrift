@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class BlockNoteInlineOracleTests: XCTestCase {
     private static let testOrigin = "https://docs.example"

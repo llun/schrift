@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Differential test against yjs 13.6.33's `Y.UndoManager`: replays every
 /// `YUndoManagerOracleCaptures` scenario on a client-1 `YDoc` with a

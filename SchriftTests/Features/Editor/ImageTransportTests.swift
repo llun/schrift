@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 @MainActor final class ImageTransportTests: XCTestCase {
     private let url = URL(string: "https://docs.example.org/media/photo.png")!

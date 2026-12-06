@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// IME composition through the engine: UIKit owns the marked range, the
 /// replica sees exactly one durable write at commit, and storage reconciles to

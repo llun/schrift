@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The media inspector's pure parts (PR13a review): its name and caption
 /// fields never write a stale value back (F1), what Open opens (S3), and

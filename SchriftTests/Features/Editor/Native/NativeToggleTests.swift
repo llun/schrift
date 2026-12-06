@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR06b: toggle list items and toggle headings are native blocks with local
 /// folding. Folding is view state on the surface: storage, the range index and

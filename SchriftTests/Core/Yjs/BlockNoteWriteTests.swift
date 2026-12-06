@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The **from-empty byte-identity anchor** for the B6 local write path.
 ///

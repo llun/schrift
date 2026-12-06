@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Records even redundant writes: comparing the final defaults misses notifications that
 /// can invalidate AppStorage while SwiftUI is constructing its first scene.

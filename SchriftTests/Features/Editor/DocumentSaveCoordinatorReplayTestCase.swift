@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Shared fixtures for the create-replay suites (`DocumentSaveCoordinatorReplay*Tests`): the
 /// coordinator environment and the request stubs. Holds no tests of its own.

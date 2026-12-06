@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure pieces of "continue reading": the fingerprint, the capped store and the restore
 /// decision. The scrolling itself needs a device.

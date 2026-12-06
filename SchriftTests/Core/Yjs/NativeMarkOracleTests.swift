@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR05a's mark commands checked against the node yjs 13.6.33 + BlockNote
 /// 0.56.0 captures: each durable engine command's update, applied to a fresh

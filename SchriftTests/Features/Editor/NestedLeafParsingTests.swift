@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Images, attachments and link lines nested under a list item (`parseNestedLeaf`,
 /// `serializeMarkdown`'s nested-leaf branch).

@@ -1,5 +1,8 @@
 import SwiftUI
 
+// The fixture is built with the core's internal markdown-to-Yjs helper; the host only builds in Debug (testable).
+@testable import SchriftCore
+
 @main
 struct ChecklistTestHostApp: App {
     @State private var model: EditorViewModel

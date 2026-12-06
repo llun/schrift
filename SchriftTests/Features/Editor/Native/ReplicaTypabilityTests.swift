@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR01/PR02: a remote integrate that brings in content the native editor
 /// cannot author stops typing (downgrade only, with the reason an open of such

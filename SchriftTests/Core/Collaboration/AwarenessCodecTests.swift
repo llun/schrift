@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Byte-exact tests for the awareness codec. Golden hex is captured from
 /// y-protocols 1.0.7 `encodeAwarenessUpdate` and the provider's awareness

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures captured from **yjs@13.6.33** for the format-aware text
 /// operations (`YTextOps`, B4): `insert`/`insertEmbed`/`delete`/`format` on a root

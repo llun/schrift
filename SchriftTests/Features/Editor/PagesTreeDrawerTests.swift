@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `PagesTreeDrawer.treeRow` is the app's one place where a `maxHeight:
 /// .infinity` label sits beside a *shorter* sibling: a node with children

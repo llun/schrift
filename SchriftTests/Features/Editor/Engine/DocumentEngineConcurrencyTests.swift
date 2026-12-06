@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Plan §6's concurrent second editor: two replicas from one seed, an engine
 /// each, concurrent intents, updates exchanged between them. The assertions

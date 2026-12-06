@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class BadgeStyleResolverTests: XCTestCase {
     private let tones: [BadgeTone] = [.accent, .neutral, .danger, .success, .warning, .info]

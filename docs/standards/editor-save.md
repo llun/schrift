@@ -1,4 +1,4 @@
-# Editor & the on-device save (`Core/Yjs`)
+# Editor & the on-device save (`Yjs/` in SchriftCore)
 
 - **Hide completed is a reading presentation preference, off by default and local
   to the editor session.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
@@ -111,7 +111,7 @@
   its own text. Never reach for a `DocsFont`/`DocsSpacing`/`DocsColor` token
   directly to decide how a block's *text* is drawn, or how the row around it is
   spaced — that goes through
-  `Schrift/Features/Editor/EditorBlockStyle.swift`. (The leaf arms — divider,
+  `EditorBlockStyle.swift` in `Schrift/Features/Editor/`. (The leaf arms — divider,
   image, attachment, and the two "this url is not ours" text fallbacks — do name
   tokens directly, and that is fine: a token in a leaf is a shared constant; a
   token deciding a text row's font is a second copy of the table. If you add a
@@ -203,12 +203,12 @@ markdown write endpoint**. Understand this before touching the save path:
 - **Read**: `GET /documents/{id}/formatted-content/?content_format=markdown`.
 - **Save, pre-Docs-6** (full overwrite): editor blocks → markdown → `MarkdownYjs.encode`
   builds a **byte-exact Yjs v1 update on-device** (a hand-written lib0 encoder in
-  `Core/Yjs`) → `PATCH /documents/{id}/content/` with the base64 bytes, then
+  the package's `Yjs/`) → `PATCH /documents/{id}/content/` with the base64 bytes, then
   `PATCH /documents/{id}/` for the title. **Two requests, no temporary document.**
   (This replaced an older 4-request temp-document technique that some dated plan
   docs still describe.)
 - **Save, Docs 6** (incremental — the route choice is under
-  [Networking](networking.md#networking-corenetworking)): `GET` the collaboration server's
+  [Networking](networking.md#networking-networking-in-schriftcore)): `GET` the collaboration server's
   gc'd state → `BlockNoteIncrementalSave` integrates it into a throwaway `YDoc`
   (fresh random client id, never one the document holds; always `destroy()`ed),
   projects it **without** an interlinking origin, aligns the markdown's blocks with
@@ -388,7 +388,7 @@ markdown write endpoint**. Understand this before touching the save path:
   off-origin image would disclose the *reader's* IP/User-Agent/timing to a host the
   author chose (cookies are domain-scoped, so it is the request itself that leaks,
   not the session). `imageLoadPolicy(for:serverOrigin:)`
-  (`Features/Editor/ImageLoadPolicy.swift`) decides: it composes `siteOrigin` on a
+  (`Editor/ImageLoadPolicy.swift` in the package) decides: it composes `siteOrigin` on a
   **throwaway `URL(string:)`** on both sides (never re-normalizing
   `BlockKind.image.url`, so `extract_attachments()` byte-matching and the golden
   encoder are untouched) and fail-closes to `.confirm` on anything it can't parse or
@@ -1087,7 +1087,7 @@ markdown write endpoint**. Understand this before touching the save path:
   `handleDidQueueDelete()`; a queued deletion announces nothing.
 - **Moving a document is `DocumentActions.move`, and it is the `setFavorite` posture, not the
   delete one: awaited, never optimistic, and with no offline queue.** `POST
-  documents/{id}/move/` (`Core/Networking/DocumentMove.swift`) takes
+  documents/{id}/move/` (`Networking/DocumentMove.swift` in the package) takes
   `{target_document_id, position}` and relocates the **whole subtree in one atomic server
   transaction**, so nothing here walks children. `DocumentMoveDestination` is deliberately
   asymmetric — the endpoint has no "no parent" target, so promoting a document to the top

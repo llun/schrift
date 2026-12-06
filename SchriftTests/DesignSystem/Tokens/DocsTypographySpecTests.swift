@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class DocsTypographySpecTests: XCTestCase {
     /// The handoff's point sizes are the HIG defaults at the Large content size,

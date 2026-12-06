@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Collects the transport's event stream on the main actor so `waitUntil` can
 /// poll it (its condition closure is `@MainActor`).

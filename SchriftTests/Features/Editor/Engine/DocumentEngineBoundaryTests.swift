@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The engine speaks `Range<Int>` and replica types only (`docs/standards/document-engine.md`, document
 /// engine layers): no UIKit or TextKit vocabulary in `Features/Editor/Engine`.
@@ -67,7 +68,7 @@ final class DocumentEngineBoundaryTests: XCTestCase {
     func testCoreYjsAndNativeSourceFilesRespectLayerBoundaries() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let coreYjs = root.appendingPathComponent("Schrift/Core/Yjs")
+        let coreYjs = root.appendingPathComponent("Packages/SchriftCore/Sources/SchriftCore/Yjs")
         let coreFiles = [
             "BlockNoteSourceCommands.swift",
             "NativeInlineObject.swift",

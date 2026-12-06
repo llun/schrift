@@ -2,6 +2,7 @@ import WebKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 // Cookie fixtures use obviously fake values; no test prints cookie values.
 @MainActor

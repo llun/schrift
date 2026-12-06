@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Regression for `YStructIntegrator.mergePending` dropping a content-differing
 /// struct at the same clock range.

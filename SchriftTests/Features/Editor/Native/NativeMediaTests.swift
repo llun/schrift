@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13a end to end on a real editor session: the slash menu's media items,
 /// the inspector's prop commands and peers' media edits reaching the card.

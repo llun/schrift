@@ -34,7 +34,8 @@ branch merged into `main` *as of run time*, which can be stale by merge) —
 the push run is the post-merge verification of the real `main` history
 (`testflight.yml` builds Release but runs no tests). Three jobs:
 
-- **Build** (one runner): the formatting gate, `xcodegen generate`, and one
+- **Build** (one runner): the formatting gate, the `SchriftCore` watchOS/Catalyst
+  build, `xcodegen generate`, and one
   `build-for-testing` for a generic simulator. The products directory (the app, both test
   hosts, the test bundles and the `.xctestrun` file) is packed into a tar — an artifact
   upload on its own drops the executable bits — and uploaded as `test-products`.
@@ -46,32 +47,36 @@ the push run is the post-merge verification of the real `main` history
 - **Build & Test** (Ubuntu, seconds): passes only when Build and every shard passed. It runs
   even when a needed job failed or was cancelled, so the merge guard always reports.
 
-The steps below run in the Build job (1, 2, 5) or in every shard (3, 4, 6, 7):
+The steps below run in the Build job (1, 2, 6) or in every shard (4, 5, 7, 8):
 
 1. Formatting gate — runs Apple's `swift-format` (bundled with the Xcode
    toolchain; config in [`.swift-format`](../.swift-format)) over `Schrift/`,
-   `SchriftTests/` and `SchriftUITests/` and fails on any resulting diff. Fix
-   locally with `swift format --recursive --in-place Schrift SchriftTests SchriftUITests`.
-2. `xcodegen generate` — the `.xcodeproj` is generated from `project.yml` and
+   `SchriftTests/`, `SchriftUITests/` and `Packages/` and fails on any resulting diff. Fix
+   locally with `swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages`.
+2. Build `SchriftCore` for watchOS Simulator and Mac Catalyst — `xcodebuild build
+   -scheme SchriftCore` in `Packages/SchriftCore` for both destinations, so a
+   UIKit/WebKit-only API in the package fails here rather than when those targets
+   arrive.
+3. `xcodegen generate` — the `.xcodeproj` is generated from `project.yml` and
    not committed, so CI must regenerate it before any `xcodebuild` call.
-3. Pick an iPhone simulator — prefers the documented **iPhone 17**, falls back
+4. Pick an iPhone simulator — prefers the documented **iPhone 17**, falls back
    to the first available iPhone on the runner image (image lineups change),
    and resolves that name to the device on the newest iOS runtime.
-4. Start booting that simulator (`xcrun simctl boot`), without waiting.
-5. `xcodebuild build-for-testing` into `$RUNNER_TEMP/DerivedData`, with
+5. Start booting that simulator (`xcrun simctl boot`), without waiting.
+6. `xcodebuild build-for-testing` into `$RUNNER_TEMP/DerivedData`, with
    `-enableCodeCoverage NO` and `COMPILER_INDEX_STORE_ENABLE=NO`. Nothing in
    CI reads coverage or the index, and both slow the build; coverage also
    slows the run. The scheme keeps `gatherCoverageData` for local runs. Each
    shard's simulator boot (about two minutes on a hosted runner) overlaps its
    own setup instead of queueing behind it.
-6. `xcrun simctl bootstatus <udid> -b`, which blocks until the boot finishes,
+7. `xcrun simctl bootstatus <udid> -b`, which blocks until the boot finishes,
    so no test lands on a half-booted device. The UI shards then turn the simulator's accessibility on and
    launch and quit Settings: on a cold simulator the UI test runner can otherwise time out
    waiting for the accessibility server and fail the whole shard before a test runs. They also
    install, launch and quit each test host app once, because on the iOS 27 simulator a host's first
    launch can outlast XCUITest's launch timeout (best-effort, never fails the shard).
-7. `xcodebuild test-without-building -xctestrun` on that simulator (by UDID, so it is the
-   device step 4 booted) with the step 5 products and the shard's selection — together the
+8. `xcodebuild test-without-building -xctestrun` on that simulator (by UDID, so it is the
+   device step 5 booted) with the step 6 products and the shard's selection — together the
    shards run the same suite as the documented local test command, including
    unit/rendering tests and `SchriftChecklistUITests`. The UI bundle launches
    `SchriftChecklistTestHost`, a test-only app compiling the actual production
@@ -173,7 +178,7 @@ tree was last formatted with swift-format 6.3.3. swift-format output can
 change between toolchain releases, so a runner-image Xcode bump can make the
 gate fail on files a PR never touched. The remedy is a standalone tree-wide
 reformat commit (`ci: reformat for swift-format X.Y`): run
-`swift format --recursive --in-place Schrift SchriftTests SchriftUITests` with the same
+`swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages` with the same
 toolchain CI uses (the gate logs `swift format --version` at the top of the
 step) and land it on its own. Local formatting with a different toolchain
 version may disagree with CI — trust the gate's diff output.

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 private final class LockedHosts: @unchecked Sendable {
     private let lock = NSLock()

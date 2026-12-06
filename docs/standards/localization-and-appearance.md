@@ -1,6 +1,6 @@
 # Localization & appearance
 
-`Core/Localization/` (the catalog + `LocalizationStore`) and
+`Localization/` in the package (the catalog + `LocalizationStore`) and
 `App/AppAppearance.swift` (`AppAppearance` + `AppearanceStore`):
 
 - **Appearance, Theme and Localization are `@MainActor @Observable` stores injected once at the app root**
@@ -20,7 +20,7 @@
 - **The localization catalog is in-code, not `.lproj`/String Catalog**: an
   `enum L10nKey: String, CaseIterable` of dot-separated keys, one
   `Strings_<lang>.swift` table (`[L10nKey: String]`) per language under
-  `Core/Localization/`, dispatched by `Strings.table(for:)`.
+  `Localization/` in the package, dispatched by `Strings.table(for:)`.
   `LocalizationStore.subscript(_:)` resolves `table[key] ?? Strings_en.table[key]
   ?? key.rawValue` (English is the guaranteed fallback) — `format(_:_:)` for
   `String(format:)` args, `plural(_:one:other:two:few:)` for count-driven

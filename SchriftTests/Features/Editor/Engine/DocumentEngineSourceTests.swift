@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR14 Step 2: engine, index, patch, selection, awareness, slash insertion,
 /// and peer delete/replace guarantees for scoped `mathBlock`, `diagram`, and

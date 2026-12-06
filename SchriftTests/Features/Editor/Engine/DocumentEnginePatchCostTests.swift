@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Patch building is O(touched blocks), not O(document): a keystroke projects
 /// no block at all, and a structural change projects only the blocks it

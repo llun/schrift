@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// `YUndoManager` behaviour the yjs oracle (`YUndoManagerOracleTests`) does not
 /// pin: origin/scope filters, events and `meta`, `keep`/gc, and the undo

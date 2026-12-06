@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class InlineMarkdownTests: XCTestCase {
     private func keys(_ run: InlineRun) -> [String] { run.marks.map(\.key) }

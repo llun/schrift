@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Tests the markdown → BlockNote block mapping (`MarkdownYjs.blockNoteBlocks`).
 /// The Yjs byte encoding those blocks produce is covered by `YjsEncoderTests`,

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 final class PendingDocumentPinStoreTests: XCTestCase {
     private var suite: String!

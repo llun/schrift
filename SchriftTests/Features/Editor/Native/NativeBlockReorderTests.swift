@@ -2,6 +2,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Engine, pure drop-target resolver, and coordinator tests for arbitrary
 /// single-block drag-to-reorder (`.moveBlock(NativeMoveDestination)`).

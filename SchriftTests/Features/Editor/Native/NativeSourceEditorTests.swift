@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Step 4 of PR14: focused `NativeSourceEditorViewController` / `NativeSourceEditorScreen`,
 /// presentation from prose/columns/tables, slash menu insertion (`mathBlock`, `inlineMath`,

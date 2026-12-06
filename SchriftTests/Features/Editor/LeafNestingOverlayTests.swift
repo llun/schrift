@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The pure halves of restoring leaf nesting the server's markdown export flattens
 /// (`LeafNestingOverlay.swift`). Every "export" fixture here is the verbatim output of

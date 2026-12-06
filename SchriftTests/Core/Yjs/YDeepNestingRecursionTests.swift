@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The delete and gc cascades (`YItem.delete → ContentType.delete →
 /// YType.deleteChildren → YItem.delete`, and the `YItem.gc` twin) recurse once

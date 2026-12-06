@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Timing is real but tiny: a long duration stands for "never within this test", a short one
 /// for "soon". `waitAndConfirmNever` outlasts every short duration used here.

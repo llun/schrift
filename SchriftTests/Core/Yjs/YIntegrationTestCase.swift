@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Golden fixtures captured from **yjs@13.6.31** (the version the docs v5.4.1
 /// lockfile resolves), with `doc.clientID` pinned (1/2, merged into 9) so the bytes

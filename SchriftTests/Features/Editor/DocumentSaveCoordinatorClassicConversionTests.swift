@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// Converting a page this device created but never POSTed from a classic Markdown draft to a
 /// native replica, so it opens in the native editor instead of waiting for its classic draft to

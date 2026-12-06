@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// A value the replica session's journal (off the main actor) and the test
 /// both read and write.

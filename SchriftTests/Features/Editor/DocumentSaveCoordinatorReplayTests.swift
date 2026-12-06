@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// The create replay: POST a document this device made, move everything keyed by its
 /// client-minted id onto the one the server assigned, and hand the content to the ordinary

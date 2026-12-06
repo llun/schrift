@@ -3,6 +3,7 @@ import UIKit
 import XCTest
 
 @testable import Schrift
+@testable import SchriftCore
 
 /// PR13c1 Step 4: inline chip attachment rendering, TextKit 2 line-height
 /// parity, Dynamic Type & width clamping without Yjs writes, light/dark/theme
