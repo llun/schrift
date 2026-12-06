@@ -81,7 +81,8 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var completions: [[HTTPCookie]?] = []
         var capture: (@MainActor ([HTTPCookie]) -> Void)?
         let coordinator = WebLoginView.Coordinator(
-            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in completions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!,
+            onLoginComplete: { _, cookies in completions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
             onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
             captureCookies: { capture = $0 },
@@ -105,7 +106,8 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var completions: [[HTTPCookie]?] = []
         var capture: (@MainActor ([HTTPCookie]) -> Void)?
         let coordinator = WebLoginView.Coordinator(
-            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in completions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!,
+            onLoginComplete: { _, cookies in completions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 1) },
             onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
             captureCookies: { capture = $0 },
@@ -128,7 +130,8 @@ final class WebLoginCoordinatorTests: XCTestCase {
         isActive = false
         var hungCompletions: [[HTTPCookie]?] = []
         let hung = WebLoginView.Coordinator(
-            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in hungCompletions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!,
+            onLoginComplete: { _, cookies in hungCompletions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 2) },
             onCookiesAbandoned: { _ in },
             captureCookies: { _ in },

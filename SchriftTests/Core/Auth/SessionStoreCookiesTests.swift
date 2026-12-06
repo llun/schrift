@@ -264,7 +264,8 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         try store.signIn(serverURL: serverURL)
         store.noteSessionExpired()
         cookieStorage.setCookie(makeCookie(value: "fake-unconfirmed-session"))
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         store.cancelReauthentication()
 
         store.refreshPersistedSessionCookies()
@@ -304,7 +305,8 @@ final class SessionStoreCookiesTests: SessionStoreTestCase {
         let store = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
         try store.signIn(serverURL: serverURL)
         store.noteSessionExpired()
-        store.noteSessionCookiesReplaced(store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
+        store.noteSessionCookiesReplaced(
+            store.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         try store.signIn(serverURL: serverURL)
         cookieStorage.setCookie(makeCookie(value: "fake-rotated-session"))
 
