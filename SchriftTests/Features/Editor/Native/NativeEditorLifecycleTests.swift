@@ -160,12 +160,13 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     func testPendingDeletionShowsReadOnlyWithoutFetchingAndUndoReopensNatively() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
-        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
+        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: owner)
         XCTAssertTrue(fixture.model.isDocumentPendingDelete)
         let open = NativeEditorOpen()
         defer { open.close() }
@@ -186,16 +187,130 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
     }
 
+    /// A tombstone from another server or another account must never lock this editor into
+    /// `.readOnly(.pendingDelete)` with a dead Undo button, while device-wide refusal cache
+    /// protection (`mayForgetPageAfterRefusal`) still holds.
+    func testAnotherServerOrAccountsTombstoneDoesNotLockEditorOrShowDeadUndoBanner() async {
+        let ownerA = UUID()
+        let ownerB = UUID()
+        let sharedDocID = UUID()
+        let otherOrigin = "https://other.example.org"
+
+        // 1. Tombstone queued on Server B (`otherOrigin`) for `ownerA`: Server A's editor opens natively.
+        let serverAFixture = makeFixture(signedIn: ownerA, documentID: sharedDocID) { defaults in
+            PendingDocumentDeleteStore(userDefaults: defaults).save(
+                PendingDocumentDelete(
+                    documentID: sharedDocID, requestedAt: Date(), serverOrigin: otherOrigin, ownerUserID: ownerA))
+        }
+        defer {
+            serverAFixture.clean()
+            MockURLProtocol.reset()
+        }
+        XCTAssertFalse(
+            serverAFixture.model.isDocumentPendingDelete,
+            "another server's tombstone must not show the pending-delete banner")
+        XCTAssertFalse(
+            serverAFixture.model.mayForgetPageAfterRefusal(),
+            "device-wide refusal protection must still hold for another server's tombstone")
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        let openServerA = NativeEditorOpen()
+        defer { openServerA.close() }
+        await openServerA.open(viewModel: serverAFixture.model, isOffline: false)
+        guard case .native = openServerA.route else {
+            return XCTFail("Server A must open natively despite Server B's tombstone: \(openServerA.route)")
+        }
+        let childID = UUID()
+        MockURLProtocol.stubHandler = { _ in
+            let body = Data(
+                """
+                {"id":"\(childID.uuidString.lowercased())","title":"Subpage","abilities":{},\
+                "link_reach":"restricted","link_role":"reader","depth":2,"numchild":0,\
+                "path":"00010001","created_at":"2026-08-01T10:00:00Z","updated_at":"2026-08-01T10:00:00Z"}
+                """.utf8)
+            return .init(statusCode: 201, headers: [:], body: body, error: nil)
+        }
+        let createdSubpage = await serverAFixture.model.addSubpage()
+        XCTAssertEqual(createdSubpage?.id, childID, "Server B's tombstone must not block addSubpage on Server A")
+
+        // 2. Tombstone queued on Server A for `ownerA`: Account B's editor opens natively.
+        // The fixture's coordinator is built without a `serverOrigin`, so `""` is this server;
+        // only the owner check can exclude the tombstone here.
+        let accountBFixture = makeFixture(signedIn: ownerB, documentID: sharedDocID) { defaults in
+            PendingDocumentDeleteStore(userDefaults: defaults).save(
+                PendingDocumentDelete(
+                    documentID: sharedDocID, requestedAt: Date(), serverOrigin: "", ownerUserID: ownerA))
+        }
+        defer { accountBFixture.clean() }
+        XCTAssertFalse(
+            accountBFixture.model.isDocumentPendingDelete,
+            "Account A's tombstone must not show the pending-delete banner to Account B")
+        XCTAssertFalse(
+            accountBFixture.model.mayForgetPageAfterRefusal(),
+            "device-wide refusal protection must still hold for Account A's tombstone")
+        stub(version: "6.0.0", state: BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID))
+        let openAccountB = NativeEditorOpen()
+        defer { openAccountB.close() }
+        await openAccountB.open(viewModel: accountBFixture.model, isOffline: false)
+        guard case .native = openAccountB.route else {
+            return XCTFail("Account B must open natively despite Account A's tombstone: \(openAccountB.route)")
+        }
+    }
+
+    /// The editor gate fails closed where Undo cannot act: with identity unknown (a cookie
+    /// handover) a tombstone on this server still blocks writes, and an unattributable one
+    /// still locks the page read-only. The banner shows in both; its Undo does not.
+    func testUnknownIdentityOrUnattributedTombstoneGatesTheEditorWithoutUndo() async {
+        let owner = UUID()
+        let documentID = UUID()
+        let origin = ""  // the fixture's coordinator is built without a `serverOrigin`
+
+        // A. Identity unknown: "Add a subpage" must not reach the server.
+        let unknown = makeFixture(signedIn: nil, documentID: documentID) { defaults in
+            PendingDocumentDeleteStore(userDefaults: defaults).save(
+                PendingDocumentDelete(
+                    documentID: documentID, requestedAt: Date(), serverOrigin: origin, ownerUserID: owner))
+        }
+        defer {
+            unknown.clean()
+            MockURLProtocol.reset()
+        }
+        XCTAssertTrue(unknown.model.isDocumentPendingDelete, "the gate must hold while identity is unknown")
+        XCTAssertFalse(unknown.model.canUndoPendingDeleteForThisDocument, "Undo cannot act without an identity")
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let created = await unknown.model.addSubpage()
+        XCTAssertNil(created)
+        XCTAssertNil(MockURLProtocol.lastRequest, "a subpage must not be created under a queued deletion")
+
+        // B. Unattributable tombstone, known user: read-only page, nothing fetched.
+        let unattributed = makeFixture(signedIn: owner, documentID: documentID) { defaults in
+            PendingDocumentDeleteStore(userDefaults: defaults).save(
+                PendingDocumentDelete(
+                    documentID: documentID, requestedAt: Date(), serverOrigin: origin, ownerUserID: nil))
+        }
+        defer { unattributed.clean() }
+        XCTAssertTrue(unattributed.model.isDocumentPendingDelete, "a nil-owner tombstone must gate the editor")
+        XCTAssertFalse(
+            unattributed.model.canUndoPendingDeleteForThisDocument, "Undo cannot clear a nil-owner tombstone")
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: unattributed.model, isOffline: false)
+        guard case .readOnly(.pendingDelete) = open.route else {
+            return XCTFail("a nil-owner tombstone must lock the page read-only: \(open.route)")
+        }
+        XCTAssertNil(MockURLProtocol.lastRequest, "a tombstone must prevent even the config prefetch")
+    }
+
     /// An undo from elsewhere (the sidebar row) clears the tombstone while the page still shows
     /// `.readOnly(.pendingDelete)`: the reopen must land natively rather than leave it stuck.
     func testUndoFromElsewhereReopensAPendingDeletePageNatively() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
         }
         fixture.model.saveCoordinator.recordPendingDelete(
-            documentID: fixture.model.documentID, ownerUserID: UUID())
+            documentID: fixture.model.documentID, ownerUserID: owner)
         let open = NativeEditorOpen()
         defer { open.close() }
         await open.open(viewModel: fixture.model, isOffline: false)
@@ -274,7 +389,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     func testDeletionQueuedDuringRawFetchPreventsNativeInstallation() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
@@ -286,7 +402,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         let open = NativeEditorOpen()
         let loading = Task { await open.open(viewModel: fixture.model, isOffline: false) }
         await waitUntil { MockURLProtocol.lastRequest?.url?.path.contains("/collaboration/ydoc/") == true }
-        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
+        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: owner)
         response.open()
         await loading.value
         guard case .readOnly(.pendingDelete) = open.route else {
@@ -570,7 +686,8 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
     }
 
     func testDeleteDuringFormattedRefreshPreservesCacheAndReopenShowsReadOnly() async {
-        let fixture = makeFixture()
+        let owner = UUID()
+        let fixture = makeFixture(signedIn: owner)
         defer {
             fixture.clean()
             MockURLProtocol.reset()
@@ -601,7 +718,7 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         }
         // This is inside refreshOfflineCacheForNativeReader's awaited read,
         // after both the opener's and the refresh method's pre-fetch checks.
-        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: UUID())
+        fixture.model.saveCoordinator.recordPendingDelete(documentID: fixture.model.documentID, ownerUserID: owner)
         response.open()
         await waitUntil { settled.current == 1 }
         await waitAndConfirmNever {
@@ -610,12 +727,13 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertEqual(
             cache.content(for: fixture.model.documentID), original,
             "the refresh method's post-fetch guards must prevent this late cache write")
-        // Reopening with the pending delete recorded shows the preserved cache read-only.
+        // Reopening with the pending delete recorded opens read-only (with the preserved replica
+        // gated on `.pendingDelete`).
         open.close()
-        await open.open(viewModel: fixture.model, isOffline: false)
-        guard case .readOnly(.pendingDelete) = open.route else {
-            return XCTFail("reopening a pending-delete document shows it read-only: \(open.route)")
-        }
+        await open.open(viewModel: fixture.model, isOffline: false, canUpdate: true)
+        XCTAssertEqual(
+            open.editUnavailableReason, .pendingDelete,
+            "reopening a pending-delete document must gate editing on .pendingDelete")
     }
 
     func testPendingCreationIntentOpensNativelyOnDocs6() async {

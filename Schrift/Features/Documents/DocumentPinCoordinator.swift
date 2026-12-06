@@ -161,7 +161,10 @@ final class DocumentPinCoordinator {
 
     /// Called from the existing launch/foreground/reconnect funnel and after an online
     /// toggle. Overlapping triggers coalesce; every await rechecks identity and intent.
-    func sync(isBlocked: @MainActor (UUID) -> Bool) async {
+    func sync(
+        signInIsCurrent: (() -> @Sendable () -> Bool)? = nil,
+        isBlocked: @MainActor (UUID) -> Bool
+    ) async {
         guard !userDefaults.bool(forKey: "schrift.workOffline") else { return }
         guard !isSyncing else {
             needsAnotherPass = true
@@ -173,12 +176,16 @@ final class DocumentPinCoordinator {
             needsAnotherPass = false
             guard !userDefaults.bool(forKey: "schrift.workOffline") else { return }
             guard let owner = signedInUser.userID else { return }
+            let isCurrent = signInIsCurrent?()
+            guard isCurrent?() != false else { return }
             let candidates = pending.values.filter {
                 $0.serverOrigin == serverOrigin && $0.ownerUserID == owner && !isBlocked($0.documentID)
             }.sorted { $0.key < $1.key }
             guard !candidates.isEmpty else { return }
-            guard let verifiedOwner = try? await client.currentUser().id,
-                verifiedOwner == owner, signedInUser.userID == owner
+            let verifiedOwner = await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                try? await client.currentUser().id
+            }
+            guard let verifiedOwner, verifiedOwner == owner, signedInUser.userID == owner, isCurrent?() != false
             else {
                 // A reconnect/re-login arriving during verification still owns a pass,
                 // even if this answer belongs to an account that has since signed out.
@@ -186,16 +193,21 @@ final class DocumentPinCoordinator {
                 return
             }
             for candidate in candidates {
-                guard signedInUser.userID == owner, !userDefaults.bool(forKey: "schrift.workOffline") else { break }
+                guard signedInUser.userID == owner, isCurrent?() != false,
+                    !userDefaults.bool(forKey: "schrift.workOffline")
+                else { break }
                 guard let sent = pending[candidate.key], !isBlocked(sent.documentID) else { continue }
-                let failure: DocsAPIError?
-                do {
-                    try await client.setFavorite(documentID: sent.documentID, isFavorite: sent.isPinned)
-                    failure = nil
-                } catch {
-                    failure = (error as? DocsAPIError) ?? .network("Pin request failed")
+                let failure: DocsAPIError? = await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                    do {
+                        try await client.setFavorite(documentID: sent.documentID, isFavorite: sent.isPinned)
+                        return nil
+                    } catch {
+                        return (error as? DocsAPIError) ?? .network("Pin request failed")
+                    }
                 }
-                guard signedInUser.userID == owner, let latest = pending[sent.key], !isBlocked(sent.documentID) else {
+                guard signedInUser.userID == owner, isCurrent?() != false, let latest = pending[sent.key],
+                    !isBlocked(sent.documentID)
+                else {
                     continue
                 }
                 if let failure, !terminalPinFailure(failure) {
@@ -285,17 +297,21 @@ final class DocumentPinCoordinator {
 
     /// Placement is independent of pin state. A landed filing must not be undone by
     /// the metadata fallback of an outstanding unpin; real future feed rows still win.
-    func documentMoved(documentID: UUID, newParentID: UUID?) {
+    /// Scoped to the account that moved it: another account's intent for the same document id
+    /// on this server is that account's unsent work.
+    func documentMoved(documentID: UUID, newParentID: UUID?, ownerUserID: UUID?) {
+        guard let ownerUserID else { return }
         for key in Array(pending.keys) {
             guard var intent = pending[key], intent.documentID == documentID,
-                intent.serverOrigin == serverOrigin
+                intent.serverOrigin == serverOrigin, intent.ownerUserID == ownerUserID
             else { continue }
             intent.allowsRecentFallback = newParentID == nil
             if store.save(intent) { pending[key] = intent }
         }
         for key in Array(settled.keys) {
             guard var completed = settled[key], completed.intent.documentID == documentID,
-                completed.intent.serverOrigin == serverOrigin
+                completed.intent.serverOrigin == serverOrigin,
+                completed.intent.ownerUserID == ownerUserID
             else { continue }
             var updated = completed.intent
             updated.allowsRecentFallback = newParentID == nil
@@ -309,20 +325,29 @@ final class DocumentPinCoordinator {
     }
 
     /// A completed deletion supersedes this session's pin. A queued deletion merely holds
-    /// it, so undo can still replay the user's original pin intent.
-    func remove(documentID: UUID) {
-        let keys = pending.values.filter { $0.documentID == documentID && $0.serverOrigin == serverOrigin }.map(\.key)
+    /// it, so undo can still replay the user's original pin intent. Scoped to the account whose
+    /// document was deleted: another account's intent for the same document id on this server
+    /// stays.
+    func remove(documentID: UUID, ownerUserID: UUID?) {
+        guard let ownerUserID else { return }
+        let keys = pending.values.filter {
+            $0.documentID == documentID && $0.serverOrigin == serverOrigin && $0.ownerUserID == ownerUserID
+        }.map(\.key)
         for key in keys {
             if let intent = pending[key] { store.remove(intent) }
             pending[key] = nil
         }
         for completed in settled.values
-        where completed.intent.documentID == documentID && completed.intent.serverOrigin == serverOrigin {
+        where completed.intent.documentID == documentID && completed.intent.serverOrigin == serverOrigin
+            && completed.intent.ownerUserID == ownerUserID
+        {
             store.removeSettled(completed.intent)
         }
         settled = settled.filter {
             $0.value.intent.documentID != documentID || $0.value.intent.serverOrigin != serverOrigin
+                || $0.value.intent.ownerUserID != ownerUserID
         }
+        failures.remove(key(documentID, ownerUserID))
         revision += 1
     }
 }

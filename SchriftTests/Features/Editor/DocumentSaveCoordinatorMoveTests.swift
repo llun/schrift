@@ -33,11 +33,18 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         let defaults: UserDefaults
     }
 
-    private func makeEnvironment() -> Environment {
+    private func makeEnvironment(
+        serverOrigin: String = "https://docs.example.org", sharing shared: UserDefaults? = nil
+    ) -> Environment {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
-        let suiteName = "DocumentSaveCoordinatorMoveTests.\(UUID().uuidString)"
-        suiteNames.append(suiteName)
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults: UserDefaults
+        if let shared {
+            defaults = shared
+        } else {
+            let suiteName = "DocumentSaveCoordinatorMoveTests.\(UUID().uuidString)"
+            suiteNames.append(suiteName)
+            defaults = UserDefaults(suiteName: suiteName)!
+        }
         // The replay passes read drafts through the signed-in account, as in the app.
         SignedInUserStore(userDefaults: defaults).remember(ownerID)
         let cacheDirectory = FileManager.default.temporaryDirectory
@@ -60,7 +67,7 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
             attachmentStore: PendingAttachmentStore(
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("attachments")),
             listCache: listCache, childrenCache: childrenCache,
-            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+            serverOrigin: serverOrigin, backgroundTasks: .noop, sleep: neverSleep)
         return Environment(
             coordinator: coordinator, creates: creates, listCache: listCache,
             childrenCache: childrenCache, contentCache: contentCache, cacheDirectory: cacheDirectory,
@@ -128,6 +135,24 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
 
         XCTAssertFalse(coordinator.moveLocalDocument(documentID: child.id, newParentID: parent.id))
         XCTAssertNil(env.creates.create(for: child.id)?.parentID, "unchanged")
+    }
+
+    /// A move on server B must not rewrite server A's pending create for the same document id.
+    /// The record's `parentID` is read by the migration, so a cross-server match would file A's
+    /// document under B's parent.
+    func testAMoveOnAnotherServerNeverRewritesThisServersCheckpointedRecord() {
+        let env = makeEnvironment()
+        let local = env.coordinator.createLocalDocument(title: "Local", parentID: nil, ownerUserID: ownerID)
+        var record = env.creates.create(for: local.id)!
+        record.syncedServerID = documentID
+        env.creates.save(record)
+
+        let elsewhere = makeEnvironment(serverOrigin: "https://other.example.org", sharing: env.defaults)
+        elsewhere.coordinator.completeDocumentMove(documentID: documentID, row: nil, newParentID: parentID)
+
+        XCTAssertNil(
+            env.creates.create(for: local.id)?.parentID,
+            "server A's record is untouched by a move on server B")
     }
 
     func testMovingALocalDocumentIntoItselfIsRefused() {
@@ -535,6 +560,54 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
         XCTAssertNil(
             env.creates.create(for: local.id)?.parentID,
             "and the move that landed during the resume must stand")
+    }
+
+    /// Moving a local create (uncheckpointed or checkpointed) from another server or another
+    /// account must never rewrite the owner's `parentID` or send a move request for its
+    /// `syncedServerID`.
+    func testMoveLocalDocumentOnAnotherServerOrAccountNeverChangesOwnersCreateOrChildren() async throws {
+        let log = RequestRecorder()
+        let envA = makeEnvironment()
+        let parent = envA.coordinator.createLocalDocument(title: "Parent", parentID: nil, ownerUserID: ownerID)
+        let child = envA.coordinator.createLocalDocument(title: "Child", parentID: parent.id, ownerUserID: ownerID)
+
+        // 1. Server B with the same ownerID.
+        let envB = makeEnvironment(serverOrigin: "https://other.example.org", sharing: envA.defaults)
+        XCTAssertFalse(
+            envB.coordinator.moveLocalDocument(documentID: parent.id, newParentID: parentID),
+            "Server B must not rewrite Server A's pending create")
+        XCTAssertNil(envA.creates.create(for: parent.id)?.parentID)
+        XCTAssertEqual(envA.creates.create(for: child.id)?.parentID, parent.id)
+
+        // 2. Server A under Account B.
+        let otherAccount = UUID(uuidString: "99999999-9999-4999-8999-999999999999")!
+        let signedIn = SignedInUserStore(userDefaults: envA.defaults)
+        signedIn.clear()
+        signedIn.remember(otherAccount)
+        XCTAssertFalse(
+            envA.coordinator.moveLocalDocument(documentID: parent.id, newParentID: parentID),
+            "Account B must not rewrite Account A's pending create")
+        XCTAssertNil(envA.creates.create(for: parent.id)?.parentID)
+
+        // 3. Even when checkpointed, DocumentActions.move on Server B / Account B sends nothing.
+        var record = try XCTUnwrap(envA.creates.create(for: parent.id))
+        record.syncedServerID = documentID
+        envA.creates.save(record)
+        let relaunchedB = makeEnvironment(serverOrigin: "https://other.example.org", sharing: envA.defaults)
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        let actionsB = DocumentActions(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: relaunchedB.coordinator,
+            signedInUser: SignedInUserStore(userDefaults: relaunchedB.defaults))
+        let outcome = await actionsB.move(documentID: parent.id, row: nil, to: .under(parentID: parentID))
+        guard case .failed = outcome else {
+            return XCTFail("expected move of foreign local id to fail: \(outcome)")
+        }
+        XCTAssertEqual(log.methods.count, 0, "must not send Server A's checkpointed syncedServerID to Server B")
+        XCTAssertNil(envA.creates.create(for: parent.id)?.parentID)
     }
 
     // MARK: - The fan-out

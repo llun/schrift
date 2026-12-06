@@ -252,7 +252,10 @@ final class OptionsViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.didDelete)
         XCTAssertNotNil(viewModel.errorKey)
         XCTAssertNotNil(env.creates.create(for: env.document.id), "not stranded")
-        XCTAssertNil(env.deletes.pendingDelete(for: serverID), "and nothing queued to retry")
+        XCTAssertNil(
+            env.deletes.pendingDelete(
+                for: serverID, serverOrigin: "https://docs.example.org", ownerUserID: signedInUserID),
+            "and nothing queued to retry")
     }
 
     // MARK: - Deletions queued while the server is out of reach
@@ -325,7 +328,10 @@ final class OptionsViewModelTests: XCTestCase {
         XCTAssertTrue(env.viewModel.didQueueDelete, "but as a queued deletion, not a made one")
         XCTAssertNil(env.viewModel.errorKey)
         XCTAssertTrue(env.coordinator.isPendingDelete(documentID: documentID))
-        XCTAssertEqual(env.deletes.pendingDelete(for: documentID)?.ownerUserID, signedInUserID)
+        XCTAssertEqual(
+            env.deletes.pendingDelete(
+                for: documentID, serverOrigin: "https://docs.example.org", ownerUserID: signedInUserID)?
+                .ownerUserID, signedInUserID)
     }
 
     /// A 5xx and a rate limit are worth retrying too — the classification is the failure the
@@ -404,7 +410,9 @@ final class OptionsViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.didQueueDelete)
         XCTAssertEqual(
-            env.deletes.pendingDelete(for: serverID)?.documentID, serverID,
+            env.deletes.pendingDelete(
+                for: serverID, serverOrigin: "https://docs.example.org", ownerUserID: signedInUserID)?
+                .documentID, serverID,
             "queued under the id the server actually has")
         XCTAssertNotNil(env.creates.create(for: env.document.id), "the record is the undo's payload")
         XCTAssertNotNil(env.drafts.draft(for: env.document.id), "and so is its body")
