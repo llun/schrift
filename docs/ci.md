@@ -47,7 +47,7 @@ the push run is the post-merge verification of the real `main` history
 - **Build & Test** (Ubuntu, seconds): passes only when Build and every shard passed. It runs
   even when a needed job failed or was cancelled, so the merge guard always reports.
 
-The steps below run in the Build job (1, 2, 6) or in every shard (4, 5, 7, 8):
+The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8):
 
 1. Formatting gate — runs Apple's `swift-format` (bundled with the Xcode
    toolchain; config in [`.swift-format`](../.swift-format)) over `Schrift/`,
