@@ -1,0 +1,24 @@
+Packages/SchriftCore/Sources/SchriftCore/Auth/SessionStore.swift
+  s_5c24cc7d657e9b::t_56185f276eed5d 176-178,180-181
+  s_5c24cc7d657e9b::t_1234578a7b7245 182-186,188,190
+Schrift/App/SchriftApp.swift
+  s_5c24cc7d657e9b::t_56185f276eed5d 31-34
+Schrift/Features/Editor/Native/NativeAwarenessController.swift
+  s_5c24cc7d657e9b::t_f6bf543e3bf42e 46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d07b97f247b2c5e3d71426ed0631ae1a0ff3bb71",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
