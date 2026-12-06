@@ -20,6 +20,20 @@ final class ColumnEditorTests: NativeEditingTestCase {
         try await super.tearDown()
     }
 
+    /// The column load gets room for a CI host busy with other jobs: a main-merge run once
+    /// stalled the main thread for seconds with the TestFlight build alongside, and the same
+    /// load takes about 0.1 s on a quiet machine.
+    private let columnLoadTimeout: TimeInterval = 10
+
+    /// A column by index that fails the test, rather than trapping, when the load timed out.
+    private func column(
+        _ index: Int, of model: ColumnEditorModel, file: StaticString = #filePath, line: UInt = #line
+    ) throws -> NativeEditorSession {
+        try XCTUnwrap(
+            model.columns.indices.contains(index) ? model.columns[index] : nil,
+            "column \(index) of \(model.columns.count)", file: file, line: line)
+    }
+
     private func fixture(_ name: String) throws -> Data {
         let base64 =
             BlockNoteColumnCaptures.fixtures.first { $0.name == name }?.update
@@ -328,7 +342,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         // Escape closes the editor and every column surface.
         var closed = false
         model.onClose = { closed = true }
-        model.columns[1].input?.onExit?()
+        try column(1, of: model).input?.onExit?()
         XCTAssertTrue(closed)
         XCTAssertTrue(model.columns.isEmpty)
     }
@@ -387,7 +401,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.isHidden = false
         windows.append(window)
         let ids = table.surface.blocks.map(\.id)
-        XCTAssertEqual(ids.count, 4)
+        guard ids.count == 4 else { return XCTFail("expected four table blocks, got \(ids)") }
         table.input?.showCell([ids[0]])
         setSelection(table, NSRange(location: try location(table, ids[0], 1), length: 0))
         table.textView.insertText("Z")
@@ -424,9 +438,10 @@ final class ColumnEditorTests: NativeEditingTestCase {
         guard case .type(let group)? = YBlockProjection.children(of: root, includeFormats: false).first?.content,
             case .type(let list)? = YBlockProjection.children(of: group, includeFormats: false)[safe: 1]?.content
         else { return XCTFail("no group") }
-        try seed.transact { tx in
-            YBlockProjection.children(of: list, includeFormats: false)[1].delete(tx)
+        guard let second = YBlockProjection.children(of: list, includeFormats: false)[safe: 1] else {
+            return XCTFail("no second column")
         }
+        try seed.transact { tx in second.delete(tx) }
         let state = try YStateEncoder.encodeStateAsUpdate(seed)
         let xml = YXMLString.fragment(seed)
         seed.destroy()
@@ -513,7 +528,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
-        await waitUntil {
+        await waitUntil(timeout: columnLoadTimeout) {
             host.view.layoutIfNeeded()
             return model.isLoaded
                 && model.columns.count == 2
@@ -522,7 +537,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertEqual(model.columns.count, 2)
         XCTAssertEqual(model.active, 0)
 
-        let rightSession = model.columns[1]
+        let rightSession = try column(1, of: model)
         let req = NativeSourceRequest.inlineMath(blockID: "cp2", utf16Offset: 0)
         rightSession.textView.blockControls.onOpenSource?(req)
         XCTAssertEqual(model.active, 1)
@@ -596,7 +611,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
-        await waitUntil {
+        await waitUntil(timeout: columnLoadTimeout) {
             host.view.layoutIfNeeded()
             return model.isLoaded
                 && model.columns.count == 2
@@ -604,7 +619,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         }
         XCTAssertEqual(model.columns.count, 2)
 
-        let col1 = model.columns[0]
+        let col1 = try column(0, of: model)
         let input1 = try XCTUnwrap(col1.input)
         XCTAssertEqual(col1.textView.blockControls.labels.openLink, Strings_fr.table[.native_editor_open_link])
         XCTAssertTrue(input1.slashItems.contains { $0.action == .linkPage })
@@ -633,7 +648,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertNil(input1.inlinePicker)
         XCTAssertEqual(source.recordedTitles.map(\.0), [roadID])
         XCTAssertEqual(col1.surface.attachmentGeometry.documentTitles[roadID], "Product Roadmap")
-        XCTAssertEqual(model.columns[1].surface.attachmentGeometry.documentTitles[roadID], "Product Roadmap")
+        XCTAssertEqual(try column(1, of: model).surface.attachmentGeometry.documentTitles[roadID], "Product Roadmap")
         XCTAssertEqual(harness.session.surface.attachmentGeometry.documentTitles[roadID], "Product Roadmap")
 
         // 2. `@` mention in column 1 inserts userMentionInline.
@@ -648,7 +663,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
 
         // 3. `/link` in column 2 inserts interlink cleanly without leaving `/link` or mentionSearchInline.
         model.active = 1
-        let col2 = model.columns[1]
+        let col2 = try column(1, of: model)
         let input2 = try XCTUnwrap(col2.input)
         setSelection(col2, NSRange(location: try location(col2, "c", 0), length: 0))
         XCTAssertTrue(input2.replace(range: NSRange(location: try location(col2, "c", 0), length: 10), with: "/link"))
@@ -728,7 +743,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
-        await waitUntil {
+        await waitUntil(timeout: columnLoadTimeout) {
             host.view.layoutIfNeeded()
             return model.isLoaded
                 && model.columns.count == 2
@@ -736,7 +751,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         }
         XCTAssertEqual(model.columns.count, 2)
 
-        let col1 = model.columns[0]
+        let col1 = try column(0, of: model)
         // `.insertMediaBatch` targeting `b2` (depth 1 inside `b` in column 1) walks up to depth 0 in column 1.
         let input1 = try XCTUnwrap(col1.input)
         var inserted: [String]?
@@ -747,10 +762,9 @@ final class ColumnEditorTests: NativeEditingTestCase {
         }
         XCTAssertTrue(ok)
         let ids = try XCTUnwrap(inserted)
-        XCTAssertEqual(ids.count, 2)
+        guard ids.count == 2 else { return XCTFail("expected two inserted blocks, got \(ids)") }
         XCTAssertEqual(col1.surface.blocks.map(\.node), ["paragraph", "bulletListItem", "paragraph", "image", "video"])
-        XCTAssertEqual(col1.surface.blocks[3].id, ids[0])
-        XCTAssertEqual(col1.surface.blocks[4].id, ids[1])
+        XCTAssertEqual(col1.surface.blocks.dropFirst(3).map(\.id), ids)
 
         // Start a held upload on `ids[0]` and confirm `ColumnTextHost` forwards `uploadingBlocks` into the card.
         let slot = MediaBlock.Slot(node: "image", url: "")
@@ -854,12 +868,12 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.rootViewController = host
         window.isHidden = false
         windows.append(window)
-        await waitUntil {
+        await waitUntil(timeout: columnLoadTimeout) {
             host.view.layoutIfNeeded()
             return model.isLoaded && model.columns.count == 2 && model.columns.allSatisfy { $0.textView.window != nil }
         }
 
-        let col1 = model.columns[0]
+        let col1 = try column(0, of: model)
         let input1 = try XCTUnwrap(col1.input)
         var inserted: [String]?
         let ok = await col1.run {
