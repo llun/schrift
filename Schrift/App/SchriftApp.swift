@@ -61,6 +61,20 @@ struct SchriftApp: App {
                 .environment(localizationStore)
                 .environment(\.locale, localizationStore.locale)
                 .environment(connectivity)
+                .withoutMacButtonBezel()
         }
+    }
+}
+
+extension View {
+    /// The Mac idiom draws a grey bezel behind every `.automatic` button, under the design
+    /// system's own fills (DocsButton, icon buttons). Borderless is what iOS already resolves
+    /// those buttons to, so iOS is untouched; buttons with an explicit style keep it.
+    @ViewBuilder fileprivate func withoutMacButtonBezel() -> some View {
+        #if targetEnvironment(macCatalyst)
+            buttonStyle(.borderless)
+        #else
+            self
+        #endif
     }
 }
