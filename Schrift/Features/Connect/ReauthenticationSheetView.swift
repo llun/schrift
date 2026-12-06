@@ -32,8 +32,7 @@ struct ReauthenticationSheetView: View {
         NavigationStack {
             ZStack {
                 WebLoginView(
-                    url: authenticationURL(server: viewModel.serverURL),
-                    serverHost: viewModel.serverURL.host ?? "",
+                    serverURL: viewModel.serverURL,
                     onCookiesWillChange: { viewModel.cookiesWillChange() },
                     onCookiesAbandoned: { viewModel.abandonCookieCapture($0) },
                     onLoginComplete: { token, cookies in

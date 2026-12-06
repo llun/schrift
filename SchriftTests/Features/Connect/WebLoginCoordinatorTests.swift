@@ -14,12 +14,12 @@ import XCTest
 @MainActor
 final class WebLoginCoordinatorTests: XCTestCase {
     private func makeCoordinator(
-        serverHost: String = "docs.llun.dev",
+        serverURL: URL = URL(string: "https://docs.llun.dev")!,
         onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
         onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void
     ) -> WebLoginView.Coordinator {
         WebLoginView.Coordinator(
-            serverHost: serverHost,
+            serverURL: serverURL,
             onLoginComplete: { token, _ in onLoginComplete(token) },
             onProgress: onProgress,
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
@@ -36,7 +36,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         let token = SignInGenerationClock.Token(sequence: 0)
         var completedWith: SignInGenerationClock.Token?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { token, _ in completedWith = token },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { token, _ in completedWith = token },
             onCookiesWillChange: {
                 events.append("willChange")
                 return token
@@ -60,7 +60,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var completed = false
         var capture: (@MainActor ([HTTPCookie]) -> Void)?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { _, _ in completed = true },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, _ in completed = true },
             onCookiesWillChange: { clock.beginSwitch() },
             onCookiesAbandoned: { clock.abandonSwitch($0) },
             captureCookies: { capture = $0 },
@@ -81,7 +81,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var completions: [[HTTPCookie]?] = []
         var capture: (@MainActor ([HTTPCookie]) -> Void)?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in completions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in completions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
             onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
             captureCookies: { capture = $0 },
@@ -105,7 +105,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var completions: [[HTTPCookie]?] = []
         var capture: (@MainActor ([HTTPCookie]) -> Void)?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in completions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in completions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 1) },
             onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
             captureCookies: { capture = $0 },
@@ -128,7 +128,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         isActive = false
         var hungCompletions: [[HTTPCookie]?] = []
         let hung = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in hungCompletions.append(cookies) },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { _, cookies in hungCompletions.append(cookies) },
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 2) },
             onCookiesAbandoned: { _ in },
             captureCookies: { _ in },
@@ -148,7 +148,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         let clock = SignInGenerationClock()
         var timedOut = false
         var coordinator: WebLoginView.Coordinator? = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev",
+            serverURL: URL(string: "https://docs.llun.dev")!,
             onLoginComplete: { token, cookies in
                 if cookies == nil {
                     clock.abandonSwitch(token)

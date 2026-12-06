@@ -300,7 +300,7 @@ actor DocsAPIClient {
         }
 
         if method != "GET" {
-            if let token = csrfToken(from: cookieProvider()) {
+            if let token = csrfToken(from: cookieProvider(), host: baseURL.host ?? "") {
                 request.setValue(token, forHTTPHeaderField: "X-CSRFToken")
             }
             // Django's CsrfViewMiddleware requires an Origin (or, failing that, a

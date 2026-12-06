@@ -53,8 +53,7 @@ struct SilentReauthenticationView: View {
         onAuthenticated: @escaping () -> Void
     ) -> WebLoginView {
         WebLoginView(
-            url: authenticationURL(server: viewModel.serverURL),
-            serverHost: viewModel.serverURL.host ?? "",
+            serverURL: viewModel.serverURL,
             onCookiesWillChange: { viewModel.cookiesWillChange() },
             onCookiesAbandoned: {
                 if viewModel.abandonCookieCapture($0) {

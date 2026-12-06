@@ -82,7 +82,7 @@ final class ReauthenticationViewModel {
         // is — and the confirmation below can fail, leaving a perfectly valid session that
         // never 401s again to correct it. Superseded by a later login, it writes and forgets
         // nothing, and this login is stale. See `noteSessionCookiesReplaced`.
-        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies) else { return false }
+        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies, for: serverURL) else { return false }
         let generation = sessionStore.signInGeneration
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this

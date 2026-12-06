@@ -288,7 +288,9 @@ on its own private cookie store (an ephemeral session seeded with the handover's
 whose path covers the API base, following redirects only within the server). Only
 when the confirmation is still current is that store mirrored into the shared one: its
 cookies, read right after `users/me/` answers (so a later `config/` answer's `Set-Cookie`,
-whatever its status, never reaches it), copied with `setCookies(_:for:)`, which drops any for another domain, and a
+whatever its status, never reaches it), copied with `setCookies(_:for:)`, which drops any
+for another domain (and `serverCookies`, a parent-domain one the server's own cookie
+shadows), and a
 handover cookie the server deleted deleted there too. So a stale confirmation cannot
 replace or delete a later login's live session, and the store is released with its
 client. The latest login wins: a web view's announcement supersedes any earlier one
@@ -1434,8 +1436,8 @@ restarted load then corrects anyway.
 
 **The gap this store used to inherit, and how it was closed (2026-08-15).** The
 clearing guarantee above was not absolute, because it hung off `signIn`.
-`WebLoginView`'s coordinator syncs the web view's cookies into
-`HTTPCookieStorage.shared` *before* the confirming `GET users/me/` runs, and both
+`WebLoginView`'s coordinator syncs the web view's cookies for the server (`serverCookies`;
+see [networking](standards/networking.md)) into `HTTPCookieStorage.shared` *before* the confirming `GET users/me/` runs, and both
 `ReauthenticationViewModel.handleLoginComplete` and `ConnectViewModel
 .handleLoginComplete` called `signIn` only if that request succeeded. A transport blip
 or a 5xx on the confirm therefore left the new account's cookies live with nothing

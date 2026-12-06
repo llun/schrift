@@ -232,7 +232,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         // A later ConnectView sign-in already handed over its cookies.
         let connectToken = viewModel.sessionStore.noteSessionCookiesWillChange()
         viewModel.sessionStore.noteSessionCookiesReplaced(
-            connectToken, cookies: [try sessionCookie("fake-connect-session")])
+            connectToken, cookies: [try sessionCookie("fake-connect-session")], for: viewModel.serverURL)
 
         let signedIn = await viewModel.handleLoginComplete(
             token: token, cookies: [try sessionCookie("fake-late-session")])
@@ -264,7 +264,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
         clears = []
         let connectToken = viewModel.sessionStore.noteSessionCookiesWillChange()
         viewModel.sessionStore.noteSessionCookiesReplaced(
-            connectToken, cookies: [try sessionCookie("fake-connect-session")])
+            connectToken, cookies: [try sessionCookie("fake-connect-session")], for: viewModel.serverURL)
         gate.open()
         let signedIn = await login.value
 

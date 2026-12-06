@@ -271,7 +271,7 @@ import XCTest
         let session = SessionStore(userDefaults: defaults, keychain: keychain, cookieStorage: storage)
         try session.signIn(serverURL: URL(string: origin)!)
         storage.setCookie(accountB)
-        session.noteSessionCookiesReplaced(session.noteSessionCookiesWillChange(), cookies: [])
+        session.noteSessionCookiesReplaced(session.noteSessionCookiesWillChange(), cookies: [], for: URL(string: "https://docs.llun.dev")!)
         // This is the exact window after the web login installed B's cookies but
         // before confirming /users/me (which may fail). A failed cookie snapshot
         // must be equally unable to couple B's cache to A's restored session.

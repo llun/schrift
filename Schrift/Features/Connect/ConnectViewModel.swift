@@ -99,7 +99,7 @@ final class ConnectViewModel {
         // forget — but the rule belongs to the cookie handover, not to whichever path happened to
         // precede it. Superseded by a later login, it writes and forgets nothing, and this login
         // does nothing more. See `SessionStore.noteSessionCookiesReplaced`.
-        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies) else { return }
+        guard sessionStore.noteSessionCookiesReplaced(token, cookies: cookies, for: serverURL) else { return }
         isPresentingWebLogin = false
         // A later login's cookie write moves the clock without moving `signInGeneration`, so the
         // generation alone cannot tell this confirmation its cookies are gone. Captured after this

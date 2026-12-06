@@ -18,8 +18,9 @@ import WebKit
 /// accept. Detection stays bound to the exact `serverHost`, and the view model's
 /// native `GET /users/me/` confirmation still rejects any false positive.
 struct WebLoginView: UIViewRepresentable {
-    let url: URL
-    let serverHost: String
+    /// The server the login is for: its authentication page is loaded, and only cookies that
+    /// apply to it are handed over.
+    let serverURL: URL
     /// Called on the main actor just before the login's cookies are written
     /// into the shared storage (PR13a review W1): the session store stops every
     /// request bound to the previous session before the new cookies exist, and
@@ -40,7 +41,7 @@ struct WebLoginView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let webView = makeLoginWebView()
         webView.navigationDelegate = context.coordinator
-        webView.load(URLRequest(url: url))
+        webView.load(URLRequest(url: authenticationURL(server: serverURL)))
         return webView
     }
 
@@ -55,7 +56,7 @@ struct WebLoginView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
-            serverHost: serverHost, onLoginComplete: onLoginComplete, onProgress: onProgress,
+            serverURL: serverURL, onLoginComplete: onLoginComplete, onProgress: onProgress,
             onCookiesWillChange: onCookiesWillChange, onCookiesAbandoned: onCookiesAbandoned)
     }
 
@@ -86,7 +87,7 @@ struct WebLoginView: UIViewRepresentable {
         private var captureTimeout: Task<Void, any Error>?
 
         init(
-            serverHost: String,
+            serverURL: URL,
             onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void,
             onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
             onCookiesWillChange: @escaping @MainActor () -> SignInGenerationClock.Token,
@@ -97,7 +98,7 @@ struct WebLoginView: UIViewRepresentable {
             cookieCaptureTimeout: Duration = .seconds(5),
             isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
         ) {
-            self.serverHost = serverHost
+            self.serverHost = serverURL.host ?? ""
             self.onLoginComplete = onLoginComplete
             self.onProgress = onProgress
             self.onCookiesWillChange = onCookiesWillChange
