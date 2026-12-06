@@ -11,10 +11,15 @@ final class DocumentEngineBoundaryTests: XCTestCase {
         let tests = URL(fileURLWithPath: #filePath)
         let root = tests.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let engine = root.appendingPathComponent("Schrift/Features/Editor/Engine")
-        let files = try FileManager.default.contentsOfDirectory(at: engine, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
-        XCTAssertFalse(files.isEmpty, engine.path)
+        // The engine is split between the app and the SchriftCore package; scan both.
+        let files = try ["Schrift/Features/Editor/Engine", "Packages/SchriftCore/Sources/SchriftCore/Editor/Engine"]
+            .flatMap { folder in
+                let engine = root.appendingPathComponent(folder)
+                let swift = try FileManager.default.contentsOfDirectory(at: engine, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "swift" }
+                XCTAssertFalse(swift.isEmpty, engine.path)
+                return swift
+            }
         return try files.map { ($0.lastPathComponent, try String(contentsOf: $0, encoding: .utf8)) }
     }
 
@@ -118,15 +123,17 @@ final class DocumentEngineBoundaryTests: XCTestCase {
     func testAppSourcesReadNoRemovedPreferenceKeys() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let app = root.appendingPathComponent("Schrift")
-        let files = try FileManager.default.subpathsOfDirectory(atPath: app.path)
-            .filter { $0.hasSuffix(".swift") }
-        XCTAssertFalse(files.isEmpty, app.path)
-        for relative in files {
-            let source = try String(contentsOf: app.appendingPathComponent(relative), encoding: .utf8)
-            for key in ["schrift.nativeEditor", "schrift.liveCollaboration"] {
-                if source.contains(key) {
-                    XCTFail("\(relative) reads the removed key \(key)")
+        for folder in ["Schrift", "Packages/SchriftCore/Sources"] {
+            let app = root.appendingPathComponent(folder)
+            let files = try FileManager.default.subpathsOfDirectory(atPath: app.path)
+                .filter { $0.hasSuffix(".swift") }
+            XCTAssertFalse(files.isEmpty, app.path)
+            for relative in files {
+                let source = try String(contentsOf: app.appendingPathComponent(relative), encoding: .utf8)
+                for key in ["schrift.nativeEditor", "schrift.liveCollaboration"] {
+                    if source.contains(key) {
+                        XCTFail("\(relative) reads the removed key \(key)")
+                    }
                 }
             }
         }

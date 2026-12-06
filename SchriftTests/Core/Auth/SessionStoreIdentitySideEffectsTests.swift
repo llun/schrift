@@ -625,9 +625,9 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             ]))
     }
 
-    /// The default wiring: sign-out deletes a media preview's staged copy.
+    /// The app's wiring (SchriftApp): sign-out deletes a media preview's staged copy.
     func testSignOutDeletesStagedMediaPreviews() throws {
-        let store = SessionStore(
+        let store = SessionStore.withAppStores(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
         try store.signIn(serverURL: serverURL)
         let staged = try XCTUnwrap(NativeMediaPresenter.stage(Data([1, 2, 3]), fileExtension: "png"))

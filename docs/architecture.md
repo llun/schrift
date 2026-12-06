@@ -118,6 +118,7 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 │   ├── Share/            — Share sheet (members, invite, link reach)
 │   └── Options/          — Options sheet (pin, copy link, share, version history, delete)
 ├── Assets.xcassets/
+
 Packages/SchriftCore/     — local Swift package: the app's UI-free core (module and
                             library SchriftCore; iOS 26, macOS 26, watchOS 26)
 └── Sources/SchriftCore/

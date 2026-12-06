@@ -165,8 +165,8 @@ differs from the file name (`YjsUpdateEncoder.swift` → `YjsEncoderTests.swift`
 `WebLoginView.swift`'s coordinator → `WebLoginCoordinatorTests.swift`, the
 component style resolvers → `<X>StyleResolverTests.swift`), so search the
 mirrored directory before adding a new test file. Package sources are tested
-from `SchriftTests/Core/` (mirroring the package's folders) with
-`@testable import SchriftCore`; they stay in the app's test bundle because the
+with `@testable import SchriftCore` from `SchriftTests/Core/` (core) and
+`SchriftTests/Features/Editor/` (the editor model, where they lived before); they stay in the app's test bundle because the
 Keychain tests need the app host. Test doubles and shared
 helpers have no source counterpart: fakes live beside the code they fake
 (`SchriftTests/Core/Networking/MockURLProtocol.swift`,
