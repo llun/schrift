@@ -938,7 +938,7 @@ card as one element ("Image: alt", "Video: clip.mp4", "Table, 3 by 4", "Columns,
 "Math"), and the text view's value reads the label in place of the attachment character.
 Opening, scrolling, a download and a restyle write no Yjs.
 
-**PR07a Undo core.** `YUndoManager` in the package's `Yjs/` transliterates yjs 13.6.33's `UndoManager`
+**Undo core.** `YUndoManager` in the package's `Yjs/` transliterates yjs 13.6.33's `UndoManager`
 with `redoItem`, `followRedone`, `keepItem` and `isParentOf`. It listens through
 `YDoc`'s afterTransaction observer list (the engine keeps the single
 `afterTransaction` slot), captures tracked origins over a scope of types, merges

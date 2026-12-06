@@ -131,9 +131,9 @@ Packages/SchriftCore/    local Swift package — the app's UI-free core (module 
                          YDeleteSet, YTransaction, YStructIntegrator, YStateEncoder
                          (B3: encode the live store → v1 update / state vector,
                          byte-identical to yjs), YTextCleanup (B4: remote-change
-                         format cleanup), YUndoManager (PR07a: yjs's
-                         UndoManager, the native editor's history since
-                         PR07b) — a literal transliteration of
+                         format cleanup), YUndoManager (yjs's
+                         UndoManager, the native editor's history) — a
+                         literal transliteration of
                          yjs 13.6.33, gc on by default — and YBlockProjection +
                          InlineMarkdownWriter (B5: total, never-trapping read-out of
                          an integrated replica → BlockNote-vocabulary blocks →

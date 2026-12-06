@@ -409,7 +409,7 @@ classic-editor fallback.
   `NativeAccessibilityTests`, the host UI test `testCheckboxTapSurvivesRelaunch`
   (`--native-blocks` seeds a heading, checklist, code, lists, quote and divider).
 
-- **PR06a tree projection, nested prose, indent/outdent.** `Yjs/NativeBlockProjection`
+- **Tree projection, nested prose, indent/outdent.** `Yjs/NativeBlockProjection`
   projects the whole `blockGroup → blockContainer → blockGroup …` tree in preorder: each
   block reads exactly as `YBlockProjection.projectBlock(…, nestedChildren: true)` (the
   classic per-block read; the default `false` keeps a block with children opaque for
@@ -1280,7 +1280,7 @@ classic-editor fallback.
   paragraph refused) and the host UI test `testTypingInATableCellSurvivesRelaunch`
   (`--native-open --native-table`: a web-shaped 2 × 2 table).
 
-- **PR11b Table structure, hard breaks and concurrency.** `Yjs/BlockNoteTableCommands.swift`:
+- **Table structure, hard breaks and concurrency.** `Yjs/BlockNoteTableCommands.swift`:
   `BlockNoteTableCommand` (slot coordinates) is one `NativeEditCommand.Kind.table` on the table
   block through `applyStructural`, prepared whole before arming (`BlockNoteWriter.prepareTable`,
   so `canApplyStructural` is the menus' availability) and written in one transaction. Each is a
