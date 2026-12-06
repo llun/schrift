@@ -287,8 +287,10 @@ confirm itself. A handover already overtaken sends nothing. Each confirmation al
 on its own private cookie store (an ephemeral session seeded with the handover's cookies
 whose path covers the API base, following redirects only within the server). Only
 when the confirmation is still current is that store mirrored into the shared one: its
-cookies copied with `setCookies(_:for:)`, which drops any for another domain (and
-`serverCookies`, a parent-domain one the server's own cookie shadows), and a
+cookies, read right after `users/me/` answers (so a later `config/` answer's `Set-Cookie`,
+whatever its status, never reaches it), copied with `setCookies(_:for:)`, which drops any
+for another domain (and `serverCookies`, a parent-domain one the server's own cookie
+shadows), and a
 handover cookie the server deleted deleted there too. So a stale confirmation cannot
 replace or delete a later login's live session, and the store is released with its
 client. The clock counts announced cookie writes rather than flagging one, so
@@ -2540,7 +2542,7 @@ tombstones are unknown.
 
 `OptionsViewModel.delete()` splits on the failure the server actually gave us, and
 **never on `isOffline`** — that flag is derived from Home's last *list* fetch, so it is
-wrong in both directions here. `retryableSaveFailure` (transport, 5xx, rate limit) plus
+wrong in both directions here. `retryableSaveFailure` (transport, 5xx, rate limit, a refused cross-origin redirect) plus
 a known signed-in user queues the tombstone, sets `didQueueDelete` and reports
 `didDelete` so the screen pops; anything else keeps the old error. A deletion nobody can
 be attributed to reports the error too — an unattributable tombstone would be neither

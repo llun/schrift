@@ -804,6 +804,9 @@ final class DraftSyncDecisionTests: XCTestCase {
         XCTAssertTrue(retryableSaveFailure(.network("offline")))
         XCTAssertTrue(retryableSaveFailure(.rateLimited(retryAfter: 30)))
         XCTAssertTrue(retryableSaveFailure(.rateLimited(retryAfter: nil)))
+        XCTAssertTrue(retryableSaveFailure(.server(statusCode: 301)))
+        XCTAssertTrue(retryableSaveFailure(.server(statusCode: 302)))
+        XCTAssertTrue(retryableSaveFailure(.server(statusCode: 399)))
         XCTAssertTrue(retryableSaveFailure(.server(statusCode: 500)))
         XCTAssertTrue(retryableSaveFailure(.server(statusCode: 503)))
         XCTAssertTrue(retryableSaveFailure(.server(statusCode: 599)))
@@ -815,6 +818,7 @@ final class DraftSyncDecisionTests: XCTestCase {
         XCTAssertFalse(retryableSaveFailure(.notFound))
         XCTAssertFalse(retryableSaveFailure(.routeNotFound))
         XCTAssertFalse(retryableSaveFailure(.decoding("bad")))
+        XCTAssertFalse(retryableSaveFailure(.server(statusCode: 299)))  // just below the 3xx range
         XCTAssertFalse(retryableSaveFailure(.server(statusCode: 400)))
         XCTAssertFalse(retryableSaveFailure(.server(statusCode: 404)))
         XCTAssertFalse(retryableSaveFailure(.server(statusCode: 409)))
