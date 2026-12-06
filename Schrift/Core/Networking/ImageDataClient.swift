@@ -101,18 +101,8 @@ func imageCookieApplies(_ cookie: HTTPCookie, to url: URL) -> Bool {
     guard let host = url.host?.lowercased(), cookie.expiresDate.map({ $0 > Date() }) ?? true,
         !cookie.isSecure || url.scheme?.lowercased() == "https"
     else { return false }
-    let domain = cookie.domain.lowercased()
-    let hostMatches =
-        domain.hasPrefix(".")
-        ? (host == String(domain.dropFirst()) || host.hasSuffix(domain)) : host == domain
-    let encodedPath = url.path(percentEncoded: true)
-    let path = encodedPath.isEmpty ? "/" : encodedPath
-    let cookiePath = cookie.path.isEmpty ? "/" : cookie.path
-    let pathMatches =
-        path == cookiePath
-        || (path.hasPrefix(cookiePath)
-            && (cookiePath.hasSuffix("/") || path.dropFirst(cookiePath.count).hasPrefix("/")))
-    return hostMatches && pathMatches
+    return cookieDomain(cookie.domain, matches: host)
+        && cookiePath(url.path(percentEncoded: true), matches: cookie.path)
 }
 
 func imageRedirectAllowed(fromOrigin: String, to url: URL) -> Bool {

@@ -14,12 +14,12 @@ import XCTest
 @MainActor
 final class WebLoginCoordinatorTests: XCTestCase {
     private func makeCoordinator(
-        serverHost: String = "docs.llun.dev",
+        serverURL: URL = URL(string: "https://docs.llun.dev")!,
         onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
         onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void
     ) -> WebLoginView.Coordinator {
         WebLoginView.Coordinator(
-            serverHost: serverHost,
+            serverURL: serverURL,
             onLoginComplete: onLoginComplete,
             onProgress: onProgress,
             onCookiesWillChange: { SignInGenerationClock.Token(epoch: 0, id: UUID()) },
@@ -35,7 +35,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         let token = SignInGenerationClock.Token(epoch: 0, id: UUID())
         var completedWith: SignInGenerationClock.Token?
         let coordinator = WebLoginView.Coordinator(
-            serverHost: "docs.llun.dev", onLoginComplete: { completedWith = $0 },
+            serverURL: URL(string: "https://docs.llun.dev")!, onLoginComplete: { completedWith = $0 },
             onCookiesWillChange: {
                 events.append("willChange")
                 return token
