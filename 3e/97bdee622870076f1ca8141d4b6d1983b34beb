@@ -1,0 +1,247 @@
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentSave.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-89
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTextOps.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-593
+Packages/SchriftCore/Sources/SchriftCore/Networking/PaginatedResponse.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-8
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockPreview.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-248
+Packages/SchriftCore/Sources/SchriftCore/Networking/DebouncedStatus.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-66
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteDocument.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-163
+Packages/SchriftCore/Sources/SchriftCore/Networking/TransportFailure.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-24
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-600
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YBlockProjection.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-1118
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/SyncMessage.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-51
+Packages/SchriftCore/Sources/SchriftCore/Networking/SiteOrigin.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-29
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/DocumentCollaborationManager.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-153
+Packages/SchriftCore/Sources/SchriftCore/Localization/AppLanguage.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-60
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeExportMarkdown.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-630
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-595
+Packages/SchriftCore/Sources/SchriftCore/Auth/KeychainStore.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-104
+Packages/SchriftCore/Sources/SchriftCore/Networking/MediaDownload.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-183
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTableCommands.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-1284
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationTransport.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-81
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/AwarenessCodec.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-67
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-679
+Packages/SchriftCore/Sources/SchriftCore/Networking/UserEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-85
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/HocuspocusMessage.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-71
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteWriter.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-1772
+Packages/SchriftCore/Sources/SchriftCore/Auth/SignedInUserStore.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-116
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStateEncoder.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-222
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockSnapshot.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-27
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteSubtreePayload.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-506
+Packages/SchriftCore/Sources/SchriftCore/Localization/LocalizationStore.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-79
+Packages/SchriftCore/Sources/SchriftCore/Localization/PluralRule.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-34
+Packages/SchriftCore/Sources/SchriftCore/Networking/RequestFailure.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-70
+Packages/SchriftCore/Sources/SchriftCore/Networking/ServerConfigEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-131
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/WebSocketConnecting.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-124
+Packages/SchriftCore/Sources/SchriftCore/Networking/SafeErrorSummary.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-62
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTableClipboard.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-543
+Packages/SchriftCore/Sources/SchriftCore/Networking/OnlineAvailability.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-79
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteSourceCommands.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-310
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YJSONValue.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-359
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YWrite.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-247
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-607
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-599
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocsAPIError.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-104
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteWrite.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-577
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-604
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YUndoManager.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-275
+Packages/SchriftCore/Sources/SchriftCore/Networking/TransportOutcome.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-30
+Packages/SchriftCore/Sources/SchriftCore/Localization/RelativeDateFormatterCache.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-46
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentMove.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-58
+Packages/SchriftCore/Sources/SchriftCore/Networking/CSRF.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-14
+Packages/SchriftCore/Sources/SchriftCore/Auth/CurrentUserCacheStore.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-92
+Packages/SchriftCore/Sources/SchriftCore/Yjs/TextSpanDiff.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-124
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YjsUpdateEncoder.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-259
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationPresence.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-116
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareModels.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-81
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocsAPIClient.swift
+  s_5c24cc7d657e9b::t_980f3135dc0beb 150,158
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-149,151-157,159-374
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkdown.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-512
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YUpdateDecoder.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-506
+Packages/SchriftCore/Sources/SchriftCore/Networking/ServerCapability.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-98
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-607
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-605
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentRole.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-15
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteMediaCommands.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-444
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTreeCommands.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-194
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkdownWriter.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-533
+Packages/SchriftCore/Sources/SchriftCore/Auth/WebLogin.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-144
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-603
+Packages/SchriftCore/Sources/SchriftCore/Networking/ConnectivityMonitor.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-146
+Packages/SchriftCore/Sources/SchriftCore/Yjs/MarkdownYjs.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-226
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteIncrementalSave.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-174
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-588
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNotePreservation.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-695
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YRelativePosition.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-371
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-112
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-572
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkShortcut.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-96
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockProjection.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-976
+Packages/SchriftCore/Sources/SchriftCore/Yjs/TableGridModel.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-406
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YType.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-317
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentChildren.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-17
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteHTMLParser.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-1228
+Packages/SchriftCore/Sources/SchriftCore/Yjs/ColumnGroupModel.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-148
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YDeleteSet.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-241
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStruct.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-682
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationWireProtocol.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-30
+Packages/SchriftCore/Sources/SchriftCore/Yjs/HTMLNode.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-446
+Packages/SchriftCore/Package.swift
+  s_5c24cc7d657e9b::t_980f3135dc0beb 1-12
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationEvents.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-54
+Packages/SchriftCore/Sources/SchriftCore/Networking/FormattedDocumentContent.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-223
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTransaction.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-521
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTransactionEncoder.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-45
+Packages/SchriftCore/Sources/SchriftCore/Yjs/CodeBlockLanguage.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-12
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-113
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeInlineObject.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-496
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineContent.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-46
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationEndpoint.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-80
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-572
+Packages/SchriftCore/Sources/SchriftCore/Networking/AttachmentEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-241
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTextCleanup.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-245
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStructStore.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-334
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteAlignment.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-222
+Packages/SchriftCore/Sources/SchriftCore/Networking/VersionEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-48
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteColumnCommands.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-167
+Packages/SchriftCore/Sources/SchriftCore/Yjs/Lib0Decoder.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-214
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YEvent.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-482
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStructIntegration.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-480
+Packages/SchriftCore/Sources/SchriftCore/Auth/SessionCookies.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-73
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/DocumentCollaborationSession.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-354
+Packages/SchriftCore/Sources/SchriftCore/Networking/ImageDataClient.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-150
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteMarkdownPaste.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-1810
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YContent.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-302
+Packages/SchriftCore/Sources/SchriftCore/Networking/CollaborationYDocEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-176
+Packages/SchriftCore/Sources/SchriftCore/Networking/APIDiagnosticsLog.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-91
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentEndpoints.swift
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1-133
+Packages/SchriftCore/Sources/SchriftCore/Auth/SessionStore.swift
+  s_5c24cc7d657e9b::t_980f3135dc0beb 2
+  s_5c24cc7d657e9b::t_eed4f9601b27a6 1,3-709
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e97bdee622870076f1ca8141d4b6d1983b34beb",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
