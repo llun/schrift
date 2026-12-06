@@ -292,9 +292,10 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
 
         // Stage a native pending attachment tied to an image block in the local replica.
         var insertedIDs: [String] = []
+        let firstBlockID = try XCTUnwrap(localSession.surface.blocks.first?.id)
         XCTAssertTrue(
             localSession.input?.insertMediaBatch(
-                nodes: ["image"], at: localSession.surface.blocks[0].id, placement: .after,
+                nodes: ["image"], at: firstBlockID, placement: .after,
                 onApplied: { insertedIDs = $0 }) == true)
         _ = await localSession.settle()
         let imageBlockID = try XCTUnwrap(insertedIDs.first)
@@ -310,6 +311,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             data: pngData)
         XCTAssertNotNil(attID)
         offlineOpen.flushPendingSave()
+        XCTAssertNotNil(coordinator.storedDraft(documentID: localRoot.id), "the offline body is a draft before sync")
         offlineOpen.close()
 
         // Verify zero requests used localRoot.id while offline.
@@ -336,6 +338,8 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             serverOrigin: env.model.client.serverOrigin, ownerUserID: owner, org: "docs", documentID: migratedRootID)
         XCTAssertNil(
             try env.replicaStore.manifest(for: localScope), "localScope replica must be removed after migration")
+        // Scoped to the signed-in owner: with the account unknown the next check would pass vacuously.
+        XCTAssertEqual(SignedInUserStore(userDefaults: env.defaults).userID, owner)
         XCTAssertNil(coordinator.storedDraft(documentID: localRoot.id), "localID draft must be removed")
         XCTAssertEqual(coordinator.nativeOwnership(documentID: migratedRootID), .owned(serverScope))
         await waitUntil { server.uploadedAttachmentDocIDs.contains(migratedRootID) }
@@ -1169,7 +1173,8 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
     ) -> AcceptanceEnv {
         MockURLProtocol.reset()
         let suite = "NativeEditorAcceptanceTests.\(UUID())"
-        let defaults = UserDefaults(suiteName: suite)!
+        // In memory: the simulator's cfprefsd has dropped a suite's values mid-test on CI.
+        let defaults: UserDefaults = InMemoryUserDefaults()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
         let documentID = UUID()
         SignedInUserStore(userDefaults: defaults).remember(owner)

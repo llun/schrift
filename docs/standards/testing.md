@@ -79,7 +79,9 @@
   a test can tune a deadline into an ordering, which is the bet the type exists
   to stop taking.
 - Isolate UserDefaults per test (`UserDefaults(suiteName:)` +
-  `removePersistentDomain` in setUp/tearDown); inject `FakeKeychainStore`, and
+  `removePersistentDomain` in setUp/tearDown, or `InMemoryUserDefaults` for a test
+  whose state must survive awaits: the CI simulator's cfprefsd has dropped a suite's
+  values mid-test); inject `FakeKeychainStore`, and
   for cookie-dependent subjects the shared in-memory `FakeCookieStorage`
   (`SchriftTests/Core/Auth/`) — never the real `HTTPCookieStorage.shared`;
   disable background tasks with `.noop`.
