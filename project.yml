@@ -84,7 +84,8 @@ targets:
         SUPPORTS_MACCATALYST: true
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: false
         # The Mac App Store requires the App Sandbox; the app makes outgoing requests to the
-        # user's server and reads files the user picks or drops (uploads). Mac only: an iOS
+        # user's server and reads files the user picks or drops (uploads). Its own keychain
+        # group makes signing embed a profile, which the Keychain needs. Mac only: an iOS
         # build carries no entitlements file.
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Schrift/App/Schrift-Mac.entitlements
         GENERATE_INFOPLIST_FILE: true
