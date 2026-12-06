@@ -225,6 +225,8 @@ private struct AuthenticatedHomeContainer: View {
                 onAuthenticated: { reauthenticated() },
                 onCancel: { sessionStore.cancelReauthentication() }
             )
+            // A new attempt gets a fresh view model, whose attempt guard then matches.
+            .id(sessionStore.reauthenticationAttempt)
         }
         // Auto-sync queued drafts when connectivity returns (false→true edge) and
         // when the app comes to the foreground. Launch is covered by the existing
