@@ -1,0 +1,48 @@
+SchriftTests/Features/Editor/DocumentSaveCoordinatorTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 280-302
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 8,187,189,327-330
+Schrift/Core/Networking/MediaDownload.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 45-47
+Schrift/Features/Editor/DraftSyncDecision.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 343-346,354
+SchriftTests/Core/Networking/DocsAPIClientTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 442-505
+SchriftTests/Core/Networking/MockURLProtocol.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 56-59
+docs/standards/networking.md
+  s_4fb28ab57323fe::t_cb6be326695fd9 19-31
+Schrift/Features/Editor/Native/NativeMediaPlayback.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 164-178
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 631-649
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_fafc1149c485e6 291-293
+  s_4fb28ab57323fe::t_cb6be326695fd9 290,2545
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 108-110
+SchriftTests/Features/Editor/DraftSyncDecisionTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 807-809,821
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 5-11,376-432,441,443-445
+SchriftTests/Features/Editor/Native/NativeMediaPlaybackTests.swift
+  s_4fb28ab57323fe::t_cb6be326695fd9 416-445
+docs/architecture.md
+  s_4fb28ab57323fe::t_cb6be326695fd9 1787
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e5d81eb521c926d5f03e595be3439f5302f5a458",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
