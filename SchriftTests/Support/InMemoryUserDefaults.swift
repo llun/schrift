@@ -8,6 +8,8 @@ import Foundation
 /// `NativeEditorAcceptanceTests` then read its replica-ownership marker as gone while the
 /// replica was still on disk. The typed getters and setters of `UserDefaults` route through
 /// `object(forKey:)` and `set(_:forKey:)`, which is what `InMemoryUserDefaultsTests` checks.
+/// Only the accessors overridden here stay in memory: `register(defaults:)`, `value(forKey:)`,
+/// `persistentDomain(forName:)` and KVO still reach the real suite, and the app uses none of them.
 final class InMemoryUserDefaults: UserDefaults, @unchecked Sendable {
     private let lock = NSLock()
     private var values: [String: Any] = [:]
