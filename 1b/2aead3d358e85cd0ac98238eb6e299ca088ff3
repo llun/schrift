@@ -1,0 +1,74 @@
+Schrift/Core/Auth/SessionStore.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 397-399,402
+  s_4fb28ab57323fe::t_d6781e3180f45d 246-247,415-416,422-424,426,434,500,598,618,633,636-637,641-644
+  s_4fb28ab57323fe::t_ff2bd221f31439 645-646
+Schrift/Features/Connect/ConnectView.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 78
+Schrift/Features/Connect/ServerURLInput.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 23-24
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_4fb28ab57323fe::t_ac503e7f5a37a8 63,84,108,131,151
+  s_4fb28ab57323fe::t_20a4e0af128607 39
+  s_4fb28ab57323fe::t_d6781e3180f45d 17,22
+SchriftTests/Core/Auth/SessionStoreIdentitySideEffectsTests.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 21,40,59,126,277,293,321,347,394,397,400,403,408,420,423,428,482,514,525,544,585,587,590,653,708,783
+docs/offline-and-sync.md
+  s_4fb28ab57323fe::t_d6781e3180f45d 291-293,1439-1440
+docs/standards/networking.md
+  s_4fb28ab57323fe::t_d6781e3180f45d 317-341
+docs/architecture.md
+  s_4fb28ab57323fe::t_d6781e3180f45d 1776
+Schrift/Core/Networking/CSRF.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 3-13
+SchriftTests/Core/Auth/SessionStoreRelaunchAccountTests.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 22
+SchriftTests/Core/Auth/SessionStoreCookiesTests.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 267,307
+  s_4fb28ab57323fe::t_d6781e3180f45d 105,124,340-471
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_4fb28ab57323fe::t_ac503e7f5a37a8 235,267
+SchriftTests/Core/Auth/WebLoginTests.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 54-60,63-68,76,79-183
+SchriftTests/Core/Auth/FakeCookieStorage.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 6,12-13,33-34
+SchriftTests/Features/Connect/ServerURLInputTests.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 63-71
+Schrift/Core/Networking/ImageDataClient.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 104-105
+Schrift/Features/Connect/ReauthenticationViewModel.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 85
+Schrift/Features/Connect/WebLoginView.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 21-23,44,59,101
+  s_4fb28ab57323fe::t_722232469358af 90
+Schrift/Features/Connect/SilentReauthenticationView.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 56
+Schrift/Core/Networking/DocsAPIClient.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 303
+SchriftTests/Core/Networking/CSRFTests.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 6-9,16,20-58
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 35
+Schrift/Core/Auth/WebLogin.swift
+  s_4fb28ab57323fe::t_d6781e3180f45d 24-25,32-64,68-106
+  s_4fb28ab57323fe::t_627277d12e5a82 107
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 102
+SchriftTests/Features/Editor/ImageLoaderTests.swift
+  s_4fb28ab57323fe::t_c85d3cb1526e97 274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1b2aead3d358e85cd0ac98238eb6e299ca088ff3",
+  "prompts": {},
+  "sessions": {
+    "s_4fb28ab57323fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "143ac5cb-61e1-4174-a644-dcb4b80dc66b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
