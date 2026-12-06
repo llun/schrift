@@ -233,11 +233,12 @@ final class NativeEditorLifecycleTests: DocumentEngineTestCase {
         XCTAssertEqual(createdSubpage?.id, childID, "Server B's tombstone must not block addSubpage on Server A")
 
         // 2. Tombstone queued on Server A for `ownerA`: Account B's editor opens natively.
+        // The fixture's coordinator is built without a `serverOrigin`, so `""` is this server;
+        // only the owner check can exclude the tombstone here.
         let accountBFixture = makeFixture(signedIn: ownerB, documentID: sharedDocID) { defaults in
             PendingDocumentDeleteStore(userDefaults: defaults).save(
                 PendingDocumentDelete(
-                    documentID: sharedDocID, requestedAt: Date(),
-                    serverOrigin: "https://docs.example.org", ownerUserID: ownerA))
+                    documentID: sharedDocID, requestedAt: Date(), serverOrigin: "", ownerUserID: ownerA))
         }
         defer { accountBFixture.clean() }
         XCTAssertFalse(

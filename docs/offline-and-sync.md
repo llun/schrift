@@ -2691,10 +2691,10 @@ reason, the Pages drawer's level fetch, the live-collaboration socket, and "Add 
 (a child filed into a doomed parent is held by the create pass and then re-rooted by the
 probe: a document the user never asked for, from a parent they threw away). So a document
 reached by an in-document link, a stale `NavigationPath` value or the iPad detail column
-opens on the read-only `.pendingDelete` page, says what is waiting, carries its own undo,
-and asks the server nothing. It is not terminal like `becomeUnavailable`: the next
-open after an undo proceeds normally, and reading the expected 404 as terminal would
-bury an undoable state under a permanent one.
+opens on the read-only `.pendingDelete` page, says what is waiting, offers its own undo
+where `canUndoPendingDeleteForThisDocument` holds, and asks the server nothing. It is not
+terminal like `becomeUnavailable`: the next open after an undo proceeds normally, and
+reading the expected 404 as terminal would bury an undoable state under a permanent one.
 
 ### The undo, and the race it can lose
 
@@ -2744,11 +2744,14 @@ old one still point at something gone.
   returned on the latch, so every keystroke reached neither disk nor server
   nor an error. The body as of the undo is safe in the revived document; edits made on that
   screen between the undo and the announcement are not carried across.
-- **A gated editor's banner and undo are both scoped to `(serverOrigin, signedInUser.userID)`.**
-  Another server's or account's tombstone never locks this session's editor behind a dead
-  Undo button, and `cancelPendingDelete` only cancels the signed-in account's tombstone on
-  the current server. Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect
-  replicas, open-editor sync kicks, and refusal cache clears across servers and accounts.
+- **A gated editor's banner follows the fail-closed gate; only its undo is scoped.** The
+  banner shows wherever `isPendingDelete` holds — this server, any owner while identity is
+  unknown, and nil-owner tombstones — so another server's tombstone, or another account's
+  while identity is known, never locks this session's editor. Where the gate holds but Undo
+  cannot act (identity unknown, nil owner) the banner shows without one, and
+  `cancelPendingDelete` only cancels the signed-in account's tombstone on the current
+  server. Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect replicas,
+  open-editor sync kicks, and refusal cache clears across servers and accounts.
 - **Deleting a server parent still re-roots its local sub-pages.** Unchanged, and already
   recorded as owed above: the cascade only runs for a *local* subtree.
 - **An unreadable delete store stops deletions replaying** until it is quarantined and
