@@ -1,0 +1,267 @@
+Packages/SchriftCore/Sources/SchriftCore/Auth/CurrentUserCacheStore.swift
+  s_5c24cc7d657e9b::t_41b5f582c6d998 32,37,54,68,73,85
+Packages/SchriftCore/Sources/SchriftCore/Auth/KeychainStore.swift
+  s_5c24cc7d657e9b::t_920dd001a18180 4,23-24,44,67,78,96
+Packages/SchriftCore/Sources/SchriftCore/Auth/SessionCookies.swift
+  s_5c24cc7d657e9b::t_b3db973acf95b9 38
+Packages/SchriftCore/Sources/SchriftCore/Auth/SessionStore.swift
+  s_5c24cc7d657e9b::t_07f09541b633cd 16,59-60,65,81,105,118,123,126,130,137,155,171,262,374,391,405,422,433,472,481,499,501,553,564,567,573,581,606,662,665,668,715
+Packages/SchriftCore/Sources/SchriftCore/Auth/SignedInUserStore.swift
+  s_5c24cc7d657e9b::t_47786730e683cb 30,36,40,47,49,54,68,76-78,83,92,112,117
+Packages/SchriftCore/Sources/SchriftCore/Auth/WebLogin.swift
+  s_5c24cc7d657e9b::t_1ba2468ca1040e 7,17,22,119,134,137
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/AwarenessCodec.swift
+  s_5c24cc7d657e9b::t_7069d7deb53f72 10-13
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/AwarenessLimits.swift
+  s_5c24cc7d657e9b::t_8b34c3c73f281f 3-5
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationEvents.swift
+  s_5c24cc7d657e9b::t_c52b7d59f23a11 5,36,47
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationPresence.swift
+  s_5c24cc7d657e9b::t_cba9ec9eaee40c 6-8,12,17,26-27,37,53,62-64,67,72
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationTransport.swift
+  s_5c24cc7d657e9b::t_20ac663db60d0b 11,33,44
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/CollaborationWireProtocol.swift
+  s_5c24cc7d657e9b::t_9af1f2c9ba0ff4 7,11,15,24
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/DocumentCollaborationManager.swift
+  s_5c24cc7d657e9b::t_5e3d559632b328 7,24,41,47,59,81,90,97,106,116,127,145
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/DocumentCollaborationSession.swift
+  s_5c24cc7d657e9b::t_c26acad3fbc3eb 28,33,44,52,70,126,165,210,234,252
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/HocuspocusMessage.swift
+  s_5c24cc7d657e9b::t_f43b9533676579 33,35-36
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/SyncMessage.swift
+  s_5c24cc7d657e9b::t_66ab35bd6db452 7,19-21,23,38
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/WebSocketConnecting.swift
+  s_5c24cc7d657e9b::t_7fb2cf24e5a738 13,54,61,63,67,71,83,87,91,124
+Packages/SchriftCore/Sources/SchriftCore/Editor/AttachmentCacheStore.swift
+  s_5c24cc7d657e9b::t_93b2fbfd932613 70,82,104,111,117,127,143
+Packages/SchriftCore/Sources/SchriftCore/Editor/AttachmentDisplay.swift
+  s_5c24cc7d657e9b::t_256801387ed70a 18,21,23,26,35,66,126,164,190,197
+Packages/SchriftCore/Sources/SchriftCore/Editor/DecodedBlobMemo.swift
+  s_5c24cc7d657e9b::t_353817ddf084e0 29-30,34,42
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocumentContentCacheStore.swift
+  s_5c24cc7d657e9b::t_4c5a107de8af92 6-8,10,18,39-46,76-77,86,96,106,143,181,229,277-278,292,343,351,359,382,401,407
+Packages/SchriftCore/Sources/SchriftCore/Editor/DraftSyncDecision.swift
+  s_5c24cc7d657e9b::t_d70557a6408073 35-40,42,54,65,78,123,160,218,349
+Packages/SchriftCore/Sources/SchriftCore/Editor/EditorBlock.swift
+  s_5c24cc7d657e9b::t_f08a67144f44a5 3,34-37,48,50,204
+Packages/SchriftCore/Sources/SchriftCore/Editor/Engine/BlockIndex.swift
+  s_5c24cc7d657e9b::t_8ed47c181784e3 13-18,22,26,29,32,39,42,44,46,48,50-51,55,57,59,62,64,66,72,76,82,86,90-91,99,101,103,107,117,131,141,183,200,208,214,227,233,236,289,297,302,311,345,350,355,364,389,431-437,600,673,794,821
+Packages/SchriftCore/Sources/SchriftCore/Editor/Engine/EditorSurface.swift
+  s_5c24cc7d657e9b::t_55ccce5f4a1589 51,58,63-64,67,73,77,80,82,90,95,102,112,148-151,153,164,215,234,265,284-286,288,302-307,312-314,316,318,323,327,331,343,356,370,376
+Packages/SchriftCore/Sources/SchriftCore/Editor/ImageLoadPolicy.swift
+  s_5c24cc7d657e9b::t_8152794f6740f5 43,58
+Packages/SchriftCore/Sources/SchriftCore/Editor/LeafNestingOverlay.swift
+  s_5c24cc7d657e9b::t_fffbbd708fb717 66,164,215,281
+Packages/SchriftCore/Sources/SchriftCore/Editor/MarkdownLinkEditing.swift
+  s_5c24cc7d657e9b::t_c7488308934ceb 24,47
+Packages/SchriftCore/Sources/SchriftCore/Editor/MarkdownParser.swift
+  s_5c24cc7d657e9b::t_6090fc84814d16 60,427,440,462
+Packages/SchriftCore/Sources/SchriftCore/Editor/MarkdownTable.swift
+  s_5c24cc7d657e9b::t_1c8dcef7dbf46d 13-14,21-22,25,27,38
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeBlockReorder.swift
+  s_5c24cc7d657e9b::t_f73fc93539bda4 15,26,34,36,39,47,49,74
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeClipboard.swift
+  s_5c24cc7d657e9b::t_2f354d8bccb469 9-10,18-19,21,28
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeEditCommand.swift
+  s_5c24cc7d657e9b::t_9a4aaf7b74531f 7-8,123-126,128,136,147,163-166,170,172
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeEditorDiagnostics.swift
+  s_5c24cc7d657e9b::t_234ed25e4d3c5c 9,34,43,57-64,108,127-128,198,200,213,229,247,265,272,289,303,340,349,358,396,405
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeFormattingCommands.swift
+  s_5c24cc7d657e9b::t_d1acd223634831 8-12,14,25-27,29
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeMark.swift
+  s_5c24cc7d657e9b::t_f18cf21905a82c 6,10-13,16,20,22,32
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/NativeRangeCommand.swift
+  s_5c24cc7d657e9b::t_1f18c726848d27 11-16,20,24,36-39,41
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/ReplicaManifest.swift
+  s_5c24cc7d657e9b::t_b5212a540908b5 7-11,13,22,28,36-38,42-43,53-56,58,60-62,68,71-73,75,81-82,85,101-103,108,116
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/ReplicaOwnershipStore.swift
+  s_5c24cc7d657e9b::t_e5948022e550ed 8,13,32,37-38,52,59,97,147
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/ReplicaSaveAdapter.swift
+  s_5c24cc7d657e9b::t_2b80b3de50ea7a 3,14-16,25,33,37,39,42,50,59,76,108,122,146,169
+Packages/SchriftCore/Sources/SchriftCore/Editor/Native/ReplicaStore.swift
+  s_5c24cc7d657e9b::t_c188b69cf915ac 5,24-25,27,29-31,39,56,71,87,103,115,136,172,184,249,261,294,373,489,553,585,598,621,673,709,741,767,794,798,846,890,1119-1126
+Packages/SchriftCore/Sources/SchriftCore/Editor/PendingAttachmentStore.swift
+  s_5c24cc7d657e9b::t_053def4675274b 21,24,40,56,58,64,66,71,78,83,90,94,96,117,131-138,164,176,198,222,227,234,251,269,280,291,295,355,366
+Packages/SchriftCore/Sources/SchriftCore/Editor/PendingDocumentCreateStore.swift
+  s_5c24cc7d657e9b::t_710c319ec8bdd8 15,18,21,38,40,43,54,59,73,110,121,123,149,161,171,181,191,195,206,231,270,321,354,396
+Packages/SchriftCore/Sources/SchriftCore/Editor/PendingDocumentDeleteStore.swift
+  s_5c24cc7d657e9b::t_45df0d0d0e61d5 16,18,27,35,41,43,47,77,87,97,118,140,167
+Packages/SchriftCore/Sources/SchriftCore/Editor/PendingDraftStore.swift
+  s_5c24cc7d657e9b::t_bc3d8157bae171 17-23,34,37,40,44,46,71,74,97,114,132-133,162,166,186,200,202,208,213,217,238,253,258,272,308,333,385,423,456
+Packages/SchriftCore/Sources/SchriftCore/Localization/AppLanguage.swift
+  s_5c24cc7d657e9b::t_87f588c7d5b767 3,7,26,42
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_5c24cc7d657e9b::t_e58efa9436cf67 6
+Packages/SchriftCore/Sources/SchriftCore/Localization/LocalizationStore.swift
+  s_5c24cc7d657e9b::t_b258b1bcdc4987 27-28,32,43,49,53,65,78
+Packages/SchriftCore/Sources/SchriftCore/Localization/RelativeDateFormatterCache.swift
+  s_5c24cc7d657e9b::t_7c9645dab75570 10-11,32
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_5c24cc7d657e9b::t_000e9e400ad8cb 5-6
+Packages/SchriftCore/Sources/SchriftCore/Networking/APIDiagnosticsLog.swift
+  s_5c24cc7d657e9b::t_2e9c3c6bf61aa9 14-15,26,37,64,89
+Packages/SchriftCore/Sources/SchriftCore/Networking/AttachmentEndpoints.swift
+  s_5c24cc7d657e9b::t_406f34702b57ee 153,199,205,222
+Packages/SchriftCore/Sources/SchriftCore/Networking/CollaborationYDocEndpoints.swift
+  s_5c24cc7d657e9b::t_c2522cbace1332 61
+Packages/SchriftCore/Sources/SchriftCore/Networking/ConnectivityMonitor.swift
+  s_5c24cc7d657e9b::t_41ac6fbbad10ee 7,11,15,50-51,56,60,81,134
+Packages/SchriftCore/Sources/SchriftCore/Networking/DebouncedStatus.swift
+  s_5c24cc7d657e9b::t_57fd8914435438 21,23,32,44
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocsAPIClient.swift
+  s_5c24cc7d657e9b::t_f2e53b245043bc 3,65,87,91,107,116,158,183,217,260,267
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocsAPIError.swift
+  s_5c24cc7d657e9b::t_25d96a5f483caf 3,29,35,45,51
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_5c24cc7d657e9b::t_891d50da5084ac 35-36,38,44,51,53,67-73,76-81,83,85,113
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentChildren.swift
+  s_5c24cc7d657e9b::t_0a4b7358deee24 4,9,12
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentEndpoints.swift
+  s_5c24cc7d657e9b::t_46bf191b60d726 60,83,87,125,129
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentMove.swift
+  s_5c24cc7d657e9b::t_5fd5d59b90cd2a 9,27,48
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentRole.swift
+  s_5c24cc7d657e9b::t_4f283238c9b2d4 3,11
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentSave.swift
+  s_5c24cc7d657e9b::t_a61dfd9133c48b 8,25,30,72
+Packages/SchriftCore/Sources/SchriftCore/Networking/FormattedDocumentContent.swift
+  s_5c24cc7d657e9b::t_ab10c55a63c661 3-8,10,39,63,85,88-89,100,138,190
+Packages/SchriftCore/Sources/SchriftCore/Networking/ImageDataClient.swift
+  s_5c24cc7d657e9b::t_872655fd3c7f69 8,11,13,26,40,46,56
+Packages/SchriftCore/Sources/SchriftCore/Networking/LinkReach.swift
+  s_5c24cc7d657e9b::t_d9f1f9af57d77e 1
+Packages/SchriftCore/Sources/SchriftCore/Networking/MediaDownload.swift
+  s_5c24cc7d657e9b::t_b3ffc23e5ea4a2 5,157-158,166,174
+Packages/SchriftCore/Sources/SchriftCore/Networking/OnlineAvailability.swift
+  s_5c24cc7d657e9b::t_8e997765e66338 7,16,22,28,38,48,53,61,63,69,76
+Packages/SchriftCore/Sources/SchriftCore/Networking/PaginatedResponse.swift
+  s_5c24cc7d657e9b::t_a96e694da64817 3-5,7
+Packages/SchriftCore/Sources/SchriftCore/Networking/RequestFailure.swift
+  s_5c24cc7d657e9b::t_cd5512f8ca032c 14,19-21,40
+Packages/SchriftCore/Sources/SchriftCore/Networking/SafeErrorSummary.swift
+  s_5c24cc7d657e9b::t_2ce5cc224cb195 11
+Packages/SchriftCore/Sources/SchriftCore/Networking/ServerCapability.swift
+  s_5c24cc7d657e9b::t_30748b8b88c56e 9,23,29,48,53,58,63,72,77
+Packages/SchriftCore/Sources/SchriftCore/Networking/ServerConfigEndpoints.swift
+  s_5c24cc7d657e9b::t_8e9d654a688909 8,15,18,21,25,33,42,81,102,107,111,116
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareEndpoints.swift
+  s_5c24cc7d657e9b::t_28f62ce5f39bcf 59,63,70,77,83,93,100,109
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareModels.swift
+  s_5c24cc7d657e9b::t_1d202dc9f9a259 3-7,10-12,14-15,18-21,25-29,32-34,37,41,48,57,64,71,79
+Packages/SchriftCore/Sources/SchriftCore/Networking/SiteOrigin.swift
+  s_5c24cc7d657e9b::t_c193feaaf52250 15,27
+Packages/SchriftCore/Sources/SchriftCore/Networking/TransportFailure.swift
+  s_5c24cc7d657e9b::t_5d94832350ae0d 11
+Packages/SchriftCore/Sources/SchriftCore/Networking/TransportOutcome.swift
+  s_5c24cc7d657e9b::t_0d1f38cce69d62 8
+Packages/SchriftCore/Sources/SchriftCore/Networking/UserEndpoints.swift
+  s_5c24cc7d657e9b::t_6d629a44c987ab 3-8,10,32,43,47,64,71,81
+Packages/SchriftCore/Sources/SchriftCore/Networking/VersionEndpoints.swift
+  s_5c24cc7d657e9b::t_ef6cd45aa1d5f3 7-10,28,43
+Packages/SchriftCore/Sources/SchriftCore/Search/RecentSearchesStore.swift
+  s_5c24cc7d657e9b::t_07330080a1d686 17,24,29,34,40,46
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteColumnCommands.swift
+  s_5c24cc7d657e9b::t_2704596488bb50 7,23,46,69,140
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteDocument.swift
+  s_5c24cc7d657e9b::t_42ae956ef2b389 8-11,13,24,30,46-47,59,68-69,74
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteHTMLParser.swift
+  s_5c24cc7d657e9b::t_7c5ea88490a21b 12-13,33
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteMarkdownPaste.swift
+  s_5c24cc7d657e9b::t_d1887ba1dc9cb0 16-17,50,63,80
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteMediaCommands.swift
+  s_5c24cc7d657e9b::t_a247c2941e2702 13,15-16,19,24,49,51-52,73,79,88-89,92,101-104,106,111-112,114,116,122,125,135,150,173,194,239,252,273,316,353,411,437
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNotePreservation.swift
+  s_5c24cc7d657e9b::t_8e98d6ed9bff5c 60
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteSourceCommands.swift
+  s_5c24cc7d657e9b::t_085d4249837ac1 12-15,21,23,49,58,74,94,98,105,121,148,153,161,171,179,189,193,208,233,267
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteSubtreePayload.swift
+  s_5c24cc7d657e9b::t_67b7843a7a168b 22,24,33,59,78,189,283,322,426,438,454-455,457,470
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTableClipboard.swift
+  s_5c24cc7d657e9b::t_a4e839a4103ed5 6-7,9,11-12,16,18,20,22,43-44,47,49,61,69,88,98,145,173,188,331,367,408
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTableCommands.swift
+  s_5c24cc7d657e9b::t_18083aecb8ddf8 9,41-43,45,66,82,120-121,123,125,127-128,150,155,157,160,164,168,194-195,198,200,202,249,306-310,312,338,356,396,469,471,1149,1165,1208
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteTreeCommands.swift
+  s_5c24cc7d657e9b::t_2b70ed35208f94 17,22,57,62,113,127,167,176
+Packages/SchriftCore/Sources/SchriftCore/Yjs/BlockNoteWriter.swift
+  s_5c24cc7d657e9b::t_a262610ff77f6c 27-28,42,63,82,92,95,100,102,108,127,167,176,186,198,217,260,282,371,379,400,407,432,506,555,597,675-677,679,682,696,733,991,1002,1040,1052-1055,1057-1058,1060,1063,1155,1162,1169,1179-1181,1357,1364,1403,1622,1627,1644,1663,1735
+Packages/SchriftCore/Sources/SchriftCore/Yjs/CodeBlockLanguage.swift
+  s_5c24cc7d657e9b::t_140bce0ed0c8bd 6
+Packages/SchriftCore/Sources/SchriftCore/Yjs/ColumnGroupModel.swift
+  s_5c24cc7d657e9b::t_3e2a71003fa85e 22-23,25-26,28,30,32,40,46-47,52,55,61,126,147
+Packages/SchriftCore/Sources/SchriftCore/Yjs/HTMLNode.swift
+  s_5c24cc7d657e9b::t_37fe3d2356ce7a 12
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkShortcut.swift
+  s_5c24cc7d657e9b::t_7dd401649f1b51 5,7,9,11,13,15,19,23,29,44
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkdown.swift
+  s_5c24cc7d657e9b::t_7fabec9b64fe66 53-54,59,61,69,83-84,89,105
+Packages/SchriftCore/Sources/SchriftCore/Yjs/MarkdownYjs.swift
+  s_5c24cc7d657e9b::t_4cb799b4105b89 8,29
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockPreview.swift
+  s_5c24cc7d657e9b::t_097a2f80febc7f 10,31-33,36,38,40,47,57
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockProjection.swift
+  s_5c24cc7d657e9b::t_c5c01187da8c44 6-8,26-28,43,46,52,94,106,164,178,203,715,720
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockSnapshot.swift
+  s_5c24cc7d657e9b::t_3d43e19bd0ef42 8-11,16-19,23,25-26,28
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeInlineObject.swift
+  s_5c24cc7d657e9b::t_aac61d0d52c728 6,15,24,27,34,44,66,79,100,107,194,199,251,257,281,325,336,354,385,396,402,445
+Packages/SchriftCore/Sources/SchriftCore/Yjs/TableGridModel.swift
+  s_5c24cc7d657e9b::t_06eb2c59f8216f 18-19,21,23,26,29,31-34,36-37,39-40,42,62,72,78-79,81,83,85-87,89,105,109,111,117,148,154,163,175,179,184,193,224,363
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YBlockProjection.swift
+  s_5c24cc7d657e9b::t_13cc1d858f0eb2 32,34,37,39,49,52,55,61,64,66,90,109,133,137,145,166,171,201,238,249,464,604
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YContent.swift
+  s_5c24cc7d657e9b::t_2f26d5906df79f 51,88
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YDeleteSet.swift
+  s_5c24cc7d657e9b::t_f86412b25cf6e8 19
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YEvent.swift
+  s_5c24cc7d657e9b::t_14c7aeeb5c7591 10,14-15,22,35,47,51,64-65,71,74,84,100,102,121,175
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YRelativePosition.swift
+  s_5c24cc7d657e9b::t_0d691a0a963120 25,28,30,33,36,50-53,77,155,224,325-328,332,340,349
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStateEncoder.swift
+  s_5c24cc7d657e9b::t_3727fbdc2ef45a 16,21,32
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStruct.swift
+  s_5c24cc7d657e9b::t_493f99a74d9968 15-17,25,100,103,105,107,116,171,175,181
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStructIntegration.swift
+  s_5c24cc7d657e9b::t_2cc8eaa30976ab 398
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YStructStore.swift
+  s_5c24cc7d657e9b::t_a6b147da1e08f4 15-16,30,32,50,54,329
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTextOps.swift
+  s_5c24cc7d657e9b::t_a2177be92b721f 22,35,38,52-54,62,69,75,79,534,584
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTransaction.swift
+  s_5c24cc7d657e9b::t_2a3e5e6eb3b16c 6,16-18,29,32,47,60,77,89
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YTransactionEncoder.swift
+  s_5c24cc7d657e9b::t_87fa88cd734612 9,23
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YType.swift
+  s_5c24cc7d657e9b::t_5cd14eeea93ada 9,14,17,21,23,27,117,130-131,133,135-136,177,209,223,225,236,286
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YUndoManager.swift
+  s_5c24cc7d657e9b::t_5dfb78fb82f2e3 5,10,21-23,26,42,46,54,63,65-66,69,73,100-101,104,108,116,124,142,153
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YUpdateDecoder.swift
+  s_5c24cc7d657e9b::t_63a00d4b047539 20-22,36,139,145-147,156,158,294,447,478
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YjsUpdateEncoder.swift
+  s_5c24cc7d657e9b::t_a987c38ec3074a 108-110,122,149,161
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_5c24cc7d657e9b::t_44a44436df27fb 3956
+Schrift/Features/Editor/PagesDrawerPan.swift
+  s_5c24cc7d657e9b::t_307ce4fe2f4bbb 231
+SchriftTests/Core/Auth/WebLoginTests.swift
+  s_5c24cc7d657e9b::t_7f21569c705fe8 174
+SchriftTests/Core/Yjs/YContentTests.swift
+  s_5c24cc7d657e9b::t_589344f2a8ae4a 186
+SchriftTests/Core/Yjs/YStateEncoderTests.swift
+  s_5c24cc7d657e9b::t_7cee1f273d6c1c 154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ef20b863a49d60f94082944aa662f6c4b6c099bd",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
