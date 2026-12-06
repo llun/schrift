@@ -401,7 +401,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         window.isHidden = false
         windows.append(window)
         let ids = table.surface.blocks.map(\.id)
-        XCTAssertEqual(ids.count, 4)
+        guard ids.count == 4 else { return XCTFail("expected four table blocks, got \(ids)") }
         table.input?.showCell([ids[0]])
         setSelection(table, NSRange(location: try location(table, ids[0], 1), length: 0))
         table.textView.insertText("Z")
@@ -438,9 +438,10 @@ final class ColumnEditorTests: NativeEditingTestCase {
         guard case .type(let group)? = YBlockProjection.children(of: root, includeFormats: false).first?.content,
             case .type(let list)? = YBlockProjection.children(of: group, includeFormats: false)[safe: 1]?.content
         else { return XCTFail("no group") }
-        try seed.transact { tx in
-            YBlockProjection.children(of: list, includeFormats: false)[1].delete(tx)
+        guard let second = YBlockProjection.children(of: list, includeFormats: false)[safe: 1] else {
+            return XCTFail("no second column")
         }
+        try seed.transact { tx in second.delete(tx) }
         let state = try YStateEncoder.encodeStateAsUpdate(seed)
         let xml = YXMLString.fragment(seed)
         seed.destroy()
