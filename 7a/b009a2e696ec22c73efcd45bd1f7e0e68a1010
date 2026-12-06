@@ -1,0 +1,25 @@
+Schrift/App/Schrift-Mac.entitlements
+  s_5c24cc7d657e9b::t_5c805ab8abd3f2 9-10
+docs/architecture.md
+  s_5c24cc7d657e9b::t_84e8a5a353613d 106
+project.yml
+  s_5c24cc7d657e9b::t_84e8a5a353613d 86-88
+SchriftTests/App/MacEntitlementsTests.swift
+  s_5c24cc7d657e9b::t_5c805ab8abd3f2 1-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ab009a2e696ec22c73efcd45bd1f7e0e68a1010",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
