@@ -27,6 +27,9 @@ struct PagesTreeDrawer: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: PagesTreeViewModel
     let rootTitle: String
+    /// False when the root is a page the server says is gone: there is no parent to file a
+    /// new page under, so the footer offers none.
+    var showsNewPage: Bool = true
     var onOpen: (Document) -> Void
     var onCreated: (Document) -> Void = { _ in }
     var onClose: () -> Void
@@ -131,7 +134,9 @@ struct PagesTreeDrawer: View {
                 if phase == .interacting { swipe = swipeRevealAfterScrollInteraction(swipe) }
             }
 
-            newPageButton
+            if showsNewPage {
+                newPageButton
+            }
         }
         .frame(width: width)
         .frame(maxHeight: .infinity)
@@ -319,10 +324,11 @@ struct PagesTreeDrawer: View {
     }
 
     private var newPageButton: some View {
-        // Ungated. Neither being offline nor the root being unsynced stops this: `addPage`
-        // mints locally in both cases, and the replay POSTs a parent before the page that
-        // names it. With the native editor on and no saved server setup it mints nothing:
-        // under an unsent root it shows `create.needs_online`, and a failed POST keeps its error.
+        // Gated only on the root being gone (`showsNewPage`). Neither being offline nor the
+        // root being unsynced stops this: `addPage` mints locally in both cases, and the
+        // replay POSTs a parent before the page that names it. With the native editor on and
+        // no saved server setup it mints nothing: under an unsent root it shows
+        // `create.needs_online`, and a failed POST keeps its error.
         VStack(spacing: 0) {
             Divider().overlay(theme.colors.borderDefault)
             Button {

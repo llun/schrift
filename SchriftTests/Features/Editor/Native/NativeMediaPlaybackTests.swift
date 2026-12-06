@@ -413,6 +413,36 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         XCTAssertNil(player.player, "a player no longer presented never starts")
     }
 
+    /// A file that is ready while the player is still sliding up starts once it is up: playing it
+    /// mid-presentation left the player paused on device, so a second tap was needed.
+    func testAFileReadyDuringThePresentationPlaysOnceThePlayerIsUp() async throws {
+        NativeMediaPresenter.endSession()
+        defer { NativeMediaPresenter.endSession() }
+        let file = NativeMediaPresenter.stagingDirectory.appendingPathComponent("\(UUID().uuidString).caf")
+        try FileManager.default.createDirectory(
+            at: NativeMediaPresenter.stagingDirectory, withIntermediateDirectories: true)
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 8000, channels: 1))
+        let silence = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8000))
+        silence.frameLength = 8000
+        try AVAudioFile(forWriting: file, settings: format.settings).write(from: silence)
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let host = UIViewController()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        let player = AVPlayerViewController()
+        host.present(player, animated: true)
+        XCTAssertTrue(player.isBeingPresented)
+        NativeMediaPresenter.adoptForTesting(player)
+
+        NativeMediaPresenter.start(file, in: player)
+
+        let playback = try XCTUnwrap(player.player)
+        XCTAssertEqual(playback.rate, 0, "not started while the player is still sliding up")
+        await waitUntil { playback.rate > 0 }
+        XCTAssertGreaterThan(playback.rate, 0, "plays once the player is up, with no second tap")
+        host.dismiss(animated: false)
+    }
+
     /// Sign-out and an account switch (`SessionStore.forgetSignedInIdentity`) stop the player and
     /// delete what was staged for it.
     func testEndingTheSessionStopsThePlayerAndDeletesStagedFiles() async throws {

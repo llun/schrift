@@ -365,6 +365,50 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertFalse(viewModel.isUnavailable)
     }
 
+    /// A page the server says is gone has no parent to file a child under. The Subpages
+    /// section hides the affordance there; this guard refuses a stray call before it can
+    /// clear the refusal banner or, offline, mint a local child naming the dead parent.
+    func testAddSubpageIsRefusedWhileThePageIsNoLongerAvailable() async {
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(
+                statusCode: 201, headers: [:],
+                body: Self.childFixture(id: "55555555-5555-4555-8555-555555555555", title: "Untitled subpage"),
+                error: nil)
+        }
+        let viewModel = makeViewModel()
+        viewModel.recordNativeUnavailableError(after: nil)
+        XCTAssertTrue(viewModel.isUnavailable)
+
+        let child = await viewModel.addSubpage()
+
+        XCTAssertNil(child)
+        XCTAssertEqual(log.count(ofMethod: "POST"), 0, "no child is created under a page the server no longer serves")
+        XCTAssertEqual(viewModel.errorKey, .editor_unavailable, "the refusal banner stays")
+    }
+
+    /// The guard is the page's state, not a permanent refusal: once the page is available
+    /// again the same call creates the child.
+    func testAddSubpageWorksOnceThePageIsAvailableAgain() async {
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(
+                statusCode: 201, headers: [:],
+                body: Self.childFixture(id: "66666666-6666-4666-8666-666666666666", title: "Untitled subpage"),
+                error: nil)
+        }
+        let viewModel = makeViewModel()
+        viewModel.recordNativeUnavailableError(after: nil)
+        viewModel.markAvailableAgain()
+
+        let child = await viewModel.addSubpage()
+
+        XCTAssertEqual(child?.title, "Untitled subpage")
+        XCTAssertEqual(log.count(ofMethod: "POST"), 1)
+    }
+
     // `nonisolated`: read from inside the `@Sendable` stub handler, which does not run on
     // the main actor this test class is isolated to.
     private nonisolated static func childFixture(id: String, title: String) -> Data {

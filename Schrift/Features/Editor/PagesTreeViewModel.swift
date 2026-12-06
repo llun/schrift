@@ -110,6 +110,10 @@ final class PagesTreeViewModel {
     /// existing caller and `#Preview` gets.
     private let saveCoordinator: DocumentSaveCoordinator?
     private let signedInUser: SignedInUserStore
+    /// Whether the page a create would be filed under is one the server says is gone. The
+    /// editor owns that state; the drawer only asks. Defaults to "never", which is what a
+    /// caller with no editor behind it (tests, previews) gets.
+    private let isParentUnavailable: (UUID) -> Bool
 
     /// The shared delete ladder, the same one the Options sheet goes through.
     private let actions: DocumentActions
@@ -120,7 +124,8 @@ final class PagesTreeViewModel {
         cache: DocumentChildrenCacheStore? = nil,
         userDefaults: UserDefaults = .standard,
         saveCoordinator: DocumentSaveCoordinator? = nil,
-        signedInUser: SignedInUserStore = SignedInUserStore()
+        signedInUser: SignedInUserStore = SignedInUserStore(),
+        isParentUnavailable: @escaping (UUID) -> Bool = { _ in false }
     ) {
         self.rootID = rootID
         self.client = client
@@ -128,6 +133,7 @@ final class PagesTreeViewModel {
         self.userDefaults = userDefaults
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser
+        self.isParentUnavailable = isParentUnavailable
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
         // The drawer strikes rows through like the other four surfaces, so it owes the same
@@ -368,6 +374,14 @@ final class PagesTreeViewModel {
         guard !isAddingPage else { return nil }
         isAddingPage = true
         defer { isAddingPage = false }
+        // **A page the server says is gone has no parent to file a child under.** The footer
+        // hides "New page" there; this is the guard behind it, and it runs before the local
+        // mint below so a stray call cannot, offline, create a record naming a dead parent
+        // that the probe later re-roots as a stray root page.
+        if isParentUnavailable(parent) {
+            createErrorKey = .editor_unavailable
+            return nil
+        }
         // Nothing may be filed inside a document whose deletion is queued — the twin of
         // `EditorViewModel.addSubpage`'s gate, and reachable from the same drawer whose level
         // fetch is already gated two lines away. Online this would POST

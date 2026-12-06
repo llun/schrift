@@ -42,8 +42,9 @@ func serverMediaRedirectAllowed(_ task: URLSessionTask, to request: URLRequest) 
     return imageRedirectAllowed(fromOrigin: origin, to: url)
 }
 
-/// `serverMediaRedirectAllowed` for a request that is not a streamed download. A refused redirect ends
-/// the task on the 3xx itself, which the caller's status check reports.
+/// `serverMediaRedirectAllowed` for a request that is not a streamed download — the default delegate
+/// of every `DocsAPIClient` request. A refused redirect ends the task on the 3xx itself, which the
+/// caller's status check reports.
 final class ServerMediaRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
