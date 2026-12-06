@@ -1,0 +1,40 @@
+project.yml
+  s_5c24cc7d657e9b::t_7621ecdc578591 82-88,92
+AGENTS.md
+  s_5c24cc7d657e9b::t_75e5bcf19ebb31 16-17
+Schrift/App/Schrift-Mac.entitlements
+  s_5c24cc7d657e9b::t_7621ecdc578591 1-10
+docs/architecture.md
+  s_5c24cc7d657e9b::t_75e5bcf19ebb31 106
+README.md
+  s_5c24cc7d657e9b::t_75e5bcf19ebb31 5
+Schrift/App/SchriftApp.swift
+  s_5c24cc7d657e9b::t_8de5bf99f5b54d 64,68-78
+  s_5c24cc7d657e9b::t_1915c9d863e64b 79-80
+.dd-ios/Logs/Package/LogStoreManifest.plist
+  s_5c24cc7d657e9b::t_3aae3f92d0995d 1-47
+.dd-ios/ModuleCache.noindex/Session.modulevalidation
+  s_5c24cc7d657e9b::t_ff52d17d82e8b2 1
+.dd-ios/SourcePackages/workspace-state.json
+  s_5c24cc7d657e9b::t_09657104700fd1 1-14
+.dd-ios/info.plist
+  s_5c24cc7d657e9b::t_63603693ecc29d 1-10
+context-budget.json
+  s_5c24cc7d657e9b::t_6f4800637a8691 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "28077b140b7ae96c07f3f6a9d9b41e50ebc92e4c",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
