@@ -36,7 +36,10 @@ final class ConnectViewModel {
         self.apiClientFactory = apiClientFactory
     }
 
+    /// The Sign in button and Return in the server field. A sign-in already confirming, or a
+    /// login sheet already open, ignores it: Return must not restart either.
     func startSignIn() {
+        guard !isSigningIn, !isPresentingWebLogin else { return }
         presentWebLoginTask?.cancel()
         guard let url = normalizedServerURL(from: serverURLInput) else {
             errorKey = .connect_error_invalid_server

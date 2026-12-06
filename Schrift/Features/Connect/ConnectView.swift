@@ -48,6 +48,9 @@ struct ConnectView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
+                        // Return (a hardware keyboard, the Mac) does what the button does.
+                        .submitLabel(.go)
+                        .onSubmit { viewModel.startSignIn() }
 
                         DocsButton(
                             title: signInTitle, size: .large, icon: .login, fullWidth: true,
@@ -82,6 +85,7 @@ struct ConnectView: View {
                         Task { await viewModel.handleLoginComplete(token: token, cookies: cookies, serverURL: url) }
                     }
                 )
+                .webLoginSheetSizing()
             }
         }
     }

@@ -67,6 +67,7 @@ struct ReauthenticationSheetView: View {
             }
         }
         .interactiveDismissDisabled(viewModel.isConfirming)
+        .webLoginSheetSizing()
     }
 }
 
