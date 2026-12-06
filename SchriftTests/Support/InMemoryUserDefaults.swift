@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 
 /// `UserDefaults` whose values live in this object only, never in `cfprefsd`.
 ///
@@ -24,6 +25,11 @@ final class InMemoryUserDefaults: UserDefaults, @unchecked Sendable {
     }
 
     override func set(_ value: Any?, forKey defaultName: String) {
+        // Real defaults refuse a non-property-list value; fail the test rather than accept it.
+        if let value, !PropertyListSerialization.propertyList(value, isValidFor: .binary) {
+            XCTFail("InMemoryUserDefaults: \(defaultName) is not a property-list value")
+            return
+        }
         lock.withLock { values[defaultName] = value }
     }
 

@@ -311,6 +311,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             data: pngData)
         XCTAssertNotNil(attID)
         offlineOpen.flushPendingSave()
+        XCTAssertNotNil(coordinator.storedDraft(documentID: localRoot.id), "the offline body is a draft before sync")
         offlineOpen.close()
 
         // Verify zero requests used localRoot.id while offline.
@@ -337,6 +338,8 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             serverOrigin: env.model.client.serverOrigin, ownerUserID: owner, org: "docs", documentID: migratedRootID)
         XCTAssertNil(
             try env.replicaStore.manifest(for: localScope), "localScope replica must be removed after migration")
+        // Scoped to the signed-in owner: with the account unknown the next check would pass vacuously.
+        XCTAssertEqual(SignedInUserStore(userDefaults: env.defaults).userID, owner)
         XCTAssertNil(coordinator.storedDraft(documentID: localRoot.id), "localID draft must be removed")
         XCTAssertEqual(coordinator.nativeOwnership(documentID: migratedRootID), .owned(serverScope))
         await waitUntil { server.uploadedAttachmentDocIDs.contains(migratedRootID) }
