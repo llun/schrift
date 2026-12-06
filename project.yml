@@ -79,10 +79,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift
+        # Mac (Catalyst) with the "Optimize for Mac" idiom (device family 6: true Mac
+        # metrics, not a scaled iPad), shipped on the iOS app's record and bundle id.
+        SUPPORTS_MACCATALYST: true
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: false
+        # The Mac App Store requires the App Sandbox; the app only makes outgoing requests
+        # to the user's server. Mac only: an iOS build carries no entitlements file.
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Schrift/App/Schrift-Mac.entitlements
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_KEY_CFBundleDisplayName: Schrift
         INFOPLIST_KEY_UILaunchScreen_Generation: true
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1,2,6"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # App uses only standard HTTPS/TLS (exempt encryption), so no export

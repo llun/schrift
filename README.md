@@ -2,7 +2,7 @@
 
 [![PR Checks](https://github.com/llun/schrift/actions/workflows/pr-checks.yml/badge.svg?event=pull_request)](https://github.com/llun/schrift/actions/workflows/pr-checks.yml)
 
-Schrift is a native iOS/iPadOS client for [La Suite Numérique Docs](https://github.com/suitenumerique/docs), built against a self-hosted instance.
+Schrift is a native iOS/iPadOS (and Mac, through Mac Catalyst) client for [La Suite Numérique Docs](https://github.com/suitenumerique/docs), built against a self-hosted instance.
 
 **Schrift requires a Docs 6+ server.** Sign-in and launch read `GET /api/v1.0/config/` and
 refuse a pre-Docs 6 deployment ("This server needs Docs 6 or later") instead of failing
