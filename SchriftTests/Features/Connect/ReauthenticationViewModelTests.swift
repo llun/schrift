@@ -44,10 +44,13 @@ final class ReauthenticationViewModelTests: XCTestCase {
     private func makeViewModel(
         keychain: FakeKeychainStore = FakeKeychainStore(),
         cookieStorage: FakeCookieStorage = FakeCookieStorage(),
+        clearWebSiteData: @escaping (_ includingCookies: Bool) -> Void = { _ in },
         stub: @escaping @Sendable (URLRequest) -> MockURLProtocol.Stub
     ) throws -> ReauthenticationViewModel {
         MockURLProtocol.stubHandler = stub
-        let sessionStore = SessionStore(userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage)
+        let sessionStore = SessionStore(
+            userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage,
+            clearWebSiteData: clearWebSiteData)
         // Reauthentication starts from a signed-in session whose server-side
         // half has died: sign in, then mark the session expired.
         try sessionStore.signIn(serverURL: serverURL)
@@ -204,9 +207,10 @@ final class ReauthenticationViewModelTests: XCTestCase {
         let signedInUser = SignedInUserStore(userDefaults: userDefaults)
         signedInUser.remember(UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
         let generation = viewModel.sessionStore.signInGeneration
+        let token = viewModel.cookiesWillChange()
         viewModel.sessionStore.beginSignOut()
 
-        let signedIn = await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
+        let signedIn = await viewModel.handleLoginComplete(token: token, cookies: [])
 
         XCTAssertFalse(signedIn)
         XCTAssertNil(viewModel.errorKey)
@@ -214,25 +218,59 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertNil(signedInUser.userID, "the written cookies may be another account's")
     }
 
-    /// The web view's cookie callback can land after the sign-out finished: the cookies it just
-    /// wrote are deleted, and nothing is signed in.
-    func testALoginLandingAfterTheSignOutDeletesItsCookies() async throws {
+    /// A re-login whose cookie capture lands after a sign-out writes no cookies and never wipes
+    /// a later ConnectView sign-in's shared cookies or WebKit site data.
+    func testALoginLandingAfterTheSignOutWritesNothingAndPreservesALaterSignIn() async throws {
+        var clears: [Bool] = []
         let cookieStorage = FakeCookieStorage()
-        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage, clearWebSiteData: { clears.append($0) }) { _ in
             .init(statusCode: 200, headers: [:], body: "{}".data(using: .utf8)!, error: nil)
         }
         let token = viewModel.cookiesWillChange()
         try viewModel.sessionStore.signOut()
-        cookieStorage.setCookie(
-            HTTPCookie(properties: [
-                .domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-late-session",
-            ])!)
+        clears = []
+        // A later ConnectView sign-in already handed over its cookies.
+        let connectToken = viewModel.sessionStore.noteSessionCookiesWillChange()
+        viewModel.sessionStore.noteSessionCookiesReplaced(
+            connectToken, cookies: [try sessionCookie("fake-connect-session")])
 
-        let signedIn = await viewModel.handleLoginComplete(token: token, cookies: [])
+        let signedIn = await viewModel.handleLoginComplete(
+            token: token, cookies: [try sessionCookie("fake-late-session")])
 
         XCTAssertFalse(signedIn)
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
-        XCTAssertEqual(cookieStorage.cookies(for: serverURL) ?? [], [])
+        XCTAssertEqual(clears, [], "a superseded token must not wipe WebKit site data")
+        XCTAssertEqual(
+            cookieStorage.cookies(for: serverURL)?.map(\.value), ["fake-connect-session"],
+            "the late re-login writes nothing and preserves the later sign-in's cookies")
+    }
+
+    /// Signing out while a confirmation is on the wire must not wipe a later ConnectView
+    /// sign-in's cookies or WebKit site data when the stale confirmation returns.
+    func testASignOutDuringConfirmationDoesNotWipeALaterSignInsCookies() async throws {
+        var clears: [Bool] = []
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage, clearWebSiteData: { clears.append($0) }) { _ in
+            .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil, releasedBy: gate)
+        }
+
+        let oldCookie = try sessionCookie("fake-old-session")
+        let login = Task {
+            await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [oldCookie])
+        }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        try viewModel.sessionStore.signOut()
+        clears = []
+        let connectToken = viewModel.sessionStore.noteSessionCookiesWillChange()
+        viewModel.sessionStore.noteSessionCookiesReplaced(
+            connectToken, cookies: [try sessionCookie("fake-connect-session")])
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertEqual(clears, [])
+        XCTAssertEqual(cookieStorage.cookies(for: serverURL)?.map(\.value), ["fake-connect-session"])
     }
 
     /// A second login's web view writes its cookies while this confirmation is still on the
@@ -354,6 +392,9 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertFalse(signedIn)
         XCTAssertEqual(viewModel.errorKey, .reauth_error_sign_in_failed)
         XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()(), "later logins and saves are not blocked")
+        XCTAssertFalse(
+            userDefaults.bool(forKey: "dev.llun.Schrift.forgetAccountAtLaunch"),
+            "no cookies changed hands, so offline relaunch keeps the account")
         XCTAssertTrue(log.methods.isEmpty)
     }
 
@@ -578,5 +619,128 @@ final class ReauthenticationViewModelTests: XCTestCase {
         let store = await viewModel.apiClientFactory(serverURL, []).confirmationCookieStore
 
         XCTAssertFalse(try XCTUnwrap(store) === HTTPCookieStorage.shared)
+    }
+
+    /// Dismantling `SilentReauthenticationView` mid-capture while its switch is still current
+    /// releases the clock and escalates to the interactive sheet instead of stranding the attempt.
+    func testSilentReauthAbandoningACurrentSwitchEscalatesToTheSheet() throws {
+        let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        let store = viewModel.sessionStore
+        let attemptID = store.reauthenticationAttempt
+        let attempt = SilentReauthenticationAttempt(escalate: { [weak store] in
+            store?.escalateReauthentication(attempt: attemptID)
+        })
+        let webLogin = SilentReauthenticationView.makeWebLoginView(
+            viewModel: viewModel, attempt: attempt, onAuthenticated: {})
+        XCTAssertTrue(store.isSilentlyReauthenticating)
+
+        let token = webLogin.onCookiesWillChange()
+        attempt.handle(.reachedServer)
+        webLogin.onCookiesAbandoned(token)
+
+        XCTAssertTrue(store.presentsReauthenticationSheet, "abandoned current silent switch escalates")
+        XCTAssertFalse(store.isSilentlyReauthenticating)
+        XCTAssertTrue(store.generationClock.isCurrent()())
+        XCTAssertFalse(userDefaults.bool(forKey: "dev.llun.Schrift.forgetAccountAtLaunch"))
+    }
+
+    /// If another login already superseded the silent view's switch before dismantle, abandoning
+    /// does not escalate.
+    func testSilentReauthAbandoningASupersededSwitchDoesNotEscalate() throws {
+        let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        let store = viewModel.sessionStore
+        let attemptID = store.reauthenticationAttempt
+        let attempt = SilentReauthenticationAttempt(escalate: { [weak store] in
+            store?.escalateReauthentication(attempt: attemptID)
+        })
+        let webLogin = SilentReauthenticationView.makeWebLoginView(
+            viewModel: viewModel, attempt: attempt, onAuthenticated: {})
+
+        let token = webLogin.onCookiesWillChange()
+        _ = store.noteSessionCookiesWillChange()
+        webLogin.onCookiesAbandoned(token)
+
+        XCTAssertTrue(store.isSilentlyReauthenticating)
+        XCTAssertFalse(store.presentsReauthenticationSheet)
+        XCTAssertFalse(attempt.didEscalate)
+    }
+
+    /// Actions on a cancelled or superseded re-authentication sheet must not mutate `SessionStore`
+    /// or interfere with a newer sheet's login.
+    func testACancelledOrSupersededSheetDoesNotMutateSessionState() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let log = RequestRecorder()
+        let oldViewModel = try makeViewModel(cookieStorage: cookieStorage) { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+        let store = oldViewModel.sessionStore
+        let signedIn = SignedInUserStore(userDefaults: userDefaults)
+        let accountA = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+        signedIn.remember(accountA)
+        let generation = store.signInGeneration
+
+        // User cancels the sheet: its late actions must not announce a switch, write cookies, or error.
+        store.cancelReauthentication()
+        let cancelledToken = oldViewModel.cookiesWillChange()
+        XCTAssertTrue(store.generationClock.isCurrent()(), "cancelled sheet must not start a switch")
+        XCTAssertFalse(userDefaults.bool(forKey: "dev.llun.Schrift.forgetAccountAtLaunch"))
+        let cancelledResult = await oldViewModel.handleLoginComplete(
+            token: cancelledToken, cookies: [try sessionCookie("fake-cancelled-session")])
+        XCTAssertFalse(cancelledResult)
+        XCTAssertNil(oldViewModel.errorKey)
+        XCTAssertEqual(store.signInGeneration, generation)
+        XCTAssertEqual(signedIn.userID, accountA)
+        XCTAssertTrue(cookieStorage.storedCookies.isEmpty)
+        XCTAssertTrue(log.methods.isEmpty)
+
+        // A new attempt starts: the old sheet's late actions must not supersede or disturb it.
+        store.noteSessionExpired()
+        let newViewModel = ReauthenticationViewModel(
+            serverURL: serverURL, sessionStore: store, apiClientFactory: oldViewModel.apiClientFactory)
+        let newToken = newViewModel.cookiesWillChange()
+
+        let oldToken = oldViewModel.cookiesWillChange()
+        let oldTimeoutResult = await oldViewModel.handleLoginComplete(token: oldToken, cookies: nil)
+        XCTAssertFalse(oldTimeoutResult)
+        XCTAssertNil(oldViewModel.errorKey)
+        XCTAssertFalse(store.generationClock.isCurrent()(), "new sheet's switch still holds the clock")
+
+        let newResult = await newViewModel.handleLoginComplete(
+            token: newToken, cookies: [try sessionCookie("fake-new-session")])
+        XCTAssertTrue(newResult)
+        XCTAssertEqual(cookieStorage.storedCookies.map(\.value), ["fake-new-session"])
+    }
+
+    /// Cancelling the sheet while `/users/me/` is on the wire prevents the stale confirmation
+    /// from signing in or installing its cookies.
+    func testCancellingTheSheetDuringConfirmationPreventsSignIn() async throws {
+        let cookieStorage = FakeCookieStorage()
+        let gate = MockURLProtocol.ResponseGate()
+        let viewModel = try makeViewModel(cookieStorage: cookieStorage) { _ in
+            .init(
+                statusCode: 200,
+                headers: ["Set-Cookie": "docs_sessionid=fake-rotated-session; Path=/"],
+                body: Data("{}".utf8), error: nil, releasedBy: gate)
+        }
+
+        let handoverCookie = try sessionCookie("fake-handover-session")
+        let login = Task {
+            await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [handoverCookie])
+        }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        viewModel.sessionStore.cancelReauthentication()
+        let generationBeforeReply = viewModel.sessionStore.signInGeneration
+        gate.open()
+        let signedIn = await login.value
+
+        XCTAssertFalse(signedIn)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.sessionStore.signInGeneration, generationBeforeReply)
+        XCTAssertEqual(
+            cookieStorage.storedCookies.map(\.value), ["fake-handover-session"],
+            "cancelled confirmation's Set-Cookie is not installed")
     }
 }

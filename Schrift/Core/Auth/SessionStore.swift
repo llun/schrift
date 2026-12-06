@@ -92,6 +92,10 @@ final class SessionStore {
     /// stays off until it (or `signOut`) runs; `needsReauthentication` alone is not enough,
     /// because cancelling the sheet clears it while those cookies are still live.
     private var cookiesAwaitingConfirmation = false
+    /// Snapshot of `(forgetAccountAtLaunch, cookiesAwaitingConfirmation)` before a pending
+    /// cookie switch raised both flags, so abandoning a switch that never wrote cookies restores
+    /// the pre-switch state rather than leaving an offline relaunch forgetting the account.
+    private var preSwitchState: (forgetAccountAtLaunch: Bool, cookiesAwaitingConfirmation: Bool)?
     /// The Keychain could not be read at launch (locked), so "signed out" here is not a known
     /// sign-out: the next sign-in treats the login web view's site data as someone else's.
     private var launchedWithUnreadableMarker = false
@@ -290,6 +294,7 @@ final class SessionStore {
         endReauthentication()
         silentReauthenticationExhausted = false
         cookiesAwaitingConfirmation = false
+        preSwitchState = nil
         // **Forget who was signed in, here rather than at expiry.** This is the moment a
         // possibly-different account takes over the session, which is exactly when a kept id
         // becomes a disclosure: it would list the previous user's unsynced documents to the
@@ -357,6 +362,9 @@ final class SessionStore {
     /// bound while switching does either.
     @discardableResult
     func noteSessionCookiesWillChange() -> SignInGenerationClock.Token {
+        if preSwitchState == nil {
+            preSwitchState = (Self.isForgetPending(userDefaults), cookiesAwaitingConfirmation)
+        }
         // Before the write: a process death between it and the counter bump would otherwise
         // leave nothing to trigger the forget on the next launch.
         userDefaults.set(true, forKey: Self.forgetAccountAtLaunchKey)
@@ -366,12 +374,27 @@ final class SessionStore {
         return generationClock.beginSwitch()
     }
 
+    /// The login that announced `token` never handed cookies over (dismantled or timed out).
+    /// Ends the switch if it is still the pending one and restores the pre-switch launch-forget
+    /// and confirmation-pending flags since no cookies changed hands.
+    @discardableResult
+    func abandonSessionCookiesChange(_ token: SignInGenerationClock.Token) -> Bool {
+        guard generationClock.abandonSwitch(token) else { return false }
+        if let saved = preSwitchState {
+            preSwitchState = nil
+            userDefaults.set(saved.forgetAccountAtLaunch, forKey: Self.forgetAccountAtLaunchKey)
+            cookiesAwaitingConfirmation = saved.cookiesAwaitingConfirmation
+        }
+        return true
+    }
+
     /// Returns false, having written and forgotten nothing, when a later login superseded this
     /// one or its switch already ended: the latest login wins, and an earlier one finishing
     /// late must not overwrite its cookies or the identity it is about to confirm.
     @discardableResult
     func noteSessionCookiesReplaced(_ token: SignInGenerationClock.Token, cookies: [HTTPCookie]) -> Bool {
         guard generationClock.endSwitch(token) else { return false }
+        preSwitchState = nil
         syncCookies(cookies, into: cookieStorage)
         noteWebLoginHandedOver()
         cookiesAwaitingConfirmation = true
@@ -432,20 +455,13 @@ final class SessionStore {
         endReauthentication()
     }
 
-    /// A stale re-login (see `ReauthenticationViewModel`) has already written its cookies.
-    /// Signed in, they are treated as an unconfirmed handover — the identity is forgotten, as
-    /// at `noteSessionCookiesReplaced`, without the generation bump that would cancel a
-    /// sign-out under way. Signed out, they are deleted.
+    /// A stale re-login (see `ReauthenticationViewModel`) will not confirm. Since `WebLoginView`
+    /// no longer writes the shared cookie store, a superseded token does nothing; a still-current
+    /// token ends its switch, clears WebKit's site data when signed out (leaving the shared store
+    /// alone), or forgets the identity without bumping `signInGeneration` while a sign-out drains.
     func discardStaleLoginCookies(_ token: SignInGenerationClock.Token) {
-        // This login announced a switch and will not confirm it: end it, or the clock would
-        // stay blocked for every later login. A token a reset already ended is a no-op, so a
-        // login landing after a sign-out cannot end the switch a later login announced.
-        generationClock.abandonSwitch(token)
+        guard abandonSessionCookiesChange(token) else { return }
         guard isAuthenticated else {
-            // Landed after the sign-out: undo what it wrote, in the web view's store too. Even
-            // if a new sign-in is under way: it fails and is retried, which beats keeping a
-            // stale account's session under the new one.
-            cookieStorage.removeCookies(since: .distantPast)
             clearWebSiteData(true)
             return
         }
@@ -490,6 +506,7 @@ final class SessionStore {
         lastSilentSignIn = nil
         lastSignIn = nil
         cookiesAwaitingConfirmation = false
+        preSwitchState = nil
         isAuthenticated = false
         // The address is plain text on disk: one stored with credentials, before the address field
         // refused them, is not kept once nobody is signed in with it.
@@ -621,6 +638,8 @@ final class SignInGenerationClock: Sendable {
     /// two switches share one.
     struct Token: Hashable, Sendable {
         let sequence: Int
+        /// Never matches any pending switch (`beginSwitch` starts at 1).
+        static let stale = Token(sequence: 0)
     }
 
     private struct State {

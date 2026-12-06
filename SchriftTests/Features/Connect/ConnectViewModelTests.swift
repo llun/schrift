@@ -547,6 +547,7 @@ final class ConnectViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .connect_error_sign_in_failed)
         XCTAssertFalse(viewModel.isPresentingWebLogin)
         XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()(), "the next sign-in is not blocked")
+        XCTAssertFalse(userDefaults.bool(forKey: "dev.llun.Schrift.forgetAccountAtLaunch"))
         XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
         XCTAssertTrue(log.methods.isEmpty)
     }

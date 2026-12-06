@@ -78,13 +78,17 @@ final class ConnectViewModel {
         sessionStore.noteSessionCookiesWillChange()
     }
 
+    func abandonCookieCapture(_ token: SignInGenerationClock.Token) {
+        sessionStore.abandonSessionCookiesChange(token)
+    }
+
     /// `serverURL` is the server the login sheet was opened for, not `pendingServerURL` read later.
     /// `cookies` is nil when the web view's cookie capture never answered.
     func handleLoginComplete(token: SignInGenerationClock.Token, cookies: [HTTPCookie]?, serverURL: URL) async {
         guard let cookies else {
             // Release the clock and fail as any sign-in does — unless a later login already
             // superseded this one, which then owns the sheet.
-            guard sessionStore.generationClock.abandonSwitch(token) else { return }
+            guard sessionStore.abandonSessionCookiesChange(token) else { return }
             isPresentingWebLogin = false
             errorKey = .connect_error_sign_in_failed
             return

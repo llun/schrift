@@ -431,24 +431,61 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
         XCTAssertEqual(clears, [false])
     }
 
-    /// A stale login landing after the sign-out undoes what it wrote, in both cookie stores.
-    func testAStaleLoginAfterTheSignOutClearsEverythingAgain() throws {
+    /// A still-current login landing while signed out clears WebKit's site data and releases
+    /// the clock, without wiping the shared cookie store (which `WebLoginView` no longer writes).
+    func testDiscardingAStillCurrentLoginWhileSignedOutClearsOnlyWebKitSiteData() throws {
         var clears: [Bool] = []
         let cookies = FakeCookieStorage()
         let store = SessionStore(
             userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookies,
             clearWebSiteData: { clears.append($0) })
         try store.signIn(serverURL: serverURL)
-        let token = store.noteSessionCookiesWillChange()
         try store.signOut()
         clears = []
+        let token = store.noteSessionCookiesWillChange()
         cookies.setCookie(
-            HTTPCookie(properties: [.domain: "idp.example.org", .path: "/", .name: "idp_session", .value: "fake"])!)
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake"])!)
 
         store.discardStaleLoginCookies(token)
 
         XCTAssertEqual(clears, [true])
-        XCTAssertEqual(cookies.storedCookies, [])
+        XCTAssertEqual(cookies.storedCookies.map(\.value), ["fake"], "shared store is never wiped")
+        XCTAssertTrue(store.generationClock.isCurrent()(), "the switch was released")
+    }
+
+    /// A superseded token must do nothing: while signed out it must not wipe a later login's
+    /// shared cookies or WebKit site data, and while signing out it must not forget a later
+    /// account's identity.
+    func testDiscardingASupersededTokenDoesNothing() throws {
+        let accountB = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        var clears: [Bool] = []
+        let cookies = FakeCookieStorage()
+        let signedIn = SignedInUserStore(userDefaults: userDefaults)
+        let store = SessionStore(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: cookies,
+            signedInUser: signedIn, clearWebSiteData: { clears.append($0) })
+        try store.signIn(serverURL: serverURL)
+        let beforeSignOut = store.noteSessionCookiesWillChange()
+        try store.signOut()
+        clears = []
+        let laterSwitch = store.noteSessionCookiesWillChange()
+        cookies.setCookie(
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake-new"])!
+        )
+
+        store.discardStaleLoginCookies(beforeSignOut)
+
+        XCTAssertEqual(clears, [], "a superseded token must not clear WebKit site data")
+        XCTAssertEqual(cookies.storedCookies.map(\.value), ["fake-new"], "nor wipe the shared cookie store")
+        XCTAssertFalse(store.generationClock.isCurrent()(), "nor end the later login's switch")
+
+        store.noteSessionCookiesReplaced(laterSwitch, cookies: [])
+        try store.signIn(serverURL: serverURL, userID: accountB)
+        store.beginSignOut()
+
+        store.discardStaleLoginCookies(beforeSignOut)
+
+        XCTAssertEqual(signedIn.userID, accountB, "a superseded token must never forget a later user's identity")
     }
 
     /// Starting a sign-out unmounts a re-login in progress, so none answers the IdP mid-wipe.

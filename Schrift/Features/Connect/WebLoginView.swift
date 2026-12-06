@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 /// Hosts the server's OIDC login in a `WKWebView` and reports back once the flow
@@ -73,6 +74,9 @@ struct WebLoginView: UIViewRepresentable {
         /// How long the capture may take before the login is reported failed: a callback that
         /// never comes must not hold the clock (and every later sign-in and save) forever.
         private let cookieCaptureTimeout: Duration
+        /// Whether the app is currently active; a timeout firing while backgrounded/inactive
+        /// restarts instead of failing a login that was merely suspended.
+        private let isAppActive: @MainActor () -> Bool
         /// Latches the one-shot completion so the several navigation callbacks a
         /// single login produces report back exactly once.
         private var didComplete = false
@@ -90,7 +94,8 @@ struct WebLoginView: UIViewRepresentable {
             captureCookies: @escaping @MainActor (_ completion: @escaping @MainActor ([HTTPCookie]) -> Void) -> Void = {
                 WKWebsiteDataStore.default().httpCookieStore.getAllCookies($0)
             },
-            cookieCaptureTimeout: Duration = .seconds(5)
+            cookieCaptureTimeout: Duration = .seconds(5),
+            isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
         ) {
             self.serverHost = serverHost
             self.onLoginComplete = onLoginComplete
@@ -99,6 +104,7 @@ struct WebLoginView: UIViewRepresentable {
             self.onCookiesAbandoned = onCookiesAbandoned
             self.captureCookies = captureCookies
             self.cookieCaptureTimeout = cookieCaptureTimeout
+            self.isAppActive = isAppActive
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -171,9 +177,13 @@ struct WebLoginView: UIViewRepresentable {
             // Before the cookie write, never after it (W1). The token is this login's alone:
             // only it may end the switch announced here.
             pendingToken = onCookiesWillChange()
-            captureTimeout = Task { [weak self, cookieCaptureTimeout] in
-                try await Task.sleep(for: cookieCaptureTimeout)
-                self?.finishCookieCapture(nil)
+            // Capture `self` strongly so a coordinator released without `dismantleUIView` still
+            // releases its switch on timeout; finishing or abandoning clears the task.
+            captureTimeout = Task {
+                repeat {
+                    try await Task.sleep(for: self.cookieCaptureTimeout)
+                } while !self.isAppActive()
+                self.finishCookieCapture(nil)
             }
             captureCookies { [weak self] cookies in
                 self?.finishCookieCapture(cookies)
@@ -184,6 +194,7 @@ struct WebLoginView: UIViewRepresentable {
             guard let token = pendingToken else { return }
             pendingToken = nil
             captureTimeout?.cancel()
+            captureTimeout = nil
             onLoginComplete(token, cookies)
         }
 
@@ -193,6 +204,7 @@ struct WebLoginView: UIViewRepresentable {
             guard let token = pendingToken else { return }
             pendingToken = nil
             captureTimeout?.cancel()
+            captureTimeout = nil
             onCookiesAbandoned(token)
         }
     }

@@ -97,6 +97,81 @@ final class WebLoginCoordinatorTests: XCTestCase {
         await waitAndConfirmNever { completions.count > 1 }
     }
 
+    /// Time spent backgrounded or inactive must not fail a capture: when the timer fires while
+    /// the app is not active it restarts, so cookies arriving on resume still succeed, and a
+    /// truly hung capture only times out once active again.
+    func testCaptureTimeoutRestartsWhileTheAppIsNotActive() async throws {
+        var isActive = false
+        var completions: [[HTTPCookie]?] = []
+        var capture: (@MainActor ([HTTPCookie]) -> Void)?
+        let coordinator = WebLoginView.Coordinator(
+            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in completions.append(cookies) },
+            onCookiesWillChange: { SignInGenerationClock.Token(sequence: 1) },
+            onCookiesAbandoned: { _ in XCTFail("still mounted: not abandoned") },
+            captureCookies: { capture = $0 },
+            cookieCaptureTimeout: .milliseconds(50),
+            isAppActive: { isActive })
+        coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+
+        // Well past the 50 ms timeout while inactive: timer restarts instead of failing.
+        await waitAndConfirmNever(timeout: 0.25) { !completions.isEmpty }
+
+        // Cookies arriving on resume still complete the login.
+        let cookie = try XCTUnwrap(
+            HTTPCookie(properties: [.domain: "docs.llun.dev", .path: "/", .name: "docs_sessionid", .value: "fake"]))
+        isActive = true
+        try XCTUnwrap(capture)([cookie])
+        XCTAssertEqual(completions.count, 1)
+        XCTAssertEqual(completions.first??.map(\.value), ["fake"])
+
+        // And a hung capture that stays unanswered after becoming active does time out.
+        isActive = false
+        var hungCompletions: [[HTTPCookie]?] = []
+        let hung = WebLoginView.Coordinator(
+            serverHost: "docs.llun.dev", onLoginComplete: { _, cookies in hungCompletions.append(cookies) },
+            onCookiesWillChange: { SignInGenerationClock.Token(sequence: 2) },
+            onCookiesAbandoned: { _ in },
+            captureCookies: { _ in },
+            cookieCaptureTimeout: .milliseconds(50),
+            isAppActive: { isActive })
+        hung.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+        await waitAndConfirmNever(timeout: 0.2) { !hungCompletions.isEmpty }
+        isActive = true
+        await waitUntil { !hungCompletions.isEmpty }
+        XCTAssertEqual(hungCompletions.count, 1)
+        XCTAssertNil(try XCTUnwrap(hungCompletions.first))
+    }
+
+    /// If the coordinator is released without `dismantleUIView` while a capture is pending, the
+    /// timeout task keeps it alive long enough to release the clock, then lets it deallocate.
+    func testDroppingTheCoordinatorMidCaptureStillReleasesTheClockOnTimeout() async {
+        let clock = SignInGenerationClock()
+        var timedOut = false
+        var coordinator: WebLoginView.Coordinator? = WebLoginView.Coordinator(
+            serverHost: "docs.llun.dev",
+            onLoginComplete: { token, cookies in
+                if cookies == nil {
+                    clock.abandonSwitch(token)
+                    timedOut = true
+                }
+            },
+            onCookiesWillChange: { clock.beginSwitch() },
+            onCookiesAbandoned: { clock.abandonSwitch($0) },
+            captureCookies: { _ in },
+            cookieCaptureTimeout: .milliseconds(50),
+            isAppActive: { true })
+        weak var weakCoordinator = coordinator
+
+        coordinator?.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+        XCTAssertFalse(clock.isCurrent()())
+        coordinator = nil
+        XCTAssertNotNil(weakCoordinator, "timeout task keeps coordinator alive while capture is pending")
+
+        await waitUntil { timedOut }
+        XCTAssertTrue(clock.isCurrent()(), "timeout released the switch even without dismantle")
+        await waitUntil { weakCoordinator == nil }
+    }
+
     func testCommittedNavigationBackToAppReportsCompletion() async {
         var completed = false
         let coordinator = makeCoordinator { _ in completed = true }
