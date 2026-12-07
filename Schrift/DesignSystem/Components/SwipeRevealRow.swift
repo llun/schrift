@@ -633,17 +633,14 @@ private struct SwipeRevealRowPreview: View {
 
 extension View {
     /// The Mac has no swipe: right-click offers the same actions, like a pinned card's menu.
-    /// iPhone and iPad keep swipe and long-press as they are.
+    /// iPhone and iPad keep swipe and long-press as they are. Always attached, so a row whose
+    /// actions come and go keeps its identity; an empty menu shows nothing.
     @ViewBuilder fileprivate func swipeActionsContextMenuOnMac(_ actions: [SwipeRevealAction]) -> some View {
         #if targetEnvironment(macCatalyst)
-            if actions.isEmpty {
-                self
-            } else {
-                contextMenu {
-                    ForEach(actions) { action in
-                        Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
-                            Text(action.label)
-                        }
+            contextMenu {
+                ForEach(actions) { action in
+                    Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
+                        Text(action.label)
                     }
                 }
             }
