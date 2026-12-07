@@ -115,6 +115,30 @@ final class ConnectViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .connect_error_invalid_server)
     }
 
+    /// Return in the server field calls `startSignIn` too: it must not reopen or restart a login.
+    func testStartSignInDoesNothingWhileTheLoginSheetIsOpen() {
+        let viewModel = makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        viewModel.serverURLInput = "other.example"
+
+        viewModel.startSignIn()
+
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+        XCTAssertEqual(viewModel.pendingServerURL?.absoluteString, "https://docs.llun.dev")
+    }
+
+    func testStartSignInDoesNothingWhileSigningIn() {
+        let viewModel = makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.isSigningIn = true
+
+        viewModel.startSignIn()
+
+        XCTAssertFalse(viewModel.isPresentingWebLogin)
+        XCTAssertNil(viewModel.pendingServerURL)
+    }
+
     func testHandleLoginCompleteSuccessSignsInAndRecordsRecentServer() async throws {
         let viewModel = makeViewModel(
             stub: signInStub(

@@ -217,11 +217,61 @@ struct WebLoginView: UIViewRepresentable {
 /// see the login page.
 @MainActor
 func makeLoginWebView() -> WKWebView {
-    let webView = WKWebView()
+    let webView = LoginWebView()
     #if DEBUG
         webView.isInspectable = true
     #endif
     return webView
+}
+
+/// On the Mac, UIKit's keyboard focus system takes Tab (and Shift-Tab) before WebKit sees it,
+/// so Tab never moved between the login form's fields. Key commands that outrank the system
+/// behaviour hand Tab back to the page, which moves focus in its own tab order.
+final class LoginWebView: WKWebView {
+    #if targetEnvironment(macCatalyst)
+        override var keyCommands: [UIKeyCommand]? {
+            let next = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(focusNextField))
+            let previous = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(focusPreviousField))
+            for command in [next, previous] { command.wantsPriorityOverSystemBehavior = true }
+            return (super.keyCommands ?? []) + [next, previous]
+        }
+
+        @objc private func focusNextField() { evaluateJavaScript(Self.focusStepScript(forward: true)) }
+        @objc private func focusPreviousField() { evaluateJavaScript(Self.focusStepScript(forward: false)) }
+    #endif
+
+    /// Moves focus to the next (or previous) focusable element, wrapping, in tab order: positive
+    /// `tabIndex` first, then document order.
+    /// shortcut: the top document only, not into iframes; upgrade if an IdP's form sits in one.
+    static func focusStepScript(forward: Bool) -> String {
+        """
+        (() => {
+          const items = [...document.querySelectorAll('input, select, textarea, button, a[href], [tabindex]')]
+            .filter(e => !e.matches(':disabled') && e.type !== 'hidden' && !e.closest('[inert]'))
+            .filter(e => e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true }))
+            .map((e, i) => ({ e, i }))
+            .sort((a, b) => (a.e.tabIndex || 1e9) - (b.e.tabIndex || 1e9) || a.i - b.i)
+            .map(x => x.e);
+          if (!items.length) return;
+          const at = items.indexOf(document.activeElement);
+          const step = \(forward ? 1 : -1);
+          const next = at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length;
+          items[next].focus();
+        })()
+        """
+    }
+}
+
+/// The login sheets on the Mac: the default form sheet cut an IdP page off above its Sign in
+/// button, so it takes the page size (most of the window). iPhone and iPad keep theirs.
+extension View {
+    @ViewBuilder func webLoginSheetSizing() -> some View {
+        #if targetEnvironment(macCatalyst)
+            presentationSizing(.page)
+        #else
+            self
+        #endif
+    }
 }
 
 /// How far a `WebLoginView` login has got, for a caller that cannot watch the page.

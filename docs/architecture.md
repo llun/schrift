@@ -107,7 +107,7 @@ Native SwiftUI app, iOS 26+ minimum deployment target, universal (iPhone + iPad)
 
 ```
 Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
-├── App/                  — app entry point, root navigation (RootView), appearance store. The tab shell is Features/Home/MainTabView: one system TabView (Home, Shared, Profile last) with independent navigation per tab, the docs tab hosting HomeSplitView at regular width. The swipe-back restorer is gone — the system back button restores the gesture itself
+├── App/                  — app entry point, root navigation (RootView), appearance store. The tab shell is Features/Home/MainTabView: one system TabView (Home, Shared, Profile last) with independent navigation per tab, the docs tab hosting HomeSplitView at regular width. On the Mac the system tab bar and window title are hidden and MacTitleBar draws one row instead (app name after the window controls, tab switcher centred in the window). The swipe-back restorer is gone — the system back button restores the gesture itself
 ├── DesignSystem/         — tokens ported from tokens/*.css (indigo theme), and components: Button, IconButton, Avatar, AvatarGroup, Badge, DocIcon, DocIdentity, MaterialSymbol, SearchField, Switch, TextField, ListRow, ListSection, DocRow, PinnedCard, LinkReachPill, ShareMemberRow, OfflineBanner, SheetHeader, Skeleton, Toast
 ├── DesignSystemCatalog/  — visual QA catalog of every component
 ├── Features/

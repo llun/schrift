@@ -87,25 +87,28 @@ struct MainTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab(value: AppTab.docs) {
-                docsTab
+                docsTab.hidingSystemTabBarOnMac()
             } label: {
                 tabLabel(loc[.home_title], icon: .description)
             }
 
             Tab(value: AppTab.shared) {
-                sharedTab
+                sharedTab.hidingSystemTabBarOnMac()
             } label: {
                 tabLabel(loc[.shared_title], icon: .group)
             }
 
             Tab(value: AppTab.profile) {
-                profileTab
+                profileTab.hidingSystemTabBarOnMac()
             } label: {
                 tabLabel(loc[.common_profile], icon: .account_circle)
             }
         }
         .tint(theme.colors.brandFill)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .macTitleBar(
+            selection: $selectedTab,
+            labels: [(.docs, loc[.home_title]), (.shared, loc[.shared_title]), (.profile, loc[.common_profile])])
     }
 
     // MARK: - Tabs
