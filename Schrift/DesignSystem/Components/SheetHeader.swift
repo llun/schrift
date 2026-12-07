@@ -28,6 +28,8 @@ struct SheetHeader: View {
 
             if let onClose {
                 IconButton(icon: .close, label: closeLabel, variant: .soft, size: .small, action: onClose)
+                    // Escape (a hardware keyboard, the Mac) closes the sheet like this button.
+                    .keyboardShortcut(.cancelAction)
             }
         }
         // The handoff `Sheet` seats the title well clear of the drag indicator:
