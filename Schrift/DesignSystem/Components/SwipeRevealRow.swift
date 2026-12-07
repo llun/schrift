@@ -466,6 +466,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
                     Button(action.label) { action.handler() }
                 }
             }
+            .swipeActionsContextMenuOnMac(actions)
     }
 
     private var swipeGesture: SwipeRevealGesture {
@@ -628,4 +629,26 @@ private struct SwipeRevealRowPreview: View {
     SwipeRevealRowPreview()
         .environment(LocalizationStore())
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+extension View {
+    /// The Mac has no swipe: right-click offers the same actions, like a pinned card's menu.
+    /// iPhone and iPad keep swipe and long-press as they are.
+    @ViewBuilder fileprivate func swipeActionsContextMenuOnMac(_ actions: [SwipeRevealAction]) -> some View {
+        #if targetEnvironment(macCatalyst)
+            if actions.isEmpty {
+                self
+            } else {
+                contextMenu {
+                    ForEach(actions) { action in
+                        Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
+                            Text(action.label)
+                        }
+                    }
+                }
+            }
+        #else
+            self
+        #endif
+    }
 }
