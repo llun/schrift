@@ -295,6 +295,9 @@ struct NativeDocumentShellView: View {
     @State private var optionsViewModel: OptionsViewModel
     @State private var shareViewModel: ShareViewModel
     @State private var isNativeEditing = false
+    #if targetEnvironment(macCatalyst)
+        @State private var optionsPresentations: OptionsPresentations
+    #endif
 
     private var editingToastInset: CGFloat { DocsSpacing.rowMinHeight + DocsSpacing.spaceBase }
     private var isOffline: Bool { offlineOverride || viewModel.availability.isOffline }
@@ -407,6 +410,13 @@ struct NativeDocumentShellView: View {
         _shareViewModel = State(
             initialValue: ShareViewModel(
                 client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole))
+        #if targetEnvironment(macCatalyst)
+            _optionsPresentations = State(
+                initialValue: OptionsPresentations(
+                    client: viewModel.client, documentID: viewModel.documentID, serverHost: serverHost,
+                    saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                    availability: viewModel.availability))
+        #endif
         _pagesTreeViewModel = State(
             initialValue: PagesTreeViewModel(
                 rootID: viewModel.documentID, client: viewModel.client, cache: childrenCache,
@@ -517,6 +527,7 @@ struct NativeDocumentShellView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }
+            .modifier(macOptionsPresentations)
     }
 
     private var mainContent: some View {
@@ -936,14 +947,118 @@ struct NativeDocumentShellView: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                isPresentingOptionsSheet = true
+            #if targetEnvironment(macCatalyst)
+                optionsMenu
+            #else
+                Button {
+                    isPresentingOptionsSheet = true
+                } label: {
+                    ToolbarIcon(.more_horiz)
+                }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(loc[.editor_action_options])
+                .accessibilityHidden(presentsPagesTree)
+            #endif
+        }
+    }
+
+    #if targetEnvironment(macCatalyst)
+        /// The Mac "…" is a pull-down menu rather than the Options sheet, with the same rows and
+        /// the same availability rules.
+        private var optionsMenu: some View {
+            Menu {
+                if canOpenOutline {
+                    Button {
+                        presentOutline(focusingFind: false)
+                    } label: {
+                        Label(loc[.outline_title], systemImage: "list.bullet.indent")
+                    }
+                }
+
+                if !optionsViewModel.isLocalDocument {
+                    Button {
+                        Task {
+                            await optionsViewModel.toggleFavorite(isOffline: isOffline)
+                            if let errorKey = optionsViewModel.errorKey {
+                                toastMessage = ToastMessage(loc[errorKey])
+                            }
+                        }
+                    } label: {
+                        Label(
+                            optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
+                            systemImage: optionsViewModel.isFavorite ? "pin.slash" : "pin")
+                    }
+
+                    Button {
+                        copyDocumentLink()
+                    } label: {
+                        Label(loc[.options_copy_link], systemImage: "link")
+                    }
+
+                    if !isOffline {
+                        Button {
+                            isPresentingShareSheet = true
+                        } label: {
+                            Label(loc[.options_share], systemImage: "person.2")
+                        }
+                    }
+
+                    Button {
+                        optionsPresentations.isPresentingVersionHistory = true
+                    } label: {
+                        Label(loc[.versions_title], systemImage: "clock.arrow.circlepath")
+                    }
+                    .disabled(isOffline)
+                }
+
+                Button {
+                    optionsPresentations.isPresentingMove = true
+                } label: {
+                    Label(loc[.options_move], systemImage: "arrow.turn.up.right")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    optionsPresentations.isConfirmingDelete = true
+                } label: {
+                    Label(loc[.options_delete_document], systemImage: "trash")
+                }
             } label: {
                 ToolbarIcon(.more_horiz)
             }
-            .buttonBorderShape(.circle)
             .accessibilityLabel(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
+        }
+    #endif
+
+    private var macOptionsPresentations: some ViewModifier {
+        #if targetEnvironment(macCatalyst)
+            OptionsPresentationsModifier(
+                presentations: optionsPresentations,
+                viewModel: optionsViewModel,
+                availability: viewModel.availability,
+                onDeleted: handleOptionsDeleted,
+                onError: { errorKey in toastMessage = ToastMessage(loc[errorKey]) },
+                gate: heldForOutline)
+        #else
+            EmptyModifier()
+        #endif
+    }
+
+    private func handleOptionsDeleted(_ queued: Bool) {
+        if queued {
+            viewModel.handleDidQueueDelete()
+        } else {
+            viewModel.noteDeletedFromThisScreen()
+        }
+        onDeleted?()
+    }
+
+    private func copyDocumentLink() {
+        if let url = documentShareURL(serverHost: serverHost, documentID: viewModel.documentID) {
+            UIPasteboard.general.string = url.absoluteString
+            toastMessage = ToastMessage(loc[.toast_link_copied])
         }
     }
 
@@ -971,24 +1086,24 @@ struct NativeDocumentShellView: View {
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
             onShare: { pendingShareAfterOptions = true },
             onOutline: canOpenOutline ? { pendingOutlineAfterOptions = true } : nil,
-            onDeleted: { queued in
-                if queued {
-                    viewModel.handleDidQueueDelete()
-                } else {
-                    viewModel.noteDeletedFromThisScreen()
-                }
-                onDeleted?()
-            }
+            onDeleted: handleOptionsDeleted
         )
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
     private var hasPendingPresentation: Bool {
-        isPresentingShareSheet || isPresentingOptionsSheet || isPresentingPagesTree
+        let base =
+            isPresentingShareSheet || isPresentingOptionsSheet || isPresentingPagesTree
             || documentPendingMove != nil || subpagePendingDeleteConfirmation != nil
             || drawerPendingDeleteConfirmation != nil || documentPendingUndo != nil || conflictToResolve != nil
             || isConfirmingDiscardWaitingEdits || outlineHeldNavigation.isHolding
+        #if targetEnvironment(macCatalyst)
+            return base || optionsPresentations.isPresentingVersionHistory || optionsPresentations.isPresentingMove
+                || optionsPresentations.isConfirmingDelete
+        #else
+            return base
+        #endif
     }
 
     private func heldForOutline(_ binding: Binding<Bool>) -> Binding<Bool> {

@@ -20,12 +20,7 @@ struct OptionsSheetView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(LocalizationStore.self) private var loc
-    @State private var isConfirmingDelete = false
-    @State private var isPresentingVersionHistory = false
-    @State private var versionHistoryViewModel: VersionHistoryViewModel
-    @State private var isPresentingMove = false
-    @State private var moveViewModel: MoveDocumentViewModel
-    private let restoreURL: URL?
+    @State private var presentations: OptionsPresentations
 
     init(
         viewModel: OptionsViewModel,
@@ -48,16 +43,10 @@ struct OptionsSheetView: View {
         self.onShare = onShare
         self.onOutline = onOutline
         self.onDeleted = onDeleted
-        self.restoreURL = documentShareURL(serverHost: serverHost, documentID: documentID)
-        _versionHistoryViewModel = State(
-            initialValue: VersionHistoryViewModel(client: client, documentID: documentID, availability: availability))
-        // No `row:` — this screen holds an id and a title, not the `Document` a list draws. The
-        // move still lands; the destination simply picks the document up on its next fetch
-        // rather than being handed a row with an invented `depth`/`path`.
-        _moveViewModel = State(
-            initialValue: MoveDocumentViewModel(
-                client: client, documentID: documentID, saveCoordinator: saveCoordinator,
-                signedInUser: signedInUser))
+        _presentations = State(
+            initialValue: OptionsPresentations(
+                client: client, documentID: documentID, serverHost: serverHost,
+                saveCoordinator: saveCoordinator, signedInUser: signedInUser, availability: availability))
     }
 
     var body: some View {
@@ -125,7 +114,7 @@ struct OptionsSheetView: View {
                             showsChevron: !availability.isOffline,
                             action: {
                                 guard !availability.isOffline else { return }
-                                isPresentingVersionHistory = true
+                                presentations.isPresentingVersionHistory = true
                             }
                         )
                         .disabled(availability.isOffline)
@@ -137,51 +126,26 @@ struct OptionsSheetView: View {
                     // this device rather than a request the server would 404.
                     ListRow(
                         icon: .account_tree, title: loc[.options_move], showsChevron: true,
-                        action: { isPresentingMove = true })
+                        action: { presentations.isPresentingMove = true })
 
                     ListRow(
                         icon: .delete, title: loc[.options_delete_document], isDestructive: true,
-                        action: { isConfirmingDelete = true })
+                        action: { presentations.isConfirmingDelete = true })
                 }
             }
         }
         .background(theme.colors.surfacePage)
-        // A system alert, not an action sheet: this is a destructive confirm
-        // with one verb, which is exactly what the handoff reserves alerts for.
-        .alert(loc[.options_delete_confirm_title], isPresented: $isConfirmingDelete) {
-            Button(loc[.common_cancel], role: .cancel) {}
-            Button(loc[.options_delete], role: .destructive) {
-                Task {
-                    await viewModel.delete()
-                    if viewModel.didDelete {
-                        dismiss()
-                        onDeleted?(viewModel.didQueueDelete)
-                    }
-                }
-            }
-        } message: {
-            // Only when there is something extra to lose. A document with no sub-pages of its
-            // own — every document on a server-backed screen — keeps the bare title it has
-            // always had, so this cannot become chrome the user learns to skip past.
-            if viewModel.hasLocalSubpages {
-                Text(loc[.options_delete_confirm_subpages])
-            }
-        }
-        .onChange(of: availability.token) { _, _ in
-            if availability.isOffline { isPresentingVersionHistory = false }
-        }
-        .sheet(isPresented: $isPresentingVersionHistory) {
-            VersionHistorySheetView(viewModel: versionHistoryViewModel, restoreURL: restoreURL)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $isPresentingMove) {
-            // Both sheets close on success: this one is about a document that is no longer
-            // where the user opened it from.
-            MoveDocumentSheetView(viewModel: moveViewModel, onMoved: { dismiss() })
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
+        .modifier(
+            OptionsPresentationsModifier(
+                presentations: presentations,
+                viewModel: viewModel,
+                availability: availability,
+                onDeleted: { queued in
+                    dismiss()
+                    onDeleted?(queued)
+                },
+                onMoved: { dismiss() }
+            ))
     }
 
     private func copyLink() {
