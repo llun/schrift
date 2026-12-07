@@ -1,0 +1,29 @@
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_da3e926c1b5c0e::t_e26fd87c295196 967,970-978,980-985,987-1001,1004-1007,1009-1028,1034
+Schrift/Features/Options/OptionsActions.swift
+  s_da3e926c1b5c0e::t_2654d842d9d50e 1-43
+Schrift/Features/Options/OptionsPresentations.swift
+  s_da3e926c1b5c0e::t_753a0f0ee50964 4-5
+Schrift/Features/Options/OptionsSheetView.swift
+  s_da3e926c1b5c0e::t_debb687e1f3dbf 70-78,97-146
+SchriftTests/Features/Options/OptionsActionsTests.swift
+  s_da3e926c1b5c0e::t_74887498afa1e8 1-54
+docs/architecture.md
+  s_da3e926c1b5c0e::t_7da9e8214510c6 119,2419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9ec01e7734825ece5e0e1a3e07ad6e5ec434c9b3",
+  "prompts": {},
+  "sessions": {
+    "s_da3e926c1b5c0e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95d8b712-b413-475d-8810-495d53bc48cd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
