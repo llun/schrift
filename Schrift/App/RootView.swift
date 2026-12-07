@@ -51,6 +51,7 @@ private struct AuthenticatedHomeContainer: View {
     private let client: DocsAPIClient
 
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(LocalizationStore.self) private var localization
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("schrift.workOffline") private var workOffline = false
 
@@ -227,6 +228,10 @@ private struct AuthenticatedHomeContainer: View {
             )
             // A new attempt gets a fresh view model, whose attempt guard then matches.
             .id(sessionStore.reauthenticationAttempt)
+            // On the Mac this sheet arrives without the app's LocalizationStore (the other
+            // stores do arrive), and reading it crashed the app at every launch with an
+            // expired session. Handed over explicitly, as the sheet's content cannot rely on it.
+            .environment(localization)
         }
         // Auto-sync queued drafts when connectivity returns (false→true edge) and
         // when the app comes to the foreground. Launch is covered by the existing
