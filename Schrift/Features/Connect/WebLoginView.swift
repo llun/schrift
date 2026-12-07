@@ -247,8 +247,8 @@ final class LoginWebView: WKWebView {
         """
         (() => {
           const items = [...document.querySelectorAll('input, select, textarea, button, a[href], [tabindex]')]
-            .filter(e => !e.disabled && e.type !== 'hidden')
-            .filter(e => e.tabIndex >= 0 && e.getClientRects().length > 0)
+            .filter(e => !e.matches(':disabled') && e.type !== 'hidden' && !e.closest('[inert]'))
+            .filter(e => e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true }))
             .map((e, i) => ({ e, i }))
             .sort((a, b) => (a.e.tabIndex || 1e9) - (b.e.tabIndex || 1e9) || a.i - b.i)
             .map(x => x.e);

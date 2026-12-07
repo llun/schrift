@@ -49,7 +49,6 @@ struct ConnectView: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         // Return (a hardware keyboard, the Mac) does what the button does.
-                        .submitLabel(.go)
                         .onSubmit { viewModel.startSignIn() }
 
                         DocsButton(
