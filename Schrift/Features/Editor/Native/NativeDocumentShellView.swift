@@ -964,71 +964,81 @@ struct NativeDocumentShellView: View {
 
     #if targetEnvironment(macCatalyst)
         /// The Mac "…" is a pull-down menu rather than the Options sheet, with the same rows and
-        /// the same availability rules.
+        /// the same availability rules — both come from `optionsActions`.
         private var optionsMenu: some View {
             Menu {
-                if canOpenOutline {
-                    Button {
-                        presentOutline(focusingFind: false)
-                    } label: {
-                        Label(loc[.outline_title], systemImage: "list.bullet.indent")
-                    }
-                }
-
-                if !optionsViewModel.isLocalDocument {
-                    Button {
-                        Task {
-                            await optionsViewModel.toggleFavorite(isOffline: isOffline)
-                            if let errorKey = optionsViewModel.errorKey {
-                                toastMessage = ToastMessage(loc[errorKey])
-                            }
-                        }
-                    } label: {
-                        Label(
-                            optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
-                            systemImage: optionsViewModel.isFavorite ? "pin.slash" : "pin")
-                    }
-
-                    Button {
-                        copyDocumentLink()
-                    } label: {
-                        Label(loc[.options_copy_link], systemImage: "link")
-                    }
-
-                    if !isOffline {
-                        Button {
-                            isPresentingShareSheet = true
-                        } label: {
-                            Label(loc[.options_share], systemImage: "person.2")
-                        }
-                    }
-
-                    Button {
-                        optionsPresentations.isPresentingVersionHistory = true
-                    } label: {
-                        Label(loc[.versions_title], systemImage: "clock.arrow.circlepath")
-                    }
-                    .disabled(isOffline)
-                }
-
-                Button {
-                    optionsPresentations.isPresentingMove = true
-                } label: {
-                    Label(loc[.options_move], systemImage: "arrow.turn.up.right")
-                }
-
-                Divider()
-
-                Button(role: .destructive) {
-                    optionsPresentations.isConfirmingDelete = true
-                } label: {
-                    Label(loc[.options_delete_document], systemImage: "trash")
+                ForEach(
+                    optionsActions(
+                        isLocalDocument: optionsViewModel.isLocalDocument,
+                        isOffline: isOffline,
+                        canOpenOutline: canOpenOutline,
+                        canShare: true),
+                    id: \.kind
+                ) { action in
+                    menuItem(for: action)
                 }
             } label: {
                 ToolbarIcon(.more_horiz)
             }
             .accessibilityLabel(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
+        }
+
+        @ViewBuilder
+        private func menuItem(for action: OptionsAction) -> some View {
+            switch action.kind {
+            case .outline:
+                Button {
+                    presentOutline(focusingFind: false)
+                } label: {
+                    Label(loc[.outline_title], systemImage: "list.bullet.indent")
+                }
+            case .pin:
+                Button {
+                    Task {
+                        await optionsViewModel.toggleFavorite(isOffline: isOffline)
+                        if let errorKey = optionsViewModel.errorKey {
+                            toastMessage = ToastMessage(loc[errorKey])
+                        }
+                    }
+                } label: {
+                    Label(
+                        optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
+                        systemImage: optionsViewModel.isFavorite ? "pin.slash" : "pin")
+                }
+            case .copyLink:
+                Button {
+                    copyDocumentLink()
+                } label: {
+                    Label(loc[.options_copy_link], systemImage: "link")
+                }
+            case .share:
+                Button {
+                    isPresentingShareSheet = true
+                } label: {
+                    Label(loc[.options_share], systemImage: "person.2")
+                }
+            case .versionHistory:
+                Button {
+                    optionsPresentations.isPresentingVersionHistory = true
+                } label: {
+                    Label(loc[.versions_title], systemImage: "clock.arrow.circlepath")
+                }
+                .disabled(!action.isEnabled)
+            case .move:
+                Button {
+                    optionsPresentations.isPresentingMove = true
+                } label: {
+                    Label(loc[.options_move], systemImage: "arrow.turn.up.right")
+                }
+            case .delete:
+                Divider()
+                Button(role: .destructive) {
+                    optionsPresentations.isConfirmingDelete = true
+                } label: {
+                    Label(loc[.options_delete_document], systemImage: "trash")
+                }
+            }
         }
     #endif
 

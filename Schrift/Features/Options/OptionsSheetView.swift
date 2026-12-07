@@ -67,70 +67,16 @@ struct OptionsSheetView: View {
 
             ScrollView {
                 VStack(spacing: 0) {
-                    // About the open document rather than its server copy, so it is offered for a
-                    // local document too.
-                    if onOutline != nil {
-                        ListRow(
-                            icon: .subject, title: loc[.outline_title], showsChevron: true,
-                            action: {
-                                onOutline?()
-                                dismiss()
-                            })
+                    ForEach(
+                        optionsActions(
+                            isLocalDocument: viewModel.isLocalDocument,
+                            isOffline: availability.isOffline,
+                            canOpenOutline: onOutline != nil,
+                            canShare: onShare != nil),
+                        id: \.kind
+                    ) { action in
+                        row(for: action)
                     }
-
-                    // Everything above Delete addresses the *server's* copy, and a document
-                    // created on this device has none: Pin POSTs to `…/favorite/` and 404s,
-                    // Copy link yields a URL nobody can open (and says "Link copied" about
-                    // it), Share lists accesses that do not exist, and Version history asks
-                    // for versions of an id the server has never seen. The toolbar already
-                    // drops Share for these; this sheet is the other way in, and would put
-                    // all four back.
-                    //
-                    // Delete stays, and is exactly what a local document needs — it is the
-                    // only way to throw one away.
-                    if !viewModel.isLocalDocument {
-                        ListRow(
-                            icon: .push_pin,
-                            title: viewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
-                            value: viewModel.isFavorite ? loc[.options_pinned] : nil,
-                            action: { Task { await viewModel.toggleFavorite(isOffline: availability.isOffline) } }
-                        )
-
-                        ListRow(icon: .link, title: loc[.options_copy_link], action: { copyLink() })
-
-                        if onShare != nil && !availability.isOffline {
-                            ListRow(
-                                icon: .group, title: loc[.options_share], showsChevron: true,
-                                action: {
-                                    guard !availability.isOffline else { return }
-                                    onShare?()
-                                    dismiss()
-                                })
-                        }
-
-                        ListRow(
-                            icon: .history, title: loc[.versions_title],
-                            subtitle: availability.isOffline ? loc[.versions_offline_explanation] : nil,
-                            showsChevron: !availability.isOffline,
-                            action: {
-                                guard !availability.isOffline else { return }
-                                presentations.isPresentingVersionHistory = true
-                            }
-                        )
-                        .disabled(availability.isOffline)
-                        .accessibilityHint(availability.isOffline ? loc[.versions_offline_explanation] : "")
-                    }
-
-                    // **Outside** the block above, like Delete: a locally-created document can
-                    // be moved, because its move is a re-parenting of the pending record on
-                    // this device rather than a request the server would 404.
-                    ListRow(
-                        icon: .account_tree, title: loc[.options_move], showsChevron: true,
-                        action: { presentations.isPresentingMove = true })
-
-                    ListRow(
-                        icon: .delete, title: loc[.options_delete_document], isDestructive: true,
-                        action: { presentations.isConfirmingDelete = true })
                 }
             }
         }
@@ -146,6 +92,56 @@ struct OptionsSheetView: View {
                 },
                 onMoved: { dismiss() }
             ))
+    }
+
+    @ViewBuilder
+    private func row(for action: OptionsAction) -> some View {
+        switch action.kind {
+        case .outline:
+            ListRow(
+                icon: .subject, title: loc[.outline_title], showsChevron: true,
+                action: {
+                    onOutline?()
+                    dismiss()
+                })
+        case .pin:
+            ListRow(
+                icon: .push_pin,
+                title: viewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
+                value: viewModel.isFavorite ? loc[.options_pinned] : nil,
+                action: { Task { await viewModel.toggleFavorite(isOffline: availability.isOffline) } }
+            )
+        case .copyLink:
+            ListRow(icon: .link, title: loc[.options_copy_link], action: { copyLink() })
+        case .share:
+            ListRow(
+                icon: .group, title: loc[.options_share], showsChevron: true,
+                action: {
+                    guard !availability.isOffline else { return }
+                    onShare?()
+                    dismiss()
+                })
+        case .versionHistory:
+            ListRow(
+                icon: .history, title: loc[.versions_title],
+                subtitle: availability.isOffline ? loc[.versions_offline_explanation] : nil,
+                showsChevron: !availability.isOffline,
+                action: {
+                    guard !availability.isOffline else { return }
+                    presentations.isPresentingVersionHistory = true
+                }
+            )
+            .disabled(!action.isEnabled)
+            .accessibilityHint(availability.isOffline ? loc[.versions_offline_explanation] : "")
+        case .move:
+            ListRow(
+                icon: .account_tree, title: loc[.options_move], showsChevron: true,
+                action: { presentations.isPresentingMove = true })
+        case .delete:
+            ListRow(
+                icon: .delete, title: loc[.options_delete_document], isDestructive: true,
+                action: { presentations.isConfirmingDelete = true })
+        }
     }
 
     private func copyLink() {

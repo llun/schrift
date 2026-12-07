@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The version-history, move and delete-confirmation presentations the Options sheet and the
-/// Mac toolbar menu both offer, so the two routes to the same verbs cannot drift.
+/// Mac toolbar menu both drive. Which actions each surface offers comes from `optionsActions`;
+/// this type only holds the presentations they open.
 @MainActor
 @Observable
 final class OptionsPresentations {
