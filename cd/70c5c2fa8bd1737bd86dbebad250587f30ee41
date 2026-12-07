@@ -1,0 +1,19 @@
+Schrift/DesignSystem/Components/SwipeRevealRow.swift
+  s_5c24cc7d657e9b::t_b47b3c34180fc4 469,533-538,541,640-641,644-646,650-652
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cd70c5c2fa8bd1737bd86dbebad250587f30ee41",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
