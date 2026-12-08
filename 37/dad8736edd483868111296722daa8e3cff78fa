@@ -1,0 +1,23 @@
+Packages/SchriftCore/Sources/SchriftCore/Localization/ClickStrings.swift
+  s_5c24cc7d657e9b::t_76a93b98cb139f 158
+  s_5c24cc7d657e9b::t_8e005859c54b86 160-170
+SchriftTests/Core/Localization/StringsCompletenessTests.swift
+  s_5c24cc7d657e9b::t_76a93b98cb139f 61-63,71-73,87-97
+  s_5c24cc7d657e9b::t_811842a569c8a5 98-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "37dad8736edd483868111296722daa8e3cff78fa",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
