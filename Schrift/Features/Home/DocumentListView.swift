@@ -14,6 +14,8 @@ struct DocumentListView: View {
     /// When set, the create-needs-online banner offers a Retry that runs the same
     /// create-and-open flow as the "New doc" action.
     var onRetryCreate: (() -> Void)? = nil
+    /// The document open beside the list (Mac sidebar). Its row is filled, and ↑/↓ move it.
+    var selectedDocumentID: UUID? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -35,6 +37,20 @@ struct DocumentListView: View {
     /// flash the banner and shove the list down and back; Work Offline is a choice, so immediate.
     @State private var offlineStatus = DebouncedStatus()
     private var showsOfflineBanner: Bool { workOffline || offlineStatus.value }
+
+    /// Rows in the order they are shown, for ↑/↓; a row pending deletion is skipped, as
+    /// selecting it would offer to keep it rather than open it.
+    private var navigableDocuments: [Document] {
+        let shown =
+            isSearchShown
+            ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
+        return shown.filter { !viewModel.isDeletePending($0) }
+    }
+
+    private var isSearchShown: Bool {
+        !viewModel.availability.isOffline
+            && !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     /// Identity of what the Pinned and Recent sections show; the animation trigger.
     private var listIDs: [UUID] {
@@ -159,6 +175,14 @@ struct DocumentListView: View {
         .onChange(of: viewModel.searchQuery) {
             Task { await viewModel.search() }
         }
+        .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
+            guard
+                let next = adjacentDocument(
+                    in: navigableDocuments, from: selectedDocumentID, step: step)
+            else { return false }
+            onSelect(next)
+            return true
+        }
     }
 
     @ViewBuilder
@@ -213,9 +237,7 @@ struct DocumentListView: View {
             // tab uses off the same gate — the handoff's rule is no spinners on
             // lists. No gutter here: the enclosing stack already applies it.
             SkeletonList()
-        } else if !viewModel.availability.isOffline,
-            !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
+        } else if isSearchShown {
             if viewModel.searchResults.isEmpty {
                 if viewModel.errorKey == nil, !viewModel.isSearching {
                     ContentUnavailableView.search(text: viewModel.searchQuery)
@@ -459,9 +481,49 @@ struct DocumentListView: View {
                 excerpt: row.excerpt,
                 pageCount: document.numchild,
                 tintSeed: document.id,
+                selected: document.id == selectedDocumentID,
                 onOpen: open
             )
         }
+    }
+}
+
+/// The document ↑ (`step` -1) or ↓ (`step` 1) moves to from `current`; with none open, ↓
+/// starts at the top and ↑ at the bottom. Nil at either end, which leaves the key unhandled.
+func adjacentDocument(in documents: [Document], from current: UUID?, step: Int) -> Document? {
+    guard let current, let index = documents.firstIndex(where: { $0.id == current }) else {
+        return step > 0 ? documents.first : documents.last
+    }
+    return documents.indices.contains(index + step) ? documents[index + step] : nil
+}
+
+extension View {
+    /// ↑/↓ through the sidebar on the Mac; elsewhere this does nothing.
+    @ViewBuilder
+    fileprivate func sidebarArrowKeys(enabled: Bool, move: @escaping (Int) -> Bool) -> some View {
+        #if targetEnvironment(macCatalyst)
+            if enabled { modifier(SidebarArrowKeys(move: move)) } else { self }
+        #else
+            self
+        #endif
+    }
+}
+
+/// A click in the list gives it keyboard focus, so the arrows reach it; once the editor has
+/// focus they move the caret there instead.
+private struct SidebarArrowKeys: ViewModifier {
+    let move: (Int) -> Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .simultaneousGesture(TapGesture().onEnded { focused = true })
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                move(press.key == .upArrow ? -1 : 1) ? .handled : .ignored
+            }
     }
 }
 

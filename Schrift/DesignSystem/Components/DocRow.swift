@@ -131,6 +131,8 @@ struct DocRow: View {
     /// highlighted, and an excerpt whose match is out of sight starts near it. nil (every other
     /// list) draws plain text. The VoiceOver label never carries the highlight.
     var highlightQuery: String? = nil
+    /// The document open beside the list (Mac sidebar): a soft brand fill marks the row.
+    var selected: Bool = false
     var onOpen: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
@@ -190,6 +192,10 @@ struct DocRow: View {
         .padding(.horizontal, DocsSpacing.spaceSM)
         .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
+        .background(
+            selected ? theme.colors.brandFillSubtle : .clear,
+            in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
+        )
         .contentShape(Rectangle())
         .onTapGesture { onOpen?() }
         // Collapse the row into a single button carrying the composed label,
@@ -207,7 +213,7 @@ struct DocRow: View {
                 publicLabel: loc[.docrow_public]
             )
         )
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
     /// Title and its inline reach glyph sit 6pt apart (reference), while the
