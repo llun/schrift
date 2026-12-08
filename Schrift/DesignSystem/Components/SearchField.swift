@@ -3,6 +3,7 @@ import SwiftUI
 struct SearchField: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.docsCanvasRole) private var canvasRole
+    @Environment(\.isEnabled) private var isEnabled
     @Binding var text: String
     var placeholder: String = "Search"
     var icon: MaterialIcon = .search
@@ -40,6 +41,8 @@ struct SearchField: View {
                     .stroke(theme.colors.borderFocus.opacity(0.25), lineWidth: isFocused ? 3 : 0)
             }
         }
+        // Disabled (offline), the edged field would still look ready: dim it as TextField does.
+        .opacity(onSidebar && !isEnabled ? 0.6 : 1)
         .onAppear {
             // Defer off the current run loop so the field is in the responder
             // chain before we request focus (onAppear-synchronous focus is dropped).
