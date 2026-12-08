@@ -1,0 +1,27 @@
+Schrift/DesignSystem/Components/IconButton.swift
+  s_5c24cc7d657e9b::t_8903e125fd7162 130
+Schrift/Features/Home/DocumentListView.swift
+  s_5c24cc7d657e9b::t_8903e125fd7162 483
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_5c24cc7d657e9b::t_8903e125fd7162 1065
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_5c24cc7d657e9b::t_8903e125fd7162 908,920,931,948,964,989
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_27ce59f5c3a2ea 167-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9f3246e15c2fd8a3597b6033f728cc1cbba9838f",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
