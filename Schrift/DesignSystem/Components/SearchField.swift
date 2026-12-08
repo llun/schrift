@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SearchField: View {
     @Environment(\.docsTheme) private var theme
+    @Environment(\.docsCanvasRole) private var canvasRole
     @Binding var text: String
     var placeholder: String = "Search"
     var icon: MaterialIcon = .search
@@ -10,6 +11,7 @@ struct SearchField: View {
     var autoFocus: Bool = false
 
     @FocusState private var isFocused: Bool
+    private var onSidebar: Bool { canvasRole == .sidebar }
     @Environment(LocalizationStore.self) private var loc
 
     var body: some View {
@@ -27,8 +29,17 @@ struct SearchField: View {
         }
         .padding(.horizontal, DocsSpacing.spaceSM)
         .frame(minHeight: DocsSpacing.rowMinHeight)
-        .background(theme.colors.surfaceSunken)
+        // On the sunken sidebar a sunken fill vanished (1:1 in dark): there the field takes the
+        // page fill with TextField's border and focus ring.
+        .background(onSidebar ? theme.colors.surfacePage : theme.colors.surfaceSunken)
         .clipShape(Capsule())
+        .overlay {
+            if onSidebar {
+                Capsule().strokeBorder(isFocused ? theme.colors.brandFill : theme.colors.borderDefault, lineWidth: 1)
+                Capsule().inset(by: -1.5)
+                    .stroke(theme.colors.borderFocus.opacity(0.25), lineWidth: isFocused ? 3 : 0)
+            }
+        }
         .onAppear {
             // Defer off the current run loop so the field is in the responder
             // chain before we request focus (onAppear-synchronous focus is dropped).
@@ -44,4 +55,26 @@ struct SearchField: View {
     SearchField(text: $text)
         .padding()
         .environment(LocalizationStore())
+}
+
+#Preview("On the sidebar") {
+    @Previewable @State var text = ""
+    VStack(spacing: DocsSpacing.spaceBase) {
+        SearchField(text: $text, placeholder: "Search documents")
+        SearchField(text: .constant("Roadmap"), placeholder: "Search documents")
+    }
+    .padding()
+    .background(DocsColor.surfaceSunken)
+    .environment(\.docsCanvasRole, .sidebar)
+    .environment(LocalizationStore())
+}
+
+#Preview("On the sidebar (dark)") {
+    @Previewable @State var text = ""
+    SearchField(text: $text, placeholder: "Search documents")
+        .padding()
+        .background(DocsColor.surfaceSunken)
+        .environment(\.docsCanvasRole, .sidebar)
+        .environment(LocalizationStore())
+        .preferredColorScheme(.dark)
 }
