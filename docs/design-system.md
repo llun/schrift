@@ -436,10 +436,11 @@
 > shipping-app launch arguments or backend/theme synchronization.
 
 > **Revised: 2026-10-05 — circular icon controls.** Every app-authored icon-only
-> action uses a circular 44pt surface. `IconButton` size variants change the glyph
-> (20/24/26pt), while its box stays 44×44pt. Sheet close and search clear use that
+> action uses a circular 44pt surface (28pt on Mac). `IconButton` size variants change the glyph
+> (20/24/26pt), while its box stays 44×44pt (28pt with 14/16/18pt glyphs on Mac;
+> see docs/standards/design-system.md). Sheet close and search clear use that
 > same component. Text buttons, custom search fields and text-input surfaces use
-> a 44pt minimum height and grow with Dynamic Type. Native toolbar actions use
+> a 44pt minimum height (28pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular system border and fixed spacers between
 > separate glass surfaces. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,

@@ -95,7 +95,7 @@ struct DocumentListView: View {
                             }
                             // Through `IconButton` rather than a bare 13pt glyph:
                             // it keeps the small visual box but floors the tap
-                            // target at 44pt, which a footnote-sized close cross
+                            // target at `controlHeight`, which a footnote-sized close cross
                             // came nowhere near on its own.
                             IconButton(
                                 icon: .close,

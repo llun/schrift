@@ -120,6 +120,40 @@ final class ControlGeometryTests: XCTestCase {
         XCTAssertGreaterThan(measured(notice.dynamicTypeSize(.accessibility5)).height, 44)
     }
 
+    func testMacControlsUseTheRegularMacSize() {
+        // CI runs on iOS, so the Mac values are pinned through the platform argument.
+        XCTAssertEqual(DocsSpacing.controlHeight(mac: true), 28)
+        XCTAssertEqual(DocsSpacing.controlHeight(mac: false), DocsSpacing.rowMinHeight)
+        XCTAssertEqual(DocsSpacing.controlHeight, 44, "iOS keeps the touch floor")
+        XCTAssertEqual([IconButtonSize.small, .medium, .large].map { $0.glyph(mac: true) }, [14, 16, 18])
+        XCTAssertEqual([IconButtonSize.small, .medium, .large].map { $0.glyph(mac: false) }, [20, 24, 26])
+        for size in [ButtonSize.small, .medium, .large] {
+            XCTAssertEqual(size.fontSize(mac: true), 13)
+            XCTAssertEqual(size.iconSize(mac: true), 16)
+        }
+        XCTAssertEqual([ButtonSize.small, .medium, .large].map { $0.fontSize(mac: false) }, [13, 14, 16])
+    }
+
+    func testHoverPaintsTheMutedSurfaceUnlessTheButtonIsAlreadyMuted() {
+        func iconFill(_ variant: IconButtonVariant, hovered: Bool = true, disabled: Bool = false) -> ControlHoverFill? {
+            IconButtonStyleResolver.hoverFill(variant: variant, isHovered: hovered, isDisabled: disabled)
+        }
+        XCTAssertEqual(iconFill(.ghost), .muted)
+        XCTAssertEqual(iconFill(.outline), .muted)
+        XCTAssertEqual(iconFill(.soft), .shade)
+        for variant in [IconButtonVariant.ghost, .outline, .soft] {
+            XCTAssertNil(iconFill(variant, hovered: false))
+            XCTAssertNil(iconFill(variant, disabled: true), "disabled under a resting pointer")
+        }
+
+        XCTAssertTrue(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: true, isDisabled: false))
+        XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: true, isDisabled: true))
+        XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: false, isDisabled: false))
+        for variant in [ButtonVariant.primary, .secondary, .outline] {
+            XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: variant, isHovered: true, isDisabled: false))
+        }
+    }
+
     func testTextControlsCanGrowAtAccessibilitySizes() {
         let button = measured(DocsButton(title: "Save", action: {}).dynamicTypeSize(.accessibility5))
         let field = measured(DocsTextField(text: .constant("Document")).dynamicTypeSize(.accessibility5))
