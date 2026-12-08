@@ -466,6 +466,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
                     Button(action.label) { action.handler() }
                 }
             }
+            .swipeActionsContextMenuOnMac(actions, perform: perform)
     }
 
     private var swipeGesture: SwipeRevealGesture {
@@ -529,10 +530,15 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
         .accessibilityHidden(true)
     }
 
+    /// A swipe button or the Mac's right-click menu: the strip closes first either way.
+    private func perform(_ action: SwipeRevealAction) {
+        close()
+        action.handler()
+    }
+
     private func actionButton(_ action: SwipeRevealAction) -> some View {
         Button {
-            close()
-            action.handler()
+            perform(action)
         } label: {
             SwipeRevealActionLabel(action: action, showsCaption: swipeActionShowsCaption(dynamicTypeSize))
         }
@@ -628,4 +634,28 @@ private struct SwipeRevealRowPreview: View {
     SwipeRevealRowPreview()
         .environment(LocalizationStore())
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+extension View {
+    /// Swipe isn't how a Mac reaches these: right-click offers the same actions, like a pinned
+    /// card's menu.
+    /// iPhone and iPad keep swipe and long-press as they are. Always attached, so a row whose
+    /// actions come and go keeps its identity; an empty menu shows nothing.
+    @ViewBuilder fileprivate func swipeActionsContextMenuOnMac(
+        _ actions: [SwipeRevealAction], perform: @escaping (SwipeRevealAction) -> Void
+    ) -> some View {
+        #if targetEnvironment(macCatalyst)
+            contextMenu {
+                ForEach(actions) { action in
+                    Button(role: action.role == .destructive ? .destructive : nil) {
+                        perform(action)
+                    } label: {
+                        Text(action.label)
+                    }
+                }
+            }
+        #else
+            self
+        #endif
+    }
 }
