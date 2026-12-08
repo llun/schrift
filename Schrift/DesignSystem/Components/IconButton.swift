@@ -76,24 +76,27 @@ enum IconButtonStyleResolver {
     }
 }
 
-/// What an icon button paints under the Mac pointer: the muted surface where it has no fill of
-/// its own, a light shade over a soft button that is already muted.
+/// What an icon button paints under the Mac pointer: the muted surface on ghost and outline
+/// buttons, a light shade over a soft button that is already muted.
 enum ControlHoverFill: Equatable {
     case muted
     case shade
 }
 
 extension IconButtonStyleResolver {
-    static func hoverFill(variant: IconButtonVariant) -> ControlHoverFill {
-        variant == .soft ? .shade : .muted
+    /// Nil when the pointer is away or the button is disabled, so a button disabled under a
+    /// resting pointer drops its hover fill at once.
+    static func hoverFill(variant: IconButtonVariant, isHovered: Bool, isDisabled: Bool) -> ControlHoverFill? {
+        guard isHovered, !isDisabled else { return nil }
+        return variant == .soft ? .shade : .muted
     }
 }
 
 extension View {
     /// Tracks the pointer over the control on Mac only; elsewhere `isHovered` stays false.
-    func macHover(_ isHovered: Binding<Bool>, enabled: Bool = true) -> some View {
+    func macHover(_ isHovered: Binding<Bool>) -> some View {
         onHover { hovering in
-            isHovered.wrappedValue = DocsPlatform.isMac && enabled && hovering
+            isHovered.wrappedValue = DocsPlatform.isMac && hovering
         }
     }
 }
@@ -134,7 +137,7 @@ struct IconButton: View {
 
     var body: some View {
         let style = IconButtonStyleResolver.style(variant: variant, color: color, isDisabled: isDisabled, theme: theme)
-        let hover = isHovered ? IconButtonStyleResolver.hoverFill(variant: variant) : nil
+        let hover = IconButtonStyleResolver.hoverFill(variant: variant, isHovered: isHovered, isDisabled: isDisabled)
         Button(action: action) {
             // A fixed glyph stays centered inside the circular control at every
             // text size. VoiceOver reads the control's explicit label.
@@ -159,7 +162,7 @@ struct IconButton: View {
         .buttonStyle(.plain)
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
-        .macHover($isHovered, enabled: !isDisabled)
+        .macHover($isHovered)
         .accessibilityLabel(label)
     }
 }

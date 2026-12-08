@@ -23,6 +23,12 @@ struct ButtonStyleHex: Equatable {
 }
 
 enum ButtonStyleResolver {
+    /// Only the ghost (tertiary) button changes under the Mac pointer; the others already read as
+    /// buttons. A disabled button never does, even while the pointer rests on it.
+    static func paintsHover(variant: ButtonVariant, isHovered: Bool, isDisabled: Bool) -> Bool {
+        isHovered && !isDisabled && variant == .tertiary
+    }
+
     // The disabled look is driven purely by lowering opacity at the view level
     // (matching the reference), so the resolver keeps each variant's own colors.
     static func style(variant: ButtonVariant, color: ButtonColor, isDisabled: Bool = false, theme: AppTheme = .white)
@@ -173,8 +179,7 @@ struct DocsButton: View {
 
     var body: some View {
         let style = ButtonStyleResolver.style(variant: variant, color: color, isDisabled: isDisabled, theme: theme)
-        // Only the ghost (tertiary) button changes under the pointer; the others already read as buttons.
-        let hoverFill = isHovered && variant == .tertiary
+        let hoverFill = ButtonStyleResolver.paintsHover(variant: variant, isHovered: isHovered, isDisabled: isDisabled)
         Button(action: action) {
             HStack(spacing: size.iconGap) {
                 if let icon {
@@ -204,7 +209,7 @@ struct DocsButton: View {
         }
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
-        .macHover($isHovered, enabled: !isDisabled)
+        .macHover($isHovered)
     }
 }
 

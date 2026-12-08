@@ -135,9 +135,23 @@ final class ControlGeometryTests: XCTestCase {
     }
 
     func testHoverPaintsTheMutedSurfaceUnlessTheButtonIsAlreadyMuted() {
-        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .ghost), .muted)
-        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .outline), .muted)
-        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .soft), .shade)
+        func iconFill(_ variant: IconButtonVariant, hovered: Bool = true, disabled: Bool = false) -> ControlHoverFill? {
+            IconButtonStyleResolver.hoverFill(variant: variant, isHovered: hovered, isDisabled: disabled)
+        }
+        XCTAssertEqual(iconFill(.ghost), .muted)
+        XCTAssertEqual(iconFill(.outline), .muted)
+        XCTAssertEqual(iconFill(.soft), .shade)
+        for variant in [IconButtonVariant.ghost, .outline, .soft] {
+            XCTAssertNil(iconFill(variant, hovered: false))
+            XCTAssertNil(iconFill(variant, disabled: true), "disabled under a resting pointer")
+        }
+
+        XCTAssertTrue(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: true, isDisabled: false))
+        XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: true, isDisabled: true))
+        XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: .tertiary, isHovered: false, isDisabled: false))
+        for variant in [ButtonVariant.primary, .secondary, .outline] {
+            XCTAssertFalse(ButtonStyleResolver.paintsHover(variant: variant, isHovered: true, isDisabled: false))
+        }
     }
 
     func testTextControlsCanGrowAtAccessibilitySizes() {
