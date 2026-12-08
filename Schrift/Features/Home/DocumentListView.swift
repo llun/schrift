@@ -14,6 +14,8 @@ struct DocumentListView: View {
     /// When set, the create-needs-online banner offers a Retry that runs the same
     /// create-and-open flow as the "New doc" action.
     var onRetryCreate: (() -> Void)? = nil
+    /// The document open beside the list (Mac sidebar). Its row is filled, and ↑/↓ move it.
+    var selectedDocumentID: UUID? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,6 +42,18 @@ struct DocumentListView: View {
     /// flash the banner and shove the list down and back; Work Offline is a choice, so immediate.
     @State private var offlineStatus = DebouncedStatus()
     private var showsOfflineBanner: Bool { workOffline || offlineStatus.value }
+
+    /// Rows in the order they are shown, for ↑/↓; none while the skeleton stands in for them.
+    private var navigableDocuments: [Document] {
+        if viewModel.isLoading { return [] }
+        return isSearchShown
+            ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
+    }
+
+    private var isSearchShown: Bool {
+        !viewModel.availability.isOffline
+            && !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     /// The menu bar's Search documents: the compact shortcut opens Search, the inline field takes
     /// focus; nil while that field is disabled offline.
@@ -98,7 +112,17 @@ struct DocumentListView: View {
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
 
+                // Rows only, so a click in the search field keeps the field's focus.
                 content
+                    .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
+                        guard
+                            let next = adjacentDocument(
+                                in: navigableDocuments, from: selectedDocumentID, step: step,
+                                skipping: viewModel.isDeletePending)
+                        else { return false }
+                        onSelect(next)
+                        return true
+                    }
             }
             // Rows glide when a revalidation adds, removes or reorders them (and when the
             // Pinned header appears) instead of snapping. Keyed on the fetched lists only —
@@ -233,9 +257,7 @@ struct DocumentListView: View {
             // tab uses off the same gate — the handoff's rule is no spinners on
             // lists. No gutter here: the enclosing stack already applies it.
             SkeletonList()
-        } else if !viewModel.availability.isOffline,
-            !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
+        } else if isSearchShown {
             if viewModel.searchResults.isEmpty {
                 if viewModel.errorKey == nil, !viewModel.isSearching {
                     ContentUnavailableView.search(text: viewModel.searchQuery)
@@ -479,9 +501,55 @@ struct DocumentListView: View {
                 excerpt: row.excerpt,
                 pageCount: document.numchild,
                 tintSeed: document.id,
+                selected: document.id == selectedDocumentID,
                 onOpen: open
             )
         }
+        // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
+        .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
+    }
+}
+
+/// The document ↑ (`step` -1) or ↓ (`step` 1) moves to from `current`; with none open, ↓
+/// starts at the top and ↑ at the bottom. Nil at either end, which leaves the key unhandled.
+/// `skipping` rows (pending deletion) are passed over: selecting one offers Keep, not the document.
+func adjacentDocument(
+    in shown: [Document], from current: UUID?, step: Int, skipping: (Document) -> Bool = { _ in false }
+) -> Document? {
+    let documents = shown.filter { $0.id == current || !skipping($0) }
+    guard let current, let index = documents.firstIndex(where: { $0.id == current }) else {
+        return step > 0 ? documents.first : documents.last
+    }
+    return documents.indices.contains(index + step) ? documents[index + step] : nil
+}
+
+extension View {
+    /// ↑/↓ through the sidebar on the Mac; elsewhere this does nothing.
+    @ViewBuilder
+    fileprivate func sidebarArrowKeys(enabled: Bool, move: @escaping (Int) -> Bool) -> some View {
+        #if targetEnvironment(macCatalyst)
+            if enabled { modifier(SidebarArrowKeys(move: move)) } else { self }
+        #else
+            self
+        #endif
+    }
+}
+
+/// A click in the list gives it keyboard focus, so the arrows reach it; once the editor has
+/// focus they move the caret there instead.
+private struct SidebarArrowKeys: ViewModifier {
+    let move: (Int) -> Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .simultaneousGesture(TapGesture().onEnded { focused = true })
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                move(press.key == .upArrow ? -1 : 1) ? .handled : .ignored
+            }
     }
 }
 
