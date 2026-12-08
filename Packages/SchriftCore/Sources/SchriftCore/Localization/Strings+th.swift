@@ -352,6 +352,8 @@ enum Strings_th {
 
         // Profile
         .profile_title: "โปรไฟล์",
+        .settings_title: "การตั้งค่า",
+        .mac_sidebar_documents: "เอกสาร",
         .profile_user: "ผู้ใช้",
         .profile_prefs: "การตั้งค่า",
         .profile_prefs_footer:

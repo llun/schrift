@@ -350,6 +350,8 @@ enum Strings_zhHans {
 
         // Profile
         .profile_title: "个人资料",
+        .settings_title: "设置",
+        .mac_sidebar_documents: "文档",
         .profile_user: "用户",
         .profile_prefs: "偏好设置",
         .profile_prefs_footer:

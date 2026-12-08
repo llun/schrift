@@ -369,6 +369,8 @@ enum Strings_sl {
 
         // Profile
         .profile_title: "Profil",
+        .settings_title: "Nastavitve",
+        .mac_sidebar_documents: "Dokumenti",
         .profile_user: "Uporabnik",
         .profile_prefs: "Nastavitve",
         .profile_prefs_footer:

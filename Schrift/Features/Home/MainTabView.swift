@@ -29,11 +29,18 @@ struct MainTabView: View {
     /// shell survives, so a tab holding account-scoped state must be told to re-read it.
     /// Required, not defaulted — see `ProfileScreen.signInGeneration`.
     let signInGeneration: Int
+    /// The re-login sheet is waiting. A window shows one sheet at a time, so on the Mac Settings
+    /// closes for it (and stays closed: a second hand-over back could be dropped mid-dismissal).
+    var reauthenticationPending = false
+    /// Settings is on screen (Mac), until its sheet has finished dismissing; RootView holds the
+    /// re-login sheet back meanwhile.
+    var settingsOnScreen: Binding<Bool> = .constant(false)
     var onSignOut: () -> Void = {}
 
     @State private var selectedTab: AppTab = .docs
     @State private var docsPath = NavigationPath()
     @State private var sharedPath = NavigationPath()
+    @State private var showsSettings = false
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -48,12 +55,15 @@ struct MainTabView: View {
 
     init(
         viewModel: HomeViewModel, serverHost: String, serverOrigin: String, signInGeneration: Int,
+        reauthenticationPending: Bool = false, settingsOnScreen: Binding<Bool> = .constant(false),
         onSignOut: @escaping () -> Void = {}
     ) {
         self.viewModel = viewModel
         self.serverHost = serverHost
         self.serverOrigin = serverOrigin
         self.signInGeneration = signInGeneration
+        self.reauthenticationPending = reauthenticationPending
+        self.settingsOnScreen = settingsOnScreen
         self.onSignOut = onSignOut
         // The coordinator so these tabs can strike through a document whose deletion is
         // queued, and offer the undo. Home's own list reads it directly (it owns the
@@ -85,30 +95,89 @@ struct MainTabView: View {
     }
 
     var body: some View {
+        if DocsPlatform.isMac {
+            macShell
+        } else {
+            tabShell
+        }
+    }
+
+    /// The Mac has no tab bar: one split view whose sidebar leads with Documents and Shared, and
+    /// Profile becomes the Settings sheet (⌘,).
+    private var macShell: some View {
+        HomeSplitView(
+            viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
+            signInGeneration: signInGeneration, sharedViewModel: sharedViewModel
+        )
+        .macTitleBar()
+        .sheet(
+            isPresented: Binding(
+                get: { showsSettings && !reauthenticationPending },
+                set: { if !$0 { showsSettings = false } }
+            ),
+            onDismiss: {
+                showsSettings = false
+                settingsOnScreen.wrappedValue = false
+            }
+        ) {
+            NavigationStack {
+                profileScreen
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(loc[.common_close]) { showsSettings = false }
+                                .keyboardShortcut(.cancelAction)
+                        }
+                    }
+            }
+            .frame(minWidth: 560, idealWidth: 560, minHeight: 520, idealHeight: 520)
+            // Handed over explicitly, as RootView does for its re-login sheet.
+            .environment(loc)
+            .onAppear { settingsOnScreen.wrappedValue = true }
+        }
+        .onChange(of: reauthenticationPending) { _, pending in
+            if pending { showsSettings = false }
+        }
+        .focusedSceneValue(\.openSettings, reauthenticationPending ? nil : { openSettings() })
+        // What is on screen, not what was asked for: a request refused over another sheet
+        // must not hold the menu commands back.
+        .focusedSceneValue(\.sheetCoversWindow, settingsOnScreen.wrappedValue || reauthenticationPending)
+    }
+
+    /// A request refused because another sheet was up leaves `showsSettings` set with nothing on
+    /// screen, so a repeat is cleared first and re-asked on the next turn of the run loop.
+    private func openSettings() {
+        guard !settingsOnScreen.wrappedValue else { return }
+        guard showsSettings else {
+            showsSettings = true
+            return
+        }
+        showsSettings = false
+        Task { @MainActor in showsSettings = true }
+    }
+
+    private var tabShell: some View {
         TabView(selection: $selectedTab) {
             Tab(value: AppTab.docs) {
-                docsTab.hidingSystemTabBarOnMac()
+                docsTab
             } label: {
                 tabLabel(loc[.home_title], icon: .description)
             }
 
             Tab(value: AppTab.shared) {
-                sharedTab.hidingSystemTabBarOnMac()
+                sharedTab
             } label: {
                 tabLabel(loc[.shared_title], icon: .group)
             }
 
             Tab(value: AppTab.profile) {
-                profileTab.hidingSystemTabBarOnMac()
+                profileTab
             } label: {
                 tabLabel(loc[.common_profile], icon: .account_circle)
             }
         }
         .tint(theme.colors.brandFill)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .macTitleBar(
-            selection: $selectedTab,
-            labels: [(.docs, loc[.home_title]), (.shared, loc[.shared_title]), (.profile, loc[.common_profile])])
     }
 
     // MARK: - Tabs
@@ -174,31 +243,34 @@ struct MainTabView: View {
     /// Profile pushes its account detail and the attachments list. No explicit
     /// path binding: nothing needs to drive either programmatically.
     private var profileTab: some View {
-        NavigationStack {
-            ProfileScreen(
-                viewModel: profileViewModel,
-                serverHost: serverHost,
-                isOffline: viewModel.isOffline,
-                signInGeneration: signInGeneration,
-                onSignOut: onSignOut,
-                onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
-                saveCoordinator: viewModel.saveCoordinator
-            )
-            .navigationDestination(for: ProfileRoute.self) { route in
-                switch route {
-                case .account:
-                    AccountScreen(
-                        user: profileViewModel.user,
-                        serverHost: serverHost,
-                        // The origin the app already derived for the image gate
-                        // — no second source of truth for where the server is.
-                        serverURL: URL(string: serverOrigin)
-                    )
-                case .attachments:
-                    AttachmentsScreen(
-                        viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
-                        signInGeneration: signInGeneration)
-                }
+        NavigationStack { profileScreen }
+    }
+
+    /// Profile and the screens it pushes; the iPhone and iPad tab, and the Mac Settings sheet.
+    private var profileScreen: some View {
+        ProfileScreen(
+            viewModel: profileViewModel,
+            serverHost: serverHost,
+            isOffline: viewModel.isOffline,
+            signInGeneration: signInGeneration,
+            onSignOut: onSignOut,
+            onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
+            saveCoordinator: viewModel.saveCoordinator
+        )
+        .navigationDestination(for: ProfileRoute.self) { route in
+            switch route {
+            case .account:
+                AccountScreen(
+                    user: profileViewModel.user,
+                    serverHost: serverHost,
+                    // The origin the app already derived for the image gate
+                    // — no second source of truth for where the server is.
+                    serverURL: URL(string: serverOrigin)
+                )
+            case .attachments:
+                AttachmentsScreen(
+                    viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
+                    signInGeneration: signInGeneration)
             }
         }
     }

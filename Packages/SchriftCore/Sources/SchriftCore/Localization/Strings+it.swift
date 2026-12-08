@@ -358,6 +358,8 @@ enum Strings_it {
 
         // Profile
         .profile_title: "Profilo",
+        .settings_title: "Impostazioni",
+        .mac_sidebar_documents: "Documenti",
         .profile_user: "Utente",
         .profile_prefs: "Preferenze",
         .profile_prefs_footer:

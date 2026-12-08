@@ -26,8 +26,10 @@
   (`didDelete`), they don't navigate.
 - **Top-level navigation is the system `TabView`, and the tab roots use system
   navigation bars.** `MainTabView` (`Schrift/Features/Home/MainTabView.swift`)
-  is the one shell for both idioms: ordinary `Tab(value:)` destinations for
-  Schrift/Shared/Profile, with **Profile last**. Search is not a primary tab and
+  is the one shell for iPhone and iPad: ordinary `Tab(value:)` destinations for
+  Schrift/Shared/Profile, with **Profile last**. The Mac has no tab bar: the split
+  view's sidebar leads with Documents and Shared (`MacSidebarSources`) and Profile
+  is the Settings sheet (⌘,). Search is not a primary tab and
   no destination uses `role: .search`. Screens set `.navigationTitle` /
   `.navigationSubtitle` and put actions in `.toolbar` — they do not draw a `NavBar`.
   Keep native Liquid Glass, minimize-on-scroll, scroll-edge effects and safe areas.

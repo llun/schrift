@@ -13,27 +13,47 @@ struct HomeSplitView: View {
     let serverOrigin: String
     /// See `EditorView.signInGeneration`.
     var signInGeneration: Int = 0
+    /// Set on the Mac, where this view is the whole window: the sidebar then leads with its
+    /// sources (Documents, Shared) and lists the chosen one. Nil on the iPad, which reaches
+    /// Shared through its tab bar.
+    var sharedViewModel: SharedViewModel? = nil
 
     @State private var selectedRoute: DocumentEditorRoute?
+    @State private var source: MacSidebarSource = .documents
 
     @Environment(LocalizationStore.self) private var loc
 
     var body: some View {
         NavigationSplitView {
-            DocumentListView(
-                viewModel: viewModel,
-                serverHost: serverHost,
-                onSelect: { selectedRoute = DocumentEditorRoute(document: $0) },
-                // Creation is owned here, not passed in: a split view opens a
-                // document by *selecting* it. Handing this to the tab shell's
-                // push-a-path version would create the document on the server
-                // and then appear to do nothing, because this idiom never
-                // renders that stack. (iPad had no create action at all before.)
-                onNewDocument: createDocument,
-                onRetryCreate: createDocument,
-                selectedDocumentID: macSelectedDocumentID
-            )
+            VStack(spacing: 0) {
+                if let sharedViewModel {
+                    MacSidebarSources(selection: $source)
+                    if source == .shared {
+                        SharedScreen(
+                            viewModel: sharedViewModel, serverHost: serverHost,
+                            signInGeneration: signInGeneration,
+                            onOpenDocument: { selectedRoute = DocumentEditorRoute(document: $0) },
+                            selectedDocumentID: selectedRoute?.document.id
+                        )
+                        // New doc stays in the title bar and on ⌘N here too; the new document
+                        // is the user's own, so the sidebar moves to Documents to show it.
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                NewDocumentToolbarButton(action: createDocumentFromShared)
+                                    .disabled(viewModel.isCreatingDocument)
+                            }
+                        }
+                        .focusedSceneValue(
+                            \.newDocument, viewModel.isCreatingDocument ? nil : { createDocumentFromShared() })
+                    } else {
+                        documentList
+                    }
+                } else {
+                    documentList
+                }
+            }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
+            .macSidebarWidth()
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
@@ -41,6 +61,7 @@ struct HomeSplitView: View {
                 if old != nil, new != nil {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
+                    refreshSharedList()
                 }
             }
         } detail: {
@@ -63,6 +84,7 @@ struct HomeSplitView: View {
                     onDeleted: {
                         self.selectedRoute = nil
                         Task { await viewModel.load() }
+                        refreshSharedList()
                     },
                     onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
                     onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
@@ -89,6 +111,22 @@ struct HomeSplitView: View {
         .background(theme.colors.surfacePage.ignoresSafeArea())
     }
 
+    private var documentList: some View {
+        DocumentListView(
+            viewModel: viewModel,
+            serverHost: serverHost,
+            onSelect: { selectedRoute = DocumentEditorRoute(document: $0) },
+            // Creation is owned here, not passed in: a split view opens a
+            // document by *selecting* it. Handing this to the tab shell's
+            // push-a-path version would create the document on the server
+            // and then appear to do nothing, because this idiom never
+            // renders that stack. (iPad had no create action at all before.)
+            onNewDocument: createDocument,
+            onRetryCreate: createDocument,
+            selectedDocumentID: macSelectedDocumentID
+        )
+    }
+
     /// The open document, which the sidebar marks on the Mac only (the iPad keeps its rows plain).
     private var macSelectedDocumentID: UUID? {
         #if targetEnvironment(macCatalyst)
@@ -96,6 +134,21 @@ struct HomeSplitView: View {
         #else
             nil
         #endif
+    }
+
+    private func createDocumentFromShared() {
+        source = .documents
+        createDocument()
+    }
+
+    /// The Mac sidebar keeps the Shared list mounted beside the editor, so its freshness window
+    /// would hide a rename or delete made there; the iPad has no Shared list here.
+    private func refreshSharedList() {
+        guard let sharedViewModel else { return }
+        sharedViewModel.markListStale()
+        if source == .shared {
+            Task { await sharedViewModel.loadIfStale(sessionGeneration: signInGeneration) }
+        }
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.

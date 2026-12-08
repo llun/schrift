@@ -202,7 +202,8 @@
   that size in every size/variant; its size changes the glyph only. `DocsButton`,
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
-  everywhere. On Mac only, under the pointer, a ghost or outline `IconButton` and a
+  everywhere, except the Mac sidebar's source rows (`MacSidebarSources`), which are
+  sidebar controls and take `controlHeight`. On Mac only, under the pointer, a ghost or outline `IconButton` and a
   tertiary `DocsButton` take the muted surface and a soft `IconButton` takes a 6%
   `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.

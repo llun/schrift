@@ -350,6 +350,8 @@ enum Strings_zhHant {
 
         // Profile
         .profile_title: "個人檔案",
+        .settings_title: "設定",
+        .mac_sidebar_documents: "文件",
         .profile_user: "使用者",
         .profile_prefs: "偏好設定",
         .profile_prefs_footer:

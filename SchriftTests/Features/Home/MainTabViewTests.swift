@@ -30,6 +30,7 @@ final class MainTabViewTests: XCTestCase {
     }
 
     func testSystemTabsEndWithTheExistingProfileAndKeepSeparateNavigationControllers() async throws {
+        try XCTSkipIf(DocsPlatform.isMac, "the Mac shell is a split view with sidebar sources, not tabs")
         let client = DocsAPIClient(
             baseURL: URL(string: "https://docs.example.org/api/v1.0/")!,
             session: MockURLProtocol.makeSession(), cookieProvider: { [] })
