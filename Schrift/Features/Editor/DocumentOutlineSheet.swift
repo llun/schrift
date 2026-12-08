@@ -250,8 +250,13 @@ struct DocumentOutlinePresentation: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                DocumentFindShortcut(title: findShortcutTitle, isEnabled: findShortcutEnabled, action: onFindShortcut)
+                // On the Mac the Edit menu's Find in this document carries Command-F instead.
+                #if !targetEnvironment(macCatalyst)
+                    DocumentFindShortcut(
+                        title: findShortcutTitle, isEnabled: findShortcutEnabled, action: onFindShortcut)
+                #endif
             }
+            .focusedSceneValue(\.findInDocument, findShortcutEnabled ? onFindShortcut : nil)
             .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
                 DocumentOutlineSheet(
                     documentTitle: documentTitle, blocks: blocks, focusesFind: focusesFind, onScroll: onScroll,

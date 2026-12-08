@@ -63,6 +63,7 @@ struct SchriftApp: App {
                 .environment(connectivity)
                 .withoutMacButtonBezel()
         }
+        .macMenuCommands(localizationStore)
     }
 }
 
