@@ -155,19 +155,19 @@ enum ClickStrings {
         .editor_attachment_failed_retry: "ดาวน์โหลดไม่สำเร็จ · คลิกเพื่อลองใหม่",
     ]
 
-    // Simplified Chinese
+    // Simplified Chinese: Apple's macOS word for click is 点按, which some base strings already use.
     static let zhHans: [L10nKey: String] = [
-        .native_editor_media_empty: "空 · 点击以添加",
-        .native_editor_media_upload_stopped: "上传失败 · 点击重试",
-        .editor_sync_save_failed: "无法保存 · 点击以重试",
-        .editor_sync_save_failed_a11y: "无法保存。点击以重试。",
-        .editor_conflict_pill: "同步冲突 · 点击查看",
-        .editor_conflict_pill_a11y: "同步冲突。点击查看。",
-        .editor_image_external: "外部图片 · 点击加载",
-        .editor_image_external_a11y: "来自 %@ 的外部图片。点击加载。",
-        .editor_video_external: "外部视频 · 点击加载",
-        .editor_video_external_a11y: "来自 %@ 的外部视频。点击加载。",
-        .editor_attachment_failed_retry: "下载失败 · 点击重试",
+        .native_editor_media_empty: "空 · 点按以添加",
+        .native_editor_media_upload_stopped: "上传失败 · 点按重试",
+        .editor_sync_save_failed: "无法保存 · 点按以重试",
+        .editor_sync_save_failed_a11y: "无法保存。点按以重试。",
+        .editor_conflict_pill: "同步冲突 · 点按查看",
+        .editor_conflict_pill_a11y: "同步冲突。点按查看。",
+        .editor_image_external: "外部图片 · 点按加载",
+        .editor_image_external_a11y: "来自 %@ 的外部图片。点按加载。",
+        .editor_video_external: "外部视频 · 点按加载",
+        .editor_video_external_a11y: "来自 %@ 的外部视频。点按加载。",
+        .editor_attachment_failed_retry: "下载失败 · 点按重试",
     ]
 
     // Traditional Chinese

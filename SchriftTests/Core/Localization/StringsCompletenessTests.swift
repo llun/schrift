@@ -58,8 +58,9 @@ final class StringsCompletenessTests: XCTestCase {
     }
 
     func testEveryLanguageSaysClickOnTheSameKeys() {
-        // Each Mac "click" string replaces a base string: same keys in every language, same
-        // format arguments as the base, and actually different wording.
+        // Each Mac "click" string replaces a base string: same keys in every language and the
+        // same format arguments as the base. Only English must differ: Simplified Chinese's
+        // base already uses the Mac word 点按 for some keys.
         let englishKeys = Set(ClickStrings.table(for: .english).keys)
         XCTAssertFalse(englishKeys.isEmpty)
         for language in AppLanguage.allCases {
@@ -67,7 +68,9 @@ final class StringsCompletenessTests: XCTestCase {
             XCTAssertEqual(Set(click.keys), englishKeys, "\(language.code) click keys differ from English")
             for (key, text) in click {
                 let base = LocalizationStore.resolve(key, language: language, clickWording: false)
-                XCTAssertNotEqual(text, base, "\(language.code) click wording unchanged for \(key.rawValue)")
+                if language == .english {
+                    XCTAssertNotEqual(text, base, "click wording unchanged for \(key.rawValue)")
+                }
                 XCTAssertEqual(
                     argumentList(text), argumentList(base),
                     "\(language.code) click format-argument mismatch on \(key.rawValue)")
@@ -79,6 +82,19 @@ final class StringsCompletenessTests: XCTestCase {
         XCTAssertEqual(
             LocalizationStore.resolve(.editor_image_external, language: .english, clickWording: false),
             "External image · tap to load")
+    }
+
+    @MainActor
+    func testTheStoreServesTheWordingForThisPlatform() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let store = LocalizationStore(userDefaults: defaults)
+        store.language = .english
+        #if targetEnvironment(macCatalyst)
+            XCTAssertEqual(store[.editor_image_external], "External image · click to load")
+        #else
+            XCTAssertEqual(store[.editor_image_external], "External image · tap to load")
+        #endif
     }
 
     func testNoEnglishStringSaysTapOutsideTheClickTable() {
