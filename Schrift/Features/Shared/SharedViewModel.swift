@@ -212,7 +212,7 @@ final class SharedViewModel {
     }
 
     /// The next passive check fetches even inside the window: the Mac sidebar keeps this list on
-    /// screen beside the editor, so a rename made there is not a reason the window knows about.
+    /// screen beside the editor, so it is re-read when the open document changes or is deleted.
     func markListStale() {
         freshness.invalidate()
     }
