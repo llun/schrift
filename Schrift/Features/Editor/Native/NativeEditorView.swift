@@ -1062,6 +1062,7 @@ private struct NativeStandaloneChromeModifier: ViewModifier {
                             MaterialSymbol(.subject, size: 20, scales: false)
                         }
                         .accessibilityLabel(outlineTitle)
+                        .help(outlineTitle)
                         .accessibilityIdentifier("nativeEditor.outline")
                         .disabled(hasUnsupportedRoot)
                     }

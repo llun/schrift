@@ -480,6 +480,7 @@ struct NewDocumentToolbarButton: View {
         }
         .buttonBorderShape(.circle)
         .accessibilityLabel(loc[.home_newdoc])
+        .help(loc[.home_newdoc])
     }
 }
 
