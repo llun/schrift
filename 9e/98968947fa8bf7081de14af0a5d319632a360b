@@ -1,0 +1,65 @@
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 361-362
+Schrift/Features/Home/MacTitleBar.swift
+  s_5c24cc7d657e9b::t_3e7a242670e201 7-8,10,12,31-37
+  s_5c24cc7d657e9b::t_9991443d269598 51-53,56
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 365-366
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 405-406
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 361-362
+Schrift/Features/Shared/SharedRow.swift
+  s_5c24cc7d657e9b::t_719db0172ed6b9 19-20,70-73,85
+Schrift/Features/Shared/SharedScreen.swift
+  s_5c24cc7d657e9b::t_719db0172ed6b9 5,11-12,101,150
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 362-363
+docs/architecture.md
+  s_5c24cc7d657e9b::t_cc4489e82d265f 110,2421
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 353-354
+Schrift/Features/Profile/ProfileScreen.swift
+  s_5c24cc7d657e9b::t_870f40fea9ac8d 71-72
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 372-373
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 355-356
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 363-364
+Schrift/Features/Home/HomeSplitView.swift
+  s_5c24cc7d657e9b::t_e6b05e88c705d4 45
+  s_5c24cc7d657e9b::t_52399c712299d7 16-19,22,28-43,101-114
+  s_5c24cc7d657e9b::t_bcc1d9af8e4671 115-116
+Schrift/Features/Home/MacSidebarSources.swift
+  s_5c24cc7d657e9b::t_15d2ff01172a88 1-62
+Schrift/App/MacMenuCommands.swift
+  s_5c24cc7d657e9b::t_870f40fea9ac8d 10,13-14,21,24-28
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 364-365
+Schrift/Features/Home/MainTabView.swift
+  s_5c24cc7d657e9b::t_28640c232d8ca2 37,89-100,112,114,118-120,123,129,135,207-211
+  s_5c24cc7d657e9b::t_cc4489e82d265f 101-110,113,115-117
+  s_5c24cc7d657e9b::t_d5e817160fe072 111
+  s_5c24cc7d657e9b::t_870f40fea9ac8d 212-234
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 361-362
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_5c24cc7d657e9b::t_ee390a09f14a29 353-354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e98968947fa8bf7081de14af0a5d319632a360b",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
