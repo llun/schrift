@@ -1,0 +1,21 @@
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_5c24cc7d657e9b::t_aa77fddb166b87 249-251,262-264
+Schrift/Features/Home/DocumentListView.swift
+  s_5c24cc7d657e9b::t_aa77fddb166b87 36-38,199-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a954428b792424e6194922341464ef7b0743b252",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
