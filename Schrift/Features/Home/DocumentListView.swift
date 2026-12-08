@@ -38,13 +38,11 @@ struct DocumentListView: View {
     @State private var offlineStatus = DebouncedStatus()
     private var showsOfflineBanner: Bool { workOffline || offlineStatus.value }
 
-    /// Rows in the order they are shown, for ↑/↓; a row pending deletion is skipped, as
-    /// selecting it would offer to keep it rather than open it.
+    /// Rows in the order they are shown, for ↑/↓; none while the skeleton stands in for them.
     private var navigableDocuments: [Document] {
-        let shown =
-            isSearchShown
+        if viewModel.isLoading { return [] }
+        return isSearchShown
             ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
-        return shown.filter { !viewModel.isDeletePending($0) }
     }
 
     private var isSearchShown: Bool {
@@ -106,7 +104,8 @@ struct DocumentListView: View {
                     .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
                         guard
                             let next = adjacentDocument(
-                                in: navigableDocuments, from: selectedDocumentID, step: step)
+                                in: navigableDocuments, from: selectedDocumentID, step: step,
+                                skipping: viewModel.isDeletePending)
                         else { return false }
                         onSelect(next)
                         return true
@@ -493,7 +492,11 @@ struct DocumentListView: View {
 
 /// The document ↑ (`step` -1) or ↓ (`step` 1) moves to from `current`; with none open, ↓
 /// starts at the top and ↑ at the bottom. Nil at either end, which leaves the key unhandled.
-func adjacentDocument(in documents: [Document], from current: UUID?, step: Int) -> Document? {
+/// `skipping` rows (pending deletion) are passed over: selecting one offers Keep, not the document.
+func adjacentDocument(
+    in shown: [Document], from current: UUID?, step: Int, skipping: (Document) -> Bool = { _ in false }
+) -> Document? {
+    let documents = shown.filter { $0.id == current || !skipping($0) }
     guard let current, let index = documents.firstIndex(where: { $0.id == current }) else {
         return step > 0 ? documents.first : documents.last
     }

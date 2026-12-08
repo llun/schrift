@@ -28,4 +28,12 @@ final class SidebarArrowKeysTests: XCTestCase {
         XCTAssertEqual(adjacentDocument(in: docs, from: UUID(), step: -1)?.id, docs[2].id)
         XCTAssertNil(adjacentDocument(in: [], from: nil, step: 1))
     }
+
+    func testRowsPendingDeletionArePassedOver() {
+        let pending: Set<UUID> = [docs[1].id]
+        XCTAssertEqual(
+            adjacentDocument(in: docs, from: docs[0].id, step: 1) { pending.contains($0.id) }?.id, docs[2].id)
+        XCTAssertEqual(
+            adjacentDocument(in: docs, from: docs[2].id, step: -1) { pending.contains($0.id) }?.id, docs[0].id)
+    }
 }

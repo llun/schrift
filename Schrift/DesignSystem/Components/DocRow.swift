@@ -321,8 +321,6 @@ struct DocRow: View {
     .environment(LocalizationStore())
 }
 
-/// The stacked layout, which only appears at accessibility text sizes — the
-/// branch a title would otherwise truncate to "Q…" in.
 #Preview("Selected (Mac sidebar)") {
     VStack(spacing: 0) {
         DocRow(emoji: "📄", title: "Q3 Planning", pinned: true, reach: .restricted, date: "3 days ago")
@@ -347,6 +345,8 @@ struct DocRow: View {
     .preferredColorScheme(.dark)
 }
 
+/// The stacked layout, which only appears at accessibility text sizes — the
+/// branch a title would otherwise truncate to "Q…" in.
 #Preview("Accessibility size") {
     VStack(spacing: 0) {
         DocRow(emoji: "📄", title: "Q3 Planning", pinned: true, reach: .restricted, date: "3 days ago")
