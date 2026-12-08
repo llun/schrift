@@ -1,0 +1,35 @@
+SchriftTests/DesignSystem/Components/ControlGeometryTests.swift
+  s_5c24cc7d657e9b::t_3511908dcc160e 123-142
+Schrift/DesignSystem/Components/TextField.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 76,80,87
+Schrift/DesignSystem/Components/Button.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 104,114-118,140-143,172-173,176-177,190-194,207
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_3511908dcc160e 197-200,202-205
+docs/design-system.md
+  s_5c24cc7d657e9b::t_3511908dcc160e 436-437
+Schrift/DesignSystem/Tokens/DocsSpacing.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 26-38
+Schrift/DesignSystem/Components/Switch.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 13-14
+Schrift/DesignSystem/Components/IconButton.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 79-100,106-108,111-113,115-117,133-134,137,144-149,162
+Schrift/DesignSystem/Components/SearchField.swift
+  s_5c24cc7d657e9b::t_fe3e138dc799c2 17,20,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "15331b7b14706e04dd5139b075d47dd6d520ba57",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
