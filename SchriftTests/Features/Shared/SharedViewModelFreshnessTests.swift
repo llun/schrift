@@ -61,6 +61,19 @@ final class SharedViewModelFreshnessTests: XCTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "GET"), 3, "direct loads (replay, migration) always fetch")
     }
 
+    func testMarkingTheListStaleMakesTheNextPassiveReloadFetch() async {
+        let recorder = RequestRecorder()
+        stubEmptyList(recorder)
+        let viewModel = makeViewModel()
+
+        await viewModel.loadIfStale(sessionGeneration: 0)
+        clock = clock.addingTimeInterval(5)
+        viewModel.markListStale()
+        await viewModel.loadIfStale(sessionGeneration: 0)
+
+        XCTAssertEqual(recorder.count(ofMethod: "GET"), 2, "a list marked stale must refetch inside the window")
+    }
+
     func testPassiveReloadAfterTheWindowFetches() async {
         let recorder = RequestRecorder()
         stubEmptyList(recorder)

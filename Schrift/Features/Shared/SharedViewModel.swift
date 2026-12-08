@@ -211,6 +211,12 @@ final class SharedViewModel {
         showsDocumentList && rawDocuments.isEmpty && errorKey == nil
     }
 
+    /// The next passive check fetches even inside the window: the Mac sidebar keeps this list on
+    /// screen beside the editor, so a rename made there is not a reason the window knows about.
+    func markListStale() {
+        freshness.invalidate()
+    }
+
     /// The passive on-appear entry: skips the fetch when the last successful one is recent and
     /// the availability token is unchanged. Pull-to-refresh and other callers use `load()`.
     func loadIfStale(sessionGeneration: Int) async {

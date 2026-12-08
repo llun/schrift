@@ -33,7 +33,18 @@ struct HomeSplitView: View {
                             viewModel: sharedViewModel, serverHost: serverHost,
                             signInGeneration: signInGeneration,
                             onOpenDocument: { selectedRoute = DocumentEditorRoute(document: $0) },
-                            selectedDocumentID: selectedRoute?.document.id)
+                            selectedDocumentID: selectedRoute?.document.id
+                        )
+                        // New doc stays in the title bar and on ⌘N here too; the new document
+                        // is the user's own, so the sidebar moves to Documents to show it.
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                NewDocumentToolbarButton(action: createDocumentFromShared)
+                                    .disabled(viewModel.isCreatingDocument)
+                            }
+                        }
+                        .focusedSceneValue(
+                            \.newDocument, viewModel.isCreatingDocument ? nil : { createDocumentFromShared() })
                     } else {
                         documentList
                     }
@@ -50,6 +61,7 @@ struct HomeSplitView: View {
                 if old != nil, new != nil {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
+                    refreshSharedList()
                 }
             }
         } detail: {
@@ -72,6 +84,7 @@ struct HomeSplitView: View {
                     onDeleted: {
                         self.selectedRoute = nil
                         Task { await viewModel.load() }
+                        refreshSharedList()
                     },
                     onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
                     onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
@@ -121,6 +134,21 @@ struct HomeSplitView: View {
         #else
             nil
         #endif
+    }
+
+    private func createDocumentFromShared() {
+        source = .documents
+        createDocument()
+    }
+
+    /// The Mac sidebar keeps the Shared list mounted beside the editor, so its freshness window
+    /// would hide a rename or delete made there; the iPad has no Shared list here.
+    private func refreshSharedList() {
+        guard let sharedViewModel else { return }
+        sharedViewModel.markListStale()
+        if source == .shared {
+            Task { await sharedViewModel.loadIfStale(sessionGeneration: signInGeneration) }
+        }
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.

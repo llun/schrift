@@ -184,10 +184,10 @@ private struct AuthenticatedHomeContainer: View {
     }
 
     private var signedInContent: some View {
-        // One shell for both idioms. The size-class split now lives inside the
-        // documents tab (list-and-detail on a regular width, push on a compact
-        // one), so iPad keeps the tab bar it used to have no way to show — and
-        // with it Search, Shared, Profile and sign-out.
+        // One shell for iPhone and iPad (the Mac swaps the tab bar for sidebar sources inside
+        // MainTabView). The size-class split lives inside the documents tab (list-and-detail on
+        // a regular width, push on a compact one), so iPad keeps the tab bar and with it Search,
+        // Shared, Profile and sign-out.
         MainTabView(
             viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
             // Answering the re-login sheet can change *which account* this is, and this

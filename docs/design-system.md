@@ -297,7 +297,9 @@
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
-> `.contextMenuPreview` content shape. `SharedRow` is unchanged by this change.
+> `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
+> Mac sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
+> (`MacSidebarSources`) take the same fill when chosen.
 
 > **Revised: 2026-11-01 — The theme picker previews each theme as a small document.** The
 > "Aa" swatch per theme is replaced by a specimen drawn through that theme's own
@@ -710,7 +712,8 @@
 >
 > **Revised: 2026-10-04 (Search reachable from Home; Profile final).**
 >
-> - **`MainTabView`** is the system `TabView` for both idioms, with three ordinary
+> - **`MainTabView`** is the system `TabView` on iPhone and iPad (the Mac uses its
+>   sidebar sources and a Settings sheet instead), with three ordinary
 >   tabs: Schrift/Home, Shared, Profile. Profile is the final primary tab and
 >   keeps its Account destination. No tab has the search role. The system still
 >   supplies Liquid Glass, safe areas, the iPad tab strip and

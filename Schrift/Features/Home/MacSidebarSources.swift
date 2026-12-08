@@ -60,3 +60,12 @@ extension View {
         }
     }
 }
+
+#Preview("Light") {
+    MacSidebarSources(selection: .constant(.documents)).environment(LocalizationStore())
+}
+
+#Preview("Dark") {
+    MacSidebarSources(selection: .constant(.shared)).environment(LocalizationStore())
+        .preferredColorScheme(.dark)
+}

@@ -104,6 +104,7 @@ struct SharedRow: View {
         )
         // Enrichment not loaded: DocIcon fallback, same height.
         SharedRow(title: "Bibliography", subtitle: "Shared · Last week")
+        SharedRow(title: "Open beside the Mac sidebar", subtitle: "Shared · Today", selected: true)
         SharedRow(
             title: "Meeting notes", subtitle: "Shared by Charlie Saris · Yesterday",
             sharedByName: "Charlie Saris", memberNames: ["Charlie Saris"])

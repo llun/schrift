@@ -4,8 +4,8 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The Mac title bar: the app name after the window controls, over the sidebar and the
-/// document alike, and the window's unified toolbar. iPhone and iPad keep their own bars.
+/// The Mac title bar: the app name after the window controls, in the row where the system draws
+/// the sidebar's and the open document's navigation items. iPhone and iPad keep their own bars.
 extension View {
     func macTitleBar() -> some View {
         #if targetEnvironment(macCatalyst)
@@ -20,7 +20,7 @@ extension View {
     private struct MacTitleBar: ViewModifier {
         @Environment(\.docsTheme) private var theme
 
-        /// The unified title bar's height; the traffic lights sit centred in it.
+        /// The title bar row the navigation items are carried into; the traffic lights sit centred in it.
         private let height: CGFloat = 52
         /// Clears the three window controls.
         private let titleLeading: CGFloat = 86

@@ -65,6 +65,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // Shared
     case shared_title = "shared.title"  // "Shared"
+    case mac_sidebar_documents = "mac.sidebar.documents"  // "Documents" — the Mac sidebar's own-documents source
     case shared_count_one = "shared.count.one"  // "%d document"
     case shared_count_other = "shared.count.other"  // "%d documents"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.
@@ -403,7 +404,6 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Profile
     case profile_title = "profile.title"  // "Profile"
     case settings_title = "settings.title"  // "Settings" — the Mac Settings sheet and its ⌘, menu item
-    case mac_sidebar_documents = "mac.sidebar.documents"  // "Documents" — the Mac sidebar's own-documents source
     case profile_user = "profile.user"  // "User"
     case profile_prefs = "profile.prefs"  // "Preferences"
     case profile_prefs_footer = "profile.prefs_footer"
