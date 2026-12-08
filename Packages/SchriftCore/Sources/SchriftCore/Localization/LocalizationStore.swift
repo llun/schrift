@@ -41,12 +41,24 @@ public final class LocalizationStore {
     }
 
     public subscript(_ key: L10nKey) -> String {
-        Self.resolve(key, in: Strings.table(for: language))
+        Self.resolve(key, language: language, clickWording: Self.usesClickWording)
+    }
+
+    /// Mac says "click" where iOS says "tap" (`ClickStrings`).
+    #if targetEnvironment(macCatalyst)
+        static let usesClickWording = true
+    #else
+        static let usesClickWording = false
+    #endif
+
+    nonisolated static func resolve(_ key: L10nKey, language: AppLanguage, clickWording: Bool) -> String {
+        if clickWording, let click = ClickStrings.table(for: language)[key] { return click }
+        return resolve(key, in: Strings.table(for: language))
     }
 
     /// A key `table` omits reads in English, and one English lacks too reads as its raw key, so a
     /// missing translation never shows as an empty string.
-    public static func resolve(_ key: L10nKey, in table: [L10nKey: String]) -> String {
+    public nonisolated static func resolve(_ key: L10nKey, in table: [L10nKey: String]) -> String {
         table[key] ?? Strings_en.table[key] ?? key.rawValue
     }
 
