@@ -76,20 +76,45 @@ enum IconButtonStyleResolver {
     }
 }
 
+/// What an icon button paints under the Mac pointer: the muted surface where it has no fill of
+/// its own, a light shade over a soft button that is already muted.
+enum ControlHoverFill: Equatable {
+    case muted
+    case shade
+}
+
+extension IconButtonStyleResolver {
+    static func hoverFill(variant: IconButtonVariant) -> ControlHoverFill {
+        variant == .soft ? .shade : .muted
+    }
+}
+
+extension View {
+    /// Tracks the pointer over the control on Mac only; elsewhere `isHovered` stays false.
+    func macHover(_ isHovered: Binding<Bool>, enabled: Bool = true) -> some View {
+        onHover { hovering in
+            isHovered.wrappedValue = DocsPlatform.isMac && enabled && hovering
+        }
+    }
+}
+
 enum IconButtonSize {
     case small
     case medium
     case large
 
-    /// All sizes share a circular 44pt control; the size axis changes the glyph only.
-    var box: CGFloat { DocsSpacing.rowMinHeight }
+    /// All sizes share one circular control (`DocsSpacing.controlHeight`); the size axis changes
+    /// the glyph only.
+    var box: CGFloat { DocsSpacing.controlHeight }
 
     /// Glyph point size.
-    var glyph: CGFloat {
+    var glyph: CGFloat { glyph(mac: DocsPlatform.isMac) }
+
+    func glyph(mac: Bool) -> CGFloat {
         switch self {
-        case .small: return 20
-        case .medium: return 24
-        case .large: return 26
+        case .small: return mac ? 14 : 20
+        case .medium: return mac ? 16 : 24
+        case .large: return mac ? 18 : 26
         }
     }
 }
@@ -105,15 +130,23 @@ struct IconButton: View {
     var isDisabled: Bool = false
     var action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         let style = IconButtonStyleResolver.style(variant: variant, color: color, isDisabled: isDisabled, theme: theme)
+        let hover = isHovered ? IconButtonStyleResolver.hoverFill(variant: variant) : nil
         Button(action: action) {
             // A fixed glyph stays centered inside the circular control at every
             // text size. VoiceOver reads the control's explicit label.
             MaterialSymbol(icon, size: size.glyph, fill: filled, scales: false)
                 .frame(width: size.box, height: size.box)
                 .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
-                .background(Color(lightHex: style.backgroundLightHex, darkHex: style.backgroundDarkHex) ?? .clear)
+                .background(
+                    hover == .muted
+                        ? theme.colors.surfaceMuted
+                        : Color(lightHex: style.backgroundLightHex, darkHex: style.backgroundDarkHex) ?? .clear
+                )
+                .overlay(hover == .shade ? theme.colors.textPrimary.opacity(0.06) : .clear)
                 .overlay(
                     Circle()
                         .strokeBorder(
@@ -126,6 +159,7 @@ struct IconButton: View {
         .buttonStyle(.plain)
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
+        .macHover($isHovered, enabled: !isDisabled)
         .accessibilityLabel(label)
     }
 }

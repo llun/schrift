@@ -14,10 +14,10 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: DocsSpacing.spaceXS) {
-            MaterialSymbol(icon, size: 20)
+            MaterialSymbol(icon, size: DocsPlatform.isMac ? 16 : 20)
                 .foregroundStyle(theme.colors.textTertiary)
             TextField(placeholder, text: $text)
-                .font(DocsFont.callout)
+                .font(DocsPlatform.isMac ? DocsFont.footnote : DocsFont.callout)
                 .focused($isFocused)
             if !text.isEmpty {
                 IconButton(icon: .cancel, label: loc[.common_clear_search], size: .small, filled: true) {
@@ -26,7 +26,7 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, DocsSpacing.spaceSM)
-        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .frame(minHeight: DocsSpacing.controlHeight)
         .background(theme.colors.surfaceSunken)
         .clipShape(Capsule())
         .onAppear {

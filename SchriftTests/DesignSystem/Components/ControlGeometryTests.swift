@@ -120,6 +120,26 @@ final class ControlGeometryTests: XCTestCase {
         XCTAssertGreaterThan(measured(notice.dynamicTypeSize(.accessibility5)).height, 44)
     }
 
+    func testMacControlsUseTheRegularMacSize() {
+        // CI runs on iOS, so the Mac values are pinned through the platform argument.
+        XCTAssertEqual(DocsSpacing.controlHeight(mac: true), 28)
+        XCTAssertEqual(DocsSpacing.controlHeight(mac: false), DocsSpacing.rowMinHeight)
+        XCTAssertEqual(DocsSpacing.controlHeight, 44, "iOS keeps the touch floor")
+        XCTAssertEqual([IconButtonSize.small, .medium, .large].map { $0.glyph(mac: true) }, [14, 16, 18])
+        XCTAssertEqual([IconButtonSize.small, .medium, .large].map { $0.glyph(mac: false) }, [20, 24, 26])
+        for size in [ButtonSize.small, .medium, .large] {
+            XCTAssertEqual(size.fontSize(mac: true), 13)
+            XCTAssertEqual(size.iconSize(mac: true), 16)
+        }
+        XCTAssertEqual([ButtonSize.small, .medium, .large].map { $0.fontSize(mac: false) }, [13, 14, 16])
+    }
+
+    func testHoverPaintsTheMutedSurfaceUnlessTheButtonIsAlreadyMuted() {
+        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .ghost), .muted)
+        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .outline), .muted)
+        XCTAssertEqual(IconButtonStyleResolver.hoverFill(variant: .soft), .shade)
+    }
+
     func testTextControlsCanGrowAtAccessibilitySizes() {
         let button = measured(DocsButton(title: "Save", action: {}).dynamicTypeSize(.accessibility5))
         let field = measured(DocsTextField(text: .constant("Document")).dynamicTypeSize(.accessibility5))

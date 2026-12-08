@@ -73,18 +73,18 @@ struct DocsTextField: View {
 
             HStack(spacing: DocsSpacing.spaceXS) {
                 if let icon {
-                    MaterialSymbol(icon, size: 20)
+                    MaterialSymbol(icon, size: DocsPlatform.isMac ? 16 : 20)
                         .foregroundStyle(theme.colors.textTertiary)
                 }
                 TextField(placeholder, text: $text)
-                    .font(DocsFont.callout)
+                    .font(DocsPlatform.isMac ? DocsFont.footnote : DocsFont.callout)
                     .focused($isFocused)
                     .disabled(isDisabled)
             }
             .padding(.horizontal, DocsSpacing.spaceSM)
             // minHeight, not height: the field has to grow with Dynamic Type
             // rather than clip the text it exists to show.
-            .frame(minHeight: DocsSpacing.rowMinHeight)
+            .frame(minHeight: DocsSpacing.controlHeight)
             // Disabled fields sink to the sunken surface (reference); enabled stay white.
             .background(isDisabled ? theme.colors.surfaceSunken : theme.colors.surfacePage)
             .clipShape(RoundedRectangle(cornerRadius: DocsRadius.sm))

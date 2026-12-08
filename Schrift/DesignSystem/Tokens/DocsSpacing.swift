@@ -23,4 +23,17 @@ enum DocsSpacing {
     static let rowMinHeight: CGFloat = 44
     static let gutter: CGFloat = 16
     static let gutterGrouped: CGFloat = 20
+
+    /// Height of the app's own controls (buttons, icon buttons, text and search fields): the Mac
+    /// regular size there, the touch floor elsewhere. Rows keep `rowMinHeight` on every platform.
+    static let controlHeight = controlHeight(mac: DocsPlatform.isMac)
+    static func controlHeight(mac: Bool) -> CGFloat { mac ? 28 : rowMinHeight }
+}
+
+enum DocsPlatform {
+    #if targetEnvironment(macCatalyst)
+        static let isMac = true
+    #else
+        static let isMac = false
+    #endif
 }
