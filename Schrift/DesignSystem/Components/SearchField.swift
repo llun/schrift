@@ -8,6 +8,8 @@ struct SearchField: View {
     /// When true, the field takes keyboard focus as it appears (reference
     /// `autoFocus`, used on the Search tab for one-tap search entry).
     var autoFocus: Bool = false
+    /// Each change takes keyboard focus (the Mac's Search documents command).
+    var focusRequest: Int = 0
 
     @FocusState private var isFocused: Bool
     @Environment(LocalizationStore.self) private var loc
@@ -29,6 +31,7 @@ struct SearchField: View {
         .frame(minHeight: DocsSpacing.rowMinHeight)
         .background(theme.colors.surfaceSunken)
         .clipShape(Capsule())
+        .onChange(of: focusRequest) { isFocused = true }
         .onAppear {
             // Defer off the current run loop so the field is in the responder
             // chain before we request focus (onAppear-synchronous focus is dropped).

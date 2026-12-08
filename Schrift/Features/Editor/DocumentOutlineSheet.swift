@@ -246,12 +246,22 @@ struct DocumentOutlinePresentation: ViewModifier {
     let onDismiss: () -> Void
     let onSelectHeading: (UUID) -> Void
     var onQueryMatch: ((EditorScrollTarget) -> Void)? = nil
+    /// An editor under a pushed one, or in a tab not selected, stays alive: the menu bar's Find
+    /// must reach only the one on screen.
+    @State private var isOnScreen = false
 
     func body(content: Content) -> some View {
         content
             .background {
-                DocumentFindShortcut(title: findShortcutTitle, isEnabled: findShortcutEnabled, action: onFindShortcut)
+                // On the Mac the Edit menu's Find in this document carries Command-F instead.
+                #if !targetEnvironment(macCatalyst)
+                    DocumentFindShortcut(
+                        title: findShortcutTitle, isEnabled: findShortcutEnabled, action: onFindShortcut)
+                #endif
             }
+            .onAppear { isOnScreen = true }
+            .onDisappear { isOnScreen = false }
+            .focusedSceneValue(\.findInDocument, isOnScreen && findShortcutEnabled ? onFindShortcut : nil)
             .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
                 DocumentOutlineSheet(
                     documentTitle: documentTitle, blocks: blocks, focusesFind: focusesFind, onScroll: onScroll,

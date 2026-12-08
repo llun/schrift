@@ -1,0 +1,66 @@
+import SwiftUI
+import UIKit
+
+/// What the menu bar can run, published by the screen that owns each action through
+/// `focusedSceneValue`. Nil when that screen is not on screen or cannot run it now.
+extension FocusedValues {
+    @Entry var newDocument: (() -> Void)?
+    @Entry var searchDocuments: (() -> Void)?
+    @Entry var findInDocument: (() -> Void)?
+}
+
+/// The Mac menu bar: New doc replaces New Window (one window only), Find in the Edit menu, and a
+/// Format menu. Format sends the standard toggle actions up the responder chain, which the
+/// editor's text view turns into its own marks and refuses where it cannot format.
+struct MacMenuCommands: Commands {
+    let loc: LocalizationStore
+    @FocusedValue(\.newDocument) private var newDocument
+    @FocusedValue(\.searchDocuments) private var searchDocuments
+    @FocusedValue(\.findInDocument) private var findInDocument
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button(loc[.home_newdoc]) { newDocument?() }
+                .keyboardShortcut("n")
+                .disabled(newDocument == nil)
+        }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button(loc[.outline_find_placeholder]) { findInDocument?() }
+                .keyboardShortcut("f")
+                .disabled(findInDocument == nil)
+            Button(loc[.home_search_documents]) { searchDocuments?() }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(searchDocuments == nil)
+        }
+        CommandMenu(loc[.native_editor_table_format]) {
+            Button(loc[.editor_format_bold]) {
+                send(#selector(UIResponderStandardEditActions.toggleBoldface(_:)))
+            }
+            .keyboardShortcut("b")
+            Button(loc[.editor_format_italic]) {
+                send(#selector(UIResponderStandardEditActions.toggleItalics(_:)))
+            }
+            .keyboardShortcut("i")
+            Button(loc[.native_editor_format_underline]) {
+                send(#selector(UIResponderStandardEditActions.toggleUnderline(_:)))
+            }
+            .keyboardShortcut("u")
+        }
+    }
+
+    private func send(_ action: Selector) {
+        UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
+    }
+}
+
+extension Scene {
+    /// The menu bar commands on the Mac; iPhone and iPad keep their key commands as they are.
+    func macMenuCommands(_ loc: LocalizationStore) -> some Scene {
+        #if targetEnvironment(macCatalyst)
+            return commands { MacMenuCommands(loc: loc) }
+        #else
+            return self
+        #endif
+    }
+}

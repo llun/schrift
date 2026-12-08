@@ -31,6 +31,11 @@ struct DocumentListView: View {
     @State private var documentPendingMove: Document?
     /// Which row's swipe strip is open. List-wide, so opening one closes the rest.
     @State private var swipe = SwipeRevealState<UUID>()
+    /// Bumped by the Search documents command to focus the inline field.
+    @State private var searchFocusRequest = 0
+    /// A tab not selected, or a list under a pushed editor, stays alive: the menu bar commands
+    /// must not reach it there.
+    @State private var isOnScreen = false
 
     private var isOffline: Bool { viewModel.isOffline || workOffline }
     /// Display-only: the path/transport evidence is debounced so a slow or flaky load cannot
@@ -48,6 +53,14 @@ struct DocumentListView: View {
     private var isSearchShown: Bool {
         !viewModel.availability.isOffline
             && !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The menu bar's Search documents: the compact shortcut opens Search, the inline field takes
+    /// focus; nil while that field is disabled offline.
+    private var searchDocumentsCommand: (() -> Void)? {
+        if let onSearchTap { return onSearchTap }
+        if viewModel.availability.isOffline { return nil }
+        return { searchFocusRequest += 1 }
     }
 
     /// Identity of what the Pinned and Recent sections show; the animation trigger.
@@ -183,6 +196,10 @@ struct DocumentListView: View {
         .onChange(of: viewModel.searchQuery) {
             Task { await viewModel.search() }
         }
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .focusedSceneValue(\.newDocument, isOnScreen && !viewModel.isCreatingDocument ? onNewDocument : nil)
+        .focusedSceneValue(\.searchDocuments, isOnScreen ? searchDocumentsCommand : nil)
     }
 
     @ViewBuilder
@@ -210,9 +227,12 @@ struct DocumentListView: View {
                 // Offline it still opens Search, which then looks through this device's documents.
                 .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_local_only] : "")
             } else {
-                SearchField(text: $viewModel.searchQuery, placeholder: loc[.home_search_documents])
-                    .disabled(viewModel.availability.isOffline)
-                    .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_explanation] : "")
+                SearchField(
+                    text: $viewModel.searchQuery, placeholder: loc[.home_search_documents],
+                    focusRequest: searchFocusRequest
+                )
+                .disabled(viewModel.availability.isOffline)
+                .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_explanation] : "")
             }
             // The inline field is the server's search and stays unavailable offline; the compact
             // shortcut opens the Search screen, which searches this device instead.

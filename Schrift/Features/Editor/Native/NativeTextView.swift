@@ -192,10 +192,15 @@ final class NativeTextView: UITextView {
             ])
         }
         if inputCoordinator?.canFormat == true {
+            // On the Mac the Format menu carries Command-B/I/U (through `toggleBoldface:` and the rest).
+            #if !targetEnvironment(macCatalyst)
+                commands.append(contentsOf: [
+                    UIKeyCommand(input: "b", modifierFlags: .command, action: #selector(nativeBold)),
+                    UIKeyCommand(input: "i", modifierFlags: .command, action: #selector(nativeItalic)),
+                    UIKeyCommand(input: "u", modifierFlags: .command, action: #selector(nativeUnderline)),
+                ])
+            #endif
             commands.append(contentsOf: [
-                UIKeyCommand(input: "b", modifierFlags: .command, action: #selector(nativeBold)),
-                UIKeyCommand(input: "i", modifierFlags: .command, action: #selector(nativeItalic)),
-                UIKeyCommand(input: "u", modifierFlags: .command, action: #selector(nativeUnderline)),
                 UIKeyCommand(input: "x", modifierFlags: [.command, .shift], action: #selector(nativeStrikethrough)),
                 UIKeyCommand(input: "e", modifierFlags: .command, action: #selector(nativeInlineCode)),
                 UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(nativeLink)),
