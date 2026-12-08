@@ -4,25 +4,12 @@ import SwiftUI
     import UIKit
 #endif
 
-/// On the Mac, the system tab bar and window title are laid out in the space the split view's
-/// full-height sidebar leaves free, so on Home they sat over the document column but on Shared
-/// and Profile over the whole window. The Mac draws its own row instead: the app name after the
-/// window controls and the tab switcher centred in the window, the same on every tab. An empty
-/// unified toolbar keeps the title bar one height whatever the tab holds. iPhone and iPad keep
-/// the system tab bar.
+/// The Mac title bar: the app name after the window controls, over the sidebar and the
+/// document alike, and the window's unified toolbar. iPhone and iPad keep their own bars.
 extension View {
-    func macTitleBar(selection: Binding<AppTab>, labels: [(AppTab, String)]) -> some View {
+    func macTitleBar() -> some View {
         #if targetEnvironment(macCatalyst)
-            modifier(MacTitleBar(selection: selection, labels: labels))
-        #else
-            self
-        #endif
-    }
-
-    /// Applied to each tab's root: the Mac's own switcher replaces the system tab bar.
-    @ViewBuilder func hidingSystemTabBarOnMac() -> some View {
-        #if targetEnvironment(macCatalyst)
-            toolbar(.hidden, for: .tabBar)
+            modifier(MacTitleBar())
         #else
             self
         #endif
@@ -31,8 +18,6 @@ extension View {
 
 #if targetEnvironment(macCatalyst)
     private struct MacTitleBar: ViewModifier {
-        @Binding var selection: AppTab
-        let labels: [(AppTab, String)]
         @Environment(\.docsTheme) private var theme
 
         /// The unified title bar's height; the traffic lights sit centred in it.
@@ -43,22 +28,13 @@ extension View {
         func body(content: Content) -> some View {
             content
                 .overlay(alignment: .top) {
-                    ZStack {
-                        Picker(selection: $selection) {
-                            ForEach(labels, id: \.0) { Text($0.1).tag($0.0) }
-                        } label: {
-                            EmptyView()
-                        }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
-                        HStack {
-                            Text(appName)
-                                .font(DocsFont.headline)
-                                .foregroundStyle(theme.colors.textPrimary)
-                                .padding(.leading, titleLeading)
-                                .accessibilityHidden(true)
-                            Spacer()
-                        }
+                    HStack {
+                        Text(appName)
+                            .font(DocsFont.headline)
+                            .foregroundStyle(theme.colors.textPrimary)
+                            .padding(.leading, titleLeading)
+                            .accessibilityHidden(true)
+                        Spacer()
                     }
                     .frame(height: height)
                     .ignoresSafeArea(edges: .top)
@@ -72,13 +48,12 @@ extension View {
                 ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Schrift"
         }
 
-        /// Signed out, the window goes back to the system title.
+        /// The window title stays hidden while signed in: the app name is drawn above, beside the
+        /// sidebar's own items. No toolbar is set, so the system carries the sidebar's and the
+        /// open document's navigation items into the title bar row itself.
         private func configureTitleBars(customRow: Bool) {
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                guard let titlebar = scene.titlebar else { continue }
-                titlebar.titleVisibility = customRow ? .hidden : .visible
-                titlebar.toolbar = customRow ? NSToolbar(identifier: "schrift.main") : nil
-                titlebar.toolbarStyle = customRow ? .unified : .automatic
+                scene.titlebar?.titleVisibility = customRow ? .hidden : .visible
             }
         }
     }

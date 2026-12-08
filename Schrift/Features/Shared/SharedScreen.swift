@@ -2,11 +2,14 @@ import SwiftUI
 
 struct SharedScreen: View {
     @Environment(\.docsTheme) private var theme
+    @Environment(\.docsCanvasRole) private var canvasRole
     @Bindable var viewModel: SharedViewModel
     let serverHost: String
     /// `SessionStore.signInGeneration`: a re-login reloads even inside the freshness window.
     let signInGeneration: Int
     var onOpenDocument: (Document) -> Void
+    /// The document open beside the list (Mac sidebar). Its row is filled.
+    var selectedDocumentID: UUID? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,6 +98,7 @@ struct SharedScreen: View {
                                 // (and un-strikes on undo) with no list fetch.
                                 pendingDelete: viewModel.isDeletePending(document),
                                 pendingDeleteLabel: loc[.docrow_pending_delete],
+                                selected: document.id == selectedDocumentID,
                                 onTap: {
                                     if viewModel.isDeletePending(document) {
                                         documentPendingUndo = document
@@ -143,7 +147,7 @@ struct SharedScreen: View {
         // Claim the full width the removed NavBar used to define, or the
         // screen sizes to its widest child and starves the title.
         .frame(maxWidth: .infinity)
-        .background(theme.colors.surfacePage)
+        .background(canvasRole == .sidebar ? theme.colors.surfaceSunken : theme.colors.surfacePage)
         .pendingDeleteUndoAlert(for: $documentPendingUndo) { document in
             viewModel.undoPendingDelete(document)
         }

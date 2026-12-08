@@ -360,6 +360,8 @@ enum Strings_nl {
 
         // Profile
         .profile_title: "Profiel",
+        .settings_title: "Instellingen",
+        .mac_sidebar_documents: "Documenten",
         .profile_user: "Gebruiker",
         .profile_prefs: "Voorkeuren",
         .profile_prefs_footer:

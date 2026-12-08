@@ -16,6 +16,8 @@ struct SharedRow: View {
     /// `LocalizationStore`) and folded into the composed label — the glyph itself is
     /// `accessibilityHidden`, so it is otherwise invisible to VoiceOver.
     var pendingDeleteLabel: String = ""
+    /// The document open beside the list (Mac sidebar): a soft brand fill marks the row.
+    var selected: Bool = false
     var onTap: (() -> Void)? = nil
 
     /// Same base and `relativeTo:` as `DocIcon`'s own scale, so the two leading states measure
@@ -65,6 +67,10 @@ struct SharedRow: View {
             .padding(.horizontal, DocsSpacing.spaceBase)
             .frame(minHeight: DocsSpacing.rowMinHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                selected ? theme.colors.brandFillSubtle : .clear,
+                in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -76,7 +82,7 @@ struct SharedRow: View {
             ([title] + (pendingDelete && !pendingDeleteLabel.isEmpty ? [pendingDeleteLabel] : [])
                 + [subtitle] + (pendingDelete ? [] : faces.trailing)).joined(separator: ", ")
         )
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

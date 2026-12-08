@@ -68,7 +68,8 @@ struct ProfileScreen: View {
         // screen sizes to its widest child and starves the title.
         .frame(maxWidth: .infinity)
         .background(theme.colors.surfacePage)
-        .navigationTitle(loc[.profile_title])
+        // On the Mac this screen is the Settings sheet (⌘,).
+        .navigationTitle(loc[DocsPlatform.isMac ? .settings_title : .profile_title])
         // Keyed on the session, not just on appearing. The re-login sheet is presented
         // *over* this screen, so a plain `.task` never re-runs after it is answered — and
         // the view model is `@State` in `MainTabView`, which survives the sheet too. Left

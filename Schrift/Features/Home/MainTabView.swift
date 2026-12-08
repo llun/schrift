@@ -34,6 +34,7 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .docs
     @State private var docsPath = NavigationPath()
     @State private var sharedPath = NavigationPath()
+    @State private var showsSettings = false
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -85,30 +86,59 @@ struct MainTabView: View {
     }
 
     var body: some View {
+        if DocsPlatform.isMac {
+            macShell
+        } else {
+            tabShell
+        }
+    }
+
+    /// The Mac has no tab bar: one split view whose sidebar leads with Documents and Shared, and
+    /// Profile becomes the Settings sheet (⌘,).
+    private var macShell: some View {
+        HomeSplitView(
+            viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
+            signInGeneration: signInGeneration, sharedViewModel: sharedViewModel
+        )
+        .macTitleBar()
+        .sheet(isPresented: $showsSettings) {
+            NavigationStack {
+                profileScreen
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(loc[.common_close]) { showsSettings = false }
+                                .keyboardShortcut(.cancelAction)
+                        }
+                    }
+            }
+            .frame(minWidth: 560, idealWidth: 560, minHeight: 520, idealHeight: 520)
+        }
+        .focusedSceneValue(\.openSettings, { showsSettings = true })
+    }
+
+    private var tabShell: some View {
         TabView(selection: $selectedTab) {
             Tab(value: AppTab.docs) {
-                docsTab.hidingSystemTabBarOnMac()
+                docsTab
             } label: {
                 tabLabel(loc[.home_title], icon: .description)
             }
 
             Tab(value: AppTab.shared) {
-                sharedTab.hidingSystemTabBarOnMac()
+                sharedTab
             } label: {
                 tabLabel(loc[.shared_title], icon: .group)
             }
 
             Tab(value: AppTab.profile) {
-                profileTab.hidingSystemTabBarOnMac()
+                profileTab
             } label: {
                 tabLabel(loc[.common_profile], icon: .account_circle)
             }
         }
         .tint(theme.colors.brandFill)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .macTitleBar(
-            selection: $selectedTab,
-            labels: [(.docs, loc[.home_title]), (.shared, loc[.shared_title]), (.profile, loc[.common_profile])])
     }
 
     // MARK: - Tabs
@@ -174,31 +204,34 @@ struct MainTabView: View {
     /// Profile pushes its account detail and the attachments list. No explicit
     /// path binding: nothing needs to drive either programmatically.
     private var profileTab: some View {
-        NavigationStack {
-            ProfileScreen(
-                viewModel: profileViewModel,
-                serverHost: serverHost,
-                isOffline: viewModel.isOffline,
-                signInGeneration: signInGeneration,
-                onSignOut: onSignOut,
-                onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
-                saveCoordinator: viewModel.saveCoordinator
-            )
-            .navigationDestination(for: ProfileRoute.self) { route in
-                switch route {
-                case .account:
-                    AccountScreen(
-                        user: profileViewModel.user,
-                        serverHost: serverHost,
-                        // The origin the app already derived for the image gate
-                        // — no second source of truth for where the server is.
-                        serverURL: URL(string: serverOrigin)
-                    )
-                case .attachments:
-                    AttachmentsScreen(
-                        viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
-                        signInGeneration: signInGeneration)
-                }
+        NavigationStack { profileScreen }
+    }
+
+    /// Profile and the screens it pushes; the iPhone and iPad tab, and the Mac Settings sheet.
+    private var profileScreen: some View {
+        ProfileScreen(
+            viewModel: profileViewModel,
+            serverHost: serverHost,
+            isOffline: viewModel.isOffline,
+            signInGeneration: signInGeneration,
+            onSignOut: onSignOut,
+            onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
+            saveCoordinator: viewModel.saveCoordinator
+        )
+        .navigationDestination(for: ProfileRoute.self) { route in
+            switch route {
+            case .account:
+                AccountScreen(
+                    user: profileViewModel.user,
+                    serverHost: serverHost,
+                    // The origin the app already derived for the image gate
+                    // — no second source of truth for where the server is.
+                    serverURL: URL(string: serverOrigin)
+                )
+            case .attachments:
+                AttachmentsScreen(
+                    viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
+                    signInGeneration: signInGeneration)
             }
         }
     }

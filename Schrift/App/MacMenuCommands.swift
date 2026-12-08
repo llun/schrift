@@ -7,18 +7,25 @@ extension FocusedValues {
     @Entry var newDocument: (() -> Void)?
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
+    @Entry var openSettings: (() -> Void)?
 }
 
-/// The Mac menu bar: New doc replaces New Window (one window only), Find in the Edit menu, and a
-/// Format menu. Format sends the standard toggle actions up the responder chain, which the
+/// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
+/// only), Find in the Edit menu, and a Format menu. Format sends the standard toggle actions up the responder chain, which the
 /// editor's text view turns into its own marks and refuses where it cannot format.
 struct MacMenuCommands: Commands {
     let loc: LocalizationStore
     @FocusedValue(\.newDocument) private var newDocument
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
+    @FocusedValue(\.openSettings) private var openSettings
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("\(loc[.settings_title])…") { openSettings?() }
+                .keyboardShortcut(",")
+                .disabled(openSettings == nil)
+        }
         CommandGroup(replacing: .newItem) {
             Button(loc[.home_newdoc]) { newDocument?() }
                 .keyboardShortcut("n")
