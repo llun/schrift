@@ -131,10 +131,29 @@ struct MainTabView: View {
                     }
             }
             .frame(minWidth: 560, idealWidth: 560, minHeight: 520, idealHeight: 520)
+            // Handed over explicitly, as RootView does for its re-login sheet.
+            .environment(loc)
             .onAppear { settingsOnScreen.wrappedValue = true }
         }
-        .focusedSceneValue(\.openSettings, reauthenticationPending ? nil : { showsSettings = true })
-        .focusedSceneValue(\.sheetCoversWindow, showsSettings || reauthenticationPending)
+        .onChange(of: reauthenticationPending) { _, pending in
+            if pending { showsSettings = false }
+        }
+        .focusedSceneValue(\.openSettings, reauthenticationPending ? nil : { openSettings() })
+        // What is on screen, not what was asked for: a request refused over another sheet
+        // must not hold the menu commands back.
+        .focusedSceneValue(\.sheetCoversWindow, settingsOnScreen.wrappedValue || reauthenticationPending)
+    }
+
+    /// A request refused because another sheet was up leaves `showsSettings` set with nothing on
+    /// screen, so a repeat is cleared first and re-asked on the next turn of the run loop.
+    private func openSettings() {
+        guard !settingsOnScreen.wrappedValue else { return }
+        guard showsSettings else {
+            showsSettings = true
+            return
+        }
+        showsSettings = false
+        Task { @MainActor in showsSettings = true }
     }
 
     private var tabShell: some View {
