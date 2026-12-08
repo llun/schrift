@@ -23,6 +23,12 @@ struct ButtonStyleHex: Equatable {
 }
 
 enum ButtonStyleResolver {
+    /// Only the ghost (tertiary) button changes under the Mac pointer; the others already read as
+    /// buttons. A disabled button never does, even while the pointer rests on it.
+    static func paintsHover(variant: ButtonVariant, isHovered: Bool, isDisabled: Bool) -> Bool {
+        isHovered && !isDisabled && variant == .tertiary
+    }
+
     // The disabled look is driven purely by lowering opacity at the view level
     // (matching the reference), so the resolver keeps each variant's own colors.
     static func style(variant: ButtonVariant, color: ButtonColor, isDisabled: Bool = false, theme: AppTheme = .white)
@@ -101,7 +107,7 @@ enum ButtonSize {
     case medium
     case large
 
-    var height: CGFloat { DocsSpacing.rowMinHeight }
+    var height: CGFloat { DocsSpacing.controlHeight }
 
     var horizontalPadding: CGFloat {
         switch self {
@@ -111,7 +117,11 @@ enum ButtonSize {
         }
     }
 
-    var fontSize: CGFloat {
+    /// Mac labels are its regular 13pt control text at every size.
+    var fontSize: CGFloat { fontSize(mac: DocsPlatform.isMac) }
+
+    func fontSize(mac: Bool) -> CGFloat {
+        if mac { return 13 }
         switch self {
         case .small: return 13
         case .medium: return 14
@@ -133,7 +143,10 @@ enum ButtonSize {
 
     /// Leading-glyph point size — distinct from (and larger than) the label,
     /// matching the reference `iconSize` per size at weight 500.
-    var iconSize: CGFloat {
+    var iconSize: CGFloat { iconSize(mac: DocsPlatform.isMac) }
+
+    func iconSize(mac: Bool) -> CGFloat {
+        if mac { return 16 }
         switch self {
         case .small: return 18
         case .medium: return 20
@@ -162,8 +175,11 @@ struct DocsButton: View {
     var isDisabled: Bool = false
     var action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         let style = ButtonStyleResolver.style(variant: variant, color: color, isDisabled: isDisabled, theme: theme)
+        let hoverFill = ButtonStyleResolver.paintsHover(variant: variant, isHovered: isHovered, isDisabled: isDisabled)
         Button(action: action) {
             HStack(spacing: size.iconGap) {
                 if let icon {
@@ -176,7 +192,11 @@ struct DocsButton: View {
             .frame(minHeight: size.height)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
-            .background(Color(lightHex: style.backgroundLightHex, darkHex: style.backgroundDarkHex) ?? .clear)
+            .background(
+                hoverFill
+                    ? theme.colors.surfaceMuted
+                    : Color(lightHex: style.backgroundLightHex, darkHex: style.backgroundDarkHex) ?? .clear
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: pill ? DocsRadius.pill : DocsRadius.sm)
                     .strokeBorder(
@@ -189,6 +209,7 @@ struct DocsButton: View {
         }
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
+        .macHover($isHovered)
     }
 }
 
