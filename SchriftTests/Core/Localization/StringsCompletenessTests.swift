@@ -57,6 +57,58 @@ final class StringsCompletenessTests: XCTestCase {
         }
     }
 
+    func testEveryLanguageSaysClickOnTheSameKeys() {
+        // Each Mac "click" string replaces a base string: same keys in every language and the
+        // same format arguments as the base. Only English must differ: Simplified Chinese's
+        // base already uses the Mac word 点按 for some keys.
+        let englishKeys = Set(ClickStrings.table(for: .english).keys)
+        XCTAssertFalse(englishKeys.isEmpty)
+        for language in AppLanguage.allCases {
+            let click = ClickStrings.table(for: language)
+            XCTAssertEqual(Set(click.keys), englishKeys, "\(language.code) click keys differ from English")
+            for (key, text) in click {
+                let base = LocalizationStore.resolve(key, language: language, clickWording: false)
+                if language == .english {
+                    XCTAssertNotEqual(text, base, "click wording unchanged for \(key.rawValue)")
+                }
+                XCTAssertEqual(
+                    argumentList(text), argumentList(base),
+                    "\(language.code) click format-argument mismatch on \(key.rawValue)")
+            }
+        }
+        XCTAssertEqual(
+            LocalizationStore.resolve(.editor_image_external, language: .english, clickWording: true),
+            "External image · click to load")
+        XCTAssertEqual(
+            LocalizationStore.resolve(.editor_image_external, language: .english, clickWording: false),
+            "External image · tap to load")
+    }
+
+    @MainActor
+    func testTheStoreServesTheWordingForThisPlatform() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defaults.removePersistentDomain(forName: #function)
+        let store = LocalizationStore(userDefaults: defaults)
+        store.language = .english
+        #if targetEnvironment(macCatalyst)
+            XCTAssertEqual(store[.editor_image_external], "External image · click to load")
+        #else
+            XCTAssertEqual(store[.editor_image_external], "External image · tap to load")
+        #endif
+    }
+
+    func testNoEnglishStringSaysTapOutsideTheClickTable() {
+        // A new "tap" string would still say "tap" on Mac unless ClickStrings overrides it.
+        let click = ClickStrings.table(for: .english)
+        // VoiceOver's own gesture name, not an instruction to tap.
+        let allowed: Set<L10nKey> = [.sharemember_role_hint]
+        for (key, text) in Strings_en.table where click[key] == nil && !allowed.contains(key) {
+            XCTAssertNil(
+                text.range(of: #"\btap"#, options: [.regularExpression, .caseInsensitive]),
+                "\(key.rawValue) says tap but has no Mac click wording")
+        }
+    }
+
     func testSloveneDefinesExtendedPluralForms() {
         // Slovene is the one language whose plural rules produce two/few, so it
         // must define those forms; ship them or dual/few silently fall back to other.

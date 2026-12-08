@@ -164,6 +164,7 @@ struct IconButton: View {
         .disabled(isDisabled)
         .macHover($isHovered)
         .accessibilityLabel(label)
+        .help(label)
     }
 }
 

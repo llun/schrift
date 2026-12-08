@@ -97,6 +97,7 @@ enum Strings_th {
         .shared_subtitle_shared_by: "แชร์โดย %@ · %@",
         .shared_footer_with:
             "เอกสารที่ผู้อื่นเชิญคุณเข้าร่วม สิทธิ์การเข้าถึงของคุณขึ้นอยู่กับบทบาทของคุณในแต่ละเอกสาร",
+        .shared_empty_title: "ยังไม่มีเอกสารที่แชร์กับคุณ",
         .shared_error_load: "โหลดเอกสารที่แชร์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
         .reach_restricted: "จำกัด",
         .reach_connected: "เชื่อมต่อ",

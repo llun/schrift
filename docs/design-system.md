@@ -286,7 +286,9 @@
 > shows it as the tile and displays the title without it (`docTitleParts`; digits and `#`
 > are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
-> (`docTileTint`) — stable across launches and renames. No new colour token. **Pinned** is a
+> (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
+> marks the document open beside the Mac sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
+> and the selected trait, like the pages drawer's root row. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical
@@ -382,9 +384,11 @@
 > apply to every app-owned surface, including editor text, links, sheets and the
 > iPad sidebar. Profile and Account use open `ListSection` composition: sentence-case
 > labels, 32pt section spacing and ordinary rows, with no enclosing fill, stroke or
-> rounded clip. Purposeful shapes remain for inputs, selected controls, attachment
-> objects and native floating chrome. The editor keeps the available pane width and
-> its normal 16pt body inset; no centered paper card or outer decorative gutter.
+> rounded clip, in a centred column no wider than
+> `DocsSpacing.settingsColumnMaxWidth` (640pt). Purposeful shapes remain for
+> inputs, selected controls, attachment objects and native floating chrome. The
+> editor keeps the available pane width and its normal 16pt body inset; no
+> centered paper card or outer decorative gutter.
 >
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
 > System/Light/Dark). Both new and existing installs default to White. White retains
