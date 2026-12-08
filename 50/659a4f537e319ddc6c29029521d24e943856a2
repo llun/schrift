@@ -1,0 +1,32 @@
+docs/design-system.md
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 289-291
+docs/architecture.md
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 2411
+Schrift/Features/Home/DocumentListView.swift
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 17-18,46-57,115,117-125,260,504,508-544
+  s_5c24cc7d657e9b::t_ab1ebf3c52cb93 545-552
+SchriftTests/Features/Home/SidebarArrowKeysTests.swift
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 1-39
+Schrift/Features/Home/HomeSplitView.swift
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 33-34,92-98
+  s_5c24cc7d657e9b::t_67fcc6eca6bcd3 99-100
+Schrift/DesignSystem/Components/DocRow.swift
+  s_5c24cc7d657e9b::t_d90a5717f61fb1 134-135,195-198,216,324-346
+  s_5c24cc7d657e9b::t_a9541c253214cf 347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "50659a4f537e319ddc6c29029521d24e943856a2",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
