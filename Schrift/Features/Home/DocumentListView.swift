@@ -31,6 +31,9 @@ struct DocumentListView: View {
     @State private var swipe = SwipeRevealState<UUID>()
     /// Bumped by the Search documents command to focus the inline field.
     @State private var searchFocusRequest = 0
+    /// A tab not selected, or a list under a pushed editor, stays alive: the menu bar commands
+    /// must not reach it there.
+    @State private var isOnScreen = false
 
     private var isOffline: Bool { viewModel.isOffline || workOffline }
     /// Display-only: the path/transport evidence is debounced so a slow or flaky load cannot
@@ -169,8 +172,10 @@ struct DocumentListView: View {
         .onChange(of: viewModel.searchQuery) {
             Task { await viewModel.search() }
         }
-        .focusedSceneValue(\.newDocument, viewModel.isCreatingDocument ? nil : onNewDocument)
-        .focusedSceneValue(\.searchDocuments, searchDocumentsCommand)
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .focusedSceneValue(\.newDocument, isOnScreen && !viewModel.isCreatingDocument ? onNewDocument : nil)
+        .focusedSceneValue(\.searchDocuments, isOnScreen ? searchDocumentsCommand : nil)
     }
 
     @ViewBuilder
