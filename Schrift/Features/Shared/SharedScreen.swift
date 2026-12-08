@@ -49,7 +49,20 @@ struct SharedScreen: View {
                     // where a spinner only says "wait".
                     SkeletonList(shape: .shared)
                         .padding(.horizontal, DocsSpacing.gutter)
-                } else if viewModel.showsDocumentList {
+                } else if viewModel.showsEmptyState {
+                    // The footer's explanation moves into the empty state rather than sitting
+                    // under a "0 documents" header.
+                    ContentUnavailableView {
+                        Label {
+                            Text(loc[.shared_empty_title])
+                        } icon: {
+                            MaterialSymbol(.group, size: 52)
+                        }
+                    } description: {
+                        Text(loc[.shared_footer_with])
+                    }
+                    .padding(.top, DocsSpacing.spaceXL)
+                } else if viewModel.showsDocumentList && !viewModel.documents.isEmpty {
                     // Flat, per the handoff: an uppercase count eyebrow over
                     // rows drawn straight on the page, with no grouped card
                     // around them — matching Home's sections rather than the
@@ -102,10 +115,12 @@ struct SharedScreen: View {
                     .padding(.horizontal, DocsSpacing.gutter)
                 }
 
-                Text(loc[.shared_footer_with])
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.textTertiary)
-                    .padding(.horizontal, DocsSpacing.gutterGrouped)
+                if !viewModel.showsEmptyState {
+                    Text(loc[.shared_footer_with])
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.textTertiary)
+                        .padding(.horizontal, DocsSpacing.gutterGrouped)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, DocsSpacing.spaceBase)

@@ -391,9 +391,26 @@ final class SharedViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.documents.isEmpty)
         XCTAssertTrue(viewModel.showsDocumentList)
+        XCTAssertTrue(viewModel.showsEmptyState)
         XCTAssertFalse(viewModel.showsLoadingPlaceholder)
         XCTAssertNil(viewModel.errorKey)
         XCTAssertFalse(viewModel.isOffline)
+    }
+
+    func testEmptyStateNeedsAKnownListWithoutError() async throws {
+        let viewModel = makeViewModel()
+        XCTAssertFalse(viewModel.showsEmptyState, "a never-fetched list is not known to be empty")
+
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
+        }
+        await viewModel.load()
+        XCTAssertFalse(viewModel.showsEmptyState, "a failed load shows its error, not the empty state")
+
+        cache.saveSharedWithMeDocuments([
+            try decodeDocument(id: "11111111-1111-4111-8111-111111111111", title: "Cached Doc")
+        ])
+        XCTAssertFalse(makeViewModel().showsEmptyState, "a list with rows is not empty")
     }
 
     func testLoadSuccessWritesListThrough() async {

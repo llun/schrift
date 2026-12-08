@@ -99,6 +99,7 @@ public enum Strings_en {
         .shared_subtitle_shared_by: "Shared by %@ · %@",
         .shared_footer_with:
             "Documents other people have invited you to. Your access depends on your role on each one.",
+        .shared_empty_title: "Nothing shared with you yet",
         .shared_error_load: "Could not load shared documents. Check your connection and try again.",
         .reach_restricted: "Restricted",
         .reach_connected: "Connected",

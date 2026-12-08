@@ -99,6 +99,7 @@ enum Strings_it {
         .shared_subtitle_shared_by: "Condiviso da %@ · %@",
         .shared_footer_with:
             "Documenti a cui altre persone ti hanno invitato. Il tuo accesso dipende dal ruolo che hai su ciascuno.",
+        .shared_empty_title: "Nessun documento condiviso con te",
         .shared_error_load: "Impossibile caricare i documenti condivisi. Controlla la connessione e riprova.",
         .reach_restricted: "Limitato",
         .reach_connected: "Connesso",
