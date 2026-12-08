@@ -30,7 +30,7 @@ struct MainTabView: View {
     /// Required, not defaulted — see `ProfileScreen.signInGeneration`.
     let signInGeneration: Int
     /// The re-login sheet is waiting. A window shows one sheet at a time, so on the Mac Settings
-    /// steps aside for it and comes back once it is answered.
+    /// closes for it (and stays closed: a second hand-over back could be dropped mid-dismissal).
     var reauthenticationPending = false
     /// Settings is on screen (Mac), until its sheet has finished dismissing; RootView holds the
     /// re-login sheet back meanwhile.
@@ -115,7 +115,10 @@ struct MainTabView: View {
                 get: { showsSettings && !reauthenticationPending },
                 set: { if !$0 { showsSettings = false } }
             ),
-            onDismiss: { settingsOnScreen.wrappedValue = false }
+            onDismiss: {
+                showsSettings = false
+                settingsOnScreen.wrappedValue = false
+            }
         ) {
             NavigationStack {
                 profileScreen
