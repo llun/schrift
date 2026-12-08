@@ -1,0 +1,20 @@
+Schrift/Features/Home/MainTabView.swift
+  s_5c24cc7d657e9b::t_ac62801d5ecabc 141
+  s_5c24cc7d657e9b::t_551b5e88dfd32a 134-135,138-140,142-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9d59ce4dca9eaef92b1441aa9f00d35d0e5375b1",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
