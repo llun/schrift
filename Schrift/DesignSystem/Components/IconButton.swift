@@ -127,6 +127,7 @@ struct IconButton: View {
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
         .accessibilityLabel(label)
+        .help(label)
     }
 }
 

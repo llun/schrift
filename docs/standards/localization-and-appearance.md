@@ -22,7 +22,10 @@
   `Strings_<lang>.swift` table (`[L10nKey: String]`) per language under
   `Localization/` in the package, dispatched by `Strings.table(for:)`.
   `LocalizationStore.subscript(_:)` resolves `table[key] ?? Strings_en.table[key]
-  ?? key.rawValue` (English is the guaranteed fallback) — `format(_:_:)` for
+  ?? key.rawValue` (English is the guaranteed fallback); on Mac Catalyst it first
+  reads `ClickStrings`, each language's "click" wording for the strings that say
+  "tap" (a new "tap" string needs its click line there, or
+  `testNoEnglishStringSaysTapOutsideTheClickTable` fails) — `format(_:_:)` for
   `String(format:)` args, `plural(_:one:other:two:few:)` for count-driven
   strings (`PluralRule` picks the language's plural category; `zh-Hans`/`zh-Hant`/`th`
   are other-only, Slovene uses the full CLDR `one`/`two`/`few`/`other` set

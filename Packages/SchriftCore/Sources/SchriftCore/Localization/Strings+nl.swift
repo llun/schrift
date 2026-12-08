@@ -101,6 +101,7 @@ enum Strings_nl {
         .shared_subtitle_shared_by: "Gedeeld door %@ · %@",
         .shared_footer_with:
             "Documenten waarvoor anderen je hebben uitgenodigd. Je toegang hangt af van je rol per document.",
+        .shared_empty_title: "Nog niets met je gedeeld",
         .shared_error_load: "Kan gedeelde documenten niet laden. Controleer je verbinding en probeer het opnieuw.",
         .reach_restricted: "Beperkt",
         .reach_connected: "Verbonden",

@@ -905,6 +905,7 @@ struct NativeDocumentShellView: View {
             }
             .buttonBorderShape(.circle)
             .accessibilityLabel(loc[.pages_open])
+            .help(loc[.pages_open])
             .accessibilityHidden(presentsPagesTree)
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -916,6 +917,7 @@ struct NativeDocumentShellView: View {
                 }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.editor_action_done])
+                .help(loc[.editor_action_done])
                 .accessibilityHidden(presentsPagesTree)
             } else {
                 Button {
@@ -926,6 +928,7 @@ struct NativeDocumentShellView: View {
                 .disabled(!canEditNative)
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.editor_action_edit])
+                .help(loc[.editor_action_edit])
                 .accessibilityHidden(presentsPagesTree)
             }
         }
@@ -942,6 +945,7 @@ struct NativeDocumentShellView: View {
                 }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.editor_action_share])
+                .help(loc[.editor_action_share])
                 .accessibilityHidden(presentsPagesTree)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -957,6 +961,7 @@ struct NativeDocumentShellView: View {
                 }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.editor_action_options])
+                .help(loc[.editor_action_options])
                 .accessibilityHidden(presentsPagesTree)
             #endif
         }
@@ -981,6 +986,7 @@ struct NativeDocumentShellView: View {
                 ToolbarIcon(.more_horiz)
             }
             .accessibilityLabel(loc[.editor_action_options])
+            .help(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
         }
 

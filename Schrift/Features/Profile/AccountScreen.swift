@@ -73,6 +73,8 @@ struct AccountScreen: View {
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.top, DocsSpacing.spaceXS)
                 .padding(.bottom, DocsSpacing.spaceMD)
+                .frame(maxWidth: DocsSpacing.settingsColumnMaxWidth)
+                .frame(maxWidth: .infinity)
             } else {
                 ContentUnavailableView {
                     Label {

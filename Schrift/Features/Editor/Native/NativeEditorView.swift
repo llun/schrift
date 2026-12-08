@@ -375,7 +375,10 @@ struct NativeEditorView: View {
                 isPresented: outlinePresentedBinding, focusesFind: outlineFocusesFindBinding.wrappedValue,
                 documentTitle: title,
                 blocks: session.navigation.blocks, findShortcutTitle: loc[.outline_find_placeholder],
-                findShortcutEnabled: !session.hasUnsupportedRoot && outlineShortcutEnabled,
+                // Off while a table, column, media, source or link editor covers the document, as
+                // design-system.md asks; the Mac's Find menu item would otherwise open the outline over it.
+                findShortcutEnabled: !session.hasUnsupportedRoot && outlineShortcutEnabled && openTable == nil
+                    && openColumns == nil && openMedia == nil && openSource == nil && linkTarget == nil,
                 closesOutline: outlineClosesOutline,
                 onFindShortcut: { presentOutline(focusingFind: true) },
                 onScroll: { target in jump(target) },
@@ -1062,6 +1065,7 @@ private struct NativeStandaloneChromeModifier: ViewModifier {
                             MaterialSymbol(.subject, size: 20, scales: false)
                         }
                         .accessibilityLabel(outlineTitle)
+                        .help(outlineTitle)
                         .accessibilityIdentifier("nativeEditor.outline")
                         .disabled(hasUnsupportedRoot)
                     }

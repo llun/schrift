@@ -164,7 +164,9 @@
   which scales its glyph and box together from one value.
   `IconButton(icon:)` takes a `MaterialIcon`; a `ToolbarItem`'s icon-only label
   uses `ToolbarIcon` (template image) and `.buttonBorderShape(.circle)`, with fixed
-  toolbar spacers between separate glass surfaces. UIKit call sites (a `UIMenu`
+  toolbar spacers between separate glass surfaces. An icon-only control gives its
+  accessibility label as `.help(_:)` too (`IconButton` does), so a Mac pointer
+  shows it as a tooltip. UIKit call sites (a `UIMenu`
   action, a tab-bar label) use `MaterialIcon.uiImage(pointSize:)`. Adding an icon
   the app doesn't yet bundle means re-subsetting the font (see
   [`docs/design-system.md`](../design-system.md)) — you can't just name any

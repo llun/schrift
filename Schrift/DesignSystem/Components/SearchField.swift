@@ -10,6 +10,8 @@ struct SearchField: View {
     /// When true, the field takes keyboard focus as it appears (reference
     /// `autoFocus`, used on the Search tab for one-tap search entry).
     var autoFocus: Bool = false
+    /// Each change takes keyboard focus (the Mac's Search documents command).
+    var focusRequest: Int = 0
 
     @FocusState private var isFocused: Bool
     private var onSidebar: Bool { canvasRole == .sidebar }
@@ -43,6 +45,7 @@ struct SearchField: View {
         }
         // Disabled (offline), the edged field would still look ready: dim it as TextField does.
         .opacity(onSidebar && !isEnabled ? 0.6 : 1)
+        .onChange(of: focusRequest) { isFocused = true }
         .onAppear {
             // Defer off the current run loop so the field is in the responder
             // chain before we request focus (onAppear-synchronous focus is dropped).
