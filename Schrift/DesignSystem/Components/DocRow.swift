@@ -323,6 +323,30 @@ struct DocRow: View {
 
 /// The stacked layout, which only appears at accessibility text sizes — the
 /// branch a title would otherwise truncate to "Q…" in.
+#Preview("Selected (Mac sidebar)") {
+    VStack(spacing: 0) {
+        DocRow(emoji: "📄", title: "Q3 Planning", pinned: true, reach: .restricted, date: "3 days ago")
+        DocRow(
+            emoji: "📊", title: "Roadmap", reach: .authenticated, date: "Yesterday",
+            excerpt: "Milestones for the next two quarters", pageCount: 3, selected: true)
+        DocRow(title: "Public notes", reach: .public, date: "Last week")
+    }
+    .padding(.horizontal, DocsSpacing.gutter)
+    .background(DocsColor.surfaceSunken)
+    .environment(LocalizationStore())
+}
+
+#Preview("Selected (Mac sidebar, dark)") {
+    VStack(spacing: 0) {
+        DocRow(emoji: "📄", title: "Q3 Planning", reach: .restricted, date: "3 days ago", selected: true)
+        DocRow(title: "Public notes", reach: .public, date: "Last week")
+    }
+    .padding(.horizontal, DocsSpacing.gutter)
+    .background(DocsColor.surfaceSunken)
+    .environment(LocalizationStore())
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Accessibility size") {
     VStack(spacing: 0) {
         DocRow(emoji: "📄", title: "Q3 Planning", pinned: true, reach: .restricted, date: "3 days ago")

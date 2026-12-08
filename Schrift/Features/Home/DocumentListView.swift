@@ -101,7 +101,16 @@ struct DocumentListView: View {
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
 
+                // Rows only, so a click in the search field keeps the field's focus.
                 content
+                    .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
+                        guard
+                            let next = adjacentDocument(
+                                in: navigableDocuments, from: selectedDocumentID, step: step)
+                        else { return false }
+                        onSelect(next)
+                        return true
+                    }
             }
             // Rows glide when a revalidation adds, removes or reorders them (and when the
             // Pinned header appears) instead of snapping. Keyed on the fetched lists only —
@@ -174,14 +183,6 @@ struct DocumentListView: View {
         }
         .onChange(of: viewModel.searchQuery) {
             Task { await viewModel.search() }
-        }
-        .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
-            guard
-                let next = adjacentDocument(
-                    in: navigableDocuments, from: selectedDocumentID, step: step)
-            else { return false }
-            onSelect(next)
-            return true
         }
     }
 
@@ -485,6 +486,8 @@ struct DocumentListView: View {
                 onOpen: open
             )
         }
+        // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
+        .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
     }
 }
 
