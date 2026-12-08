@@ -1,0 +1,111 @@
+import SwiftUI
+
+/// The version-history, move and delete-confirmation presentations the Options sheet and the
+/// Mac toolbar menu both drive. Which actions each surface offers comes from `optionsActions`;
+/// this type only holds the presentations they open.
+@MainActor
+@Observable
+final class OptionsPresentations {
+    var isPresentingVersionHistory = false
+    var isPresentingMove = false
+    var isConfirmingDelete = false
+
+    let versionHistoryViewModel: VersionHistoryViewModel
+    let moveViewModel: MoveDocumentViewModel
+    let restoreURL: URL?
+
+    init(
+        client: DocsAPIClient,
+        documentID: UUID,
+        serverHost: String,
+        saveCoordinator: DocumentSaveCoordinator?,
+        signedInUser: SignedInUserStore,
+        availability: OnlineAvailability
+    ) {
+        self.restoreURL = documentShareURL(serverHost: serverHost, documentID: documentID)
+        self.versionHistoryViewModel = VersionHistoryViewModel(
+            client: client, documentID: documentID, availability: availability)
+        // No `row:` — the editor holds an id and a title, not the `Document` a list draws. The
+        // move still lands; the destination picks the document up on its next fetch.
+        self.moveViewModel = MoveDocumentViewModel(
+            client: client, documentID: documentID, saveCoordinator: saveCoordinator,
+            signedInUser: signedInUser)
+    }
+}
+
+/// Applies the three presentations `OptionsPresentations` drives. Shared by the Options sheet
+/// and the Mac toolbar menu so the delete confirmation and the two sheets stay identical.
+@MainActor
+struct OptionsPresentationsModifier: ViewModifier {
+    let presentations: OptionsPresentations
+    let viewModel: OptionsViewModel
+    let availability: OnlineAvailability
+    /// Called after a delete lands, with `queued` true when it was queued rather than made.
+    let onDeleted: @MainActor (Bool) -> Void
+    /// Called after a move lands, so a presenter with its own sheet can close behind it.
+    var onMoved: (@MainActor () -> Void)? = nil
+    /// Called when a delete fails, for a presenter with no inline error slot (the Mac menu).
+    var onError: (@MainActor (L10nKey) -> Void)? = nil
+    /// Holds a presentation back while the outline is on screen, as the shell does for its own.
+    var gate: (@MainActor (Binding<Bool>) -> Binding<Bool>)? = nil
+
+    @Environment(LocalizationStore.self) private var loc
+
+    func body(content: Content) -> some View {
+        content
+            // A system alert, not an action sheet: a destructive confirm with one verb.
+            .alert(loc[.options_delete_confirm_title], isPresented: isConfirmingDelete) {
+                Button(loc[.common_cancel], role: .cancel) {}
+                Button(loc[.options_delete], role: .destructive) {
+                    Task {
+                        await viewModel.delete()
+                        if viewModel.didDelete {
+                            onDeleted(viewModel.didQueueDelete)
+                        } else if let errorKey = viewModel.errorKey {
+                            onError?(errorKey)
+                        }
+                    }
+                }
+            } message: {
+                // Only when there is something extra to lose, so it can't become chrome the user
+                // learns to skip past.
+                if viewModel.hasLocalSubpages {
+                    Text(loc[.options_delete_confirm_subpages])
+                }
+            }
+            .onChange(of: availability.token) { _, _ in
+                if availability.isOffline { presentations.isPresentingVersionHistory = false }
+            }
+            .sheet(isPresented: isPresentingVersionHistory) {
+                VersionHistorySheetView(
+                    viewModel: presentations.versionHistoryViewModel, restoreURL: presentations.restoreURL
+                )
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: isPresentingMove) {
+                MoveDocumentSheetView(viewModel: presentations.moveViewModel, onMoved: onMoved)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+    }
+
+    private var isPresentingVersionHistory: Binding<Bool> {
+        gated(
+            Binding(
+                get: { presentations.isPresentingVersionHistory },
+                set: { presentations.isPresentingVersionHistory = $0 }))
+    }
+
+    private var isPresentingMove: Binding<Bool> {
+        gated(Binding(get: { presentations.isPresentingMove }, set: { presentations.isPresentingMove = $0 }))
+    }
+
+    private var isConfirmingDelete: Binding<Bool> {
+        gated(Binding(get: { presentations.isConfirmingDelete }, set: { presentations.isConfirmingDelete = $0 }))
+    }
+
+    private func gated(_ binding: Binding<Bool>) -> Binding<Bool> {
+        gate?(binding) ?? binding
+    }
+}
