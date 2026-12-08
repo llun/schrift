@@ -286,7 +286,9 @@
 > shows it as the tile and displays the title without it (`docTitleParts`; digits and `#`
 > are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
-> (`docTileTint`) — stable across launches and renames. No new colour token. **Pinned** is a
+> (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
+> marks the document open beside the Mac sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
+> and the selected trait, like the pages drawer's root row. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical

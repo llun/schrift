@@ -30,7 +30,8 @@ struct HomeSplitView: View {
                 // and then appear to do nothing, because this idiom never
                 // renders that stack. (iPad had no create action at all before.)
                 onNewDocument: createDocument,
-                onRetryCreate: createDocument
+                onRetryCreate: createDocument,
+                selectedDocumentID: macSelectedDocumentID
             )
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             // Moving off a document may leave a rename or edit the list has not seen; the list
@@ -86,6 +87,15 @@ struct HomeSplitView: View {
         // and around the floating sidebar. Left alone it is the system
         // background, which matched only White's light page colour.
         .background(theme.colors.surfacePage.ignoresSafeArea())
+    }
+
+    /// The open document, which the sidebar marks on the Mac only (the iPad keeps its rows plain).
+    private var macSelectedDocumentID: UUID? {
+        #if targetEnvironment(macCatalyst)
+            selectedRoute?.document.id
+        #else
+            nil
+        #endif
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.
