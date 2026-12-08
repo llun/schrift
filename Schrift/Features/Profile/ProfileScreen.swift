@@ -237,23 +237,26 @@ struct ProfileScreen: View {
         @Bindable var appearance = appearance
         @Bindable var themeStore = themeStore
         @Bindable var loc = loc
-        ProfileTrailingRow(icon: .dark_mode, title: loc[.profile_appearance]) {
+        ProfileTrailingRow(icon: .dark_mode, title: loc[.profile_appearance], mergesForAccessibility: false) {
             Picker(loc[.profile_appearance], selection: $appearance.selected) {
                 ForEach(appearanceOptions(), id: \.self) { Text(loc[appearanceValueKey($0)]).tag($0) }
             }
+            .pickerStyle(.menu)
             .labelsHidden()
         }
-        ProfileTrailingRow(icon: .contrast, title: loc[.profile_theme]) {
+        ProfileTrailingRow(icon: .contrast, title: loc[.profile_theme], mergesForAccessibility: false) {
             Picker(loc[.profile_theme], selection: $themeStore.selected) {
                 ForEach(AppTheme.allCases, id: \.self) { Text(loc[themeValueKey($0)]).tag($0) }
             }
+            .pickerStyle(.menu)
             .labelsHidden()
         }
         .accessibilityIdentifier("profile.theme")
-        ProfileTrailingRow(icon: .translate, title: loc[.profile_language]) {
+        ProfileTrailingRow(icon: .translate, title: loc[.profile_language], mergesForAccessibility: false) {
             Picker(loc[.profile_language], selection: $loc.language) {
                 ForEach(AppLanguage.allCases) { Text($0.autonym).tag($0) }
             }
+            .pickerStyle(.menu)
             .labelsHidden()
         }
     }
