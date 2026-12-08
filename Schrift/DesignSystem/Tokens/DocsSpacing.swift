@@ -23,4 +23,7 @@ enum DocsSpacing {
     static let rowMinHeight: CGFloat = 44
     static let gutter: CGFloat = 16
     static let gutterGrouped: CGFloat = 20
+    /// Widest a settings column (Profile, Account) grows, gutters included: a wide window or
+    /// iPad detail column centres it rather than pushing each row's value ~1000pt from its label.
+    static let settingsColumnMaxWidth: CGFloat = 640
 }

@@ -60,6 +60,8 @@ struct ProfileScreen: View {
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.top, DocsSpacing.space3xs)
                 .padding(.bottom, DocsSpacing.spaceMD)
+                .frame(maxWidth: DocsSpacing.settingsColumnMaxWidth)
+                .frame(maxWidth: .infinity)
             }
         }
         // Claim the full width the removed NavBar used to define, or the
