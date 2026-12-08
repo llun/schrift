@@ -384,8 +384,9 @@
 > labels, 32pt section spacing and ordinary rows, with no enclosing fill, stroke or
 > rounded clip, in a centred column no wider than
 > `DocsSpacing.settingsColumnMaxWidth` (640pt). Purposeful shapes remain for
-> inputs, selected controls, attachment objects and native floating chrome. The editor keeps the available pane width and
-> its normal 16pt body inset; no centered paper card or outer decorative gutter.
+> inputs, selected controls, attachment objects and native floating chrome. The
+> editor keeps the available pane width and its normal 16pt body inset; no
+> centered paper card or outer decorative gutter.
 >
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
 > System/Light/Dark). Both new and existing installs default to White. White retains
