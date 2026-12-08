@@ -231,33 +231,64 @@ struct ProfileScreen: View {
 
     // MARK: - 2) Preferences
 
+    /// The Mac shows the three choices as pop-up menus in place, not as sheets over Settings.
+    @ViewBuilder
+    private var macPopUpRows: some View {
+        @Bindable var appearance = appearance
+        @Bindable var themeStore = themeStore
+        @Bindable var loc = loc
+        ProfileTrailingRow(icon: .dark_mode, title: loc[.profile_appearance]) {
+            Picker(loc[.profile_appearance], selection: $appearance.selected) {
+                ForEach(appearanceOptions(), id: \.self) { Text(loc[appearanceValueKey($0)]).tag($0) }
+            }
+            .labelsHidden()
+        }
+        ProfileTrailingRow(icon: .contrast, title: loc[.profile_theme]) {
+            Picker(loc[.profile_theme], selection: $themeStore.selected) {
+                ForEach(AppTheme.allCases, id: \.self) { Text(loc[themeValueKey($0)]).tag($0) }
+            }
+            .labelsHidden()
+        }
+        .accessibilityIdentifier("profile.theme")
+        ProfileTrailingRow(icon: .translate, title: loc[.profile_language]) {
+            Picker(loc[.profile_language], selection: $loc.language) {
+                ForEach(AppLanguage.allCases) { Text($0.autonym).tag($0) }
+            }
+            .labelsHidden()
+        }
+    }
+
     private var preferencesSection: some View {
         ListSection(
             header: loc[.profile_prefs],
             footer: loc[.profile_prefs_footer]
         ) {
-            ListRow(
-                icon: .dark_mode,
-                title: loc[.profile_appearance],
-                value: loc[appearanceValueKey(appearance.selected)],
-                showsChevron: true,
-                action: { showAppearanceSheet = true }
-            )
-            ListRow(
-                icon: .contrast,
-                title: loc[.profile_theme],
-                value: loc[themeValueKey(themeStore.selected)],
-                showsChevron: true,
-                action: { showThemeSheet = true }
-            )
-            .accessibilityIdentifier("profile.theme")
-            ListRow(
-                icon: .translate,
-                title: loc[.profile_language],
-                value: loc.language.autonym,
-                showsChevron: true,
-                action: { showLanguageSheet = true }
-            )
+            if DocsPlatform.isMac {
+                macPopUpRows
+            } else {
+                ListRow(
+                    icon: .dark_mode,
+                    title: loc[.profile_appearance],
+                    value: loc[appearanceValueKey(appearance.selected)],
+                    showsChevron: true,
+                    action: { showAppearanceSheet = true }
+                )
+                ListRow(
+                    icon: .contrast,
+                    title: loc[.profile_theme],
+                    value: loc[themeValueKey(themeStore.selected)],
+                    showsChevron: true,
+                    action: { showThemeSheet = true }
+                )
+                .accessibilityIdentifier("profile.theme")
+                ListRow(
+                    icon: .translate,
+                    title: loc[.profile_language],
+                    value: loc.language.autonym,
+                    showsChevron: true,
+                    action: { showLanguageSheet = true }
+                )
+            }
             ProfileTrailingRow(icon: .cloud_off, title: loc[.profile_work_offline]) {
                 Switch(
                     isOn: Binding(
