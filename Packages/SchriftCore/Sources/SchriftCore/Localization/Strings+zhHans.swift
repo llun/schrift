@@ -95,6 +95,7 @@ enum Strings_zhHans {
         .shared_subtitle_shared_by: "由 %@ 共享 · %@",
         .shared_footer_with:
             "其他人邀请你访问的文档。你的访问权限取决于你在每个文档中的角色。",
+        .shared_empty_title: "还没有与你共享的文档",
         .shared_error_load: "无法加载共享文档。请检查网络连接后重试。",
         .reach_restricted: "受限",
         .reach_connected: "组织内",

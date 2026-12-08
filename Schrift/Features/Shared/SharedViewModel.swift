@@ -205,6 +205,12 @@ final class SharedViewModel {
         hasLoaded || !rawDocuments.isEmpty
     }
 
+    /// "Nothing shared with you yet" in place of a "0 documents" header: only for a known, empty
+    /// list with no load error (the error text already explains an empty failed list).
+    var showsEmptyState: Bool {
+        showsDocumentList && rawDocuments.isEmpty && errorKey == nil
+    }
+
     /// The passive on-appear entry: skips the fetch when the last successful one is recent and
     /// the availability token is unchanged. Pull-to-refresh and other callers use `load()`.
     func loadIfStale(sessionGeneration: Int) async {

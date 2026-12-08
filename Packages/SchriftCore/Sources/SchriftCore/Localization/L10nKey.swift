@@ -74,6 +74,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case shared_subtitle_shared_by = "shared.subtitle_shared_by"  // "Shared by %@ · %@"
     case shared_footer_with = "shared.footer_with"
     // "Documents other people have invited you to. Your access depends on your role on each one."
+    case shared_empty_title = "shared.empty_title"  // "Nothing shared with you yet"
     case shared_error_load = "shared.error.load"
     // "Could not load shared documents. Check your connection and try again."
     case reach_restricted = "reach.restricted"  // "Restricted"

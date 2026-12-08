@@ -105,6 +105,7 @@ enum Strings_sl {
         .shared_subtitle_shared_by: "Delil %@ · %@",
         .shared_footer_with:
             "Dokumenti, h katerim so vas povabili drugi. Vaš dostop je odvisen od vaše vloge pri vsakem.",
+        .shared_empty_title: "Z vami še ni nič deljeno",
         .shared_error_load: "Deljenih dokumentov ni bilo mogoče naložiti. Preverite povezavo in poskusite znova.",
         .reach_restricted: "Omejeno",
         .reach_connected: "Povezano",

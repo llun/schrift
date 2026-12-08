@@ -101,6 +101,7 @@ enum Strings_de {
         .shared_subtitle_shared_by: "Geteilt von %@ · %@",
         .shared_footer_with:
             "Dokumente, zu denen andere dich eingeladen haben. Dein Zugriff hängt von deiner Rolle bei jedem einzelnen ab.",
+        .shared_empty_title: "Noch nichts mit dir geteilt",
         .shared_error_load:
             "Geteilte Dokumente konnten nicht geladen werden. Überprüfe deine Verbindung und versuche es erneut.",
         .reach_restricted: "Eingeschränkt",
