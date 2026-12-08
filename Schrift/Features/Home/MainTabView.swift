@@ -29,6 +29,12 @@ struct MainTabView: View {
     /// shell survives, so a tab holding account-scoped state must be told to re-read it.
     /// Required, not defaulted — see `ProfileScreen.signInGeneration`.
     let signInGeneration: Int
+    /// The re-login sheet is waiting. A window shows one sheet at a time, so on the Mac Settings
+    /// steps aside for it and comes back once it is answered.
+    var reauthenticationPending = false
+    /// Settings is on screen (Mac), until its sheet has finished dismissing; RootView holds the
+    /// re-login sheet back meanwhile.
+    var settingsOnScreen: Binding<Bool> = .constant(false)
     var onSignOut: () -> Void = {}
 
     @State private var selectedTab: AppTab = .docs
@@ -49,12 +55,15 @@ struct MainTabView: View {
 
     init(
         viewModel: HomeViewModel, serverHost: String, serverOrigin: String, signInGeneration: Int,
+        reauthenticationPending: Bool = false, settingsOnScreen: Binding<Bool> = .constant(false),
         onSignOut: @escaping () -> Void = {}
     ) {
         self.viewModel = viewModel
         self.serverHost = serverHost
         self.serverOrigin = serverOrigin
         self.signInGeneration = signInGeneration
+        self.reauthenticationPending = reauthenticationPending
+        self.settingsOnScreen = settingsOnScreen
         self.onSignOut = onSignOut
         // The coordinator so these tabs can strike through a document whose deletion is
         // queued, and offer the undo. Home's own list reads it directly (it owns the
@@ -101,7 +110,13 @@ struct MainTabView: View {
             signInGeneration: signInGeneration, sharedViewModel: sharedViewModel
         )
         .macTitleBar()
-        .sheet(isPresented: $showsSettings) {
+        .sheet(
+            isPresented: Binding(
+                get: { showsSettings && !reauthenticationPending },
+                set: { if !$0 { showsSettings = false } }
+            ),
+            onDismiss: { settingsOnScreen.wrappedValue = false }
+        ) {
             NavigationStack {
                 profileScreen
                     .navigationBarTitleDisplayMode(.inline)
@@ -113,8 +128,10 @@ struct MainTabView: View {
                     }
             }
             .frame(minWidth: 560, idealWidth: 560, minHeight: 520, idealHeight: 520)
+            .onAppear { settingsOnScreen.wrappedValue = true }
         }
-        .focusedSceneValue(\.openSettings, { showsSettings = true })
+        .focusedSceneValue(\.openSettings, reauthenticationPending ? nil : { showsSettings = true })
+        .focusedSceneValue(\.sheetCoversWindow, showsSettings || reauthenticationPending)
     }
 
     private var tabShell: some View {

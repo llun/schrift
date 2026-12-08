@@ -38,6 +38,7 @@ extension View {
                     }
                     .frame(height: height)
                     .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
                 }
                 .onAppear { configureTitleBars(customRow: true) }
                 .onDisappear { configureTitleBars(customRow: false) }

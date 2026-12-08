@@ -37,6 +37,8 @@ private struct AuthenticatedHomeContainer: View {
     /// Every native replica open in this server session, one per scope (PR08c).
     @State private var nativeSessions: NativeSessionRegistry
     @State private var signOutTask: Task<Void, Never>?
+    /// The Mac Settings sheet is on screen; the re-login sheet waits until it has gone.
+    @State private var macSettingsOnScreen = false
     /// Whether this server is Docs 6+ — seeded from the cached capability, refreshed in `.task`.
     /// A confirmed pre-Docs 6 server replaces the whole signed-in shell with `UnsupportedServerView`.
     @State private var supportGate: ServerSupportGate
@@ -194,6 +196,8 @@ private struct AuthenticatedHomeContainer: View {
             // container is not rebuilt when it does — so the tabs are told, and the ones
             // holding account-scoped state re-read it. See `SessionStore.signInGeneration`.
             signInGeneration: sessionStore.signInGeneration,
+            reauthenticationPending: sessionStore.presentsReauthenticationSheet,
+            settingsOnScreen: $macSettingsOnScreen,
             onSignOut: signOut
         )
         .onChange(of: workOffline) { _, isOffline in
@@ -214,7 +218,8 @@ private struct AuthenticatedHomeContainer: View {
         }
         .sheet(
             isPresented: Binding(
-                get: { sessionStore.presentsReauthenticationSheet },
+                // Held while the Mac Settings sheet is still leaving: one sheet at a time.
+                get: { sessionStore.presentsReauthenticationSheet && !macSettingsOnScreen },
                 // Swipe-dismiss = cancel: keep showing cached data; the next
                 // failing request re-presents the sheet.
                 set: { if !$0 { sessionStore.cancelReauthentication() } }

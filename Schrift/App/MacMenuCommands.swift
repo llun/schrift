@@ -8,6 +8,9 @@ extension FocusedValues {
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
     @Entry var openSettings: (() -> Void)?
+    /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
+    /// their commands are held here instead.
+    @Entry var sheetCoversWindow: Bool?
 }
 
 /// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
@@ -20,6 +23,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
     @FocusedValue(\.openSettings) private var openSettings
+    @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
@@ -30,16 +34,16 @@ struct MacMenuCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(loc[.home_newdoc]) { newDocument?() }
                 .keyboardShortcut("n")
-                .disabled(newDocument == nil)
+                .disabled(newDocument == nil || covered)
         }
         CommandGroup(after: .pasteboard) {
             Divider()
             Button(loc[.outline_find_placeholder]) { findInDocument?() }
                 .keyboardShortcut("f")
-                .disabled(findInDocument == nil)
+                .disabled(findInDocument == nil || covered)
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(searchDocuments == nil)
+                .disabled(searchDocuments == nil || covered)
         }
         CommandMenu(loc[.native_editor_table_format]) {
             Button(loc[.editor_format_bold]) {
@@ -56,6 +60,8 @@ struct MacMenuCommands: Commands {
             .keyboardShortcut("u")
         }
     }
+
+    private var covered: Bool { sheetCoversWindow == true }
 
     private func send(_ action: Selector) {
         UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
