@@ -1,0 +1,21 @@
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_5c24cc7d657e9b::t_2526f504424707 258-263,338-339,373
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_5c24cc7d657e9b::t_f633090ecceb6d 173-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f1dc0ef19c72430df70b442fc39ec253a76cedfc",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
