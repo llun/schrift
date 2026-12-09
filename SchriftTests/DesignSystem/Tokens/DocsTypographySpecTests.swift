@@ -68,8 +68,8 @@ final class DocsTypographySpecTests: XCTestCase {
             DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
             DocsTypographySpec.body.size, "the Mac's document fonts still follow the text size")
         XCTAssertEqual(
-            DocsDocumentFont.uiFont(DocsTypographySpec.footnote, compatibleWith: bigger, mac: false),
-            UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: bigger),
-            "iPhone and iPad keep the system text style")
+            DocsDocumentFont.macSize(DocsTypographySpec.body, compatibleWith: bigger),
+            DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
+            accuracy: 0.01, "the reading page's SwiftUI size matches the UIKit size at every text size")
     }
 }

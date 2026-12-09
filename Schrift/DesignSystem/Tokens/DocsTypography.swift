@@ -68,9 +68,16 @@ enum DocsFont {
 /// smaller than its own H1. App chrome (sidebar, sheets, toolbars) keeps `DocsFont`.
 enum DocsDocumentFont {
     static func font(_ spec: TypographySpec, design: Font.Design? = nil, mac: Bool = DocsPlatform.isMac) -> Font {
+        // The size is scaled like `uiFont`, so a larger text size grows the reading page with the
+        // editor. shortcut: read when the view's body runs, not live; Mac text size rarely changes.
         mac
-            ? .system(size: spec.size, weight: spec.weight, design: design)
+            ? .system(size: macSize(spec), weight: spec.weight, design: design)
             : .system(spec.textStyle, design: design, weight: spec.weight)
+    }
+
+    static func macSize(_ spec: TypographySpec, compatibleWith traits: UITraitCollection? = nil) -> CGFloat {
+        UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
+            for: spec.size, compatibleWith: traits)
     }
 
     /// The UIKit twin, at regular weight like `UIFont.preferredFont`.
