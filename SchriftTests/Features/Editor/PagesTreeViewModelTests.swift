@@ -144,6 +144,32 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isExpanded(childID))
     }
 
+    /// The sidebar reloads a level after Add a subpage; a fetch already in flight predates the
+    /// new page, so it must not be the last word, or the page never shows under its parent.
+    func testAReloadDuringAFetchInFlightFetchesAgainWhenItLands() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let before = Self.listFixture([])
+        let after = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 200, headers: [:], body: before, error: nil, releasedBy: gate)
+                : .init(statusCode: 200, headers: [:], body: after, error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertEqual(log.methods.count, 2, "the level is fetched again once the stale fetch lands")
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall
@@ -947,6 +973,9 @@ final class PagesTreeViewModelTests: XCTestCase {
                 documentID: childID, row: document(childID, title: "Child"), newParentID: target))
 
         XCTAssertNil(env.viewModel.children[target])
+        XCTAssertTrue(
+            env.viewModel.hasChildren(document(target, title: "Target")),
+            "a sidebar list row whose numchild predates the move still offers its arrow")
     }
 
     /// A move is not a deletion: the document still exists, so its own subtree and its
