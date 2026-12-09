@@ -1,0 +1,29 @@
+SchriftWatch/WatchSnapshotStore.swift
+  s_5c24cc7d657e9b::t_08e4e01f868e6e 3,81-84,103-107,114-124,142-143
+docs/offline-and-sync.md
+  s_5c24cc7d657e9b::t_08e4e01f868e6e 3017
+Schrift/Features/Watch/WatchTickApplier.swift
+  s_5c24cc7d657e9b::t_08e4e01f868e6e 41
+SchriftTests/Core/Watch/WatchTickTests.swift
+  s_5c24cc7d657e9b::t_cf7483de516905 116
+  s_5c24cc7d657e9b::t_d29736633a8e5f 88,95,102,109,126-131
+  s_5c24cc7d657e9b::t_37b62ace869a81 132
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchTick.swift
+  s_5c24cc7d657e9b::t_08e4e01f868e6e 76-88,91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "33f28c5908f6624bd4d02b26830c0f9dfc2b806b",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
