@@ -383,6 +383,8 @@ final class PagesTreeViewModel {
             // sub-page is created offline under a synced document, which is the ordinary way
             // one is created at all.
             guard children[parentID] == nil, !hasLocalChildren(of: parentID) else { return }
+            // A stale fetch with a refetch queued behind it learned nothing: the refetch decides.
+            guard !pendingReloads.contains(parentID) else { return }
             // A cancelled load (the drawer closed mid-fetch) learned nothing: no error is shown for it
             // the next time the drawer opens (see Home's `load`). It still collapses, below.
             if !Task.isCancelled { failedLoads.insert(parentID) }

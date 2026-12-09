@@ -195,6 +195,32 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .pages_error_load)
     }
 
+    /// A stale fetch that fails while a refetch is queued must not collapse the level: the
+    /// refetch, which can see the new page, decides.
+    func testAStaleFetchThatFailsDoesNotCollapseALevelWithARefetchQueued() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let after = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 500, headers: [:], body: Data(), error: nil, releasedBy: gate)
+                : .init(statusCode: 200, headers: [:], body: after, error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertTrue(viewModel.isExpanded(childID))
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+        XCTAssertNil(viewModel.errorKey)
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall

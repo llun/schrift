@@ -304,9 +304,9 @@
 > lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): title-only
 > rows at `controlHeight`, indented 14pt per level, the open one filled like the rows above. Levels
 > load through `PagesTreeViewModel` (the Pages drawer's model, with a root that names no document),
-> so they are cache-first and follow deletes and moves. Right-click on a Documents row or any
-> subpage offers Add a subpage, Move and Delete (Pin and Unpin too on a Documents row); Shared rows
-> expand but have no menu.
+> so they are cache-first and follow deletes and moves. Right-click on a Documents row or one
+> of its subpages offers Add a subpage, Move and Delete (Pin and Unpin too on a Documents row);
+> Shared rows and their subpages expand but have no menu.
 
 > **Revised: 2026-11-01 — The theme picker previews each theme as a small document.** The
 > "Aa" swatch per theme is replaced by a specimen drawn through that theme's own

@@ -81,7 +81,8 @@ struct SidebarSubpages: View {
         let title = sidebarTitle(document)
         let actions = menuActions(document)
         return HStack(spacing: DocsSpacing.space3xs) {
-            SidebarDisclosure(tree: tree, document: document, hasChildren: row.hasChildren)
+            SidebarDisclosure(
+                tree: tree, document: document, hasChildren: row.hasChildren || tree.hasChildren(document))
             Button {
                 if isPendingDelete { onOpenPendingDelete(document) } else { onOpen(document) }
             } label: {

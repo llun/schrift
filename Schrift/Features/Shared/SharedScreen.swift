@@ -67,6 +67,14 @@ struct SharedScreen: View {
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
 
+                // A subpage that failed to load (Mac sidebar).
+                if let treeErrorKey = tree?.errorKey {
+                    Text(loc[treeErrorKey])
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.danger)
+                        .padding(.horizontal, DocsSpacing.gutter)
+                }
+
                 // Per-list gate: spinner only while fetching a list with no
                 // local copy; never claim "0 documents" for a list that is
                 // simply not yet known (the banner/error above conveys that).
