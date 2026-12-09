@@ -150,6 +150,11 @@
   padding still grows the checkbox target; its overlap with the text column
   belongs to the text view. Reaching 44pt vertically would need a taller row
   shared with reading, a document-density decision rather than a padding one.
+- **The watch app** (`SchriftWatch`) cannot link `Schrift/DesignSystem`, so its
+  one palette, `WatchPalette` in `SchriftWatchApp.swift`, copies token values by
+  name (always dark: watchOS has no light appearance), and `WatchGlyph` draws
+  Material Symbols from the same bundled font by codepoint. A token change that
+  shows on the watch boards updates both.
 - **Icons are Google Material Symbols, never SF Symbols.** The app's entire icon
   set is the handoff's Material Symbols Outlined, bundled as a ~18KB subset
   (`Schrift/Resources/Fonts/MaterialSymbolsOutlined-Icons.ttf`, Apache-2.0,
