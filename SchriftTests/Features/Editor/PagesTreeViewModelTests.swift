@@ -221,6 +221,22 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorKey)
     }
 
+    /// The Mac sidebar stays beside the editor, so a subpage renamed there must not keep its
+    /// old title once the open document changes.
+    func testReloadingExpandedLevelsPicksUpARename() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let untitled = Self.listFixture([(createdID, "Untitled")])
+        let renamed = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: untitled, error: nil) }
+        await viewModel.toggle(parent)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: renamed, error: nil) }
+
+        await viewModel.reloadExpanded()
+
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall

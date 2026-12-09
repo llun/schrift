@@ -69,6 +69,7 @@ struct HomeSplitView: View {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
                     refreshSharedList()
+                    Task { await tree?.reloadExpanded() }
                 }
             }
         } detail: {

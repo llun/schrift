@@ -248,10 +248,19 @@ final class PagesTreeViewModel {
     /// Whether a list row (not itself a tree row) shows a disclosure arrow: the same rule
     /// `pagesTreeRows` gives a tree row.
     func hasChildren(_ document: Document) -> Bool {
-        document.numchild > 0 || gainedChildren.contains(document.id) || !(mergedChildren[document.id] ?? []).isEmpty
+        // `hasLocalChildren` rather than `mergedChildren`: this runs once per sidebar row, and only
+        // a level that has local pages pays for a draft decode.
+        document.numchild > 0 || gainedChildren.contains(document.id)
+            || !(children[document.id] ?? []).isEmpty || hasLocalChildren(of: document.id)
     }
 
     func isExpanded(_ documentID: UUID) -> Bool { expanded.contains(documentID) }
+
+    /// Refetches every expanded level, e.g. when the Mac sidebar's open document changes, so a
+    /// subpage renamed or added in the editor shows here.
+    func reloadExpanded() async {
+        for parentID in expanded { await load(parentID: parentID) }
+    }
 
     /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
     func reload(parentID: UUID) async {
@@ -335,10 +344,12 @@ final class PagesTreeViewModel {
     /// gave us and says so, rather than emptying a level the user can see.
     private func load(parentID: UUID) async {
         await fetchLevel(parentID: parentID)
-        // Left queued when cancelled, so a later load still refetches.
         while !Task.isCancelled, !loading.contains(parentID), pendingReloads.remove(parentID) != nil {
             await fetchLevel(parentID: parentID)
         }
+        // A cancelled load runs no refetch, so it must not leave one queued: the catch below treats
+        // a queued level as someone else's to settle.
+        if Task.isCancelled { pendingReloads.remove(parentID) }
     }
 
     private func fetchLevel(parentID: UUID) async {
@@ -384,7 +395,7 @@ final class PagesTreeViewModel {
             // one is created at all.
             guard children[parentID] == nil, !hasLocalChildren(of: parentID) else { return }
             // A stale fetch with a refetch queued behind it learned nothing: the refetch decides.
-            guard !pendingReloads.contains(parentID) else { return }
+            guard Task.isCancelled || !pendingReloads.contains(parentID) else { return }
             // A cancelled load (the drawer closed mid-fetch) learned nothing: no error is shown for it
             // the next time the drawer opens (see Home's `load`). It still collapses, below.
             if !Task.isCancelled { failedLoads.insert(parentID) }

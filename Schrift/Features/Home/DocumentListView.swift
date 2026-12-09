@@ -551,8 +551,8 @@ struct DocumentListView: View {
     private func addSubpage(under parent: Document, tree: PagesTreeViewModel) {
         Task {
             guard let child = await tree.addPage(under: parent.id) else { return }
-            await tree.reload(parentID: parent.id)
             (onOpenCreated ?? onSelect)(child)
+            await tree.reload(parentID: parent.id)
         }
     }
 
