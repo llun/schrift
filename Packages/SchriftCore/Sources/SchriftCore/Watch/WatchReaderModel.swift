@@ -91,8 +91,9 @@ private func readerLine(
 }
 
 /// Block text as VoiceOver should say it: the inline Markdown syntax the reader hides
-/// (`**`, `*`, `` ` ``, link brackets) taken out.
-func spokenText(_ markdown: String) -> String {
+/// (`**`, `*`, `` ` ``, link brackets) taken out. Also the plain text a watch tick
+/// carries, so both sides compare the same string.
+public func spokenText(_ markdown: String) -> String {
     guard
         let parsed = try? AttributedString(
             markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))

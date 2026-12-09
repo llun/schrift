@@ -69,6 +69,7 @@ public enum Strings_en {
         .watch_reader_synced: "Synced %@ from iPhone",
         .watch_reader_not_synced: "This document hasn't synced to your watch yet.",
         .watch_reader_attachment: "Attachment",
+        .watch_reader_pending: "Pending",
         .home_newdoc: "New doc",
         .home_dismiss_error: "Dismiss error",
         .home_select_document: "Select a Document",

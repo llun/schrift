@@ -18,8 +18,10 @@ struct WatchReaderView: View {
                     .foregroundStyle(WatchPalette.title)
                 if let markdown = document?.markdown {
                     let lines = watchReaderLines(parseEditorBlocks(markdown), labels: labels)
+                    let ordinals = checklistOrdinals(lines)
+                    let itemCount = ordinals.compactMap { $0 }.count
                     ForEach(lines.indices, id: \.self) { index in
-                        lineView(lines[index])
+                        lineView(lines[index], ordinal: ordinals[index], itemCount: itemCount)
                     }
                     Text(syncedText)
                         .font(.caption2)
@@ -73,8 +75,25 @@ struct WatchReaderView: View {
         .padding(.top, 24)
     }
 
+    /// Each checklist line's index among the document's checklist items, the
+    /// ordinal a tick carries; nil for every other line.
+    private func checklistOrdinals(_ lines: [WatchReaderLine]) -> [Int?] {
+        var next = 0
+        return lines.map { line in
+            guard case .checklist = line.kind else { return nil }
+            defer { next += 1 }
+            return next
+        }
+    }
+
+    private func pendingTick(ordinal: Int, text: String) -> WatchTick? {
+        store.pendingTicks.first {
+            $0.documentID == documentID && $0.ordinal == ordinal && $0.text == text
+        }
+    }
+
     @ViewBuilder
-    private func lineView(_ line: WatchReaderLine) -> some View {
+    private func lineView(_ line: WatchReaderLine, ordinal: Int?, itemCount: Int) -> some View {
         Group {
             switch line.kind {
             case .heading(let level):
@@ -96,18 +115,7 @@ struct WatchReaderView: View {
                         .foregroundStyle(WatchPalette.title)
                 }
             case .checklist(let checked):
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    WatchGlyph(
-                        codepoint: checked ? WatchGlyph.checkBox : WatchGlyph.checkBoxOutlineBlank,
-                        size: 18, scales: true
-                    )
-                    .foregroundStyle(checked ? WatchPalette.glyph : WatchPalette.age)
-                    Text(inline(line.text))
-                        .font(.body)
-                        .foregroundStyle(WatchPalette.title)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(line.accessibilityLabel)
+                checklistLine(line, checked: checked, ordinal: ordinal, itemCount: itemCount)
             case .quote:
                 HStack(alignment: .top, spacing: 6) {
                     RoundedRectangle(cornerRadius: 1, style: .continuous)
@@ -141,6 +149,51 @@ struct WatchReaderView: View {
             }
         }
         .padding(.leading, CGFloat(line.indent) * 8)
+    }
+
+    /// A checklist line: a button when the iPhone holds a replica it can write,
+    /// so a tap flips the shown state at once and queues the tick; a pending tick
+    /// shows a small schedule glyph and says so to VoiceOver.
+    @ViewBuilder
+    private func checklistLine(
+        _ line: WatchReaderLine, checked: Bool, ordinal: Int?, itemCount: Int
+    ) -> some View {
+        let text = spokenText(line.text)
+        let pending = ordinal.flatMap { pendingTick(ordinal: $0, text: text) }
+        let shown = pending?.checked ?? checked
+        let state = shown ? labels.checked : labels.unchecked
+        let label =
+            "\(text), \(state)"
+            + (pending == nil ? "" : ", \(localization[.watch_reader_pending])")
+        let row = HStack(alignment: .firstTextBaseline, spacing: 4) {
+            WatchGlyph(
+                codepoint: shown ? WatchGlyph.checkBox : WatchGlyph.checkBoxOutlineBlank,
+                size: 18, scales: true
+            )
+            .foregroundStyle(shown ? WatchPalette.glyph : WatchPalette.age)
+            Text(inline(line.text))
+                .font(.body)
+                .foregroundStyle(WatchPalette.title)
+            if pending != nil {
+                WatchGlyph(codepoint: WatchGlyph.schedule, size: 12, scales: true)
+                    .foregroundStyle(WatchPalette.age)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        if document?.canTick == true, let ordinal, let owner = store.snapshot?.ownerUserID {
+            Button {
+                store.addTick(
+                    WatchTick(
+                        id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal,
+                        text: text, itemCount: itemCount, checked: !shown, madeAt: Date()))
+            } label: {
+                row
+            }
+            .buttonStyle(.plain)
+        } else {
+            row
+        }
     }
 
     private func headingFont(_ level: Int) -> Font {

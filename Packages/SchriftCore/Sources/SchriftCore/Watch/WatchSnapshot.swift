@@ -13,14 +13,32 @@ public struct WatchDocument: Codable, Equatable, Sendable, Identifiable {
     public let updatedAt: Date?
     /// `Document.abilities.update`: whether the signed-in account may edit it.
     public let canEdit: Bool
+    /// Whether the iPhone holds a local replica it can write a tick through.
+    /// A tick never seeds one, so a document without it cannot be ticked.
+    public let canTick: Bool
     public let markdown: String?
 
-    public init(id: UUID, title: String?, updatedAt: Date?, canEdit: Bool, markdown: String?) {
+    public init(
+        id: UUID, title: String?, updatedAt: Date?, canEdit: Bool, canTick: Bool = false, markdown: String?
+    ) {
         self.id = id
         self.title = title
         self.updatedAt = updatedAt
         self.canEdit = canEdit
+        self.canTick = canTick
         self.markdown = markdown
+    }
+
+    /// `canTick` came after the first snapshots: one without it decodes as not
+    /// tickable rather than failing.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decodeIfPresent(String.self, forKey: .title)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+        canEdit = try container.decode(Bool.self, forKey: .canEdit)
+        canTick = try container.decodeIfPresent(Bool.self, forKey: .canTick) ?? false
+        markdown = try container.decodeIfPresent(String.self, forKey: .markdown)
     }
 }
 
@@ -64,10 +82,11 @@ public struct WatchSnapshot: Codable, Equatable, Sendable {
 
 /// Builds the snapshot from the lists Home renders. Pinned keeps the given
 /// order; recent keeps its order minus anything already pinned, capped at 20.
-/// Markdown comes from the content cache when the iPhone has it.
+/// Markdown comes from the content cache when the iPhone has it; `hasReplica`
+/// says whether a tick can be written for the document.
 public func makeWatchSnapshot(
     pinned: [Document], recent: [Document], content: (UUID) -> CachedDocumentContent?,
-    ownerUserID: UUID?, now: Date
+    hasReplica: (UUID) -> Bool, ownerUserID: UUID?, now: Date
 ) -> WatchSnapshot {
     let pinnedIDs = Set(pinned.map(\.id))
     let recentDocuments = recent.filter { !pinnedIDs.contains($0.id) }.prefix(20)
@@ -78,6 +97,7 @@ public func makeWatchSnapshot(
             title: document.title,
             updatedAt: document.updatedAt,
             canEdit: document.abilities.update,
+            canTick: document.abilities.update && hasReplica(document.id),
             markdown: content(document.id)?.markdown
         )
     }

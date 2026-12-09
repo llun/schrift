@@ -35,7 +35,8 @@ final class WatchSnapshotTests: XCTestCase {
         let document = makeDocument(id: id(1), title: "Plans", updatedAt: Date(timeIntervalSince1970: 500))
 
         let built = makeWatchSnapshot(
-            pinned: [document], recent: [], content: { _ in nil }, ownerUserID: owner, now: now)
+            pinned: [document], recent: [], content: { _ in nil }, hasReplica: { _ in false }, ownerUserID: owner,
+            now: now)
 
         XCTAssertEqual(built.pinned.first?.title, "Plans")
         XCTAssertEqual(built.pinned.first?.updatedAt, Date(timeIntervalSince1970: 500))
@@ -47,7 +48,8 @@ final class WatchSnapshotTests: XCTestCase {
         let recent = [makeDocument(id: id(3)), makeDocument(id: id(1)), makeDocument(id: id(4))]
 
         let snapshot = makeWatchSnapshot(
-            pinned: pinned, recent: recent, content: { _ in nil }, ownerUserID: owner, now: now)
+            pinned: pinned, recent: recent, content: { _ in nil }, hasReplica: { _ in false }, ownerUserID: owner,
+            now: now)
 
         XCTAssertEqual(snapshot.pinned.map(\.id), [id(1), id(2)])
         XCTAssertEqual(snapshot.recent.map(\.id), [id(3), id(4)])
@@ -59,7 +61,7 @@ final class WatchSnapshotTests: XCTestCase {
         let recent = (1...25).map { makeDocument(id: id($0)) }
 
         let snapshot = makeWatchSnapshot(
-            pinned: [], recent: recent, content: { _ in nil }, ownerUserID: owner, now: now)
+            pinned: [], recent: recent, content: { _ in nil }, hasReplica: { _ in false }, ownerUserID: owner, now: now)
 
         XCTAssertEqual(snapshot.recent.count, 20)
         XCTAssertEqual(snapshot.recent.map(\.id), (1...20).map(id))
@@ -72,7 +74,7 @@ final class WatchSnapshotTests: XCTestCase {
         let snapshot = makeWatchSnapshot(
             pinned: [], recent: [makeDocument(id: cachedID), makeDocument(id: uncachedID)],
             content: { $0 == cachedID ? self.cached(cachedID, markdown: "# Hello") : nil },
-            ownerUserID: owner, now: now)
+            hasReplica: { _ in false }, ownerUserID: owner, now: now)
 
         XCTAssertEqual(snapshot.recent.first?.markdown, "# Hello")
         XCTAssertNil(snapshot.recent.last?.markdown)
@@ -81,9 +83,22 @@ final class WatchSnapshotTests: XCTestCase {
     func testBuilderReadsCanEditFromAbilities() {
         let snapshot = makeWatchSnapshot(
             pinned: [], recent: [makeDocument(id: id(1), canEdit: true), makeDocument(id: id(2))],
-            content: { _ in nil }, ownerUserID: owner, now: now)
+            content: { _ in nil }, hasReplica: { _ in false }, ownerUserID: owner, now: now)
 
         XCTAssertEqual(snapshot.recent.map(\.canEdit), [true, false])
+    }
+
+    func testBuilderTicksOnlyWhenEditableAndReplicated() {
+        let replicated = id(1)
+        let snapshot = makeWatchSnapshot(
+            pinned: [],
+            recent: [
+                makeDocument(id: replicated, canEdit: true), makeDocument(id: id(2), canEdit: true),
+                makeDocument(id: id(3)),
+            ],
+            content: { _ in nil }, hasReplica: { $0 == replicated }, ownerUserID: owner, now: now)
+
+        XCTAssertEqual(snapshot.recent.map(\.canTick), [true, false, false])
     }
 
     // MARK: - Acceptance rule
@@ -163,7 +178,7 @@ final class WatchSnapshotTests: XCTestCase {
     func testCodecRoundTrips() throws {
         let document = WatchDocument(
             id: id(1), title: "Title", updatedAt: Date(timeIntervalSince1970: 900.5), canEdit: true,
-            markdown: "# Body")
+            canTick: true, markdown: "# Body")
         let original = WatchSnapshot(
             ownerUserID: owner, syncedAt: Date(timeIntervalSince1970: 1_000_000.123), pinned: [document],
             recent: [])
@@ -175,7 +190,7 @@ final class WatchSnapshotTests: XCTestCase {
 
     func testEncodedSnapshotCarriesOnlyDocumentFields() throws {
         let document = WatchDocument(
-            id: id(1), title: "Title", updatedAt: now, canEdit: true, markdown: "# Body")
+            id: id(1), title: "Title", updatedAt: now, canEdit: true, canTick: true, markdown: "# Body")
         let snapshot = WatchSnapshot(
             ownerUserID: owner, syncedAt: now, pinned: [document], recent: [])
 
@@ -186,6 +201,7 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertEqual(Set(object.keys), ["formatVersion", "ownerUserID", "syncedAt", "pinned", "recent"])
         let pinned = try XCTUnwrap(object["pinned"] as? [[String: Any]])
         let encodedDocument = try XCTUnwrap(pinned.first)
-        XCTAssertEqual(Set(encodedDocument.keys), ["id", "title", "updatedAt", "canEdit", "markdown"])
+        XCTAssertEqual(
+            Set(encodedDocument.keys), ["id", "title", "updatedAt", "canEdit", "canTick", "markdown"])
     }
 }

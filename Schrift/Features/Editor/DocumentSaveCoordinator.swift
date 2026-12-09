@@ -2159,6 +2159,95 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// What applying a watch tick did.
+    enum WatchTickApply: Equatable {
+        case applied
+        case dropped
+        case retry
+    }
+
+    /// Applies one checklist tick from the watch through the document's replica:
+    /// the same headless lease media uploads use, gated by `nativeMayWrite` (the
+    /// watch's `canTick` is never trusted). Only a document this account already
+    /// has a replica of is written: a tick never seeds one, so it cannot skip the
+    /// editor's typing gates or race the editor's own first seed.
+    func applyWatchTick(_ tick: WatchTick) async -> WatchTickApply {
+        guard signedInUser.userID == tick.ownerUserID else { return .dropped }
+        guard let registry = nativeSessions else { return .retry }
+        let scope: ReplicaScope
+        switch nativeOwnership(documentID: tick.documentID) {
+        case .unreadable:
+            // Ownership is unknown: nothing may be written, but nothing says the
+            // tick is wrong either.
+            return .retry
+        case .none:
+            return .dropped
+        case .owned(let owned):
+            guard owned.ownerUserID == tick.ownerUserID, owned.serverOrigin == client.serverOrigin,
+                (try? replicaStore.manifest(for: owned)) != nil
+            else { return .dropped }
+            scope = owned
+        }
+        guard await nativeMayWrite(scope, isCurrent: signInIsCurrent?()) else {
+            // A reader is a permanent no; anything else (offline, a pending create
+            // or delete, no answer) may still write later.
+            return isKnownReader(scope) ? .dropped : .retry
+        }
+        let result = await registry.commitWatchTick(
+            tick, scope: scope, store: replicaStore,
+            attempts: nativeCommitAttempts, interval: nativeCommitInterval,
+            mayWrite: { [weak self] in await self?.nativeMayWrite(scope, isCurrent: self?.signInIsCurrent?()) ?? false
+            },
+            scheduler: { [weak self, weak registry] in
+                NativeReplicaSaveScheduler(
+                    enqueue: { try self?.enqueueNativeReplica(scope) ?? false },
+                    onFailure: { error in
+                        for surface in registry?.surfaces(of: scope) ?? [] { surface.freezeAuthoring() }
+                        self?.noteReplicaCaptureFailure(documentID: scope.documentID, error: error)
+                    })
+            })
+        switch result {
+        case .committed: return .applied
+        case .matches, .gone: return .dropped
+        case .unavailable: return .retry
+        }
+    }
+
+    /// Whether the account is known to be a reader of `scope`'s document: the
+    /// server said so, or the account's own Home lists did.
+    private func isKnownReader(_ scope: ReplicaScope) -> Bool {
+        isNativeReader(scope)
+            || listCache.documents(fetchedFor: scope.ownerUserID)
+                .first { $0.id == scope.documentID }?.abilities.update == false
+    }
+
+    /// Whether this account has a local replica of the document on this server
+    /// that a headless write can use: what the watch's `canTick` is built from.
+    func hasLocalReplica(documentID: UUID) -> Bool {
+        guard case .owned(let scope) = nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
+        else { return false }
+        return (try? replicaStore.manifest(for: scope)) != nil
+    }
+
+    /// Waits (bounded) until no save for the document is queued or on the wire:
+    /// what makes the content cache show a tick before the watch is told. A save
+    /// that stays queued with nothing on the wire for a second is held (a
+    /// conflict, an attachment still uploading, offline) and is not waited for;
+    /// the next list change refreshes the watch instead. Ends when the task is
+    /// cancelled (sign-out).
+    func awaitSaveSettled(documentID: UUID, timeout: Duration = .seconds(30)) async {
+        let deadline = ContinuousClock.now + timeout
+        var idlePolls = 0
+        while ContinuousClock.now < deadline {
+            let inFlight = hasSaveInFlight(documentID: documentID)
+            if pendingSave(documentID: documentID) == nil, !inFlight { return }
+            idlePolls = inFlight ? 0 : idlePolls + 1
+            if idlePolls >= 20 { return }
+            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+        }
+    }
+
     /// Only this server's media URL for this very document is ever written.
     private func isDocumentMediaURL(_ url: String, documentID: UUID) -> Bool {
         guard let display = parseAttachmentLink("[file](\(url))", serverOrigin: client.serverOrigin) else {
