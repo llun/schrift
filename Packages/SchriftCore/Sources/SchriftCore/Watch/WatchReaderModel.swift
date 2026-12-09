@@ -72,7 +72,7 @@ private func readerLine(
         return (.numbered, block.text, "\(number).", block.text)
     case .checklistItem(let checked):
         let state = checked ? labels.checked : labels.unchecked
-        return (.checklist(checked: checked), block.text, nil, "\(block.text), \(state)")
+        return (.checklist(checked: checked), block.text, nil, "\(spokenText(block.text)), \(state)")
     case .quote:
         return (.quote, block.text, nil, block.text)
     case .codeBlock:
@@ -88,6 +88,16 @@ private func readerLine(
     case .unknown:
         return (.unknown, block.text, nil, block.text)
     }
+}
+
+/// Block text as VoiceOver should say it: the inline Markdown syntax the reader hides
+/// (`**`, `*`, `` ` ``, link brackets) taken out.
+func spokenText(_ markdown: String) -> String {
+    guard
+        let parsed = try? AttributedString(
+            markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+    else { return markdown }
+    return String(parsed.characters)
 }
 
 /// The reader's footer: how long ago the iPhone sent the snapshot, in the

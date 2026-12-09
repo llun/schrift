@@ -76,10 +76,11 @@ final class WatchReaderTests: XCTestCase {
         let text = watchReaderSyncedText(
             syncedAt: syncedAt, now: now, locale: Locale(identifier: "en"),
             format: "Synced %@ from iPhone")
-        let age = RelativeDateFormatterCache.shared.string(
-            for: syncedAt, relativeTo: now, locale: Locale(identifier: "en"))
-        XCTAssertTrue(text.contains(age), "\(text) should contain \(age)")
-        XCTAssertTrue(text.hasPrefix("Synced "), text)
-        XCTAssertTrue(text.hasSuffix(" from iPhone"), text)
+        XCTAssertEqual(text, "Synced 5m ago from iPhone")
+    }
+
+    func testChecklistVoiceOverLabelDropsInlineSyntax() {
+        let lines = watchReaderLines(parseEditorBlocks("- [x] **Ship** the *release*"), labels: labels)
+        XCTAssertEqual(lines.first?.accessibilityLabel, "Ship the release, \(labels.checked)")
     }
 }

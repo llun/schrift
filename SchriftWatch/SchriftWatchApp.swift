@@ -129,7 +129,7 @@ private struct WatchDocumentRow: View {
 enum WatchPalette {
     static let canvas = Color.black
     static let tileFill = Color(hex: 0x2C2C50)
-    /// A code block's platter: the boards' dark `Control` swatch.
+    /// A code block's platter: `DocsColorHexDark.surfaceMuted`.
     static let platter = Color(hex: 0x2A2A34)
     static let glyph = Color(hex: 0x8184FC)
     static let title = Color.white
@@ -138,7 +138,8 @@ enum WatchPalette {
 
 /// A Material Symbols glyph from the app's bundled icon font (the design system's one icon
 /// set, never SF Symbols). The watch's few codepoints are named here; they match
-/// `MaterialIcon` in the app. Fixed size: it sits in a hard-bounded tile.
+/// `MaterialIcon` in the app. Fixed size by default (a hard-bounded tile); `scales`
+/// grows it with Dynamic Type for a glyph that sits beside text.
 struct WatchGlyph: View {
     static let description: UInt32 = 0xE873
     static let checkBox: UInt32 = 0xE9DE
@@ -147,10 +148,15 @@ struct WatchGlyph: View {
 
     let codepoint: UInt32
     let size: CGFloat
+    var scales = false
 
     var body: some View {
         Text(String(Character(Unicode.Scalar(codepoint)!)))
-            .font(.custom("MaterialSymbolsOutlined-Regular", fixedSize: size))
+            .font(
+                scales
+                    ? .custom("MaterialSymbolsOutlined-Regular", size: size, relativeTo: .body)
+                    : .custom("MaterialSymbolsOutlined-Regular", fixedSize: size)
+            )
             .accessibilityHidden(true)
     }
 }
