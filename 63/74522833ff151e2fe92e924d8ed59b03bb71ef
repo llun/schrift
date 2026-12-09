@@ -1,0 +1,26 @@
+SchriftTests/Core/Watch/WatchReaderTests.swift
+  s_5c24cc7d657e9b::t_76e75c3ea4ef03 79-84
+SchriftWatch/SchriftWatchApp.swift
+  s_5c24cc7d657e9b::t_76e75c3ea4ef03 132,141-142,151,155-159
+SchriftWatch/WatchReaderView.swift
+  s_5c24cc7d657e9b::t_76e75c3ea4ef03 84,102
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchReaderModel.swift
+  s_5c24cc7d657e9b::t_76e75c3ea4ef03 75,93-100
+  s_5c24cc7d657e9b::t_2e71fbf0c43698 101-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6374522833ff151e2fe92e924d8ed59b03bb71ef",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
