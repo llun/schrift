@@ -1,0 +1,23 @@
+.github/workflows/testflight.yml
+  s_5c24cc7d657e9b::t_ccdc5f7b84b93a 107,189
+.github/workflows/pr-checks.yml
+  s_5c24cc7d657e9b::t_ccdc5f7b84b93a 142,359
+Gemfile.lock
+  s_5c24cc7d657e9b::t_8ac86519ae55ab 6,270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d6efc7ccfb2cf4d85b98eb1b3a8986a5e978faf3",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
