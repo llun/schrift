@@ -107,11 +107,11 @@ enum NativeAttachmentLayout {
     static let lineGap = DocsSpacing.space4xs
 
     static func titleFont(_ traits: UITraitCollection) -> UIFont {
-        UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        DocsDocumentFont.uiFont(DocsTypographySpec.subhead, compatibleWith: traits)
     }
 
     static func detailFont(_ traits: UITraitCollection) -> UIFont {
-        UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+        DocsDocumentFont.uiFont(DocsTypographySpec.footnote, compatibleWith: traits)
     }
 
     static func sourceFont(_ traits: UITraitCollection) -> UIFont {

@@ -394,6 +394,12 @@
 > subpages sit in a centred column no wider than `DocsSpacing.readingColumnWidth`
 > (720pt): the editor widens its side insets rather than drawing a card.
 >
+> Document content (title, prose, tables, columns, cards and the read-only page) takes its
+> fonts from `DocsDocumentFont`. On iPhone and iPad that is the token's text style, exactly
+> `DocsFont`; on the Mac it is the token's own size (body 17, title and H1 28), because Mac
+> text styles are Mac-sized and would put a 22pt title above a 28pt H1. App chrome keeps
+> `DocsFont` and its Mac sizes.
+>
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
 > System/Light/Dark). Both new and existing installs default to White. White retains
 > the established native neutral/indigo palette, rather than adopting the browser

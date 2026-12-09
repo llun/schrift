@@ -100,7 +100,7 @@ struct MarkdownImageView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .font(DocsFont.footnote)
+            .documentFont(DocsTypographySpec.footnote)
             .padding(DocsSpacing.spaceSM)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.colors.surfaceSunken)
@@ -168,7 +168,7 @@ struct MarkdownImageView: View {
             }
             .foregroundStyle(theme.colors.textBrand)
         }
-        .font(DocsFont.footnote)
+        .documentFont(DocsTypographySpec.footnote)
         .padding(DocsSpacing.spaceSM)
         .frame(maxWidth: .infinity, minHeight: 160, alignment: .leading)
         .background(theme.colors.surfaceSunken)
