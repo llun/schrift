@@ -109,9 +109,9 @@ targets:
         - SchriftChecklistUITests
         - SchriftNativeUITests
       gatherCoverageData: true
-  # The watch app is standalone: it is not embedded in, or a dependency of, the
-  # iOS app, whose release profile covers only dev.llun.Schrift. It shows the
-  # empty state until a later change syncs documents from the iPhone.
+  # The watch app is the iOS app's companion (it gets its documents from the
+  # iPhone), but not yet embedded in it, or a dependency of it: the release
+  # profile covers only dev.llun.Schrift.
   SchriftWatch:
     type: application
     platform: watchOS
