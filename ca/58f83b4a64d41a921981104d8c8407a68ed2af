@@ -1,0 +1,37 @@
+.github/workflows/pr-checks.yml
+  s_921fe0daaec3c2::t_aa9304391f2f1e 99-113
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_921fe0daaec3c2::t_5145ea9f526ad6 40
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_921fe0daaec3c2::t_56f79ca321e1a3 68
+SchriftTests/Core/Localization/StringsCompletenessTests.swift
+  s_921fe0daaec3c2::t_6d4e74ffc6c2a2 10
+SchriftWatch/SchriftWatchApp.swift
+  s_921fe0daaec3c2::t_6e04220f98cdb7 1-17
+docs/architecture.md
+  s_921fe0daaec3c2::t_caf3c6de480a7f 106,122-124
+docs/build-and-test.md
+  s_921fe0daaec3c2::t_2992fd652deb03 27-32
+docs/ci.md
+  s_921fe0daaec3c2::t_daeef6c2db0550 38,58,60-63
+docs/repository-layout.md
+  s_921fe0daaec3c2::t_9bb8a89149a39d 69-71
+project.yml
+  s_921fe0daaec3c2::t_a4cbaa97a9bc0a 10,112-130,228-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca58f83b4a64d41a921981104d8c8407a68ed2af",
+  "prompts": {},
+  "sessions": {
+    "s_921fe0daaec3c2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "53da21d8-ba57-43fd-995c-3d79ad565099",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
