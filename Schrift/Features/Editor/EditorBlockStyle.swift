@@ -206,7 +206,7 @@ private func headingSpec(level: Int) -> TypographySpec {
 extension BlockTextAppearance {
     /// The SwiftUI font the reading surface draws with.
     var font: Font {
-        let base = Font.system(spec.textStyle, design: design, weight: spec.weight)
+        let base = DocsDocumentFont.font(spec, design: design)
         return isItalic ? base.italic() : base
     }
 
@@ -350,8 +350,8 @@ enum EditorChecklistAlignment {
     /// UIKit's custom scaled editor font has its own metrics. Use each actual
     /// font's cap height, keeping the checkbox's common ink center unchanged.
     static func reading(in dimensions: ViewDimensions, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
-        let font = UIFont.preferredFont(
-            forTextStyle: .body,
+        let font = DocsDocumentFont.uiFont(
+            DocsTypographySpec.body,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
         )
         return dimensions[.firstTextBaseline] - font.capHeight / 2
@@ -402,12 +402,12 @@ struct EditorBlockAdornment: View {
         switch kind {
         case .bulletItem:
             Text("•")
-                .font(DocsFont.body)
+                .font(DocsDocumentFont.font(DocsTypographySpec.body))
                 .foregroundStyle(theme.colors.textPrimary)
 
         case .numberedItem:
             Text("\(numberedIndex).")
-                .font(DocsFont.body)
+                .font(DocsDocumentFont.font(DocsTypographySpec.body))
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.textPrimary)
 

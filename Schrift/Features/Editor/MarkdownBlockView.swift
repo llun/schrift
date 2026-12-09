@@ -211,7 +211,7 @@ struct MarkdownBlockView: View {
                     MarkdownImageView(alt: alt, url: imageURL, serverOrigin: serverOrigin, isOffline: isOffline)
                 } else {
                     Text("![\(alt)](\(url))")
-                        .font(DocsFont.code)
+                        .font(DocsDocumentFont.font(DocsTypographySpec.code, design: .monospaced))
                         .foregroundStyle(theme.colors.textPrimary)
                 }
             }
@@ -230,7 +230,7 @@ struct MarkdownBlockView: View {
                     AttachmentCardView(display: display, isOffline: isOffline)
                 } else {
                     Text(markdownInlineText("[\(name)](\(url))", theme: theme))
-                        .font(DocsFont.body)
+                        .font(DocsDocumentFont.font(DocsTypographySpec.body))
                         .foregroundStyle(theme.colors.textPrimary)
                 }
             }

@@ -55,4 +55,21 @@ final class DocsTypographySpecTests: XCTestCase {
         XCTAssertEqual(sizes, sizes.sorted(), "a larger text size must never render smaller text")
         XCTAssertGreaterThan(try XCTUnwrap(sizes.last), try XCTUnwrap(sizes.first))
     }
+
+    /// On the Mac a document's title, cards and tables are drawn at the same token sizes as the
+    /// editor's prose, so the title (title1) is never smaller than an H1 (also title1).
+    func testDocumentFontsOnTheMacUseTheTokenSizeAtTheDefaultTextSize() {
+        let large = UITraitCollection(preferredContentSizeCategory: .large)
+        for spec in [DocsTypographySpec.body, DocsTypographySpec.subhead, DocsTypographySpec.footnote] {
+            XCTAssertEqual(DocsDocumentFont.uiFont(spec, compatibleWith: large, mac: true).pointSize, spec.size)
+        }
+        let bigger = UITraitCollection(preferredContentSizeCategory: .extraExtraLarge)
+        XCTAssertGreaterThan(
+            DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
+            DocsTypographySpec.body.size, "the Mac's document fonts still follow the text size")
+        XCTAssertEqual(
+            DocsDocumentFont.uiFont(DocsTypographySpec.footnote, compatibleWith: bigger, mac: false),
+            UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: bigger),
+            "iPhone and iPad keep the system text style")
+    }
 }

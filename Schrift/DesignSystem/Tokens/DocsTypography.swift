@@ -60,6 +60,30 @@ enum DocsFont {
     }
 }
 
+/// Fonts for document content: the title, prose, tables, columns and cards.
+///
+/// iPhone and iPad: the token's text style, exactly as `DocsFont`. Mac: the token's own size. Mac
+/// text styles are Mac-sized (body 13, title 22) while the editor draws prose at `spec.size`
+/// (body 17, H1 28), so a page built from text styles mixed two scales and its title came out
+/// smaller than its own H1. App chrome (sidebar, sheets, toolbars) keeps `DocsFont`.
+enum DocsDocumentFont {
+    static func font(_ spec: TypographySpec, design: Font.Design? = nil, mac: Bool = DocsPlatform.isMac) -> Font {
+        mac
+            ? .system(size: spec.size, weight: spec.weight, design: design)
+            : .system(spec.textStyle, design: design, weight: spec.weight)
+    }
+
+    /// The UIKit twin, at regular weight like `UIFont.preferredFont`.
+    static func uiFont(
+        _ spec: TypographySpec, compatibleWith traits: UITraitCollection? = nil, mac: Bool = DocsPlatform.isMac
+    ) -> UIFont {
+        let style = uiFontTextStyle(for: spec.textStyle)
+        guard mac else { return .preferredFont(forTextStyle: style, compatibleWith: traits) }
+        return UIFontMetrics(forTextStyle: style).scaledFont(
+            for: .systemFont(ofSize: spec.size), compatibleWith: traits)
+    }
+}
+
 /// The UIKit twin of `TypographySpec.textStyle`, for the block editor's
 /// `UITextView`s — the one place the app builds fonts through UIKit rather than
 /// SwiftUI. Pure so the mapping is testable without a view.
