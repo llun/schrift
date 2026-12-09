@@ -479,20 +479,24 @@ struct DocumentListView: View {
             }
         }
 
-        let actions = documentRowSwipeActions(
-            isPendingDelete: isPendingDelete,
-            isLocalDocument: isLocal,
-            isFavorite: document.isFavorite,
-            offersPin: true,
-            keepLabel: loc[.pending_delete_undo],
-            pinLabel: loc[.options_pin],
-            unpinLabel: loc[.options_unpin],
-            moveLabel: loc[.options_move],
-            deleteLabel: loc[.options_delete],
-            onKeep: { viewModel.undoPendingDelete(document) },
-            onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
-            onMove: { documentPendingMove = document },
-            onDelete: { documentPendingDeleteConfirmation = document })
+        // On the Mac sidebar Add a subpage leads: `SwipeRevealRow` turns these into the row's
+        // right-click menu and its VoiceOver actions there.
+        let actions =
+            addSubpageAction(under: document, isPendingDelete: isPendingDelete)
+            + documentRowSwipeActions(
+                isPendingDelete: isPendingDelete,
+                isLocalDocument: isLocal,
+                isFavorite: document.isFavorite,
+                offersPin: true,
+                keepLabel: loc[.pending_delete_undo],
+                pinLabel: loc[.options_pin],
+                unpinLabel: loc[.options_unpin],
+                moveLabel: loc[.options_move],
+                deleteLabel: loc[.options_delete],
+                onKeep: { viewModel.undoPendingDelete(document) },
+                onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
+                onMove: { documentPendingMove = document },
+                onDelete: { documentPendingDeleteConfirmation = document })
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
@@ -502,12 +506,6 @@ struct DocumentListView: View {
                 listRow(
                     document, isPendingDelete: isPendingDelete, isLocal: isLocal, row: row, actions: actions,
                     open: open)
-            }
-            .contextMenu {
-                if let tree {
-                    sidebarMenu(
-                        withSubpageUnder: document, isPendingDelete: isPendingDelete, actions: actions, tree: tree)
-                }
             }
             if let tree {
                 SidebarSubpages(
@@ -519,34 +517,20 @@ struct DocumentListView: View {
         }
     }
 
-    /// The right-click menu on the Mac sidebar: Add a subpage, then the row's swipe actions.
-    @ViewBuilder
-    private func sidebarMenu(
-        withSubpageUnder document: Document, isPendingDelete: Bool, actions: [SwipeRevealAction],
-        tree: PagesTreeViewModel
-    ) -> some View {
-        if !isPendingDelete {
-            Button(loc[.editor_add_subpage]) { addSubpage(under: document, tree: tree) }
-                .disabled(tree.isAddingPage)
-        }
-        ForEach(actions) { action in
-            Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
-                Text(action.label)
+    /// Add a subpage, for a row's actions in the Mac sidebar; none elsewhere or while a delete is queued.
+    private func addSubpageAction(under document: Document, isPendingDelete: Bool) -> [SwipeRevealAction] {
+        guard let tree, !isPendingDelete else { return [] }
+        return [
+            SwipeRevealAction(id: "subpage", icon: .add, label: loc[.editor_add_subpage]) {
+                addSubpage(under: document, tree: tree)
             }
-        }
+        ]
     }
 
     /// A subpage's right-click menu: Add a subpage, Move and Delete (no Pin: the row shows none).
     private func subpageActions(_ document: Document, tree: PagesTreeViewModel) -> [SwipeRevealAction] {
         let isPendingDelete = tree.isDeletePending(document)
-        var actions: [SwipeRevealAction] = []
-        if !isPendingDelete {
-            actions.append(
-                SwipeRevealAction(id: "subpage", icon: .add, label: loc[.editor_add_subpage]) {
-                    addSubpage(under: document, tree: tree)
-                })
-        }
-        return actions
+        return addSubpageAction(under: document, isPendingDelete: isPendingDelete)
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: viewModel.isLocalDocument(document),

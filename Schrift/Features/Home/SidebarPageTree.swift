@@ -113,6 +113,11 @@ struct SidebarSubpages: View {
                 }
             }
         }
+        .accessibilityActions {
+            ForEach(actions) { action in
+                Button(action.label, action: action.handler)
+            }
+        }
     }
 
     private func sidebarTitle(_ document: Document) -> String {

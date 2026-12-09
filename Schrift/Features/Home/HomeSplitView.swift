@@ -57,13 +57,10 @@ struct HomeSplitView: View {
             }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             .macSidebarWidth()
-            .onAppear {
-                if sharedViewModel != nil, tree == nil {
-                    tree = makeSidebarPageTree(
-                        client: viewModel.client, saveCoordinator: viewModel.saveCoordinator,
-                        signedInUser: viewModel.signedInUser)
-                }
-            }
+            .onAppear { if tree == nil { makeTree() } }
+            // A re-login can switch accounts without rebuilding this view: start the tree over
+            // so the previous account's expanded levels are not shown.
+            .onChange(of: signInGeneration) { makeTree() }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
@@ -146,6 +143,13 @@ struct HomeSplitView: View {
         #else
             nil
         #endif
+    }
+
+    /// The Mac sidebar's subpage tree; the iPad (no `sharedViewModel`) has none.
+    private func makeTree() {
+        guard sharedViewModel != nil else { return }
+        tree = makeSidebarPageTree(
+            client: viewModel.client, saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser)
     }
 
     private func createDocumentFromShared() {
