@@ -1220,6 +1220,8 @@ struct NativeDocumentShellView: View {
         guard canEditNative else { return }
         if case .native(let session) = route {
             session.setEditing(true)
+            // On the Mac, Edit puts the caret in the text so typing starts at once.
+            if DocsPlatform.isMac { session.requestBodyFocusWhenReady() }
         }
         isNativeEditing = true
     }
