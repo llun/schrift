@@ -1,0 +1,28 @@
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_5c24cc7d657e9b::t_74f2939f1fdec5 2235-2238,2241,2243-2247
+Schrift/App/RootView.swift
+  s_5c24cc7d657e9b::t_74f2939f1fdec5 445
+SchriftTests/Features/Watch/PendingWatchTickStoreTests.swift
+  s_5c24cc7d657e9b::t_e8e6b61b3793cd 93-102
+Schrift/Features/Watch/PendingWatchTickStore.swift
+  s_5c24cc7d657e9b::t_74f2939f1fdec5 12-13,36,40-42,51
+  s_5c24cc7d657e9b::t_e8e6b61b3793cd 37-39
+Schrift/Features/Watch/WatchTickApplier.swift
+  s_5c24cc7d657e9b::t_74f2939f1fdec5 46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1aff4da4f5b4119e92ccf70a9aba191ebbbcaa94",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
