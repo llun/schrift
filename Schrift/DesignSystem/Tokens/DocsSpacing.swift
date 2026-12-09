@@ -41,7 +41,7 @@ enum DocsSpacing {
     /// column in a `width`-wide view. Zero off the Mac and wherever the column does not fit.
     static func readingColumnMargin(width: CGFloat, mac: Bool = DocsPlatform.isMac) -> CGFloat {
         guard mac else { return 0 }
-        return max(0, ((width - readingColumnWidth) / 2 - spaceBase).rounded(.down))
+        return max(0, (width - readingColumnWidth) / 2 - spaceBase)
     }
 }
 

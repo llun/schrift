@@ -717,6 +717,7 @@ struct NativeDocumentShellView: View {
             .padding(.top, DocsSpacing.spaceSM)
             .padding(.bottom, DocsSpacing.spaceLG)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readingColumn()
         }
         .onScrollPhaseChange { _, phase in
             if phase == .interacting {
@@ -803,6 +804,7 @@ struct NativeDocumentShellView: View {
             .padding(.top, DocsSpacing.spaceSM)
             .padding(.bottom, DocsSpacing.spaceLG)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .readingColumn()
         }
         .onScrollPhaseChange { _, phase in
             if phase == .interacting {
