@@ -1301,6 +1301,9 @@ choice; selecting closes):
   the app's existing sheet convention), each a small reusable view
   (`AppearancePickerSheet`, `LanguagePickerSheet`) with a pure
   option-list body so it is previewable and testable.
+- **Mac:** Settings shows Appearance, Theme and Language as pop-up menus
+  (`Picker`, menu style, label hidden) in the row's trailing slot instead of
+  these sheets, so no sheet opens over the Settings sheet.
 
 **iPad:** `HomeSplitView` gets the same appearance/language behavior via the
 shared environment stores; it does not reference the account route (verified), so
