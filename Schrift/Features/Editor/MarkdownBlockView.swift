@@ -211,7 +211,7 @@ struct MarkdownBlockView: View {
                     MarkdownImageView(alt: alt, url: imageURL, serverOrigin: serverOrigin, isOffline: isOffline)
                 } else {
                     Text("![\(alt)](\(url))")
-                        .font(DocsDocumentFont.font(DocsTypographySpec.code, design: .monospaced))
+                        .documentFont(DocsTypographySpec.code, design: .monospaced)
                         .foregroundStyle(theme.colors.textPrimary)
                 }
             }
@@ -230,7 +230,7 @@ struct MarkdownBlockView: View {
                     AttachmentCardView(display: display, isOffline: isOffline)
                 } else {
                     Text(markdownInlineText("[\(name)](\(url))", theme: theme))
-                        .font(DocsDocumentFont.font(DocsTypographySpec.body))
+                        .documentFont(DocsTypographySpec.body)
                         .foregroundStyle(theme.colors.textPrimary)
                 }
             }
@@ -293,7 +293,7 @@ struct MarkdownBlockView: View {
             (chips.map { chip in
                 documentLinkChipText(segments, icon: chip.icon, band: chip.band, iconColor: theme.colors.textBrand)
             } ?? Text(content))
-            .font(appearance.font)
+            .font(appearance.font(dynamicTypeSize: textSize))
             .foregroundStyle(appearance.color)
             .strikethrough(appearance.isStruckThrough)
             .alignmentGuide(.checklistFirstLine) { dimensions in

@@ -67,9 +67,5 @@ final class DocsTypographySpecTests: XCTestCase {
         XCTAssertGreaterThan(
             DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
             DocsTypographySpec.body.size, "the Mac's document fonts still follow the text size")
-        XCTAssertEqual(
-            DocsDocumentFont.macSize(DocsTypographySpec.body, compatibleWith: bigger),
-            DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
-            accuracy: 0.01, "the reading page's SwiftUI size matches the UIKit size at every text size")
     }
 }

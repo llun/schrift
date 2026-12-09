@@ -189,12 +189,12 @@ struct AttachmentCardView: View {
                 // a long file name, so it truncates in the middle where the
                 // extension stays readable.
                 Text(title)
-                    .font(DocsDocumentFont.font(DocsTypographySpec.body))
+                    .documentFont(DocsTypographySpec.body)
                     .foregroundStyle(theme.colors.textPrimary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text(subtitle)
-                    .font(DocsDocumentFont.font(DocsTypographySpec.footnote))
+                    .documentFont(DocsTypographySpec.footnote)
                     // `danger`, matching SaveStatusIndicator's `.retry` — the
                     // app's established register for "this didn't work, tap to
                     // try again". The brand colour reads as an ordinary link.

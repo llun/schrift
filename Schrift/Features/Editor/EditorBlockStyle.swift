@@ -204,9 +204,9 @@ private func headingSpec(level: Int) -> TypographySpec {
 }
 
 extension BlockTextAppearance {
-    /// The SwiftUI font the reading surface draws with.
-    var font: Font {
-        let base = DocsDocumentFont.font(spec, design: design)
+    /// The SwiftUI font the reading surface draws with, at the given text size.
+    func font(dynamicTypeSize: DynamicTypeSize) -> Font {
+        let base = DocsDocumentFont.font(spec, design: design, dynamicTypeSize: dynamicTypeSize)
         return isItalic ? base.italic() : base
     }
 
@@ -402,12 +402,12 @@ struct EditorBlockAdornment: View {
         switch kind {
         case .bulletItem:
             Text("•")
-                .font(DocsDocumentFont.font(DocsTypographySpec.body))
+                .documentFont(DocsTypographySpec.body)
                 .foregroundStyle(theme.colors.textPrimary)
 
         case .numberedItem:
             Text("\(numberedIndex).")
-                .font(DocsDocumentFont.font(DocsTypographySpec.body))
+                .documentFont(DocsTypographySpec.body)
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.textPrimary)
 

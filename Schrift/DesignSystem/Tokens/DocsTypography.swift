@@ -67,17 +67,18 @@ enum DocsFont {
 /// (body 17, H1 28), so a page built from text styles mixed two scales and its title came out
 /// smaller than its own H1. App chrome (sidebar, sheets, toolbars) keeps `DocsFont`.
 enum DocsDocumentFont {
-    static func font(_ spec: TypographySpec, design: Font.Design? = nil, mac: Bool = DocsPlatform.isMac) -> Font {
-        // The size is scaled like `uiFont`, so a larger text size grows the reading page with the
-        // editor. shortcut: read when the view's body runs, not live; Mac text size rarely changes.
-        mac
-            ? .system(size: macSize(spec), weight: spec.weight, design: design)
-            : .system(spec.textStyle, design: design, weight: spec.weight)
-    }
-
-    static func macSize(_ spec: TypographySpec, compatibleWith traits: UITraitCollection? = nil) -> CGFloat {
-        UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
-            for: spec.size, compatibleWith: traits)
+    /// The size is an argument, as in `scaledUIFont`, so the reading page grows with the editor's
+    /// prose at a larger text size; views pass the environment's via `.documentFont`.
+    static func font(
+        _ spec: TypographySpec, design: Font.Design? = nil, dynamicTypeSize: DynamicTypeSize = .large,
+        mac: Bool = DocsPlatform.isMac
+    ) -> Font {
+        guard mac else { return .system(spec.textStyle, design: design, weight: spec.weight) }
+        let traits = UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
+        return .system(
+            size: UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
+                for: spec.size, compatibleWith: traits),
+            weight: spec.weight, design: design)
     }
 
     /// The UIKit twin, at regular weight like `UIFont.preferredFont`.
@@ -151,6 +152,11 @@ func scaledUIFont(_ font: UIFont, for spec: TypographySpec, dynamicTypeSize: Dyn
 }
 
 extension View {
+    /// `DocsDocumentFont.font` at the environment's text size.
+    func documentFont(_ spec: TypographySpec, design: Font.Design? = nil) -> some View {
+        modifier(DocumentFontModifier(spec: spec, design: design))
+    }
+
     /// Letter-spacing for a token, scaled with the text it decorates.
     ///
     /// `.tracking` takes points, so a fixed value drifts visibly once the text
@@ -194,5 +200,15 @@ private struct ScaledSystemFont: ViewModifier {
 
     func body(content: Content) -> some View {
         content.font(.system(size: size, weight: weight))
+    }
+}
+
+private struct DocumentFontModifier: ViewModifier {
+    let spec: TypographySpec
+    let design: Font.Design?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        content.font(DocsDocumentFont.font(spec, design: design, dynamicTypeSize: dynamicTypeSize))
     }
 }

@@ -161,7 +161,7 @@ struct MarkdownTableView: View {
     private func cell(_ text: String, column: Int, isHeader: Bool) -> some View {
         let alignment = table.alignments.indices.contains(column) ? table.alignments[column] : .unspecified
         return Text(markdownInlineText(text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin)))
-            .font(DocsDocumentFont.font(DocsTypographySpec.body))
+            .documentFont(DocsTypographySpec.body)
             .fontWeight(isHeader ? .semibold : nil)
             .foregroundStyle(theme.colors.textPrimary)
             .multilineTextAlignment(textAlignment(alignment))
