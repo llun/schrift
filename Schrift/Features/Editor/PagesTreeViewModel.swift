@@ -259,9 +259,10 @@ final class PagesTreeViewModel {
     /// Refetches every expanded level, e.g. when the Mac sidebar's open document changes, so a
     /// subpage renamed or added in the editor shows here.
     func reloadExpanded() async {
-        // `expanded` is a value: the loop walks a copy, whatever the fetches change. `reload`, not
-        // `load`, so a level already being fetched (from before the edit) is fetched again.
-        for parentID in expanded { await reload(parentID: parentID) }
+        // `expanded` is a value: the loop walks a copy, whatever the fetches change. `load`, not
+        // `reload`: a level already being fetched is fresh enough, and Add a subpage's own reload is
+        // usually that fetch (opening the new page is what changes the open document).
+        for parentID in expanded { await load(parentID: parentID) }
     }
 
     /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
