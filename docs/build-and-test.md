@@ -26,7 +26,7 @@
   Simulator'` and `…platform=macOS,variant=Mac Catalyst`, from `Packages/SchriftCore`).
   CI builds both so a UIKit/WebKit-only API in the package fails here.
 - The watch app is the `SchriftWatch` target (`SchriftWatch/`), the iOS
-  app's watchOS companion (not embedded in it yet) that links `SchriftCore` and shows the empty state. Build it with
+  app's watchOS companion (not embedded in it yet) that links `SchriftCore` and shows the Pinned/Recent document list. Build it with
   `xcodebuild build -scheme SchriftWatch -destination 'generic/platform=watchOS
   Simulator'`; CI does this on every PR. It is **not** embedded in the iOS app or
   part of its release build yet.
