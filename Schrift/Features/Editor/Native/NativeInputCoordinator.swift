@@ -2163,11 +2163,17 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
     }
 
-    func placeCaretInFirstVisibleBlock() {
+    /// "Visible" means outside a collapsed toggle; `topBlockID` (the block at the top of the
+    /// viewport) starts the search there instead of at the top of the document.
+    func placeCaretInFirstVisibleBlock(from topBlockID: String? = nil) {
+        let start = topBlockID.flatMap { surface.rangeIndex.position(for: $0) } ?? 0
+        let isTextBlock = { (i: Int) in
+            !self.surface.isHidden(position: i) && !AttributedDocumentProjection.isPlaceholder(self.surface.blocks[i])
+        }
         let index =
-            surface.blocks.indices.first {
-                !surface.isHidden(position: $0) && !AttributedDocumentProjection.isPlaceholder(surface.blocks[$0])
-            } ?? surface.blocks.indices.first { !surface.isHidden(position: $0) }
+            surface.blocks.indices[start...].first(where: isTextBlock)
+            ?? surface.blocks.indices.first(where: isTextBlock)
+            ?? surface.blocks.indices.first { !surface.isHidden(position: $0) }
         if let index { show(NSRange(location: surface.rangeIndex.entries[index].textRange.location, length: 0)) }
     }
 

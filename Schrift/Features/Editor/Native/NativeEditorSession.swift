@@ -899,10 +899,12 @@ final class NativeEditorSession {
     private func fulfillPendingBodyFocusIfReady() {
         guard pendingBodyFocus, textView.isEditable, textView.window != nil else { return }
         pendingBodyFocus = false
+        // Read before focusing: becoming first responder may scroll to the old selection.
+        let topBlockID = textView.topVisibleBlockID()
         if !textView.isFirstResponder {
             _ = textView.becomeFirstResponder()
         }
-        input?.placeCaretInFirstVisibleBlock()
+        input?.placeCaretInFirstVisibleBlock(from: topBlockID)
     }
 
     /// Switches this surface between Reading and Editing mode without tearing
