@@ -120,7 +120,8 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 ├── Assets.xcassets/
 
 SchriftWatch/             — watchOS app: keeps the iPhone's document snapshot and
-                            shows the Pinned/Recent document list — tile, title, age (docs/offline-and-sync.md,
+                            shows the Pinned/Recent document list — tile, title, age — and a
+                            reader for each document's cached Markdown (docs/offline-and-sync.md,
                             "Watch sync"); links SchriftCore;
                             not embedded in the iOS app or its release build
 

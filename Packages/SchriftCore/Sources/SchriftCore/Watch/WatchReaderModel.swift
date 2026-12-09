@@ -1,0 +1,108 @@
+import Foundation
+
+/// The localized words a reader line needs that are not document content: the
+/// fallback names for an image or attachment with no alt/name, and the two
+/// checklist states VoiceOver announces.
+public struct WatchReaderLabels: Sendable {
+    public let image: String
+    public let attachment: String
+    public let checked: String
+    public let unchecked: String
+
+    public init(image: String, attachment: String, checked: String, unchecked: String) {
+        self.image = image
+        self.attachment = attachment
+        self.checked = checked
+        self.unchecked = unchecked
+    }
+}
+
+/// One line the watch reader draws, derived from an `EditorBlock`. The view only
+/// picks fonts, colours and glyphs from `kind`; everything that decides *what*
+/// the line says — the bullet, the number, the ticked state, the spoken label —
+/// is settled here so it can be tested without a screen.
+public struct WatchReaderLine: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case heading(level: Int)
+        case paragraph
+        case bullet
+        case numbered
+        case checklist(checked: Bool)
+        case quote
+        case code
+        case divider
+        /// An image or attachment, shown as a line naming it.
+        case media
+        case unknown
+    }
+
+    public let kind: Kind
+    public let text: String
+    public let indent: Int
+    /// The bullet or `3.` drawn before the text; nil for every other kind.
+    public let prefix: String?
+    /// What VoiceOver reads: the text, plus the checklist state when there is one.
+    public let accessibilityLabel: String
+}
+
+/// Turns parsed blocks into reader lines. Numbering comes from
+/// `numberedIndices(in:)`, so a nested sub-list numbers from 1 and a numbered
+/// list keeps counting across it, exactly as the editor does.
+public func watchReaderLines(_ blocks: [EditorBlock], labels: WatchReaderLabels) -> [WatchReaderLine] {
+    let numbers = numberedIndices(in: blocks)
+    return blocks.enumerated().map { index, block in
+        let line = readerLine(for: block, number: numbers[index], labels: labels)
+        return WatchReaderLine(
+            kind: line.kind, text: line.text, indent: block.indent, prefix: line.prefix,
+            accessibilityLabel: line.accessibilityLabel)
+    }
+}
+
+private func readerLine(
+    for block: EditorBlock, number: Int, labels: WatchReaderLabels
+) -> (kind: WatchReaderLine.Kind, text: String, prefix: String?, accessibilityLabel: String) {
+    switch block.kind {
+    case .heading(let level):
+        return (.heading(level: level), block.text, nil, block.text)
+    case .paragraph:
+        return (.paragraph, block.text, nil, block.text)
+    case .bulletItem:
+        return (.bullet, block.text, "•", block.text)
+    case .numberedItem:
+        return (.numbered, block.text, "\(number).", block.text)
+    case .checklistItem(let checked):
+        let state = checked ? labels.checked : labels.unchecked
+        return (.checklist(checked: checked), block.text, nil, "\(spokenText(block.text)), \(state)")
+    case .quote:
+        return (.quote, block.text, nil, block.text)
+    case .codeBlock:
+        return (.code, block.text, nil, block.text)
+    case .divider:
+        return (.divider, "", nil, "")
+    case .image(let alt, _):
+        let name = alt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (.media, name.isEmpty ? labels.image : alt, nil, name.isEmpty ? labels.image : alt)
+    case .attachment(let name, _):
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (.media, trimmed.isEmpty ? labels.attachment : name, nil, trimmed.isEmpty ? labels.attachment : name)
+    case .unknown:
+        return (.unknown, block.text, nil, block.text)
+    }
+}
+
+/// Block text as VoiceOver should say it: the inline Markdown syntax the reader hides
+/// (`**`, `*`, `` ` ``, link brackets) taken out.
+func spokenText(_ markdown: String) -> String {
+    guard
+        let parsed = try? AttributedString(
+            markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+    else { return markdown }
+    return String(parsed.characters)
+}
+
+/// The reader's footer: how long ago the iPhone sent the snapshot, in the
+/// caller's localized `format` ("Synced %@ from iPhone").
+public func watchReaderSyncedText(syncedAt: Date, now: Date, locale: Locale, format: String) -> String {
+    let age = RelativeDateFormatterCache.shared.string(for: syncedAt, relativeTo: now, locale: locale)
+    return String(format: format, locale: locale, age)
+}
