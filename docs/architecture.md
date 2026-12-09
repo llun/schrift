@@ -1216,7 +1216,7 @@ open in Reading mode (`textView.isEditable = false`,
 formatting bar hidden) over the same `NativeEditorSession` and `NativeTextSurface`, transitioning
 to Editing mode on toolbar `Edit`, tapping writable text, tapping writable cards/sources, or
 consuming a new-document `entryIntent` (focusing the header title once); on the Mac, `Edit` also
-puts the caret in the first visible block. `Done` or `⌘Return` (and, on the Mac, `Escape` that no
+puts the caret in the block at the top of the view. `Done` or `⌘Return` (and, on the Mac, `Escape` that no
 picker, table or column claims) commits marked text, flushes pending saves, resigns first responder,
 and returns to Reading.
 A writable page with no blocks mounts that same canvas in Reading mode, its first line carrying the

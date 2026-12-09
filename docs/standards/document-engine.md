@@ -2146,7 +2146,7 @@ classic-editor fallback.
   Existing documents open in Reading mode (`isEditable = false`) over one `NativeEditorSession` &
   `NativeTextSurface`, entering Editing via toolbar `Edit`, text tap, writable card/source tap, or
   new-document `entryIntent` (one-shot header title focus) — on the Mac `Edit` also focuses the
-  first visible block — and exiting via `Done`, `⌘Return` or, on the Mac, an unclaimed `Escape`
+  block at the top of the view — and exiting via `Done`, `⌘Return` or, on the Mac, an unclaimed `Escape`
   after committing marked text and flushing pending saves. A writable page with no blocks mounts the
   canvas in Reading mode too, its first line carrying the grey hint `native.editor.empty_hint`
   (the text view's accessibility value, never a separate element) instead of the empty card; the card
