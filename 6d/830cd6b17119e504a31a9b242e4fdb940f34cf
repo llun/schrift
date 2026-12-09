@@ -1,0 +1,21 @@
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_5c24cc7d657e9b::t_ea46a72e8f913c 945,949
+docs/design-system.md
+  s_5c24cc7d657e9b::t_29035b52a37d55 453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d830cd6b17119e504a31a9b242e4fdb940f34cf",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
