@@ -2159,6 +2159,89 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// What applying a watch tick did.
+    enum WatchTickApply: Equatable {
+        case applied
+        case dropped
+        case retry
+    }
+
+    /// Applies one checklist tick from the watch through the document's replica:
+    /// the same headless lease media uploads use, gated by `nativeMayWrite` (the
+    /// watch's `canEdit` is never trusted). A document with no local replica is
+    /// seeded from the server when online; offline it waits.
+    func applyWatchTick(_ tick: WatchTick) async -> WatchTickApply {
+        guard signedInUser.userID == tick.ownerUserID else { return .dropped }
+        guard let registry = nativeSessions else { return .retry }
+        let candidate: ReplicaScope
+        let needsSeed: Bool
+        switch nativeOwnership(documentID: tick.documentID) {
+        case .unreadable:
+            return .dropped
+        case .owned(let owned):
+            guard owned.ownerUserID == tick.ownerUserID, owned.serverOrigin == client.serverOrigin else {
+                return .dropped
+            }
+            candidate = owned
+            needsSeed = (try? replicaStore.manifest(for: owned)) == nil
+        case .none:
+            guard isOnline(), let org = cachedDocs6Org() else { return .retry }
+            candidate = ReplicaScope(
+                serverOrigin: client.serverOrigin, ownerUserID: tick.ownerUserID, org: org,
+                documentID: tick.documentID)
+            needsSeed = true
+        }
+        guard await nativeMayWrite(candidate, isCurrent: signInIsCurrent?()) else { return .dropped }
+        let scope: ReplicaScope
+        if needsSeed {
+            guard isOnline(), let seeded = await seedWatchTickReplica(tick, scope: candidate) else {
+                return .retry
+            }
+            scope = seeded
+        } else {
+            scope = candidate
+        }
+        let result = await registry.commitWatchTick(
+            tick, scope: scope, store: replicaStore,
+            attempts: nativeCommitAttempts, interval: nativeCommitInterval,
+            mayWrite: { [weak self] in await self?.nativeMayWrite(scope, isCurrent: self?.signInIsCurrent?()) ?? false
+            },
+            scheduler: { [weak self, weak registry] in
+                NativeReplicaSaveScheduler(
+                    enqueue: { try self?.enqueueNativeReplica(scope) ?? false },
+                    onFailure: { error in
+                        for surface in registry?.surfaces(of: scope) ?? [] { surface.freezeAuthoring() }
+                        self?.noteReplicaCaptureFailure(documentID: scope.documentID, error: error)
+                    })
+            })
+        switch result {
+        case .committed: return .applied
+        case .matches, .gone: return .dropped
+        case .unavailable: return .retry
+        }
+    }
+
+    /// Creates the document's replica from the server's collaboration state, so a
+    /// tick for a document only ever read on the iPhone can still be written.
+    private func seedWatchTickReplica(_ tick: WatchTick, scope: ReplicaScope) async -> ReplicaScope? {
+        do {
+            let state = try await client.collaborationYDocState(documentID: tick.documentID, org: scope.org)
+            try DocumentReplicaSession.validateInstallable(state: state)
+            _ = try replicaStore.create(for: scope, checkpoint: state)
+            recordReplicaOpened(scope: scope)
+            return scope
+        } catch ReplicaStoreError.alreadyExists {
+            return scope
+        } catch {
+            return nil
+        }
+    }
+
+    /// Waits for the document's in-flight save, if any, to finish.
+    func awaitSave(documentID: UUID) async {
+        await inFlight[documentID]?.value
+    }
+
     /// Only this server's media URL for this very document is ever written.
     private func isDocumentMediaURL(_ url: String, documentID: UUID) -> Bool {
         guard let display = parseAttachmentLink("[file](\(url))", serverOrigin: client.serverOrigin) else {

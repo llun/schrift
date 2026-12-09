@@ -145,6 +145,8 @@ struct WatchGlyph: View {
     static let checkBox: UInt32 = 0xE9DE
     static let checkBoxOutlineBlank: UInt32 = 0xE835
     static let cloudOff: UInt32 = 0xE2C1
+    /// Material Symbols `schedule`: a tick waiting for the iPhone.
+    static let schedule: UInt32 = 0xEFD6
 
     let codepoint: UInt32
     let size: CGFloat

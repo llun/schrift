@@ -15,6 +15,11 @@ import Foundation
         /// second instance (a SwiftUI view re-init) would take it over.
         static let shared = WatchSyncService()
 
+        /// Ticks received from the watch, persisted before the callback returns.
+        nonisolated let pendingTicks = PendingWatchTickStore()
+        /// Called on the main actor after a tick is persisted.
+        var onTick: ((WatchTick) -> Void)?
+
         private let session: WCSession?
         private var pending: WatchSnapshot?
         private var lastSent: WatchSnapshot?
@@ -109,12 +114,25 @@ import Foundation
                 }
             }
         }
+
+        /// A tick the watch queued: persist it before returning (the app may be
+        /// suspended right after), then let the applier drain it.
+        nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+            guard let kind = userInfo["kind"] as? String, kind == "tick",
+                let data = userInfo["tick"] as? Data,
+                let tick = try? WatchTickCodec.decode(data)
+            else { return }
+            pendingTicks.append(tick)
+            Task { @MainActor in self.onTick?(tick) }
+        }
     }
 #else
     /// WatchConnectivity is unavailable on the Mac; the service is a no-op there.
     @MainActor
     final class WatchSyncService {
         static let shared = WatchSyncService()
+        nonisolated let pendingTicks = PendingWatchTickStore()
+        var onTick: ((WatchTick) -> Void)?
         func send(_ snapshot: WatchSnapshot) {}
     }
 #endif

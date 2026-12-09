@@ -1,0 +1,97 @@
+import Foundation
+
+/// One checklist tick made on the watch, carried to the iPhone as user info.
+/// `ordinal` is the item's index among the document's checklist items in
+/// preorder (the order `parseEditorBlocks` yields them), and `text` is its
+/// plain text, so the iPhone can still find the item when an earlier edit
+/// shifted the ordinal.
+public struct WatchTick: Codable, Equatable, Sendable {
+    public let id: UUID
+    public let documentID: UUID
+    public let ownerUserID: UUID
+    public let ordinal: Int
+    public let text: String
+    public let checked: Bool
+    public let madeAt: Date
+
+    public init(
+        id: UUID, documentID: UUID, ownerUserID: UUID, ordinal: Int, text: String, checked: Bool, madeAt: Date
+    ) {
+        self.id = id
+        self.documentID = documentID
+        self.ownerUserID = ownerUserID
+        self.ordinal = ordinal
+        self.text = text
+        self.checked = checked
+        self.madeAt = madeAt
+    }
+}
+
+/// What a tick means for the document as it is now.
+public enum WatchTickResolution: Equatable, Sendable {
+    /// Write `checked` on this block.
+    case apply(blockID: String)
+    /// The item already shows the tick's state: write nothing.
+    case alreadyMatches
+    /// The item is gone, or its text is no longer unique: write nothing.
+    case gone
+}
+
+/// Resolves a tick against the document's checklist items, in preorder.
+/// The ordinal is trusted only while its text still matches; otherwise the
+/// item is found by its text, and only when that text is unique.
+public func watchTickTarget(
+    _ tick: WatchTick, items: [(id: String, text: String, checked: Bool)]
+) -> WatchTickResolution {
+    let target: (id: String, text: String, checked: Bool)?
+    if items.indices.contains(tick.ordinal), items[tick.ordinal].text == tick.text {
+        target = items[tick.ordinal]
+    } else {
+        let matches = items.filter { $0.text == tick.text }
+        target = matches.count == 1 ? matches[0] : nil
+    }
+    guard let target else { return .gone }
+    return target.checked == tick.checked ? .alreadyMatches : .apply(blockID: target.id)
+}
+
+/// The checklist items a Markdown body shows, in the same preorder the reader
+/// draws them: the watch's ordinal and text for a tick.
+public func watchChecklistItems(_ markdown: String) -> [(id: String, text: String, checked: Bool)] {
+    parseEditorBlocks(markdown).compactMap { block in
+        guard case .checklistItem(let checked) = block.kind else { return nil }
+        return (id: block.id.uuidString, text: spokenText(block.text), checked: checked)
+    }
+}
+
+/// The pending ticks still worth showing: the item exists with the same text,
+/// its document is editable, and it does not already show the tick's state.
+/// A tick whose document left the snapshot, or whose account changed, is gone.
+public func watchPendingTicks(_ pending: [WatchTick], against snapshot: WatchSnapshot) -> [WatchTick] {
+    let documents = snapshot.pinned + snapshot.recent
+    return pending.filter { tick in
+        guard tick.ownerUserID == snapshot.ownerUserID,
+            let document = documents.first(where: { $0.id == tick.documentID }),
+            document.canEdit, let markdown = document.markdown
+        else { return false }
+        switch watchTickTarget(tick, items: watchChecklistItems(markdown)) {
+        case .apply: return true
+        case .alreadyMatches, .gone: return false
+        }
+    }
+}
+
+/// JSON for the WatchConnectivity user info. Dates are milliseconds since 1970,
+/// as the app's other recency-carrying stores encode them.
+public enum WatchTickCodec {
+    public static func encode(_ tick: WatchTick) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .millisecondsSince1970
+        return try encoder.encode(tick)
+    }
+
+    public static func decode(_ data: Data) throws -> WatchTick {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .millisecondsSince1970
+        return try decoder.decode(WatchTick.self, from: data)
+    }
+}

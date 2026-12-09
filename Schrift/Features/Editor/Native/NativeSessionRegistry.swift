@@ -233,6 +233,89 @@ final class NativeSessionRegistry {
         return .unavailable
     }
 
+    /// What a headless checklist tick did.
+    enum ChecklistCommit: Equatable {
+        /// `.props` was journaled and its save handed over.
+        case committed
+        /// The item already shows the tick's state.
+        case matches
+        /// The item is gone, ambiguous, or the document cannot be typed: drop the tick.
+        case gone
+        /// Nothing decided (closed, read-only, busy, a disk failure): try again later.
+        case unavailable
+    }
+
+    /// The headless checklist tick: a surface on `scope`'s replica (an open
+    /// editor's, else restored for this), the item resolved by ordinal then
+    /// text, then one `.props` barrier and its save. The journal is installed
+    /// only when no other surface is open and `mayWrite` holds, exactly as
+    /// `commitMedia`. Retried while stale or busy, `attempts` times `interval`
+    /// apart.
+    func commitWatchTick(
+        _ tick: WatchTick, scope: ReplicaScope, store: ReplicaStore,
+        attempts: Int = 50, interval: Duration = .milliseconds(100),
+        mayWrite: () async -> Bool = { false }, scheduler make: () -> NativeReplicaSaveScheduler
+    ) async -> ChecklistCommit {
+        switch Result(catching: { try store.manifest(for: scope) }) {
+        case .success(nil): return .gone
+        case .failure: return .unavailable
+        case .success: break
+        }
+        guard let root = try? await open(store: store, scope: scope) else { return .unavailable }
+        defer { root.close() }
+        // A document the session cannot type is never written; its content is not
+        // something a tick can address.
+        guard root.canType, !root.hasUnsupportedRoot else { return .gone }
+        guard await mayWrite() else { return .unavailable }
+        // Re-read after the await: an editor may have opened (and decided) meanwhile.
+        let entry = entries[scope]
+        if entry?.isWritable != true {
+            guard entry?.surfaces.count == 1, !root.isClosed else { return .unavailable }
+            installJournal(ReplicaSaveAdapter(store: store, scope: scope), for: scope)
+        }
+        let scheduler = entries[scope]?.scheduler ?? make()
+        for attempt in 0..<attempts {
+            if attempt > 0 { try? await Task.sleep(for: interval) }
+            await root.settle()
+            guard !root.isClosed else { return .unavailable }
+            // shortcut: a checklist inside a column group is not in the top-level
+            // projection, so its tick resolves as gone; walk columns like
+            // `commitMedia` if column checklists must tick.
+            let items = root.surface.blocks.compactMap { block -> (id: String, text: String, checked: Bool)? in
+                guard block.node == "checkListItem", !AttributedDocumentProjection.isPlaceholder(block) else {
+                    return nil
+                }
+                return (
+                    id: block.id, text: block.visibleText,
+                    checked: block.props.contains(ProjectedProp(key: "checked", value: .bool(true)))
+                )
+            }
+            switch watchTickTarget(tick, items: items) {
+            case .gone:
+                return .gone
+            case .alreadyMatches:
+                return .matches
+            case .apply(let blockID):
+                switch await root.post(
+                    .props([ProjectedProp(key: "checked", value: .bool(tick.checked))]), blockID: blockID)
+                {
+                case .applied:
+                    scheduler.schedule()
+                    scheduler.flush()
+                    return .committed
+                case .refused:
+                    // A composition or a read-only engine: retry within the bound.
+                    continue
+                case .stale:
+                    continue
+                case nil, .failed, .invalidated, .composition:
+                    return .unavailable
+                }
+            }
+        }
+        return .unavailable
+    }
+
     /// Background: every debounced save is handed over now, then again once
     /// every message already posted was journaled.
     @discardableResult

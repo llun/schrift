@@ -36,6 +36,8 @@ private struct AuthenticatedHomeContainer: View {
     @State private var posters: VideoPosterLoader
     /// Every native replica open in this server session, one per scope (PR08c).
     @State private var nativeSessions: NativeSessionRegistry
+    /// Applies the checklist ticks the watch sent, then refreshes its snapshot.
+    @State private var tickApplier: WatchTickApplier
     @State private var signOutTask: Task<Void, Never>?
     /// The Mac Settings sheet is on screen; the re-login sheet waits until it has gone.
     @State private var macSettingsOnScreen = false
@@ -111,6 +113,8 @@ private struct AuthenticatedHomeContainer: View {
         saveCoordinator.nativeSessions = nativeSessions
         saveCoordinator.signInIsCurrent = { sessionStore.generationClock.isCurrent() }
         _nativeSessions = State(initialValue: nativeSessions)
+        _tickApplier = State(
+            initialValue: WatchTickApplier(coordinator: saveCoordinator, store: watchSync.pendingTicks))
         _viewModel = State(
             initialValue: HomeViewModel(
                 client: client, saveCoordinator: saveCoordinator, serverOrigin: origin, diagnostics: diagnostics,
@@ -235,6 +239,9 @@ private struct AuthenticatedHomeContainer: View {
         // unchanged snapshot.
         .onChange(of: viewModel.pinnedDocuments) { _, _ in sendWatchSnapshot() }
         .onChange(of: viewModel.recentDocuments) { _, _ in sendWatchSnapshot() }
+        // A tick's save updated the content cache: hand the watch the new state
+        // so its pending mark clears without waiting for another list change.
+        .onChange(of: tickApplier.appliedCount) { _, _ in sendWatchSnapshot() }
         // A dead session is first recovered out of sight: when the identity provider still
         // remembers the user, the OIDC round trip needs no input, and showing it as a sheet
         // was the login popup that flashed up and closed itself at launch. Only an attempt
@@ -297,6 +304,7 @@ private struct AuthenticatedHomeContainer: View {
             guard shouldSyncOnReachabilityChange(wasReachable: !wasOffline, isReachable: !isOffline) else { return }
             let homeViewModel = viewModel
             Task { await homeViewModel.syncPendingDrafts() }
+            Task { await tickApplier.drain() }
         }
         .onChange(of: scenePhase) { _, phase in
             viewModel.saveCoordinator.setForegrounded(phase == .active)
@@ -354,6 +362,12 @@ private struct AuthenticatedHomeContainer: View {
             // The lists may already be on screen unchanged (from the cache), so no
             // onChange would send them once the account is known.
             sendWatchSnapshot()
+            // Ticks the watch sent while this container was not mounted (or the app
+            // was woken in the background) are drained now, and each new one as it
+            // arrives.
+            let applier = tickApplier
+            watchSync.onTick = { [weak applier] _ in Task { await applier?.drain() } }
+            await applier.drain()
         }
     }
 
@@ -372,6 +386,9 @@ private struct AuthenticatedHomeContainer: View {
             // An edit parked under this account while another was signed in replays now.
             await homeViewModel.saveCoordinator.syncPendingDrafts()
             await homeViewModel.load()
+            // A tick sent before the re-login is applied under the account that is
+            // signed in now (the applier drops another account's).
+            await tickApplier.drain()
             // The re-login sent a clear; the same account's lists may come back unchanged.
             sendWatchSnapshot()
         }
