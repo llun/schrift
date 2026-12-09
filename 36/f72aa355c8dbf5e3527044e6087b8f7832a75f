@@ -1,0 +1,23 @@
+docs/offline-and-sync.md
+  s_5c24cc7d657e9b::t_d4a6914529f373 3015
+Schrift/Features/Watch/WatchSyncService.swift
+  s_5c24cc7d657e9b::t_d4a6914529f373 24-26,101,103-109
+Schrift/App/RootView.swift
+  s_5c24cc7d657e9b::t_d4a6914529f373 354-356,375-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "36f72aa355c8dbf5e3527044e6087b8f7832a75f",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
