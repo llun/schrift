@@ -1318,14 +1318,23 @@ private final class NativeCanvasViewController: UIViewController {
     }
 
     private func layoutAccessoryViews() {
-        let width = textView.bounds.width
-        guard width > 0 else { return }
+        let fullWidth = textView.bounds.width
+        guard fullWidth > 0 else { return }
+        // The Mac centres the text in its reading column; the header and footer narrow with it so
+        // the title and subpages line up with the text.
+        let margin = DocsSpacing.readingColumnMargin(width: fullWidth)
+        let side = DocsSpacing.spaceBase + margin
+        if textView.textContainerInset.left != side || textView.textContainerInset.right != side {
+            textView.textContainerInset.left = side
+            textView.textContainerInset.right = side
+        }
+        let width = fullWidth - 2 * margin
 
         let headerHeight: CGFloat
         if let headerHost {
             let fitted = headerHost.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
             headerHeight = max(0, ceil(fitted.height))
-            let frame = CGRect(x: 0, y: -headerHeight, width: width, height: headerHeight)
+            let frame = CGRect(x: margin, y: -headerHeight, width: width, height: headerHeight)
             if headerHost.view.frame != frame {
                 headerHost.view.frame = frame
             }
@@ -1342,7 +1351,7 @@ private final class NativeCanvasViewController: UIViewController {
             // A wrapped hint can reach below the text: the inset must cover it
             // or the footer's last lines stay unreachable.
             hintOverflow = max(0, textView.emptyHintBottom - textView.contentSize.height)
-            let frame = CGRect(x: 0, y: contentHeight, width: width, height: footerHeight)
+            let frame = CGRect(x: margin, y: contentHeight, width: width, height: footerHeight)
             if footerHost.view.frame != frame {
                 footerHost.view.frame = frame
             }

@@ -390,7 +390,9 @@
 > `DocsSpacing.settingsColumnMaxWidth` (640pt). Purposeful shapes remain for
 > inputs, selected controls, attachment objects and native floating chrome. The
 > editor keeps the available pane width and its normal 16pt body inset; no
-> centered paper card or outer decorative gutter.
+> centered paper card or outer decorative gutter. On the Mac the text, title and
+> subpages sit in a centred column no wider than `DocsSpacing.readingColumnWidth`
+> (720pt): the editor widens its side insets rather than drawing a card.
 >
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
 > System/Light/Dark). Both new and existing installs default to White. White retains
