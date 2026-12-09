@@ -272,10 +272,18 @@ struct NativeEditorView: View {
                             } else {
                                 NativeInlinePickerHost(input: input)
                             }
-                            NativeFormattingBar(input: input) { linkTarget = $0 }
+                            // The Mac's sits under the title bar instead (the top inset below).
+                            if !DocsPlatform.isMac {
+                                NativeFormattingBar(input: input) { linkTarget = $0 }
+                            }
                         }
                     }
                 }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if DocsPlatform.isMac, let input = session.input, isEditing {
+                NativeFormattingBar(input: input) { linkTarget = $0 }
             }
         }
         .fullScreenCover(
@@ -764,62 +772,92 @@ struct NativeFormattingBar: View {
     @State private var pickedMedia: [PhotosPickerItem] = []
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: DocsSpacing.space4xs) {
-                // The block menu and Attach first: they act on the block, the rest on text.
-                button(id: "block", label: loc[.native_editor_block_actions], isOn: false) {
-                    showsBlockMenu = true
-                } glyph: {
-                    MaterialSymbol(.more_horiz, size: 20, scales: false)
-                }
-                .popover(isPresented: $showsBlockMenu) {
-                    NativeBlockMenu(input: input) { showsBlockMenu = false }
-                }
-                attach
-                toggle("bold", label: .editor_format_bold) { MaterialSymbol(.format_bold, size: 20, scales: false) }
-                toggle("italic", label: .editor_format_italic) {
-                    MaterialSymbol(.format_italic, size: 20, scales: false)
-                }
-                toggle("underline", label: .native_editor_format_underline) { Text(verbatim: "U").underline() }
-                toggle("strike", label: .native_editor_format_strike) { Text(verbatim: "S").strikethrough() }
-                toggle("code", label: .native_editor_format_code) {
-                    MaterialSymbol(.data_object, size: 20, scales: false)
-                }
-                button(id: NativeMark.link, label: loc[.editor_format_link], isOn: isOn(NativeMark.link)) {
-                    if let target = input.linkTarget() { editLink(target) }
-                } glyph: {
-                    MaterialSymbol(.link, size: 20, scales: false)
-                }
-                colors(NativeMark.textColor, label: .native_editor_format_text_color) {
-                    Text(verbatim: "A")
-                }
-                colors(NativeMark.backgroundColor, label: .native_editor_format_background_color) {
-                    Text(verbatim: "A").padding(.horizontal, 4).background(theme.colors.brandFillSubtle)
-                }
-                button(id: "outdent", label: loc[.editor_format_outdent], isOn: false, action: { input.outdent() }) {
-                    MaterialSymbol(.format_indent_decrease, size: 20, scales: false)
-                }
-                button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
-                    MaterialSymbol(.format_indent_increase, size: 20, scales: false)
-                }
+        bar
+            .photosPicker(
+                isPresented: $showsPhotoPicker, selection: $pickedMedia,
+                maxSelectionCount: NativeMediaDropPaste.maxItemsPerOperation,
+                matching: .any(of: [.images, .videos])
+            )
+            .onChange(of: pickedMedia) { _, items in
+                // A cancelled pick settles empty: nothing is inserted.
+                guard !items.isEmpty else { return }
+                pickedMedia = []
+                input.insertPickedMedia(items.map(Self.pickedMedia))
             }
+    }
+
+    @ViewBuilder private var bar: some View {
+        if DocsPlatform.isMac {
+            // The Mac's strip under the title bar: centred groups on the canvas, a hairline below.
+            GeometryReader { proxy in
+                ScrollView(.horizontal) { items.frame(minWidth: proxy.size.width, minHeight: proxy.size.height) }
+                    .scrollIndicators(.hidden)
+            }
+            .frame(height: Self.macStripHeight)
+            .background(theme.colors.surfacePage)
+            .overlay(alignment: .bottom) { Divider() }
+        } else {
+            ScrollView(.horizontal) { items }
+                .scrollIndicators(.hidden)
+                .padding(.horizontal, DocsSpacing.space2xs)
+                .padding(.vertical, DocsSpacing.space3xs)
+                .glassEffect(.regular, in: Capsule())
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.bottom, DocsSpacing.space2xs)
         }
-        .scrollIndicators(.hidden)
-        .padding(.horizontal, DocsSpacing.space2xs)
-        .padding(.vertical, DocsSpacing.space3xs)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.horizontal, DocsSpacing.gutter)
-        .padding(.bottom, DocsSpacing.space2xs)
-        .photosPicker(
-            isPresented: $showsPhotoPicker, selection: $pickedMedia,
-            maxSelectionCount: NativeMediaDropPaste.maxItemsPerOperation,
-            matching: .any(of: [.images, .videos])
-        )
-        .onChange(of: pickedMedia) { _, items in
-            // A cancelled pick settles empty: nothing is inserted.
-            guard !items.isEmpty else { return }
-            pickedMedia = []
-            input.insertPickedMedia(items.map(Self.pickedMedia))
+    }
+
+    /// The Mac strip's height: a 28pt control plus 6pt above and below.
+    static let macStripHeight: CGFloat = 40
+
+    /// The Mac strip separates the block, text, colour and indent groups; the floating bar does not.
+    @ViewBuilder private var groupSeparator: some View {
+        if DocsPlatform.isMac {
+            Divider().frame(height: DocsSpacing.spaceBase).padding(.horizontal, DocsSpacing.space3xs)
+        }
+    }
+
+    private var items: some View {
+        HStack(spacing: DocsSpacing.space4xs) {
+            // The block menu and Attach first: they act on the block, the rest on text.
+            button(id: "block", label: loc[.native_editor_block_actions], isOn: false) {
+                showsBlockMenu = true
+            } glyph: {
+                MaterialSymbol(.more_horiz, size: 20, scales: false)
+            }
+            .popover(isPresented: $showsBlockMenu) {
+                NativeBlockMenu(input: input) { showsBlockMenu = false }
+            }
+            attach
+            groupSeparator
+            toggle("bold", label: .editor_format_bold) { MaterialSymbol(.format_bold, size: 20, scales: false) }
+            toggle("italic", label: .editor_format_italic) {
+                MaterialSymbol(.format_italic, size: 20, scales: false)
+            }
+            toggle("underline", label: .native_editor_format_underline) { Text(verbatim: "U").underline() }
+            toggle("strike", label: .native_editor_format_strike) { Text(verbatim: "S").strikethrough() }
+            toggle("code", label: .native_editor_format_code) {
+                MaterialSymbol(.data_object, size: 20, scales: false)
+            }
+            button(id: NativeMark.link, label: loc[.editor_format_link], isOn: isOn(NativeMark.link)) {
+                if let target = input.linkTarget() { editLink(target) }
+            } glyph: {
+                MaterialSymbol(.link, size: 20, scales: false)
+            }
+            groupSeparator
+            colors(NativeMark.textColor, label: .native_editor_format_text_color) {
+                Text(verbatim: "A")
+            }
+            colors(NativeMark.backgroundColor, label: .native_editor_format_background_color) {
+                Text(verbatim: "A").padding(.horizontal, 4).background(theme.colors.brandFillSubtle)
+            }
+            groupSeparator
+            button(id: "outdent", label: loc[.editor_format_outdent], isOn: false, action: { input.outdent() }) {
+                MaterialSymbol(.format_indent_decrease, size: 20, scales: false)
+            }
+            button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
+                MaterialSymbol(.format_indent_increase, size: 20, scales: false)
+            }
         }
     }
 
@@ -848,6 +886,7 @@ struct NativeFormattingBar: View {
         } label: {
             circle(isOn: false) { MaterialSymbol(.attach_file, size: 20, scales: false) }
         }
+        .modifier(MacPlainMenu())
         .accessibilityLabel(loc[.editor_format_attach])
         .accessibilityIdentifier("nativeEditor.format.attach")
     }
@@ -890,6 +929,7 @@ struct NativeFormattingBar: View {
         } label: {
             circle(isOn: isOn(key), glyph: glyph)
         }
+        .modifier(MacPlainMenu())
         .accessibilityLabel(loc[label])
         .accessibilityIdentifier("nativeEditor.format.\(key)")
     }
@@ -904,11 +944,11 @@ struct NativeFormattingBar: View {
             .accessibilityIdentifier("nativeEditor.format.\(id)")
     }
 
-    /// The 44pt circle; the brand fill marks a mark that is on.
+    /// The control-sized circle (44pt, 28pt on the Mac); the brand fill marks a mark that is on.
     private func circle(isOn: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
             .font(DocsFont.body.weight(.semibold))
-            .frame(width: DocsSpacing.rowMinHeight, height: DocsSpacing.rowMinHeight)
+            .frame(width: DocsSpacing.controlHeight, height: DocsSpacing.controlHeight)
             .foregroundStyle(isOn ? theme.colors.textBrand : theme.colors.textPrimary)
             .background(isOn ? theme.colors.brandFillSubtle : .clear)
             .clipShape(Circle())
@@ -921,6 +961,18 @@ struct NativeFormattingBar: View {
         "green": .native_editor_color_green, "blue": .native_editor_color_blue,
         "purple": .native_editor_color_purple, "pink": .native_editor_color_pink,
     ]
+}
+
+/// On the Mac a `Menu` draws as a bordered pop-up button with a chevron; the strip's menus look like
+/// its other buttons instead. iPhone and iPad are unchanged.
+private struct MacPlainMenu: ViewModifier {
+    func body(content: Content) -> some View {
+        if DocsPlatform.isMac {
+            content.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        } else {
+            content
+        }
+    }
 }
 
 /// The block menu (PR06d): the caret block's actions, worked out when it is
