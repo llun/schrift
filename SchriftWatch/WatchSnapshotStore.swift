@@ -139,8 +139,11 @@ final class WatchSnapshotStore: NSObject, WCSessionDelegate {
         else { return }
         Task { @MainActor in
             self.snapshot = kept.snapshot
-            // Re-read: a tap between `keep` and now added a tick the file holds.
-            self.pendingTicks = Self.pendingLock.withLock { _ in Self.loadPendingTicks() }
+            // Re-read and filter against this snapshot: a tap between `keep` and
+            // now added a tick to the file, filtered only against the older one.
+            self.pendingTicks = Self.pendingLock.withLock { _ in
+                watchPendingTicks(Self.loadPendingTicks(), against: kept.snapshot)
+            }
         }
     }
 }

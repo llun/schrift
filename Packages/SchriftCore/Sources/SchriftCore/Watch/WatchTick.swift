@@ -70,9 +70,6 @@ public func watchChecklistItems(_ markdown: String) -> [(id: String, text: Strin
     }
 }
 
-/// The pending ticks still worth showing: the item exists with the same text,
-/// its document can be ticked, and it does not already show the tick's state.
-/// A tick whose document left the snapshot, or whose account changed, is gone.
 /// How long a tick may wait: the iPhone drops an older one, and the watch stops
 /// showing it as pending. abs(): a clock running ahead must not keep it forever.
 /// shortcut: a fixed age, not the server's clock; revisit if a tick must survive a
@@ -83,6 +80,10 @@ public func watchTickIsExpired(_ tick: WatchTick, now: Date) -> Bool {
     abs(now.timeIntervalSince(tick.madeAt)) > watchTickMaxAge
 }
 
+/// The pending ticks still worth showing: the item exists with the same text,
+/// its document can be ticked, and it does not already show the tick's state.
+/// A tick whose document left the snapshot, or whose account changed, is gone.
+/// So is one past `watchTickMaxAge`.
 public func watchPendingTicks(_ pending: [WatchTick], against snapshot: WatchSnapshot, now: Date = Date())
     -> [WatchTick]
 {
