@@ -118,6 +118,125 @@ final class PagesTreeViewModelTests: XCTestCase {
             """.utf8)
     }
 
+    // MARK: - Mac sidebar
+
+    /// The sidebar has no root document: a list row's level is expanded and read through
+    /// `rows(under:)`, and its arrow follows `numchild` or a level already loaded.
+    func testASidebarListRowExpandsToItsSubpages() async {
+        let (viewModel, _) = makeViewModel()
+        let listRow = document(childID, title: "Meeting notes", numchild: 1)
+        let leaf = document(createdID, title: "Ideas")
+        let body = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        XCTAssertTrue(viewModel.hasChildren(listRow))
+        XCTAssertFalse(viewModel.hasChildren(leaf))
+        XCTAssertTrue(viewModel.rows(under: childID).isEmpty, "nothing shows before the row is expanded")
+
+        await viewModel.toggle(listRow)
+
+        XCTAssertTrue(viewModel.isExpanded(childID))
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.depth), [0])
+        XCTAssertTrue(viewModel.rows.isEmpty, "the sentinel root lists nothing of its own")
+
+        await viewModel.toggle(listRow)
+        XCTAssertFalse(viewModel.isExpanded(childID))
+    }
+
+    /// The sidebar reloads a level after Add a subpage; a fetch already in flight predates the
+    /// new page, so it must not be the last word, or the page never shows under its parent.
+    func testAReloadDuringAFetchInFlightFetchesAgainWhenItLands() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let before = Self.listFixture([])
+        let after = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 200, headers: [:], body: before, error: nil, releasedBy: gate)
+                : .init(statusCode: 200, headers: [:], body: after, error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertEqual(log.methods.count, 2, "the level is fetched again once the stale fetch lands")
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+    }
+
+    /// The stale answer is not installed, so a refetch that then fails says so instead of
+    /// showing an expanded, empty level.
+    func testAFailedRefetchAfterAStaleFetchShowsTheLoadError() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let before = Self.listFixture([])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 200, headers: [:], body: before, error: nil, releasedBy: gate)
+                : .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertNil(viewModel.children[childID], "the pre-create answer is discarded")
+        XCTAssertEqual(viewModel.errorKey, .pages_error_load)
+    }
+
+    /// A stale fetch that fails while a refetch is queued must not collapse the level: the
+    /// refetch, which can see the new page, decides.
+    func testAStaleFetchThatFailsDoesNotCollapseALevelWithARefetchQueued() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let after = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 500, headers: [:], body: Data(), error: nil, releasedBy: gate)
+                : .init(statusCode: 200, headers: [:], body: after, error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertTrue(viewModel.isExpanded(childID))
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+        XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// The Mac sidebar stays beside the editor, so a subpage renamed there must not keep its
+    /// old title once the open document changes.
+    func testReloadingExpandedLevelsPicksUpARename() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let untitled = Self.listFixture([(createdID, "Untitled")])
+        let renamed = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: untitled, error: nil) }
+        await viewModel.toggle(parent)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: renamed, error: nil) }
+
+        await viewModel.reloadExpanded()
+
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall
@@ -921,6 +1040,9 @@ final class PagesTreeViewModelTests: XCTestCase {
                 documentID: childID, row: document(childID, title: "Child"), newParentID: target))
 
         XCTAssertNil(env.viewModel.children[target])
+        XCTAssertTrue(
+            env.viewModel.hasChildren(document(target, title: "Target")),
+            "a sidebar list row whose numchild predates the move still offers its arrow")
     }
 
     /// A move is not a deletion: the document still exists, so its own subtree and its

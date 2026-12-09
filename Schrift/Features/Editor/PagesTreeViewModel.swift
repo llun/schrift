@@ -105,6 +105,11 @@ final class PagesTreeViewModel {
     /// before awaiting and drops its result if it changed, so a snapshot taken
     /// before a create can't overwrite the level the create just added to.
     private var mutations: [UUID: Int] = [:]
+    /// Documents this tree saw gain a child into a level it never loaded (a move or a create), so a
+    /// Mac sidebar list row whose `numchild` predates it still shows its disclosure arrow.
+    private var gainedChildren: Set<UUID> = []
+    /// Levels asked to `reload` while a fetch was already in flight; fetched again when it lands.
+    private var pendingReloads: Set<UUID> = []
 
     /// Optional: nil simply means "no offline-create fallback here", which is what every
     /// existing caller and `#Preview` gets.
@@ -211,6 +216,8 @@ final class PagesTreeViewModel {
         {
             level.append(row)
             children[newParentID] = level
+        } else if let newParentID = event.newParentID {
+            gainedChildren.insert(newParentID)
         }
         // A level that was never loaded stays nil — never fabricated. The coordinator has
         // already written the shared cache, which is what `load(parentID:)` seeds from when
@@ -230,6 +237,43 @@ final class PagesTreeViewModel {
 
     var rows: [PagesTreeRow] {
         pagesTreeRows(parentID: rootID, children: mergedChildren, expanded: expanded)
+    }
+
+    /// The rows under any level, for the Mac sidebar, whose top level is a document list rather
+    /// than `rootID`.
+    func rows(under parentID: UUID) -> [PagesTreeRow] {
+        pagesTreeRows(parentID: parentID, children: mergedChildren, expanded: expanded)
+    }
+
+    /// Whether a list row (not itself a tree row) shows a disclosure arrow: the same rule
+    /// `pagesTreeRows` gives a tree row.
+    func hasChildren(_ document: Document) -> Bool {
+        // `hasLocalChildren` rather than `mergedChildren`: this runs once per sidebar row, and only
+        // a level that has local pages pays for a draft decode.
+        document.numchild > 0 || gainedChildren.contains(document.id)
+            || !(children[document.id] ?? []).isEmpty || hasLocalChildren(of: document.id)
+    }
+
+    func isExpanded(_ documentID: UUID) -> Bool { expanded.contains(documentID) }
+
+    /// Refetches every expanded level, e.g. when the Mac sidebar's open document changes, so a
+    /// subpage renamed or added in the editor shows here.
+    func reloadExpanded() async {
+        // `expanded` is a value: the loop walks a copy, whatever the fetches change. `load`, not
+        // `reload`: a level already being fetched is fresh enough, and Add a subpage's own reload is
+        // usually that fetch (opening the new page is what changes the open document).
+        for parentID in expanded { await load(parentID: parentID) }
+    }
+
+    /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
+    func reload(parentID: UUID) async {
+        // A fetch in flight predates whatever prompted this: its answer is discarded (or a failed
+        // refetch would find a stale level and stay silent) and the level is fetched again.
+        if loading.contains(parentID) {
+            pendingReloads.insert(parentID)
+            mutations[parentID, default: 0] += 1
+        }
+        await load(parentID: parentID)
     }
 
     /// The loaded levels with this device's own unsynced pages folded in, at **read** time.
@@ -302,6 +346,16 @@ final class PagesTreeViewModel {
     /// Cache first, then the network. A failed fetch keeps whatever the cache
     /// gave us and says so, rather than emptying a level the user can see.
     private func load(parentID: UUID) async {
+        await fetchLevel(parentID: parentID)
+        while !Task.isCancelled, !loading.contains(parentID), pendingReloads.remove(parentID) != nil {
+            await fetchLevel(parentID: parentID)
+        }
+        // A cancelled load runs no refetch, so it must not leave one queued: the catch below treats
+        // a queued level as someone else's to settle.
+        if Task.isCancelled { pendingReloads.remove(parentID) }
+    }
+
+    private func fetchLevel(parentID: UUID) async {
         if children[parentID] == nil, let cached = cache.children(for: parentID) {
             children[parentID] = cached
         }
@@ -330,6 +384,7 @@ final class PagesTreeViewModel {
             saveCoordinator?.pins.didReadFlags(fetched, ownerUserID: pinOwner, fetchedAt: pinRevision)
             cache.save(fetched, for: parentID)
             failedLoads.remove(parentID)
+            gainedChildren.remove(parentID)
         } catch {
             // Never treat a failure here as the document being gone: this is a
             // *different* document's children, and the editor behind the drawer
@@ -342,6 +397,8 @@ final class PagesTreeViewModel {
             // sub-page is created offline under a synced document, which is the ordinary way
             // one is created at all.
             guard children[parentID] == nil, !hasLocalChildren(of: parentID) else { return }
+            // A stale fetch with a refetch queued behind it learned nothing: the refetch decides.
+            guard Task.isCancelled || !pendingReloads.contains(parentID) else { return }
             // A cancelled load (the drawer closed mid-fetch) learned nothing: no error is shown for it
             // the next time the drawer opens (see Home's `load`). It still collapses, below.
             if !Task.isCancelled { failedLoads.insert(parentID) }
@@ -469,6 +526,8 @@ final class PagesTreeViewModel {
             // fills the level — it stays unknown, and the drawer says "no
             // subpages" about a document that just got one.
             mutations[parent, default: 0] += 1
+        } else {
+            gainedChildren.insert(parent)
         }
         createErrorKey = nil
         return child

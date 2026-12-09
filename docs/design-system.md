@@ -300,6 +300,14 @@
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > Mac sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
 > (`MacSidebarSources`) take the same fill when chosen.
+> On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
+> lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): title-only
+> rows at `controlHeight`, indented 14pt per level, the open one filled like the rows above. Levels
+> load through `PagesTreeViewModel` (the Pages drawer's model, with a root that names no document),
+> so they are cache-first, follow deletes and moves, and are refetched when the open document
+> changes. Right-click on a Documents row or one of its subpages offers Add a subpage, Move and
+> Delete (Pin and Unpin too on a Documents row); Shared rows and their subpages expand but have no
+> menu.
 
 > **Revised: 2026-11-01 — The theme picker previews each theme as a small document.** The
 > "Aa" swatch per theme is replaced by a specimen drawn through that theme's own

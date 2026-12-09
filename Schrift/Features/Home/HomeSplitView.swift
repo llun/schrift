@@ -20,6 +20,8 @@ struct HomeSplitView: View {
 
     @State private var selectedRoute: DocumentEditorRoute?
     @State private var source: MacSidebarSource = .documents
+    /// The Mac sidebar's subpages, shared by its Documents and Shared lists.
+    @State private var tree: PagesTreeViewModel?
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -33,7 +35,8 @@ struct HomeSplitView: View {
                             viewModel: sharedViewModel, serverHost: serverHost,
                             signInGeneration: signInGeneration,
                             onOpenDocument: { selectedRoute = DocumentEditorRoute(document: $0) },
-                            selectedDocumentID: selectedRoute?.document.id
+                            selectedDocumentID: selectedRoute?.document.id,
+                            tree: tree
                         )
                         // New doc stays in the title bar and on ⌘N here too; the new document
                         // is the user's own, so the sidebar moves to Documents to show it.
@@ -54,6 +57,10 @@ struct HomeSplitView: View {
             }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             .macSidebarWidth()
+            .onAppear { if tree == nil { makeTree() } }
+            // A re-login can switch accounts without rebuilding this view: start the tree over
+            // so the previous account's expanded levels are not shown.
+            .onChange(of: signInGeneration) { makeTree() }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
@@ -62,6 +69,7 @@ struct HomeSplitView: View {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
                     refreshSharedList()
+                    Task { await tree?.reloadExpanded() }
                 }
             }
         } detail: {
@@ -123,7 +131,9 @@ struct HomeSplitView: View {
             // renders that stack. (iPad had no create action at all before.)
             onNewDocument: createDocument,
             onRetryCreate: createDocument,
-            selectedDocumentID: macSelectedDocumentID
+            selectedDocumentID: macSelectedDocumentID,
+            onOpenCreated: { selectedRoute = DocumentEditorRoute(createdDocument: $0) },
+            tree: tree
         )
     }
 
@@ -134,6 +144,13 @@ struct HomeSplitView: View {
         #else
             nil
         #endif
+    }
+
+    /// The Mac sidebar's subpage tree; the iPad (no `sharedViewModel`) has none.
+    private func makeTree() {
+        guard sharedViewModel != nil else { return }
+        tree = makeSidebarPageTree(
+            client: viewModel.client, saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser)
     }
 
     private func createDocumentFromShared() {
