@@ -1,0 +1,85 @@
+import XCTest
+
+@testable import Schrift
+@testable import SchriftCore
+
+final class WatchReaderTests: XCTestCase {
+    private let labels = WatchReaderLabels(
+        image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done")
+
+    private func lines(_ markdown: String) -> [WatchReaderLine] {
+        watchReaderLines(parseEditorBlocks(markdown), labels: labels)
+    }
+
+    func testHeadingsKeepTheirLevel() {
+        let lines = lines("# One\n## Two\n### Three")
+        XCTAssertEqual(lines.map(\.kind), [.heading(level: 1), .heading(level: 2), .heading(level: 3)])
+        XCTAssertEqual(lines.map(\.text), ["One", "Two", "Three"])
+    }
+
+    func testBulletsGetABulletPrefix() {
+        let lines = lines("- a\n- b")
+        XCTAssertEqual(lines.map(\.kind), [.bullet, .bullet])
+        XCTAssertEqual(lines.map(\.prefix), ["•", "•"])
+    }
+
+    func testNumberedItemsNumberFromOneAndRestartInANestedList() {
+        let lines = lines("1. a\n2. b\n   1. c")
+        XCTAssertEqual(lines.map(\.kind), [.numbered, .numbered, .numbered])
+        XCTAssertEqual(lines.map(\.prefix), ["1.", "2.", "1."])
+        XCTAssertEqual(lines.map(\.indent), [0, 0, 1])
+    }
+
+    func testChecklistCarriesItsTickedStateAndSpokenState() {
+        let lines = lines("- [x] done\n- [ ] todo")
+        XCTAssertEqual(lines.map(\.kind), [.checklist(checked: true), .checklist(checked: false)])
+        XCTAssertEqual(lines[0].accessibilityLabel, "done, Done")
+        XCTAssertEqual(lines[1].accessibilityLabel, "todo, Not done")
+    }
+
+    func testImageLineNamesItsAltText() {
+        let lines = lines("![diagram](https://example.com/a.png)")
+        XCTAssertEqual(lines.map(\.kind), [.media])
+        XCTAssertEqual(lines.first?.text, "diagram")
+    }
+
+    func testUnnamedImageAndAttachmentFallBackToTheirLabels() {
+        let blocks = [
+            EditorBlock(kind: .image(alt: "", url: "https://example.com/a.png")),
+            EditorBlock(kind: .attachment(name: " ", url: "https://example.com/f.pdf")),
+        ]
+        let lines = watchReaderLines(blocks, labels: labels)
+        XCTAssertEqual(lines.map(\.text), ["Image", "Attachment"])
+    }
+
+    func testAttachmentLineNamesTheFile() {
+        let lines = watchReaderLines(
+            [EditorBlock(kind: .attachment(name: "Q3 report.pdf", url: "https://example.com/f.pdf"))],
+            labels: labels)
+        XCTAssertEqual(lines.map(\.kind), [.media])
+        XCTAssertEqual(lines.first?.text, "Q3 report.pdf")
+    }
+
+    func testQuoteCodeDividerAndUnknownKeepTheirKinds() {
+        let lines = lines("> quoted\n\n```\nlet x = 1\n```\n\n---\n\n<div>raw</div>")
+        XCTAssertEqual(lines.map(\.kind), [.quote, .code, .divider, .unknown])
+        XCTAssertEqual(lines[1].text, "let x = 1")
+    }
+
+    func testEmptyMarkdownHasNoLines() {
+        XCTAssertTrue(lines("").isEmpty)
+    }
+
+    func testFooterNamesTheRelativeAge() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let syncedAt = now.addingTimeInterval(-300)
+        let text = watchReaderSyncedText(
+            syncedAt: syncedAt, now: now, locale: Locale(identifier: "en"),
+            format: "Synced %@ from iPhone")
+        let age = RelativeDateFormatterCache.shared.string(
+            for: syncedAt, relativeTo: now, locale: Locale(identifier: "en"))
+        XCTAssertTrue(text.contains(age), "\(text) should contain \(age)")
+        XCTAssertTrue(text.hasPrefix("Synced "), text)
+        XCTAssertTrue(text.hasSuffix(" from iPhone"), text)
+    }
+}

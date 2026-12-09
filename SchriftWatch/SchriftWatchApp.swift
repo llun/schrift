@@ -14,7 +14,7 @@ struct SchriftWatchApp: App {
 }
 
 /// The watch's document list: Pinned then Recent, each row a tile, the title and how
-/// long ago it changed. Rows do not open anything yet; the reader is the next change.
+/// long ago it changed. A row opens that document's reader.
 private struct WatchRootView: View {
     let store: WatchSnapshotStore
     let localization: LocalizationStore
@@ -42,6 +42,9 @@ private struct WatchRootView: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .background(WatchPalette.canvas)
+                .navigationDestination(for: UUID.self) { id in
+                    WatchReaderView(documentID: id, store: store, localization: localization)
+                }
             } else {
                 ContentUnavailableView {
                     Label {
@@ -66,11 +69,13 @@ private struct WatchRootView: View {
 
     private func rows(_ documents: [WatchDocument], now: Date) -> some View {
         ForEach(documents) { document in
-            WatchDocumentRow(
-                text: watchRowText(
-                    for: document, now: now, locale: localization.locale,
-                    untitled: localization[.common_untitled])
-            )
+            NavigationLink(value: document.id) {
+                WatchDocumentRow(
+                    text: watchRowText(
+                        for: document, now: now, locale: localization.locale,
+                        untitled: localization[.common_untitled])
+                )
+            }
             .listRowBackground(Color.clear)
         }
     }
@@ -124,6 +129,8 @@ private struct WatchDocumentRow: View {
 enum WatchPalette {
     static let canvas = Color.black
     static let tileFill = Color(hex: 0x2C2C50)
+    /// A code block's platter: the boards' dark `Control` swatch.
+    static let platter = Color(hex: 0x2A2A34)
     static let glyph = Color(hex: 0x8184FC)
     static let title = Color.white
     static let age = Color(hex: 0x9494AA)
@@ -134,6 +141,9 @@ enum WatchPalette {
 /// `MaterialIcon` in the app. Fixed size: it sits in a hard-bounded tile.
 struct WatchGlyph: View {
     static let description: UInt32 = 0xE873
+    static let checkBox: UInt32 = 0xE9DE
+    static let checkBoxOutlineBlank: UInt32 = 0xE835
+    static let cloudOff: UInt32 = 0xE2C1
 
     let codepoint: UInt32
     let size: CGFloat

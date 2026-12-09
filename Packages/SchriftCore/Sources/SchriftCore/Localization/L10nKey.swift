@@ -38,6 +38,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case home_empty_title = "home.empty.title"  // "No documents yet"
     case home_empty_body = "home.empty.body"  // "Documents you create or that are shared with you will appear here."
     case watch_empty_body = "watch.empty.body"  // "Open Schrift on your iPhone to sync documents."
+    case watch_reader_synced = "watch.reader.synced"  // "Synced %@ from iPhone"
+    case watch_reader_not_synced = "watch.reader.not_synced"  // "This document hasn't synced to your watch yet."
+    case watch_reader_attachment = "watch.reader.attachment"  // "Attachment" — an unnamed attachment line
     case home_newdoc = "home.new_document"  // "New doc"
     case home_dismiss_error = "home.dismiss_error"  // "Dismiss error"
     case home_select_document = "home.select_document"  // "Select a Document"
