@@ -255,8 +255,12 @@ final class PagesTreeViewModel {
 
     /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
     func reload(parentID: UUID) async {
-        // A fetch in flight predates whatever prompted this, so it must not be the last word.
-        if loading.contains(parentID) { pendingReloads.insert(parentID) }
+        // A fetch in flight predates whatever prompted this: its answer is discarded (or a failed
+        // refetch would find a stale level and stay silent) and the level is fetched again.
+        if loading.contains(parentID) {
+            pendingReloads.insert(parentID)
+            mutations[parentID, default: 0] += 1
+        }
         await load(parentID: parentID)
     }
 
@@ -331,7 +335,8 @@ final class PagesTreeViewModel {
     /// gave us and says so, rather than emptying a level the user can see.
     private func load(parentID: UUID) async {
         await fetchLevel(parentID: parentID)
-        if !loading.contains(parentID), pendingReloads.remove(parentID) != nil {
+        // Left queued when cancelled, so a later load still refetches.
+        while !Task.isCancelled, !loading.contains(parentID), pendingReloads.remove(parentID) != nil {
             await fetchLevel(parentID: parentID)
         }
     }
@@ -365,6 +370,7 @@ final class PagesTreeViewModel {
             saveCoordinator?.pins.didReadFlags(fetched, ownerUserID: pinOwner, fetchedAt: pinRevision)
             cache.save(fetched, for: parentID)
             failedLoads.remove(parentID)
+            gainedChildren.remove(parentID)
         } catch {
             // Never treat a failure here as the document being gone: this is a
             // *different* document's children, and the editor behind the drawer

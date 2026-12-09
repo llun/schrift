@@ -170,6 +170,31 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
     }
 
+    /// The stale answer is not installed, so a refetch that then fails says so instead of
+    /// showing an expanded, empty level.
+    func testAFailedRefetchAfterAStaleFetchShowsTheLoadError() async {
+        let (viewModel, _) = makeViewModel()
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let before = Self.listFixture([])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 200, headers: [:], body: before, error: nil, releasedBy: gate)
+                : .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        await viewModel.reload(parentID: childID)
+        gate.open()
+        await expand
+
+        XCTAssertNil(viewModel.children[childID], "the pre-create answer is discarded")
+        XCTAssertEqual(viewModel.errorKey, .pages_error_load)
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall
