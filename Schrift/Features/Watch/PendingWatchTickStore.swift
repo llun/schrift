@@ -9,7 +9,8 @@ import Synchronization
 final class PendingWatchTickStore: @unchecked Sendable {
     private struct Entry: Codable {
         let tick: WatchTick
-        let serverOrigin: String
+        /// nil: received while no account was signed in; adopted by the next one.
+        let serverOrigin: String?
     }
 
     private static let lock = Mutex(())
@@ -32,8 +33,13 @@ final class PendingWatchTickStore: @unchecked Sendable {
         Self.lock.withLock { _ in
             let entries = decode()
             guard let serverOrigin else { return entries.map(\.tick) }
-            let kept = entries.filter { $0.serverOrigin == serverOrigin }
-            if kept.count != entries.count { encode(kept) }
+            let kept = entries.compactMap { entry -> Entry? in
+                guard let origin = entry.serverOrigin else {
+                    return Entry(tick: entry.tick, serverOrigin: serverOrigin)
+                }
+                return origin == serverOrigin ? entry : nil
+            }
+            if kept.map(\.serverOrigin) != entries.map(\.serverOrigin) { encode(kept) }
             return kept.map(\.tick)
         }
     }
@@ -42,7 +48,7 @@ final class PendingWatchTickStore: @unchecked Sendable {
         Self.lock.withLock { _ in
             var entries = decode()
             entries.removeAll { $0.tick.id == tick.id }
-            entries.append(Entry(tick: tick, serverOrigin: serverOrigin ?? ""))
+            entries.append(Entry(tick: tick, serverOrigin: serverOrigin))
             encode(entries)
         }
     }

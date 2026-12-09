@@ -90,4 +90,14 @@ final class PendingWatchTickStoreTests: XCTestCase {
 
         XCTAssertEqual(store().ticks, [])
     }
+
+    func testATickReceivedWhileSignedOutIsAdoptedByTheNextServer() {
+        let signedOut = PendingWatchTickStore(directory: directory)
+        let received = tick()
+        signedOut.append(received)
+
+        XCTAssertEqual(store().ticks, [received])
+        // Adopted for this server: another server's session no longer sees it.
+        XCTAssertEqual(store(origin: "https://other.example").ticks, [])
+    }
 }

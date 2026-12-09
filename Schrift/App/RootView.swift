@@ -442,6 +442,7 @@ struct RootView: View {
                     SignedInUserStore().clear()
                     // Ticks the watch sent for this account go with it.
                     watchSync.pendingTicks.removeAll()
+                    watchSync.pendingTicks.setServerOrigin(nil)
                     // Again, now that nothing can send this account's lists: a snapshot
                     // that slipped in after the first clear is superseded.
                     watchSync.send(.cleared(at: Date()))

@@ -43,7 +43,8 @@ final class WatchTickApplier {
             drainAgain = false
             var waiting = Set<UUID>()
             for tick in store.ticks where !waiting.contains(tick.documentID) {
-                guard Date().timeIntervalSince(tick.madeAt) <= Self.maxTickAge else {
+                // abs: a watch clock running ahead must not keep a tick forever.
+                guard abs(Date().timeIntervalSince(tick.madeAt)) <= Self.maxTickAge else {
                     store.remove(tick.id)
                     continue
                 }

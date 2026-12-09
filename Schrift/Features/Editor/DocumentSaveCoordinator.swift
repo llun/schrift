@@ -2232,13 +2232,19 @@ final class DocumentSaveCoordinator {
 
     /// Waits (bounded) until no save for the document is queued or on the wire:
     /// what makes the content cache show a tick before the watch is told. A save
-    /// parked offline keeps waiting past the bound, and the next list change
-    /// refreshes the watch instead.
+    /// that stays queued with nothing on the wire for a second is held (a
+    /// conflict, an attachment still uploading, offline) and is not waited for;
+    /// the next list change refreshes the watch instead. Ends when the task is
+    /// cancelled (sign-out).
     func awaitSaveSettled(documentID: UUID, timeout: Duration = .seconds(30)) async {
         let deadline = ContinuousClock.now + timeout
+        var idlePolls = 0
         while ContinuousClock.now < deadline {
-            if pendingSave(documentID: documentID) == nil, !hasSaveInFlight(documentID: documentID) { return }
-            try? await Task.sleep(for: .milliseconds(50))
+            let inFlight = hasSaveInFlight(documentID: documentID)
+            if pendingSave(documentID: documentID) == nil, !inFlight { return }
+            idlePolls = inFlight ? 0 : idlePolls + 1
+            if idlePolls >= 20 { return }
+            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
         }
     }
 
