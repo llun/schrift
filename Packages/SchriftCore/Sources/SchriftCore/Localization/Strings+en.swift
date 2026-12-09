@@ -65,6 +65,7 @@ public enum Strings_en {
         .home_results: "Results",
         .home_empty_title: "No documents yet",
         .home_empty_body: "Documents you create or that are shared with you will appear here.",
+        .watch_empty_body: "Open Schrift on your iPhone to sync documents.",
         .home_newdoc: "New doc",
         .home_dismiss_error: "Dismiss error",
         .home_select_document: "Select a Document",

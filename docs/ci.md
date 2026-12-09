@@ -35,7 +35,7 @@ the push run is the post-merge verification of the real `main` history
 (`testflight.yml` builds Release but runs no tests). Three jobs:
 
 - **Build** (one runner): the formatting gate, the `SchriftCore` watchOS/Catalyst
-  build, `xcodegen generate`, and one
+  build, `xcodegen generate`, the `SchriftWatch` watchOS build, and one
   `build-for-testing` for a generic simulator. The products directory (the app, both test
   hosts, the test bundles and the `.xctestrun` file) is packed into a tar — an artifact
   upload on its own drops the executable bits — and uploaded as `test-products`.
@@ -55,10 +55,12 @@ The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8)
    locally with `swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages`.
 2. Build `SchriftCore` for watchOS Simulator and Mac Catalyst — `xcodebuild build
    -scheme SchriftCore` in `Packages/SchriftCore` for both destinations, so a
-   UIKit/WebKit-only API in the package fails here rather than when those targets
-   arrive.
+   UIKit/WebKit-only API in the package fails here.
 3. `xcodegen generate` — the `.xcodeproj` is generated from `project.yml` and
-   not committed, so CI must regenerate it before any `xcodebuild` call.
+   not committed, so CI must regenerate it before any `xcodebuild` call. Then
+   build the `SchriftWatch` scheme for `generic/platform=watchOS Simulator` (its
+   own derived data): the watch app is not embedded in the iOS app, so nothing
+   else builds it.
 4. Pick an iPhone simulator — prefers the documented **iPhone 17**, falls back
    to the first available iPhone on the runner image (image lineups change),
    and resolves that name to the device on the newest iOS runtime.
