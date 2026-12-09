@@ -1,0 +1,25 @@
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_5c24cc7d657e9b::t_5a26d5896889f5 1321-1331,1337,1354
+SchriftTests/DesignSystem/Components/ControlGeometryTests.swift
+  s_5c24cc7d657e9b::t_89dd58f9ef1653 163-171
+Schrift/DesignSystem/Tokens/DocsSpacing.swift
+  s_5c24cc7d657e9b::t_5a26d5896889f5 35-45
+docs/design-system.md
+  s_5c24cc7d657e9b::t_3019efd0fc33a8 393-395
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "820adc206f3e31ee9a160c25441cb6835c85241d",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
