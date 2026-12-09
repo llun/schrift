@@ -47,7 +47,7 @@ struct EditorDocumentHeader<Status: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: EditorBlockMetrics.titleToMetadataSpacing) {
             titleView
-                .font(DocsFont.title1)
+                .documentFont(DocsTypographySpec.title1)
                 .docsTracking(DocsTypographySpec.title1, DocsTracking.tight)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
