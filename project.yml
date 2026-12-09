@@ -7,6 +7,7 @@ options:
   # keep in visual sync. See docs/design-system.md ("Native first").
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -108,6 +109,25 @@ targets:
         - SchriftChecklistUITests
         - SchriftNativeUITests
       gatherCoverageData: true
+  # The watch app is standalone: it is not embedded in, or a dependency of, the
+  # iOS app, whose release profile covers only dev.llun.Schrift. It shows the
+  # empty state until a later change syncs documents from the iPhone.
+  SchriftWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: SchriftWatch
+    dependencies:
+      - package: SchriftCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.watchkitapp
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: Schrift
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.llun.Schrift
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
   SchriftTests:
     type: bundle.unit-test
     platform: iOS
@@ -205,3 +225,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.NativeUITests
         GENERATE_INFOPLIST_FILE: true
+schemes:
+  SchriftWatch:
+    build:
+      targets:
+        SchriftWatch: all
+    run:
+      config: Debug
