@@ -454,6 +454,9 @@
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> On the Mac, while editing, the same buttons sit in a 40pt strip under the title bar
+> (opaque page fill, a hairline below, groups split by separators) instead of the
+> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.

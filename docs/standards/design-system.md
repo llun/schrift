@@ -84,7 +84,8 @@
   `ContentUnavailableView`. (A *callout* — a persistent in-context note — is
   specified by the handoff but has no call site yet; don't invent one.)
 - **Glass is for surfaces that float over content, never for content itself.**
-  A transient/floating surface — the editor's formatting bar and its slash menu —
+  A transient/floating surface — the editor's formatting bar (iPhone and iPad; the Mac's
+  is an opaque strip under the title bar) and its slash menu —
   uses **`.glassEffect(.regular, in:)`**, and sibling glass surfaces share a
   **`GlassEffectContainer`** so the system renders them in one pass and blends
   where they meet. Never hand-roll it: `.ultraThinMaterial` plus a drawn border
