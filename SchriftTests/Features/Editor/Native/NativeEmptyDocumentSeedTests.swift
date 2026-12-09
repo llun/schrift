@@ -1061,6 +1061,40 @@ final class NativeEmptyDocumentSeedTests: NativeEditingTestCase {
         XCTAssertEqual(session.surface.blocks[1].runs, [InlineRun("Hi Body")])
     }
 
+    /// Body focus on a document scrolled to the middle (the Mac's Edit) puts the caret in
+    /// the block at the top of the viewport, not at the top of the document.
+    func testBodyFocusOnAScrolledDocumentPlacesCaretAtTheTopOfTheViewport() async throws {
+        let harness = try await makeHarness(state: Self.emptyUpdate)
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        session.setEditing(false)
+        await harness.settle()
+        let blocks = (0..<80).map {
+            BlockNoteBlock(
+                node: "paragraph", props: Self.paragraphProps, runs: [InlineRun("Line \($0)")], id: "p-\($0)")
+        }
+        try await session.integrateServerState(BlockNoteYjs.encode(blocks, clientID: 99))
+        XCTAssertEqual(session.surface.blocks.count, 80)
+
+        let unmount = try mountInWindow(session.textView)
+        defer { unmount() }
+        session.textView.layoutIfNeeded()
+        session.textView.setContentOffset(CGPoint(x: 0, y: session.textView.contentSize.height / 2), animated: false)
+        session.textView.layoutIfNeeded()
+        let topID = try XCTUnwrap(session.textView.topVisibleBlockID())
+        XCTAssertNotEqual(topID, "p-0")
+        let topEntry = try XCTUnwrap(session.surface.rangeIndex.entry(for: topID))
+
+        session.setEditing(true)
+        session.requestBodyFocusWhenReady()
+        await harness.settle()
+
+        XCTAssertTrue(session.textView.isFirstResponder)
+        XCTAssertEqual(
+            session.textView.selectedRange, NSRange(location: topEntry.textRange.location, length: 0),
+            "body focus must start in the block at the top of the viewport")
+    }
+
     /// Keys typed while a body-focus seed is deferred (e.g. behind an in-flight
     /// resync) still seed a paragraph and land cleanly even if the user blurs
     /// the body before input becomes idle.

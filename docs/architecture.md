@@ -1215,8 +1215,10 @@ the safe area as covering it: UIKit's caret reveal never scrolls to clear them. 
 open in Reading mode (`textView.isEditable = false`,
 formatting bar hidden) over the same `NativeEditorSession` and `NativeTextSurface`, transitioning
 to Editing mode on toolbar `Edit`, tapping writable text, tapping writable cards/sources, or
-consuming a new-document `entryIntent` (focusing the header title once); `Done` or `⌘Return`
-commits marked text, flushes pending saves, resigns first responder, and returns to Reading.
+consuming a new-document `entryIntent` (focusing the header title once); on the Mac, `Edit` also
+puts the caret in the block at the top of the view. `Done` or `⌘Return` (and, on the Mac, `Escape` that no
+picker, table or column claims) commits marked text, flushes pending saves, resigns first responder,
+and returns to Reading.
 A writable page with no blocks mounts that same canvas in Reading mode, its first line carrying the
 grey hint `native.editor.empty_hint` ("Type '/' for commands") instead of the empty card; the card
 stays for read-only pages and the preserved root. A tap on the line enters Editing and focuses the

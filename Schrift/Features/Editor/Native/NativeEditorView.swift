@@ -375,6 +375,8 @@ struct NativeEditorView: View {
             checklistSettling.removeAll()
             session.input?.onRequestLinkEdit = { linkTarget = $0 }
             session.input?.onDone = { onExitEditing?() }
+            // On the Mac, Escape also finishes editing once no picker, table or column claims it.
+            if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
             syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
         }
         .onChange(of: isEditing, initial: false) { _, editing in
