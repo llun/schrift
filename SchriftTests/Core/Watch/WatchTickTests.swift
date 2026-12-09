@@ -85,35 +85,35 @@ final class WatchTickTests: XCTestCase {
     func testTheOverlayKeepsATickTheDocumentStillNeeds() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(markdown: "- [ ] Buy milk"))
+            against: snapshot(markdown: "- [ ] Buy milk"), now: now)
         XCTAssertEqual(pending.count, 1)
     }
 
     func testTheOverlayClearsATickTheSnapshotAlreadyShows() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(markdown: "- [x] Buy milk"))
+            against: snapshot(markdown: "- [x] Buy milk"), now: now)
         XCTAssertEqual(pending, [])
     }
 
     func testTheOverlayClearsATickWhoseItemIsGone() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(markdown: "- [ ] Something else"))
+            against: snapshot(markdown: "- [ ] Something else"), now: now)
         XCTAssertEqual(pending, [])
     }
 
     func testTheOverlayClearsATickInADocumentThatCannotBeTicked() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(canTick: false, markdown: "- [ ] Buy milk"))
+            against: snapshot(canTick: false, markdown: "- [ ] Buy milk"), now: now)
         XCTAssertEqual(pending, [])
     }
 
     func testTheOverlayClearsAnotherAccountsTick() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(markdown: "- [ ] Buy milk", owner: UUID()))
+            against: snapshot(markdown: "- [ ] Buy milk", owner: UUID()), now: now)
         XCTAssertEqual(pending, [])
     }
 
@@ -122,5 +122,12 @@ final class WatchTickTests: XCTestCase {
     func testTheCodecRoundTripsATick() throws {
         let original = tick(ordinal: 3, text: "Buy milk", checked: false)
         XCTAssertEqual(try WatchTickCodec.decode(WatchTickCodec.encode(original)), original)
+    }
+
+    func testTheOverlayClearsATickOlderThanADay() {
+        let pending = watchPendingTicks(
+            [tick(ordinal: 0, text: "Buy milk", checked: true)],
+            against: snapshot(markdown: "- [ ] Buy milk"), now: now.addingTimeInterval(25 * 60 * 60))
+        XCTAssertEqual(pending, [])
     }
 }

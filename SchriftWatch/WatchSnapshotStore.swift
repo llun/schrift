@@ -1,5 +1,6 @@
 import Foundation
 import SchriftCore
+import Synchronization
 import WatchConnectivity
 
 /// The watch's copy of the document snapshot. It is the watch's WCSession
@@ -77,6 +78,10 @@ final class WatchSnapshotStore: NSObject, WCSessionDelegate {
         let pending: [WatchTick]
     }
 
+    /// Guards the pending file's read-modify-write: `keep` runs on the
+    /// WatchConnectivity queue, `addTick` on the main actor.
+    nonisolated private static let pendingLock = Mutex(())
+
     /// Runs on WatchConnectivity's serial delegate queue, so receipts never interleave.
     nonisolated private static func keep(_ incoming: WatchSnapshot) -> Kept? {
         let current = loadSaved()
@@ -95,20 +100,28 @@ final class WatchSnapshotStore: NSObject, WCSessionDelegate {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
-        let pending = watchPendingTicks(loadPendingTicks(), against: keep)
-        savePendingTicks(pending)
+        let pending = pendingLock.withLock { _ in
+            let pending = watchPendingTicks(loadPendingTicks(), against: keep)
+            savePendingTicks(pending)
+            return pending
+        }
         return Kept(snapshot: keep, pending: pending)
     }
 
     /// Records a tick, replaces any earlier tick for the same item, and sends it.
     /// The system queues the transfer until the iPhone is reachable.
     func addTick(_ tick: WatchTick) {
-        var ticks = Self.loadPendingTicks()
-        ticks.removeAll { $0.documentID == tick.documentID && $0.ordinal == tick.ordinal && $0.text == tick.text }
-        ticks.append(tick)
-        let kept = snapshot.map { watchPendingTicks(ticks, against: $0) } ?? ticks
-        Self.savePendingTicks(kept)
-        pendingTicks = kept
+        let current = snapshot
+        pendingTicks = Self.pendingLock.withLock { _ in
+            var ticks = Self.loadPendingTicks()
+            ticks.removeAll {
+                $0.documentID == tick.documentID && $0.ordinal == tick.ordinal && $0.text == tick.text
+            }
+            ticks.append(tick)
+            let kept = current.map { watchPendingTicks(ticks, against: $0) } ?? ticks
+            Self.savePendingTicks(kept)
+            return kept
+        }
         guard let session, let data = try? WatchTickCodec.encode(tick) else { return }
         _ = session.transferUserInfo(["kind": "tick", "tick": data])
     }
@@ -126,7 +139,8 @@ final class WatchSnapshotStore: NSObject, WCSessionDelegate {
         else { return }
         Task { @MainActor in
             self.snapshot = kept.snapshot
-            self.pendingTicks = kept.pending
+            // Re-read: a tap between `keep` and now added a tick the file holds.
+            self.pendingTicks = Self.pendingLock.withLock { _ in Self.loadPendingTicks() }
         }
     }
 }

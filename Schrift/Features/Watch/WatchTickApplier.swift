@@ -6,11 +6,6 @@ import Observation
 /// fresh snapshot once the save has updated the content cache.
 @MainActor @Observable
 final class WatchTickApplier {
-    /// A tick older than this is dropped, so nothing stays pending forever.
-    /// shortcut: a fixed age, not the server's clock; revisit if a tick must
-    /// survive a long offline stretch.
-    static let maxTickAge: TimeInterval = 24 * 60 * 60
-
     private let coordinator: DocumentSaveCoordinator
     private let store: PendingWatchTickStore
     private var draining = false
@@ -43,8 +38,7 @@ final class WatchTickApplier {
             drainAgain = false
             var waiting = Set<UUID>()
             for tick in store.ticks where !waiting.contains(tick.documentID) {
-                // abs: a watch clock running ahead must not keep a tick forever.
-                guard abs(Date().timeIntervalSince(tick.madeAt)) <= Self.maxTickAge else {
+                guard !watchTickIsExpired(tick, now: Date()) else {
                     store.remove(tick.id)
                     continue
                 }
