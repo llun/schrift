@@ -44,7 +44,11 @@ private struct WatchRootView: View {
                 .background(WatchPalette.canvas)
             } else {
                 ContentUnavailableView {
-                    Label(localization[.home_empty_title], systemImage: "doc.text")
+                    Label {
+                        Text(localization[.home_empty_title])
+                    } icon: {
+                        WatchGlyph(codepoint: WatchGlyph.description, size: 32)
+                    }
                 } description: {
                     Text(localization[.watch_empty_body])
                 }
@@ -104,8 +108,7 @@ private struct WatchDocumentRow: View {
                 Text(emoji)
                     .font(.system(size: 16))
             } else {
-                Image(systemName: "doc.text")
-                    .font(.system(size: 15))
+                WatchGlyph(codepoint: WatchGlyph.description, size: 18)
                     .foregroundStyle(WatchPalette.glyph)
             }
         }
@@ -114,8 +117,11 @@ private struct WatchDocumentRow: View {
     }
 }
 
-/// The watch board's dark palette: the app's dark-theme brand fill and text tokens.
-private enum WatchPalette {
+/// The Sketch watch boards' palette, always dark (watchOS has no light appearance). The
+/// watch target cannot link the app's DesignSystem, so the values are copied here by name:
+/// canvas black, tile `DocsColorHexDark.brandFillSoft`, glyph the boards' brand-400 accent
+/// (`DocsColorHex.borderFocus`), title white, age `DocsColorHexDark.textTertiary`.
+enum WatchPalette {
     static let canvas = Color.black
     static let tileFill = Color(hex: 0x2C2C50)
     static let glyph = Color(hex: 0x8184FC)
@@ -123,8 +129,24 @@ private enum WatchPalette {
     static let age = Color(hex: 0x9494AA)
 }
 
+/// A Material Symbols glyph from the app's bundled icon font (the design system's one icon
+/// set, never SF Symbols). The watch's few codepoints are named here; they match
+/// `MaterialIcon` in the app. Fixed size: it sits in a hard-bounded tile.
+struct WatchGlyph: View {
+    static let description: UInt32 = 0xE873
+
+    let codepoint: UInt32
+    let size: CGFloat
+
+    var body: some View {
+        Text(String(Character(Unicode.Scalar(codepoint)!)))
+            .font(.custom("MaterialSymbolsOutlined-Regular", fixedSize: size))
+            .accessibilityHidden(true)
+    }
+}
+
 extension Color {
-    fileprivate init(hex: UInt32) {
+    init(hex: UInt32) {
         self.init(
             .sRGB,
             red: Double((hex >> 16) & 0xFF) / 255,

@@ -47,9 +47,12 @@ final class WatchListTests: XCTestCase {
 
     func testAgeIsRelativeToNow() {
         let text = row(document(title: "Plan", updatedAt: now.addingTimeInterval(-7200)))
-        let age = text.age ?? ""
-        XCTAssertFalse(age.isEmpty)
-        XCTAssertTrue(age.contains("2"), "two hours ago should name the two hours: \(age)")
+        // The iPhone's shared formatter, so both apps word an age the same way.
+        XCTAssertEqual(
+            text.age,
+            RelativeDateFormatterCache.shared.string(
+                for: now.addingTimeInterval(-7200), relativeTo: now, locale: Locale(identifier: "en")))
+        XCTAssertTrue(text.age?.contains("ago") == true, "a past time reads as past: \(text.age ?? "nil")")
     }
 
     func testAgeUsesTheGivenLocale() {

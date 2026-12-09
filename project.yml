@@ -117,8 +117,16 @@ targets:
     platform: watchOS
     sources:
       - path: SchriftWatch
+      # The app's icon font (see the Schrift target), for the watch's few glyphs.
+      - path: Schrift/Resources/Fonts/MaterialSymbolsOutlined-Icons.ttf
+        buildPhase: resources
     dependencies:
       - package: SchriftCore
+    info:
+      path: Generated/Watch-Info.plist
+      properties:
+        UIAppFonts:
+          - MaterialSymbolsOutlined-Icons.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.watchkitapp
