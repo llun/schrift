@@ -2,26 +2,29 @@ import Foundation
 
 /// One checklist tick made on the watch, carried to the iPhone as user info.
 /// `ordinal` is the item's index among the document's checklist items in
-/// preorder (the order `parseEditorBlocks` yields them), and `text` is its
-/// plain text, so the iPhone can still find the item when an earlier edit
-/// shifted the ordinal.
+/// preorder (the order `parseEditorBlocks` yields them), `text` is its plain
+/// text, and `itemCount` how many items the watch saw, so the iPhone can still
+/// find the item when an earlier edit shifted the ordinal.
 public struct WatchTick: Codable, Equatable, Sendable {
     public let id: UUID
     public let documentID: UUID
     public let ownerUserID: UUID
     public let ordinal: Int
     public let text: String
+    public let itemCount: Int
     public let checked: Bool
     public let madeAt: Date
 
     public init(
-        id: UUID, documentID: UUID, ownerUserID: UUID, ordinal: Int, text: String, checked: Bool, madeAt: Date
+        id: UUID, documentID: UUID, ownerUserID: UUID, ordinal: Int, text: String, itemCount: Int,
+        checked: Bool, madeAt: Date
     ) {
         self.id = id
         self.documentID = documentID
         self.ownerUserID = ownerUserID
         self.ordinal = ordinal
         self.text = text
+        self.itemCount = itemCount
         self.checked = checked
         self.madeAt = madeAt
     }
@@ -38,17 +41,21 @@ public enum WatchTickResolution: Equatable, Sendable {
 }
 
 /// Resolves a tick against the document's checklist items, in preorder.
-/// The ordinal is trusted only while its text still matches; otherwise the
-/// item is found by its text, and only when that text is unique.
+/// The ordinal is trusted only while its text still matches and the text is
+/// either unique or the item count is unchanged (so a duplicated text still
+/// names the same item); otherwise the item is found by its text, and only when
+/// that text is unique.
 public func watchTickTarget(
     _ tick: WatchTick, items: [(id: String, text: String, checked: Bool)]
 ) -> WatchTickResolution {
+    let sameText = items.filter { $0.text == tick.text }
     let target: (id: String, text: String, checked: Bool)?
-    if items.indices.contains(tick.ordinal), items[tick.ordinal].text == tick.text {
+    if items.indices.contains(tick.ordinal), items[tick.ordinal].text == tick.text,
+        sameText.count == 1 || items.count == tick.itemCount
+    {
         target = items[tick.ordinal]
     } else {
-        let matches = items.filter { $0.text == tick.text }
-        target = matches.count == 1 ? matches[0] : nil
+        target = sameText.count == 1 ? sameText[0] : nil
     }
     guard let target else { return .gone }
     return target.checked == tick.checked ? .alreadyMatches : .apply(blockID: target.id)
@@ -64,14 +71,14 @@ public func watchChecklistItems(_ markdown: String) -> [(id: String, text: Strin
 }
 
 /// The pending ticks still worth showing: the item exists with the same text,
-/// its document is editable, and it does not already show the tick's state.
+/// its document can be ticked, and it does not already show the tick's state.
 /// A tick whose document left the snapshot, or whose account changed, is gone.
 public func watchPendingTicks(_ pending: [WatchTick], against snapshot: WatchSnapshot) -> [WatchTick] {
     let documents = snapshot.pinned + snapshot.recent
     return pending.filter { tick in
         guard tick.ownerUserID == snapshot.ownerUserID,
             let document = documents.first(where: { $0.id == tick.documentID }),
-            document.canEdit, let markdown = document.markdown
+            document.canTick, let markdown = document.markdown
         else { return false }
         switch watchTickTarget(tick, items: watchChecklistItems(markdown)) {
         case .apply: return true

@@ -2168,38 +2168,30 @@ final class DocumentSaveCoordinator {
 
     /// Applies one checklist tick from the watch through the document's replica:
     /// the same headless lease media uploads use, gated by `nativeMayWrite` (the
-    /// watch's `canEdit` is never trusted). A document with no local replica is
-    /// seeded from the server when online; offline it waits.
+    /// watch's `canTick` is never trusted). Only a document this account already
+    /// has a replica of is written: a tick never seeds one, so it cannot skip the
+    /// editor's typing gates or race the editor's own first seed.
     func applyWatchTick(_ tick: WatchTick) async -> WatchTickApply {
         guard signedInUser.userID == tick.ownerUserID else { return .dropped }
         guard let registry = nativeSessions else { return .retry }
-        let candidate: ReplicaScope
-        let needsSeed: Bool
+        let scope: ReplicaScope
         switch nativeOwnership(documentID: tick.documentID) {
         case .unreadable:
+            // Ownership is unknown: nothing may be written, but nothing says the
+            // tick is wrong either.
+            return .retry
+        case .none:
             return .dropped
         case .owned(let owned):
-            guard owned.ownerUserID == tick.ownerUserID, owned.serverOrigin == client.serverOrigin else {
-                return .dropped
-            }
-            candidate = owned
-            needsSeed = (try? replicaStore.manifest(for: owned)) == nil
-        case .none:
-            guard isOnline(), let org = cachedDocs6Org() else { return .retry }
-            candidate = ReplicaScope(
-                serverOrigin: client.serverOrigin, ownerUserID: tick.ownerUserID, org: org,
-                documentID: tick.documentID)
-            needsSeed = true
+            guard owned.ownerUserID == tick.ownerUserID, owned.serverOrigin == client.serverOrigin,
+                (try? replicaStore.manifest(for: owned)) != nil
+            else { return .dropped }
+            scope = owned
         }
-        guard await nativeMayWrite(candidate, isCurrent: signInIsCurrent?()) else { return .dropped }
-        let scope: ReplicaScope
-        if needsSeed {
-            guard isOnline(), let seeded = await seedWatchTickReplica(tick, scope: candidate) else {
-                return .retry
-            }
-            scope = seeded
-        } else {
-            scope = candidate
+        guard await nativeMayWrite(scope, isCurrent: signInIsCurrent?()) else {
+            // A reader is a permanent no; anything else (offline, a pending create
+            // or delete, no answer) may still write later.
+            return isKnownReader(scope) ? .dropped : .retry
         }
         let result = await registry.commitWatchTick(
             tick, scope: scope, store: replicaStore,
@@ -2221,25 +2213,33 @@ final class DocumentSaveCoordinator {
         }
     }
 
-    /// Creates the document's replica from the server's collaboration state, so a
-    /// tick for a document only ever read on the iPhone can still be written.
-    private func seedWatchTickReplica(_ tick: WatchTick, scope: ReplicaScope) async -> ReplicaScope? {
-        do {
-            let state = try await client.collaborationYDocState(documentID: tick.documentID, org: scope.org)
-            try DocumentReplicaSession.validateInstallable(state: state)
-            _ = try replicaStore.create(for: scope, checkpoint: state)
-            recordReplicaOpened(scope: scope)
-            return scope
-        } catch ReplicaStoreError.alreadyExists {
-            return scope
-        } catch {
-            return nil
-        }
+    /// Whether the account is known to be a reader of `scope`'s document: the
+    /// server said so, or the account's own Home lists did.
+    private func isKnownReader(_ scope: ReplicaScope) -> Bool {
+        isNativeReader(scope)
+            || listCache.documents(fetchedFor: scope.ownerUserID)
+                .first { $0.id == scope.documentID }?.abilities.update == false
     }
 
-    /// Waits for the document's in-flight save, if any, to finish.
-    func awaitSave(documentID: UUID) async {
-        await inFlight[documentID]?.value
+    /// Whether this account has a local replica of the document on this server
+    /// that a headless write can use: what the watch's `canTick` is built from.
+    func hasLocalReplica(documentID: UUID) -> Bool {
+        guard case .owned(let scope) = nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
+        else { return false }
+        return (try? replicaStore.manifest(for: scope)) != nil
+    }
+
+    /// Waits (bounded) until no save for the document is queued or on the wire:
+    /// what makes the content cache show a tick before the watch is told. A save
+    /// parked offline keeps waiting past the bound, and the next list change
+    /// refreshes the watch instead.
+    func awaitSaveSettled(documentID: UUID, timeout: Duration = .seconds(30)) async {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if pendingSave(documentID: documentID) == nil, !hasSaveInFlight(documentID: documentID) { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Only this server's media URL for this very document is ever written.

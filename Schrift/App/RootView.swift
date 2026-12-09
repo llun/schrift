@@ -115,6 +115,8 @@ private struct AuthenticatedHomeContainer: View {
         _nativeSessions = State(initialValue: nativeSessions)
         _tickApplier = State(
             initialValue: WatchTickApplier(coordinator: saveCoordinator, store: watchSync.pendingTicks))
+        // A tick received from now on belongs to this server.
+        watchSync.pendingTicks.setServerOrigin(origin)
         _viewModel = State(
             initialValue: HomeViewModel(
                 client: client, saveCoordinator: saveCoordinator, serverOrigin: origin, diagnostics: diagnostics,
@@ -210,6 +212,7 @@ private struct AuthenticatedHomeContainer: View {
             pinned: viewModel.pinnedDocuments,
             recent: viewModel.recentDocuments,
             content: { contentCache.content(for: $0) },
+            hasReplica: { viewModel.saveCoordinator.hasLocalReplica(documentID: $0) },
             ownerUserID: owner,
             now: Date()
         )
@@ -437,6 +440,8 @@ struct RootView: View {
                     // the record's own `ownerUserID` being compared against whoever signs in
                     // next, which requires this to answer nil until the server says otherwise.
                     SignedInUserStore().clear()
+                    // Ticks the watch sent for this account go with it.
+                    watchSync.pendingTicks.removeAll()
                     // Again, now that nothing can send this account's lists: a snapshot
                     // that slipped in after the first clear is superseded.
                     watchSync.send(.cleared(at: Date()))

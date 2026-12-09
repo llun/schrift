@@ -19,8 +19,9 @@ struct WatchReaderView: View {
                 if let markdown = document?.markdown {
                     let lines = watchReaderLines(parseEditorBlocks(markdown), labels: labels)
                     let ordinals = checklistOrdinals(lines)
+                    let itemCount = ordinals.compactMap { $0 }.count
                     ForEach(lines.indices, id: \.self) { index in
-                        lineView(lines[index], ordinal: ordinals[index])
+                        lineView(lines[index], ordinal: ordinals[index], itemCount: itemCount)
                     }
                     Text(syncedText)
                         .font(.caption2)
@@ -92,7 +93,7 @@ struct WatchReaderView: View {
     }
 
     @ViewBuilder
-    private func lineView(_ line: WatchReaderLine, ordinal: Int?) -> some View {
+    private func lineView(_ line: WatchReaderLine, ordinal: Int?, itemCount: Int) -> some View {
         Group {
             switch line.kind {
             case .heading(let level):
@@ -114,7 +115,7 @@ struct WatchReaderView: View {
                         .foregroundStyle(WatchPalette.title)
                 }
             case .checklist(let checked):
-                checklistLine(line, checked: checked, ordinal: ordinal)
+                checklistLine(line, checked: checked, ordinal: ordinal, itemCount: itemCount)
             case .quote:
                 HStack(alignment: .top, spacing: 6) {
                     RoundedRectangle(cornerRadius: 1, style: .continuous)
@@ -150,11 +151,13 @@ struct WatchReaderView: View {
         .padding(.leading, CGFloat(line.indent) * 8)
     }
 
-    /// A checklist line: a button when the document is editable, so a tap flips
-    /// the shown state at once and queues the tick; a pending tick shows a small
-    /// schedule glyph and says so to VoiceOver.
+    /// A checklist line: a button when the iPhone holds a replica it can write,
+    /// so a tap flips the shown state at once and queues the tick; a pending tick
+    /// shows a small schedule glyph and says so to VoiceOver.
     @ViewBuilder
-    private func checklistLine(_ line: WatchReaderLine, checked: Bool, ordinal: Int?) -> some View {
+    private func checklistLine(
+        _ line: WatchReaderLine, checked: Bool, ordinal: Int?, itemCount: Int
+    ) -> some View {
         let text = spokenText(line.text)
         let pending = ordinal.flatMap { pendingTick(ordinal: $0, text: text) }
         let shown = pending?.checked ?? checked
@@ -178,12 +181,12 @@ struct WatchReaderView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        if document?.canEdit == true, let ordinal, let owner = store.snapshot?.ownerUserID {
+        if document?.canTick == true, let ordinal, let owner = store.snapshot?.ownerUserID {
             Button {
                 store.addTick(
                     WatchTick(
                         id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal,
-                        text: text, checked: !shown, madeAt: Date()))
+                        text: text, itemCount: itemCount, checked: !shown, madeAt: Date()))
             } label: {
                 row
             }

@@ -8,10 +8,12 @@ final class WatchTickTests: XCTestCase {
     private let documentID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB")!
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
-    private func tick(ordinal: Int = 0, text: String = "Buy milk", checked: Bool = true) -> WatchTick {
+    private func tick(
+        ordinal: Int = 0, text: String = "Buy milk", itemCount: Int = 3, checked: Bool = true
+    ) -> WatchTick {
         WatchTick(
             id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal, text: text,
-            checked: checked, madeAt: now)
+            itemCount: itemCount, checked: checked, madeAt: now)
     }
 
     private func items(_ rows: [(String, String, Bool)]) -> [(id: String, text: String, checked: Bool)] {
@@ -47,6 +49,20 @@ final class WatchTickTests: XCTestCase {
         XCTAssertEqual(resolution, .gone)
     }
 
+    func testADuplicatedTextKeepsTheOrdinalWhenTheItemCountIsUnchanged() {
+        let resolution = watchTickTarget(
+            tick(ordinal: 1, text: "Buy milk", itemCount: 2),
+            items: items([("a", "Buy milk", false), ("b", "Buy milk", false)]))
+        XCTAssertEqual(resolution, .apply(blockID: "b"))
+    }
+
+    func testADuplicatedTextWithAShiftedItemCountIsGone() {
+        let resolution = watchTickTarget(
+            tick(ordinal: 1, text: "Buy milk", itemCount: 3),
+            items: items([("a", "Buy milk", false), ("b", "Buy milk", false)]))
+        XCTAssertEqual(resolution, .gone)
+    }
+
     func testAnItemAlreadyShowingTheStateWritesNothing() {
         let resolution = watchTickTarget(
             tick(ordinal: 0, text: "Buy milk", checked: true),
@@ -56,12 +72,13 @@ final class WatchTickTests: XCTestCase {
 
     // MARK: - Overlay
 
-    private func snapshot(canEdit: Bool = true, markdown: String?, owner: UUID? = nil) -> WatchSnapshot {
+    private func snapshot(canTick: Bool = true, markdown: String?, owner: UUID? = nil) -> WatchSnapshot {
         WatchSnapshot(
             ownerUserID: owner ?? self.owner, syncedAt: now,
             pinned: [
                 WatchDocument(
-                    id: documentID, title: "Doc", updatedAt: now, canEdit: canEdit, markdown: markdown)
+                    id: documentID, title: "Doc", updatedAt: now, canEdit: canTick, canTick: canTick,
+                    markdown: markdown)
             ], recent: [])
     }
 
@@ -86,10 +103,10 @@ final class WatchTickTests: XCTestCase {
         XCTAssertEqual(pending, [])
     }
 
-    func testTheOverlayClearsATickInAReadOnlyDocument() {
+    func testTheOverlayClearsATickInADocumentThatCannotBeTicked() {
         let pending = watchPendingTicks(
             [tick(ordinal: 0, text: "Buy milk", checked: true)],
-            against: snapshot(canEdit: false, markdown: "- [ ] Buy milk"))
+            against: snapshot(canTick: false, markdown: "- [ ] Buy milk"))
         XCTAssertEqual(pending, [])
     }
 

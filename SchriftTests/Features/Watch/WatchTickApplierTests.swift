@@ -32,6 +32,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         let coordinator: DocumentSaveCoordinator
         let registry: NativeSessionRegistry
         let device: Device
+        let log: RequestRecorder
     }
 
     private func check(_ id: String, _ text: String, checked: Bool = false) -> BlockNoteBlock {
@@ -40,18 +41,20 @@ final class WatchTickApplierTests: NativeEditingTestCase {
             runs: [InlineRun(text)], id: id)
     }
 
-    private func makeDevice(blocks: [BlockNoteBlock]? = nil) throws -> Device {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("WatchTick-\\(UUID())")
-        let suite = "WatchTick.\\(UUID().uuidString)"
+    private func makeDevice(blocks: [BlockNoteBlock]? = nil, createReplica: Bool = true) throws -> Device {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("WatchTick-\(UUID())")
+        let suite = "WatchTick.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         SignedInUserStore(userDefaults: defaults).remember(Self.owner)
         let scope = ReplicaScope(
             serverOrigin: Self.origin, ownerUserID: Self.owner, org: "docs", documentID: Self.documentID)
         let device = Device(directory: directory, defaults: defaults, scope: scope)
-        let seed =
-            blocks ?? [paragraph("p", "Intro"), check(Self.milkID, "Buy milk"), check(Self.shipID, "Ship it")]
-        _ = try device.store.create(
-            for: scope, checkpoint: BlockNoteYjs.encode(seed, clientID: 1))
+        if createReplica {
+            let seed =
+                blocks ?? [paragraph("p", "Intro"), check(Self.milkID, "Buy milk"), check(Self.shipID, "Ship it")]
+            _ = try device.store.create(
+                for: scope, checkpoint: BlockNoteYjs.encode(seed, clientID: 1))
+        }
         addTeardownBlock {
             MockURLProtocol.reset()
             try? FileManager.default.removeItem(at: directory)
@@ -60,15 +63,20 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         return device
     }
 
-    private func launch(_ device: Device, canUpdate: Bool = true) -> App {
+    private func launch(_ device: Device, canUpdate: Bool = true, documentStatus: Int = 200) -> App {
         let client = DocsAPIClient(
             baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
+        let contentCache = DocumentContentCacheStore(directory: device.directory.appendingPathComponent("cache"))
+        // The headless save PATCHes the title it knows: without one the journal
+        // stays on the device and nothing is handed over.
+        contentCache.save(
+            CachedDocumentContent(documentID: Self.documentID, title: "Doc", markdown: "", syncedAt: Date()))
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: PendingDraftStore(userDefaults: device.defaults, serverOrigin: client.serverOrigin),
             replicaStore: device.store,
-            contentCache: DocumentContentCacheStore(directory: device.directory.appendingPathComponent("cache")),
+            contentCache: contentCache,
             createStore: PendingDocumentCreateStore(userDefaults: device.defaults),
             attachmentStore: PendingAttachmentStore(
                 userDefaults: device.defaults, directory: device.directory.appendingPathComponent("bytes")),
@@ -81,9 +89,14 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         coordinator.nativeCommitAttempts = 5
         coordinator.nativeCommitInterval = .milliseconds(10)
         addTeardownBlock { await registry.closeAll().value }
+        let log = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
+            log.record(request)
             let url = request.url?.absoluteString ?? ""
             switch request.httpMethod {
+            case "GET" where url.hasSuffix("/config/"):
+                return .init(
+                    statusCode: 200, headers: [:], body: Data(#"{"RELEASE_VERSION":"6.0.0"}"#.utf8), error: nil)
             case "GET" where url.contains("/users/me/"):
                 return .init(
                     statusCode: 200, headers: [:],
@@ -94,13 +107,15 @@ final class WatchTickApplierTests: NativeEditingTestCase {
                         """.utf8), error: nil)
             case "GET" where url.hasSuffix("documents/\(Self.documentID.uuidString.lowercased())/"):
                 return .init(
-                    statusCode: 200, headers: [:],
-                    body: Self.documentJSON(update: canUpdate), error: nil)
+                    statusCode: documentStatus, headers: [:],
+                    body: documentStatus == 200 ? Self.documentJSON(update: canUpdate) : Data(), error: nil)
+            case "PATCH" where url.contains("/collaboration/ydoc/"):
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
             default:
                 return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
             }
         }
-        return App(coordinator: coordinator, registry: registry, device: device)
+        return App(coordinator: coordinator, registry: registry, device: device, log: log)
     }
 
     private nonisolated static func documentJSON(update: Bool) -> Data {
@@ -115,11 +130,12 @@ final class WatchTickApplierTests: NativeEditingTestCase {
     }
 
     private func tick(
-        ordinal: Int, text: String, checked: Bool = true, owner: UUID? = nil
+        ordinal: Int, text: String, itemCount: Int = 2, checked: Bool = true, owner: UUID? = nil,
+        madeAt: Date = Date()
     ) -> WatchTick {
         WatchTick(
             id: UUID(), documentID: Self.documentID, ownerUserID: owner ?? Self.owner, ordinal: ordinal,
-            text: text, checked: checked, madeAt: Date())
+            text: text, itemCount: itemCount, checked: checked, madeAt: madeAt)
     }
 
     /// The replica as the journal replays it (what a relaunch restores).
@@ -140,6 +156,10 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         try XCTUnwrap(device.store.restore(for: device.scope)).manifest.journal.filter { $0.origin == .local }.count
     }
 
+    private func patches(_ app: App) -> Int {
+        app.log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/")
+    }
+
     // MARK: - Applying
 
     func testATickWritesOnlyTheMatchedItemsCheckedProp() async throws {
@@ -152,6 +172,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         XCTAssertFalse(checked(blocks, Self.milkID), "the other item is untouched")
         XCTAssertTrue(checked(blocks, Self.shipID))
         XCTAssertEqual(try localCommits(app.device), 1)
+        await waitUntil { self.patches(app) == 1 }
     }
 
     func testAShiftedOrdinalStillAppliesByItsText() async throws {
@@ -172,6 +193,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
 
         XCTAssertEqual(result, .dropped)
         XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
     }
 
     func testAnAlreadyMatchingItemWritesNothing() async throws {
@@ -185,6 +207,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
 
         XCTAssertEqual(result, .dropped)
         XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
     }
 
     func testAReaderDocumentWritesNothing() async throws {
@@ -194,6 +217,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
 
         XCTAssertEqual(result, .dropped)
         XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
     }
 
     func testAnotherAccountsTickIsDropped() async throws {
@@ -206,18 +230,78 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         XCTAssertEqual(try localCommits(app.device), 0)
     }
 
+    func testADocumentWithNoReplicaIsDroppedWithoutFetchingOrCreatingOne() async throws {
+        let device = try makeDevice(createReplica: false)
+        let app = launch(device)
+
+        let result = await app.coordinator.applyWatchTick(tick(ordinal: 0, text: "Buy milk"))
+
+        XCTAssertEqual(result, .dropped)
+        XCTAssertTrue(app.log.methods.isEmpty, "nothing is fetched or created for a document with no replica")
+        XCTAssertNil(try device.store.manifest(for: device.scope))
+    }
+
+    func testATransientRefusalKeepsTheTickForLater() async throws {
+        let app = launch(try makeDevice(), documentStatus: 500)
+
+        let result = await app.coordinator.applyWatchTick(tick(ordinal: 1, text: "Ship it"))
+
+        XCTAssertEqual(result, .retry)
+        XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
+    }
+
     // MARK: - Draining
+
+    private func pendingStore(
+        _ device: Device, origin: String = WatchTickApplierTests.origin
+    ) -> PendingWatchTickStore {
+        let store = PendingWatchTickStore(directory: device.directory.appendingPathComponent("pending"))
+        store.setServerOrigin(origin)
+        return store
+    }
 
     func testDrainingAppliesTheStoredTickAndForgetsIt() async throws {
         let app = launch(try makeDevice())
-        let store = PendingWatchTickStore(userDefaults: app.device.defaults)
+        let store = pendingStore(app.device)
         store.append(tick(ordinal: 1, text: "Ship it"))
         let applier = WatchTickApplier(coordinator: app.coordinator, store: store)
+        applier.saveSettleTimeout = .seconds(2)
 
         await applier.drain()
 
         XCTAssertEqual(store.ticks, [])
         XCTAssertEqual(applier.appliedCount, 1)
         XCTAssertTrue(checked(try blocks(app.device), Self.shipID))
+        XCTAssertEqual(patches(app), 1, "the tick's save is handed over")
+    }
+
+    func testDrainingDropsATickOlderThanADay() async throws {
+        let app = launch(try makeDevice())
+        let store = pendingStore(app.device)
+        store.append(tick(ordinal: 1, text: "Ship it", madeAt: Date().addingTimeInterval(-25 * 60 * 60)))
+        let applier = WatchTickApplier(coordinator: app.coordinator, store: store)
+
+        await applier.drain()
+
+        XCTAssertEqual(store.ticks, [])
+        XCTAssertEqual(applier.appliedCount, 0)
+        XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
+    }
+
+    func testDrainingDropsAnotherServersTick() async throws {
+        let app = launch(try makeDevice())
+        let store = pendingStore(app.device, origin: "https://other.example")
+        store.append(tick(ordinal: 1, text: "Ship it"))
+        store.setServerOrigin(Self.origin)
+        let applier = WatchTickApplier(coordinator: app.coordinator, store: store)
+
+        await applier.drain()
+
+        XCTAssertEqual(store.ticks, [])
+        XCTAssertEqual(applier.appliedCount, 0)
+        XCTAssertEqual(try localCommits(app.device), 0)
+        XCTAssertEqual(patches(app), 0)
     }
 }

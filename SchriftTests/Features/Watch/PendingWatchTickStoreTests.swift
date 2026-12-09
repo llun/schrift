@@ -4,52 +4,58 @@ import XCTest
 @testable import SchriftCore
 
 final class PendingWatchTickStoreTests: XCTestCase {
-    private var userDefaults: UserDefaults!
-    private let suiteName = "dev.llun.Schrift.tests.PendingWatchTickStoreTests.\(UUID().uuidString)"
+    private var directory: URL!
+    private let origin = "https://docs.example"
     private let owner = UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA")!
     private let documentID = UUID(uuidString: "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB")!
 
     override func setUp() {
         super.setUp()
-        userDefaults = UserDefaults(suiteName: suiteName)
-        userDefaults.removePersistentDomain(forName: suiteName)
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("PendingWatchTick-\(UUID())")
     }
 
     override func tearDown() {
-        userDefaults.removePersistentDomain(forName: suiteName)
+        try? FileManager.default.removeItem(at: directory)
         super.tearDown()
+    }
+
+    private func store(origin: String? = nil) -> PendingWatchTickStore {
+        let store = PendingWatchTickStore(directory: directory)
+        store.setServerOrigin(origin ?? self.origin)
+        return store
     }
 
     private func tick(owner: UUID? = nil, ordinal: Int = 0, text: String = "Buy milk") -> WatchTick {
         WatchTick(
             id: UUID(), documentID: documentID, ownerUserID: owner ?? self.owner, ordinal: ordinal,
-            text: text, checked: true, madeAt: Date(timeIntervalSince1970: 1_000_000))
+            text: text, itemCount: 1, checked: true, madeAt: Date(timeIntervalSince1970: 1_000_000))
     }
 
-    func testTicksSurviveANewStoreOverTheSameDefaults() {
-        let store = PendingWatchTickStore(userDefaults: userDefaults)
+    func testTicksSurviveANewStoreOverTheSameDirectory() {
+        let store = store()
         let first = tick()
         let second = tick(ordinal: 1, text: "Ship")
         store.append(first)
         store.append(second)
 
-        XCTAssertEqual(PendingWatchTickStore(userDefaults: userDefaults).ticks, [first, second])
+        XCTAssertEqual(self.store().ticks, [first, second])
     }
 
     func testAppendingTheSameIDReplacesIt() {
-        let store = PendingWatchTickStore(userDefaults: userDefaults)
+        let store = store()
         let original = tick()
         store.append(original)
         let replacement = WatchTick(
             id: original.id, documentID: original.documentID, ownerUserID: original.ownerUserID,
-            ordinal: original.ordinal, text: original.text, checked: false, madeAt: original.madeAt)
+            ordinal: original.ordinal, text: original.text, itemCount: original.itemCount, checked: false,
+            madeAt: original.madeAt)
         store.append(replacement)
 
         XCTAssertEqual(store.ticks, [replacement])
     }
 
     func testRemoveDropsOnlyThatTick() {
-        let store = PendingWatchTickStore(userDefaults: userDefaults)
+        let store = store()
         let first = tick()
         let second = tick(ordinal: 1, text: "Ship")
         store.append(first)
@@ -60,21 +66,28 @@ final class PendingWatchTickStoreTests: XCTestCase {
     }
 
     func testRemoveAllEmptiesTheStore() {
-        let store = PendingWatchTickStore(userDefaults: userDefaults)
+        let store = store()
         store.append(tick())
         store.removeAll()
 
         XCTAssertEqual(store.ticks, [])
     }
 
-    /// The store is one blob, not per-account: the applier refuses another
+    /// The store is one file, not per-account: the applier refuses another
     /// account's tick, so a tick left by a previous sign-in is still readable
     /// (and droppable) rather than silently lost.
     func testAnotherAccountsTickIsKeptForTheApplierToRefuse() {
-        let store = PendingWatchTickStore(userDefaults: userDefaults)
+        let store = store()
         let foreign = tick(owner: UUID())
         store.append(foreign)
 
         XCTAssertEqual(store.ticks, [foreign])
+    }
+
+    func testAnotherServersTickIsDropped() {
+        let other = store(origin: "https://other.example")
+        other.append(tick())
+
+        XCTAssertEqual(store().ticks, [])
     }
 }

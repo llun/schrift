@@ -6,12 +6,20 @@ import Observation
 /// fresh snapshot once the save has updated the content cache.
 @MainActor @Observable
 final class WatchTickApplier {
+    /// A tick older than this is dropped, so nothing stays pending forever.
+    /// shortcut: a fixed age, not the server's clock; revisit if a tick must
+    /// survive a long offline stretch.
+    static let maxTickAge: TimeInterval = 24 * 60 * 60
+
     private let coordinator: DocumentSaveCoordinator
     private let store: PendingWatchTickStore
     private var draining = false
     /// Bumped after an applied tick's save settles, so the container can send
     /// the watch the new state.
     private(set) var appliedCount = 0
+    /// How long an applied tick's save may take before the watch is told anyway
+    /// (tests shorten it).
+    var saveSettleTimeout: Duration = .seconds(30)
 
     init(coordinator: DocumentSaveCoordinator, store: PendingWatchTickStore) {
         self.coordinator = coordinator
@@ -35,10 +43,15 @@ final class WatchTickApplier {
             drainAgain = false
             var waiting = Set<UUID>()
             for tick in store.ticks where !waiting.contains(tick.documentID) {
+                guard Date().timeIntervalSince(tick.madeAt) <= Self.maxTickAge else {
+                    store.remove(tick.id)
+                    continue
+                }
                 switch await coordinator.applyWatchTick(tick) {
                 case .applied:
                     store.remove(tick.id)
-                    await coordinator.awaitSave(documentID: tick.documentID)
+                    await coordinator.awaitSaveSettled(
+                        documentID: tick.documentID, timeout: saveSettleTimeout)
                     appliedCount += 1
                 case .dropped:
                     store.remove(tick.id)
