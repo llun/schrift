@@ -16,6 +16,11 @@ struct DocumentListView: View {
     var onRetryCreate: (() -> Void)? = nil
     /// The document open beside the list (Mac sidebar). Its row is filled, and ↑/↓ move it.
     var selectedDocumentID: UUID? = nil
+    /// Opens a page the sidebar's "Add a subpage" just created (title focused). Falls back to
+    /// `onSelect`.
+    var onOpenCreated: ((Document) -> Void)? = nil
+    /// The Mac sidebar's subpages (disclosure arrows, nested rows, right-click menu); nil elsewhere.
+    var tree: PagesTreeViewModel? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -111,6 +116,14 @@ struct DocumentListView: View {
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
+
+                // A subpage that failed to load or to be created (Mac sidebar).
+                if let treeErrorKey = tree?.errorKey {
+                    Text(loc[treeErrorKey])
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.danger)
+                        .padding(.bottom, DocsSpacing.spaceXS)
+                }
 
                 // Rows only, so a click in the search field keeps the field's focus.
                 content
@@ -466,23 +479,108 @@ struct DocumentListView: View {
             }
         }
 
-        SwipeRevealRow(
-            id: document.id,
-            state: $swipe,
-            actions: documentRowSwipeActions(
+        let actions = documentRowSwipeActions(
+            isPendingDelete: isPendingDelete,
+            isLocalDocument: isLocal,
+            isFavorite: document.isFavorite,
+            offersPin: true,
+            keepLabel: loc[.pending_delete_undo],
+            pinLabel: loc[.options_pin],
+            unpinLabel: loc[.options_unpin],
+            moveLabel: loc[.options_move],
+            deleteLabel: loc[.options_delete],
+            onKeep: { viewModel.undoPendingDelete(document) },
+            onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
+            onMove: { documentPendingMove = document },
+            onDelete: { documentPendingDeleteConfirmation = document })
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                if let tree, tree.hasChildren(document) {
+                    SidebarDisclosure(tree: tree, document: document, hasChildren: true)
+                }
+                listRow(
+                    document, isPendingDelete: isPendingDelete, isLocal: isLocal, row: row, actions: actions,
+                    open: open)
+            }
+            .contextMenu {
+                if let tree {
+                    sidebarMenu(
+                        withSubpageUnder: document, isPendingDelete: isPendingDelete, actions: actions, tree: tree)
+                }
+            }
+            if let tree {
+                SidebarSubpages(
+                    tree: tree, parent: document, selectedDocumentID: selectedDocumentID,
+                    onOpen: onSelect,
+                    onOpenPendingDelete: { documentPendingUndo = $0 },
+                    menuActions: { subpageActions($0, tree: tree) })
+            }
+        }
+    }
+
+    /// The right-click menu on the Mac sidebar: Add a subpage, then the row's swipe actions.
+    @ViewBuilder
+    private func sidebarMenu(
+        withSubpageUnder document: Document, isPendingDelete: Bool, actions: [SwipeRevealAction],
+        tree: PagesTreeViewModel
+    ) -> some View {
+        if !isPendingDelete {
+            Button(loc[.editor_add_subpage]) { addSubpage(under: document, tree: tree) }
+                .disabled(tree.isAddingPage)
+        }
+        ForEach(actions) { action in
+            Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
+                Text(action.label)
+            }
+        }
+    }
+
+    /// A subpage's right-click menu: Add a subpage, Move and Delete (no Pin: the row shows none).
+    private func subpageActions(_ document: Document, tree: PagesTreeViewModel) -> [SwipeRevealAction] {
+        let isPendingDelete = tree.isDeletePending(document)
+        var actions: [SwipeRevealAction] = []
+        if !isPendingDelete {
+            actions.append(
+                SwipeRevealAction(id: "subpage", icon: .add, label: loc[.editor_add_subpage]) {
+                    addSubpage(under: document, tree: tree)
+                })
+        }
+        return actions
+            + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
-                isLocalDocument: isLocal,
+                isLocalDocument: viewModel.isLocalDocument(document),
                 isFavorite: document.isFavorite,
-                offersPin: true,
+                offersPin: false,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
                 moveLabel: loc[.options_move],
                 deleteLabel: loc[.options_delete],
                 onKeep: { viewModel.undoPendingDelete(document) },
-                onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
+                onTogglePin: {},
                 onMove: { documentPendingMove = document },
-                onDelete: { documentPendingDeleteConfirmation = document }),
+                onDelete: { documentPendingDeleteConfirmation = document })
+    }
+
+    /// Creates a subpage, shows it under its parent and opens it.
+    private func addSubpage(under parent: Document, tree: PagesTreeViewModel) {
+        Task {
+            guard let child = await tree.addPage(under: parent.id) else { return }
+            await tree.reload(parentID: parent.id)
+            (onOpenCreated ?? onSelect)(child)
+        }
+    }
+
+    @ViewBuilder
+    private func listRow(
+        _ document: Document, isPendingDelete: Bool, isLocal: Bool, row: RowPresentation,
+        actions: [SwipeRevealAction], open: @escaping () -> Void
+    ) -> some View {
+        SwipeRevealRow(
+            id: document.id,
+            state: $swipe,
+            actions: actions,
             accessibilityLabel: row.label,
             onActivate: open
         ) {

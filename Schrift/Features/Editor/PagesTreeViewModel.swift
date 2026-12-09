@@ -232,6 +232,23 @@ final class PagesTreeViewModel {
         pagesTreeRows(parentID: rootID, children: mergedChildren, expanded: expanded)
     }
 
+    /// The rows under any level, for the Mac sidebar, whose top level is a document list rather
+    /// than `rootID`.
+    func rows(under parentID: UUID) -> [PagesTreeRow] {
+        pagesTreeRows(parentID: parentID, children: mergedChildren, expanded: expanded)
+    }
+
+    /// Whether a list row (not itself a tree row) shows a disclosure arrow: the same rule
+    /// `pagesTreeRows` gives a tree row.
+    func hasChildren(_ document: Document) -> Bool {
+        document.numchild > 0 || !(mergedChildren[document.id] ?? []).isEmpty
+    }
+
+    func isExpanded(_ documentID: UUID) -> Bool { expanded.contains(documentID) }
+
+    /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
+    func reload(parentID: UUID) async { await load(parentID: parentID) }
+
     /// The loaded levels with this device's own unsynced pages folded in, at **read** time.
     ///
     /// Never written back into `children` or the cache. A level fetch replaces its array and

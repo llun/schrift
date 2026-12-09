@@ -118,6 +118,32 @@ final class PagesTreeViewModelTests: XCTestCase {
             """.utf8)
     }
 
+    // MARK: - Mac sidebar
+
+    /// The sidebar has no root document: a list row's level is expanded and read through
+    /// `rows(under:)`, and its arrow follows `numchild` or a level already loaded.
+    func testASidebarListRowExpandsToItsSubpages() async {
+        let (viewModel, _) = makeViewModel()
+        let listRow = document(childID, title: "Meeting notes", numchild: 1)
+        let leaf = document(createdID, title: "Ideas")
+        let body = Self.listFixture([(createdID, "Attendees")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        XCTAssertTrue(viewModel.hasChildren(listRow))
+        XCTAssertFalse(viewModel.hasChildren(leaf))
+        XCTAssertTrue(viewModel.rows(under: childID).isEmpty, "nothing shows before the row is expanded")
+
+        await viewModel.toggle(listRow)
+
+        XCTAssertTrue(viewModel.isExpanded(childID))
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.depth), [0])
+        XCTAssertTrue(viewModel.rows.isEmpty, "the sentinel root lists nothing of its own")
+
+        await viewModel.toggle(listRow)
+        XCTAssertFalse(viewModel.isExpanded(childID))
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall

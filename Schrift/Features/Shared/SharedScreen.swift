@@ -10,6 +10,8 @@ struct SharedScreen: View {
     var onOpenDocument: (Document) -> Void
     /// The document open beside the list (Mac sidebar). Its row is filled.
     var selectedDocumentID: UUID? = nil
+    /// The Mac sidebar's subpages: rows with children expand. Nil elsewhere.
+    var tree: PagesTreeViewModel? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,6 +29,28 @@ struct SharedScreen: View {
             return loc.format(.shared_subtitle_shared_by, name, date)
         }
         return loc.format(.shared_subtitle_with, date)
+    }
+
+    private func sharedRow(_ document: Document) -> some View {
+        SharedRow(
+            title: document.title ?? loc[.common_untitled],
+            subtitle: subtitle(for: document),
+            sharedByName: viewModel.enrichment[document.id]?.sharedByName,
+            memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
+            // Reading the predicate in this body registers the
+            // `@Observable` dependency, so the row strikes through
+            // (and un-strikes on undo) with no list fetch.
+            pendingDelete: viewModel.isDeletePending(document),
+            pendingDeleteLabel: loc[.docrow_pending_delete],
+            selected: document.id == selectedDocumentID,
+            onTap: {
+                if viewModel.isDeletePending(document) {
+                    documentPendingUndo = document
+                } else {
+                    onOpenDocument(document)
+                }
+            }
+        )
     }
 
     var body: some View {
@@ -88,25 +112,17 @@ struct SharedScreen: View {
                         .accessibilityAddTraits(.isHeader)
 
                         ForEach(viewModel.documents) { document in
-                            SharedRow(
-                                title: document.title ?? loc[.common_untitled],
-                                subtitle: subtitle(for: document),
-                                sharedByName: viewModel.enrichment[document.id]?.sharedByName,
-                                memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
-                                // Reading the predicate in this body registers the
-                                // `@Observable` dependency, so the row strikes through
-                                // (and un-strikes on undo) with no list fetch.
-                                pendingDelete: viewModel.isDeletePending(document),
-                                pendingDeleteLabel: loc[.docrow_pending_delete],
-                                selected: document.id == selectedDocumentID,
-                                onTap: {
-                                    if viewModel.isDeletePending(document) {
-                                        documentPendingUndo = document
-                                    } else {
-                                        onOpenDocument(document)
-                                    }
+                            HStack(spacing: 0) {
+                                if let tree, tree.hasChildren(document) {
+                                    SidebarDisclosure(tree: tree, document: document, hasChildren: true)
                                 }
-                            )
+                                sharedRow(document)
+                            }
+                            if let tree {
+                                SidebarSubpages(
+                                    tree: tree, parent: document, selectedDocumentID: selectedDocumentID,
+                                    onOpen: onOpenDocument, onOpenPendingDelete: { documentPendingUndo = $0 })
+                            }
                         }
                         LoadMoreFooter(state: viewModel.loadMoreState, shape: .shared) {
                             Task { await viewModel.loadMore() }
