@@ -3012,6 +3012,8 @@ save success (coordinator) ──▶ write cache (markdown+title, syncedAt = now
 delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ removeAll()
 ```
 
+**Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — over WatchConnectivity. It is sent when Home's lists change and when the app goes to the background, and only when the content changed; the watch keeps the newest copy and forgets it on sign-out or an account switch. The snapshot carries no session cookie or token, and the watch never fetches from the server.
+
 ## Error handling
 
 - A cached body shown read-only → a failed refresh is swallowed (no error
