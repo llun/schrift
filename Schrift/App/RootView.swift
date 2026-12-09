@@ -351,6 +351,9 @@ private struct AuthenticatedHomeContainer: View {
             async let awareness: Void = collaboration.refreshLocalAwareness()
             async let identity: Void = viewModel.refreshSignedInUser()
             _ = await (awareness, identity)
+            // The lists may already be on screen unchanged (from the cache), so no
+            // onChange would send them once the account is known.
+            sendWatchSnapshot()
         }
     }
 
@@ -369,6 +372,8 @@ private struct AuthenticatedHomeContainer: View {
             // An edit parked under this account while another was signed in replays now.
             await homeViewModel.saveCoordinator.syncPendingDrafts()
             await homeViewModel.load()
+            // The re-login sent a clear; the same account's lists may come back unchanged.
+            sendWatchSnapshot()
         }
     }
 }

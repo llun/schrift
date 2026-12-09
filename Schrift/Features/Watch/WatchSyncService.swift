@@ -21,6 +21,9 @@ import Foundation
         /// The file of the newest transfer: only its failure means the watch may be stale
         /// (older transfers are cancelled on purpose when a newer one starts).
         private var lastTransferURL: URL?
+        /// Failure resends since the last success, capped so a failure that keeps
+        /// happening (a full watch) does not resend the whole snapshot forever.
+        private var failedResends = 0
 
         private override init() {
             session = WCSession.isSupported() ? WCSession.default : nil
@@ -95,9 +98,15 @@ import Foundation
         ) {
             let url = fileTransfer.file.fileURL
             try? FileManager.default.removeItem(at: url)
-            guard error != nil else { return }
+            let failed = error != nil
             Task { @MainActor in
-                if url == self.lastTransferURL { self.resend() }
+                guard url == self.lastTransferURL else { return }
+                if !failed {
+                    self.failedResends = 0
+                } else if self.failedResends < 3 {
+                    self.failedResends += 1
+                    self.resend()
+                }
             }
         }
     }
