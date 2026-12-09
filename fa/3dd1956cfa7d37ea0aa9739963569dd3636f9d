@@ -1,0 +1,34 @@
+Schrift/Features/Watch/WatchSyncService.swift
+  s_5c24cc7d657e9b::t_d26667fb73f318 21-23,50,96-101
+  s_5c24cc7d657e9b::t_8a9e0e7ecbffd3 7-11,14-17,19,25,33-38,41-45,52,60,67-74,78-80,88-91,108
+  s_5c24cc7d657e9b::t_f059ab074fe597 92
+SchriftTests/Core/Watch/WatchSnapshotTests.swift
+  s_5c24cc7d657e9b::t_bb0cc8d6619066 34-44
+  s_5c24cc7d657e9b::t_8ecc9110b97792 141-142
+  s_5c24cc7d657e9b::t_c5652944cadc29 109-116,120-140
+SchriftWatch/WatchSnapshotStore.swift
+  s_5c24cc7d657e9b::t_8ecc9110b97792 46-48
+  s_5c24cc7d657e9b::t_bb0cc8d6619066 7-11,18-22,26,31-33,36-42,44-45,49-54,65-66,68
+docs/offline-and-sync.md
+  s_5c24cc7d657e9b::t_8ecc9110b97792 3015
+Schrift/App/RootView.swift
+  s_5c24cc7d657e9b::t_d26667fb73f318 198-199,201-203,383,418-420
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchSnapshot.swift
+  s_5c24cc7d657e9b::t_c5652944cadc29 94-99,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fa3dd1956cfa7d37ea0aa9739963569dd3636f9d",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
