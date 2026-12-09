@@ -99,7 +99,7 @@ struct WatchReaderView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     WatchGlyph(
                         codepoint: checked ? WatchGlyph.checkBox : WatchGlyph.checkBoxOutlineBlank,
-                        size: 14, scales: true
+                        size: 18, scales: true
                     )
                     .foregroundStyle(checked ? WatchPalette.glyph : WatchPalette.age)
                     Text(inline(line.text))
