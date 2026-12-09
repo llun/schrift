@@ -209,7 +209,7 @@
   `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
-  Type. `NativeFormattingBar` is a horizontal `ScrollView` of 44pt circles — block
+  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 28pt in the Mac strip) — block
   menu, attach, bold, italic, underline, strike, code, link, text colour, background
   colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
   every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
