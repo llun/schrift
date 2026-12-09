@@ -48,6 +48,7 @@ private struct AuthenticatedHomeContainer: View {
     /// against (see `imageLoadPolicy`). Threaded alongside `serverHost`.
     let serverOrigin: String
     let sessionStore: SessionStore
+    let watchSync: WatchSyncService
     let onSignOut: () -> Void
     /// The shared client, kept so the launch task can re-ask `/config/` for the capability gate.
     private let client: DocsAPIClient
@@ -57,8 +58,10 @@ private struct AuthenticatedHomeContainer: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("schrift.workOffline") private var workOffline = false
 
-    init(serverURL: URL, sessionStore: SessionStore, connectivity: ConnectivityMonitor, onSignOut: @escaping () -> Void)
-    {
+    init(
+        serverURL: URL, sessionStore: SessionStore, watchSync: WatchSyncService,
+        connectivity: ConnectivityMonitor, onSignOut: @escaping () -> Void
+    ) {
         // The one client every feature shares: its onSessionExpired hook is
         // what turns any real 401 into the re-login sheet below (idempotent —
         // concurrent 401s just re-set the same flag). Its onRequestFailure hook
@@ -133,6 +136,7 @@ private struct AuthenticatedHomeContainer: View {
         serverHost = serverURL.host ?? ""
         serverOrigin = origin
         self.sessionStore = sessionStore
+        self.watchSync = watchSync
         self.onSignOut = onSignOut
     }
 
@@ -165,6 +169,8 @@ private struct AuthenticatedHomeContainer: View {
     /// native saves, close every replica, purge the leaving user's clean ones, then sign out.
     private func signOut() {
         guard signOutTask == nil else { return }
+        // The watch must not keep the leaving account's documents.
+        watchSync.send(.cleared(at: Date()))
         let expectedGeneration = sessionStore.signInGeneration
         let leavingUserID = SignedInUserStore().userID
         sessionStore.beginSignOut()
@@ -183,6 +189,27 @@ private struct AuthenticatedHomeContainer: View {
             viewModel.saveCoordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: leavingUserID)
             onSignOut()
         }
+    }
+
+    /// Hands the watch the lists Home renders, with whatever bodies the content
+    /// cache already holds. Skipped while the account is unknown: a snapshot with
+    /// no owner means "cleared", and launch must not wipe the watch before
+    /// `/users/me/` names the account.
+    /// Also skipped during sign-out (the clear is already on its way) and while the
+    /// lists on screen are still another account's cache.
+    private func sendWatchSnapshot() {
+        guard !sessionStore.isSigningOut, signOutTask == nil, let owner = SignedInUserStore().userID,
+            viewModel.cache.recentDocumentsOwner() == owner
+        else { return }
+        let contentCache = DocumentContentCacheStore(serverOrigin: serverOrigin)
+        let snapshot = makeWatchSnapshot(
+            pinned: viewModel.pinnedDocuments,
+            recent: viewModel.recentDocuments,
+            content: { contentCache.content(for: $0) },
+            ownerUserID: owner,
+            now: Date()
+        )
+        watchSync.send(snapshot)
     }
 
     private var signedInContent: some View {
@@ -204,6 +231,10 @@ private struct AuthenticatedHomeContainer: View {
             viewModel.availability.preferencesChanged()
             if !isOffline { Task { await viewModel.saveCoordinator.syncPendingPins() } }
         }
+        // The watch's copy follows the lists Home renders; the service skips an
+        // unchanged snapshot.
+        .onChange(of: viewModel.pinnedDocuments) { _, _ in sendWatchSnapshot() }
+        .onChange(of: viewModel.recentDocuments) { _, _ in sendWatchSnapshot() }
         // A dead session is first recovered out of sight: when the identity provider still
         // remembers the user, the OIDC round trip needs no input, and showing it as a sheet
         // was the login popup that flashed up and closed itself at launch. Only an attempt
@@ -277,6 +308,8 @@ private struct AuthenticatedHomeContainer: View {
                 // Hand every native replica's debounced save over, then again
                 // once what was already typed is journaled.
                 nativeSessions.drainAll()
+                // The last chance to hand the watch the current lists.
+                sendWatchSnapshot()
             }
             // Live sockets follow the scene: closed on real background, rebuilt on
             // return; a transient `.inactive` blip is ignored. (No-op while the
@@ -298,6 +331,8 @@ private struct AuthenticatedHomeContainer: View {
             NativeEditorDiagnosticsStore.shared.reset()
             // Nothing announces the previous account; `reauthenticated` learns the new one.
             collaboration.forgetLocalAwareness()
+            // A re-login may be another account: the watch must not keep the old one's list.
+            watchSync.send(.cleared(at: Date()))
         }
         .environment(collaboration)
         .environment(nativeSessions)
@@ -316,6 +351,9 @@ private struct AuthenticatedHomeContainer: View {
             async let awareness: Void = collaboration.refreshLocalAwareness()
             async let identity: Void = viewModel.refreshSignedInUser()
             _ = await (awareness, identity)
+            // The lists may already be on screen unchanged (from the cache), so no
+            // onChange would send them once the account is known.
+            sendWatchSnapshot()
         }
     }
 
@@ -334,6 +372,8 @@ private struct AuthenticatedHomeContainer: View {
             // An edit parked under this account while another was signed in replays now.
             await homeViewModel.saveCoordinator.syncPendingDrafts()
             await homeViewModel.load()
+            // The re-login sent a clear; the same account's lists may come back unchanged.
+            sendWatchSnapshot()
         }
     }
 }
@@ -345,6 +385,7 @@ struct RootView: View {
     /// cookie snapshot over the live session's.
     @State private var sessionStore: SessionStore
     @State private var recentServers = RecentServersStore()
+    private let watchSync = WatchSyncService.shared
 
     init(sessionStore: SessionStore) {
         _sessionStore = State(initialValue: sessionStore)
@@ -355,6 +396,7 @@ struct RootView: View {
             AuthenticatedHomeContainer(
                 serverURL: serverURL,
                 sessionStore: sessionStore,
+                watchSync: watchSync,
                 connectivity: connectivity,
                 onSignOut: {
                     // Full document bodies must not survive sign-out on disk: every
@@ -378,6 +420,9 @@ struct RootView: View {
                     // the record's own `ownerUserID` being compared against whoever signs in
                     // next, which requires this to answer nil until the server says otherwise.
                     SignedInUserStore().clear()
+                    // Again, now that nothing can send this account's lists: a snapshot
+                    // that slipped in after the first clear is superseded.
+                    watchSync.send(.cleared(at: Date()))
                     // The Profile screen's offline copy of the account goes with it: it is
                     // re-fetchable server data whose only use is naming the session that
                     // just ended.

@@ -119,7 +119,9 @@ Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
 │   └── Options/          — Options sheet and its `optionsActions` list (pin, copy link, share, version history, move, delete), shared with the Mac "…" menu
 ├── Assets.xcassets/
 
-SchriftWatch/             — watchOS app: the empty state only, links SchriftCore;
+SchriftWatch/             — watchOS app: keeps the iPhone's document snapshot and
+                            shows a plain Pinned/Recent list (docs/offline-and-sync.md,
+                            "Watch sync"); links SchriftCore;
                             not embedded in the iOS app or its release build
 
 Packages/SchriftCore/     — local Swift package: the app's UI-free core (module and

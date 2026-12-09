@@ -1,0 +1,70 @@
+import Foundation
+import SchriftCore
+import WatchConnectivity
+
+/// The watch's copy of the document snapshot. It is the watch's WCSession
+/// delegate: the iPhone sends a JSON file tagged `kind: snapshot`, which is
+/// decoded, checked with `watchSnapshotToKeep` against the copy on disk, and
+/// saved before the callback returns (WatchConnectivity deletes the received
+/// file then, and the app may be suspended right after). A cleared snapshot is
+/// saved too: it holds no documents, and its time keeps a late transfer of the
+/// signed-out account from being taken.
+@MainActor
+@Observable
+final class WatchSnapshotStore: NSObject, WCSessionDelegate {
+    private(set) var snapshot: WatchSnapshot?
+    private let session: WCSession?
+
+    nonisolated private static var fileURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("watch-snapshot.json")
+    }
+
+    override init() {
+        session = WCSession.isSupported() ? WCSession.default : nil
+        super.init()
+        snapshot = Self.loadSaved()
+        session?.delegate = self
+        session?.activate()
+    }
+
+    nonisolated private static func loadSaved() -> WatchSnapshot? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return try? WatchSnapshotCodec.decode(data)
+    }
+
+    /// Runs on WatchConnectivity's serial delegate queue, so receipts never interleave.
+    nonisolated private static func keep(_ incoming: WatchSnapshot) -> WatchSnapshot? {
+        let current = loadSaved()
+        guard let keep = watchSnapshotToKeep(current: current, incoming: incoming), keep != current,
+            let data = try? WatchSnapshotCodec.encode(keep)
+        else { return nil }
+        var url = fileURL
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Not `.complete`: the watch may be locked when a transfer wakes the app.
+        guard
+            (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]))
+                != nil
+        else { return nil }
+        // Document text the iPhone keeps out of backups stays out of the watch's too.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return keep
+    }
+
+    nonisolated func session(
+        _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
+        error: Error?
+    ) {}
+
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard let kind = file.metadata?["kind"] as? String, kind == "snapshot",
+            let data = try? Data(contentsOf: file.fileURL),
+            let incoming = try? WatchSnapshotCodec.decode(data),
+            let kept = Self.keep(incoming)
+        else { return }
+        Task { @MainActor in self.snapshot = kept }
+    }
+}
