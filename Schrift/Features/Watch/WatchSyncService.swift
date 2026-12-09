@@ -4,15 +4,25 @@ import Foundation
     import WatchConnectivity
 
     /// Sends the document snapshot to the paired watch over WatchConnectivity.
-    /// The watch is read-only here: it receives a file and keeps the newest copy.
-    /// Nothing is sent until the session is activated and a watch app is
-    /// installed, and an unchanged snapshot (ignoring `syncedAt`) is skipped.
+    /// The newest snapshot asked for is kept as `pending` and sent once the session
+    /// is activated and a watch with the app is paired, so a clear asked for before
+    /// activation (or while no watch is reachable) is not lost. An unchanged
+    /// snapshot (ignoring `syncedAt`) is skipped; a failed transfer, a reactivation
+    /// or a watch change forgets what was sent so the next flush sends again.
     @MainActor
     final class WatchSyncService: NSObject, WCSessionDelegate {
-        private let session: WCSession?
-        private var lastSent: WatchSnapshot?
+        /// One instance for the app's life: `WCSession.default` has one delegate, and a
+        /// second instance (a SwiftUI view re-init) would take it over.
+        static let shared = WatchSyncService()
 
-        override init() {
+        private let session: WCSession?
+        private var pending: WatchSnapshot?
+        private var lastSent: WatchSnapshot?
+        /// The file of the newest transfer: only its failure means the watch may be stale
+        /// (older transfers are cancelled on purpose when a newer one starts).
+        private var lastTransferURL: URL?
+
+        private override init() {
             session = WCSession.isSupported() ? WCSession.default : nil
             super.init()
             session?.delegate = self
@@ -20,16 +30,26 @@ import Foundation
         }
 
         func send(_ snapshot: WatchSnapshot) {
-            guard let session, session.activationState == .activated,
+            pending = snapshot
+            flush()
+        }
+
+        private func flush() {
+            guard let snapshot = pending, let session, session.activationState == .activated,
                 session.isPaired, session.isWatchAppInstalled
             else { return }
-            if let lastSent, lastSent.hasSameContent(as: snapshot) { return }
+            if let lastSent, lastSent.hasSameContent(as: snapshot) {
+                pending = nil
+                return
+            }
+            guard let url = writeTemporary(snapshot) else { return }
             // One snapshot in flight at a time: a newer list supersedes the older
             // transfer rather than queueing behind it.
             for transfer in session.outstandingFileTransfers { transfer.cancel() }
-            guard let url = writeTemporary(snapshot) else { return }
             session.transferFile(url, metadata: ["kind": "snapshot"])
+            lastTransferURL = url
             lastSent = snapshot
+            pending = nil
         }
 
         private func writeTemporary(_ snapshot: WatchSnapshot) -> URL? {
@@ -37,17 +57,27 @@ import Foundation
             let url = FileManager.default.temporaryDirectory
                 .appendingPathComponent("watch-snapshot-\(UUID().uuidString).json")
             do {
-                try data.write(to: url, options: .atomic)
+                try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 return url
             } catch {
                 return nil
             }
         }
 
+        /// Sends again whatever was last sent (or is waiting): used when delivery may
+        /// not have happened.
+        private func resend() {
+            if pending == nil { pending = lastSent }
+            lastSent = nil
+            flush()
+        }
+
         nonisolated func session(
             _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
             error: Error?
-        ) {}
+        ) {
+            Task { @MainActor in self.resend() }
+        }
 
         nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
 
@@ -55,16 +85,27 @@ import Foundation
             session.activate()
         }
 
+        /// A new watch, or the watch app installed or removed: what it holds is unknown.
+        nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+            Task { @MainActor in self.resend() }
+        }
+
         nonisolated func session(
             _ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?
         ) {
-            try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
+            let url = fileTransfer.file.fileURL
+            try? FileManager.default.removeItem(at: url)
+            guard error != nil else { return }
+            Task { @MainActor in
+                if url == self.lastTransferURL { self.resend() }
+            }
         }
     }
 #else
     /// WatchConnectivity is unavailable on the Mac; the service is a no-op there.
     @MainActor
     final class WatchSyncService {
+        static let shared = WatchSyncService()
         func send(_ snapshot: WatchSnapshot) {}
     }
 #endif

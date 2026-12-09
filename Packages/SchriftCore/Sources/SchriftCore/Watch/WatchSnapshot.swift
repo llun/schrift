@@ -91,13 +91,15 @@ public func makeWatchSnapshot(
 }
 
 /// Which snapshot the watch keeps. An incoming snapshot in a format this build
-/// does not know is ignored (nil). A cleared snapshot or one for another account
-/// replaces whatever is held; otherwise the later `syncedAt` wins, so a stale
-/// transfer that lands after a newer one cannot roll the list back.
+/// does not know is ignored (nil). A cleared snapshot always replaces what is
+/// held, whatever its time, so no clock change can leave a signed-out account's
+/// documents on the watch. Any other snapshot, for this account or another, must
+/// be later than the held one (a held clear included, which the watch keeps on
+/// disk), so a stale transfer that lands late cannot roll the list back or bring
+/// a signed-out account back.
 public func watchSnapshotToKeep(current: WatchSnapshot?, incoming: WatchSnapshot) -> WatchSnapshot? {
     guard incoming.formatVersion == WatchSnapshot.currentFormatVersion else { return nil }
-    guard let current else { return incoming }
-    if incoming.ownerUserID == nil || incoming.ownerUserID != current.ownerUserID { return incoming }
+    guard let current, incoming.ownerUserID != nil else { return incoming }
     return incoming.syncedAt > current.syncedAt ? incoming : current
 }
 

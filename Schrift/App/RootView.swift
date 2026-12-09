@@ -195,8 +195,12 @@ private struct AuthenticatedHomeContainer: View {
     /// cache already holds. Skipped while the account is unknown: a snapshot with
     /// no owner means "cleared", and launch must not wipe the watch before
     /// `/users/me/` names the account.
+    /// Also skipped during sign-out (the clear is already on its way) and while the
+    /// lists on screen are still another account's cache.
     private func sendWatchSnapshot() {
-        guard let owner = SignedInUserStore().userID else { return }
+        guard !sessionStore.isSigningOut, signOutTask == nil, let owner = SignedInUserStore().userID,
+            viewModel.cache.recentDocumentsOwner() == owner
+        else { return }
         let contentCache = DocumentContentCacheStore(serverOrigin: serverOrigin)
         let snapshot = makeWatchSnapshot(
             pinned: viewModel.pinnedDocuments,
@@ -376,8 +380,7 @@ struct RootView: View {
     /// cookie snapshot over the live session's.
     @State private var sessionStore: SessionStore
     @State private var recentServers = RecentServersStore()
-    /// One service for the app's life: it owns the WCSession and the last snapshot sent.
-    @State private var watchSync = WatchSyncService()
+    private let watchSync = WatchSyncService.shared
 
     init(sessionStore: SessionStore) {
         _sessionStore = State(initialValue: sessionStore)
@@ -412,6 +415,9 @@ struct RootView: View {
                     // the record's own `ownerUserID` being compared against whoever signs in
                     // next, which requires this to answer nil until the server says otherwise.
                     SignedInUserStore().clear()
+                    // Again, now that nothing can send this account's lists: a snapshot
+                    // that slipped in after the first clear is superseded.
+                    watchSync.send(.cleared(at: Date()))
                     // The Profile screen's offline copy of the account goes with it: it is
                     // re-fetchable server data whose only use is naming the session that
                     // just ended.

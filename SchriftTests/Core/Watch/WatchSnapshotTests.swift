@@ -31,6 +31,17 @@ final class WatchSnapshotTests: XCTestCase {
 
     // MARK: - Builder
 
+    func testBuilderCarriesTitleAndServerUpdateTime() {
+        let document = makeDocument(id: id(1), title: "Plans", updatedAt: Date(timeIntervalSince1970: 500))
+
+        let built = makeWatchSnapshot(
+            pinned: [document], recent: [], content: { _ in nil }, ownerUserID: owner, now: now)
+
+        XCTAssertEqual(built.pinned.first?.title, "Plans")
+        XCTAssertEqual(built.pinned.first?.updatedAt, Date(timeIntervalSince1970: 500))
+        XCTAssertEqual(built.syncedAt, now)
+    }
+
     func testBuilderKeepsPinnedOrderAndRemovesPinnedFromRecent() {
         let pinned = [makeDocument(id: id(1)), makeDocument(id: id(2))]
         let recent = [makeDocument(id: id(3)), makeDocument(id: id(1)), makeDocument(id: id(4))]
@@ -95,11 +106,40 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertEqual(watchSnapshotToKeep(current: current, incoming: incoming), incoming)
     }
 
-    func testAcceptanceReplacesForAnotherOwner() {
+    func testAcceptanceReplacesForAnotherOwnerWhenLater() {
+        let current = snapshot(owner: owner, at: 100)
+        let incoming = snapshot(owner: id(9), at: 200)
+
+        XCTAssertEqual(watchSnapshotToKeep(current: current, incoming: incoming), incoming)
+    }
+
+    func testAcceptanceIgnoresStaleSnapshotOfAnotherOwner() {
         let current = snapshot(owner: owner, at: 200)
         let incoming = snapshot(owner: id(9), at: 100)
 
-        XCTAssertEqual(watchSnapshotToKeep(current: current, incoming: incoming), incoming)
+        XCTAssertEqual(watchSnapshotToKeep(current: current, incoming: incoming), current)
+    }
+
+    func testAcceptanceKeepsClearAgainstStaleSnapshotArrivingLate() {
+        let cleared = WatchSnapshot.cleared(at: Date(timeIntervalSince1970: 200))
+        let stale = snapshot(owner: owner, at: 100)
+
+        XCTAssertEqual(watchSnapshotToKeep(current: cleared, incoming: stale), cleared)
+    }
+
+    func testAcceptanceTakesSnapshotAfterClear() {
+        let cleared = WatchSnapshot.cleared(at: Date(timeIntervalSince1970: 100))
+        let next = snapshot(owner: id(9), at: 200)
+
+        XCTAssertEqual(watchSnapshotToKeep(current: cleared, incoming: next), next)
+    }
+
+    func testSameContentIgnoresSyncedAt() {
+        XCTAssertTrue(snapshot(owner: owner, at: 100).hasSameContent(as: snapshot(owner: owner, at: 200)))
+        XCTAssertFalse(snapshot(owner: owner, at: 100).hasSameContent(as: snapshot(owner: id(9), at: 100)))
+        XCTAssertFalse(
+            snapshot(owner: owner, at: 100).hasSameContent(
+                as: WatchSnapshot.cleared(at: Date(timeIntervalSince1970: 100))))
     }
 
     func testAcceptanceReplacesWithClearedSnapshot() {

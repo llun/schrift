@@ -3012,7 +3012,7 @@ save success (coordinator) ──▶ write cache (markdown+title, syncedAt = now
 delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ removeAll()
 ```
 
-**Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — over WatchConnectivity. It is sent when Home's lists change and when the app goes to the background, and only when the content changed; the watch keeps the newest copy and forgets it on sign-out or an account switch. The snapshot carries no session cookie or token, and the watch never fetches from the server.
+**Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — as a WatchConnectivity file transfer (`WatchSyncService`). It is sent when Home's lists change and when the app goes to the background, only when the content changed, and only while the lists on screen were fetched for the signed-in account; a snapshot asked for before the session activates, or whose transfer failed, is sent once it can be. Sign-out (at its start and again once the account id is gone) and a re-login send a cleared snapshot. The watch (`WatchSnapshotStore`) saves what it keeps before the transfer callback returns: a clear always wins, any other snapshot only when it is later than the one held (a held clear included), so a late transfer cannot bring a signed-out account back. The snapshot carries no session cookie or token, and the watch never fetches from the server.
 
 ## Error handling
 
