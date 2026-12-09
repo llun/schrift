@@ -942,11 +942,11 @@ struct NativeFormattingBar: View {
             .accessibilityIdentifier("nativeEditor.format.\(id)")
     }
 
-    /// The 44pt circle; the brand fill marks a mark that is on.
+    /// The control-sized circle (44pt, 28pt on the Mac); the brand fill marks a mark that is on.
     private func circle(isOn: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
             .font(DocsFont.body.weight(.semibold))
-            .frame(width: DocsSpacing.rowMinHeight, height: DocsSpacing.rowMinHeight)
+            .frame(width: DocsSpacing.controlHeight, height: DocsSpacing.controlHeight)
             .foregroundStyle(isOn ? theme.colors.textBrand : theme.colors.textPrimary)
             .background(isOn ? theme.colors.brandFillSubtle : .clear)
             .clipShape(Circle())
