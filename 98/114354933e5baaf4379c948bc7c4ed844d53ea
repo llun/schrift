@@ -1,0 +1,29 @@
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchListRow.swift
+  s_5c24cc7d657e9b::t_abcf6c02eec65f 1-15
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocTitleParts.swift
+  s_5c24cc7d657e9b::t_2e52a934786f67 1-38
+SchriftTests/Core/Watch/WatchListTests.swift
+  s_5c24cc7d657e9b::t_00289e8f175795 1-61
+SchriftWatch/SchriftWatchApp.swift
+  s_5c24cc7d657e9b::t_3317f4730577f2 16-17,23-32,34-39,42-51,56-63,65-110,112-132
+docs/architecture.md
+  s_5c24cc7d657e9b::t_5e6538382121eb 106,123
+docs/build-and-test.md
+  s_5c24cc7d657e9b::t_35eb4c031cb2e5 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "98114354933e5baaf4379c948bc7c4ed844d53ea",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
