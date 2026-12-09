@@ -483,3 +483,12 @@ func blockHasAdornment(_ kind: BlockKind) -> Bool {
         return false
     }
 }
+
+extension View {
+    /// Centres this editor content in the Mac's reading column: `DocsSpacing.readingColumnWidth` of
+    /// text plus the editor's gutter each side. Full width on iPhone and iPad.
+    func readingColumn() -> some View {
+        frame(maxWidth: DocsPlatform.isMac ? DocsSpacing.readingColumnWidth + 2 * EditorBlockMetrics.gutter : .infinity)
+            .frame(maxWidth: .infinity)
+    }
+}

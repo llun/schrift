@@ -164,6 +164,7 @@ struct NativeEditorView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .readingColumn()
                     }
                     .scrollDismissesKeyboard(.interactively)
                 } else if session.hasUnsupportedRoot {
@@ -184,6 +185,7 @@ struct NativeEditorView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .readingColumn()
                 }
                 .scrollDismissesKeyboard(.interactively)
             } else {
@@ -1255,6 +1257,7 @@ private final class NativeCanvasViewController: UIViewController {
         if let header {
             let wrapped = AnyView(
                 header
+                    .readingColumn()
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
@@ -1283,6 +1286,7 @@ private final class NativeCanvasViewController: UIViewController {
         if let footer {
             let wrapped = AnyView(
                 footer
+                    .readingColumn()
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
@@ -1320,6 +1324,15 @@ private final class NativeCanvasViewController: UIViewController {
     private func layoutAccessoryViews() {
         let width = textView.bounds.width
         guard width > 0 else { return }
+        // The Mac centres the text in its reading column; the header and footer centre their own
+        // content the same way (`readingColumn()`), so the title and subpages line up with it.
+        let side = DocsSpacing.spaceBase + DocsSpacing.readingColumnMargin(width: width)
+        if textView.textContainerInset.left != side || textView.textContainerInset.right != side {
+            var inset = textView.textContainerInset
+            inset.left = side
+            inset.right = side
+            textView.textContainerInset = inset
+        }
 
         let headerHeight: CGFloat
         if let headerHost {

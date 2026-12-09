@@ -160,4 +160,15 @@ final class ControlGeometryTests: XCTestCase {
         XCTAssertGreaterThan(button.height, 44)
         XCTAssertGreaterThan(field.height, 44)
     }
+
+    func testTheMacCentresA720ptReadingColumnAndOtherPlatformsKeepTheirInset() {
+        // The text runs between `spaceBase + margin` on each side, so its width is the column.
+        let margin = DocsSpacing.readingColumnMargin(width: 1020, mac: true)
+        XCTAssertEqual(1020 - 2 * (DocsSpacing.spaceBase + margin), 720)
+        let oddMargin = DocsSpacing.readingColumnMargin(width: 1021, mac: true)
+        XCTAssertEqual(1021 - 2 * (DocsSpacing.spaceBase + oddMargin), 720, "an odd width must not widen the column")
+        XCTAssertEqual(
+            DocsSpacing.readingColumnMargin(width: 600, mac: true), 0, "a narrow window keeps the usual inset")
+        XCTAssertEqual(DocsSpacing.readingColumnMargin(width: 1020, mac: false), 0, "iPad is unchanged")
+    }
 }
