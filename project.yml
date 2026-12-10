@@ -31,6 +31,9 @@ targets:
       - path: Schrift
     dependencies:
       - package: SchriftCore
+      # The watch companion ships inside the iPhone app; never in the Mac build.
+      - target: SchriftWatch
+        destinationFilters: [iOS]
     # Advertises the in-code-localized languages (Core/Localization) to the OS —
     # there are no per-language .lproj resource bundles, so Xcode can't infer this
     # from disk the way it does for string-table localizations, and there is no
@@ -109,12 +112,14 @@ targets:
         - SchriftChecklistUITests
         - SchriftNativeUITests
       gatherCoverageData: true
-  # The watch app is the iOS app's companion (it gets its documents from the
-  # iPhone), but not yet embedded in it, or a dependency of it: the release
-  # profile covers only dev.llun.Schrift.
+  # The iOS app's companion (it gets its documents from the iPhone), embedded in
+  # it; CI signs it with its own App Store profile (see fastlane/Fastfile).
   SchriftWatch:
     type: application
     platform: watchOS
+    configFiles:
+      Debug: Signing.xcconfig
+      Release: Signing.xcconfig
     sources:
       - path: SchriftWatch
       # The app's icon font (see the Schrift target), for the watch's few glyphs.

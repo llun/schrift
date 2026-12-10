@@ -96,21 +96,6 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      # The watch app is not embedded in the iOS app (its release profile covers
-      # only dev.llun.Schrift), so nothing else in this workflow builds it.
-      - name: Build SchriftWatch for watchOS Simulator
-        run: |
-          set -o pipefail
-          formatter=cat
-          command -v xcbeautify >/dev/null && formatter=xcbeautify
-          xcodebuild build \
-            -project Schrift.xcodeproj \
-            -scheme SchriftWatch \
-            -destination "generic/platform=watchOS Simulator" \
-            -derivedDataPath "$RUNNER_TEMP/WatchDerivedData" \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            | "$formatter"
-
       # Build once; every test shard runs these products. Code coverage is off
       # because nothing in CI reads it (it instruments every target and slows both
       # the build and the run), and so is the index store, which only serves an IDE.

@@ -103,7 +103,7 @@ Full detail lives in this conversation's research; key facts that drove the desi
 
 ## Architecture
 
-Native SwiftUI app, iOS 26+ minimum deployment target, universal (iPhone + iPad), and a Mac app through Mac Catalyst with the "Optimize for Mac" idiom (same bundle id; App Sandbox with outgoing network, read-only access to files the user picks, and the app's own keychain group, `Schrift/App/Schrift-Mac.entitlements`). The Mac build keeps the session in the Keychain like iOS, so it only signs in when signed with a provisioning profile (the keychain group makes automatic signing embed one). A watchOS companion app (`SchriftWatch`), its own target, links the same core and shows the Pinned/Recent document list; it is not embedded in the iOS app or its release build yet. MVVM-ish: SwiftUI views + `@Observable` view models + an async/await networking layer. No third-party dependencies planned for v1 beyond what's needed for Markdown parsing/rendering (evaluate Apple's `AttributedString(markdown:)` first before reaching for a package).
+Native SwiftUI app, iOS 26+ minimum deployment target, universal (iPhone + iPad), and a Mac app through Mac Catalyst with the "Optimize for Mac" idiom (same bundle id; App Sandbox with outgoing network, read-only access to files the user picks, and the app's own keychain group, `Schrift/App/Schrift-Mac.entitlements`). The Mac build keeps the session in the Keychain like iOS, so it only signs in when signed with a provisioning profile (the keychain group makes automatic signing embed one). A watchOS companion app (`SchriftWatch`), its own target, links the same core and shows the Pinned/Recent document list; it is embedded in the iOS app (not the Mac build) and signed with its own App Store profile in the release build. MVVM-ish: SwiftUI views + `@Observable` view models + an async/await networking layer. No third-party dependencies planned for v1 beyond what's needed for Markdown parsing/rendering (evaluate Apple's `AttributedString(markdown:)` first before reaching for a package).
 
 ```
 Schrift/                  (originally planned as "DocsIOS/"; renamed 2026-07-01)
@@ -123,7 +123,7 @@ SchriftWatch/             — watchOS app: keeps the iPhone's document snapshot 
                             shows the Pinned/Recent document list — tile, title, age — and a
                             reader for each document's cached Markdown (docs/offline-and-sync.md,
                             "Watch sync"); links SchriftCore;
-                            not embedded in the iOS app or its release build
+                            embedded in the iOS app (not the Mac build)
 
 Packages/SchriftCore/     — local Swift package: the app's UI-free core (module and
                             library SchriftCore; iOS 26, macOS 26, watchOS 26)

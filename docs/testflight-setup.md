@@ -53,6 +53,7 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 | `Schrift Distribution Certificate` (Document) | the Apple Distribution identity as a `.p12` |
 | `Schrift Distribution Certificate Password` (Password) | field `password` = the `.p12` password |
 | `Schrift App Store Profile` (Document) | the App Store `.mobileprovision`; its profile *name* stays `match AppStore dev.llun.Schrift` (the `PROFILE_NAME` constant in the Fastfile) |
+| `Schrift Watch App Store Profile` (Document) | the watch app's App Store `.mobileprovision` (App ID `dev.llun.Schrift.watchkitapp`, same distribution certificate, no capabilities); the Fastfile reads its profile name from the file |
 | `Schrift App Store Connect API Key` (API Credential) | text fields `key_id`, `issuer_id`, `team_id` (Developer Team ID) plus the attached file `AuthKey.p8` |
 | `Schrift Match Passphrase` (Password) | archival only (the old match repo passphrase); nothing reads it |
 
@@ -66,7 +67,7 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 
 `testflight.yml` installs the `op` CLI and runs `scripts/fetch-signing.sh`, which
 writes the files under `$RUNNER_TEMP/signing`, masks every value and exports
-`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `ASC_KEY_P8`,
+`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `ASC_KEY_P8`,
 `ASC_KEY_ID`, `ASC_ISSUER_ID` and `DEVELOPER_TEAM_ID` for fastlane.
 
 ## Manual step 2: create the App Store Connect app record

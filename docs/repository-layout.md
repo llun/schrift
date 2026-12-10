@@ -66,8 +66,8 @@ Schrift/
 │                        VersionHistorySheetView — see Networking)
 ├── Assets.xcassets/
 
-SchriftWatch/            watchOS app — the empty state only, links SchriftCore;
-                         not embedded in the iOS app or its release build
+SchriftWatch/            watchOS app — document list, reader and checklist ticks;
+                         links SchriftCore; embedded in the iOS app (not the Mac build)
 
 Packages/SchriftCore/    local Swift package — the app's UI-free core (module and
                          library SchriftCore; iOS 26, macOS 26, watchOS 26)
