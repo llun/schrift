@@ -35,8 +35,8 @@ the push run is the post-merge verification of the real `main` history
 (`testflight.yml` builds Release but runs no tests). Three jobs:
 
 - **Build** (one runner): the formatting gate, the `SchriftCore` watchOS/Catalyst
-  build, `xcodegen generate`, the `SchriftWatch` watchOS build, and one
-  `build-for-testing` for a generic simulator. The products directory (the app, both test
+  build, `xcodegen generate`, and one `build-for-testing` for a generic simulator
+  (which also builds the embedded watch app). The products directory (the app, both test
   hosts, the test bundles and the `.xctestrun` file) is packed into a tar — an artifact
   upload on its own drops the executable bits — and uploaded as `test-products`.
 - **Test (shard)** (four runners in parallel, `fail-fast: false`): each downloads the

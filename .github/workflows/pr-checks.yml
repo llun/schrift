@@ -74,8 +74,8 @@ jobs:
             exit 1
           fi
 
-      # SchriftCore is shared with the planned Mac (Catalyst) and watchOS apps: build it for
-      # both so a UIKit/WebKit-only API in it fails here, not when those targets arrive.
+      # SchriftCore is shared with the Mac (Catalyst) and watchOS apps: build it for both so
+      # a UIKit/WebKit-only API in it fails here.
       - name: Build SchriftCore for watchOS and Mac Catalyst
         working-directory: Packages/SchriftCore
         run: |

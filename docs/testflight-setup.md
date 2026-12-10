@@ -82,6 +82,19 @@ Apple has no API to create an app record, so this one is done in the web UI
    `schrift-ios`.
 3. Create. No screenshots/marketing are needed for TestFlight.
 
+## Manual step 3: the watch app's App ID and profile
+
+The watch app (`dev.llun.Schrift.watchkitapp`, embedded in the iPhone app) has its
+own App Store profile, which the `bootstrap` lane does not create:
+
+1. <https://developer.apple.com/account/resources/identifiers/list> → **＋** →
+   App IDs → App → Explicit bundle id `dev.llun.Schrift.watchkitapp`, no
+   capabilities → Register.
+2. Profiles → **＋** → Distribution → **App Store Connect** → that App ID → the
+   same Apple Distribution certificate as the iPhone profile → Generate → Download.
+3. Store the `.mobileprovision` as the `Schrift Watch App Store Profile` document
+   in the `Schrift` vault. Any profile name works: the Fastfile reads it from the file.
+
 ## Ship a build
 
 **Just merge to `main`.** Every push to `main` runs the TestFlight workflow,
