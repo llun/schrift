@@ -94,6 +94,7 @@ own App Store profile, which the `bootstrap` lane does not create:
    same Apple Distribution certificate as the iPhone profile → Generate → Download.
 3. Store the `.mobileprovision` as the `Schrift Watch App Store Profile` document
    in the `Schrift` vault. Any profile name works: the Fastfile reads it from the file.
+   Redo steps 2–3 whenever the distribution certificate is renewed.
 
 ## Ship a build
 
@@ -304,7 +305,10 @@ the temp directory afterwards.
   with a generated password (written to `distribution.p12.password`, mode 600),
   creates the App Store profile (`sigh`) and prints the `op document create` /
   `op item create` commands to store them in the vault. Run them (or `op ... edit`
-  when renewing), then delete the output directory.
+  when renewing), then delete the output directory. A new certificate also invalidates the
+  watch app's profile, which `bootstrap` does not make: regenerate it against the
+  new certificate (Manual step 3) and replace its vault document, or the next
+  build fails to sign `dev.llun.Schrift.watchkitapp`.
 
 ## Xcode Cloud (alternative CI)
 
