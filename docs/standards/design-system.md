@@ -203,8 +203,8 @@
 - A component view that would shadow a SwiftUI type takes a `Docs` prefix
   (`DocsButton`, `DocsTextField`); everything else keeps the bare name.
 - **Custom controls share one minimum height, `DocsSpacing.controlHeight`:** 44pt
-  on iOS and iPadOS, Mac's regular 28pt on Mac Catalyst (13pt labels and field
-  text, 14/16/18pt icon glyphs, the small switch). `IconButton` is a circle of
+  on iOS and iPadOS, 32pt on Mac Catalyst, a step above the Mac's regular 28pt to match its
+  larger text (15pt labels, 12pt field text, 16/18/20pt icon glyphs, the small switch). `IconButton` is a circle of
   that size in every size/variant; its size changes the glyph only. `DocsButton`,
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
@@ -214,7 +214,7 @@
   `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
-  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 28pt in the Mac strip) — block
+  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) — block
   menu, attach, bold, italic, underline, strike, code, link, text colour, background
   colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
   every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill

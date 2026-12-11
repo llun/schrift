@@ -115,9 +115,9 @@ enum IconButtonSize {
 
     func glyph(mac: Bool) -> CGFloat {
         switch self {
-        case .small: return mac ? 14 : 20
-        case .medium: return mac ? 16 : 24
-        case .large: return mac ? 18 : 26
+        case .small: return mac ? 16 : 20
+        case .medium: return mac ? 18 : 24
+        case .large: return mac ? 20 : 26
         }
     }
 }

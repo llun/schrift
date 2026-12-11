@@ -68,4 +68,19 @@ final class DocsTypographySpecTests: XCTestCase {
             DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
             DocsTypographySpec.body.size, "the Mac's document fonts still follow the text size")
     }
+
+    /// The Mac draws text a step larger than iOS: the page about 15% over the handoff's sizes and the
+    /// chrome a step over the Mac's own text styles, keeping each ramp's order (a title stays above an H2,
+    /// a headline above a footnote). iPhone and iPad keep the handoff's sizes.
+    func testMacTextIsAStepLargerAndKeepsItsHierarchy() {
+        XCTAssertEqual(DocsTypographySpec.documentSize(17, mac: false), 17)
+        XCTAssertEqual(DocsTypographySpec.documentSize(17, mac: true), 20)
+        XCTAssertEqual(DocsTypographySpec.documentSize(28, mac: true), 32)
+        let document = ([34, 28, 22, 17, 16, 15, 13, 12] as [CGFloat]).map { DocsTypographySpec.documentSize($0, mac: true) }
+        XCTAssertEqual(document, document.sorted(by: >), "the Mac page keeps its size order")
+        let chrome = [Font.TextStyle.largeTitle, .title, .title2, .headline, .callout, .subheadline, .footnote]
+            .map(DocsTypographySpec.macChromeSize)
+        XCTAssertEqual(chrome, [30, 26, 20, 15, 14, 13, 12])
+        XCTAssertEqual(DocsTypographySpec.macChromeSize(.body), 15, "Mac body chrome is a step above its 13pt default")
+    }
 }

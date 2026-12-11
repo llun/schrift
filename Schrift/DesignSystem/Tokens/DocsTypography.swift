@@ -19,16 +19,41 @@ struct TypographySpec: Equatable {
 }
 
 enum DocsTypographySpec {
-    static let largeTitle = TypographySpec(size: 34, weight: .bold, textStyle: .largeTitle)
-    static let title1 = TypographySpec(size: 28, weight: .bold, textStyle: .title)
-    static let title2 = TypographySpec(size: 22, weight: .bold, textStyle: .title2)
-    static let headline = TypographySpec(size: 17, weight: .semibold, textStyle: .headline)
-    static let body = TypographySpec(size: 17, weight: .regular, textStyle: .body)
-    static let callout = TypographySpec(size: 16, weight: .regular, textStyle: .callout)
-    static let subhead = TypographySpec(size: 15, weight: .regular, textStyle: .subheadline)
-    static let footnote = TypographySpec(size: 13, weight: .regular, textStyle: .footnote)
-    static let caption = TypographySpec(size: 12, weight: .regular, textStyle: .caption)
-    static let code = TypographySpec(size: 15, weight: .regular, textStyle: .subheadline)
+    static let largeTitle = TypographySpec(size: documentSize(34), weight: .bold, textStyle: .largeTitle)
+    static let title1 = TypographySpec(size: documentSize(28), weight: .bold, textStyle: .title)
+    static let title2 = TypographySpec(size: documentSize(22), weight: .bold, textStyle: .title2)
+    static let headline = TypographySpec(size: documentSize(17), weight: .semibold, textStyle: .headline)
+    static let body = TypographySpec(size: documentSize(17), weight: .regular, textStyle: .body)
+    static let callout = TypographySpec(size: documentSize(16), weight: .regular, textStyle: .callout)
+    static let subhead = TypographySpec(size: documentSize(15), weight: .regular, textStyle: .subheadline)
+    static let footnote = TypographySpec(size: documentSize(13), weight: .regular, textStyle: .footnote)
+    static let caption = TypographySpec(size: documentSize(12), weight: .regular, textStyle: .caption)
+    static let code = TypographySpec(size: documentSize(15), weight: .regular, textStyle: .subheadline)
+
+    /// The Mac draws document text about 15% larger than the handoff's iOS sizes, so a page reads
+    /// at a comfortable size on a desktop display; iPhone and iPad keep the handoff's sizes.
+    static let macDocumentScale: CGFloat = 1.15
+
+    static func documentSize(_ size: CGFloat, mac: Bool = DocsPlatform.isMac) -> CGFloat {
+        mac ? (size * macDocumentScale).rounded() : size
+    }
+
+    /// The Mac's app chrome (sidebar, sheets, toolbars, controls): one step above the Mac's own
+    /// text-style sizes (body 13 → 15), as the Mac's text styles read small beside the page.
+    static func macChromeSize(_ textStyle: Font.TextStyle) -> CGFloat {
+        switch textStyle {
+        case .largeTitle: 30
+        case .title: 26
+        case .title2: 20
+        case .title3: 18
+        case .headline, .body: 15
+        case .callout: 14
+        case .subheadline: 13
+        case .footnote, .caption: 12
+        case .caption2: 11
+        @unknown default: 15
+        }
+    }
 }
 
 /// Letter-spacing scale (`--tracking-*`), expressed as an em fraction.
@@ -56,7 +81,10 @@ enum DocsFont {
     static let code = font(DocsTypographySpec.code, design: .monospaced)
 
     private static func font(_ spec: TypographySpec, design: Font.Design? = nil) -> Font {
-        .system(spec.textStyle, design: design, weight: spec.weight)
+        if DocsPlatform.isMac {
+            return .system(size: DocsTypographySpec.macChromeSize(spec.textStyle), weight: spec.weight, design: design)
+        }
+        return .system(spec.textStyle, design: design, weight: spec.weight)
     }
 }
 
@@ -64,7 +92,7 @@ enum DocsFont {
 ///
 /// iPhone and iPad: the token's text style, exactly as `DocsFont`. Mac: the token's own size. Mac
 /// text styles are Mac-sized (body 13, title 22) while the editor draws prose at `spec.size`
-/// (body 17, H1 28), so a page built from text styles mixed two scales and its title came out
+/// (on the Mac body 20, H1 32), so a page built from text styles mixed two scales and its title came out
 /// smaller than its own H1. App chrome (sidebar, sheets, toolbars) keeps `DocsFont`.
 enum DocsDocumentFont {
     /// The size is an argument, as in `scaledUIFont`, so the reading page grows with the editor's

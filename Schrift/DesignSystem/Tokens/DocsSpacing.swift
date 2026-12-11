@@ -27,7 +27,7 @@ enum DocsSpacing {
     /// Height of the app's own controls (buttons, icon buttons, text and search fields): the Mac
     /// regular size there, the touch floor elsewhere. Rows keep `rowMinHeight` on every platform.
     static let controlHeight = controlHeight(mac: DocsPlatform.isMac)
-    static func controlHeight(mac: Bool) -> CGFloat { mac ? 28 : rowMinHeight }
+    static func controlHeight(mac: Bool) -> CGFloat { mac ? 32 : rowMinHeight }
 
     /// Widest a settings column (Profile, Account) grows, gutters included: a wide window or
     /// iPad detail column centres it rather than pushing each row's value ~1000pt from its label.
