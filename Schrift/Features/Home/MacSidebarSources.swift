@@ -54,7 +54,7 @@ extension View {
     /// The Mac sidebar's width; the iPad keeps the system's.
     @ViewBuilder func macSidebarWidth() -> some View {
         if DocsPlatform.isMac {
-            navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+            navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 420)
         } else {
             self
         }
