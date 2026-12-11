@@ -599,8 +599,7 @@ final class NativeTextView: UITextView {
         emptyHintLabel.isHidden = !shows
         guard shows else { return }
         emptyHintLabel.text = blockControls?.labels.emptyHint
-        emptyHintLabel.font = UIFontMetrics(forTextStyle: .body).scaledFont(
-            for: UIFont.systemFont(ofSize: DocsTypographySpec.body.size), compatibleWith: traitCollection)
+        emptyHintLabel.font = DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: traitCollection)
         emptyHintLabel.textColor = blockControls?.color(\.textSecondary) ?? .secondaryLabel
         let rightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
         emptyHintLabel.textAlignment = rightToLeft ? .right : .left

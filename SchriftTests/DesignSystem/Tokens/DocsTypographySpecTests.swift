@@ -56,17 +56,60 @@ final class DocsTypographySpecTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(sizes.last), try XCTUnwrap(sizes.first))
     }
 
-    /// On the Mac a document's title, cards and tables are drawn at the same token sizes as the
-    /// editor's prose, so the title (title1) is never smaller than an H1 (also title1).
-    func testDocumentFontsOnTheMacUseTheTokenSizeAtTheDefaultTextSize() {
+    /// A document's title, cards and tables are drawn at the same token sizes as the editor's
+    /// prose, so the title (title1) is never smaller than an H1 (also title1).
+    func testDocumentFontsUseTheTokenSizeAtTheDefaultTextSize() {
         let large = UITraitCollection(preferredContentSizeCategory: .large)
         for spec in [DocsTypographySpec.body, DocsTypographySpec.subhead, DocsTypographySpec.footnote] {
-            XCTAssertEqual(DocsDocumentFont.uiFont(spec, compatibleWith: large, mac: true).pointSize, spec.size)
+            XCTAssertEqual(DocsDocumentFont.uiFont(spec, compatibleWith: large).pointSize, spec.size)
         }
         let bigger = UITraitCollection(preferredContentSizeCategory: .extraExtraLarge)
         XCTAssertGreaterThan(
-            DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger, mac: true).pointSize,
-            DocsTypographySpec.body.size, "the Mac's document fonts still follow the text size")
+            DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: bigger).pointSize,
+            DocsTypographySpec.body.size, "the document fonts still follow the text size")
+    }
+
+    /// Page text is Charter on iPhone, iPad and Mac; the app chrome (`DocsFont`) stays SF Pro.
+    func testDocumentTextResolvesToCharter() {
+        for spec in [
+            DocsTypographySpec.title1, DocsTypographySpec.title2, DocsTypographySpec.headline,
+            DocsTypographySpec.body,
+        ] {
+            XCTAssertEqual(DocsDocumentFont.face(spec).familyName, "Charter")
+        }
+    }
+
+    /// Bold and italic marks pick Charter's own faces, so a run never gets a synthesised slant.
+    func testBoldAndItalicResolveToCharterFaces() {
+        XCTAssertEqual(DocsDocumentFont.face(DocsTypographySpec.body).fontName, "Charter-Roman")
+        XCTAssertEqual(DocsDocumentFont.face(DocsTypographySpec.body, italic: true).fontName, "Charter-Italic")
+        XCTAssertEqual(DocsDocumentFont.face(DocsTypographySpec.title1).fontName, "Charter-Bold")
+        XCTAssertEqual(DocsDocumentFont.face(DocsTypographySpec.title1, italic: true).fontName, "Charter-BoldItalic")
+    }
+
+    /// The editor adds bold/italic to a run's font descriptor; that must stay inside Charter.
+    func testSymbolicTraitsStayInsideCharter() throws {
+        let roman = DocsDocumentFont.face(DocsTypographySpec.body)
+        let bold = UIFont(
+            descriptor: try XCTUnwrap(roman.fontDescriptor.withSymbolicTraits(.traitBold)), size: roman.pointSize)
+        XCTAssertEqual(bold.fontName, "Charter-Bold")
+        let italic = UIFont(
+            descriptor: try XCTUnwrap(roman.fontDescriptor.withSymbolicTraits(.traitItalic)), size: roman.pointSize)
+        XCTAssertEqual(italic.fontName, "Charter-Italic")
+    }
+
+    /// Code and inline code stay monospaced, and the face change leaves every size alone.
+    func testCodeStaysMonospacedAndSizesAreUnchanged() {
+        let large = UITraitCollection(preferredContentSizeCategory: .large)
+        let code = DocsDocumentFont.uiFont(DocsTypographySpec.code, design: .monospaced, compatibleWith: large)
+        XCTAssertTrue(code.fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        XCTAssertEqual(code.pointSize, DocsTypographySpec.code.size)
+        for spec in [
+            DocsTypographySpec.title1, DocsTypographySpec.title2, DocsTypographySpec.headline,
+            DocsTypographySpec.body,
+        ] {
+            XCTAssertEqual(DocsDocumentFont.uiFont(spec, compatibleWith: large).pointSize, spec.size)
+        }
     }
 
     /// The Mac draws text a step larger than iOS: the page about 15% over the handoff's sizes and the

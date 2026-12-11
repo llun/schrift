@@ -1912,3 +1912,18 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > visible `NativeBlockControls`, visible `NativeAttachmentView`s, footer, `NativeCursorOverlay`
 > (hidden when no peers are visible), and `NativeInlineChipAccessibilityOverlay` top-to-bottom
 > while keeping TextKit's text element and `headingRotor` intact.
+
+> **Revised: 2026-12-11 (page text in Charter).** Document content — the title,
+> headings, prose, lists, quotes, tables, columns and cards, on both the reading
+> and editing surfaces — is drawn in **Charter**, which ships with iOS and macOS.
+> The app's own chrome (sidebar, toolbars, Settings, sheets) stays SF Pro through
+> `DocsFont`. `DocsDocumentFont` resolves the face in one place: a
+> `UIFontDescriptor` for the `Charter` family with the token's weight and italic
+> traits, so bold and italic runs pick `Charter-Bold` / `Charter-Italic` /
+> `Charter-BoldItalic` rather than a synthesised slant, and the editor's
+> `withSymbolicTraits` on a run stays inside the family. Sizes are unchanged —
+> the same `spec.size`, `UIFontMetrics` scaling and Mac ×1.15 step — and code and
+> inline code stay on the system monospaced face. If the family is unavailable at
+> runtime the helper falls back to the system font, so a missing Charter never
+> breaks the page. `DocsTypographySpecTests` pins the family, the bold/italic
+> faces, the monospaced code face and the unchanged sizes.

@@ -206,8 +206,7 @@ private func headingSpec(level: Int) -> TypographySpec {
 extension BlockTextAppearance {
     /// The SwiftUI font the reading surface draws with, at the given text size.
     func font(dynamicTypeSize: DynamicTypeSize) -> Font {
-        let base = DocsDocumentFont.font(spec, design: design, dynamicTypeSize: dynamicTypeSize)
-        return isItalic ? base.italic() : base
+        DocsDocumentFont.font(spec, design: design, italic: isItalic, dynamicTypeSize: dynamicTypeSize)
     }
 
     var color: Color {
@@ -222,33 +221,16 @@ extension BlockTextAppearance {
     /// buffer — so every `NSRange` in the editor stays the source offset it
     /// always was.
     func uiFont(dynamicTypeSize: DynamicTypeSize) -> UIFont {
-        let weight = uiFontWeight(spec.weight)
         let base: UIFont
         if design == .monospaced {
-            base = .monospacedSystemFont(ofSize: spec.size, weight: weight)
-        } else if isItalic {
-            base = .italicSystemFont(ofSize: spec.size)
+            base = .monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
         } else {
-            base = .systemFont(ofSize: spec.size, weight: weight)
+            base = DocsDocumentFont.face(spec, italic: isItalic)
         }
         return scaledUIFont(base, for: spec, dynamicTypeSize: dynamicTypeSize)
     }
 
     var uiColor: UIColor { UIColor(color) }
-}
-
-/// The UIKit twin of the weights the typography table actually uses.
-///
-/// Deliberately not exhaustive over `Font.Weight` (which is not enumerable):
-/// anything outside the table falls back to `.regular`, which is what a token
-/// with no weight would draw as anyway.
-func uiFontWeight(_ weight: Font.Weight) -> UIFont.Weight {
-    switch weight {
-    case .bold: return .bold
-    case .semibold: return .semibold
-    case .medium: return .medium
-    default: return .regular
-    }
 }
 
 // MARK: - Decoration modifier

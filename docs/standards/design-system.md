@@ -128,6 +128,12 @@
     and passes it down. Without that dependency SwiftUI has no reason to re-run
     the row, and the editor keeps rendering at a stale size until an unrelated
     edit happens to invalidate it;
+  - document content (the title, prose, lists, quotes, tables, columns and
+    cards) is the one exception to `DocsFont`: it draws in **Charter** through
+    **`DocsDocumentFont`**, at the same token sizes and Dynamic Type scaling,
+    with the system font as the fallback when the family is unavailable. Bold
+    and italic resolve to Charter's own faces through the font descriptor, and
+    code and inline code stay monospaced. App chrome keeps `DocsFont` (SF Pro);
   - a fixed **`height:`** on anything containing text is a bug (it clips at
     larger sizes); use `minHeight:` so the row can grow. A fixed **detent** or
     **`maxHeight`** cap sized in rows (the Appearance sheet, Share's members
