@@ -7,6 +7,10 @@ SCHEME         = "Schrift"
 # because it is the profile fastlane match originally created; the profile now lives
 # in 1Password (scripts/fetch-signing.sh) and match is no longer used.
 PROFILE_NAME   = "match AppStore dev.llun.Schrift"
+# The embedded watch app. Its profile's name is read from the file
+# (WATCH_PROVISIONING_PROFILE), not assumed: it was made by hand in the portal.
+WATCH_TARGET     = "SchriftWatch"
+WATCH_IDENTIFIER = "dev.llun.Schrift.watchkitapp"
 
 # How many times to attempt the TestFlight upload, and how long to wait between
 # attempts. Three attempts at 30s/60s costs at most 90s of extra wall clock on a
@@ -328,7 +332,8 @@ platform :ios do
     sh("cd .. && xcodegen generate")
 
     # Signing material comes from 1Password via scripts/fetch-signing.sh
-    # (DIST_CERT_P12, DIST_CERT_PASSWORD, PROVISIONING_PROFILE in the environment).
+    # (DIST_CERT_P12, DIST_CERT_PASSWORD, PROVISIONING_PROFILE and
+    # WATCH_PROVISIONING_PROFILE in the environment).
     if ENV["CI"]
       import_certificate(
         certificate_path: ENV["DIST_CERT_P12"],
@@ -349,16 +354,31 @@ platform :ios do
       UI.user_error!("No Apple Distribution identity in #{signing_keychain}; check the .p12 and its password") unless identities.include?("Apple Distribution")
     end
     install_provisioning_profile(path: ENV["PROVISIONING_PROFILE"]) if ENV["PROVISIONING_PROFILE"]
+    watch_profile = ENV["WATCH_PROVISIONING_PROFILE"].to_s
+    UI.user_error!("WATCH_PROVISIONING_PROFILE is required (scripts/fetch-signing.sh)") unless File.file?(watch_profile)
+    install_provisioning_profile(path: watch_profile)
+    watch_profile_name = FastlaneCore::ProvisioningProfile.name(watch_profile)
 
-    # Point the (freshly regenerated) project at the App Store profile with manual
-    # signing. Safe to mutate — xcodegen recreates the project every run.
+    # Point the (freshly regenerated) project's two shipped targets at their App
+    # Store profiles with manual signing. Safe to mutate — xcodegen recreates the
+    # project every run. `targets:` keeps each bundle id on its own target.
     update_code_signing_settings(
       path: XCODE_PROJECT,
       use_automatic_signing: false,
       team_id: ENV["DEVELOPER_TEAM_ID"],
+      targets: [SCHEME],
       bundle_identifier: APP_IDENTIFIER,
       code_sign_identity: "Apple Distribution",
       profile_name: PROFILE_NAME
+    )
+    update_code_signing_settings(
+      path: XCODE_PROJECT,
+      use_automatic_signing: false,
+      team_id: ENV["DEVELOPER_TEAM_ID"],
+      targets: [WATCH_TARGET],
+      bundle_identifier: WATCH_IDENTIFIER,
+      code_sign_identity: "Apple Distribution",
+      profile_name: watch_profile_name
     )
 
     # Monotonic build number — the run number floored by what TestFlight already
@@ -387,7 +407,7 @@ platform :ios do
       export_options: {
         method: "app-store",
         signingStyle: "manual",
-        provisioningProfiles: { APP_IDENTIFIER => PROFILE_NAME }
+        provisioningProfiles: { APP_IDENTIFIER => PROFILE_NAME, WATCH_IDENTIFIER => watch_profile_name }
       }
     )
 

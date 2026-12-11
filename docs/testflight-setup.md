@@ -53,6 +53,7 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 | `Schrift Distribution Certificate` (Document) | the Apple Distribution identity as a `.p12` |
 | `Schrift Distribution Certificate Password` (Password) | field `password` = the `.p12` password |
 | `Schrift App Store Profile` (Document) | the App Store `.mobileprovision`; its profile *name* stays `match AppStore dev.llun.Schrift` (the `PROFILE_NAME` constant in the Fastfile) |
+| `Schrift Watch App Store Profile` (Document) | the watch app's App Store `.mobileprovision` (App ID `dev.llun.Schrift.watchkitapp`, same distribution certificate, no capabilities); the Fastfile reads its profile name from the file |
 | `Schrift App Store Connect API Key` (API Credential) | text fields `key_id`, `issuer_id`, `team_id` (Developer Team ID) plus the attached file `AuthKey.p8` |
 | `Schrift Match Passphrase` (Password) | archival only (the old match repo passphrase); nothing reads it |
 
@@ -66,7 +67,7 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 
 `testflight.yml` installs the `op` CLI and runs `scripts/fetch-signing.sh`, which
 writes the files under `$RUNNER_TEMP/signing`, masks every value and exports
-`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `ASC_KEY_P8`,
+`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `ASC_KEY_P8`,
 `ASC_KEY_ID`, `ASC_ISSUER_ID` and `DEVELOPER_TEAM_ID` for fastlane.
 
 ## Manual step 2: create the App Store Connect app record
@@ -80,6 +81,20 @@ Apple has no API to create an app record, so this one is done in the web UI
    was already taken on the App Store), Bundle ID **dev.llun.Schrift**, SKU
    `schrift-ios`.
 3. Create. No screenshots/marketing are needed for TestFlight.
+
+## Manual step 3: the watch app's App ID and profile
+
+The watch app (`dev.llun.Schrift.watchkitapp`, embedded in the iPhone app) has its
+own App Store profile, which the `bootstrap` lane does not create:
+
+1. <https://developer.apple.com/account/resources/identifiers/list> → **＋** →
+   App IDs → App → Explicit bundle id `dev.llun.Schrift.watchkitapp`, no
+   capabilities → Register.
+2. Profiles → **＋** → Distribution → **App Store Connect** → that App ID → the
+   same Apple Distribution certificate as the iPhone profile → Generate → Download.
+3. Store the `.mobileprovision` as the `Schrift Watch App Store Profile` document
+   in the `Schrift` vault. Any profile name works: the Fastfile reads it from the file.
+   Redo steps 2–3 whenever the distribution certificate is renewed.
 
 ## Ship a build
 
@@ -290,7 +305,10 @@ the temp directory afterwards.
   with a generated password (written to `distribution.p12.password`, mode 600),
   creates the App Store profile (`sigh`) and prints the `op document create` /
   `op item create` commands to store them in the vault. Run them (or `op ... edit`
-  when renewing), then delete the output directory.
+  when renewing), then delete the output directory. A new certificate also invalidates the
+  watch app's profile, which `bootstrap` does not make: regenerate it against the
+  new certificate (Manual step 3) and replace its vault document, or the next
+  build fails to sign `dev.llun.Schrift.watchkitapp`.
 
 ## Xcode Cloud (alternative CI)
 

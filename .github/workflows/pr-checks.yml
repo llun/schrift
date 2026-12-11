@@ -74,8 +74,8 @@ jobs:
             exit 1
           fi
 
-      # SchriftCore is shared with the planned Mac (Catalyst) and watchOS apps: build it for
-      # both so a UIKit/WebKit-only API in it fails here, not when those targets arrive.
+      # SchriftCore is shared with the Mac (Catalyst) and watchOS apps: build it for both so
+      # a UIKit/WebKit-only API in it fails here.
       - name: Build SchriftCore for watchOS and Mac Catalyst
         working-directory: Packages/SchriftCore
         run: |
@@ -95,21 +95,6 @@ jobs:
       # CI must regenerate it before any xcodebuild call (see AGENTS.md).
       - name: Generate Xcode project
         run: xcodegen generate
-
-      # The watch app is not embedded in the iOS app (its release profile covers
-      # only dev.llun.Schrift), so nothing else in this workflow builds it.
-      - name: Build SchriftWatch for watchOS Simulator
-        run: |
-          set -o pipefail
-          formatter=cat
-          command -v xcbeautify >/dev/null && formatter=xcbeautify
-          xcodebuild build \
-            -project Schrift.xcodeproj \
-            -scheme SchriftWatch \
-            -destination "generic/platform=watchOS Simulator" \
-            -derivedDataPath "$RUNNER_TEMP/WatchDerivedData" \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            | "$formatter"
 
       # Build once; every test shard runs these products. Code coverage is off
       # because nothing in CI reads it (it instruments every target and slows both
