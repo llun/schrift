@@ -371,6 +371,16 @@
   blocks the surface *presents* — a hidden completed item is abandoned, never waited for —
   and waits only for a presented block's frame). No deep link addresses a position inside a
   document today; one would need to bypass the restore.
+- **The split view's last opened document** (`LastOpenedDocumentStore`,
+  `dev.llun.Schrift.lastOpenedDocuments`, one JSON blob in UserDefaults) is the document the
+  iPad/Mac split view reopens at launch instead of the blank "Select a document" page. Keyed
+  by the signed-in account's id plus the normalised server origin (no account known: nothing
+  read or saved), so one account never reopens another's document. `lastOpenedDocumentRestore`
+  is the pure decision: nothing remembered does nothing; a list that is not this account's own
+  answer waits rather than treating "not fetched" as "gone"; a document missing from the list
+  or queued for deletion is forgotten; otherwise it opens. A selection already on screen (a
+  deep link, a shared document, the user's tap) wins, and the restore runs once per launch.
+  **Cleared on sign-out** in RootView's `onSignOut` beside the reading positions.
 - **Recent searches** (`RecentSearchesStore`, `dev.llun.Schrift.recentSearches.<user id>`)
   are what one person typed: one list per account, nothing shown or stored while the
   account is unknown, and `SessionStore` clears every list on an account change (the same

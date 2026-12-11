@@ -22,6 +22,10 @@ struct HomeSplitView: View {
     @State private var source: MacSidebarSource = .documents
     /// The Mac sidebar's subpages, shared by its Documents and Shared lists.
     @State private var tree: PagesTreeViewModel?
+    /// Reopens the last document opened on this account and server, once per launch.
+    @State private var lastOpened = LastOpenedDocumentRestorer()
+    /// The document the restore opened, so only its own refusal falls back to the blank page.
+    @State private var restoredDocumentID: UUID?
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -61,10 +65,22 @@ struct HomeSplitView: View {
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.
             .onChange(of: signInGeneration) { makeTree() }
+            // The remembered document can only be validated against a list that is this
+            // account's own answer; a fresh install's first fetch lands after this view appears.
+            // Try the cache first so a launch with one opens without waiting for the fetch.
+            .task {
+                restoreLastOpenedDocument()
+                await viewModel.loadIfStale()
+                restoreLastOpenedDocument()
+            }
+            .onChange(of: viewModel.hasKnownFetchedList) { _, known in
+                if known { restoreLastOpenedDocument() }
+            }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
             .onChange(of: selectedRoute) { old, new in
+                if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
                 if old != nil, new != nil {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
@@ -96,6 +112,7 @@ struct HomeSplitView: View {
                     },
                     onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
                     onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
+                    onUnavailable: { restoredDocumentUnavailable(selectedDocument.id) },
                     signInGeneration: signInGeneration
                 )
                 .id(selectedDocument.id)
@@ -166,6 +183,38 @@ struct HomeSplitView: View {
         if source == .shared {
             Task { await sharedViewModel.loadIfStale(sessionGeneration: signInGeneration) }
         }
+    }
+
+    /// Reopens the last document opened on this account and server, once per launch. A
+    /// selection already on screen — a deep link, a shared document, the user's own tap — wins.
+    private func restoreLastOpenedDocument() {
+        let userID = viewModel.signedInUser.userID
+        let cached = userID.map { viewModel.cache.documents(fetchedFor: $0) } ?? []
+        let documents = viewModel.pinnedDocuments + viewModel.recentDocuments + cached
+        guard
+            let documentID = lastOpened.restore(
+                serverOrigin: serverOrigin,
+                hasSelection: selectedRoute != nil,
+                listIsKnown: viewModel.isListKnownForSignedInUser,
+                contains: { id in documents.contains { $0.id == id } },
+                isPendingDelete: {
+                    viewModel.saveCoordinator.isListablePendingDelete(
+                        documentID: $0, currentUserID: userID)
+                }
+            ),
+            let document = documents.first(where: { $0.id == documentID })
+        else { return }
+        restoredDocumentID = documentID
+        selectedRoute = DocumentEditorRoute(document: document)
+    }
+
+    /// The restored document was refused (404/403): show today's blank page and forget it,
+    /// silently. A document the user opened from the list keeps the editor's own terminal state.
+    private func restoredDocumentUnavailable(_ documentID: UUID) {
+        guard restoredDocumentID == documentID else { return }
+        restoredDocumentID = nil
+        selectedRoute = nil
+        lastOpened.forget(serverOrigin: serverOrigin)
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.

@@ -305,6 +305,8 @@ struct EditorView: View {
     var onDeleted: (() -> Void)? = nil
     var onOpenDocument: ((Document) -> Void)? = nil
     var onCreatedDocument: ((Document) -> Void)? = nil
+    /// The document was refused (404/403) and the screen went terminal.
+    var onUnavailable: (() -> Void)? = nil
     /// `SessionStore.signInGeneration`: a change means the session under this
     /// screen may be another account's, so the native route is closed and
     /// reopened rather than left typing into the previous account's replica.
@@ -432,6 +434,11 @@ struct EditorView: View {
             if case .native(let session) = nativeOpen.route {
                 session.input?.refreshInlinePicker()
             }
+        }
+        // A 404/403 made the screen terminal. The split view falls back to its blank page when
+        // the document it restored at launch is the one refused.
+        .onChange(of: viewModel.isUnavailable) { _, unavailable in
+            if unavailable { onUnavailable?() }
         }
     }
 

@@ -434,6 +434,9 @@ struct RootView: View {
                     // "Continue reading" positions are per-account reading history (they name
                     // blocks of documents only that account could open), not unsynced work.
                     ReadingPositionStore().removeAll()
+                    // The split view's remembered document is the same kind of history: it
+                    // names a document only that account could open.
+                    LastOpenedDocumentStore().removeAll()
                     // The account id goes with the session. Pending-create records
                     // deliberately survive — for a document that exists nowhere else the
                     // record and its draft are the only copies — and what keeps that safe is

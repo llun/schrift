@@ -159,6 +159,14 @@ final class HomeViewModel {
         hasKnownFetchedList || !recentDocuments.isEmpty
     }
 
+    /// Whether the list on screen is this account's own answer — a fetch or a cache written for
+    /// it — so a remembered document missing from it is evidence it is gone, not another
+    /// account's rows.
+    var isListKnownForSignedInUser: Bool {
+        guard let userID = signedInUser.userID else { return false }
+        return hasKnownFetchedList && recentRows.userID == userID
+    }
+
     let client: DocsAPIClient
     let saveCoordinator: DocumentSaveCoordinator
     let cache: DocumentCacheStore
