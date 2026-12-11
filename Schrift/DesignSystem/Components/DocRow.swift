@@ -381,7 +381,7 @@ struct MacSidebarDocRow: View {
         HStack(spacing: DocsSpacing.spaceXS) {
             DocIcon(emoji: emoji, size: MacSidebarRowLayout.iconSize, tinted: false, tintSeed: tintSeed)
             Text(title)
-                .font(DocsFont.subhead.weight(selected ? .medium : .regular))
+                .font(DocsFont.body.weight(selected ? .medium : .regular))
                 .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
                 .strikethrough(pendingDelete)
                 .lineLimit(1)
