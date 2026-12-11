@@ -96,7 +96,10 @@
   system's; do not re-skin it.
 - **All text scales with Dynamic Type, and the token table is what makes that
   safe.** Every `DocsFont.*` is a *text-style-relative* font
-  (`Font.system(spec.textStyle, weight:)`), never `Font.system(size:)` — the
+  (`Font.system(spec.textStyle, weight:)`), never `Font.system(size:)`; on the Mac its
+  sizes sit a step off the ramp (`macChromeSize`), so it is that size scaled through the
+  style's `UIFontMetrics` once, at launch (a text-size change on the Mac applies to the
+  chrome after a relaunch) — the
   handoff's iOS sizes are exactly the HIG defaults at the Large content size, so
   each token maps 1:1 onto a system style (34→`.largeTitle`, 28→`.title`,
   22→`.title2`, 17→`.headline`/`.body`, 16→`.callout`, 15→`.subheadline`,
@@ -203,8 +206,8 @@
 - A component view that would shadow a SwiftUI type takes a `Docs` prefix
   (`DocsButton`, `DocsTextField`); everything else keeps the bare name.
 - **Custom controls share one minimum height, `DocsSpacing.controlHeight`:** 44pt
-  on iOS and iPadOS, Mac's regular 28pt on Mac Catalyst (13pt labels and field
-  text, 14/16/18pt icon glyphs, the small switch). `IconButton` is a circle of
+  on iOS and iPadOS, 32pt on Mac Catalyst, a step above the Mac's regular 28pt to match its
+  larger text (15pt button labels, 12pt field text, 16/18/20pt icon glyphs, the small switch). `IconButton` is a circle of
   that size in every size/variant; its size changes the glyph only. `DocsButton`,
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
@@ -214,7 +217,7 @@
   `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
-  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 28pt in the Mac strip) — block
+  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) — block
   menu, attach, bold, italic, underline, strike, code, link, text colour, background
   colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
   every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
@@ -426,7 +429,7 @@
   grouped card.** The document Options sheet (`OptionsSheetView`) matches the
   handoff `OptionsSheet`: a pinned **`SheetHeader`** (an inline `DocsFont.title2`
   title + a `controlHeight` **circular close button** — `surfaceMuted` disc,
-  `MaterialIcon.close` glyph 20pt (14pt on Mac) in `textSecondary`) over `ListRow`s rendered
+  `MaterialIcon.close` glyph 20pt (16pt on Mac) in `textSecondary`) over `ListRow`s rendered
   **directly on `DocsColor.surfacePage`** — no `ListSection` card, no inter-row divider, and **no `NavigationStack`/"Done"
   toolbar**. Reuse `SheetHeader` for new sheet chrome rather than re-adding a nav
   bar; the grabber is `.presentationDragIndicator(.visible)` and the close button

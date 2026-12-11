@@ -19,7 +19,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: DocsSpacing.spaceXS) {
-            MaterialSymbol(icon, size: DocsPlatform.isMac ? 16 : 20)
+            MaterialSymbol(icon, size: DocsPlatform.isMac ? 18 : 20)
                 .foregroundStyle(theme.colors.textTertiary)
             TextField(placeholder, text: $text)
                 .font(DocsPlatform.isMac ? DocsFont.footnote : DocsFont.callout)

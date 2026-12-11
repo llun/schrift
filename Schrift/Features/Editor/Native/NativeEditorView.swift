@@ -807,8 +807,8 @@ struct NativeFormattingBar: View {
         }
     }
 
-    /// The Mac strip's height: a 28pt control plus 6pt above and below.
-    static let macStripHeight: CGFloat = 40
+    /// The Mac strip's height: a control (32pt on the Mac) plus 6pt above and below.
+    static let macStripHeight: CGFloat = DocsSpacing.controlHeight + 12
 
     /// The Mac strip separates the block, text, colour and indent groups; the floating bar does not.
     @ViewBuilder private var groupSeparator: some View {
@@ -944,7 +944,7 @@ struct NativeFormattingBar: View {
             .accessibilityIdentifier("nativeEditor.format.\(id)")
     }
 
-    /// The control-sized circle (44pt, 28pt on the Mac); the brand fill marks a mark that is on.
+    /// The control-sized circle (44pt, 32pt on the Mac); the brand fill marks a mark that is on.
     private func circle(isOn: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
             .font(DocsFont.body.weight(.semibold))

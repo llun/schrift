@@ -404,9 +404,10 @@
 >
 > Document content (title, prose, tables, columns, cards and the read-only page) takes its
 > fonts from `DocsDocumentFont`. On iPhone and iPad that is the token's text style, exactly
-> `DocsFont`; on the Mac it is the token's own size (body 17, title and H1 28), because Mac
-> text styles are Mac-sized and would put a 22pt title above a 28pt H1. App chrome keeps
-> `DocsFont` and its Mac sizes.
+> `DocsFont`; on the Mac it is the token's own size, which on the Mac is about 15% over the handoff's
+> (`DocsTypographySpec.documentSize`: body 20, title and H1 32), because Mac text styles are
+> Mac-sized and would put a title above an H1 at a smaller size. App chrome keeps `DocsFont`, which on the
+> Mac is a step above the Mac's text styles (`macChromeSize`: body 15, subhead 13).
 >
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
 > System/Light/Dark). Both new and existing installs default to White. White retains
@@ -454,21 +455,21 @@
 > shipping-app launch arguments or backend/theme synchronization.
 
 > **Revised: 2026-10-05 — circular icon controls.** Every app-authored icon-only
-> action uses a circular 44pt surface (28pt on Mac). `IconButton` size variants change the glyph
-> (20/24/26pt), while its box stays 44×44pt (28pt with 14/16/18pt glyphs on Mac;
+> action uses a circular 44pt surface (32pt on Mac). `IconButton` size variants change the glyph
+> (20/24/26pt), while its box stays 44×44pt (32pt with 16/18/20pt glyphs on Mac;
 > see docs/standards/design-system.md). Sheet close and search clear use that
 > same component. Text buttons, custom search fields and text-input surfaces use
-> a 44pt minimum height (28pt on Mac) and grow with Dynamic Type. Native toolbar actions use
+> a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular system border and fixed spacers between
 > separate glass surfaces. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
-> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (28pt on the Mac), each
+> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
-> On the Mac, while editing, the same buttons sit in a 40pt strip under the title bar
+> On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
 > floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
 > The Sketch component library

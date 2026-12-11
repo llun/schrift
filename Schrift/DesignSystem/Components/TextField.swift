@@ -73,7 +73,7 @@ struct DocsTextField: View {
 
             HStack(spacing: DocsSpacing.spaceXS) {
                 if let icon {
-                    MaterialSymbol(icon, size: DocsPlatform.isMac ? 16 : 20)
+                    MaterialSymbol(icon, size: DocsPlatform.isMac ? 18 : 20)
                         .foregroundStyle(theme.colors.textTertiary)
                 }
                 TextField(placeholder, text: $text)

@@ -117,11 +117,11 @@ enum ButtonSize {
         }
     }
 
-    /// Mac labels are its regular 13pt control text at every size.
+    /// Mac labels are 15pt at every size, a step above the Mac's regular 13pt control text.
     var fontSize: CGFloat { fontSize(mac: DocsPlatform.isMac) }
 
     func fontSize(mac: Bool) -> CGFloat {
-        if mac { return 13 }
+        if mac { return 15 }
         switch self {
         case .small: return 13
         case .medium: return 14
@@ -146,7 +146,7 @@ enum ButtonSize {
     var iconSize: CGFloat { iconSize(mac: DocsPlatform.isMac) }
 
     func iconSize(mac: Bool) -> CGFloat {
-        if mac { return 16 }
+        if mac { return 18 }
         switch self {
         case .small: return 18
         case .medium: return 20
