@@ -1802,6 +1802,11 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   focuses/selects its title once; selection does not clear or save the default
 >   title. Ordinary opens start reading. Focus is consumed by the rendered field,
 >   so rerenders, refreshes, and returning to the screen never reclaim the caret.
+>   On the Mac the header opens with `space2XL` of air, draws a leading emoji as
+>   a 48pt page icon above the title (the field edits the title without it and
+>   rejoins it on save), and states reach and sync as one `footnote`
+>   `textSecondary` line — the reach part a button that opens Share, no capsule.
+>   The phone keeps the inline emoji and the `LinkReachPill` row.
 >
 > Three consequences worth stating plainly:
 >
@@ -1897,7 +1902,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >
 > **PR15 native shell, checklist controls, and VoiceOver parity:** `NativeDocumentShellView`
 > shares `EditorLoadingPlaceholder`, `EditorBannerStack`, `EditorDocumentHeader` (title +
-> `LinkReachPill` + `SaveStatusIndicator`/`EditorSyncCaptionLabel` + `PresenceBar`),
+> reach + `SaveStatusIndicator`/`EditorSyncCaptionLabel` + `PresenceBar`; the Mac draws the
+> reach as a quiet button and the phone as `LinkReachPill`),
 > `PagesTreeDrawer` + edge pan, `OutlinePresentationGate` / `OutlineHeldNavigation`,
 > `ConflictSheetView`, and `subpagesSection` across `.loading`, `.native`, and
 > `.preservedUnavailable` routes. To preserve TextKit 2 viewport virtualization, `NativeTextView`
