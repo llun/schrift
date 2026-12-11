@@ -429,7 +429,7 @@
   grouped card.** The document Options sheet (`OptionsSheetView`) matches the
   handoff `OptionsSheet`: a pinned **`SheetHeader`** (an inline `DocsFont.title2`
   title + a `controlHeight` **circular close button** — `surfaceMuted` disc,
-  `MaterialIcon.close` glyph 20pt (14pt on Mac) in `textSecondary`) over `ListRow`s rendered
+  `MaterialIcon.close` glyph 20pt (16pt on Mac) in `textSecondary`) over `ListRow`s rendered
   **directly on `DocsColor.surfacePage`** — no `ListSection` card, no inter-row divider, and **no `NavigationStack`/"Done"
   toolbar**. Reuse `SheetHeader` for new sheet chrome rather than re-adding a nav
   bar; the grabber is `.presentationDragIndicator(.visible)` and the close button
