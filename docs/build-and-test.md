@@ -126,7 +126,8 @@
   The pipeline computes the next **Conventional-Commits** version from the latest
   `v*` tag ([`scripts/next-version.sh`](../scripts/next-version.sh) — `feat:`→minor,
   `feat!`/`BREAKING CHANGE`→major, anything else→patch), builds + uploads, then
-  (on success) pushes the `v<version>` tag and cuts a GitHub Release. The **tag is
+  (on success) pushes the `v<version>` tag and cuts a GitHub Release; a `mac` job
+  then uploads the Mac (Catalyst) app under the same version. The **tag is
   an output, not a trigger** — write PR titles as Conventional Commits so the bump
   is right (PRs are squash-merged, so the PR title becomes the commit subject on
   `main` that `next-version.sh` parses); a non-conforming title still ships a

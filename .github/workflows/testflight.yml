@@ -9,7 +9,9 @@ name: TestFlight
 #      computed marketing version and the run number as the (monotonic) build
 #      number;
 #   3. on a successful upload, tag the commit `v<version>` and cut a GitHub
-#      Release with auto-generated notes.
+#      Release with auto-generated notes;
+#   4. then, in the `mac` job, build the Mac (Catalyst) app under the same
+#      version and build number and upload it to the same app record.
 #
 # The tag is an OUTPUT of this pipeline, not a trigger for it: the tag push
 # uses the default GITHUB_TOKEN, and pushes made with that token do not start
@@ -214,6 +216,9 @@ jobs:
     if: needs.build.outputs.build_number != ''
     runs-on: xcode-27
     timeout-minutes: 60
+    # Pushes nothing (the tag and release are the build job's).
+    permissions:
+      contents: read
     steps:
       # Pinned to full commit SHAs like the job above (this one reads the same secrets).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -235,6 +240,7 @@ jobs:
         run: bash scripts/fetch-signing.sh "$RUNNER_TEMP/signing"
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          FETCH_MAC_SIGNING: "1"
 
       - name: Build & upload the Mac app
         run: bundle exec fastlane mac beta

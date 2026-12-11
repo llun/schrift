@@ -5,7 +5,7 @@ Schrift has two CI concerns, deliberately kept in **separate workflows**:
 | Workflow | Trigger | Purpose | Secrets |
 |---|---|---|---|
 | [`.github/workflows/pr-checks.yml`](../.github/workflows/pr-checks.yml) | `pull_request` → `main`, `push` → `main`, `workflow_dispatch` | Build + run the full XCTest suite | **None — and it must stay that way** |
-| [`.github/workflows/testflight.yml`](../.github/workflows/testflight.yml) | `push` → `main`, `workflow_dispatch` | Signed Release build → TestFlight → tag + GitHub Release | `OP_SERVICE_ACCOUNT_TOKEN` (1Password) |
+| [`.github/workflows/testflight.yml`](../.github/workflows/testflight.yml) | `push` → `main`, `workflow_dispatch` | Signed Release build → TestFlight → tag + GitHub Release, then the Mac (Catalyst) app → TestFlight (`mac` job) | `OP_SERVICE_ACCOUNT_TOKEN` (1Password) |
 
 Never merge the two: `testflight.yml` must never gain a `pull_request` /
 `pull_request_target` trigger (it would expose signing secrets to fork PRs), and

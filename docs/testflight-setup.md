@@ -70,8 +70,8 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 
 `testflight.yml` installs the `op` CLI and runs `scripts/fetch-signing.sh`, which
 writes the files under `$RUNNER_TEMP/signing`, masks every value and exports
-`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `MAC_PROVISIONING_PROFILE`, `MAC_INSTALLER_P12`, `MAC_INSTALLER_PASSWORD`, `ASC_KEY_P8`,
-`ASC_KEY_ID`, `ASC_ISSUER_ID` and `DEVELOPER_TEAM_ID` for fastlane.
+`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `ASC_KEY_P8`,
+`ASC_KEY_ID`, `ASC_ISSUER_ID` and `DEVELOPER_TEAM_ID` for fastlane; with `FETCH_MAC_SIGNING=1` (the `mac` job only) also `MAC_PROVISIONING_PROFILE`, `MAC_INSTALLER_P12` and `MAC_INSTALLER_PASSWORD`.
 
 ## Manual step 2: create the App Store Connect app record
 
