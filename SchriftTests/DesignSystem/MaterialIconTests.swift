@@ -27,4 +27,13 @@ final class MaterialIconTests: XCTestCase {
             XCTAssertNotNil(Unicode.Scalar(icon.codepoint), "\(icon.rawValue) has an invalid scalar")
         }
     }
+
+    /// A toolbar wraps its circular bezel around the image's own size, so the toolbar glyph is drawn
+    /// on a square canvas; the glyph's natural line box is taller than wide and gave an oval.
+    func testSquareToolbarImageIsSquareAndTheNaturalOneIsNot() throws {
+        let square = try XCTUnwrap(MaterialIcon.share.uiImage(pointSize: 24, square: true))
+        XCTAssertEqual(square.size, CGSize(width: 24, height: 24))
+        let natural = try XCTUnwrap(MaterialIcon.share.uiImage(pointSize: 24))
+        XCTAssertNotEqual(natural.size.width, natural.size.height)
+    }
 }
