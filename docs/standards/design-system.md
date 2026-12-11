@@ -408,7 +408,11 @@
   potentially-long list (Share's invite field + member list), bound the list's
   own height instead of letting it grow the sheet — `ShareSheetLayout
   .membersMaxHeight` (208pt) is that pattern; copy it rather than wrapping the
-  whole sheet body in one unbounded `ScrollView`.
+  whole sheet body in one unbounded `ScrollView`. **The Mac Share sheet is the
+  exception:** it is `440pt` wide, fits its content
+  (`.presentationSizing(.fitted)`) and hides the drag indicator
+  (`ShareSheetPresentation`), and its role/link-access choices are `Menu`
+  pull-downs rather than confirmation dialogs.
 - **Every list rendered inside a sheet/dialog is flat — boxless and
   dividerless.** Rows draw directly on `DocsColor.surfacePage` under a
   `SheetHeader`; a sheet **never** wraps its list in a `ListSection` card and

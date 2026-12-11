@@ -17,6 +17,14 @@ struct DocumentScrollRequest: Equatable {
     }
 }
 
+/// The Mac outline popover's size, and the rule that picks it over the sheet.
+enum DocumentOutlineLayout {
+    static let popoverWidth: CGFloat = 320
+    static let popoverHeight: CGFloat = 440
+    /// On the Mac the outline is a toolbar popover; iPhone and iPad keep the sheet.
+    static func usesPopover(isMac: Bool) -> Bool { isMac }
+}
+
 /// "In this document": the open document's headings as a tappable outline, with find.
 ///
 /// Separate from the Pages drawer, which is about the *other* pages. Tapping a heading scrolls the
@@ -262,21 +270,57 @@ struct DocumentOutlinePresentation: ViewModifier {
             .onAppear { isOnScreen = true }
             .onDisappear { isOnScreen = false }
             .focusedSceneValue(\.findInDocument, isOnScreen && findShortcutEnabled ? onFindShortcut : nil)
-            .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
-                DocumentOutlineSheet(
-                    documentTitle: documentTitle, blocks: blocks, focusesFind: focusesFind, onScroll: onScroll,
-                    onSelectHeading: onSelectHeading, onQueryMatch: onQueryMatch
-                )
-                .presentationDetents([.medium, .large])
-                // Let the canvas behind the half-height sheet be seen and scrolled while stepping
-                // through matches. Regular-width iPad ignores detents (centered form sheet), so
-                // stepping there may be covered; tapping a heading closes the sheet either way.
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                .presentationDragIndicator(.visible)
-                .onAppear(perform: onAppear)
-            }
+            .modifier(
+                OutlinePresentation(
+                    isPresented: $isPresented, focusesFind: focusesFind, documentTitle: documentTitle,
+                    blocks: blocks, onScroll: onScroll, onSelectHeading: onSelectHeading,
+                    onQueryMatch: onQueryMatch, onAppear: onAppear, onDismiss: onDismiss)
+            )
             .onChange(of: closesOutline) { _, closes in
                 if closes { isPresented = false }
             }
+    }
+}
+
+/// Presents the outline as a sheet on iPhone and iPad and as a toolbar popover on the Mac.
+private struct OutlinePresentation: ViewModifier {
+    @Binding var isPresented: Bool
+    let focusesFind: Bool
+    let documentTitle: String
+    let blocks: [EditorBlock]
+    let onScroll: (EditorScrollTarget) -> Void
+    let onSelectHeading: ((UUID) -> Void)?
+    let onQueryMatch: ((EditorScrollTarget) -> Void)?
+    let onAppear: () -> Void
+    let onDismiss: () -> Void
+
+    func body(content: Content) -> some View {
+        if DocumentOutlineLayout.usesPopover(isMac: DocsPlatform.isMac) {
+            content.popover(
+                isPresented: $isPresented, attachmentAnchor: .point(.topTrailing), arrowEdge: .top
+            ) {
+                outline
+                    .frame(width: DocumentOutlineLayout.popoverWidth, height: DocumentOutlineLayout.popoverHeight)
+                    .onAppear(perform: onAppear)
+                    .onDisappear(perform: onDismiss)
+            }
+        } else {
+            content.sheet(isPresented: $isPresented, onDismiss: onDismiss) {
+                outline
+                    .presentationDetents([.medium, .large])
+                    // Let the canvas behind the half-height sheet be seen and scrolled while stepping
+                    // through matches. Regular-width iPad ignores detents (centered form sheet), so
+                    // stepping there may be covered; tapping a heading closes the sheet either way.
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationDragIndicator(.visible)
+                    .onAppear(perform: onAppear)
+            }
+        }
+    }
+
+    private var outline: some View {
+        DocumentOutlineSheet(
+            documentTitle: documentTitle, blocks: blocks, focusesFind: focusesFind, onScroll: onScroll,
+            onSelectHeading: onSelectHeading, onQueryMatch: onQueryMatch)
     }
 }

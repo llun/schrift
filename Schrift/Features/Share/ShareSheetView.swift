@@ -18,6 +18,44 @@ func shareRoleDisplayTitle(_ role: DocumentRole, isPending: Bool, loc: Localizat
     return isPending ? loc.format(.share_role_pending, base) : base
 }
 
+/// The roles a member's pull-down offers: an existing access can change role, a pending
+/// invitation has no update-role endpoint, so it offers none (only Remove).
+func shareRoleChoices(for member: ShareMember) -> [DocumentRole] {
+    guard case .access = member else { return [] }
+    return [.reader, .commenter, .editor, .administrator]
+}
+
+/// One link-access choice: the reach, the role it sets (restricted clears it) and its label.
+struct ShareLinkReachChoice: Equatable {
+    let reach: LinkReach
+    let role: LinkRole?
+    let titleKey: L10nKey
+}
+
+/// The link-access choices in the order the dialog and the Mac pull-down list them.
+let shareLinkReachChoices: [ShareLinkReachChoice] = [
+    ShareLinkReachChoice(reach: .restricted, role: nil, titleKey: .reach_restricted),
+    ShareLinkReachChoice(reach: .authenticated, role: .reader, titleKey: .share_reach_authenticated),
+    ShareLinkReachChoice(reach: .public, role: .reader, titleKey: .share_reach_public),
+]
+
+/// The Share sheet's chrome: the Mac uses pull-down menus, a compact Copy link and a
+/// content-sized sheet with no grabber; iPhone and iPad keep the sheet as it was.
+struct ShareSheetChrome: Equatable {
+    let usesMenus: Bool
+    let copyLinkSize: ButtonSize
+    let copyLinkFullWidth: Bool
+    let copyLinkPill: Bool
+    let showsDragIndicator: Bool
+    let usesSheetDetents: Bool
+}
+
+func shareSheetChrome(isMac: Bool) -> ShareSheetChrome {
+    ShareSheetChrome(
+        usesMenus: isMac, copyLinkSize: isMac ? .medium : .large, copyLinkFullWidth: !isMac,
+        copyLinkPill: !isMac, showsDragIndicator: !isMac, usesSheetDetents: !isMac)
+}
+
 /// Bounds the Share sheet's members list so a long list scrolls internally
 /// instead of pushing the link section and Copy link button off screen.
 ///
@@ -26,6 +64,24 @@ func shareRoleDisplayTitle(_ role: DocumentRole, isPending: Bool, loc: Localizat
 /// as many members rather than collapsing to one at larger sizes.
 enum ShareSheetLayout {
     static let membersMaxHeight: CGFloat = 208
+    /// The Mac sheet's width; its height fits the content.
+    static let macWidth: CGFloat = 440
+}
+
+/// The Share sheet's presentation: on the Mac a content-sized sheet with no grabber;
+/// iPhone and iPad keep the large detent and the drag indicator.
+struct ShareSheetPresentation: ViewModifier {
+    func body(content: Content) -> some View {
+        let chrome = shareSheetChrome(isMac: DocsPlatform.isMac)
+        if chrome.usesSheetDetents {
+            content.presentationDetents([.large])
+                .presentationDragIndicator(chrome.showsDragIndicator ? .visible : .hidden)
+        } else {
+            content.frame(width: ShareSheetLayout.macWidth)
+                .presentationSizing(.fitted)
+                .presentationDragIndicator(chrome.showsDragIndicator ? .visible : .hidden)
+        }
+    }
 }
 
 struct ShareSheetView: View {
@@ -43,6 +99,8 @@ struct ShareSheetView: View {
     @State private var memberPendingRoleChange: ShareMember?
     @State private var isChoosingLinkReach = false
     @ScaledMetric(relativeTo: .body) private var membersMaxHeight: CGFloat = ShareSheetLayout.membersMaxHeight
+
+    private var chrome: ShareSheetChrome { shareSheetChrome(isMac: DocsPlatform.isMac) }
 
     var body: some View {
         // A flat, boxless sheet (handoff `Sheet`): a pinned `SheetHeader` over the
@@ -90,39 +148,36 @@ struct ShareSheetView: View {
         .task(id: viewModel.searchQuery) {
             await viewModel.search()
         }
-        .confirmationDialog(
-            loc[.share_change_role],
-            isPresented: Binding(
-                get: { memberPendingRoleChange != nil },
-                set: { if !$0 { memberPendingRoleChange = nil } }
-            ),
-            presenting: memberPendingRoleChange
-        ) { member in
-            // Role changes only apply to existing accesses; pending invitations
-            // have no update-role endpoint, so offering role buttons there would
-            // be dead UI. Show only "Remove" for invitations.
-            if case .access(let access) = member {
-                ForEach([DocumentRole.reader, .commenter, .editor, .administrator], id: \.self) { role in
+        #if !targetEnvironment(macCatalyst)
+            .confirmationDialog(
+                loc[.share_change_role],
+                isPresented: Binding(
+                    get: { memberPendingRoleChange != nil },
+                    set: { if !$0 { memberPendingRoleChange = nil } }
+                ),
+                presenting: memberPendingRoleChange
+            ) { member in
+                // Role changes only apply to existing accesses; pending invitations
+                // have no update-role endpoint, so offering role buttons there would
+                // be dead UI. Show only "Remove" for invitations.
+                ForEach(shareRoleChoices(for: member), id: \.self) { role in
                     Button(loc[roleTitleKey(role)]) {
+                        guard case .access(let access) = member else { return }
                         Task { await viewModel.updateRole(accessID: access.id, role: role) }
                     }
                 }
+                Button(loc[.share_remove], role: .destructive) {
+                    Task { await viewModel.removeMember(member) }
+                }
             }
-            Button(loc[.share_remove], role: .destructive) {
-                Task { await viewModel.removeMember(member) }
+            .confirmationDialog(loc[.share_link_access], isPresented: $isChoosingLinkReach) {
+                ForEach(shareLinkReachChoices, id: \.reach) { choice in
+                    Button(loc[choice.titleKey]) {
+                        Task { await viewModel.updateLinkConfiguration(reach: choice.reach, role: choice.role) }
+                    }
+                }
             }
-        }
-        .confirmationDialog(loc[.share_link_access], isPresented: $isChoosingLinkReach) {
-            Button(loc[.reach_restricted]) {
-                Task { await viewModel.updateLinkConfiguration(reach: .restricted, role: nil) }
-            }
-            Button(loc[.share_reach_authenticated]) {
-                Task { await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader) }
-            }
-            Button(loc[.share_reach_public]) {
-                Task { await viewModel.updateLinkConfiguration(reach: .public, role: .reader) }
-            }
-        }
+        #endif
     }
 
     private func sectionLabel(_ text: String) -> some View {
@@ -164,8 +219,9 @@ struct ShareSheetView: View {
 
     private var copyLinkButton: some View {
         DocsButton(
-            title: loc[.share_copy_link], variant: .secondary, color: .brand, size: .large, icon: .link,
-            fullWidth: true, pill: true, isDisabled: shareURL == nil
+            title: loc[.share_copy_link], variant: .secondary, color: .brand, size: chrome.copyLinkSize,
+            icon: .link, fullWidth: chrome.copyLinkFullWidth, pill: chrome.copyLinkPill,
+            isDisabled: shareURL == nil
         ) {
             guard let shareURL else { return }
             UIPasteboard.general.string = shareURL.absoluteString
@@ -178,21 +234,77 @@ struct ShareSheetView: View {
     private var linkSection: some View {
         VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
             sectionLabel(loc[.share_link_parameters])
-            HStack {
-                LinkReachPill(reach: viewModel.linkReach, showsHint: true)
-                Spacer()
-                MaterialSymbol(.unfold_more, size: 22)
-                    .foregroundStyle(theme.colors.gray300)
+            if chrome.usesMenus {
+                linkReachMenu
+            } else {
+                linkReachButton
             }
-            .frame(minHeight: DocsSpacing.rowMinHeight)
-            .contentShape(Rectangle())
-            .onTapGesture { isChoosingLinkReach = true }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(loc[.share_change_link_access])
-            .accessibilityValue(
-                loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
         }
+    }
+
+    private var linkReachButton: some View {
+        HStack {
+            LinkReachPill(reach: viewModel.linkReach, showsHint: true)
+            Spacer()
+            MaterialSymbol(.unfold_more, size: 22)
+                .foregroundStyle(theme.colors.gray300)
+        }
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .contentShape(Rectangle())
+        .onTapGesture { isChoosingLinkReach = true }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(loc[.share_change_link_access])
+        .accessibilityValue(
+            loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
+    }
+
+    /// The Mac's link access is one pull-down control: the reach, its hint and the chevron in a
+    /// single bordered row, with the same choices and actions as the dialog.
+    private var linkReachMenu: some View {
+        Menu {
+            ForEach(shareLinkReachChoices, id: \.reach) { choice in
+                Button(loc[choice.titleKey]) {
+                    Task { await viewModel.updateLinkConfiguration(reach: choice.reach, role: choice.role) }
+                }
+            }
+        } label: {
+            linkReachMenuLabel
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(loc[.share_change_link_access])
+        .accessibilityValue(
+            loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
+    }
+
+    private var linkReachMenuLabel: some View {
+        let style = LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme)
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            MaterialSymbol(style.icon, size: 18)
+                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(loc[style.labelKey])
+                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(loc[style.hintKey])
+                    .font(DocsFont.caption)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
+            Spacer(minLength: DocsSpacing.spaceXS)
+            MaterialSymbol(.unfold_more, size: 22)
+                .foregroundStyle(theme.colors.gray300)
+        }
+        .padding(.horizontal, DocsSpacing.spaceSM)
+        .padding(.vertical, DocsSpacing.spaceXS)
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .background(theme.colors.surfaceSunken)
+        .overlay(
+            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
+        .contentShape(Rectangle())
     }
 
     private var membersSection: some View {
@@ -216,7 +328,16 @@ struct ShareSheetView: View {
                         email: member.displayName == member.email ? "" : member.email,
                         role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
                         isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
-                        onTapRole: { memberPendingRoleChange = member }
+                        onTapRole: { memberPendingRoleChange = member },
+                        roleChoices: shareRoleChoices(for: member).map {
+                            ShareRoleChoice(role: $0, title: loc[roleTitleKey($0)])
+                        },
+                        onSelectRole: { role in
+                            guard case .access(let access) = member else { return }
+                            Task { await viewModel.updateRole(accessID: access.id, role: role) }
+                        },
+                        removeTitle: loc[.share_remove],
+                        onRemove: { Task { await viewModel.removeMember(member) } }
                     )
                 }
             }

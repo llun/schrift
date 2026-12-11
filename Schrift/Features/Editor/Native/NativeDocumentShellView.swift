@@ -1087,8 +1087,7 @@ struct NativeDocumentShellView: View {
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) }
         )
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .modifier(ShareSheetPresentation())
     }
 
     private var optionsSheet: some View {
