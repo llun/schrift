@@ -114,7 +114,8 @@ swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages
 
 Every merge to `main` auto-ships to TestFlight via fastlane + GitHub Actions:
 the pipeline computes the next [Conventional-Commits](https://www.conventionalcommits.org)
-version, builds + uploads, then tags `v<version>` and cuts a GitHub Release.
+version, builds + uploads, then tags `v<version>` and cuts a GitHub Release; a
+second job then uploads the Mac (Catalyst) app under the same version.
 Write PR titles as Conventional Commits (`feat:` → minor, `feat!`/`BREAKING
 CHANGE` → major, otherwise patch) so the version bump is right. See
 [`docs/testflight-setup.md`](docs/testflight-setup.md) for the one-time setup

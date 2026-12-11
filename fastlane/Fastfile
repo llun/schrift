@@ -558,3 +558,80 @@ platform :ios do
     UI.message("(Use `op document edit` / `op item edit` instead when renewing.) Then delete #{out}.")
   end
 end
+
+platform :mac do
+  desc "Build the Mac (Catalyst) app and upload it to TestFlight on the same app record"
+  # Runs after the iOS release (testflight.yml's `mac` job), under the iOS build's
+  # version and build number: Apple numbers each platform's builds separately, and
+  # the iOS number is already higher than every earlier upload.
+  lane :beta do
+    build_number = ENV["BUILD_NUMBER_FOR_MAC"].to_s.strip
+    UI.user_error!("BUILD_NUMBER_FOR_MAC is required (the iOS lane's build number)") if build_number.empty?
+    marketing_version = ENV["MARKETING_VERSION"].to_s.strip
+    marketing_version = nil if marketing_version.empty?
+
+    setup_ci if ENV["CI"]
+    api_key = connect_api_key
+    sh("cd .. && xcodegen generate")
+
+    # The app is signed with the Apple Distribution identity (it covers Mac) and the
+    # .pkg with the Mac Installer Distribution one, both from scripts/fetch-signing.sh.
+    keychain = ENV["CI"] ? ENV["MATCH_KEYCHAIN_NAME"] : "login.keychain"
+    [%w[DIST_CERT_P12 DIST_CERT_PASSWORD], %w[MAC_INSTALLER_P12 MAC_INSTALLER_PASSWORD]].each do |path, password|
+      UI.user_error!("#{path} is required (scripts/fetch-signing.sh)") unless File.file?(ENV[path].to_s)
+      import_certificate(
+        certificate_path: ENV[path],
+        certificate_password: ENV[password].to_s,
+        keychain_name: keychain,
+        keychain_password: ENV["CI"] ? ENV["MATCH_KEYCHAIN_PASSWORD"] : nil
+      )
+    end
+    identities = sh("security", "find-identity", "-v", keychain, log: false)
+    UI.user_error!("No Apple Distribution identity in #{keychain}; check the .p12 and its password") unless identities.include?("Apple Distribution")
+    UI.user_error!("No Mac installer identity in #{keychain}; check the installer .p12 and its password") unless identities.match?(/Mac Developer Installer|Mac Installer Distribution/)
+
+    mac_profile = ENV["MAC_PROVISIONING_PROFILE"].to_s
+    UI.user_error!("MAC_PROVISIONING_PROFILE is required (scripts/fetch-signing.sh)") unless File.file?(mac_profile)
+    install_provisioning_profile(path: mac_profile)
+    mac_profile_name = FastlaneCore::ProvisioningProfile.name(mac_profile)
+
+    update_code_signing_settings(
+      path: XCODE_PROJECT,
+      use_automatic_signing: false,
+      team_id: ENV["DEVELOPER_TEAM_ID"],
+      targets: [SCHEME],
+      bundle_identifier: APP_IDENTIFIER,
+      code_sign_identity: "Apple Distribution",
+      profile_name: mac_profile_name
+    )
+
+    xcargs = "CURRENT_PROJECT_VERSION=#{build_number}"
+    xcargs += " MARKETING_VERSION=#{marketing_version}" if marketing_version
+    pkg = build_app(
+      project: XCODE_PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      catalyst_platform: "macos",
+      destination: "generic/platform=macOS,variant=Mac Catalyst",
+      export_method: "app-store",
+      xcargs: xcargs,
+      export_options: {
+        method: "app-store",
+        signingStyle: "manual",
+        signingCertificate: "Apple Distribution",
+        installerSigningCertificate: "Mac Installer Distribution",
+        provisioningProfiles: { APP_IDENTIFIER => mac_profile_name }
+      }
+    )
+
+    # shortcut: one upload, no retry or landed-check like the iOS `upload_build`
+    # (that check asks about iOS builds); add a platform-aware one if Mac uploads flake.
+    upload_to_testflight(
+      api_key: api_key,
+      pkg: pkg,
+      app_identifier: APP_IDENTIFIER,
+      app_platform: "osx",
+      skip_waiting_for_build_processing: true
+    )
+  end
+end
