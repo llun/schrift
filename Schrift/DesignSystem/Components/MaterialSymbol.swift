@@ -25,7 +25,7 @@ extension MaterialIcon {
     /// Renders the glyph to a tintable template `UIImage` for UIKit call sites
     /// (e.g. `UIMenu`/`UIAction` in the block editor's link menu), where a
     /// SwiftUI view can't be used.
-    /// `square` centres the glyph on a `pointSize`-square canvas: the glyph's line box is taller
+    /// `square` centres the glyph on a square canvas as tall as its line box (so nothing clips): the glyph's line box is taller
     /// than it is wide, and a toolbar wraps its circular bezel around the image's own size.
     func uiImage(pointSize: CGFloat, fill: Bool = false, square: Bool = false) -> UIImage? {
         let font = MaterialSymbolFont.uiFont(size: pointSize, fill: fill)
@@ -33,7 +33,8 @@ extension MaterialIcon {
             string: String(character), attributes: [.font: font, .foregroundColor: UIColor.label])
         let size = attributed.size()
         guard size.width > 0, size.height > 0 else { return nil }
-        let canvas = square ? CGSize(width: pointSize, height: pointSize) : size
+        let side = max(size.width, size.height)
+        let canvas = square ? CGSize(width: side, height: side) : size
         let image = UIGraphicsImageRenderer(size: canvas).image { _ in
             attributed.draw(at: CGPoint(x: (canvas.width - size.width) / 2, y: (canvas.height - size.height) / 2))
         }
