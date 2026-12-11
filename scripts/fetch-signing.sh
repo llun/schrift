@@ -20,6 +20,8 @@ dir="$(cd "$dir" && pwd)"
 op document get "Schrift Distribution Certificate" --vault "$vault" --out-file "$dir/distribution.p12" --force >/dev/null
 op document get "Schrift App Store Profile" --vault "$vault" --out-file "$dir/appstore.mobileprovision" --force >/dev/null
 op document get "Schrift Watch App Store Profile" --vault "$vault" --out-file "$dir/watch-appstore.mobileprovision" --force >/dev/null
+op document get "Schrift Mac App Store Profile" --vault "$vault" --out-file "$dir/mac-appstore.provisionprofile" --force >/dev/null
+op document get "Schrift Mac Installer Certificate" --vault "$vault" --out-file "$dir/mac-installer.p12" --force >/dev/null
 op read --force --out-file "$dir/AuthKey.p8" "op://$vault/Schrift App Store Connect API Key/AuthKey.p8" >/dev/null
 
 key="Schrift App Store Connect API Key"
@@ -27,18 +29,21 @@ ASC_KEY_ID="$(op read "op://$vault/$key/key_id")"
 ASC_ISSUER_ID="$(op read "op://$vault/$key/issuer_id")"
 DEVELOPER_TEAM_ID="$(op read "op://$vault/$key/team_id")"
 DIST_CERT_PASSWORD="$(op read "op://$vault/Schrift Distribution Certificate Password/password")"
+MAC_INSTALLER_PASSWORD="$(op read "op://$vault/Schrift Mac Installer Certificate Password/password")"
 
 DIST_CERT_P12="$dir/distribution.p12"
 PROVISIONING_PROFILE="$dir/appstore.mobileprovision"
 WATCH_PROVISIONING_PROFILE="$dir/watch-appstore.mobileprovision"
+MAC_PROVISIONING_PROFILE="$dir/mac-appstore.provisionprofile"
+MAC_INSTALLER_P12="$dir/mac-installer.p12"
 ASC_KEY_P8="$dir/AuthKey.p8"
 
-for name in DIST_CERT_P12 DIST_CERT_PASSWORD PROVISIONING_PROFILE WATCH_PROVISIONING_PROFILE ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID DEVELOPER_TEAM_ID; do
+for name in DIST_CERT_P12 DIST_CERT_PASSWORD PROVISIONING_PROFILE WATCH_PROVISIONING_PROFILE MAC_PROVISIONING_PROFILE MAC_INSTALLER_P12 MAC_INSTALLER_PASSWORD ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID DEVELOPER_TEAM_ID; do
   value="${!name}"
   case "$value" in *$'\n'* | *$'\r'*) echo "error: $name contains a newline" >&2; exit 1 ;; esac
   if [ -n "${GITHUB_ENV:-}" ]; then
     case "$name" in
-      DIST_CERT_P12 | PROVISIONING_PROFILE | WATCH_PROVISIONING_PROFILE | ASC_KEY_P8) ;;
+      DIST_CERT_P12 | PROVISIONING_PROFILE | WATCH_PROVISIONING_PROFILE | MAC_PROVISIONING_PROFILE | MAC_INSTALLER_P12 | ASC_KEY_P8) ;;
       *) [ -z "$value" ] || echo "::add-mask::$value" ;;
     esac
     printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"

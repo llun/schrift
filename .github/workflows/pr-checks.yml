@@ -96,6 +96,19 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      # The Mac (Catalyst) app ships too (testflight.yml's `mac` job); build it unsigned
+      # so a Mac-only compile error fails here, not after a merge.
+      - name: Build the Mac app (Catalyst)
+        run: |
+          set -o pipefail
+          formatter=cat
+          command -v xcbeautify >/dev/null && formatter=xcbeautify
+          xcodebuild build -project Schrift.xcodeproj -scheme Schrift \
+            -destination "generic/platform=macOS,variant=Mac Catalyst" \
+            -derivedDataPath "$RUNNER_TEMP/MacDerivedData" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            | "$formatter"
+
       # Build once; every test shard runs these products. Code coverage is off
       # because nothing in CI reads it (it instruments every target and slows both
       # the build and the run), and so is the index store, which only serves an IDE.

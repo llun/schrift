@@ -102,6 +102,8 @@ targets:
         # compliance docs are needed. Setting this avoids the manual prompt on
         # every TestFlight upload.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
+        # A Mac App Store upload is rejected without a category (iOS ignores it).
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         # iPad (device family 2) must declare all four orientations for
         # multitasking, or App Store upload validation rejects the build.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

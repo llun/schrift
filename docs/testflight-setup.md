@@ -54,6 +54,9 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 | `Schrift Distribution Certificate Password` (Password) | field `password` = the `.p12` password |
 | `Schrift App Store Profile` (Document) | the App Store `.mobileprovision`; its profile *name* stays `match AppStore dev.llun.Schrift` (the `PROFILE_NAME` constant in the Fastfile) |
 | `Schrift Watch App Store Profile` (Document) | the watch app's App Store `.mobileprovision` (App ID `dev.llun.Schrift.watchkitapp`, same distribution certificate, no capabilities); the Fastfile reads its profile name from the file |
+| `Schrift Mac App Store Profile` (Document) | the Mac app's App Store `.provisionprofile` (Mac Catalyst, App ID `dev.llun.Schrift`, same distribution certificate); the Fastfile reads its profile name from the file |
+| `Schrift Mac Installer Certificate` (Document) | the Mac Installer Distribution identity as a `.p12`; it signs the `.pkg` that is uploaded |
+| `Schrift Mac Installer Certificate Password` (Password) | field `password` = that `.p12`'s password |
 | `Schrift App Store Connect API Key` (API Credential) | text fields `key_id`, `issuer_id`, `team_id` (Developer Team ID) plus the attached file `AuthKey.p8` |
 | `Schrift Match Passphrase` (Password) | archival only (the old match repo passphrase); nothing reads it |
 
@@ -67,7 +70,7 @@ item names are fixed — `scripts/fetch-signing.sh` reads them verbatim:
 
 `testflight.yml` installs the `op` CLI and runs `scripts/fetch-signing.sh`, which
 writes the files under `$RUNNER_TEMP/signing`, masks every value and exports
-`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `ASC_KEY_P8`,
+`DIST_CERT_P12`, `DIST_CERT_PASSWORD`, `PROVISIONING_PROFILE`, `WATCH_PROVISIONING_PROFILE`, `MAC_PROVISIONING_PROFILE`, `MAC_INSTALLER_P12`, `MAC_INSTALLER_PASSWORD`, `ASC_KEY_P8`,
 `ASC_KEY_ID`, `ASC_ISSUER_ID` and `DEVELOPER_TEAM_ID` for fastlane.
 
 ## Manual step 2: create the App Store Connect app record
@@ -96,6 +99,25 @@ own App Store profile, which the `bootstrap` lane does not create:
    in the `Schrift` vault. Any profile name works: the Fastfile reads it from the file.
    Redo steps 2–3 whenever the distribution certificate is renewed.
 
+## Manual step 4: the Mac app's profile and installer certificate
+
+The Mac app is the iPhone app built with Mac Catalyst (same bundle id and app
+record), uploaded as a signed `.pkg` by `testflight.yml`'s `mac` job:
+
+1. App Store Connect → the app → add the **macOS** platform, if it isn't there.
+2. Profiles → **＋** → Distribution → **Mac App Store Connect** → profile type
+   **Mac Catalyst** → App ID `dev.llun.Schrift` → the same Apple Distribution
+   certificate → Generate → Download. Store it as the `Schrift Mac App Store Profile`
+   document. Any profile name works.
+3. Certificates → **＋** → **Mac Installer Distribution** → upload a signing
+   request from Keychain Access → Download, open it, export the identity from
+   Keychain Access as a `.p12` with a password. Store it as the `Schrift Mac
+   Installer Certificate` document and the password as `Schrift Mac Installer
+   Certificate Password`.
+
+Redo step 2 when the distribution certificate is renewed, and step 3 when the
+installer certificate expires.
+
 ## Ship a build
 
 **Just merge to `main`.** Every push to `main` runs the TestFlight workflow,
@@ -107,7 +129,10 @@ which:
 2. builds a signed Release archive and uploads it to TestFlight (build number =
    the workflow run number, floored by whatever TestFlight already holds);
 3. on a successful upload, pushes the `v<version>` tag and cuts a GitHub Release
-   with auto-generated notes;
+   with auto-generated notes; after that a separate `mac` job builds the Mac
+   (Catalyst) app under the same version and build number and uploads it
+   (`fastlane mac beta`). A Mac failure shows as that job's red mark and never
+   costs the iOS build its tag; it uploads only, without release notes;
 4. **last, and best-effort**, waits for Apple to finish processing so it can
    attach auto-generated **release notes** (the commit subjects since the last
    tag) and make the build available to testers.

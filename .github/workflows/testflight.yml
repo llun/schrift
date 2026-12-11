@@ -51,6 +51,10 @@ jobs:
     # Generous because the upload waits for Apple to finish processing the build
     # (so it can attach release notes + distribute to testers) before returning.
     timeout-minutes: 90
+    # For the `mac` job below.
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.upload.outputs.build_number }}
 
     env:
       # --- Build metadata ---
@@ -199,4 +203,53 @@ jobs:
           # step would 409 on the previous attempt's artifact and — being
           # `if: always()` — become the last red step a maintainer sees, pointing
           # triage away from the real failure.
+          overwrite: true
+
+  # The Mac (Catalyst) app, uploaded to the same app record under the iOS build's
+  # version and build number. Its own job, after the iOS release is tagged, so a
+  # Mac failure shows on its own and never costs the iOS build its tag.
+  mac:
+    name: Build & upload the Mac app to TestFlight
+    needs: build
+    if: needs.build.outputs.build_number != ''
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      # Pinned to full commit SHAs like the job above (this one reads the same secrets).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          bundler-cache: true
+
+      - uses: 1password/install-cli-action@1a3160d5e9de1ae0803eaa08a88746f5ae3daa50 # v4.1.0
+
+      - name: Fetch signing material from 1Password
+        run: bash scripts/fetch-signing.sh "$RUNNER_TEMP/signing"
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
+      - name: Build & upload the Mac app
+        run: bundle exec fastlane mac beta
+        env:
+          MARKETING_VERSION: ${{ needs.build.outputs.version }}
+          BUILD_NUMBER_FOR_MAC: ${{ needs.build.outputs.build_number }}
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-build-output
+          path: |
+            fastlane/report.xml
+            ~/Library/Logs/gym/*.log
+          if-no-files-found: ignore
+          retention-days: 7
           overwrite: true
