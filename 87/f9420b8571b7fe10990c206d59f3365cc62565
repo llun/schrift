@@ -1,0 +1,27 @@
+docs/design-system.md
+  s_5c24cc7d657e9b::t_2ff5bbe4d0bf63 409,472
+Schrift/DesignSystem/Components/Switch.swift
+  s_5c24cc7d657e9b::t_2ff5bbe4d0bf63 13
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_5c24cc7d657e9b::t_2ff5bbe4d0bf63 810-811,947
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_2ff5bbe4d0bf63 99-101,209
+Schrift/DesignSystem/Tokens/DocsTypography.swift
+  s_5c24cc7d657e9b::t_2ff5bbe4d0bf63 84-85,87-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87f9420b8571b7fe10990c206d59f3365cc62565",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
