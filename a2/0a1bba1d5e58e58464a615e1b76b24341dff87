@@ -1,0 +1,37 @@
+docs/architecture.md
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 2420
+Schrift/Features/Home/HomeViewModel.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 162-169
+SchriftTests/Features/Home/LastOpenedDocumentTests.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 1-213
+Schrift/App/RootView.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 437-439
+Schrift/Features/Editor/EditorScreen.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 20-22,60,92,110
+Schrift/Features/Editor/EditorView.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 308-309,438-441
+  s_5c24cc7d657e9b::t_a844da7b076531 442
+docs/standards/persistence.md
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 374-383
+Schrift/Features/Home/LastOpenedDocumentStore.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 1-146
+Schrift/Features/Home/HomeSplitView.swift
+  s_5c24cc7d657e9b::t_ca58944c86b0ae 25-28,68-78,83,115,188-218
+  s_5c24cc7d657e9b::t_b40853340cf938 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a20a1bba1d5e58e58464a615e1b76b24341dff87",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
