@@ -64,8 +64,9 @@ func shareSheetChrome(isMac: Bool) -> ShareSheetChrome {
 /// as many members rather than collapsing to one at larger sizes.
 enum ShareSheetLayout {
     static let membersMaxHeight: CGFloat = 208
-    /// The Mac sheet's width; its height fits the content.
+    /// The Mac sheet's size.
     static let macWidth: CGFloat = 440
+    static let macHeight: CGFloat = 600
 }
 
 /// The Share sheet's presentation: on the Mac a content-sized sheet with no grabber;
@@ -77,7 +78,8 @@ struct ShareSheetPresentation: ViewModifier {
             content.presentationDetents([.large])
                 .presentationDragIndicator(chrome.showsDragIndicator ? .visible : .hidden)
         } else {
-            content.frame(width: ShareSheetLayout.macWidth)
+            // A fixed height: the body ends in a ScrollView, whose ideal height would let `.fitted` clip it.
+            content.frame(width: ShareSheetLayout.macWidth, height: ShareSheetLayout.macHeight)
                 .presentationSizing(.fitted)
                 .presentationDragIndicator(chrome.showsDragIndicator ? .visible : .hidden)
         }

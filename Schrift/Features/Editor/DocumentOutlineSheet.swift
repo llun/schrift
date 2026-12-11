@@ -302,7 +302,8 @@ private struct OutlinePresentation: ViewModifier {
                 outline
                     .frame(width: DocumentOutlineLayout.popoverWidth, height: DocumentOutlineLayout.popoverHeight)
                     .onAppear(perform: onAppear)
-                    .onDisappear(perform: onDismiss)
+                    // Release held presentations on the next turn, once UIKit has finished removing the popover.
+                    .onDisappear { DispatchQueue.main.async(execute: onDismiss) }
             }
         } else {
             content.sheet(isPresented: $isPresented, onDismiss: onDismiss) {

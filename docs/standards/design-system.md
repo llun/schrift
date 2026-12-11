@@ -409,8 +409,8 @@
   own height instead of letting it grow the sheet — `ShareSheetLayout
   .membersMaxHeight` (208pt) is that pattern; copy it rather than wrapping the
   whole sheet body in one unbounded `ScrollView`. **The Mac Share sheet is the
-  exception:** it is `440pt` wide, fits its content
-  (`.presentationSizing(.fitted)`) and hides the drag indicator
+  exception:** it is `440pt` wide, 440×600pt (fixed, so the
+  scrolling member list is never clipped) and hides the drag indicator
   (`ShareSheetPresentation`), and its role/link-access choices are `Menu`
   pull-downs rather than confirmation dialogs.
 - **Every list rendered inside a sheet/dialog is flat — boxless and
