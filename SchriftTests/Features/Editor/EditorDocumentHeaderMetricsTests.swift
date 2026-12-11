@@ -19,7 +19,7 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
         XCTAssertEqual(
             EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: true),
             DocsSpacing.controlHeight(mac: true))
-        XCTAssertEqual(EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: true), 28)
+        XCTAssertEqual(EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: true), 32)
         XCTAssertEqual(
             EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: false), DocsSpacing.rowMinHeight)
     }
@@ -38,21 +38,37 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
     }
 
     func testTheFieldEditsTheTitleWithoutItsPageIconEmoji() {
-        XCTAssertEqual(editorHeaderFieldTitle("🚀 Release checklist"), "Release checklist")
-        XCTAssertEqual(editorHeaderFieldTitle("Release checklist"), "Release checklist")
-        XCTAssertEqual(editorHeaderFieldTitle("🚀"), "🚀", "an emoji-only title is left whole")
+        XCTAssertEqual(EditorHeaderTitle("🚀 Release checklist").field, "Release checklist")
+        XCTAssertEqual(EditorHeaderTitle("🚀 Release checklist").emoji, "🚀")
+        XCTAssertNil(EditorHeaderTitle("Release checklist").emoji)
+        XCTAssertEqual(EditorHeaderTitle("Release checklist").field, "Release checklist")
     }
 
-    func testAFieldEditRejoinsThePageIconEmoji() {
-        XCTAssertEqual(
-            editorHeaderStoredTitle(fieldText: "Release checklist", emoji: "🚀"), "🚀 Release checklist")
-        XCTAssertEqual(editorHeaderStoredTitle(fieldText: "", emoji: "🚀"), "🚀")
-        XCTAssertEqual(editorHeaderStoredTitle(fieldText: "Notes", emoji: nil), "Notes")
+    func testAnEmojiOnlyTitleKeepsItsIconAndAnEmptyField() {
+        let split = EditorHeaderTitle("🚀")
+        XCTAssertEqual(split.emoji, "🚀")
+        XCTAssertEqual(split.field, "")
+        XCTAssertEqual(split.stored(fieldText: "Notes"), "🚀 Notes", "text after an icon-only title gets one space")
+    }
+
+    func testEmptyingTheFieldKeepsTheIcon() {
+        XCTAssertEqual(EditorHeaderTitle("🚀 Foo").stored(fieldText: ""), "🚀")
+        XCTAssertEqual(EditorHeaderTitle("🚀").field, "", "and the next render still shows the icon")
+    }
+
+    func testAFieldEditKeepsTheOriginalSeparator() {
+        XCTAssertEqual(EditorHeaderTitle("🚀Foo").stored(fieldText: "Foo bar"), "🚀Foo bar")
+        XCTAssertEqual(EditorHeaderTitle("🚀   Foo").stored(fieldText: "Foo bar"), "🚀   Foo bar")
+        XCTAssertEqual(EditorHeaderTitle("🚀 Foo").stored(fieldText: "Foo bar"), "🚀 Foo bar")
+    }
+
+    func testATitleWithoutAnEmojiIsSavedAsTyped() {
+        XCTAssertEqual(EditorHeaderTitle("Notes").stored(fieldText: " Notes 2 "), " Notes 2 ")
     }
 
     func testTypingASpaceAtTheEndOfTheFieldSurvivesTheRoundTrip() {
-        let stored = editorHeaderStoredTitle(fieldText: "Release ", emoji: "🚀")
+        let stored = EditorHeaderTitle("🚀 Release").stored(fieldText: "Release ")
         XCTAssertEqual(stored, "🚀 Release ")
-        XCTAssertEqual(editorHeaderFieldTitle(stored), "Release ")
+        XCTAssertEqual(EditorHeaderTitle(stored).field, "Release ")
     }
 }

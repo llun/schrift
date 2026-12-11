@@ -49,21 +49,39 @@ enum EditorDocumentHeaderMetrics {
     static func drawsPageIconAboveTitle(mac: Bool) -> Bool { mac }
 }
 
-/// The title a header field edits when the leading emoji is drawn as the page
-/// icon: the emoji and the whitespace after it removed.
+/// A title split for the Mac header: the leading emoji (drawn as the page
+/// icon), the whitespace after it, and the text the title field edits.
 ///
-/// Unlike `docTitleParts`, trailing whitespace is kept — the field is live, and
-/// trimming it would eat the space between two words as it is typed.
-func editorHeaderFieldTitle(_ title: String) -> String {
-    guard let first = title.first, docTitleCharacterIsEmoji(first) else { return title }
-    let rest = String(title.dropFirst().drop(while: { $0.isWhitespace }))
-    return rest.isEmpty ? title : rest
-}
+/// Unlike `docTitleParts`, an emoji-only title still yields its emoji (the icon
+/// stays, the field is empty) and trailing whitespace is kept — the field is
+/// live, and trimming it would eat the space between two words as it is typed.
+struct EditorHeaderTitle: Equatable {
+    var emoji: String?
+    var separator: String
+    var field: String
 
-/// Rejoins a title edited without its leading emoji (drawn as the page icon).
-func editorHeaderStoredTitle(fieldText: String, emoji: String?) -> String {
-    guard let emoji, !emoji.isEmpty else { return fieldText }
-    return fieldText.isEmpty ? emoji : "\(emoji) \(fieldText)"
+    init(_ title: String) {
+        guard let first = title.first, docTitleCharacterIsEmoji(first) else {
+            self.emoji = nil
+            self.separator = ""
+            self.field = title
+            return
+        }
+        let rest = title.dropFirst()
+        let field = rest.drop(while: { $0.isWhitespace })
+        self.emoji = String(first)
+        self.separator = String(rest[rest.startIndex..<field.startIndex])
+        self.field = String(field)
+    }
+
+    /// The title to save after the field changed to `fieldText`. The original
+    /// separator is kept, so editing never rewrites "🚀Foo" as "🚀 Foo"; text
+    /// typed after an emoji-only title gets a single space.
+    func stored(fieldText: String) -> String {
+        guard let emoji else { return fieldText }
+        if fieldText.isEmpty { return emoji }
+        return emoji + (field.isEmpty && separator.isEmpty ? " " : separator) + fieldText
+    }
 }
 
 /// The document's title and its metadata row — one view, drawn by **both**
@@ -108,17 +126,17 @@ struct EditorDocumentHeader<Status: View>: View {
 
     private var isMac: Bool { DocsPlatform.isMac }
 
-    /// The leading emoji, when the Mac draws it as the page icon.
-    private var pageIconEmoji: String? {
-        guard EditorDocumentHeaderMetrics.drawsPageIconAboveTitle(mac: isMac) else { return nil }
-        return docTitleParts(title).emoji
+    /// The title split around its page icon; nil where the emoji stays inline.
+    private var splitTitle: EditorHeaderTitle? {
+        EditorDocumentHeaderMetrics.drawsPageIconAboveTitle(mac: isMac) ? EditorHeaderTitle(title) : nil
     }
+
+    /// The leading emoji, when the Mac draws it as the page icon.
+    private var pageIconEmoji: String? { splitTitle?.emoji }
 
     /// What the title line shows: the title without the emoji the page icon
     /// already carries.
-    private var displayedTitle: String {
-        pageIconEmoji == nil ? title : editorHeaderFieldTitle(title)
-    }
+    private var displayedTitle: String { splitTitle?.field ?? title }
 
     var body: some View {
         VStack(alignment: .leading, spacing: EditorDocumentHeaderMetrics.titleToMetadataSpacing) {
@@ -210,13 +228,22 @@ struct EditorDocumentHeader<Status: View>: View {
                 text: Binding(
                     get: { displayedTitle },
                     set: { @MainActor in
-                        onEditTitle(editorHeaderStoredTitle(fieldText: $0, emoji: pageIconEmoji))
+                        onEditTitle(splitTitle?.stored(fieldText: $0) ?? $0)
                     }),
                 selection: $titleSelection, axis: .vertical
             )
             .accessibilityIdentifier("editor.header.title")
             .foregroundStyle(theme.colors.textPrimary)
             .focused($isTitleFocused)
+            // Delete in an empty field removes the page icon, the only way to edit it.
+            .onKeyPress(.delete) {
+                guard pageIconEmoji != nil, displayedTitle.isEmpty else { return .ignored }
+                onEditTitle("")
+                return .handled
+            }
+            // The field's text changes shape when the icon appears or goes; a
+            // selection into the old string would be stale.
+            .onChange(of: pageIconEmoji) { _, _ in titleSelection = nil }
             .onChange(of: isTitleFocused) { _, focused in
                 onTitleFocusChange?(focused)
             }
