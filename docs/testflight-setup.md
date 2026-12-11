@@ -129,13 +129,15 @@ which:
 2. builds a signed Release archive and uploads it to TestFlight (build number =
    the workflow run number, floored by whatever TestFlight already holds);
 3. on a successful upload, pushes the `v<version>` tag and cuts a GitHub Release
-   with auto-generated notes; after that a separate `mac` job builds the Mac
-   (Catalyst) app under the same version and build number and uploads it
-   (`fastlane mac beta`). A Mac failure shows as that job's red mark and never
-   costs the iOS build its tag; it uploads only, without release notes;
+   with auto-generated notes;
 4. **last, and best-effort**, waits for Apple to finish processing so it can
    attach auto-generated **release notes** (the commit subjects since the last
    tag) and make the build available to testers.
+5. once that job has finished, a separate `mac` job builds the Mac (Catalyst)
+   app under the same version and build number and uploads it
+   (`fastlane mac beta`; upload only, no release notes). A Mac failure is that
+   job's red mark and never costs the iOS build its tag. If the iOS job is
+   cancelled or times out in step 4, the `mac` job is skipped; run the workflow again.
 
 **That order is deliberate.** Step 4 is a wait with no upper bound, and by the
 time it runs the binary is already on App Store Connect — so it must not be able
