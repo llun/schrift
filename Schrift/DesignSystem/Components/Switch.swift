@@ -10,7 +10,7 @@ struct Switch: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .tint(theme.colors.brandFill)
-            // Mac's small switch sits in a 28pt control row; iOS keeps the standard one.
+            // Mac's small switch sits in a 32pt control row; iOS keeps the standard one.
             .controlSize(DocsPlatform.isMac ? .small : .regular)
             .disabled(isDisabled)
     }

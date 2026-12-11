@@ -81,8 +81,12 @@ enum DocsFont {
     static let code = font(DocsTypographySpec.code, design: .monospaced)
 
     private static func font(_ spec: TypographySpec, design: Font.Design? = nil) -> Font {
+        // The Mac's sizes are off its text-style ramp, so they are scaled through the style's metrics
+        // (at launch, as these are static) rather than drawn at a fixed size.
         if DocsPlatform.isMac {
-            return .system(size: DocsTypographySpec.macChromeSize(spec.textStyle), weight: spec.weight, design: design)
+            let size = UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
+                for: DocsTypographySpec.macChromeSize(spec.textStyle))
+            return .system(size: size, weight: spec.weight, design: design)
         }
         return .system(spec.textStyle, design: design, weight: spec.weight)
     }

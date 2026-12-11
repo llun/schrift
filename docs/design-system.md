@@ -406,7 +406,7 @@
 > fonts from `DocsDocumentFont`. On iPhone and iPad that is the token's text style, exactly
 > `DocsFont`; on the Mac it is the token's own size, which on the Mac is about 15% over the handoff's
 > (`DocsTypographySpec.documentSize`: body 20, title and H1 32), because Mac text styles are
-> Mac-sized and would put a 22pt title above a 28pt H1. App chrome keeps `DocsFont`, which on the
+> Mac-sized and would put a title above an H1 at a smaller size. App chrome keeps `DocsFont`, which on the
 > Mac is a step above the Mac's text styles (`macChromeSize`: body 15, subhead 13).
 >
 > Theme (`schrift.theme`) is independent of Appearance (`schrift.appearance`,
@@ -469,7 +469,7 @@
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
-> On the Mac, while editing, the same buttons sit in a 40pt strip under the title bar
+> On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
 > floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
 > The Sketch component library

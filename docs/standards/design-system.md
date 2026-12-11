@@ -96,7 +96,9 @@
   system's; do not re-skin it.
 - **All text scales with Dynamic Type, and the token table is what makes that
   safe.** Every `DocsFont.*` is a *text-style-relative* font
-  (`Font.system(spec.textStyle, weight:)`), never `Font.system(size:)` — the
+  (`Font.system(spec.textStyle, weight:)`), never `Font.system(size:)`; on the Mac its
+  sizes sit a step off the ramp (`macChromeSize`), so it is that size scaled through the
+  style's `UIFontMetrics` instead — the
   handoff's iOS sizes are exactly the HIG defaults at the Large content size, so
   each token maps 1:1 onto a system style (34→`.largeTitle`, 28→`.title`,
   22→`.title2`, 17→`.headline`/`.body`, 16→`.callout`, 15→`.subheadline`,
@@ -204,7 +206,7 @@
   (`DocsButton`, `DocsTextField`); everything else keeps the bare name.
 - **Custom controls share one minimum height, `DocsSpacing.controlHeight`:** 44pt
   on iOS and iPadOS, 32pt on Mac Catalyst, a step above the Mac's regular 28pt to match its
-  larger text (15pt labels, 12pt field text, 16/18/20pt icon glyphs, the small switch). `IconButton` is a circle of
+  larger text (15pt button labels, 12pt field text, 16/18/20pt icon glyphs, the small switch). `IconButton` is a circle of
   that size in every size/variant; its size changes the glyph only. `DocsButton`,
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
