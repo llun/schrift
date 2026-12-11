@@ -1,0 +1,25 @@
+Schrift/DesignSystem/Components/MaterialSymbol.swift
+  s_5c24cc7d657e9b::t_fd85e0beac6f8e 28-30,36-39
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_5c24cc7d657e9b::t_fd85e0beac6f8e 913-914,916-920,922-926,981-982
+SchriftTests/DesignSystem/MaterialIconTests.swift
+  s_5c24cc7d657e9b::t_9ca40a9c7710ff 30-38
+Schrift/DesignSystem/Components/ToolbarIcon.swift
+  s_5c24cc7d657e9b::t_fd85e0beac6f8e 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cc7809682200d612916f300cebe8a764bad9a4f4",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
