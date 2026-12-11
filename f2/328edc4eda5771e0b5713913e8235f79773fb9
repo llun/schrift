@@ -1,0 +1,33 @@
+Schrift/DesignSystem/Tokens/DocsTypography.swift
+  s_5c24cc7d657e9b::t_f640c868021beb 97-102,104-106,110-111,114-122,125,127-128,130-172
+Schrift/Features/Editor/EditorBlockStyle.swift
+  s_5c24cc7d657e9b::t_7ff15a84c9e762 209,226,228
+Schrift/Features/Editor/MarkdownTable.swift
+  s_5c24cc7d657e9b::t_e47beb48958a7e 164
+Schrift/Features/Editor/Native/AttributedDocumentProjection.swift
+  s_5c24cc7d657e9b::t_63e3d530ac454f 461
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_5c24cc7d657e9b::t_50f5794837660a 602
+SchriftTests/DesignSystem/Tokens/DocsTypographySpecTests.swift
+  s_5c24cc7d657e9b::t_686e7a5f8f1c3f 59-61,64,68-112
+docs/design-system.md
+  s_5c24cc7d657e9b::t_7e5d03d45e0b46 1915-1929
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_349f50c64bb135 131-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2328edc4eda5771e0b5713913e8235f79773fb9",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
