@@ -565,12 +565,14 @@ struct DocumentListView: View {
         _ document: Document, isPendingDelete: Bool, isLocal: Bool, row: RowPresentation,
         actions: [SwipeRevealAction], open: @escaping () -> Void
     ) -> some View {
-        if macSidebarRowsAreCompact(canvasRole: canvasRole) {
+        // Search results keep the full row: its excerpt says why a document matched.
+        if macSidebarRowsAreCompact(canvasRole: canvasRole) && !isSearchShown {
             MacSidebarDocRow(
                 emoji: row.emoji,
                 title: row.title,
                 reach: document.linkReach,
                 date: row.date,
+                offlineAvailable: isOffline,
                 pendingSync: isLocal,
                 pendingDelete: isPendingDelete,
                 tintSeed: document.id,

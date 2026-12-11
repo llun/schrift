@@ -370,6 +370,7 @@ struct MacSidebarDocRow: View {
     var title: String = ""
     var reach: LinkReach = .restricted
     var date: String = ""
+    var offlineAvailable: Bool = false
     var pendingSync: Bool = false
     var pendingDelete: Bool = false
     var tintSeed: UUID? = nil
@@ -398,6 +399,7 @@ struct MacSidebarDocRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onOpen?() }
     }
 
     @ViewBuilder
@@ -407,6 +409,9 @@ struct MacSidebarDocRow: View {
                 .foregroundStyle(theme.colors.gray350)
         } else if pendingSync {
             MaterialSymbol(.cloud_off, size: 14)
+                .foregroundStyle(theme.colors.gray350)
+        } else if offlineAvailable {
+            MaterialSymbol(.cloud_done, size: 14)
                 .foregroundStyle(theme.colors.gray350)
         } else if let icon = docRowReachIndicatorIcon(reach: reach) {
             MaterialSymbol(icon, size: 14)
