@@ -12,7 +12,7 @@ struct ToolbarIcon: View {
     }
 
     var body: some View {
-        Image(uiImage: icon.uiImage(pointSize: 24, fill: filled) ?? UIImage())
+        Image(uiImage: icon.uiImage(pointSize: 24, fill: filled, square: true) ?? UIImage())
             .frame(width: 24, height: 24)
             .accessibilityHidden(true)
     }

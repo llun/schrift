@@ -910,29 +910,20 @@ struct NativeDocumentShellView: View {
             .help(loc[.pages_open])
             .accessibilityHidden(presentsPagesTree)
         }
+        // One button whose content switches, not an if/else of two: the Mac title bar can't turn a
+        // conditional item into a toolbar button and drew it as an empty stretched capsule instead.
         ToolbarItem(placement: .topBarTrailing) {
-            if effectiveNativeEditing {
-                Button {
-                    exitNativeEditing()
-                } label: {
-                    ToolbarIcon(.check, filled: true)
-                }
-                .buttonBorderShape(.circle)
-                .accessibilityLabel(loc[.editor_action_done])
-                .help(loc[.editor_action_done])
-                .accessibilityHidden(presentsPagesTree)
-            } else {
-                Button {
-                    enterNativeEditing()
-                } label: {
-                    ToolbarIcon(.edit)
-                }
-                .disabled(!canEditNative)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel(loc[.editor_action_edit])
-                .help(loc[.editor_action_edit])
-                .accessibilityHidden(presentsPagesTree)
+            let editing = effectiveNativeEditing
+            Button {
+                if editing { exitNativeEditing() } else { enterNativeEditing() }
+            } label: {
+                ToolbarIcon(editing ? .check : .edit, filled: editing)
             }
+            .disabled(!editing && !canEditNative)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(loc[editing ? .editor_action_done : .editor_action_edit])
+            .help(loc[editing ? .editor_action_done : .editor_action_edit])
+            .accessibilityHidden(presentsPagesTree)
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         if editorToolbarActions(
@@ -987,6 +978,8 @@ struct NativeDocumentShellView: View {
             } label: {
                 ToolbarIcon(.more_horiz)
             }
+            .menuIndicator(.hidden)
+            .buttonBorderShape(.circle)
             .accessibilityLabel(loc[.editor_action_options])
             .help(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
