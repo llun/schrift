@@ -98,6 +98,36 @@ func docRowHighlightQuery(_ query: String?, pendingDelete: Bool) -> String? {
     return query
 }
 
+/// The Mac sidebar's compact document row: one 32pt line, no page pill, no pin badge, no second
+/// line. iPhone and iPad keep `DocRow`'s ledger row, and so does the Mac's page canvas.
+enum MacSidebarRowLayout {
+    static let height: CGFloat = 32
+    static let iconSize: CGFloat = 20
+}
+
+struct MacSidebarRowMetrics: Equatable {
+    let isCompact: Bool
+    let height: CGFloat
+    let showsPageCountPill: Bool
+    let showsPinBadge: Bool
+    let showsSecondLine: Bool
+}
+
+func macSidebarRowMetrics(mac: Bool, sidebar: Bool) -> MacSidebarRowMetrics {
+    let compact = mac && sidebar
+    return MacSidebarRowMetrics(
+        isCompact: compact,
+        height: compact ? MacSidebarRowLayout.height : DocsSpacing.rowMinHeight,
+        showsPageCountPill: !compact,
+        showsPinBadge: !compact,
+        showsSecondLine: !compact)
+}
+
+/// Whether this canvas draws the Mac sidebar's compact document rows.
+func macSidebarRowsAreCompact(canvasRole: DocsCanvasRole, mac: Bool = DocsPlatform.isMac) -> Bool {
+    macSidebarRowMetrics(mac: mac, sidebar: canvasRole == .sidebar).isCompact
+}
+
 struct DocRow: View {
     @Environment(\.docsTheme) private var theme
     var emoji: String? = nil
@@ -300,6 +330,102 @@ struct DocRow: View {
     }
 }
 
+/// The Mac sidebar's row container: the disclosure slot and the row share one 32pt highlight,
+/// so the selection covers the chevron. Off the Mac sidebar it is a plain `HStack`, leaving the
+/// iPhone and iPad rows exactly as they were.
+struct MacSidebarRow<Content: View>: View {
+    @Environment(\.docsTheme) private var theme
+    var selected: Bool = false
+    var compact: Bool = true
+    var indent: CGFloat = 0
+    @ViewBuilder var content: () -> Content
+
+    @State private var isHovered = false
+
+    var body: some View {
+        if compact {
+            HStack(spacing: 0) { content() }
+                .padding(.leading, indent)
+                .frame(height: MacSidebarRowLayout.height)
+                .background(fill, in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous))
+                .contentShape(Rectangle())
+                .macHover($isHovered)
+        } else {
+            HStack(spacing: 0) { content() }
+        }
+    }
+
+    private var fill: Color {
+        if selected { return theme.colors.brandFillSoft }
+        return isHovered ? theme.colors.surfaceMuted : .clear
+    }
+}
+
+/// The Mac sidebar's document row: one 32pt line — a small icon, the title and the date. The
+/// page count and the second line are gone; the count stays in the VoiceOver label. The pin
+/// badge is never drawn here, because the Pinned section already says it.
+struct MacSidebarDocRow: View {
+    @Environment(\.docsTheme) private var theme
+    var emoji: String? = nil
+    var title: String = ""
+    var reach: LinkReach = .restricted
+    var date: String = ""
+    var pendingSync: Bool = false
+    var pendingDelete: Bool = false
+    var tintSeed: UUID? = nil
+    var selected: Bool = false
+    var accessibilityLabel: String = ""
+    var onOpen: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(spacing: DocsSpacing.spaceXS) {
+            DocIcon(emoji: emoji, size: MacSidebarRowLayout.iconSize, tinted: false, tintSeed: tintSeed)
+            Text(title)
+                .font(DocsFont.subhead.weight(selected ? .medium : .regular))
+                .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
+                .strikethrough(pendingDelete)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: DocsSpacing.spaceXS)
+            stateGlyph
+            dateLabel
+        }
+        .padding(.leading, DocsSpacing.space3xs)
+        .padding(.trailing, DocsSpacing.spaceXS)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { onOpen?() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder
+    private var stateGlyph: some View {
+        if pendingDelete {
+            MaterialSymbol(.delete, size: 14)
+                .foregroundStyle(theme.colors.gray350)
+        } else if pendingSync {
+            MaterialSymbol(.cloud_off, size: 14)
+                .foregroundStyle(theme.colors.gray350)
+        } else if let icon = docRowReachIndicatorIcon(reach: reach) {
+            MaterialSymbol(icon, size: 14)
+                .foregroundStyle(theme.colors.textTertiary)
+        }
+    }
+
+    @ViewBuilder
+    private var dateLabel: some View {
+        if !date.isEmpty {
+            Text(date)
+                .font(DocsFont.caption)
+                .foregroundStyle(theme.colors.textTertiary)
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+    }
+}
+
 #Preview {
     VStack(spacing: 0) {
         DocRow(emoji: "📄", title: "Q3 Planning", pinned: true, reach: .restricted, date: "3 days ago")
@@ -419,4 +545,59 @@ struct DocRow: View {
     )
     .environment(LocalizationStore())
     .dynamicTypeSize(.accessibility3)
+}
+
+/// The Mac sidebar's compact rows: one 32pt line each, the selected one filled and medium. The
+/// disclosure slot is drawn by the caller (`SidebarDisclosure`).
+#Preview("Mac sidebar rows") {
+    VStack(spacing: 0) {
+        MacSidebarRow(selected: true) {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                emoji: "📙", title: "Activities.next", date: "3d ago", selected: true,
+                accessibilityLabel: "Activities.next, 3d ago")
+        }
+        MacSidebarRow {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                emoji: "🤖", title: "Schrift", reach: .authenticated, date: "Yesterday",
+                accessibilityLabel: "Schrift, Shared with organization, Yesterday")
+        }
+        MacSidebarRow {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                title: "iOS feed redesign", reach: .public, date: "Last week",
+                accessibilityLabel: "iOS feed redesign, Public, Last week")
+        }
+        MacSidebarRow {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                emoji: "✏️", title: "Written on the plane", date: "Just now", pendingSync: true,
+                accessibilityLabel: "Written on the plane, On this device, Just now")
+        }
+    }
+    .padding(.horizontal, DocsSpacing.gutter)
+    .background(DocsColor.surfaceSunken)
+    .environment(LocalizationStore())
+}
+
+#Preview("Mac sidebar rows (dark)") {
+    VStack(spacing: 0) {
+        MacSidebarRow(selected: true) {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                emoji: "📙", title: "Activities.next", date: "3d ago", selected: true,
+                accessibilityLabel: "Activities.next, 3d ago")
+        }
+        MacSidebarRow {
+            Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth)
+            MacSidebarDocRow(
+                title: "iOS feed redesign", reach: .public, date: "Last week",
+                accessibilityLabel: "iOS feed redesign, Public, Last week")
+        }
+    }
+    .padding(.horizontal, DocsSpacing.gutter)
+    .background(DocsColor.surfaceSunken)
+    .environment(LocalizationStore())
+    .preferredColorScheme(.dark)
 }

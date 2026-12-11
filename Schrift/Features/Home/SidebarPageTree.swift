@@ -55,7 +55,6 @@ struct SidebarDisclosure: View {
 
 /// The expanded subpages of `parent`, indented one level per depth.
 struct SidebarSubpages: View {
-    @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
     @Bindable var tree: PagesTreeViewModel
     let parent: Document
@@ -78,51 +77,40 @@ struct SidebarSubpages: View {
         let document = row.document
         let isPendingDelete = tree.isDeletePending(document)
         let isSelected = document.id == selectedDocumentID
-        let title = sidebarTitle(document)
+        let parts = docTitleParts(document.title)
+        let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
         let actions = menuActions(document)
-        return HStack(spacing: DocsSpacing.space3xs) {
+        return MacSidebarRow(
+            selected: isSelected,
+            indent: CGFloat(row.depth + 1) * SidebarPageTreeLayout.indentPerLevel
+        ) {
             SidebarDisclosure(
                 tree: tree, document: document, hasChildren: row.hasChildren || tree.hasChildren(document))
-            Button {
-                if isPendingDelete { onOpenPendingDelete(document) } else { onOpen(document) }
-            } label: {
-                HStack(spacing: DocsSpacing.spaceXS) {
-                    Text(title)
-                        .font(DocsFont.subhead)
-                        .foregroundStyle(isPendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
-                        .strikethrough(isPendingDelete)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+            MacSidebarDocRow(
+                emoji: parts.emoji,
+                title: title,
+                reach: document.linkReach,
+                date: documentRowDate(document, locale: loc.locale),
+                pendingDelete: isPendingDelete,
+                tintSeed: document.id,
+                selected: isSelected,
+                accessibilityLabel: isPendingDelete ? "\(title), \(loc[.docrow_pending_delete])" : title,
+                onOpen: {
+                    if isPendingDelete { onOpenPendingDelete(document) } else { onOpen(document) }
                 }
-                .frame(minHeight: DocsSpacing.controlHeight)
-                .contentShape(Rectangle())
+            )
+            .contextMenu {
+                ForEach(actions) { action in
+                    Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
+                        Text(action.label)
+                    }
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isPendingDelete ? "\(title), \(loc[.docrow_pending_delete])" : title)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-        }
-        .padding(.leading, CGFloat(row.depth + 1) * SidebarPageTreeLayout.indentPerLevel)
-        .padding(.horizontal, DocsSpacing.spaceXS)
-        .background(
-            isSelected ? theme.colors.brandFillSubtle : .clear,
-            in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
-        )
-        .contextMenu {
-            ForEach(actions) { action in
-                Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
-                    Text(action.label)
+            .accessibilityActions {
+                ForEach(actions) { action in
+                    Button(action.label, action: action.handler)
                 }
             }
         }
-        .accessibilityActions {
-            ForEach(actions) { action in
-                Button(action.label, action: action.handler)
-            }
-        }
-    }
-
-    private func sidebarTitle(_ document: Document) -> String {
-        let trimmed = document.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? loc[.common_untitled] : trimmed
     }
 }

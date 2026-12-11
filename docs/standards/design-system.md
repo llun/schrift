@@ -212,9 +212,10 @@
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
   everywhere, except the Mac sidebar's source rows (`MacSidebarSources`), which are
-  sidebar controls and take `controlHeight`. On Mac only, under the pointer, a ghost or outline `IconButton` and a
+  sidebar controls and take `controlHeight`, and its document rows (`MacSidebarDocRow`),
+  which are 32pt one-line rows. On Mac only, under the pointer, a ghost or outline `IconButton` and a
   tertiary `DocsButton` take the muted surface and a soft `IconButton` takes a 6%
-  `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
+  `textPrimary` shade (`macHover`); a sidebar document row takes `surfaceMuted`; a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
   Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) — block
