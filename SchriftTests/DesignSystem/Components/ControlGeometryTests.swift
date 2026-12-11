@@ -120,7 +120,7 @@ final class ControlGeometryTests: XCTestCase {
         XCTAssertGreaterThan(measured(notice.dynamicTypeSize(.accessibility5)).height, 44)
     }
 
-    func testMacControlsUseTheRegularMacSize() {
+    func testMacControlsAreAStepAboveTheRegularMacSize() {
         // CI runs on iOS, so the Mac values are pinned through the platform argument.
         XCTAssertEqual(DocsSpacing.controlHeight(mac: true), 32)
         XCTAssertEqual(DocsSpacing.controlHeight(mac: false), DocsSpacing.rowMinHeight)

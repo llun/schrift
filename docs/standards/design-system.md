@@ -98,7 +98,8 @@
   safe.** Every `DocsFont.*` is a *text-style-relative* font
   (`Font.system(spec.textStyle, weight:)`), never `Font.system(size:)`; on the Mac its
   sizes sit a step off the ramp (`macChromeSize`), so it is that size scaled through the
-  style's `UIFontMetrics` instead — the
+  style's `UIFontMetrics` once, at launch (a text-size change on the Mac applies to the
+  chrome after a relaunch) — the
   handoff's iOS sizes are exactly the HIG defaults at the Large content size, so
   each token maps 1:1 onto a system style (34→`.largeTitle`, 28→`.title`,
   22→`.title2`, 17→`.headline`/`.body`, 16→`.callout`, 15→`.subheadline`,
