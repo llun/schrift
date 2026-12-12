@@ -265,6 +265,8 @@ struct EditorDocumentHeader<Status: View>: View {
             Text(displayedTitle.isEmpty ? loc[.common_untitled] : displayedTitle)
                 .accessibilityIdentifier("editor.header.title")
                 .foregroundStyle(displayedTitle.isEmpty ? theme.colors.textTertiary : theme.colors.textPrimary)
+                // The whole title, page icon emoji included: the icon itself is hidden from VoiceOver.
+                .accessibilityLabel(title.isEmpty ? loc[.common_untitled] : title)
                 .accessibilityAddTraits(.isHeader)
         }
     }
