@@ -1,0 +1,25 @@
+Schrift/DesignSystem/Tokens/DocsTypography.swift
+  s_5c24cc7d657e9b::t_3a6adf04d08a38 115-116,118,135-136,178-185
+Schrift/Features/Editor/MarkdownBlockView.swift
+  s_5c24cc7d657e9b::t_9a45ce762b89de 20-23,26,30-31,38,140-160,323
+Schrift/Features/Editor/MarkdownTable.swift
+  s_5c24cc7d657e9b::t_cb5ffd1ec87852 164,168,170
+SchriftTests/Features/Editor/MarkdownBlockViewTests.swift
+  s_5c24cc7d657e9b::t_b1c8032481f7bf 84-94,96-109,111-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "903240d83c2c2a365d72b87188424bf7f736b9eb",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
