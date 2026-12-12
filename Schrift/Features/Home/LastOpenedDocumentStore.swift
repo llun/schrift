@@ -12,10 +12,10 @@ enum LastOpenedDocumentRestore: Equatable {
 
 /// The restore decision, pure so it can be tested without a view.
 ///
-/// The loaded lists are deliberately not consulted: a remembered document may be a subpage, a
-/// row past the first page, or a search result, so "not in the lists" is no evidence it is
-/// gone. The editor loads it by id, and its own 404/403 path forgets it. Only a queued
-/// deletion is a real "gone" signal — opening it would show the struck-through read-only page.
+/// The loaded lists are deliberately not an existence check: a remembered document may be a
+/// subpage, a row past the first page, or a search result, so "not in the lists" is no
+/// evidence it is gone — the restorer fetches its real `Document` by id instead. Only a
+/// queued deletion is a real local "gone" signal.
 func lastOpenedDocumentRestore(
     remembered: UUID?, isPendingDelete: (UUID) -> Bool
 ) -> LastOpenedDocumentRestore {
@@ -65,6 +65,16 @@ final class LastOpenedDocumentStore {
         saveEntries(entries)
     }
 
+    /// Drops the entry only if it still names `documentID`, so a stale 404/403 from an
+    /// in-flight restore never wipes a newer document the user selected meanwhile.
+    func forget(documentID: UUID, serverOrigin: String) {
+        guard let key = accountKey(serverOrigin: serverOrigin) else { return }
+        var entries = loadEntries()
+        guard entries[key] == documentID else { return }
+        entries.removeValue(forKey: key)
+        saveEntries(entries)
+    }
+
     func removeAll() {
         userDefaults.removeObject(forKey: Self.key)
     }
@@ -104,24 +114,61 @@ final class LastOpenedDocumentRestorer {
         self.store = store
     }
 
-    /// The document to select now, or nil. Forgets a remembered document whose deletion is
-    /// queued, and returns nil for it.
+    /// Resolves the last document opened on this account and server into its real `Document`
+    /// row, or nil to keep the blank page.
+    ///
+    /// Reuses a row the loaded lists or cache already hold; otherwise fetches the real document
+    /// by id (`GET documents/{id}/`, wrapped in `DocsAPIClient.refusalRead`) so no synthetic row
+    /// is ever fabricated. A JSON 404/403 forgets it; any transient or offline failure keeps it
+    /// remembered for the next launch. A selection already on screen — or made while the fetch
+    /// is in flight — wins and drops the result.
     func restore(
-        serverOrigin: String, hasSelection: Bool, isPendingDelete: (UUID) -> Bool
-    ) -> UUID? {
+        serverOrigin: String,
+        client: DocsAPIClient,
+        isOffline: @MainActor () -> Bool = { false },
+        hasSelection: @MainActor () -> Bool,
+        isPendingDelete: @MainActor (UUID) -> Bool,
+        knownDocument: @MainActor (UUID) -> Document?,
+        signIn: (@Sendable () -> Bool)? = nil
+    ) async -> Document? {
         guard !Self.attempted else { return nil }
         Self.attempted = true
-        guard !hasSelection else { return nil }
-        switch lastOpenedDocumentRestore(
-            remembered: store.documentID(serverOrigin: serverOrigin), isPendingDelete: isPendingDelete)
-        {
+        guard !hasSelection() else { return nil }
+        let remembered = store.documentID(serverOrigin: serverOrigin)
+        let pendingDelete = remembered.map(isPendingDelete) ?? false
+        let documentID: UUID
+        switch lastOpenedDocumentRestore(remembered: remembered, isPendingDelete: { _ in pendingDelete }) {
         case .none:
             return nil
         case .forget:
             store.forget(serverOrigin: serverOrigin)
             return nil
-        case .open(let documentID):
-            return documentID
+        case .open(let id):
+            documentID = id
+        }
+        if let known = knownDocument(documentID) {
+            return known
+        }
+        guard !isOffline() else { return nil }
+        do {
+            let fetched = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                try await client.document(documentID: documentID)
+            }
+            guard !Task.isCancelled, signIn?() != false, !isOffline(), !hasSelection(),
+                fetched.id == documentID
+            else { return nil }
+            if isPendingDelete(documentID) {
+                store.forget(documentID: documentID, serverOrigin: serverOrigin)
+                return nil
+            }
+            return fetched
+        } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+            if !Task.isCancelled, signIn?() != false, !isOffline(), !hasSelection() {
+                store.forget(documentID: documentID, serverOrigin: serverOrigin)
+            }
+            return nil
+        } catch {
+            return nil
         }
     }
 
@@ -136,5 +183,9 @@ final class LastOpenedDocumentRestorer {
 
     func forget(serverOrigin: String) {
         store.forget(serverOrigin: serverOrigin)
+    }
+
+    func forget(documentID: UUID, serverOrigin: String) {
+        store.forget(documentID: documentID, serverOrigin: serverOrigin)
     }
 }

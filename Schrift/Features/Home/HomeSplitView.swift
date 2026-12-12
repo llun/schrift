@@ -65,11 +65,12 @@ struct HomeSplitView: View {
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.
             .onChange(of: signInGeneration) { makeTree() }
-            // Reopen the remembered document before the list arrives: it is opened by id, so
-            // nothing here waits for a fetch.
+            // Reopen the remembered document in parallel with the sidebar refresh: a listed or
+            // cached row opens immediately; an unlisted one fetches its real metadata by id.
             .task {
-                restoreLastOpenedDocument()
-                await viewModel.loadIfStale()
+                async let load: Void = viewModel.loadIfStale()
+                await restoreLastOpenedDocument()
+                _ = await load
             }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
@@ -184,38 +185,38 @@ struct HomeSplitView: View {
     }
 
     /// Reopens the last document opened on this account and server, once per process. A
-    /// selection already on screen — a deep link, a shared document, the user's own tap — wins.
-    private func restoreLastOpenedDocument() {
-        let userID = viewModel.signedInUser.userID
+    /// selection already on screen — or made while an unlisted document's fetch is in flight —
+    /// wins.
+    private func restoreLastOpenedDocument() async {
         guard
-            let documentID = lastOpened.restore(
+            let document = await lastOpened.restore(
                 serverOrigin: serverOrigin,
-                hasSelection: selectedRoute != nil,
+                client: viewModel.client,
+                isOffline: { viewModel.availability.isOffline },
+                hasSelection: { selectedRoute != nil },
                 isPendingDelete: {
                     viewModel.saveCoordinator.isListablePendingDelete(
-                        documentID: $0, currentUserID: userID)
-                }
+                        documentID: $0, currentUserID: viewModel.signedInUser.userID)
+                },
+                knownDocument: { knownDocument(for: $0) },
+                signIn: viewModel.saveCoordinator.signInIsCurrent?()
             )
         else { return }
-        restoredDocumentID = documentID
-        selectedRoute = DocumentEditorRoute(document: restoredRow(for: documentID))
+        restoredDocumentID = document.id
+        selectedRoute = DocumentEditorRoute(document: document)
     }
 
-    /// The remembered document's row: the list's own when it has one, else a synthetic row.
-    /// The document may be a subpage, a row past the first page, or a search result, so the
-    /// editor loads it by id. `abilities.update` is optimistic like a local document's: the
-    /// editor asks the server and downgrades a reader, and a 404/403 lands in `onUnavailable`.
-    private func restoredRow(for documentID: UUID) -> Document {
-        let cached = viewModel.signedInUser.userID.map { viewModel.cache.documents(fetchedFor: $0) } ?? []
-        let documents = viewModel.pinnedDocuments + viewModel.recentDocuments + cached
-        if let row = documents.first(where: { $0.id == documentID }) { return row }
-        var abilities = DocumentAbilities()
-        abilities.update = true
-        return Document(
-            id: documentID, title: nil, excerpt: nil, abilities: abilities,
-            linkReach: .restricted, linkRole: .reader, isFavorite: false,
-            depth: 1, numchild: 0, path: "", createdAt: Date(), updatedAt: Date(),
-            userRole: .owner, creator: nil)
+    /// The real `Document` row already held by the loaded lists or account-scoped cache, or nil
+    /// so the restorer fetches it from the server rather than fabricating a synthetic row.
+    private func knownDocument(for documentID: UUID) -> Document? {
+        let loaded =
+            viewModel.pinnedDocuments + viewModel.recentDocuments
+            + (sharedViewModel?.documents ?? [])
+        if let row = loaded.first(where: { $0.id == documentID }) { return row }
+        guard let userID = viewModel.signedInUser.userID,
+            let cached = viewModel.cache.documents(fetchedFor: userID).first(where: { $0.id == documentID })
+        else { return nil }
+        return viewModel.saveCoordinator.pins.applyingFlags([cached], ownerUserID: userID, fetchedAt: -1).first
     }
 
     /// The restored document was refused (404/403): show today's blank page and forget it,
@@ -224,7 +225,7 @@ struct HomeSplitView: View {
         guard restoredDocumentID == documentID else { return }
         restoredDocumentID = nil
         selectedRoute = nil
-        lastOpened.forget(serverOrigin: serverOrigin)
+        lastOpened.forget(documentID: documentID, serverOrigin: serverOrigin)
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.

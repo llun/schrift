@@ -377,12 +377,18 @@
   by the signed-in account's id plus the normalised server origin (no account known: nothing
   read or saved), so one account never reopens another's document. `lastOpenedDocumentRestore`
   is the pure decision: nothing remembered does nothing; a document whose deletion is queued is
-  forgotten; otherwise it opens. The loaded lists are deliberately not consulted — a remembered
-  document may be a subpage, a row past the first page, or a search result — so the editor loads
-  it by id and its own 404/403 path forgets it and shows the blank page. A selection already on
-  screen (a deep link, a shared document, the user's tap) wins, and the restore runs once per
-  process, not per view: a split view rebuilt by a size-class change does not restore again.
-  **Cleared on sign-out** in RootView's `onSignOut` beside the reading positions.
+  forgotten; otherwise it resolves to the real `Document` row — never a synthetic one.
+  `LastOpenedDocumentRestorer.restore` reuses a row the loaded lists or account-scoped cache
+  already hold (and if the editor's own server load later returns 404/403, `onUnavailable`
+  forgets it and returns to the blank page); otherwise — for a subpage, a row past the first
+  page, or a search result — it fetches the real document by id (`GET documents/{id}/` via
+  `DocsAPIClient.refusalRead`). A JSON 404/403 forgets it and keeps the blank page; any
+  transient or offline failure keeps the blank page and leaves it remembered for the next
+  launch. A selection already on screen (a deep link, a shared document) or made while the
+  fetch is in flight wins (dropping the fetch result without touching the new selection), and
+  the restore runs once per process, not per view: a split view rebuilt by a size-class change
+  does not restore again. **Cleared on sign-out** in RootView's `onSignOut` beside the reading
+  positions.
 - **Recent searches** (`RecentSearchesStore`, `dev.llun.Schrift.recentSearches.<user id>`)
   are what one person typed: one list per account, nothing shown or stored while the
   account is unknown, and `SessionStore` clears every list on an account change (the same
