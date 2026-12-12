@@ -195,6 +195,85 @@ enum AttributedDocumentProjection {
         }
     }
 
+    /// List items tighten to `EditorBlockMetrics.listItemSpacing` between consecutive
+    /// items while keeping `blockSpacing` before and after the run.
+    static func isListItem(_ block: BlockSnapshot) -> Bool {
+        guard !isPlaceholder(block) else { return false }
+        switch block.node {
+        case "bulletListItem", "numberedListItem", "checkListItem", "toggleListItem":
+            return true
+        default:
+            return false
+        }
+    }
+
+    static func headingLevel(of block: BlockSnapshot) -> Int? {
+        guard !isPlaceholder(block), block.node == "heading" else { return nil }
+        if case .int(let level)? = block.props.first(where: { $0.key == "level" })?.value {
+            return level
+        }
+        return 3
+    }
+
+    static func lineHeightMultiple(for block: BlockSnapshot) -> CGFloat? {
+        guard !isPlaceholder(block) else { return nil }
+        switch block.node {
+        case "heading":
+            return EditorBlockMetrics.headingLineHeightMultiple
+        case "paragraph", "bulletListItem", "numberedListItem", "checkListItem", "toggleListItem", "quote", "callout":
+            return EditorBlockMetrics.bodyLineHeightMultiple
+        default:
+            return nil
+        }
+    }
+
+    private static func outerSpacingAfter(_ block: BlockSnapshot, followedBy next: BlockSnapshot?) -> CGFloat {
+        if headingLevel(of: block) != nil {
+            return EditorBlockMetrics.headingSpacingAfter
+        }
+        if isListItem(block), let next, isListItem(next) {
+            return EditorBlockMetrics.listItemSpacing
+        }
+        return EditorBlockMetrics.blockSpacing
+    }
+
+    /// Paragraph spacing before and after `block` (outer rhythm plus any inner chrome
+    /// padding for quote, callout and code blocks). Shared by `attributedBlock` and
+    /// `NativeTextSurface.refreshBlockSpacing` so incremental patches stay equal to a
+    /// fresh projection.
+    @MainActor
+    static func blockVerticalSpacing(
+        for block: BlockSnapshot, previous: BlockSnapshot?, next: BlockSnapshot?, traits: UITraitCollection
+    ) -> (before: CGFloat, after: CGFloat) {
+        guard !isPlaceholder(block) else {
+            return (0, EditorBlockMetrics.blockSpacing)
+        }
+        let afterOuter = outerSpacingAfter(block, followedBy: next)
+        var before: CGFloat = 0
+        var after = afterOuter
+        if let level = headingLevel(of: block), let previous {
+            let previousOuter = outerSpacingAfter(previous, followedBy: block)
+            before = max(0, EditorBlockMetrics.headingSpacingBefore(level: level) - previousOuter)
+        }
+        let padding = EditorBlockMetrics.decorationPadding
+        switch block.node {
+        case "quote":
+            before += EditorBlockMetrics.quoteVerticalPadding
+            after += EditorBlockMetrics.quoteVerticalPadding
+        case "callout":
+            before += padding
+            after += padding
+        case "codeBlock":
+            // The language control sits in a header row above the first line.
+            before += UIFontMetrics(forTextStyle: .body).scaledValue(
+                for: NativeBlockMetrics.codeHeaderHeight, compatibleWith: traits)
+            after += padding
+        default:
+            break
+        }
+        return (before, after)
+    }
+
     @MainActor
     static func attributedString(
         blocks: [BlockSnapshot], traits: UITraitCollection = .current,
@@ -202,9 +281,14 @@ enum AttributedDocumentProjection {
         geometry: NativeAttachmentGeometry = NativeAttachmentGeometry()
     ) -> NSAttributedString {
         let result = NSMutableAttributedString(string: "")
-        for (block, number) in zip(blocks, listNumbers(in: blocks)) {
+        let numbers = listNumbers(in: blocks)
+        for index in blocks.indices {
+            let previous = index > 0 ? blocks[index - 1] : nil
+            let next = index + 1 < blocks.count ? blocks[index + 1] : nil
             result.append(
-                attributedBlock(block, traits: traits, labels: labels, listNumber: number, geometry: geometry))
+                attributedBlock(
+                    blocks[index], traits: traits, labels: labels, listNumber: numbers[index], geometry: geometry,
+                    previous: previous, next: next))
         }
         return result
     }
@@ -214,19 +298,23 @@ enum AttributedDocumentProjection {
     @MainActor
     static func attributedBlock(
         _ block: BlockSnapshot, traits: UITraitCollection, labels: NativeEditorLabels = NativeEditorLabels(),
-        listNumber: Int? = nil, geometry: NativeAttachmentGeometry = NativeAttachmentGeometry()
+        listNumber: Int? = nil, geometry: NativeAttachmentGeometry = NativeAttachmentGeometry(),
+        previous: BlockSnapshot? = nil, next: BlockSnapshot? = nil
     ) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.paragraphSpacing = DocsSpacing.spaceSM
+        let verticalSpacing = blockVerticalSpacing(for: block, previous: previous, next: next, traits: traits)
+        paragraph.paragraphSpacingBefore = verticalSpacing.before
+        paragraph.paragraphSpacing = verticalSpacing.after
         switch block.props.first(where: { $0.key == "textAlignment" })?.value {
         case .string("center"): paragraph.alignment = .center
         case .string("right"): paragraph.alignment = .right
         case .string("justify"): paragraph.alignment = .justified
         default: paragraph.alignment = .natural
         }
+        let baseFont = font(block: block, marks: [], traits: traits)
         var base: [NSAttributedString.Key: Any] = [
             .nativeBlockID: block.id, .nativeBlockType: block.node,
-            .font: font(block: block, marks: [], traits: traits),
+            .font: baseFont,
             .foregroundColor: UIColor.label, .paragraphStyle: paragraph,
         ]
         let result = NSMutableAttributedString(string: "")
@@ -247,6 +335,8 @@ enum AttributedDocumentProjection {
             attributes[.attachment] = attachment
             result.append(NSAttributedString(string: attachmentCharacter, attributes: attributes))
         } else {
+            paragraph.lineSpacing = EditorBlockMetrics.leading(
+                for: baseFont, multiple: lineHeightMultiple(for: block))
             chrome(block, listNumber: listNumber, traits: traits, paragraph: paragraph, into: &base)
             for run in block.runs {
                 if let inline = run.inlineObject {
@@ -345,21 +435,14 @@ enum AttributedDocumentProjection {
             attributes[.nativeChecked] = prop("checked") == .bool(true)
         case "quote":
             indent(EditorBlockMetrics.quoteBarWidth + padding, trailing: padding)
-            paragraph.paragraphSpacingBefore = EditorBlockMetrics.quoteVerticalPadding
-            paragraph.paragraphSpacing += EditorBlockMetrics.quoteVerticalPadding
         case "callout":
             indent(scaled(NativeBlockMetrics.listGutter) + padding, trailing: padding)
-            paragraph.paragraphSpacingBefore = padding
-            paragraph.paragraphSpacing += padding
             if case .string(let emoji)? = prop("emoji") { attributes[.nativeCalloutEmoji] = emoji }
             if case .string(let name)? = prop("backgroundColor"), backgroundColors[name] != nil {
                 attributes[.nativeCalloutBackground] = name
             }
         case "codeBlock":
             indent(padding, trailing: padding)
-            // The language control sits in a header row above the first line.
-            paragraph.paragraphSpacingBefore = scaled(NativeBlockMetrics.codeHeaderHeight)
-            paragraph.paragraphSpacing += padding
             paragraph.lineBreakMode = .byCharWrapping
             if case .string(let language)? = prop("language") { attributes[.nativeCodeLanguage] = language }
         case "divider", "pageBreak":

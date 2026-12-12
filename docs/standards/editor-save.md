@@ -131,7 +131,7 @@
     padding pairs grow the target and give every point back, so callers without a
     toggle callback occupy identical space. It is 24pt — the document's one
     touchable adornment. Horizontal growth uses `checkboxHitPadding`; vertical
-    growth uses `checkboxVerticalHitPadding`, half the block gap, so targets fit
+    growth uses `checkboxVerticalHitPadding`, up to half the row gap, so targets fit
     the row pitch without overlap. Check real taps near adjacent-row boundaries,
     not just the dimensions of an isolated padded glyph. The normal scheme includes
     `SchriftChecklistUITests/ChecklistHitTests` for those actual row-edge taps.

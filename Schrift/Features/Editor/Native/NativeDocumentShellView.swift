@@ -693,29 +693,36 @@ struct NativeDocumentShellView: View {
                     EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
                         - EditorBlockMetrics.blockSpacing)
 
-                VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
-                        if case .image(let alt, let url) = block.kind,
-                            let display = viewModel.pendingAttachmentDisplay(forPlaceholderURL: url)
-                        {
-                            PendingAttachmentImageView(
-                                alt: alt,
-                                display: display,
-                                showsActions: false,
-                                onRetry: {},
-                                onRemove: {}
-                            )
-                            .padding(.leading, EditorBlockMetrics.listIndentInset(block.indent))
-                        } else {
-                            MarkdownBlockView(
-                                block: block,
-                                serverOrigin: serverOrigin,
-                                numberedIndex: numbering[index],
-                                isOffline: isOffline,
-                                onToggleChecklist: nil,
-                                onTapText: nil
-                            )
+                        let topSpacing: CGFloat =
+                            index == 0
+                            ? 0
+                            : EditorBlockMetrics.interBlockSpacing(from: blocks[index - 1].kind, to: block.kind)
+                        Group {
+                            if case .image(let alt, let url) = block.kind,
+                                let display = viewModel.pendingAttachmentDisplay(forPlaceholderURL: url)
+                            {
+                                PendingAttachmentImageView(
+                                    alt: alt,
+                                    display: display,
+                                    showsActions: false,
+                                    onRetry: {},
+                                    onRemove: {}
+                                )
+                                .padding(.leading, EditorBlockMetrics.listIndentInset(block.indent))
+                            } else {
+                                MarkdownBlockView(
+                                    block: block,
+                                    serverOrigin: serverOrigin,
+                                    numberedIndex: numbering[index],
+                                    isOffline: isOffline,
+                                    onToggleChecklist: nil,
+                                    onTapText: nil
+                                )
+                            }
                         }
+                        .padding(.top, topSpacing)
                     }
                 }
                 .textSelection(.enabled)

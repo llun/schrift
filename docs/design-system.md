@@ -1960,3 +1960,20 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > runtime the helper falls back to the system font, so a missing Charter never
 > breaks the page. `DocsTypographySpecTests` pins the family, the bold/italic
 > faces, the monospaced code face and the unchanged sizes.
+
+> **Revised: 2026-12-12 (reading rhythm).** Page text gets more breathing room on
+> both the native editor and the read-only page across iPhone, iPad and Mac,
+> driven from one set of tokens in `EditorBlockMetrics` (`EditorBlockStyle.swift`):
+> body prose (paragraphs, list items, quotes and callouts) uses
+> `bodyLineHeightMultiple` (`1.4` — 24pt at iOS 17pt, 28pt at Mac 20pt, scaling
+> with Dynamic Type), headings use `headingLineHeightMultiple` (`1.2`, floored at
+> `font.lineHeight` so Charter never clips), and code blocks keep their natural
+> line height. Headings take more space above than below: H1 40pt (`spaceXL`),
+> H2 32pt (`spaceLG`), H3+ 24pt (`spaceMD`) above (0pt at index 0 under
+> `headerToBodySpacing`), and 8pt (`spaceXS`) below. Paragraphs keep 12pt
+> (`spaceSM`), while consecutive list items tighten to 4pt (`space3xs`) inside a
+> run and return to 12pt before and after it; `checkboxVerticalHitPadding`
+> keeps the checkbox target at that row pitch. Both surfaces add the extra as line
+> spacing (`EditorBlockMetrics.leading`), so they draw the same line pitch and
+> inter-block gaps. `ReadingRhythmTests` pins the tokens, projection attributes,
+> surface agreement and caret/selection hit-testing.

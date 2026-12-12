@@ -230,7 +230,8 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         isApplyingPatch = true
         storage.beginEditing()
         defer { storage.endEditing() }
-        // Text edits never move a block, so only other changes renumber lists.
+        // Text edits never move a block, so only other changes, and a text edit whose settled block
+        // has another type or fidelity, renumber lists and respace neighbours.
         var renumbers = false
         for change in patch.changes {
             if case .text = change {} else { renumbers = true }
@@ -256,6 +257,13 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
                     if AttributedDocumentProjection.isPlaceholder(blocks[position])
                         || AttributedDocumentProjection.isPlaceholder(fresh) || predicted != fresh
                     {
+                        let old = blocks[position]
+                        if old.node != fresh.node || old.props != fresh.props
+                            || AttributedDocumentProjection.isPlaceholder(old)
+                                != AttributedDocumentProjection.isPlaceholder(fresh)
+                        {
+                            renumbers = true
+                        }
                         replace(at: position, with: fresh)
                         continue
                     }
@@ -342,7 +350,8 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         }
         if renumbers {
             renumberLists()
-            // Only a non-text patch moves, adds or retypes a block.
+            refreshBlockSpacing()
+            // Only these patches move, add or retype a block.
             foldChanged = refreshFolding()
         }
     }
@@ -653,6 +662,35 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         }
     }
 
+    /// Spacing between blocks depends on neighbours (consecutive list items tighten,
+    /// headings carry space above except at index 0). Only the paragraph style attribute
+    /// is updated where it changed: no text changes, so UIKit's selection stays put.
+    private func refreshBlockSpacing() {
+        for position in blocks.indices {
+            let block = blocks[position]
+            let previous = position > 0 ? blocks[position - 1] : nil
+            let next = position + 1 < blocks.count ? blocks[position + 1] : nil
+            let expected = AttributedDocumentProjection.blockVerticalSpacing(
+                for: block, previous: previous, next: next, traits: traits)
+            let range = rangeIndex.entries[position].range
+            // A text edit in the same patch may have restyled only its own slice of the block.
+            var styled = NSRange()
+            guard range.length > 0,
+                let current = storage.attribute(
+                    .paragraphStyle, at: range.location, longestEffectiveRange: &styled, in: range)
+                    as? NSParagraphStyle
+            else { continue }
+            if styled != range || current.paragraphSpacingBefore != expected.before
+                || current.paragraphSpacing != expected.after
+            {
+                guard let updated = current.mutableCopy() as? NSMutableParagraphStyle else { continue }
+                updated.paragraphSpacingBefore = expected.before
+                updated.paragraphSpacing = expected.after
+                storage.addAttribute(.paragraphStyle, value: updated, range: range)
+            }
+        }
+    }
+
     /// The block's slice, numbered by the run of numbered siblings it ends
     /// (and, in preorder, their children between them).
     private func rendered(_ block: BlockSnapshot, at position: Int) -> NSAttributedString {
@@ -664,9 +702,12 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
             first -= 1
         }
         let run = Array(blocks[first..<position]) + [block]
+        let previous = position > 0 ? blocks[position - 1] : nil
+        let next = position + 1 < blocks.count ? blocks[position + 1] : nil
         return AttributedDocumentProjection.attributedBlock(
             block, traits: traits, labels: labels,
-            listNumber: AttributedDocumentProjection.listNumbers(in: run).last ?? nil, geometry: attachmentGeometry)
+            listNumber: AttributedDocumentProjection.listNumbers(in: run).last ?? nil, geometry: attachmentGeometry,
+            previous: previous, next: next)
     }
 
     private func applyText(_ deltas: [TextDelta], at position: Int) {

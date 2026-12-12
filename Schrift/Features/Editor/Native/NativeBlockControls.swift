@@ -625,10 +625,11 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             }
             return true
         }
-        // Dense checklist rows sit closer than a 44 pt target, so neighbouring checkboxes
+        // Dense list rows sit closer than a 44 pt target, so neighbouring checkboxes and toggles
         // overlap. Each shrinks to the half-gap toward its nearest overlapping neighbour on
         // both sides, so the target never crosses the midpoint and the box stays on its row.
-        let placed = visibleChecks.compactMap { checkboxes[$0] }.sorted { $0.frame.midY < $1.frame.midY }
+        let placed = (visibleChecks.compactMap { checkboxes[$0] } + visibleToggles.compactMap { toggleButtons[$0] })
+            .sorted { $0.frame.midY < $1.frame.midY }
         let frames = placed.map(\.frame)
         for (index, button) in placed.enumerated() {
             var half = frames[index].height / 2

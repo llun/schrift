@@ -2403,6 +2403,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             $1
         }
         typing[.link] = nil
+        // UIKit keeps the old block's paragraph style when the block changes type under a still caret.
+        if let start = index.entry(for: block.id)?.range.location, start < view.textStorage.length {
+            typing[.paragraphStyle] = view.textStorage.attribute(.paragraphStyle, at: start, effectiveRange: nil)
+        }
         view.typingAttributes = typing
     }
 

@@ -38,6 +38,57 @@ enum EditorBlockMetrics {
     /// ten-block document pulled ~54pt upward on the swap.
     static let blockSpacing = DocsSpacing.spaceSM
 
+    // MARK: - Reading rhythm
+
+    /// Line-height multiple for body prose (paragraphs, list items, quotes, callouts).
+    static let bodyLineHeightMultiple: CGFloat = 1.4
+
+    /// Line-height multiple for headings (clamped at the font's natural line height).
+    static let headingLineHeightMultiple: CGFloat = 1.2
+
+    /// Space above headings by level (H1 40, H2 32, H3+ 24), so a heading sits closer
+    /// to what it introduces than to the section above.
+    static let heading1SpacingBefore = DocsSpacing.spaceXL
+    static let heading2SpacingBefore = DocsSpacing.spaceLG
+    static let heading3SpacingBefore = DocsSpacing.spaceMD
+
+    /// Space below any heading, tighter than `blockSpacing`.
+    static let headingSpacingAfter = DocsSpacing.spaceXS
+
+    /// Space between consecutive list items, smaller than `blockSpacing` so a list reads
+    /// as one group; `blockSpacing` still separates a list from surrounding blocks.
+    static let listItemSpacing = DocsSpacing.space3xs
+
+    static func headingSpacingBefore(level: Int) -> CGFloat {
+        switch level {
+        case 1: return heading1SpacingBefore
+        case 2: return heading2SpacingBefore
+        default: return heading3SpacingBefore
+        }
+    }
+
+    /// Space after each line that brings the font's natural line height to `multiple`, or 0 to keep it.
+    /// Both surfaces add it as line spacing: pinning TextKit 2's line height instead makes it
+    /// misjudge paragraphs it has not laid out, and a long page then jumps while it is read.
+    static func leading(for font: UIFont, multiple: CGFloat?) -> CGFloat {
+        guard let multiple else { return 0 }
+        return max(0, (font.pointSize * multiple).rounded() - font.lineHeight)
+    }
+
+    /// Outer vertical gap between two adjacent blocks on both the reading and editing surfaces.
+    static func interBlockSpacing(from previous: BlockKind, to current: BlockKind) -> CGFloat {
+        if case .heading(let level) = current {
+            return headingSpacingBefore(level: level)
+        }
+        if case .heading = previous {
+            return headingSpacingAfter
+        }
+        if blockHasAdornment(previous) && blockHasAdornment(current) {
+            return listItemSpacing
+        }
+        return blockSpacing
+    }
+
     /// The gap between a list adornment (bullet, number, checkbox) and its text.
     static let adornmentSpacing = DocsSpacing.spaceXS
 
@@ -60,7 +111,9 @@ enum EditorBlockMetrics {
     /// checkable.
     static let checkboxHitPadding = DocsSpacing.spaceSM
 
-    static let checkboxVerticalHitPadding = blockSpacing / 2
+    /// Grows the checkbox's half-height layout frame to the row pitch: the rest of the glyph's
+    /// size, plus half the gap to each neighbour.
+    static let checkboxVerticalHitPadding = checkboxSize / 4 + listItemSpacing / 2
 
     /// The quote's leading accent bar.
     static let quoteBarWidth: CGFloat = 4
@@ -150,6 +203,8 @@ struct BlockTextAppearance: Equatable {
     let isStruckThrough: Bool
     let colorLightHex: UInt32
     let colorDarkHex: UInt32
+    /// Target line-height multiple, or `nil` to keep the font's natural line height (code).
+    let lineHeightMultiple: CGFloat?
 }
 
 func blockTextAppearance(for kind: BlockKind, text: String, theme: AppTheme = .white) -> BlockTextAppearance {
@@ -159,17 +214,20 @@ func blockTextAppearance(for kind: BlockKind, text: String, theme: AppTheme = .w
     case .heading(let level):
         return BlockTextAppearance(
             spec: headingSpec(level: level), design: nil, isItalic: false, isStruckThrough: false,
-            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary)
+            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary,
+            lineHeightMultiple: EditorBlockMetrics.headingLineHeightMultiple)
 
     case .quote:
         return BlockTextAppearance(
             spec: DocsTypographySpec.body, design: nil, isItalic: true, isStruckThrough: false,
-            colorLightHex: light.textSecondary, colorDarkHex: dark.textSecondary)
+            colorLightHex: light.textSecondary, colorDarkHex: dark.textSecondary,
+            lineHeightMultiple: EditorBlockMetrics.bodyLineHeightMultiple)
 
     case .checklistItem(let checked):
         return BlockTextAppearance(
             spec: DocsTypographySpec.body, design: nil, isItalic: false, isStruckThrough: checked,
-            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary)
+            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary,
+            lineHeightMultiple: EditorBlockMetrics.bodyLineHeightMultiple)
 
     case .codeBlock, .unknown:
         // The `.unknown` branch is why this takes the text: a prose `.unknown`
@@ -178,14 +236,21 @@ func blockTextAppearance(for kind: BlockKind, text: String, theme: AppTheme = .w
         return BlockTextAppearance(
             spec: monospaced ? DocsTypographySpec.code : DocsTypographySpec.body,
             design: monospaced ? .monospaced : nil, isItalic: false, isStruckThrough: false,
-            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary)
+            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary,
+            lineHeightMultiple: monospaced ? nil : EditorBlockMetrics.bodyLineHeightMultiple)
 
-    case .paragraph, .bulletItem, .numberedItem, .divider, .image, .attachment:
-        // `.divider`/`.image`/`.attachment` are leaves that host no text at all;
-        // grouped here only to keep the switch exhaustive with a sane default.
+    case .paragraph, .bulletItem, .numberedItem:
         return BlockTextAppearance(
             spec: DocsTypographySpec.body, design: nil, isItalic: false, isStruckThrough: false,
-            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary)
+            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary,
+            lineHeightMultiple: EditorBlockMetrics.bodyLineHeightMultiple)
+
+    case .divider, .image, .attachment:
+        // Leaves that host no text at all; grouped here to keep the switch exhaustive.
+        return BlockTextAppearance(
+            spec: DocsTypographySpec.body, design: nil, isItalic: false, isStruckThrough: false,
+            colorLightHex: light.textPrimary, colorDarkHex: dark.textPrimary,
+            lineHeightMultiple: nil)
     }
 }
 
@@ -317,8 +382,11 @@ extension VerticalAlignment {
 }
 
 func blockRowAlignment(_ kind: BlockKind) -> VerticalAlignment {
-    if case .checklistItem = kind { return .checklistFirstLine }
-    return .top
+    switch kind {
+    case .checklistItem: return .checklistFirstLine
+    case .bulletItem, .numberedItem: return .firstTextBaseline
+    default: return .top
+    }
 }
 
 enum EditorChecklistAlignment {
@@ -429,7 +497,7 @@ struct EditorBlockAdornment: View {
     /// paddings cancel, callers without a toggle callback occupy the same space
     /// as either surface's button.
     ///
-    /// Vertical padding consumes half the inter-row gap on each side. The
+    /// Vertical padding reaches half the inter-row gap on each side. The
     /// targets meet without overlapping, so tapping near a row boundary cannot
     /// arm its neighbour. The target's height is the row pitch; enforcing 44pt
     /// would need a taller row shared with the reading surface.
@@ -441,6 +509,9 @@ struct EditorBlockAdornment: View {
             .alignmentGuide(.checklistFirstLine) {
                 $0[.firstTextBaseline] - glyphCenter
             }
+            // The glyph's line box is taller than a text line: it overflows, so the text alone sets
+            // the row's height, as in the native editor. The alignment guide survives the frame.
+            .frame(height: checkboxSize / 2)
             .padding(.horizontal, EditorBlockMetrics.checkboxHitPadding)
             .padding(.vertical, EditorBlockMetrics.checkboxVerticalHitPadding)
             .contentShape(Rectangle())

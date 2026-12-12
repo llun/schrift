@@ -16,6 +16,7 @@ final class BlockEditorChecklistTests: XCTestCase {
     func testCheckboxButtonTargetFitsDenseRows() {
         let button = Button(action: {}) {
             MaterialSymbol(.check_box, size: 24)
+                .frame(height: EditorBlockMetrics.checkboxSize / 2)
                 .padding(.horizontal, EditorBlockMetrics.checkboxHitPadding)
                 .padding(.vertical, EditorBlockMetrics.checkboxVerticalHitPadding)
                 .contentShape(Rectangle())
@@ -26,22 +27,21 @@ final class BlockEditorChecklistTests: XCTestCase {
         let size = host.sizeThatFits(in: CGSize(width: 200, height: 200))
 
         XCTAssertGreaterThanOrEqual(size.width, DocsSpacing.rowMinHeight)
-        let bare = UIHostingController(rootView: MaterialSymbol(.check_box, size: 24))
-            .sizeThatFits(in: CGSize(width: 200, height: 200))
-        XCTAssertGreaterThan(size.height, bare.height)
-        XCTAssertLessThanOrEqual(size.height, bare.height + EditorBlockMetrics.blockSpacing + 0.5)
+        // One-line rows sit a 24pt line plus the list gap apart; the target fills that and no more.
+        XCTAssertEqual(size.height, 24 + EditorBlockMetrics.listItemSpacing, accuracy: 0.5)
     }
 
     /// Symmetric negative padding shrinks the layout footprint back to the glyph's
-    /// natural layout frame (~29pt for the 24pt symbol font) so that the row's
-    /// alignment with the adjacent text is preserved without inflating the row.
+    /// own frame, so the tap target never makes the row taller than its text.
     func testCheckboxSymmetricPaddingPreservesLayoutFootprint() {
         let symbolOnly = MaterialSymbol(.check_box, size: 24)
+            .frame(height: EditorBlockMetrics.checkboxSize / 2)
         let symbolHost = UIHostingController(rootView: symbolOnly)
         let symbolSize = symbolHost.sizeThatFits(in: CGSize(width: 200, height: 200))
 
         let adornment = Button(action: {}) {
             MaterialSymbol(.check_box, size: 24)
+                .frame(height: EditorBlockMetrics.checkboxSize / 2)
                 .padding(.horizontal, EditorBlockMetrics.checkboxHitPadding)
                 .padding(.vertical, EditorBlockMetrics.checkboxVerticalHitPadding)
                 .contentShape(Rectangle())
