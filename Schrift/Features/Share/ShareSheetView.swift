@@ -40,7 +40,7 @@ let shareLinkReachChoices: [ShareLinkReachChoice] = [
 ]
 
 /// The Share sheet's chrome: the Mac uses pull-down menus, a compact Copy link and a
-/// content-sized sheet with no grabber; iPhone and iPad keep the sheet as it was.
+/// fixed 440×600 form sheet with no grabber; iPhone and iPad keep the sheet as it was.
 struct ShareSheetChrome: Equatable {
     let usesMenus: Bool
     let copyLinkSize: ButtonSize
@@ -69,7 +69,7 @@ enum ShareSheetLayout {
     static let macHeight: CGFloat = 600
 }
 
-/// The Share sheet's presentation: on the Mac a content-sized sheet with no grabber;
+/// The Share sheet's presentation: on the Mac a fixed 440×600 form sheet with no grabber;
 /// iPhone and iPad keep the large detent and the drag indicator.
 struct ShareSheetPresentation: ViewModifier {
     func body(content: Content) -> some View {
