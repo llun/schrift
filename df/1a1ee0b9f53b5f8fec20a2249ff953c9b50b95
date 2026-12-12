@@ -1,0 +1,41 @@
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_b47043fef23327 136-140
+Schrift/Features/Editor/EditorBlockStyle.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 41-92,115,195-206,223-224,234-235,240-241,246-247,256-263,265-266,269-270,402-406
+Schrift/Features/Editor/MarkdownBlockView.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 326-327,333,336-337,396-427,429,431-443
+Schrift/Features/Editor/Native/NativeTextSurface.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 345,657-680,692-693,696-697
+SchriftTests/Features/Editor/Native/NativeTextSurfaceTests.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 52-53
+docs/standards/document-engine.md
+  s_5c24cc7d657e9b::t_b47043fef23327 608-610
+Schrift/Features/Editor/Native/AttributedDocumentProjection.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 198-284,292-295,297-299,309-310,313-315,322,325,346-353
+Schrift/Features/Editor/Native/NativeBlockFragment.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 37,41-42
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 686,688-713,715
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 2405
+docs/design-system.md
+  s_5c24cc7d657e9b::t_b47043fef23327 1930-1949
+SchriftTests/Features/Editor/ReadingRhythmTests.swift
+  s_5c24cc7d657e9b::t_b47043fef23327 1-346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df1a1ee0b9f53b5f8fec20a2249ff953c9b50b95",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
