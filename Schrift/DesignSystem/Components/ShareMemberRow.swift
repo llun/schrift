@@ -15,6 +15,13 @@ func shareMemberIsCurrentUser(_ member: ShareMember, currentUserID: UUID?) -> Bo
     return access.user?.id == currentUserID
 }
 
+/// A role the Mac pull-down offers, with its localized title.
+struct ShareRoleChoice: Identifiable {
+    let role: DocumentRole
+    let title: String
+    var id: DocumentRole { role }
+}
+
 struct ShareMemberRow: View {
     @Environment(\.docsTheme) private var theme
     let name: String
@@ -22,6 +29,11 @@ struct ShareMemberRow: View {
     var role: String = "Reader"
     var isCurrentUser: Bool = false
     var onTapRole: (() -> Void)? = nil
+    /// The Mac pull-down's roles and Remove; iPhone and iPad keep the button + dialog.
+    var roleChoices: [ShareRoleChoice] = []
+    var onSelectRole: ((DocumentRole) -> Void)? = nil
+    var removeTitle: String? = nil
+    var onRemove: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -55,22 +67,50 @@ struct ShareMemberRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: { onTapRole?() }) {
-                HStack(spacing: DocsSpacing.space4xs) {
-                    Text(role)
-                        .docsScaledFont(size: 14, weight: .medium, relativeTo: .subheadline)
-                        .foregroundStyle(theme.colors.textSecondary)
-                    MaterialSymbol(.expand_more, size: 18)
-                        .foregroundStyle(theme.colors.textSecondary)
+            roleControl
+        }
+        .padding(.horizontal, DocsSpacing.space3xs)
+        .padding(.vertical, DocsSpacing.spaceXS)
+    }
+
+    @ViewBuilder
+    private var roleControl: some View {
+        if DocsPlatform.isMac, !roleChoices.isEmpty || removeTitle != nil {
+            Menu {
+                ForEach(roleChoices) { choice in
+                    Button(choice.title) { onSelectRole?(choice.role) }
                 }
-                .frame(minHeight: DocsSpacing.rowMinHeight)
-                .contentShape(Rectangle())
+                if let removeTitle {
+                    Divider()
+                    Button(removeTitle, role: .destructive) { onRemove?() }
+                }
+            } label: {
+                roleLabel
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(loc.format(.sharemember_role_a11y, role))
+            .accessibilityHint(loc[.sharemember_role_hint])
+        } else {
+            Button(action: { onTapRole?() }) {
+                roleLabel
             }
             .accessibilityLabel(loc.format(.sharemember_role_a11y, role))
             .accessibilityHint(loc[.sharemember_role_hint])
         }
-        .padding(.horizontal, DocsSpacing.space3xs)
-        .padding(.vertical, DocsSpacing.spaceXS)
+    }
+
+    private var roleLabel: some View {
+        HStack(spacing: DocsSpacing.space4xs) {
+            Text(role)
+                .docsScaledFont(size: 14, weight: .medium, relativeTo: .subheadline)
+                .foregroundStyle(theme.colors.textSecondary)
+            MaterialSymbol(.expand_more, size: 18)
+                .foregroundStyle(theme.colors.textSecondary)
+        }
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .contentShape(Rectangle())
     }
 }
 

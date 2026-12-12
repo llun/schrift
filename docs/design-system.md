@@ -1,5 +1,19 @@
 # iOS design update — tab pages, dark mode, localization
 
+> **Revised: 2026-12-11 — the Mac's Share sheet and outline are Mac controls.** On the Mac
+> (Catalyst) only, the Share sheet drops its iOS sheet mechanics: a member's role and the link
+> access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
+> `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
+> action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
+> `shareLinkReachChoices`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
+> indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
+> at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
+> the page; Escape closes it. iPhone and iPad
+> keep the confirmation dialogs, the full-width Copy link and the sheet. Implementation:
+> `ShareSheetView.swift` (`ShareSheetChrome`, `ShareSheetPresentation`), `ShareMemberRow.swift`,
+> `DocumentOutlineSheet.swift` (`DocumentOutlineLayout`, `OutlinePresentation`).
+
 > **Revised: 2026-11-03 — The large title stays drawn when the offline banner arrives.** Inserted
 > while Home was already up (after a pull to refresh, once the debounced banner showed), the banner
 > pushed the list's scroll view down and the bar stopped drawing the large title and subtitle. On
