@@ -32,7 +32,7 @@ func macSidebarNavigationTitle(_ title: String, isMac: Bool) -> String {
 }
 
 /// The Mac title bar: the system's row, with the window title hidden so the open document's title
-/// and sync state (a principal toolbar item) are the only title. iPhone and iPad keep their own bars.
+/// and sync state (a toolbar item) are the only title. iPhone and iPad keep their own bars.
 extension View {
     func macTitleBar() -> some View {
         #if targetEnvironment(macCatalyst)
@@ -62,6 +62,7 @@ extension View {
                     ToolbarItem(placement: .topBarLeading) {
                         MacSidebarToggleButton(action: action)
                     }
+                    .macTitleBarItem()
                 }
             }
         #else
@@ -78,7 +79,7 @@ extension View {
                 .onDisappear { configureTitleBars(hidden: false) }
         }
 
-        /// The window title stays hidden: the document's title is a principal toolbar item, and
+        /// The window title stays hidden: the document's title is a toolbar item of its own, and
         /// with no document open the title bar shows nothing. No toolbar is set, so the system
         /// carries the sidebar's and the open document's navigation items into the title bar row.
         private func configureTitleBars(hidden: Bool) {
@@ -88,8 +89,9 @@ extension View {
         }
     }
 
-    /// The Mac title bar's centre: the open document's title over its sync state, from the same
-    /// caption the document header uses. The item only exists in the document shell, so with no
+    /// The Mac title bar's title: the open document's title over its sync state, from the same
+    /// caption the document header uses. A leading item, since a principal one never reaches the
+    /// Mac's toolbar. The item only exists in the document shell, so with no
     /// document open the title bar shows nothing.
     struct MacTitleBarTitle: View {
         @Environment(\.docsTheme) private var theme
@@ -114,7 +116,7 @@ extension View {
                     lastSyncedAt: lastSyncedAt,
                     now: context.date,
                     locale: loc.locale)
-                VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(title)
                         .font(DocsFont.headline)
                         .foregroundStyle(theme.colors.textPrimary)
@@ -126,7 +128,7 @@ extension View {
                         .lineLimit(1)
                 }
                 // At most 40% of the detail column; the cap keeps a long title off the buttons.
-                .frame(maxWidth: 320)
+                .frame(maxWidth: 320, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -149,8 +151,8 @@ extension View {
         var body: some View {
             Button(action: action) {
                 Image(systemName: "sidebar.left")
+                    .macTitleBarCircle()
             }
-            .buttonBorderShape(.circle)
             .accessibilityLabel(loc[.mac_sidebar_toggle])
             .help(loc[.mac_sidebar_toggle])
             .toolbarIconTint()

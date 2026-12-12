@@ -200,6 +200,7 @@ struct DocumentListView: View {
                     NewDocumentToolbarButton(action: onNewDocument)
                         .disabled(viewModel.isCreatingDocument)
                 }
+                .macTitleBarItem()
             }
         }
         .task(id: viewModel.availability.token) {

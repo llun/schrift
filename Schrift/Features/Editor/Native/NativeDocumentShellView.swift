@@ -952,9 +952,10 @@ struct NativeDocumentShellView: View {
                 .accessibilityHidden(presentsPagesTree)
                 .toolbarIconTint()
             }
+            .macTitleBarItem()
         }
         #if targetEnvironment(macCatalyst)
-            ToolbarItem(placement: .principal) {
+            ToolbarItem(placement: .topBarLeading) {
                 MacTitleBarTitle(
                     title: viewModel.title,
                     hasUnsavedLocalContent: titleBarHasUnsavedLocalContent,
@@ -964,46 +965,25 @@ struct NativeDocumentShellView: View {
                     saveState: viewModel.saveState,
                     lastSyncedAt: viewModel.lastSyncedAt)
             }
-        #endif
-        // One button whose content switches, not an if/else of two: the Mac title bar can't turn a
-        // conditional item into a toolbar button and drew it as an empty stretched capsule instead.
-        ToolbarItem(placement: .topBarTrailing) {
-            let editing = effectiveNativeEditing
-            Button {
-                if editing { exitNativeEditing() } else { enterNativeEditing() }
-            } label: {
-                ToolbarIcon(editing ? .check : .edit, filled: editing)
-            }
-            .disabled(!editing && !canEditNative)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(loc[editing ? .editor_action_done : .editor_action_edit])
-            .help(loc[editing ? .editor_action_done : .editor_action_edit])
-            .accessibilityHidden(presentsPagesTree)
-            .toolbarIconTint(isSelected: editing)
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        if editorToolbarActions(
-            isEditing: effectiveNativeEditing, isLocal: viewModel.isLocalDocument, isOffline: isOffline
-        ).contains(.share) {
+            .macTitleBarItem()
+            // One item for all three: the Mac rebuilds its toolbar when items come and go, and left
+            // an empty stretched capsule where Share had been.
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    guard !isOffline else { return }
-                    isPresentingShareSheet = true
-                } label: {
-                    ToolbarIcon(.share)
+                HStack(spacing: DocsSpacing.spaceXS) {
+                    editButton
+                    if offersShare { shareButton }
+                    optionsMenu
                 }
-                .buttonBorderShape(.circle)
-                .accessibilityLabel(loc[.editor_action_share])
-                .help(loc[.editor_action_share])
-                .accessibilityHidden(presentsPagesTree)
-                .toolbarIconTint()
             }
+            .macTitleBarItem()
+        #else
+            ToolbarItem(placement: .topBarTrailing) { editButton }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            #if targetEnvironment(macCatalyst)
-                optionsMenu
-            #else
+            if offersShare {
+                ToolbarItem(placement: .topBarTrailing) { shareButton }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     isPresentingOptionsSheet = true
                 } label: {
@@ -1014,8 +994,43 @@ struct NativeDocumentShellView: View {
                 .help(loc[.editor_action_options])
                 .accessibilityHidden(presentsPagesTree)
                 .toolbarIconTint()
-            #endif
+            }
+        #endif
+    }
+
+    private var offersShare: Bool {
+        editorToolbarActions(
+            isEditing: effectiveNativeEditing, isLocal: viewModel.isLocalDocument, isOffline: isOffline
+        ).contains(.share)
+    }
+
+    private var editButton: some View {
+        let editing = effectiveNativeEditing
+        return Button {
+            if editing { exitNativeEditing() } else { enterNativeEditing() }
+        } label: {
+            ToolbarIcon(editing ? .check : .edit, filled: editing)
         }
+        .disabled(!editing && !canEditNative)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(loc[editing ? .editor_action_done : .editor_action_edit])
+        .help(loc[editing ? .editor_action_done : .editor_action_edit])
+        .accessibilityHidden(presentsPagesTree)
+        .toolbarIconTint(isSelected: editing)
+    }
+
+    private var shareButton: some View {
+        Button {
+            guard !isOffline else { return }
+            isPresentingShareSheet = true
+        } label: {
+            ToolbarIcon(.share)
+        }
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(loc[.editor_action_share])
+        .help(loc[.editor_action_share])
+        .accessibilityHidden(presentsPagesTree)
+        .toolbarIconTint()
     }
 
     /// The title bar's sync line, from the same caption the header uses.
@@ -1047,7 +1062,7 @@ struct NativeDocumentShellView: View {
                 ToolbarIcon(.more_horiz)
             }
             .menuIndicator(.hidden)
-            .buttonBorderShape(.circle)
+            .menuStyle(.button)
             .accessibilityLabel(loc[.editor_action_options])
             .help(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)

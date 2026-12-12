@@ -484,10 +484,10 @@
 > see docs/standards/design-system.md). Sheet close and search clear use that
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
-> `ToolbarIcon` template images, a circular system border and fixed spacers between
+> `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
 > separate glass surfaces. On the Mac the title bar's icons are neutral
 > (`textSecondary`, brand only for the selected Done state), the open document's
-> title and sync state sit in the centre, and the pages-tree button appears only
+> title and sync state sit at its leading edge, and the pages-tree button appears only
 > while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist

@@ -51,6 +51,7 @@ struct HomeSplitView: View {
                                 NewDocumentToolbarButton(action: createDocumentFromShared)
                                     .disabled(viewModel.isCreatingDocument)
                             }
+                            .macTitleBarItem()
                         }
                         .focusedSceneValue(
                             \.newDocument, viewModel.isCreatingDocument ? nil : { createDocumentFromShared() })
