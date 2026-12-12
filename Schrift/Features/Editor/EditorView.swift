@@ -112,6 +112,9 @@ struct SyncCaptionLabel: View {
     let offersRetry: Bool
     let text: String
     let retryAccessibilityLabel: String
+    /// The passive caption's colour; nil keeps `textTertiary`. The Mac header's
+    /// quiet line passes `textSecondary`.
+    var passiveColor: Color? = nil
     var onRetry: () -> Void
 
     var body: some View {
@@ -123,11 +126,11 @@ struct SyncCaptionLabel: View {
                     // The floor and the shape go on the **label**, exactly as
                     // `SaveStatusIndicator` puts them on its own. A plain
                     // `Button` hit-tests the shape its label draws, and a `Text`
-                    // draws one line — so a row floored at 44pt around this
-                    // leaves the target the ~16pt strip it always was. This is
-                    // the only affordance that unpins a document whose save
-                    // failed, so it is the last one that should be hard to hit.
-                    .frame(minHeight: DocsSpacing.rowMinHeight)
+                    // draws one line — so a row floored around this leaves the
+                    // target the ~16pt strip it always was. This is the only
+                    // affordance that unpins a document whose save failed, so it
+                    // is the last one that should be hard to hit.
+                    .frame(minHeight: DocsSpacing.controlHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -137,7 +140,7 @@ struct SyncCaptionLabel: View {
             // its own so the slot's height does not move when the state changes.
             Text(text)
                 .font(DocsFont.footnote)
-                .foregroundStyle(theme.colors.textTertiary)
+                .foregroundStyle(passiveColor ?? theme.colors.textTertiary)
         }
     }
 }
@@ -561,22 +564,27 @@ struct EditorLoadingPlaceholder: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
-            VStack(alignment: .leading, spacing: EditorBlockMetrics.titleToMetadataSpacing) {
+            VStack(alignment: .leading, spacing: EditorDocumentHeaderMetrics.titleToMetadataSpacing) {
                 SkeletonLine(fraction: 0.62, height: 28)
                 HStack(spacing: DocsSpacing.spaceXS) {
                     Skeleton(width: 76, height: 20, cornerRadius: DocsRadius.pill)
                     Skeleton(width: 92, height: 11)
                 }
-                .frame(minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+                .frame(
+                    minHeight: EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: DocsPlatform.isMac),
+                    alignment: .leading)
             }
-            .padding(.bottom, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
+            .padding(
+                .bottom,
+                EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                    - EditorBlockMetrics.blockSpacing)
 
             ForEach(Array(Self.bodyLineFractions.enumerated()), id: \.offset) { _, fraction in
                 SkeletonLine(fraction: fraction, height: 13)
             }
         }
         .padding(.horizontal, EditorBlockMetrics.gutter)
-        .padding(.top, DocsSpacing.spaceSM)
+        .padding(.top, EditorDocumentHeaderMetrics.topPadding(mac: DocsPlatform.isMac))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(loc[.common_loading])

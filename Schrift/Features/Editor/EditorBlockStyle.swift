@@ -77,12 +77,6 @@ enum EditorBlockMetrics {
     /// A divider's breathing room above and below.
     static let dividerVerticalPadding = DocsSpacing.spaceXS
 
-    /// Title → metadata row, inside the document header.
-    static let titleToMetadataSpacing = DocsSpacing.spaceXS
-
-    /// Document header → first block.
-    static let headerToBodySpacing = DocsSpacing.spaceMD
-
     /// How far each nesting level of a list item is inset from the one above.
     /// Roughly an adornment plus its gap, so a child's bullet sits under its
     /// parent's text, the way a nested list reads on the web.
