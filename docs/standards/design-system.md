@@ -182,6 +182,12 @@
   Material glyph. `MaterialSymbol` is `accessibilityHidden` (the glyph is a
   Private-Use-Area char with no spoken text), so every icon-only control must carry
   its own `.accessibilityLabel` and decorative icons rely on adjacent text.
+  **The Mac title bar is the one exception:** its sidebar toggle is the system
+  `sidebar.left` SF Symbol (the system's own window controls are SF Symbols too),
+  and its icons take the neutral `textSecondary` tint — brand only for the
+  selected Done state. The open document's title and sync state sit in the
+  centre as a principal toolbar item; the pages-tree button shows only while the
+  sidebar is collapsed.
 - Variant/state components use the **Style Resolver** pattern: plain `enum`s for
   the axes → an `Equatable` `XStyleHex` struct of **raw** values → a caseless
   `enum XStyleResolver { static func style(...) -> XStyleHex }`. The view converts

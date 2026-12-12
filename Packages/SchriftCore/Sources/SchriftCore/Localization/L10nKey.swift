@@ -71,6 +71,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Shared
     case shared_title = "shared.title"  // "Shared"
     case mac_sidebar_documents = "mac.sidebar.documents"  // "Documents" — the Mac sidebar's own-documents source
+    case mac_sidebar_toggle = "mac.sidebar.toggle"  // "Toggle Sidebar" — the Mac title bar's sidebar button
     case shared_count_one = "shared.count.one"  // "%d document"
     case shared_count_other = "shared.count.other"  // "%d documents"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.

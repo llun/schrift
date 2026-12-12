@@ -4,8 +4,35 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The Mac title bar: the app name after the window controls, in the row where the system draws
-/// the sidebar's and the open document's navigation items. iPhone and iPad keep their own bars.
+/// Where the Mac title bar's sidebar toggle lives: the sidebar column while it is open, the
+/// detail's leading edge once it is collapsed (the sidebar's own toolbar items go with it).
+enum MacSidebarToggleSlot: Equatable {
+    case sidebar
+    case detail
+    case none
+}
+
+/// The Mac draws its own sidebar toggle beside the window buttons, so it is in the sidebar column
+/// while that is open and in the detail once it is collapsed. iPhone and iPad keep the system one.
+func macSidebarToggleSlot(isMac: Bool, sidebarVisible: Bool) -> MacSidebarToggleSlot {
+    guard isMac else { return .none }
+    return sidebarVisible ? .sidebar : .detail
+}
+
+/// The pages tree duplicates the sidebar's tree, so the Mac shows its toolbar button only once the
+/// sidebar is collapsed. iPhone and iPad have no sidebar to duplicate.
+func macShowsPagesTreeButton(isMac: Bool, sidebarVisible: Bool) -> Bool {
+    !isMac || !sidebarVisible
+}
+
+/// The Mac sidebar's titlebar carries the toggle and the create action, not the app or section
+/// name. iPhone and iPad keep their navigation titles.
+func macSidebarNavigationTitle(_ title: String, isMac: Bool) -> String {
+    isMac ? "" : title
+}
+
+/// The Mac title bar: the system's row, with the window title hidden so the open document's title
+/// and sync state (a principal toolbar item) are the only title. iPhone and iPad keep their own bars.
 extension View {
     func macTitleBar() -> some View {
         #if targetEnvironment(macCatalyst)
@@ -14,48 +41,120 @@ extension View {
             self
         #endif
     }
+
+    /// Removes the system sidebar toggle on the Mac, where the title bar draws its own beside the
+    /// window buttons. iPhone and iPad keep the system one.
+    @ViewBuilder func macRemovesSystemSidebarToggle() -> some View {
+        #if targetEnvironment(macCatalyst)
+            toolbar(removing: .sidebarToggle)
+        #else
+            self
+        #endif
+    }
+
+    /// The Mac title bar's sidebar toggle, in the slot that is on screen.
+    @ViewBuilder func macSidebarToggle(
+        slot: MacSidebarToggleSlot, isVisible: Bool, action: @escaping () -> Void
+    ) -> some View {
+        #if targetEnvironment(macCatalyst)
+            toolbar {
+                if macSidebarToggleSlot(isMac: true, sidebarVisible: isVisible) == slot {
+                    ToolbarItem(placement: .topBarLeading) {
+                        MacSidebarToggleButton(action: action)
+                    }
+                }
+            }
+        #else
+            self
+        #endif
+    }
 }
 
 #if targetEnvironment(macCatalyst)
     private struct MacTitleBar: ViewModifier {
-        @Environment(\.docsTheme) private var theme
-
-        /// The title bar row the navigation items are carried into; the traffic lights sit centred in it.
-        private let height: CGFloat = 52
-        /// Clears the three window controls.
-        private let titleLeading: CGFloat = 86
-
         func body(content: Content) -> some View {
             content
-                .overlay(alignment: .top) {
-                    HStack {
-                        Text(appName)
-                            .font(DocsFont.headline)
-                            .foregroundStyle(theme.colors.textPrimary)
-                            .padding(.leading, titleLeading)
-                            .accessibilityHidden(true)
-                        Spacer()
-                    }
-                    .frame(height: height)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-                }
-                .onAppear { configureTitleBars(customRow: true) }
-                .onDisappear { configureTitleBars(customRow: false) }
+                .onAppear { configureTitleBars(hidden: true) }
+                .onDisappear { configureTitleBars(hidden: false) }
         }
 
-        private var appName: String {
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-                ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Schrift"
-        }
-
-        /// The window title stays hidden while signed in: the app name is drawn above, beside the
-        /// sidebar's own items. No toolbar is set, so the system carries the sidebar's and the
-        /// open document's navigation items into the title bar row itself.
-        private func configureTitleBars(customRow: Bool) {
+        /// The window title stays hidden: the document's title is a principal toolbar item, and
+        /// with no document open the title bar shows nothing. No toolbar is set, so the system
+        /// carries the sidebar's and the open document's navigation items into the title bar row.
+        private func configureTitleBars(hidden: Bool) {
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                scene.titlebar?.titleVisibility = customRow ? .hidden : .visible
+                scene.titlebar?.titleVisibility = hidden ? .hidden : .visible
             }
+        }
+    }
+
+    /// The Mac title bar's centre: the open document's title over its sync state, from the same
+    /// caption the document header uses. The item only exists in the document shell, so with no
+    /// document open the title bar shows nothing.
+    struct MacTitleBarTitle: View {
+        @Environment(\.docsTheme) private var theme
+        @Environment(LocalizationStore.self) private var loc
+
+        let title: String
+        let hasUnsavedLocalContent: Bool
+        let hasConflict: Bool
+        let showsOfflineStatus: Bool
+        let controlsOffline: Bool
+        let saveState: EditorViewModel.SaveState
+        let lastSyncedAt: Date?
+
+        var body: some View {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let caption = syncCaption(
+                    hasUnsavedLocalContent: hasUnsavedLocalContent,
+                    hasConflict: hasConflict,
+                    isOffline: showsOfflineStatus,
+                    controlsOffline: controlsOffline,
+                    saveState: saveState,
+                    lastSyncedAt: lastSyncedAt,
+                    now: context.date,
+                    locale: loc.locale)
+                VStack(spacing: 0) {
+                    Text(title)
+                        .font(DocsFont.headline)
+                        .foregroundStyle(theme.colors.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(resolved(caption.text))
+                        .font(DocsFont.caption)
+                        .foregroundStyle(theme.colors.textTertiary)
+                        .lineLimit(1)
+                }
+                // At most 40% of the detail column; the cap keeps a long title off the buttons.
+                .frame(maxWidth: 320)
+                .accessibilityElement(children: .combine)
+            }
+        }
+
+        private func resolved(_ text: SyncCaptionText) -> String {
+            switch text {
+            case .key(let key): return loc[key]
+            case .syncedAgo(let ago): return loc.format(.editor_sync_ago, ago)
+            }
+        }
+    }
+
+    /// The Mac title bar's sidebar toggle, in place of the system one so it sits beside the window
+    /// buttons instead of at the sidebar's divider.
+    struct MacSidebarToggleButton: View {
+        @Environment(LocalizationStore.self) private var loc
+
+        let action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                Image(systemName: "sidebar.left")
+            }
+            .buttonBorderShape(.circle)
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .accessibilityLabel(loc[.mac_sidebar_toggle])
+            .help(loc[.mac_sidebar_toggle])
+            .toolbarIconTint()
         }
     }
 #endif

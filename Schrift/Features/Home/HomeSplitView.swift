@@ -20,13 +20,15 @@ struct HomeSplitView: View {
 
     @State private var selectedRoute: DocumentEditorRoute?
     @State private var source: MacSidebarSource = .documents
+    /// The Mac title bar's own sidebar toggle drives this; the iPad keeps the system's.
+    @State private var columnVisibility: NavigationSplitViewVisibility = DocsPlatform.isMac ? .all : .automatic
     /// The Mac sidebar's subpages, shared by its Documents and Shared lists.
     @State private var tree: PagesTreeViewModel?
 
     @Environment(LocalizationStore.self) private var loc
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             VStack(spacing: 0) {
                 if let sharedViewModel {
                     MacSidebarSources(selection: $source)
@@ -57,6 +59,8 @@ struct HomeSplitView: View {
             }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             .macSidebarWidth()
+            .macRemovesSystemSidebarToggle()
+            .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
             .onAppear { if tree == nil { makeTree() } }
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.
@@ -73,45 +77,50 @@ struct HomeSplitView: View {
                 }
             }
         } detail: {
-            if let selectedRoute {
-                let selectedDocument = selectedRoute.document
-                EditorScreen(
-                    client: viewModel.client,
-                    documentID: selectedDocument.id,
-                    title: selectedDocument.title ?? loc[.common_untitled],
-                    saveCoordinator: viewModel.saveCoordinator,
-                    entryIntent: selectedRoute.entryIntent,
-                    diagnostics: viewModel.diagnostics,
-                    availability: viewModel.availability,
-                    reach: selectedDocument.linkReach,
-                    serverHost: serverHost,
-                    serverOrigin: serverOrigin,
-                    linkRole: selectedDocument.linkRole,
-                    initialIsFavorite: selectedDocument.isFavorite,
-                    pinRow: selectedDocument,
-                    onDeleted: {
-                        self.selectedRoute = nil
-                        Task { await viewModel.load() }
-                        refreshSharedList()
-                    },
-                    onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
-                    onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
-                    signInGeneration: signInGeneration
-                )
-                .id(selectedDocument.id)
-                // Unfolded, the iPhone Duo's crease can cross the detail even with the sidebar shown.
-                .foldClearance()
-            } else {
-                ContentUnavailableView {
-                    Label {
-                        Text(loc[.home_select_document])
-                    } icon: {
-                        MaterialSymbol(.description, size: 52)
+            Group {
+                if let selectedRoute {
+                    let selectedDocument = selectedRoute.document
+                    EditorScreen(
+                        client: viewModel.client,
+                        documentID: selectedDocument.id,
+                        title: selectedDocument.title ?? loc[.common_untitled],
+                        saveCoordinator: viewModel.saveCoordinator,
+                        entryIntent: selectedRoute.entryIntent,
+                        diagnostics: viewModel.diagnostics,
+                        availability: viewModel.availability,
+                        reach: selectedDocument.linkReach,
+                        serverHost: serverHost,
+                        serverOrigin: serverOrigin,
+                        linkRole: selectedDocument.linkRole,
+                        initialIsFavorite: selectedDocument.isFavorite,
+                        pinRow: selectedDocument,
+                        onDeleted: {
+                            self.selectedRoute = nil
+                            Task { await viewModel.load() }
+                            refreshSharedList()
+                        },
+                        onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
+                        onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
+                        sidebarVisible: columnVisibility != .detailOnly,
+                        signInGeneration: signInGeneration
+                    )
+                    .id(selectedDocument.id)
+                    // Unfolded, the iPhone Duo's crease can cross the detail even with the sidebar shown.
+                    .foldClearance()
+                } else {
+                    ContentUnavailableView {
+                        Label {
+                            Text(loc[.home_select_document])
+                        } icon: {
+                            MaterialSymbol(.description, size: 52)
+                        }
                     }
+                    .foldClearance()
+                    .background(theme.colors.surfacePage)
                 }
-                .foldClearance()
-                .background(theme.colors.surfacePage)
             }
+            .macRemovesSystemSidebarToggle()
+            .macSidebarToggle(slot: .detail, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
         }
         // The split view's own container shows through behind the status bar
         // and around the floating sidebar. Left alone it is the system
@@ -166,6 +175,11 @@ struct HomeSplitView: View {
         if source == .shared {
             Task { await sharedViewModel.loadIfStale(sessionGeneration: signInGeneration) }
         }
+    }
+
+    /// The Mac title bar's sidebar toggle: the sidebar column and the detail swap places.
+    private func toggleSidebar() {
+        columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
     }
 
     /// Creates a document and selects it — the split view's idiom for opening one.

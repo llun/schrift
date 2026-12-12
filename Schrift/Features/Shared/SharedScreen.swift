@@ -175,8 +175,8 @@ struct SharedScreen: View {
         .pendingDeleteUndoAlert(for: $documentPendingUndo) { document in
             viewModel.undoPendingDelete(document)
         }
-        .navigationTitle(loc[.shared_title])
-        .navigationSubtitle(serverHost)
+        .navigationTitle(macSidebarNavigationTitle(loc[.shared_title], isMac: DocsPlatform.isMac))
+        .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
         .task(
             id: SharedViewModel.LoadKey(token: viewModel.availability.token, sessionGeneration: signInGeneration)
         ) {

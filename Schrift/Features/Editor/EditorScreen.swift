@@ -17,6 +17,8 @@ struct EditorScreen: View {
     var onDeleted: (() -> Void)? = nil
     var onOpenDocument: ((Document) -> Void)? = nil
     var onCreatedDocument: ((Document) -> Void)? = nil
+    /// Whether the Mac sidebar is open; the pages-tree toolbar button is hidden while it is.
+    var sidebarVisible: Bool = true
     /// See `EditorView.signInGeneration`.
     var signInGeneration: Int = 0
 
@@ -54,6 +56,7 @@ struct EditorScreen: View {
         onDeleted: (() -> Void)? = nil,
         onOpenDocument: ((Document) -> Void)? = nil,
         onCreatedDocument: ((Document) -> Void)? = nil,
+        sidebarVisible: Bool = true,
         signInGeneration: Int = 0
     ) {
         let childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
@@ -85,6 +88,7 @@ struct EditorScreen: View {
         self.onDeleted = onDeleted
         self.onOpenDocument = onOpenDocument
         self.onCreatedDocument = onCreatedDocument
+        self.sidebarVisible = sidebarVisible
         self.signInGeneration = signInGeneration
     }
 
@@ -102,6 +106,7 @@ struct EditorScreen: View {
             onDeleted: onDeleted,
             onOpenDocument: onOpenDocument,
             onCreatedDocument: onCreatedDocument,
+            sidebarVisible: sidebarVisible,
             signInGeneration: signInGeneration
         )
         // A new model is a new editor: the old one disappears, flushing its edits under the
