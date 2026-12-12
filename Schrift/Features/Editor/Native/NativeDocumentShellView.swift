@@ -819,6 +819,7 @@ struct NativeDocumentShellView: View {
                         DocsButton(title: loc[.common_retry], variant: .secondary, action: retry)
                     }
                 }
+                .frame(maxWidth: .infinity)
 
                 subpagesSection
                     .padding(
