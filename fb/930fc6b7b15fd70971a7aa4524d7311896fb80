@@ -1,0 +1,47 @@
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_5c24cc7d657e9b::t_cbc43b014dcb99 74
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_5c24cc7d657e9b::t_6d23e46880af99 368
+Schrift/DesignSystem/Components/ToolbarIcon.swift
+  s_5c24cc7d657e9b::t_bec3876e061e26 14-17,19-20,25-51
+Schrift/Features/Editor/EditorScreen.swift
+  s_5c24cc7d657e9b::t_4f3e6ffab3827a 20-21,59,91,109
+Schrift/Features/Editor/EditorView.swift
+  s_5c24cc7d657e9b::t_96af1ca887f05d 308-309,345
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_5c24cc7d657e9b::t_effc1a9f604dea 272-273,389,406,906-918,921-932,947,964,981,986-995,1019
+Schrift/Features/Home/DocumentListView.swift
+  s_5c24cc7d657e9b::t_035ae33cc0a249 195-196,654
+Schrift/Features/Home/HomeSplitView.swift
+  s_5c24cc7d657e9b::t_33649457bed1e7 23-24,31,62-63,80-116,118-119,122-123,180-184
+Schrift/Features/Home/MacTitleBar.swift
+  s_5c24cc7d657e9b::t_b109bd1134740a 7-35,44-70,75-94,96,98-104,106-126,128-131,134-138,140,142-151,153-157
+Schrift/Features/Shared/SharedScreen.swift
+  s_5c24cc7d657e9b::t_801f8840ff99d2 178-179
+SchriftTests/Core/Localization/StringsCompletenessTests.swift
+  s_5c24cc7d657e9b::t_fa466ad0e6fa94 12
+SchriftTests/Features/Home/MacTitleBarTests.swift
+  s_5c24cc7d657e9b::t_718c00ae97159e 1-37
+docs/architecture.md
+  s_5c24cc7d657e9b::t_c484ef4dafea8d 110
+docs/design-system.md
+  s_5c24cc7d657e9b::t_4192382741867d 464-467
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_1098b915f9552f 185-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fb930fc6b7b15fd70971a7aa4524d7311896fb80",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
