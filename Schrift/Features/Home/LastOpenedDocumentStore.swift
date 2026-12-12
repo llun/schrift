@@ -119,9 +119,9 @@ final class LastOpenedDocumentRestorer {
     ///
     /// Reuses a row the loaded lists or cache already hold; otherwise fetches the real document
     /// by id (`GET documents/{id}/`, wrapped in `DocsAPIClient.refusalRead`) so no synthetic row
-    /// is ever fabricated. A JSON 404/403 forgets it; any transient or offline failure keeps it
-    /// remembered for the next launch. A selection already on screen — or made while the fetch
-    /// is in flight — wins and drops the result.
+    /// is ever fabricated. A JSON 404/403, or a page in the trash, forgets it; any transient or
+    /// offline failure keeps it remembered for the next launch. A selection already on screen — or
+    /// made while the fetch is in flight — wins and drops the result.
     func restore(
         serverOrigin: String,
         client: DocsAPIClient,
@@ -157,7 +157,7 @@ final class LastOpenedDocumentRestorer {
             guard !Task.isCancelled, signIn?() != false, !isOffline(), !hasSelection(),
                 fetched.id == documentID
             else { return nil }
-            if isPendingDelete(documentID) {
+            if isPendingDelete(documentID) || fetched.isInTrash {
                 store.forget(documentID: documentID, serverOrigin: serverOrigin)
                 return nil
             }
@@ -170,6 +170,15 @@ final class LastOpenedDocumentRestorer {
         } catch {
             return nil
         }
+    }
+
+    /// Whether the server says the restored page is in the trash. A saved row opens without a
+    /// request, so it can predate a deletion made elsewhere. No answer is not a yes.
+    func isInTrash(_ documentID: UUID, client: DocsAPIClient, signIn: (@Sendable () -> Bool)? = nil) async -> Bool {
+        let document = try? await DocsAPIClient.refusalRead(signIn: signIn) {
+            try await client.document(documentID: documentID)
+        }
+        return document?.id == documentID && document?.isInTrash == true && signIn?() != false
     }
 
     /// A handover starts blank: the next account's launch restores its own document.

@@ -256,6 +256,40 @@ final class LastOpenedDocumentTests: XCTestCase {
         }
     }
 
+    /// The server answers a trashed page's owner with a 200 that refuses `update`, not a 404.
+    func testAPageInTheTrashIsForgottenInsteadOfReopenedReadOnly() async {
+        let store = makeStore()
+        store.remember(documentID, serverOrigin: origin)
+        let body = Self.documentFixture(id: documentID, userRole: "owner", canUpdate: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let restored = await LastOpenedDocumentRestorer(store: store).restore(
+            serverOrigin: origin,
+            client: makeClient(),
+            hasSelection: { false },
+            isPendingDelete: { _ in false },
+            knownDocument: { _ in nil }
+        )
+
+        XCTAssertNil(restored)
+        XCTAssertNil(store.documentID(serverOrigin: origin))
+    }
+
+    /// A page the account can only read is not in the trash, and neither is one nobody answered for.
+    func testOnlyAnOwnersRefusedPageIsInTheTrash() async {
+        let cases: [(role: String, canUpdate: Bool, status: Int, inTrash: Bool)] = [
+            ("owner", false, 200, true), ("owner", true, 200, false), ("reader", false, 200, false),
+            ("editor", true, 200, false), ("owner", false, 500, false),
+        ]
+        for (role, canUpdate, status, inTrash) in cases {
+            let body = Self.documentFixture(id: documentID, userRole: role, canUpdate: canUpdate)
+            MockURLProtocol.stubHandler = { _ in .init(statusCode: status, headers: [:], body: body, error: nil) }
+            let answer = await LastOpenedDocumentRestorer(store: makeStore()).isInTrash(
+                documentID, client: makeClient())
+            XCTAssertEqual(answer, inTrash, "\(role), update \(canUpdate), HTTP \(status)")
+        }
+    }
+
     func testTransientFetchFailuresKeepBlankPageAndDoNotForget() async {
         let cases: [(label: String, stub: MockURLProtocol.Stub)] = [
             ("offline", .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))),

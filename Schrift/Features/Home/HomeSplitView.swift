@@ -207,6 +207,8 @@ struct HomeSplitView: View {
     /// selection already on screen — or made while an unlisted document's fetch is in flight —
     /// wins.
     private func restoreLastOpenedDocument() async {
+        let signIn = viewModel.saveCoordinator.signInIsCurrent?()
+        var isSavedRow = false
         guard
             let document = await lastOpened.restore(
                 serverOrigin: serverOrigin,
@@ -217,12 +219,21 @@ struct HomeSplitView: View {
                     viewModel.saveCoordinator.isListablePendingDelete(
                         documentID: $0, currentUserID: viewModel.signedInUser.userID)
                 },
-                knownDocument: { knownDocument(for: $0) },
-                signIn: viewModel.saveCoordinator.signInIsCurrent?()
+                knownDocument: {
+                    let row = knownDocument(for: $0)
+                    isSavedRow = row != nil
+                    return row
+                },
+                signIn: signIn
             )
         else { return }
         restoredDocumentID = document.id
         selectedRoute = DocumentEditorRoute(document: document)
+        if isSavedRow, !viewModel.availability.isOffline,
+            await lastOpened.isInTrash(document.id, client: viewModel.client, signIn: signIn)
+        {
+            restoredDocumentUnavailable(document.id)
+        }
     }
 
     /// The real `Document` row already held by the loaded lists or account-scoped cache, or nil
@@ -238,8 +249,8 @@ struct HomeSplitView: View {
         return viewModel.saveCoordinator.pins.applyingFlags([cached], ownerUserID: userID, fetchedAt: -1).first
     }
 
-    /// The restored document was refused (404/403): show today's blank page and forget it,
-    /// silently. A document the user opened from the list keeps the editor's own terminal state.
+    /// The restored document was refused (404/403) or is in the trash: show today's blank page and
+    /// forget it, silently. A document the user opened from the list keeps the editor's own terminal state.
     private func restoredDocumentUnavailable(_ documentID: UUID) {
         guard restoredDocumentID == documentID else { return }
         restoredDocumentID = nil
