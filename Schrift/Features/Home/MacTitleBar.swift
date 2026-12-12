@@ -151,7 +151,6 @@ extension View {
                 Image(systemName: "sidebar.left")
             }
             .buttonBorderShape(.circle)
-            .keyboardShortcut("s", modifiers: [.command, .control])
             .accessibilityLabel(loc[.mac_sidebar_toggle])
             .help(loc[.mac_sidebar_toggle])
             .toolbarIconTint()
