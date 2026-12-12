@@ -347,6 +347,12 @@ struct DocsColors {
             darkHex: DocsPalette(theme: theme, isDark: true).brandFillSubtle)
     }
 
+    var brandFillSoft: Color {
+        Color(
+            lightHex: DocsPalette(theme: theme, isDark: false).brandFillSoft,
+            darkHex: DocsPalette(theme: theme, isDark: true).brandFillSoft)
+    }
+
     var textBrand: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).textBrand,

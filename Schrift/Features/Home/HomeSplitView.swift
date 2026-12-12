@@ -57,6 +57,16 @@ struct HomeSplitView: View {
             }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             .macSidebarWidth()
+            // A hairline against the page: `surfaceSunken` on `surfacePage` is 1.06:1, so the
+            // column otherwise reads as a smudge on a bright display.
+            .overlay(alignment: .trailing) {
+                if DocsPlatform.isMac {
+                    Rectangle()
+                        .fill(theme.colors.borderDefault)
+                        .frame(width: 1)
+                        .ignoresSafeArea(edges: .top)
+                }
+            }
             .onAppear { if tree == nil { makeTree() } }
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.

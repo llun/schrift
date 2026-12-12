@@ -301,7 +301,7 @@
 > are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
-> marks the document open beside the Mac sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
+> marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
 > and the selected trait, like the pages drawer's root row. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
@@ -312,11 +312,21 @@
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
-> Mac sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
+> iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
 > (`MacSidebarSources`) take the same fill when chosen.
+> **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
+> `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
+> 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
+> (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
+> in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
+> (the count stays in the VoiceOver label). The selected row is `brandFillSoft` (1.22:1 on
+> `surfaceSunken`) with the fill wrapping the disclosure slot, and a row under the pointer takes
+> `surfaceMuted` (`macHover`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
+> edge.
 > On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
-> lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): title-only
-> rows at `controlHeight`, indented 14pt per level, the open one filled like the rows above. Levels
+> lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): the same
+> one-line rows, indented 14pt per level, the open one filled like the rows above. A row without
+> subpages keeps the 16pt slot, so every icon at one level lines up. Levels
 > load through `PagesTreeViewModel` (the Pages drawer's model, with a root that names no document),
 > so they are cache-first, follow deletes and moves, and are refetched when the open document
 > changes. Right-click on a Documents row or one of its subpages offers Add a subpage, Move and

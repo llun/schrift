@@ -499,9 +499,13 @@ struct DocumentListView: View {
                 onDelete: { documentPendingDeleteConfirmation = document })
 
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                if let tree, tree.hasChildren(document) {
-                    SidebarDisclosure(tree: tree, document: document, hasChildren: true)
+            MacSidebarRow(
+                selected: document.id == selectedDocumentID,
+                compact: macSidebarRowsAreCompact(canvasRole: canvasRole) && !isSearchShown
+            ) {
+                // Every row keeps the slot, so a leaf's icon lines up with its siblings'.
+                if let tree {
+                    SidebarDisclosure(tree: tree, document: document, hasChildren: tree.hasChildren(document))
                 }
                 listRow(
                     document, isPendingDelete: isPendingDelete, isLocal: isLocal, row: row, actions: actions,
@@ -561,34 +565,57 @@ struct DocumentListView: View {
         _ document: Document, isPendingDelete: Bool, isLocal: Bool, row: RowPresentation,
         actions: [SwipeRevealAction], open: @escaping () -> Void
     ) -> some View {
-        SwipeRevealRow(
-            id: document.id,
-            state: $swipe,
-            actions: actions,
-            accessibilityLabel: row.label,
-            onActivate: open
-        ) {
-            DocRow(
+        // Search results keep the full row: its excerpt says why a document matched.
+        if macSidebarRowsAreCompact(canvasRole: canvasRole) && !isSearchShown {
+            MacSidebarDocRow(
                 emoji: row.emoji,
                 title: row.title,
-                pinned: document.isFavorite,
                 reach: document.linkReach,
                 date: row.date,
                 offlineAvailable: isOffline,
-                // Created here and not yet on the server — the one row state the
-                // user can act on (it is why the document is missing from the web).
                 pendingSync: isLocal,
-                // Deleted here, not yet sent.
                 pendingDelete: isPendingDelete,
-                excerpt: row.excerpt,
-                pageCount: document.numchild,
                 tintSeed: document.id,
                 selected: document.id == selectedDocumentID,
+                accessibilityLabel: row.label,
                 onOpen: open
             )
+            .swipeActionsContextMenuOnMac(actions) { $0.handler() }
+            .accessibilityActions {
+                ForEach(actions) { action in
+                    Button(action.label, action: action.handler)
+                }
+            }
+        } else {
+            SwipeRevealRow(
+                id: document.id,
+                state: $swipe,
+                actions: actions,
+                accessibilityLabel: row.label,
+                onActivate: open
+            ) {
+                DocRow(
+                    emoji: row.emoji,
+                    title: row.title,
+                    pinned: document.isFavorite,
+                    reach: document.linkReach,
+                    date: row.date,
+                    offlineAvailable: isOffline,
+                    // Created here and not yet on the server — the one row state the
+                    // user can act on (it is why the document is missing from the web).
+                    pendingSync: isLocal,
+                    // Deleted here, not yet sent.
+                    pendingDelete: isPendingDelete,
+                    excerpt: row.excerpt,
+                    pageCount: document.numchild,
+                    tintSeed: document.id,
+                    selected: document.id == selectedDocumentID,
+                    onOpen: open
+                )
+            }
+            // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
+            .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
         }
-        // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
-        .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
     }
 }
 

@@ -641,7 +641,7 @@ extension View {
     /// card's menu.
     /// iPhone and iPad keep swipe and long-press as they are. Always attached, so a row whose
     /// actions come and go keeps its identity; an empty menu shows nothing.
-    @ViewBuilder fileprivate func swipeActionsContextMenuOnMac(
+    @ViewBuilder func swipeActionsContextMenuOnMac(
         _ actions: [SwipeRevealAction], perform: @escaping (SwipeRevealAction) -> Void
     ) -> some View {
         #if targetEnvironment(macCatalyst)
