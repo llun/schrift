@@ -187,7 +187,7 @@ final class LastOpenedDocumentTests: XCTestCase {
         )
 
         XCTAssertEqual(restored, known)
-        XCTAssertEqual(recorder.methods, [], "a row already in the lists must not cost a round-trip")
+        XCTAssertEqual(recorder.methods, [], "a row already in the lists opens without waiting for the server")
     }
 
     func testUnlistedDocumentFetchesAndOpensTheRealRow() async throws {
@@ -253,6 +253,63 @@ final class LastOpenedDocumentTests: XCTestCase {
             XCTAssertEqual(
                 MockURLProtocol.lastRequest?.url?.absoluteString,
                 "https://docs.example.org/api/v1.0/documents/\(documentID.uuidString.lowercased())/")
+        }
+    }
+
+    /// The server answers a trashed page's owner with a 200 that refuses `update`, not a 404.
+    func testAPageInTheTrashIsForgottenInsteadOfReopenedReadOnly() async {
+        let store = makeStore()
+        store.remember(documentID, serverOrigin: origin)
+        let body = Self.documentFixture(id: documentID, userRole: "owner", canUpdate: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let restored = await LastOpenedDocumentRestorer(store: store).restore(
+            serverOrigin: origin,
+            client: makeClient(),
+            hasSelection: { false },
+            isPendingDelete: { _ in false },
+            knownDocument: { _ in nil }
+        )
+
+        XCTAssertNil(restored)
+        XCTAssertNil(store.documentID(serverOrigin: origin))
+    }
+
+    func testAPageTheAccountCanOnlyReadStillReopens() async {
+        let store = makeStore()
+        store.remember(documentID, serverOrigin: origin)
+        let body = Self.documentFixture(id: documentID, userRole: "reader", canUpdate: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let restored = await LastOpenedDocumentRestorer(store: store).restore(
+            serverOrigin: origin,
+            client: makeClient(),
+            hasSelection: { false },
+            isPendingDelete: { _ in false },
+            knownDocument: { _ in nil }
+        )
+
+        XCTAssertEqual(restored?.id, documentID)
+        XCTAssertEqual(store.documentID(serverOrigin: origin), documentID)
+    }
+
+    /// A saved row opens without asking the server, so its page is checked once it is open.
+    func testASavedRowsPageIsForgottenOnlyWhenTheServerSaysItIsInTheTrash() async {
+        let cases: [(role: String, canUpdate: Bool, status: Int, signedIn: Bool, forgotten: Bool)] = [
+            ("owner", false, 200, true, true), ("owner", true, 200, true, false),
+            ("reader", false, 200, true, false), ("owner", false, 500, true, false),
+            ("owner", false, 200, false, false),
+        ]
+        for (role, canUpdate, status, signedIn, forgotten) in cases {
+            let store = makeStore()
+            store.remember(documentID, serverOrigin: origin)
+            let body = Self.documentFixture(id: documentID, userRole: role, canUpdate: canUpdate)
+            MockURLProtocol.stubHandler = { _ in .init(statusCode: status, headers: [:], body: body, error: nil) }
+            await LastOpenedDocumentRestorer(store: store).forgetIfInTrash(
+                documentID, serverOrigin: origin, client: makeClient(), signIn: { signedIn })
+            XCTAssertEqual(
+                store.documentID(serverOrigin: origin), forgotten ? nil : documentID,
+                "\(role), update \(canUpdate), HTTP \(status), signed in \(signedIn)")
         }
     }
 
