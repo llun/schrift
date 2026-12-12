@@ -34,12 +34,14 @@ final class NativeBlockFragment: NSTextLayoutFragment {
     var blockType: String? { attribute(.nativeBlockType) }
     var blockID: String? { attribute(.nativeBlockID) }
 
-    /// The first line's vertical centre and visual baseline, in fragment coordinates.
+    /// The first line's top, its glyphs' vertical centre and its baseline, in fragment coordinates.
+    /// The line box's own centre sits higher: a clamped line carries its extra height above the glyphs.
     var firstLineMetrics: (minY: CGFloat, midY: CGFloat, baseline: CGFloat)? {
         guard let line = textLineFragments.first else { return nil }
         let bounds = line.typographicBounds
-        let baselineOffset = attribute(.baselineOffset, as: NSNumber.self).map { CGFloat($0.doubleValue) } ?? 0
-        return (bounds.minY, bounds.midY, bounds.minY + line.glyphOrigin.y - baselineOffset)
+        let baseline = bounds.minY + line.glyphOrigin.y
+        let midY = attribute(.font, as: UIFont.self).map { baseline - ($0.ascender + $0.descender) / 2 } ?? bounds.midY
+        return (bounds.minY, midY, baseline)
     }
 
     private var textBounds: CGRect {

@@ -62,8 +62,7 @@ final class ReadingRhythmTests: XCTestCase {
                 (1.35...1.5).contains(ratio),
                 "\(label) ratio \(ratio) (\(lineHeight) / \(font.pointSize)) outside 1.35...1.5")
             XCTAssertGreaterThan(metrics.lineSpacing, 0, "\(label) adds leading beyond the font's default")
-            XCTAssertEqual(metrics.baselineOffset, metrics.lineSpacing / 2, accuracy: 0.001, label)
-            // SwiftUI (.lineSpacing + top/bottom baselineOffset padding) matches TextKit 2's lineHeight.
+            // SwiftUI (.lineSpacing + the same padding on top) matches TextKit 2's lineHeight.
             XCTAssertEqual(
                 font.lineHeight + metrics.lineSpacing, lineHeight, accuracy: 0.001,
                 "\(label): SwiftUI lineSpacing reaches TextKit 2's lineHeight")
@@ -96,7 +95,7 @@ final class ReadingRhythmTests: XCTestCase {
 
     // MARK: - Projection paragraph styles
 
-    /// Body paragraphs, list items and quotes carry ~1.4x line height and centring baseline offset;
+    /// Body paragraphs, list items and quotes carry ~1.4x line height and no baseline offset;
     /// code blocks keep their natural line height.
     func testProjectionAppliesBodyLineHeightAndLeavesCodeNatural() throws {
         let blocks = [
@@ -117,13 +116,13 @@ final class ReadingRhythmTests: XCTestCase {
             XCTAssertEqual(style.maximumLineHeight, expected.lineHeight, "\(id) maximumLineHeight")
             let ratio = style.minimumLineHeight / font.pointSize
             XCTAssertTrue((1.35...1.5).contains(ratio), "\(id) ratio \(ratio) outside 1.35...1.5")
-            XCTAssertEqual(try XCTUnwrap(baseline, "\(id) baselineOffset"), expected.baselineOffset, accuracy: 0.001)
+            XCTAssertNil(baseline, "\(id): TextKit 2 takes a baseline offset off the drawn line height")
         }
 
         let (codeStyle, _, codeBaseline) = try paragraphStyle(in: projected, blockID: "code", blocks: blocks)
         XCTAssertEqual(codeStyle.minimumLineHeight, 0, "code blocks keep their natural line height")
         XCTAssertEqual(codeStyle.maximumLineHeight, 0, "code blocks keep their natural line height")
-        XCTAssertNil(codeBaseline, "code blocks carry no centring baseline offset")
+        XCTAssertNil(codeBaseline, "code blocks carry no baseline offset")
     }
 
     /// Headings carry more total space above than below (at least 1.5x), except at index 0
@@ -268,9 +267,26 @@ final class ReadingRhythmTests: XCTestCase {
         }
     }
 
+    /// The read-only page draws one-line rows at the token's line height too: no adornment stretches its row.
+    func testReadOnlyRowsAreOneLineHigh() throws {
+        let font = DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: largeTraits)
+        let expected = try XCTUnwrap(
+            EditorBlockMetrics.lineMetrics(for: font, multiple: EditorBlockMetrics.bodyLineHeightMultiple).lineHeight)
+        for kind: BlockKind in [.paragraph, .bulletItem, .numberedItem, .checklistItem(checked: false)] {
+            let row = MarkdownBlockView(
+                block: EditorBlock(kind: kind, text: "One line"), serverOrigin: "https://docs.llun.dev",
+                isOffline: false
+            )
+            .environment(LocalizationStore())
+            .environment(\.dynamicTypeSize, .large)
+            let size = UIHostingController(rootView: row).sizeThatFits(in: CGSize(width: 390, height: 1_000))
+            XCTAssertEqual(size.height, expected, accuracy: 0.5, "\(kind)")
+        }
+    }
+
     // MARK: - Caret, selection and hit-testing
 
-    /// With the new line height and baseline offset, caret rects stay sane, hit-testing via
+    /// With the new line height, caret rects stay sane, hit-testing via
     /// `closestPosition(to:)` lands on the right characters across wrapped lines, and multi-line
     /// selections cover every selected line.
     func testCaretSelectionAndHitTestingLandOnRightCharacters() throws {
@@ -316,6 +332,15 @@ final class ReadingRhythmTests: XCTestCase {
         let expectedLine = try XCTUnwrap(
             EditorBlockMetrics.lineMetrics(for: bodyFont, multiple: EditorBlockMetrics.bodyLineHeightMultiple)
                 .lineHeight)
+        // The lines are drawn at the token's height, not only styled with it.
+        let layout = try XCTUnwrap(view.textLayoutManager)
+        let p1Location = try XCTUnwrap(
+            layout.location(layout.documentRange.location, offsetBy: p1Range.location))
+        let drawn = try XCTUnwrap(layout.textLayoutFragment(for: p1Location)).textLineFragments
+        XCTAssertGreaterThan(drawn.count, 1)
+        for line in drawn {
+            XCTAssertEqual(line.typographicBounds.height, expectedLine, accuracy: 0.01, "drawn line height")
+        }
         for caret in [startCaret, midCaret, endCaret] {
             XCTAssertFalse(caret.isNull || caret.isInfinite)
             XCTAssertGreaterThanOrEqual(caret.height, bodyFont.pointSize)

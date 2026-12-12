@@ -67,13 +67,13 @@ enum EditorBlockMetrics {
         }
     }
 
-    /// Line height and centring offset shared by TextKit 2 and SwiftUI so both surfaces
-    /// draw each line at the same height and baseline position.
+    /// Line height shared by TextKit 2 and SwiftUI so both surfaces draw each line at the
+    /// same height and baseline position.
     static func lineMetrics(for font: UIFont, multiple: CGFloat?) -> BlockLineMetrics {
         guard let multiple else { return .natural }
         let target = max(font.lineHeight, (font.pointSize * multiple).rounded())
         let extra = max(0, target - font.lineHeight)
-        return BlockLineMetrics(lineHeight: target, lineSpacing: extra, baselineOffset: extra / 2)
+        return BlockLineMetrics(lineHeight: target, lineSpacing: extra)
     }
 
     /// Outer vertical gap between two adjacent blocks on both the reading and editing surfaces.
@@ -186,16 +186,15 @@ func blockDecoration(for kind: BlockKind, text: String) -> EditorBlockDecoration
 
 // MARK: - Text appearance
 
-/// Line height and vertical centring metrics derived from a scaled font and rhythm multiple.
+/// Line height metrics derived from a scaled font and rhythm multiple.
 struct BlockLineMetrics: Equatable {
     /// Target line height in points, or `nil` to keep the font's natural line height.
     let lineHeight: CGFloat?
-    /// Extra space beyond `font.lineHeight` (`0` when natural).
+    /// Extra space beyond `font.lineHeight` (`0` when natural). TextKit 2 puts it above the
+    /// glyphs of every line; a centring `.baselineOffset` would shrink the drawn line by itself.
     let lineSpacing: CGFloat
-    /// Half the extra space: `.baselineOffset` in TextKit 2 and vertical padding in SwiftUI.
-    let baselineOffset: CGFloat
 
-    static let natural = BlockLineMetrics(lineHeight: nil, lineSpacing: 0, baselineOffset: 0)
+    static let natural = BlockLineMetrics(lineHeight: nil, lineSpacing: 0)
 }
 
 /// The typography and colour a block's text is drawn with, as raw tokens.
@@ -525,6 +524,9 @@ struct EditorBlockAdornment: View {
             .contentShape(Rectangle())
             .padding(.horizontal, -EditorBlockMetrics.checkboxHitPadding)
             .padding(.vertical, -EditorBlockMetrics.checkboxVerticalHitPadding)
+            // The glyph's line box is taller than a text line: it overflows, so the text alone sets
+            // the row's height, as in the native editor. The alignment guide survives the frame.
+            .frame(height: checkboxSize / 2)
     }
 }
 

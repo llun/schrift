@@ -334,7 +334,7 @@ struct MarkdownBlockView: View {
             .foregroundStyle(appearance.color)
             .strikethrough(appearance.isStruckThrough)
             .modifier(DocumentLinkChipRendering(renderer: chips?.renderer))
-            .padding(.vertical, lineMetrics.baselineOffset)
+            .padding(.top, lineMetrics.lineSpacing)
             .alignmentGuide(.checklistFirstLine) { dimensions in
                 EditorChecklistAlignment.reading(in: dimensions, dynamicTypeSize: textSize)
             }

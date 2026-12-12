@@ -227,14 +227,6 @@ enum AttributedDocumentProjection {
         }
     }
 
-    @MainActor
-    static func baselineOffset(for block: BlockSnapshot, traits: UITraitCollection) -> CGFloat? {
-        let baseFont = font(block: block, marks: [], traits: traits)
-        let offset = EditorBlockMetrics.lineMetrics(for: baseFont, multiple: lineHeightMultiple(for: block))
-            .baselineOffset
-        return offset > 0 ? offset : nil
-    }
-
     private static func outerSpacingAfter(_ block: BlockSnapshot, followedBy next: BlockSnapshot?) -> CGFloat {
         if headingLevel(of: block) != nil {
             return EditorBlockMetrics.headingSpacingAfter
@@ -347,9 +339,6 @@ enum AttributedDocumentProjection {
             if let lineHeight = lineMetrics.lineHeight {
                 paragraph.minimumLineHeight = lineHeight
                 paragraph.maximumLineHeight = lineHeight
-            }
-            if lineMetrics.baselineOffset > 0 {
-                base[.baselineOffset] = lineMetrics.baselineOffset
             }
             chrome(block, listNumber: listNumber, traits: traits, paragraph: paragraph, into: &base)
             for run in block.runs {

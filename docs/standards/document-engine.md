@@ -606,8 +606,8 @@ classic-editor fallback.
   aspect ratio (else the 160 pt placeholder; 44–640 pt), and the paragraph's
   minimum = maximum line height is `content.lineHeight` (the card plus the separator font's
   descent, since the attachment sits on the baseline). Prose paragraphs set
-  `minimumLineHeight`/`maximumLineHeight` with a centring `baselineOffset` from
-  `EditorBlockMetrics.lineMetrics` (code blocks keep their natural line height).
+  `minimumLineHeight`/`maximumLineHeight` from `EditorBlockMetrics.lineMetrics`, never with a
+  `.baselineOffset`, which TextKit 2 takes off the drawn line height (code blocks keep their natural line height).
   `NativeAttachmentGeometry` (usable width + known ratios) is part of the surface's
   presentation: `NativeTextView.layoutSubviews` calls `blockControls.updateAttachmentWidth()`
   before `super`, and `NativeTextSurface.updateAttachmentWidth` replaces only attachment slices

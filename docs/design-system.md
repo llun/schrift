@@ -1971,9 +1971,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > (`spaceSM`), while consecutive list items tighten to 4pt (`space3xs`) inside a
 > run and return to 12pt before and after it; `checkboxVerticalHitPadding` is
 > `listItemSpacing / 2`. TextKit 2 sets `minimumLineHeight` and
-> `maximumLineHeight` with a centring `.baselineOffset` (adjusting
-> `NativeBlockFragment.firstLineMetrics` so list markers stay on the visual
-> baseline), and SwiftUI applies `.lineSpacing(extra)` with `.padding(.vertical,
-> extra / 2)` so both surfaces draw identical line heights and inter-block gaps.
+> `maximumLineHeight`, which puts the extra above each line's glyphs, and SwiftUI
+> applies `.lineSpacing(extra)` with `.padding(.top, extra)` so both surfaces draw identical line heights and inter-block gaps.
 > `ReadingRhythmTests` pins the tokens, projection attributes, surface agreement
 > and caret/selection hit-testing.
