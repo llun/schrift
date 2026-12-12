@@ -77,6 +77,26 @@ final class MarkdownBlockViewTests: XCTestCase {
         XCTAssertTrue(result.runs.filter { $0.link == nil }.allSatisfy { $0.underlineStyle == nil })
     }
 
+    // MARK: - Inline code styling
+
+    /// With a `Font(UIFont)` Charter base, SwiftUI's `.code` presentation intent no longer switches
+    /// backtick spans to a monospaced face on its own, so `markdownInlineText` sets the monospaced
+    /// document font on every `.code` run explicitly.
+    func testInlineCodeRunsCarryTheMonospacedDocumentFont() {
+        let result = markdownInlineText("Run `swift test` and **`xcodebuild`** now")
+        let codeRuns = result.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }
+        let plainRuns = result.runs.filter { $0.inlinePresentationIntent?.contains(.code) != true }
+
+        XCTAssertEqual(codeRuns.map { String(result[$0.range].characters) }, ["swift test", "xcodebuild"])
+        let expected = DocsDocumentFont.font(DocsTypographySpec.code, design: .monospaced)
+        for run in codeRuns {
+            XCTAssertEqual(run.swiftUI.font, expected)
+        }
+        // Negative control: surrounding prose has no run-level font override so it inherits Charter.
+        XCTAssertFalse(plainRuns.isEmpty)
+        XCTAssertTrue(plainRuns.allSatisfy { $0.swiftUI.font == nil })
+    }
+
     /// Several links in one block: the styling pass collects its ranges before it
     /// writes any, because setting an attribute splits and merges runs — walking
     /// `attributed.runs` while mutating would be rewriting the collection being

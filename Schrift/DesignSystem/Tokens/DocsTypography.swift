@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -140,22 +141,40 @@ enum DocsDocumentFont {
     /// The document face at a token's reference size: Charter, or the system font when the family
     /// is unavailable. Bold and italic resolve to Charter's own faces through the descriptor, so a
     /// bold or italic run never gets a synthesised slant.
-    static func face(_ spec: TypographySpec, italic: Bool = false) -> UIFont {
+    static func face(_ spec: TypographySpec, italic: Bool = false, family: String = familyName) -> UIFont {
         let weight = uiFontWeight(spec.weight)
         var traits: UIFontDescriptor.SymbolicTraits = []
         if weight == .bold || weight == .semibold { traits.insert(.traitBold) }
         if italic { traits.insert(.traitItalic) }
-        let base = UIFontDescriptor(fontAttributes: [.family: familyName])
+        let base = UIFontDescriptor(fontAttributes: [.family: family])
         if let descriptor = traits.isEmpty ? base : base.withSymbolicTraits(traits) {
             let font = UIFont(descriptor: descriptor, size: spec.size)
-            if font.familyName == familyName { return font }
+            if font.familyName == family { return font }
         }
         return systemFace(spec, weight: weight, italic: italic)
     }
 
+    /// Regular document face at an explicit point size, with tabular figures requested through the
+    /// descriptor when supported so numbered-list markers stay in Charter at the same size.
+    static func monospacedDigitFace(ofSize size: CGFloat, family: String = familyName) -> UIFont {
+        let base = face(TypographySpec(size: size, weight: .regular, textStyle: .body), family: family)
+        let tabular = base.fontDescriptor.addingAttributes([
+            .featureSettings: [
+                [
+                    UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
+                    UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
+                ]
+            ]
+        ])
+        let font = UIFont(descriptor: tabular, size: size)
+        return font.familyName == base.familyName ? font : base
+    }
+
     private static func systemFace(_ spec: TypographySpec, weight: UIFont.Weight, italic: Bool) -> UIFont {
         let system = UIFont.systemFont(ofSize: spec.size, weight: weight)
-        guard italic, let descriptor = system.fontDescriptor.withSymbolicTraits(.traitItalic) else { return system }
+        guard italic else { return system }
+        let traits = system.fontDescriptor.symbolicTraits.union(.traitItalic)
+        guard let descriptor = system.fontDescriptor.withSymbolicTraits(traits) else { return system }
         return UIFont(descriptor: descriptor, size: spec.size)
     }
 }

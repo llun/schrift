@@ -128,4 +128,98 @@ final class DocsTypographySpecTests: XCTestCase {
         XCTAssertEqual(chrome, [30, 26, 20, 15, 14, 13, 12])
         XCTAssertEqual(DocsTypographySpec.macChromeSize(.body), 15, "Mac body chrome is a step above its 13pt default")
     }
+
+    /// Fails if either the Mac ×1.15 size step or Dynamic Type scaling stops applying to document
+    /// fonts: checks unscaled handoff sizes at `.large`, exact `UIFontMetrics` scaling at an
+    /// accessibility size, and the Mac ×1.15 step on both `.large` and accessibility sizes.
+    func testDocumentFontsPreserveMacScaleAndDynamicTypeScaling() {
+        let large = UITraitCollection(preferredContentSizeCategory: .large)
+        let accessible = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)
+        let cases: [(name: String, spec: TypographySpec, handoffSize: CGFloat, design: Font.Design?)] = [
+            ("title1", DocsTypographySpec.title1, 28, nil),
+            ("title2", DocsTypographySpec.title2, 22, nil),
+            ("headline", DocsTypographySpec.headline, 17, nil),
+            ("body", DocsTypographySpec.body, 17, nil),
+            ("code", DocsTypographySpec.code, 15, .monospaced),
+        ]
+
+        for (name, spec, handoffSize, design) in cases {
+            let metrics = UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle))
+
+            let currentBase = DocsTypographySpec.documentSize(handoffSize)
+            let atLarge = DocsDocumentFont.uiFont(spec, design: design, compatibleWith: large)
+            let atAccessible = DocsDocumentFont.uiFont(spec, design: design, compatibleWith: accessible)
+            XCTAssertEqual(atLarge.pointSize, currentBase, accuracy: 0.01, "\(name) at .large")
+            XCTAssertEqual(
+                atAccessible.pointSize, metrics.scaledValue(for: currentBase, compatibleWith: accessible),
+                accuracy: 0.5, "\(name) at .accessibilityExtraLarge")  // the system monospaced face rounds to whole points
+            XCTAssertGreaterThan(atAccessible.pointSize, atLarge.pointSize, "\(name) grows with Dynamic Type")
+
+            let iosSpec = TypographySpec(
+                size: DocsTypographySpec.documentSize(handoffSize, mac: false),
+                weight: spec.weight, textStyle: spec.textStyle)
+            let macSize = DocsTypographySpec.documentSize(handoffSize, mac: true)
+            let macSpec = TypographySpec(size: macSize, weight: spec.weight, textStyle: spec.textStyle)
+            XCTAssertEqual(macSize, (handoffSize * 1.15).rounded(), "\(name) Mac ×1.15 step")
+            XCTAssertGreaterThan(macSize, handoffSize, "\(name) Mac step is larger than iOS")
+
+            let iosLarge = DocsDocumentFont.uiFont(iosSpec, design: design, compatibleWith: large)
+            let macLarge = DocsDocumentFont.uiFont(macSpec, design: design, compatibleWith: large)
+            XCTAssertEqual(iosLarge.pointSize, handoffSize, accuracy: 0.01, "\(name) iOS .large")
+            XCTAssertEqual(macLarge.pointSize, macSize, accuracy: 0.01, "\(name) Mac .large")
+
+            let iosAccessible = DocsDocumentFont.uiFont(iosSpec, design: design, compatibleWith: accessible)
+            let macAccessible = DocsDocumentFont.uiFont(macSpec, design: design, compatibleWith: accessible)
+            XCTAssertEqual(
+                macAccessible.pointSize, metrics.scaledValue(for: macSize, compatibleWith: accessible),
+                accuracy: 0.5, "\(name) Mac .accessibilityExtraLarge")
+            XCTAssertGreaterThan(macAccessible.pointSize, iosAccessible.pointSize, "\(name) Mac stays larger at a11y")
+
+            XCTAssertNotEqual(
+                DocsDocumentFont.font(macSpec, design: design, dynamicTypeSize: .large, mac: true),
+                DocsDocumentFont.font(iosSpec, design: design, dynamicTypeSize: .large, mac: false),
+                "\(name) SwiftUI font distinguishes Mac and iOS")
+        }
+    }
+
+    /// When Charter is unavailable at runtime, `face` falls back to the system font at the same
+    /// point size and keeps bold/italic traits rather than failing.
+    func testMissingFamilyFallsBackToSystemFontAtSameSize() {
+        let missing = "NonexistentSchriftTestFamily"
+        let expectedSystemFamily = UIFont.systemFont(ofSize: DocsTypographySpec.body.size).familyName
+
+        let body = DocsDocumentFont.face(DocsTypographySpec.body, family: missing)
+        XCTAssertEqual(body.familyName, expectedSystemFamily)
+        XCTAssertEqual(body.pointSize, DocsTypographySpec.body.size)
+
+        let italic = DocsDocumentFont.face(DocsTypographySpec.body, italic: true, family: missing)
+        XCTAssertEqual(italic.familyName, expectedSystemFamily)
+        XCTAssertEqual(italic.pointSize, DocsTypographySpec.body.size)
+        XCTAssertTrue(italic.fontDescriptor.symbolicTraits.contains(.traitItalic))
+
+        let bold = DocsDocumentFont.face(DocsTypographySpec.title1, family: missing)
+        XCTAssertEqual(bold.familyName, expectedSystemFamily)
+        XCTAssertEqual(bold.pointSize, DocsTypographySpec.title1.size)
+        XCTAssertTrue(bold.fontDescriptor.symbolicTraits.contains(.traitBold))
+
+        let boldItalic = DocsDocumentFont.face(DocsTypographySpec.title1, italic: true, family: missing)
+        XCTAssertEqual(boldItalic.familyName, expectedSystemFamily)
+        XCTAssertEqual(boldItalic.pointSize, DocsTypographySpec.title1.size)
+        XCTAssertTrue(boldItalic.fontDescriptor.symbolicTraits.contains(.traitBold))
+        XCTAssertTrue(boldItalic.fontDescriptor.symbolicTraits.contains(.traitItalic))
+    }
+
+    /// Numbered-list markers in the native editor use Charter at the requested size (with tabular
+    /// figures requested through the descriptor) and fall back to the system font when unavailable.
+    func testMonospacedDigitFaceUsesCharterAndFallsBackToSystemFont() {
+        let charter = DocsDocumentFont.monospacedDigitFace(ofSize: 20)
+        XCTAssertEqual(charter.familyName, "Charter")
+        XCTAssertEqual(charter.fontName, "Charter-Roman")
+        XCTAssertEqual(charter.pointSize, 20)
+
+        let expectedSystemFamily = UIFont.systemFont(ofSize: 20).familyName
+        let fallback = DocsDocumentFont.monospacedDigitFace(ofSize: 20, family: "NonexistentSchriftTestFamily")
+        XCTAssertEqual(fallback.familyName, expectedSystemFamily)
+        XCTAssertEqual(fallback.pointSize, 20)
+    }
 }

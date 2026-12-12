@@ -130,6 +130,7 @@ private struct MarkdownTableLayout: Layout {
 /// otherwise rather than squeezing columns to a word per line.
 struct MarkdownTableView: View {
     @Environment(\.docsTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let table: MarkdownTable
     let serverOrigin: String
 
@@ -160,15 +161,19 @@ struct MarkdownTableView: View {
 
     private func cell(_ text: String, column: Int, isHeader: Bool) -> some View {
         let alignment = table.alignments.indices.contains(column) ? table.alignments[column] : .unspecified
-        return Text(markdownInlineText(text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin)))
-            .documentFont(isHeader ? DocsTypographySpec.headline : DocsTypographySpec.body)
-            .foregroundStyle(theme.colors.textPrimary)
-            .multilineTextAlignment(textAlignment(alignment))
-            .padding(.horizontal, DocsSpacing.spaceXS)
-            .padding(.vertical, DocsSpacing.space2xs)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlignment(alignment))
-            .background(isHeader ? theme.colors.surfaceSunken : Color.clear)
-            .border(theme.colors.borderDefault, width: cellBorderWidth)
+        return Text(
+            markdownInlineText(
+                text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin),
+                dynamicTypeSize: dynamicTypeSize)
+        )
+        .documentFont(isHeader ? DocsTypographySpec.headline : DocsTypographySpec.body)
+        .foregroundStyle(theme.colors.textPrimary)
+        .multilineTextAlignment(textAlignment(alignment))
+        .padding(.horizontal, DocsSpacing.spaceXS)
+        .padding(.vertical, DocsSpacing.space2xs)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlignment(alignment))
+        .background(isHeader ? theme.colors.surfaceSunken : Color.clear)
+        .border(theme.colors.borderDefault, width: cellBorderWidth)
     }
 
     private var cellBorderWidth: CGFloat { 0.5 }
