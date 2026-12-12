@@ -501,7 +501,7 @@ struct DocumentListView: View {
         VStack(alignment: .leading, spacing: 0) {
             MacSidebarRow(
                 selected: document.id == selectedDocumentID,
-                compact: macSidebarRowsAreCompact(canvasRole: canvasRole)
+                compact: macSidebarRowsAreCompact(canvasRole: canvasRole) && !isSearchShown
             ) {
                 // Every row keeps the slot, so a leaf's icon lines up with its siblings'.
                 if let tree {
