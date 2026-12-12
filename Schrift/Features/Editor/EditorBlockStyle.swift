@@ -67,13 +67,12 @@ enum EditorBlockMetrics {
         }
     }
 
-    /// Line height shared by TextKit 2 and SwiftUI so both surfaces draw each line at the
-    /// same height and baseline position.
-    static func lineMetrics(for font: UIFont, multiple: CGFloat?) -> BlockLineMetrics {
-        guard let multiple else { return .natural }
-        let target = max(font.lineHeight, (font.pointSize * multiple).rounded())
-        let extra = max(0, target - font.lineHeight)
-        return BlockLineMetrics(lineHeight: target, lineSpacing: extra)
+    /// Space after each line that brings the font's natural line height to `multiple`, or 0 to keep it.
+    /// Both surfaces add it as line spacing: pinning TextKit 2's line height instead makes it
+    /// misjudge paragraphs it has not laid out, and a long page then jumps while it is read.
+    static func leading(for font: UIFont, multiple: CGFloat?) -> CGFloat {
+        guard let multiple else { return 0 }
+        return max(0, (font.pointSize * multiple).rounded() - font.lineHeight)
     }
 
     /// Outer vertical gap between two adjacent blocks on both the reading and editing surfaces.
@@ -112,7 +111,9 @@ enum EditorBlockMetrics {
     /// checkable.
     static let checkboxHitPadding = DocsSpacing.spaceSM
 
-    static let checkboxVerticalHitPadding = listItemSpacing / 2
+    /// Grows the checkbox's half-height layout frame to the row pitch: the rest of the glyph's
+    /// size, plus half the gap to each neighbour.
+    static let checkboxVerticalHitPadding = checkboxSize / 4 + listItemSpacing / 2
 
     /// The quote's leading accent bar.
     static let quoteBarWidth: CGFloat = 4
@@ -185,17 +186,6 @@ func blockDecoration(for kind: BlockKind, text: String) -> EditorBlockDecoration
 }
 
 // MARK: - Text appearance
-
-/// Line height metrics derived from a scaled font and rhythm multiple.
-struct BlockLineMetrics: Equatable {
-    /// Target line height in points, or `nil` to keep the font's natural line height.
-    let lineHeight: CGFloat?
-    /// Extra space beyond `font.lineHeight` (`0` when natural). TextKit 2 puts it above the
-    /// glyphs of every line; a centring `.baselineOffset` would shrink the drawn line by itself.
-    let lineSpacing: CGFloat
-
-    static let natural = BlockLineMetrics(lineHeight: nil, lineSpacing: 0)
-}
 
 /// The typography and colour a block's text is drawn with, as raw tokens.
 ///
@@ -507,7 +497,7 @@ struct EditorBlockAdornment: View {
     /// paddings cancel, callers without a toggle callback occupy the same space
     /// as either surface's button.
     ///
-    /// Vertical padding consumes half the inter-row gap on each side. The
+    /// Vertical padding reaches half the inter-row gap on each side. The
     /// targets meet without overlapping, so tapping near a row boundary cannot
     /// arm its neighbour. The target's height is the row pitch; enforcing 44pt
     /// would need a taller row shared with the reading surface.
@@ -519,14 +509,14 @@ struct EditorBlockAdornment: View {
             .alignmentGuide(.checklistFirstLine) {
                 $0[.firstTextBaseline] - glyphCenter
             }
+            // The glyph's line box is taller than a text line: it overflows, so the text alone sets
+            // the row's height, as in the native editor. The alignment guide survives the frame.
+            .frame(height: checkboxSize / 2)
             .padding(.horizontal, EditorBlockMetrics.checkboxHitPadding)
             .padding(.vertical, EditorBlockMetrics.checkboxVerticalHitPadding)
             .contentShape(Rectangle())
             .padding(.horizontal, -EditorBlockMetrics.checkboxHitPadding)
             .padding(.vertical, -EditorBlockMetrics.checkboxVerticalHitPadding)
-            // The glyph's line box is taller than a text line: it overflows, so the text alone sets
-            // the row's height, as in the native editor. The alignment guide survives the frame.
-            .frame(height: checkboxSize / 2)
     }
 }
 

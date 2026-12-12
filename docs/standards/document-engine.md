@@ -605,9 +605,9 @@ classic-editor fallback.
   Dynamic Type and, for an image, `previewWidth` (capped at the width) over the remembered
   aspect ratio (else the 160 pt placeholder; 44–640 pt), and the paragraph's
   minimum = maximum line height is `content.lineHeight` (the card plus the separator font's
-  descent, since the attachment sits on the baseline). Prose paragraphs set
-  `minimumLineHeight`/`maximumLineHeight` from `EditorBlockMetrics.lineMetrics`, never with a
-  `.baselineOffset`, which TextKit 2 takes off the drawn line height (code blocks keep their natural line height).
+  descent, since the attachment sits on the baseline). Text line heights are
+  never pinned, which would skew TextKit 2's estimates on a long page: prose gets its reading
+  rhythm as `lineSpacing` (`EditorBlockMetrics.leading`; code blocks have none).
   `NativeAttachmentGeometry` (usable width + known ratios) is part of the surface's
   presentation: `NativeTextView.layoutSubviews` calls `blockControls.updateAttachmentWidth()`
   before `super`, and `NativeTextSurface.updateAttachmentWidth` replaces only attachment slices

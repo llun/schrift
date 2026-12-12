@@ -307,6 +307,14 @@ struct MarkdownBlockView: View {
             }
         }
         .padding(.leading, EditorBlockMetrics.listIndentInset(block.indent))
+        // The last line's leading, which SwiftUI leaves out and TextKit 2 puts below the panel.
+        .padding(.bottom, leading)
+    }
+
+    private var leading: CGFloat {
+        let appearance = blockTextAppearance(for: block.kind, text: block.text, theme: theme)
+        return EditorBlockMetrics.leading(
+            for: appearance.uiFont(dynamicTypeSize: dynamicTypeSize), multiple: appearance.lineHeightMultiple)
     }
 
     @ViewBuilder private var blockText: some View {
@@ -323,18 +331,15 @@ struct MarkdownBlockView: View {
                 spec: appearance.spec, isItalic: appearance.isItalic, dynamicTypeSize: textSize)
         let segments = isVerbatim ? [] : inlineTextSegments(content)
         let chips = segments.contains(where: \.isDocumentLink) ? chipRendering(appearance: appearance) : nil
-        let lineMetrics = EditorBlockMetrics.lineMetrics(
-            for: appearance.uiFont(dynamicTypeSize: textSize), multiple: appearance.lineHeightMultiple)
         let text =
             (chips.map { chip in
                 documentLinkChipText(segments, icon: chip.icon, band: chip.band, iconColor: theme.colors.textBrand)
             } ?? Text(content))
             .font(appearance.font(dynamicTypeSize: textSize))
-            .lineSpacing(lineMetrics.lineSpacing)
+            .lineSpacing(leading)
             .foregroundStyle(appearance.color)
             .strikethrough(appearance.isStruckThrough)
             .modifier(DocumentLinkChipRendering(renderer: chips?.renderer))
-            .padding(.top, lineMetrics.lineSpacing)
             .alignmentGuide(.checklistFirstLine) { dimensions in
                 EditorChecklistAlignment.reading(in: dimensions, dynamicTypeSize: textSize)
             }

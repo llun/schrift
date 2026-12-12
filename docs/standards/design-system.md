@@ -159,7 +159,7 @@
   **In a dense checklist, bound vertical target growth to half the row gap on
   each side.** Larger shapes overlap and a tap near the boundary can toggle the
   neighbouring row. `checkboxVerticalHitPadding` keeps targets within the row
-  pitch (glyph box + gap; measured 41pt at default size on iOS 26.5). Horizontal
+  pitch (text line + gap; 28pt at default size). Horizontal
   padding still grows the checkbox target; its overlap with the text column
   belongs to the text view. Reaching 44pt vertically would need a taller row
   shared with reading, a document-density decision rather than a padding one.

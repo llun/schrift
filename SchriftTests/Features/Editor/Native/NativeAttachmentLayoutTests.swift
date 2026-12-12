@@ -649,10 +649,14 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let imgFragAfter = try fragmentFrame(harness.session, "imgTop")
         let screenYAfter = anchorAfter.minY - harness.view.contentOffset.y
         // TextKit 2 may hold one paragraph between the image and the viewport as an estimate, which
-        // leaves out its paragraph spacing. The offset follows the anchor's measured movement (asserted
+        // leaves out its paragraph spacing and leading. The offset follows the anchor's measured movement (asserted
         // below to half a point), so it may differ from the image's growth by that one spacing.
+        let body = DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: harness.view.traitCollection)
+        let estimateSlack =
+            EditorBlockMetrics.blockSpacing
+            + EditorBlockMetrics.leading(for: body, multiple: EditorBlockMetrics.bodyLineHeightMultiple) + 0.5
         XCTAssertEqual(
-            harness.view.contentOffset.y, offsetBefore + expectedDelta, accuracy: 12.5,
+            harness.view.contentOffset.y, offsetBefore + expectedDelta, accuracy: estimateSlack,
             "imgFragAfter=\(imgFragAfter) anchorBefore=\(anchorBefore) anchorAfter=\(anchorAfter) oldLH=\(oldAttachment.content.lineHeight) newLH=\(newAttachment.content.lineHeight) contentSize=\(harness.view.contentSize)"
         )
         XCTAssertEqual(screenYAfter, screenYBefore, accuracy: 0.5, "visible content stayed anchored")

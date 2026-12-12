@@ -50,7 +50,7 @@ final class NativeTextSurfaceTests: DocumentEngineTestCase {
                 } else if let paragraph = value as? NSParagraphStyle {
                     values[key.rawValue] =
                         "\(paragraph.alignment.rawValue)/\(paragraph.paragraphSpacingBefore)/\(paragraph.paragraphSpacing)"
-                        + "/\(paragraph.minimumLineHeight)/\(paragraph.maximumLineHeight)"
+                        + "/\(paragraph.lineSpacing)"
                         + "/\(paragraph.headIndent)/\(paragraph.firstLineHeadIndent)"
                 } else if let color = value as? UIColor {
                     var red: CGFloat = 0

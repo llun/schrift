@@ -665,11 +665,16 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
             let expected = AttributedDocumentProjection.blockVerticalSpacing(
                 for: block, previous: previous, next: next, traits: traits)
             let range = rangeIndex.entries[position].range
+            // A text edit in the same patch may have restyled only its own slice of the block.
+            var styled = NSRange()
             guard range.length > 0,
-                let current = storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil)
+                let current = storage.attribute(
+                    .paragraphStyle, at: range.location, longestEffectiveRange: &styled, in: range)
                     as? NSParagraphStyle
             else { continue }
-            if current.paragraphSpacingBefore != expected.before || current.paragraphSpacing != expected.after {
+            if styled != range || current.paragraphSpacingBefore != expected.before
+                || current.paragraphSpacing != expected.after
+            {
                 guard let updated = current.mutableCopy() as? NSMutableParagraphStyle else { continue }
                 updated.paragraphSpacingBefore = expected.before
                 updated.paragraphSpacing = expected.after

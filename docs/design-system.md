@@ -1969,9 +1969,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > H2 32pt (`spaceLG`), H3+ 24pt (`spaceMD`) above (0pt at index 0 under
 > `headerToBodySpacing`), and 8pt (`spaceXS`) below. Paragraphs keep 12pt
 > (`spaceSM`), while consecutive list items tighten to 4pt (`space3xs`) inside a
-> run and return to 12pt before and after it; `checkboxVerticalHitPadding` is
-> `listItemSpacing / 2`. TextKit 2 sets `minimumLineHeight` and
-> `maximumLineHeight`, which puts the extra above each line's glyphs, and SwiftUI
-> applies `.lineSpacing(extra)` with `.padding(.top, extra)` so both surfaces draw identical line heights and inter-block gaps.
-> `ReadingRhythmTests` pins the tokens, projection attributes, surface agreement
-> and caret/selection hit-testing.
+> run and return to 12pt before and after it; `checkboxVerticalHitPadding`
+> keeps the checkbox target at that row pitch. Both surfaces add the extra as line
+> spacing (`EditorBlockMetrics.leading`), so they draw the same line pitch and
+> inter-block gaps. `ReadingRhythmTests` pins the tokens, projection attributes,
+> surface agreement and caret/selection hit-testing.

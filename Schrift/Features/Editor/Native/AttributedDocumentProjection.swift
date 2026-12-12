@@ -335,11 +335,8 @@ enum AttributedDocumentProjection {
             attributes[.attachment] = attachment
             result.append(NSAttributedString(string: attachmentCharacter, attributes: attributes))
         } else {
-            let lineMetrics = EditorBlockMetrics.lineMetrics(for: baseFont, multiple: lineHeightMultiple(for: block))
-            if let lineHeight = lineMetrics.lineHeight {
-                paragraph.minimumLineHeight = lineHeight
-                paragraph.maximumLineHeight = lineHeight
-            }
+            paragraph.lineSpacing = EditorBlockMetrics.leading(
+                for: baseFont, multiple: lineHeightMultiple(for: block))
             chrome(block, listNumber: listNumber, traits: traits, paragraph: paragraph, into: &base)
             for run in block.runs {
                 if let inline = run.inlineObject {
