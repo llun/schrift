@@ -41,8 +41,10 @@ final class NativeBlockFragment: NSTextLayoutFragment {
         return (bounds.minY, bounds.midY, bounds.minY + line.glyphOrigin.y)
     }
 
+    /// The block's own lines. The document's last fragment also holds TextKit 2's
+    /// empty line after the final newline, which holds no characters.
     private var textBounds: CGRect {
-        let lines = textLineFragments.map(\.typographicBounds)
+        let lines = textLineFragments.filter { $0.characterRange.length > 0 }.map(\.typographicBounds)
         guard let first = lines.first else { return .zero }
         return lines.dropFirst().reduce(first) { $0.union($1) }
     }

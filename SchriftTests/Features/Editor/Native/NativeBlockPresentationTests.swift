@@ -184,9 +184,9 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
     }
 
     /// The fragment's chrome alone (no text), as RGBA bytes.
-    private func render(_ fragment: NativeBlockFragment) throws -> [UInt8] {
+    private func render(_ fragment: NativeBlockFragment, extraHeight: CGFloat = 0) throws -> [UInt8] {
         let frame = fragment.layoutFragmentFrame
-        let size = CGSize(width: 390, height: max(1, frame.height))
+        let size = CGSize(width: 390, height: max(1, frame.height + extraHeight))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -201,6 +201,44 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         bitmap.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
         return bytes
+    }
+
+    /// The first and last pixel rows a block draws in.
+    private func drawnRows(_ harness: Harness, _ blockID: String) throws -> ClosedRange<Int> {
+        let fragment = try fragment(harness, blockID)
+        let bytes = try render(fragment, extraHeight: 80)
+        let rowBytes = 390 * 4
+        let rows = (0..<bytes.count / rowBytes).filter { row in
+            stride(from: row * rowBytes + 3, to: (row + 1) * rowBytes, by: 4).contains { bytes[$0] > 0 }
+        }
+        return try XCTUnwrap(rows.first)...XCTUnwrap(rows.last)
+    }
+
+    /// TextKit 2 gives the document's last paragraph an extra empty line for its
+    /// trailing newline; no box or rule may count it.
+    func testTheLastBlockDrawsTheSameChromeAsAnyOther() async throws {
+        let blocks: [(name: String, block: BlockNoteBlock)] = [
+            ("quote", node("quote", "b", "Less interface.")),
+            ("empty quote", node("quote", "b", "")),
+            ("wrapped quote", node("quote", "b", String(repeating: "Less interface. ", count: 12))),
+            ("callout", node("callout", "b", "Mind the gap")),
+            ("code", code("b", "let a = 1\nlet b = 2")),
+            ("empty code", code("b", "")),
+            ("code ending in an empty line", code("b", "let a = 1\n")),
+            ("divider", node("divider", "b")),
+            ("page break", node("pageBreak", "b")),
+        ]
+        for (name, block) in blocks {
+            var rows: [ClosedRange<Int>] = []
+            for trailing in [[], [paragraph("after", "After")]] {
+                let harness = try await makeHarness([paragraph("before", "Before"), block] + trailing)
+                let window = try host(harness)
+                rows.append(try drawnRows(harness, "b"))
+                window.isHidden = true
+                await harness.close()
+            }
+            XCTAssertEqual(rows[0], rows[1], name)
+        }
     }
 
     // MARK: - Checkbox
