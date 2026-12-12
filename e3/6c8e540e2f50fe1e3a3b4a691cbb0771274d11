@@ -1,0 +1,19 @@
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_5c24cc7d657e9b::t_865e07b8da5c81 268-269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e36c8e540e2f50fe1e3a3b4a691cbb0771274d11",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
