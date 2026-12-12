@@ -9,7 +9,7 @@ final class StringsCompletenessTests: XCTestCase {
     /// listed here until a translation pass fills the other ten tables.
     private static let englishOnlyKeys: Set<L10nKey> = [
         .watch_empty_body, .watch_reader_synced, .watch_reader_not_synced, .watch_reader_attachment,
-        .watch_reader_pending,
+        .watch_reader_pending, .mac_sidebar_toggle,
     ]
 
     /// Dual/few plural forms that only Slovene resolves (see PluralRule). Every
