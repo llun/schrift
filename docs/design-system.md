@@ -1,5 +1,19 @@
 # iOS design update — tab pages, dark mode, localization
 
+> **Revised: 2026-12-11 — the Mac's Share sheet and outline are Mac controls.** On the Mac
+> (Catalyst) only, the Share sheet drops its iOS sheet mechanics: a member's role and the link
+> access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
+> `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
+> action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
+> `shareLinkReachChoices`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
+> indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
+> at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
+> the page; Escape closes it. iPhone and iPad
+> keep the confirmation dialogs, the full-width Copy link and the sheet. Implementation:
+> `ShareSheetView.swift` (`ShareSheetChrome`, `ShareSheetPresentation`), `ShareMemberRow.swift`,
+> `DocumentOutlineSheet.swift` (`DocumentOutlineLayout`, `OutlinePresentation`).
+
 > **Revised: 2026-11-03 — The large title stays drawn when the offline banner arrives.** Inserted
 > while Home was already up (after a pull to refresh, once the debounced banner showed), the banner
 > pushed the list's scroll view down and the bar stopped drawing the large title and subtitle. On
@@ -287,7 +301,7 @@
 > are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
-> marks the document open beside the Mac sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
+> marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
 > and the selected trait, like the pages drawer's root row. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
@@ -298,11 +312,21 @@
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
-> Mac sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
+> iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
 > (`MacSidebarSources`) take the same fill when chosen.
+> **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
+> `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
+> 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
+> (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
+> in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
+> (the count stays in the VoiceOver label). The selected row is `brandFillSoft` (1.22:1 on
+> `surfaceSunken`) with the fill wrapping the disclosure slot, and a row under the pointer takes
+> `surfaceMuted` (`macHover`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
+> edge.
 > On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
-> lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): title-only
-> rows at `controlHeight`, indented 14pt per level, the open one filled like the rows above. Levels
+> lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): the same
+> one-line rows, indented 14pt per level, the open one filled like the rows above. A row without
+> subpages keeps the 16pt slot, so every icon at one level lines up. Levels
 > load through `PagesTreeViewModel` (the Pages drawer's model, with a root that names no document),
 > so they are cache-first, follow deletes and moves, and are refetched when the open document
 > changes. Right-click on a Documents row or one of its subpages offers Add a subpage, Move and
@@ -1805,6 +1829,11 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   focuses/selects its title once; selection does not clear or save the default
 >   title. Ordinary opens start reading. Focus is consumed by the rendered field,
 >   so rerenders, refreshes, and returning to the screen never reclaim the caret.
+>   On the Mac the header opens with `space2XL` of air, draws a leading emoji as
+>   a 48pt page icon above the title (the field edits the title without it and
+>   rejoins it on save), and states reach and sync as one `footnote`
+>   `textSecondary` line — the reach part a button that opens Share, no capsule.
+>   The phone keeps the inline emoji and the `LinkReachPill` row.
 >
 > Three consequences worth stating plainly:
 >
@@ -1900,7 +1929,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >
 > **PR15 native shell, checklist controls, and VoiceOver parity:** `NativeDocumentShellView`
 > shares `EditorLoadingPlaceholder`, `EditorBannerStack`, `EditorDocumentHeader` (title +
-> `LinkReachPill` + `SaveStatusIndicator`/`EditorSyncCaptionLabel` + `PresenceBar`),
+> reach + `SaveStatusIndicator`/`EditorSyncCaptionLabel` + `PresenceBar`; the Mac draws the
+> reach as a quiet button and the phone as `LinkReachPill`),
 > `PagesTreeDrawer` + edge pan, `OutlinePresentationGate` / `OutlineHeldNavigation`,
 > `ConflictSheetView`, and `subpagesSection` across `.loading`, `.native`, and
 > `.preservedUnavailable` routes. To preserve TextKit 2 viewport virtualization, `NativeTextView`

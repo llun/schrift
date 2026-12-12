@@ -94,6 +94,12 @@ struct SaveStatusIndicator: View {
     var failureDetail: String?
     /// False hides the alert's Retry (Cancel only) where retrying would do nothing.
     var failureOffersRetry = true
+    /// The floor every state shares. The Mac header's quiet line passes
+    /// `controlHeight`; the default is the touch floor.
+    var minHeight: CGFloat = DocsSpacing.rowMinHeight
+    /// The passive states' colour; nil keeps `textTertiary`. The Mac header's
+    /// quiet line passes `textSecondary`.
+    var passiveColor: Color? = nil
     var onTap: () -> Void
     @State private var isShowingFailureDetail = false
 
@@ -152,7 +158,7 @@ struct SaveStatusIndicator: View {
                     // `.leading`, or widening the box would shift the word off
                     // the row's leading edge where every other state starts.
                     .frame(
-                        minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight,
+                        minWidth: minHeight, minHeight: minHeight,
                         alignment: .leading
                     )
                     .contentShape(Rectangle())
@@ -167,7 +173,7 @@ struct SaveStatusIndicator: View {
                     .controlSize(.small)
                 Text(loc[.editor_saving])
                     .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.textTertiary)
+                    .foregroundStyle(passiveColor ?? theme.colors.textTertiary)
             }
             // The passive states carry the same floor as the two tappable ones —
             // they need no tap target, but sized to their own text the canvas
@@ -176,18 +182,18 @@ struct SaveStatusIndicator: View {
             // a default-size property: once a phrase grows past 44pt the state is
             // text-sized again, which is the right trade — capping it would clip
             // the text.
-            .frame(minHeight: DocsSpacing.rowMinHeight)
+            .frame(minHeight: minHeight)
             .transition(statusTransition)
 
         case .saved:
             HStack(spacing: DocsSpacing.space3xs) {
-                SavedCheckmark()
+                SavedCheckmark(color: passiveColor)
                 Text(loc[.editor_saved])
                     .font(DocsFont.footnote)
             }
-            .foregroundStyle(theme.colors.textTertiary)
+            .foregroundStyle(passiveColor ?? theme.colors.textTertiary)
             // The shared floor, as in `.saving`.
-            .frame(minHeight: DocsSpacing.rowMinHeight)
+            .frame(minHeight: minHeight)
             .transition(statusTransition)
 
         case .savedOnDevice:
@@ -201,9 +207,9 @@ struct SaveStatusIndicator: View {
                 Text(loc[.editor_sync_saved_on_device])
                     .font(DocsFont.footnote)
             }
-            .foregroundStyle(theme.colors.textTertiary)
+            .foregroundStyle(passiveColor ?? theme.colors.textTertiary)
             // The shared floor, as in `.saving`.
-            .frame(minHeight: DocsSpacing.rowMinHeight)
+            .frame(minHeight: minHeight)
             .transition(statusTransition)
 
         case .retry:
@@ -219,7 +225,7 @@ struct SaveStatusIndicator: View {
                 // reachable — floored here rather than left
                 // unbounded for the row to bound, for the reason spelled out on
                 // `.save`.
-                .frame(minHeight: DocsSpacing.rowMinHeight)
+                .frame(minHeight: minHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -237,6 +243,8 @@ private struct SavedCheckmark: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 11
+    /// The tick's colour; nil keeps `textTertiary`.
+    var color: Color? = nil
     @State private var drawn = false
 
     var body: some View {
@@ -244,7 +252,7 @@ private struct SavedCheckmark: View {
         SavedCheckShape()
             .trim(from: 0, to: drawsIn && !drawn ? 0.001 : 1)
             .stroke(
-                theme.colors.textTertiary,
+                color ?? theme.colors.textTertiary,
                 style: StrokeStyle(lineWidth: size * 0.14, lineCap: .round, lineJoin: .round)
             )
             .frame(width: size, height: size)

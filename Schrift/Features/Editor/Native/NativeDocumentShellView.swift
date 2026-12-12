@@ -92,6 +92,8 @@ struct EditorSyncCaptionLabel: View {
     let controlsOffline: Bool
     let saveState: EditorViewModel.SaveState
     let lastSyncedAt: Date?
+    /// The passive caption's colour; nil keeps the caption's own `textTertiary`.
+    var passiveColor: Color? = nil
     let onRetry: () -> Void
 
     var body: some View {
@@ -111,6 +113,7 @@ struct EditorSyncCaptionLabel: View {
                 text: resolved,
                 retryAccessibilityLabel: caption.text == .key(.editor_sync_save_failed)
                     ? loc[.editor_sync_save_failed_a11y] : resolved,
+                passiveColor: passiveColor,
                 onRetry: onRetry)
         }
     }
@@ -685,7 +688,10 @@ struct NativeDocumentShellView: View {
                     }
                     notice()
                 }
-                .padding(.bottom, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
+                .padding(
+                    .bottom,
+                    EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                        - EditorBlockMetrics.blockSpacing)
 
                 VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                     ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
@@ -715,10 +721,13 @@ struct NativeDocumentShellView: View {
                 .textSelection(.enabled)
 
                 subpagesSection
-                    .padding(.top, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
+                    .padding(
+                        .top,
+                        EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                            - EditorBlockMetrics.blockSpacing)
             }
             .padding(.horizontal, EditorBlockMetrics.gutter)
-            .padding(.top, DocsSpacing.spaceSM)
+            .padding(.top, EditorDocumentHeaderMetrics.topPadding(mac: DocsPlatform.isMac))
             .padding(.bottom, DocsSpacing.spaceLG)
             .frame(maxWidth: .infinity, alignment: .leading)
             .readingColumn()
@@ -785,7 +794,10 @@ struct NativeDocumentShellView: View {
                 ) {
                     nativeHeaderStatus(session: nil)
                 }
-                .padding(.bottom, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
+                .padding(
+                    .bottom,
+                    EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                        - EditorBlockMetrics.blockSpacing)
 
                 ContentUnavailableView {
                     Label {
@@ -802,10 +814,13 @@ struct NativeDocumentShellView: View {
                 }
 
                 subpagesSection
-                    .padding(.top, EditorBlockMetrics.headerToBodySpacing - EditorBlockMetrics.blockSpacing)
+                    .padding(
+                        .top,
+                        EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                            - EditorBlockMetrics.blockSpacing)
             }
             .padding(.horizontal, EditorBlockMetrics.gutter)
-            .padding(.top, DocsSpacing.spaceSM)
+            .padding(.top, EditorDocumentHeaderMetrics.topPadding(mac: DocsPlatform.isMac))
             .padding(.bottom, DocsSpacing.spaceLG)
             .frame(maxWidth: .infinity, alignment: .leading)
             .readingColumn()
@@ -820,6 +835,11 @@ struct NativeDocumentShellView: View {
     private func nativeHeader(_ session: NativeEditorSession) -> some View {
         let rawPeers = session.awareness?.peers ?? []
         let peers = presentedPeerCount(peerCount: rawPeers.count, isOffline: isOffline) == nil ? [] : rawPeers
+        // The header's reach control opens the same sheet as the toolbar's Share, and is
+        // offered under the same rule (no local document, not offline).
+        let canShare = editorToolbarActions(
+            isEditing: effectiveNativeEditing, isLocal: viewModel.isLocalDocument, isOffline: isOffline
+        ).contains(.share)
         return VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
             EditorDocumentHeader(
                 title: viewModel.title,
@@ -828,6 +848,7 @@ struct NativeDocumentShellView: View {
                     : nil,
                 reach: reach,
                 peers: peers,
+                onOpenShare: canShare ? { isPresentingShareSheet = true } : nil,
                 onConsumeInitialTitleFocus: {
                     viewModel.consumeNativeInitialTitleFocus(
                         isEditing: effectiveNativeEditing, canEdit: canEditNative)
@@ -841,7 +862,7 @@ struct NativeDocumentShellView: View {
             }
         }
         .padding(.horizontal, EditorBlockMetrics.gutter)
-        .padding(.top, DocsSpacing.spaceSM)
+        .padding(.top, EditorDocumentHeaderMetrics.topPadding(mac: DocsPlatform.isMac))
         .padding(.bottom, DocsSpacing.spaceXS)
     }
 
@@ -866,6 +887,8 @@ struct NativeDocumentShellView: View {
     private func nativeHeaderStatus(session: NativeEditorSession?) -> some View {
         let hasUnsaved = viewModel.isNativeLocalContentUnsaved(
             sessionHasPendingSave: session?.hasPendingSave ?? false)
+        // The Mac's quiet line is `textSecondary`; the phone keeps the caption's own tones.
+        let passiveColor = DocsPlatform.isMac ? theme.colors.textSecondary : nil
         if let session, session.input != nil {
             let display = nativeSaveStatus(session)
             if display == .none {
@@ -876,11 +899,14 @@ struct NativeDocumentShellView: View {
                     controlsOffline: isOffline,
                     saveState: viewModel.saveState,
                     lastSyncedAt: viewModel.lastSyncedAt,
+                    passiveColor: passiveColor,
                     onRetry: { nativeOpen.saveNow(viewModel: viewModel) })
             } else {
                 SaveStatusIndicator(
                     display: display, failureDetail: viewModel.saveFailureDetail,
                     failureOffersRetry: viewModel.saveFailureOffersRetry,
+                    minHeight: DocsSpacing.controlHeight,
+                    passiveColor: passiveColor,
                     onTap: { nativeOpen.saveNow(viewModel: viewModel) })
             }
         } else {
@@ -891,6 +917,7 @@ struct NativeDocumentShellView: View {
                 controlsOffline: isOffline,
                 saveState: viewModel.saveState,
                 lastSyncedAt: viewModel.lastSyncedAt,
+                passiveColor: passiveColor,
                 onRetry: {
                     if isWaitingClassicRoute {
                         Task { await nativeOpen.retryWaitingClassicEdits(viewModel: viewModel) }
@@ -1114,8 +1141,7 @@ struct NativeDocumentShellView: View {
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) }
         )
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .modifier(ShareSheetPresentation())
     }
 
     private var optionsSheet: some View {

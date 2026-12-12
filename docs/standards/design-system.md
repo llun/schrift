@@ -218,9 +218,10 @@
   `DocsTextField`, custom search fields and the sheet close action share that
   floor; text controls may grow with Dynamic Type. Rows keep `rowMinHeight` (44pt)
   everywhere, except the Mac sidebar's source rows (`MacSidebarSources`), which are
-  sidebar controls and take `controlHeight`. On Mac only, under the pointer, a ghost or outline `IconButton` and a
+  sidebar controls and take `controlHeight`, and its document rows (`MacSidebarDocRow`),
+  which are 32pt one-line rows. On Mac only, under the pointer, a ghost or outline `IconButton` and a
   tertiary `DocsButton` take the muted surface and a soft `IconButton` takes a 6%
-  `textPrimary` shade (`macHover`); a disabled control takes none. Native system controls keep
+  `textPrimary` shade (`macHover`); a sidebar document row takes `surfaceMuted`; a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
   Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) — block
@@ -414,7 +415,11 @@
   potentially-long list (Share's invite field + member list), bound the list's
   own height instead of letting it grow the sheet — `ShareSheetLayout
   .membersMaxHeight` (208pt) is that pattern; copy it rather than wrapping the
-  whole sheet body in one unbounded `ScrollView`.
+  whole sheet body in one unbounded `ScrollView`. **The Mac Share sheet is the
+  exception:** it is `440pt` wide, 440×600pt (fixed, so the
+  scrolling member list is never clipped) and hides the drag indicator
+  (`ShareSheetPresentation`), and its role/link-access choices are `Menu`
+  pull-downs rather than confirmation dialogs.
 - **Every list rendered inside a sheet/dialog is flat — boxless and
   dividerless.** Rows draw directly on `DocsColor.surfacePage` under a
   `SheetHeader`; a sheet **never** wraps its list in a `ListSection` card and

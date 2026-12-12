@@ -24,6 +24,10 @@ struct HomeSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = DocsPlatform.isMac ? .all : .automatic
     /// The Mac sidebar's subpages, shared by its Documents and Shared lists.
     @State private var tree: PagesTreeViewModel?
+    /// Reopens the last document opened on this account and server, once per launch.
+    @State private var lastOpened = LastOpenedDocumentRestorer()
+    /// The document the restore opened, so only its own refusal falls back to the blank page.
+    @State private var restoredDocumentID: UUID?
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -59,16 +63,37 @@ struct HomeSplitView: View {
             }
             .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
             .macSidebarWidth()
+            // A hairline against the page: `surfaceSunken` on `surfacePage` is 1.06:1, so the
+            // column otherwise reads as a smudge on a bright display.
+            .overlay(alignment: .trailing) {
+                if DocsPlatform.isMac {
+                    Rectangle()
+                        .fill(theme.colors.borderDefault)
+                        .frame(width: 1)
+                        .ignoresSafeArea(edges: .top)
+                }
+            }
             .macRemovesSystemSidebarToggle()
             .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
             .onAppear { if tree == nil { makeTree() } }
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.
             .onChange(of: signInGeneration) { makeTree() }
+            // Reopen the remembered document in parallel with the sidebar refresh: a listed or
+            // cached row opens immediately; an unlisted one fetches its real metadata by id.
+            .task {
+                async let load: Void = viewModel.loadIfStale()
+                await restoreLastOpenedDocument()
+                _ = await load
+            }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
             .onChange(of: selectedRoute) { old, new in
+                // The restore's own document is the only one whose refusal falls back to the
+                // blank page; once the user moves on, a later 404 must not clear their choice.
+                if new?.document.id != restoredDocumentID { restoredDocumentID = nil }
+                if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
                 if old != nil, new != nil {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
@@ -101,6 +126,7 @@ struct HomeSplitView: View {
                         },
                         onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
                         onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
+                        onUnavailable: { restoredDocumentUnavailable(selectedDocument.id) },
                         sidebarVisible: columnVisibility != .detailOnly,
                         signInGeneration: signInGeneration
                     )
@@ -175,6 +201,50 @@ struct HomeSplitView: View {
         if source == .shared {
             Task { await sharedViewModel.loadIfStale(sessionGeneration: signInGeneration) }
         }
+    }
+
+    /// Reopens the last document opened on this account and server, once per process. A
+    /// selection already on screen — or made while an unlisted document's fetch is in flight —
+    /// wins.
+    private func restoreLastOpenedDocument() async {
+        guard
+            let document = await lastOpened.restore(
+                serverOrigin: serverOrigin,
+                client: viewModel.client,
+                isOffline: { viewModel.availability.isOffline },
+                hasSelection: { selectedRoute != nil },
+                isPendingDelete: {
+                    viewModel.saveCoordinator.isListablePendingDelete(
+                        documentID: $0, currentUserID: viewModel.signedInUser.userID)
+                },
+                knownDocument: { knownDocument(for: $0) },
+                signIn: viewModel.saveCoordinator.signInIsCurrent?()
+            )
+        else { return }
+        restoredDocumentID = document.id
+        selectedRoute = DocumentEditorRoute(document: document)
+    }
+
+    /// The real `Document` row already held by the loaded lists or account-scoped cache, or nil
+    /// so the restorer fetches it from the server rather than fabricating a synthetic row.
+    private func knownDocument(for documentID: UUID) -> Document? {
+        let loaded =
+            viewModel.pinnedDocuments + viewModel.recentDocuments
+            + (sharedViewModel?.documents ?? [])
+        if let row = loaded.first(where: { $0.id == documentID }) { return row }
+        guard let userID = viewModel.signedInUser.userID,
+            let cached = viewModel.cache.documents(fetchedFor: userID).first(where: { $0.id == documentID })
+        else { return nil }
+        return viewModel.saveCoordinator.pins.applyingFlags([cached], ownerUserID: userID, fetchedAt: -1).first
+    }
+
+    /// The restored document was refused (404/403): show today's blank page and forget it,
+    /// silently. A document the user opened from the list keeps the editor's own terminal state.
+    private func restoredDocumentUnavailable(_ documentID: UUID) {
+        guard restoredDocumentID == documentID else { return }
+        restoredDocumentID = nil
+        selectedRoute = nil
+        lastOpened.forget(documentID: documentID, serverOrigin: serverOrigin)
     }
 
     /// The Mac title bar's sidebar toggle: the sidebar column and the detail swap places.

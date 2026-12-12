@@ -31,26 +31,52 @@ struct SharedScreen: View {
         return loc.format(.shared_subtitle_with, date)
     }
 
+    @ViewBuilder
     private func sharedRow(_ document: Document) -> some View {
-        SharedRow(
-            title: document.title ?? loc[.common_untitled],
-            subtitle: subtitle(for: document),
-            sharedByName: viewModel.enrichment[document.id]?.sharedByName,
-            memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
-            // Reading the predicate in this body registers the
-            // `@Observable` dependency, so the row strikes through
-            // (and un-strikes on undo) with no list fetch.
-            pendingDelete: viewModel.isDeletePending(document),
-            pendingDeleteLabel: loc[.docrow_pending_delete],
-            selected: document.id == selectedDocumentID,
-            onTap: {
-                if viewModel.isDeletePending(document) {
-                    documentPendingUndo = document
-                } else {
-                    onOpenDocument(document)
+        if macSidebarRowsAreCompact(canvasRole: canvasRole) {
+            let parts = docTitleParts(document.title)
+            let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+            let isPendingDelete = viewModel.isDeletePending(document)
+            let label = ([title] + (isPendingDelete ? [loc[.docrow_pending_delete]] : []) + [subtitle(for: document)])
+                .joined(separator: ", ")
+            MacSidebarDocRow(
+                emoji: parts.emoji,
+                title: title,
+                reach: document.linkReach,
+                date: documentRowDate(document, locale: loc.locale),
+                pendingDelete: isPendingDelete,
+                tintSeed: document.id,
+                selected: document.id == selectedDocumentID,
+                accessibilityLabel: label,
+                onOpen: {
+                    if isPendingDelete {
+                        documentPendingUndo = document
+                    } else {
+                        onOpenDocument(document)
+                    }
                 }
-            }
-        )
+            )
+        } else {
+            SharedRow(
+                title: document.title ?? loc[.common_untitled],
+                subtitle: subtitle(for: document),
+                sharedByName: viewModel.enrichment[document.id]?.sharedByName,
+                memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
+                // Reading the predicate in this body registers the
+                // `@Observable` dependency, so the row strikes through
+                // (and un-strikes on undo) with no list fetch.
+                pendingDelete: viewModel.isDeletePending(document),
+                pendingDeleteLabel: loc[.docrow_pending_delete],
+                selected: document.id == selectedDocumentID,
+                onTap: {
+                    if viewModel.isDeletePending(document) {
+                        documentPendingUndo = document
+                    } else {
+                        onOpenDocument(document)
+                    }
+                }
+            )
+        }
     }
 
     var body: some View {
@@ -120,9 +146,14 @@ struct SharedScreen: View {
                         .accessibilityAddTraits(.isHeader)
 
                         ForEach(viewModel.documents) { document in
-                            HStack(spacing: 0) {
-                                if let tree, tree.hasChildren(document) {
-                                    SidebarDisclosure(tree: tree, document: document, hasChildren: true)
+                            MacSidebarRow(
+                                selected: document.id == selectedDocumentID,
+                                compact: macSidebarRowsAreCompact(canvasRole: canvasRole)
+                            ) {
+                                // Every row keeps the slot, so a leaf's icon lines up with its siblings'.
+                                if let tree {
+                                    SidebarDisclosure(
+                                        tree: tree, document: document, hasChildren: tree.hasChildren(document))
                                 }
                                 sharedRow(document)
                             }

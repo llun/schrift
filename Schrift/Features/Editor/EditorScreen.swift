@@ -17,6 +17,9 @@ struct EditorScreen: View {
     var onDeleted: (() -> Void)? = nil
     var onOpenDocument: ((Document) -> Void)? = nil
     var onCreatedDocument: ((Document) -> Void)? = nil
+    /// The document was refused (404/403) and the screen went terminal. The split view uses it
+    /// to fall back to its blank page when the document it restored at launch is gone.
+    var onUnavailable: (() -> Void)? = nil
     /// Whether the Mac sidebar is open; the pages-tree toolbar button is hidden while it is.
     var sidebarVisible: Bool = true
     /// See `EditorView.signInGeneration`.
@@ -56,6 +59,7 @@ struct EditorScreen: View {
         onDeleted: (() -> Void)? = nil,
         onOpenDocument: ((Document) -> Void)? = nil,
         onCreatedDocument: ((Document) -> Void)? = nil,
+        onUnavailable: (() -> Void)? = nil,
         sidebarVisible: Bool = true,
         signInGeneration: Int = 0
     ) {
@@ -88,6 +92,7 @@ struct EditorScreen: View {
         self.onDeleted = onDeleted
         self.onOpenDocument = onOpenDocument
         self.onCreatedDocument = onCreatedDocument
+        self.onUnavailable = onUnavailable
         self.sidebarVisible = sidebarVisible
         self.signInGeneration = signInGeneration
     }
@@ -106,6 +111,7 @@ struct EditorScreen: View {
             onDeleted: onDeleted,
             onOpenDocument: onOpenDocument,
             onCreatedDocument: onCreatedDocument,
+            onUnavailable: onUnavailable,
             sidebarVisible: sidebarVisible,
             signInGeneration: signInGeneration
         )
