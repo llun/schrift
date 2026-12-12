@@ -1,0 +1,67 @@
+Schrift/App/AppTheme.swift
+  s_5c24cc7d657e9b::t_31b10216de702b 350-355
+Schrift/App/RootView.swift
+  s_5c24cc7d657e9b::t_55566cef82c389 437-441
+Schrift/DesignSystem/Components/DocRow.swift
+  s_5c24cc7d657e9b::t_8e68fb74d06d3c 101-130,333-433,554-608
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_5c24cc7d657e9b::t_a15c1c5572af8e 18-24,32-36,70-85,87-97,102-113
+Schrift/DesignSystem/Components/SwipeRevealRow.swift
+  s_5c24cc7d657e9b::t_01a63d02aea782 644
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_5c24cc7d657e9b::t_bd64c5675e9e74 20-27,273-278,284-327
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_5c24cc7d657e9b::t_87c6b76b82932f 16-86,101-105,114-116,125-139,142-153,155-168,171-173,176-219,227-232,238-246,257,265,267-269,274-294
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_5c24cc7d657e9b::t_ebf14e9671d390 95-96,116,691-694,724-727,730,797-800,817-820,823,838-842,851,865,890-891,902,908-909,920,1144
+Schrift/Features/Editor/SaveStatusIndicator.swift
+  s_5c24cc7d657e9b::t_50315eab52da0a 97-102,161,176,185,190,194,196,210,212,228,246-247,255
+Schrift/Features/Home/DocumentListView.swift
+  s_5c24cc7d657e9b::t_66b17e743547d5 502-508,568-570,580,583-617
+Schrift/Features/Home/LastOpenedDocumentStore.swift
+  s_5c24cc7d657e9b::t_77ee3d6d815981 1-191
+Schrift/Features/Home/SidebarPageTree.swift
+  s_5c24cc7d657e9b::t_74d4557333c1e7 80-81,83-86,89-99,101-106,109-112
+Schrift/Features/Share/ShareSheetView.swift
+  s_5c24cc7d657e9b::t_ed57e5941bd09d 21-58,67-86,105-106,153-165,167,171-173,175-180,182,224-226,239-271,273-274,276-309,333-342
+Schrift/Features/Shared/SharedScreen.swift
+  s_5c24cc7d657e9b::t_7f6d6be9b6794a 34,36-76,78-79,149-156
+SchriftTests/DesignSystem/Components/MacSidebarRowTests.swift
+  s_5c24cc7d657e9b::t_4ded2bd3985594 1-52
+SchriftTests/Features/Editor/EditorDocumentHeaderMetricsTests.swift
+  s_5c24cc7d657e9b::t_aef723db3c71d4 1-74
+SchriftTests/Features/Home/LastOpenedDocumentTests.swift
+  s_5c24cc7d657e9b::t_5974e9c2b22f20 1-516
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_5c24cc7d657e9b::t_29e60ec0260086 1-54
+docs/architecture.md
+  s_5c24cc7d657e9b::t_93b416fdd05ba8 2420
+docs/design-system.md
+  s_5c24cc7d657e9b::t_d0103e1df614fc 3-16,304,315,317-325,327-329,1832-1836,1932-1933
+docs/standards/design-system.md
+  s_5c24cc7d657e9b::t_48ef31791749e3 221-222,224,418-422
+docs/standards/persistence.md
+  s_5c24cc7d657e9b::t_f5ab6b067041e9 374-391
+Schrift/Features/Editor/EditorScreen.swift
+  s_5c24cc7d657e9b::t_20de0d71a24962 20-22,62,95,114
+Schrift/Features/Editor/EditorView.swift
+  s_5c24cc7d657e9b::t_3375a54e3646a6 115-117,129-133,143,311-312,444-448,577,583-585,587-590,597
+Schrift/Features/Home/HomeSplitView.swift
+  s_5c24cc7d657e9b::t_982a535abfa461 27-30,66-75,82-88,93-96,129,206-249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2fb330c9d239d47e70523c3555ebdc5c8c55474a",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
