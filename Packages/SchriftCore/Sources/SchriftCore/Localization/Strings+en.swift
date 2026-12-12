@@ -365,6 +365,7 @@ public enum Strings_en {
         .profile_title: "Profile",
         .settings_title: "Settings",
         .mac_sidebar_documents: "Documents",
+        .mac_sidebar_toggle: "Toggle Sidebar",
         .profile_user: "User",
         .profile_prefs: "Preferences",
         .profile_prefs_footer:

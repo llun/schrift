@@ -20,6 +20,8 @@ struct EditorScreen: View {
     /// The document was refused (404/403) and the screen went terminal. The split view uses it
     /// to fall back to its blank page when the document it restored at launch is gone.
     var onUnavailable: (() -> Void)? = nil
+    /// Whether the Mac sidebar is open; the pages-tree toolbar button is hidden while it is.
+    var sidebarVisible: Bool = true
     /// See `EditorView.signInGeneration`.
     var signInGeneration: Int = 0
 
@@ -58,6 +60,7 @@ struct EditorScreen: View {
         onOpenDocument: ((Document) -> Void)? = nil,
         onCreatedDocument: ((Document) -> Void)? = nil,
         onUnavailable: (() -> Void)? = nil,
+        sidebarVisible: Bool = true,
         signInGeneration: Int = 0
     ) {
         let childrenCache = childrenCache ?? DocumentChildrenCacheStore(serverOrigin: client.serverOrigin)
@@ -90,6 +93,7 @@ struct EditorScreen: View {
         self.onOpenDocument = onOpenDocument
         self.onCreatedDocument = onCreatedDocument
         self.onUnavailable = onUnavailable
+        self.sidebarVisible = sidebarVisible
         self.signInGeneration = signInGeneration
     }
 
@@ -108,6 +112,7 @@ struct EditorScreen: View {
             onOpenDocument: onOpenDocument,
             onCreatedDocument: onCreatedDocument,
             onUnavailable: onUnavailable,
+            sidebarVisible: sidebarVisible,
             signInGeneration: signInGeneration
         )
         // A new model is a new editor: the old one disappears, flushing its edits under the

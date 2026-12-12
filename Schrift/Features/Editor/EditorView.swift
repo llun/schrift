@@ -310,6 +310,8 @@ struct EditorView: View {
     var onCreatedDocument: ((Document) -> Void)? = nil
     /// The document was refused (404/403) and the screen went terminal.
     var onUnavailable: (() -> Void)? = nil
+    /// Whether the Mac sidebar is open; the pages-tree toolbar button is hidden while it is.
+    var sidebarVisible: Bool = true
     /// `SessionStore.signInGeneration`: a change means the session under this
     /// screen may be another account's, so the native route is closed and
     /// reopened rather than left typing into the previous account's replica.
@@ -345,6 +347,7 @@ struct EditorView: View {
                     onDeleted: onDeleted,
                     onOpenDocument: onOpenDocument,
                     onCreatedDocument: onCreatedDocument,
+                    sidebarVisible: sidebarVisible,
                     makeInlinePickerSource: makeInlinePickerSource,
                     onReopenAfterUndo: {
                         nativeOpen.close()

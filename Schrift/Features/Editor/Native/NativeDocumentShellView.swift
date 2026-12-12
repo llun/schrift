@@ -272,6 +272,8 @@ struct NativeDocumentShellView: View {
     let onDeleted: (() -> Void)?
     let onOpenDocument: ((Document) -> Void)?
     let onCreatedDocument: ((Document) -> Void)?
+    /// Whether the Mac sidebar is open; the pages-tree toolbar button is hidden while it is.
+    let sidebarVisible: Bool
     let makeInlinePickerSource: () -> NativeInlinePickerSource
     let onReopenAfterUndo: () async -> Void
     let copyTextToPasteboard: (String) -> Void
@@ -387,6 +389,7 @@ struct NativeDocumentShellView: View {
         onDeleted: (() -> Void)?,
         onOpenDocument: ((Document) -> Void)?,
         onCreatedDocument: ((Document) -> Void)?,
+        sidebarVisible: Bool = true,
         makeInlinePickerSource: @escaping () -> NativeInlinePickerSource,
         onReopenAfterUndo: @escaping () async -> Void,
         copyTextToPasteboard: @escaping (String) -> Void = { UIPasteboard.general.string = $0 }
@@ -403,6 +406,7 @@ struct NativeDocumentShellView: View {
         self.onDeleted = onDeleted
         self.onOpenDocument = onOpenDocument
         self.onCreatedDocument = onCreatedDocument
+        self.sidebarVisible = sidebarVisible
         self.makeInlinePickerSource = makeInlinePickerSource
         self.onReopenAfterUndo = onReopenAfterUndo
         self.copyTextToPasteboard = copyTextToPasteboard
@@ -926,17 +930,33 @@ struct NativeDocumentShellView: View {
 
     @ToolbarContentBuilder
     private var shellToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                isPresentingPagesTree = true
-            } label: {
-                ToolbarIcon(.account_tree)
+        // The Mac sidebar already lists the pages tree; its button is for the collapsed sidebar.
+        if macShowsPagesTreeButton(isMac: DocsPlatform.isMac, sidebarVisible: sidebarVisible) {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    isPresentingPagesTree = true
+                } label: {
+                    ToolbarIcon(.account_tree)
+                }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(loc[.pages_open])
+                .help(loc[.pages_open])
+                .accessibilityHidden(presentsPagesTree)
+                .toolbarIconTint()
             }
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(loc[.pages_open])
-            .help(loc[.pages_open])
-            .accessibilityHidden(presentsPagesTree)
         }
+        #if targetEnvironment(macCatalyst)
+            ToolbarItem(placement: .principal) {
+                MacTitleBarTitle(
+                    title: viewModel.title,
+                    hasUnsavedLocalContent: titleBarHasUnsavedLocalContent,
+                    hasConflict: viewModel.visibleNativeSyncConflict != nil,
+                    showsOfflineStatus: showsOfflineStatus,
+                    controlsOffline: isOffline,
+                    saveState: viewModel.saveState,
+                    lastSyncedAt: viewModel.lastSyncedAt)
+            }
+        #endif
         // One button whose content switches, not an if/else of two: the Mac title bar can't turn a
         // conditional item into a toolbar button and drew it as an empty stretched capsule instead.
         ToolbarItem(placement: .topBarTrailing) {
@@ -951,6 +971,7 @@ struct NativeDocumentShellView: View {
             .accessibilityLabel(loc[editing ? .editor_action_done : .editor_action_edit])
             .help(loc[editing ? .editor_action_done : .editor_action_edit])
             .accessibilityHidden(presentsPagesTree)
+            .toolbarIconTint(isSelected: editing)
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         if editorToolbarActions(
@@ -967,6 +988,7 @@ struct NativeDocumentShellView: View {
                 .accessibilityLabel(loc[.editor_action_share])
                 .help(loc[.editor_action_share])
                 .accessibilityHidden(presentsPagesTree)
+                .toolbarIconTint()
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
@@ -983,8 +1005,19 @@ struct NativeDocumentShellView: View {
                 .accessibilityLabel(loc[.editor_action_options])
                 .help(loc[.editor_action_options])
                 .accessibilityHidden(presentsPagesTree)
+                .toolbarIconTint()
             #endif
         }
+    }
+
+    /// The title bar's sync line, from the same caption the header uses.
+    private var titleBarHasUnsavedLocalContent: Bool {
+        if case .native(let session) = route {
+            return viewModel.isNativeLocalContentUnsaved(sessionHasPendingSave: session.hasPendingSave)
+        }
+        return isWaitingClassicRoute
+            ? viewModel.hasWaitingClassicWork
+            : viewModel.isNativeLocalContentUnsaved(sessionHasPendingSave: false)
     }
 
     #if targetEnvironment(macCatalyst)
@@ -1010,6 +1043,7 @@ struct NativeDocumentShellView: View {
             .accessibilityLabel(loc[.editor_action_options])
             .help(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
+            .toolbarIconTint()
         }
 
         @ViewBuilder

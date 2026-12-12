@@ -485,7 +485,10 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular system border and fixed spacers between
-> separate glass surfaces. Swipe actions also use circles when their captions are
+> separate glass surfaces. On the Mac the title bar's icons are neutral
+> (`textSecondary`, brand only for the selected Done state), the open document's
+> title and sync state sit in the centre, and the pages-tree button appears only
+> while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.

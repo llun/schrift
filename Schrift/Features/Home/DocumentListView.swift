@@ -192,8 +192,8 @@ struct DocumentListView: View {
         // System chrome, not a drawn bar: the large title collapses on scroll,
         // the server host rides along as the subtitle, and on iOS 26 the bar
         // picks up Liquid Glass and its scroll-edge effect for free.
-        .navigationTitle(loc[.home_title])
-        .navigationSubtitle(serverHost)
+        .navigationTitle(macSidebarNavigationTitle(loc[.home_title], isMac: DocsPlatform.isMac))
+        .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
         .toolbar {
             if let onNewDocument {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -678,6 +678,7 @@ struct NewDocumentToolbarButton: View {
         .buttonBorderShape(.circle)
         .accessibilityLabel(loc[.home_newdoc])
         .help(loc[.home_newdoc])
+        .toolbarIconTint()
     }
 }
 
