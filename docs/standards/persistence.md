@@ -376,10 +376,12 @@
   iPad/Mac split view reopens at launch instead of the blank "Select a document" page. Keyed
   by the signed-in account's id plus the normalised server origin (no account known: nothing
   read or saved), so one account never reopens another's document. `lastOpenedDocumentRestore`
-  is the pure decision: nothing remembered does nothing; a list that is not this account's own
-  answer waits rather than treating "not fetched" as "gone"; a document missing from the list
-  or queued for deletion is forgotten; otherwise it opens. A selection already on screen (a
-  deep link, a shared document, the user's tap) wins, and the restore runs once per launch.
+  is the pure decision: nothing remembered does nothing; a document whose deletion is queued is
+  forgotten; otherwise it opens. The loaded lists are deliberately not consulted — a remembered
+  document may be a subpage, a row past the first page, or a search result — so the editor loads
+  it by id and its own 404/403 path forgets it and shows the blank page. A selection already on
+  screen (a deep link, a shared document, the user's tap) wins, and the restore runs once per
+  process, not per view: a split view rebuilt by a size-class change does not restore again.
   **Cleared on sign-out** in RootView's `onSignOut` beside the reading positions.
 - **Recent searches** (`RecentSearchesStore`, `dev.llun.Schrift.recentSearches.<user id>`)
   are what one person typed: one list per account, nothing shown or stored while the

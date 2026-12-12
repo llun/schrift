@@ -65,21 +65,19 @@ struct HomeSplitView: View {
             // A re-login can switch accounts without rebuilding this view: start the tree over
             // so the previous account's expanded levels are not shown.
             .onChange(of: signInGeneration) { makeTree() }
-            // The remembered document can only be validated against a list that is this
-            // account's own answer; a fresh install's first fetch lands after this view appears.
-            // Try the cache first so a launch with one opens without waiting for the fetch.
+            // Reopen the remembered document before the list arrives: it is opened by id, so
+            // nothing here waits for a fetch.
             .task {
                 restoreLastOpenedDocument()
                 await viewModel.loadIfStale()
-                restoreLastOpenedDocument()
-            }
-            .onChange(of: viewModel.hasKnownFetchedList) { _, known in
-                if known { restoreLastOpenedDocument() }
             }
             // Moving off a document may leave a rename or edit the list has not seen; the list
             // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
             // reloaded by `onDeleted` below.
             .onChange(of: selectedRoute) { old, new in
+                // The restore's own document is the only one whose refusal falls back to the
+                // blank page; once the user moves on, a later 404 must not clear their choice.
+                if new?.document.id != restoredDocumentID { restoredDocumentID = nil }
                 if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
                 if old != nil, new != nil {
                     viewModel.markListStale()
@@ -185,27 +183,39 @@ struct HomeSplitView: View {
         }
     }
 
-    /// Reopens the last document opened on this account and server, once per launch. A
+    /// Reopens the last document opened on this account and server, once per process. A
     /// selection already on screen — a deep link, a shared document, the user's own tap — wins.
     private func restoreLastOpenedDocument() {
         let userID = viewModel.signedInUser.userID
-        let cached = userID.map { viewModel.cache.documents(fetchedFor: $0) } ?? []
-        let documents = viewModel.pinnedDocuments + viewModel.recentDocuments + cached
         guard
             let documentID = lastOpened.restore(
                 serverOrigin: serverOrigin,
                 hasSelection: selectedRoute != nil,
-                listIsKnown: viewModel.isListKnownForSignedInUser,
-                contains: { id in documents.contains { $0.id == id } },
                 isPendingDelete: {
                     viewModel.saveCoordinator.isListablePendingDelete(
                         documentID: $0, currentUserID: userID)
                 }
-            ),
-            let document = documents.first(where: { $0.id == documentID })
+            )
         else { return }
         restoredDocumentID = documentID
-        selectedRoute = DocumentEditorRoute(document: document)
+        selectedRoute = DocumentEditorRoute(document: restoredRow(for: documentID))
+    }
+
+    /// The remembered document's row: the list's own when it has one, else a synthetic row.
+    /// The document may be a subpage, a row past the first page, or a search result, so the
+    /// editor loads it by id. `abilities.update` is optimistic like a local document's: the
+    /// editor asks the server and downgrades a reader, and a 404/403 lands in `onUnavailable`.
+    private func restoredRow(for documentID: UUID) -> Document {
+        let cached = viewModel.signedInUser.userID.map { viewModel.cache.documents(fetchedFor: $0) } ?? []
+        let documents = viewModel.pinnedDocuments + viewModel.recentDocuments + cached
+        if let row = documents.first(where: { $0.id == documentID }) { return row }
+        var abilities = DocumentAbilities()
+        abilities.update = true
+        return Document(
+            id: documentID, title: nil, excerpt: nil, abilities: abilities,
+            linkReach: .restricted, linkRole: .reader, isFavorite: false,
+            depth: 1, numchild: 0, path: "", createdAt: Date(), updatedAt: Date(),
+            userRole: .owner, creator: nil)
     }
 
     /// The restored document was refused (404/403): show today's blank page and forget it,

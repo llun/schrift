@@ -4,27 +4,23 @@ import Foundation
 enum LastOpenedDocumentRestore: Equatable {
     /// Nothing remembered: leave the blank page alone.
     case none
-    /// Remembered, but the list is not this account's own answer yet — wait for it rather than
-    /// treating "not fetched" as "gone".
-    case wait
-    /// The list is this account's answer and holds the document: open it.
+    /// Remembered and not queued for deletion: open it.
     case open(UUID)
-    /// The list is this account's answer and no longer holds the document, or its deletion is
-    /// queued: forget it and show the blank page.
+    /// Its deletion is queued: forget it and show the blank page.
     case forget
 }
 
 /// The restore decision, pure so it can be tested without a view.
 ///
-/// `listIsKnown` is what separates "gone" from "not fetched yet": only a list that is this
-/// account's own answer can say a document is missing. A document whose deletion is queued is
-/// treated as gone — opening it would only show the struck-through read-only page.
+/// The loaded lists are deliberately not consulted: a remembered document may be a subpage, a
+/// row past the first page, or a search result, so "not in the lists" is no evidence it is
+/// gone. The editor loads it by id, and its own 404/403 path forgets it. Only a queued
+/// deletion is a real "gone" signal — opening it would show the struck-through read-only page.
 func lastOpenedDocumentRestore(
-    remembered: UUID?, listIsKnown: Bool, contains: (UUID) -> Bool, isPendingDelete: (UUID) -> Bool
+    remembered: UUID?, isPendingDelete: (UUID) -> Bool
 ) -> LastOpenedDocumentRestore {
     guard let remembered else { return .none }
-    guard listIsKnown else { return .wait }
-    guard contains(remembered), !isPendingDelete(remembered) else { return .forget }
+    guard !isPendingDelete(remembered) else { return .forget }
     return .open(remembered)
 }
 
@@ -93,47 +89,45 @@ final class LastOpenedDocumentStore {
     }
 }
 
-/// Runs the restore once per launch, and remembers what the split view opens.
+/// Runs the restore once per process, and remembers what the split view opens.
 ///
 /// A selection already on screen — a deep link, a shared document, or the user's own tap —
-/// wins: the restorer then does nothing and never overrides it. A list that is not this
-/// account's answer yet leaves the remembered id in place for the next attempt.
+/// wins: the restorer then does nothing and never overrides it.
+@MainActor
 final class LastOpenedDocumentRestorer {
     private let store: LastOpenedDocumentStore
-    private var attempted = false
+    /// Once per process, not per view: the split view is rebuilt when the size class flips
+    /// compact↔regular, and a rebuilt one must not restore again. Sign-out clears it.
+    private static var attempted = false
 
     init(store: LastOpenedDocumentStore = LastOpenedDocumentStore()) {
         self.store = store
     }
 
-    /// The document to select now, or nil. Forgets a remembered document the list no longer
-    /// holds, and returns nil for it.
+    /// The document to select now, or nil. Forgets a remembered document whose deletion is
+    /// queued, and returns nil for it.
     func restore(
-        serverOrigin: String, hasSelection: Bool, listIsKnown: Bool,
-        contains: (UUID) -> Bool, isPendingDelete: (UUID) -> Bool
+        serverOrigin: String, hasSelection: Bool, isPendingDelete: (UUID) -> Bool
     ) -> UUID? {
-        guard !attempted else { return nil }
-        if hasSelection {
-            attempted = true
-            return nil
-        }
+        guard !Self.attempted else { return nil }
+        Self.attempted = true
+        guard !hasSelection else { return nil }
         switch lastOpenedDocumentRestore(
-            remembered: store.documentID(serverOrigin: serverOrigin), listIsKnown: listIsKnown,
-            contains: contains, isPendingDelete: isPendingDelete)
+            remembered: store.documentID(serverOrigin: serverOrigin), isPendingDelete: isPendingDelete)
         {
         case .none:
-            attempted = true
-            return nil
-        case .wait:
             return nil
         case .forget:
-            attempted = true
             store.forget(serverOrigin: serverOrigin)
             return nil
         case .open(let documentID):
-            attempted = true
             return documentID
         }
+    }
+
+    /// A handover starts blank: the next account's launch restores its own document.
+    static func resetAfterSignOut() {
+        attempted = false
     }
 
     func remember(_ documentID: UUID, serverOrigin: String) {

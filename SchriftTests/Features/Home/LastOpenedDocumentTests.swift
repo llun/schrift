@@ -19,6 +19,8 @@ final class LastOpenedDocumentTests: XCTestCase {
         suiteName = "LastOpenedDocumentTests.\(UUID().uuidString)"
         userDefaults = UserDefaults(suiteName: suiteName)!
         SignedInUserStore(userDefaults: userDefaults).remember(accountA)
+        // The restore runs once per process; each test starts a fresh launch.
+        LastOpenedDocumentRestorer.resetAfterSignOut()
     }
 
     override func tearDown() {
@@ -102,40 +104,18 @@ final class LastOpenedDocumentTests: XCTestCase {
 
     func testNothingRememberedDoesNothing() {
         XCTAssertEqual(
-            lastOpenedDocumentRestore(
-                remembered: nil, listIsKnown: true, contains: { _ in true }, isPendingDelete: { _ in false }),
-            .none)
-    }
-
-    func testUnknownListWaitsRatherThanForgetting() {
-        XCTAssertEqual(
-            lastOpenedDocumentRestore(
-                remembered: documentID, listIsKnown: false, contains: { _ in false },
-                isPendingDelete: { _ in false }),
-            .wait)
-    }
-
-    func testMissingDocumentIsForgotten() {
-        XCTAssertEqual(
-            lastOpenedDocumentRestore(
-                remembered: documentID, listIsKnown: true, contains: { _ in false },
-                isPendingDelete: { _ in false }),
-            .forget)
+            lastOpenedDocumentRestore(remembered: nil, isPendingDelete: { _ in false }), .none)
     }
 
     func testPendingDeleteIsForgotten() {
         XCTAssertEqual(
-            lastOpenedDocumentRestore(
-                remembered: documentID, listIsKnown: true, contains: { _ in true },
-                isPendingDelete: { _ in true }),
+            lastOpenedDocumentRestore(remembered: documentID, isPendingDelete: { _ in true }),
             .forget)
     }
 
-    func testPresentDocumentOpens() {
+    func testRememberedDocumentOpensWithoutConsultingTheLists() {
         XCTAssertEqual(
-            lastOpenedDocumentRestore(
-                remembered: documentID, listIsKnown: true, contains: { _ in true },
-                isPendingDelete: { _ in false }),
+            lastOpenedDocumentRestore(remembered: documentID, isPendingDelete: { _ in false }),
             .open(documentID))
     }
 
@@ -148,13 +128,11 @@ final class LastOpenedDocumentTests: XCTestCase {
 
         XCTAssertNil(
             restorer.restore(
-                serverOrigin: origin, hasSelection: true, listIsKnown: true,
-                contains: { _ in true }, isPendingDelete: { _ in false }))
+                serverOrigin: origin, hasSelection: true, isPendingDelete: { _ in false }))
         // The launch selection is final: a later attempt does not override it.
         XCTAssertNil(
             restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: true,
-                contains: { _ in true }, isPendingDelete: { _ in false }))
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }))
         XCTAssertEqual(store.documentID(serverOrigin: origin), documentID)
     }
 
@@ -165,39 +143,47 @@ final class LastOpenedDocumentTests: XCTestCase {
 
         XCTAssertEqual(
             restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: true,
-                contains: { _ in true }, isPendingDelete: { _ in false }), documentID)
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }),
+            documentID)
         XCTAssertNil(
             restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: true,
-                contains: { _ in true }, isPendingDelete: { _ in false }))
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }))
     }
 
-    func testUnknownListRetriesWhenTheListArrives() {
+    func testARebuiltSplitViewDoesNotRestoreAgain() {
+        let store = makeStore()
+        store.remember(documentID, serverOrigin: origin)
+
+        XCTAssertEqual(
+            LastOpenedDocumentRestorer(store: store).restore(
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }),
+            documentID)
+        // The size class flipped compact↔regular: a new restorer, same process.
+        XCTAssertNil(
+            LastOpenedDocumentRestorer(store: store).restore(
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }))
+    }
+
+    func testADocumentMissingFromTheListsIsStillOpened() {
         let store = makeStore()
         store.remember(documentID, serverOrigin: origin)
         let restorer = LastOpenedDocumentRestorer(store: store)
 
-        XCTAssertNil(
-            restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: false,
-                contains: { _ in false }, isPendingDelete: { _ in false }))
-        XCTAssertEqual(store.documentID(serverOrigin: origin), documentID)
         XCTAssertEqual(
             restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: true,
-                contains: { _ in true }, isPendingDelete: { _ in false }), documentID)
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in false }),
+            documentID)
+        XCTAssertEqual(store.documentID(serverOrigin: origin), documentID)
     }
 
-    func testMissingDocumentIsForgottenAndNotOpened() {
+    func testPendingDeleteIsForgottenAndNotOpened() {
         let store = makeStore()
         store.remember(documentID, serverOrigin: origin)
         let restorer = LastOpenedDocumentRestorer(store: store)
 
         XCTAssertNil(
             restorer.restore(
-                serverOrigin: origin, hasSelection: false, listIsKnown: true,
-                contains: { _ in false }, isPendingDelete: { _ in false }))
+                serverOrigin: origin, hasSelection: false, isPendingDelete: { _ in true }))
         XCTAssertNil(store.documentID(serverOrigin: origin))
     }
 
