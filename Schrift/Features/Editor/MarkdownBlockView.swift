@@ -323,17 +323,21 @@ struct MarkdownBlockView: View {
                 spec: appearance.spec, isItalic: appearance.isItalic, dynamicTypeSize: textSize)
         let segments = isVerbatim ? [] : inlineTextSegments(content)
         let chips = segments.contains(where: \.isDocumentLink) ? chipRendering(appearance: appearance) : nil
+        let lineMetrics = EditorBlockMetrics.lineMetrics(
+            for: appearance.uiFont(dynamicTypeSize: textSize), multiple: appearance.lineHeightMultiple)
         let text =
             (chips.map { chip in
                 documentLinkChipText(segments, icon: chip.icon, band: chip.band, iconColor: theme.colors.textBrand)
             } ?? Text(content))
             .font(appearance.font(dynamicTypeSize: textSize))
+            .lineSpacing(lineMetrics.lineSpacing)
             .foregroundStyle(appearance.color)
             .strikethrough(appearance.isStruckThrough)
+            .modifier(DocumentLinkChipRendering(renderer: chips?.renderer))
+            .padding(.vertical, lineMetrics.baselineOffset)
             .alignmentGuide(.checklistFirstLine) { dimensions in
                 EditorChecklistAlignment.reading(in: dimensions, dynamicTypeSize: textSize)
             }
-            .modifier(DocumentLinkChipRendering(renderer: chips?.renderer))
 
         // Branched rather than handing every kind an empty value: VoiceOver
         // skips an empty one, so it misbehaves either way, but stating an
@@ -389,55 +393,54 @@ struct MarkdownBlockView: View {
 
 private struct MarkdownBlockCatalog: View {
     @Environment(\.docsTheme) private var theme
+    private var sampleBlocks: [EditorBlock] {
+        [
+            EditorBlock(kind: .heading(level: 1), text: "Reading rhythm"),
+            EditorBlock(kind: .paragraph, text: "Visit https://docs.llun.dev for details."),
+            EditorBlock(kind: .paragraph, text: "A [markdown link](https://example.com) inline."),
+            EditorBlock(kind: .heading(level: 2), text: "Linked pages and lists"),
+            // Links to other documents on this server: page chips, inline
+            // and alone on their line. The external link above keeps its
+            // underline.
+            EditorBlock(
+                kind: .paragraph,
+                text: "See [Roadmap](\(serverOrigin)/docs/\(previewDocumentID)/) for the plan."),
+            EditorBlock(
+                kind: .bulletItem, text: "[Meeting **notes**](\(serverOrigin)/docs/\(previewDocumentID)/)"),
+            EditorBlock(kind: .bulletItem, text: "Second item sits closer to the first."),
+            EditorBlock(kind: .quote, text: "A quote should read as its own aside."),
+            EditorBlock(kind: .unknown, text: "Line one with https://a.example\nLine two continues."),
+            // Same-origin attachment: auto-loads.
+            EditorBlock(kind: .image(alt: "diagram", url: "https://docs.llun.dev/media/sample.png")),
+            // Off-origin image: tap-to-load placeholder.
+            EditorBlock(kind: .image(alt: "tracker", url: "https://tracker.example/beacon.png")),
+            // Same-origin uploaded attachment: renders as a card, not a link.
+            EditorBlock(kind: .paragraph, text: "[Q3 report.pdf](\(attachmentURL))"),
+            // The same card with nothing cached and no network.
+            EditorBlock(kind: .paragraph, text: "[Notes.docx](\(attachmentURL))"),
+            // Off-origin link of the same shape: stays ordinary prose.
+            EditorBlock(
+                kind: .paragraph,
+                text: "[elsewhere.pdf](https://files.example/media/\(previewDocumentID)/attachments/x.pdf)"),
+        ]
+    }
+
     var body: some View {
+        let blocks = sampleBlocks
         ScrollView {
-            VStack(alignment: .leading, spacing: DocsSpacing.spaceSM) {
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .paragraph, text: "Visit https://docs.llun.dev for details."),
-                    serverOrigin: serverOrigin)
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .paragraph, text: "A [markdown link](https://example.com) inline."),
-                    serverOrigin: serverOrigin)
-                // Links to other documents on this server: page chips, inline
-                // and alone on their line. The external link above keeps its
-                // underline.
-                MarkdownBlockView(
-                    block: EditorBlock(
-                        kind: .paragraph,
-                        text: "See [Roadmap](\(serverOrigin)/docs/\(previewDocumentID)/) for the plan."),
-                    serverOrigin: serverOrigin)
-                MarkdownBlockView(
-                    block: EditorBlock(
-                        kind: .bulletItem, text: "[Meeting **notes**](\(serverOrigin)/docs/\(previewDocumentID)/)"),
-                    serverOrigin: serverOrigin)
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .quote, text: "A quote should read as its own aside."),
-                    serverOrigin: serverOrigin)
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .unknown, text: "Line one with https://a.example\nLine two continues."),
-                    serverOrigin: serverOrigin)
-                // Same-origin attachment: auto-loads.
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .image(alt: "diagram", url: "https://docs.llun.dev/media/sample.png")),
-                    serverOrigin: serverOrigin)
-                // Off-origin image: tap-to-load placeholder.
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .image(alt: "tracker", url: "https://tracker.example/beacon.png")),
-                    serverOrigin: serverOrigin)
-                // Same-origin uploaded attachment: renders as a card, not a link.
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .paragraph, text: "[Q3 report.pdf](\(attachmentURL))"),
-                    serverOrigin: serverOrigin)
-                // The same card with nothing cached and no network.
-                MarkdownBlockView(
-                    block: EditorBlock(kind: .paragraph, text: "[Notes.docx](\(attachmentURL))"),
-                    serverOrigin: serverOrigin, isOffline: true)
-                // Off-origin link of the same shape: stays ordinary prose.
-                MarkdownBlockView(
-                    block: EditorBlock(
-                        kind: .paragraph,
-                        text: "[elsewhere.pdf](https://files.example/media/\(previewDocumentID)/attachments/x.pdf)"),
-                    serverOrigin: serverOrigin)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
+                    let topSpacing: CGFloat =
+                        index == 0
+                        ? 0
+                        : EditorBlockMetrics.interBlockSpacing(from: blocks[index - 1].kind, to: block.kind)
+                    MarkdownBlockView(
+                        block: block,
+                        serverOrigin: serverOrigin,
+                        isOffline: block.text.contains("Notes.docx")
+                    )
+                    .padding(.top, topSpacing)
+                }
             }
             .padding()
         }

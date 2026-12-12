@@ -2402,6 +2402,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         typing.merge(AttributedDocumentProjection.markAttributes(block: block, marks: marks, traits: surface.traits)) {
             $1
         }
+        typing[.baselineOffset] = AttributedDocumentProjection.baselineOffset(for: block, traits: surface.traits)
         typing[.link] = nil
         view.typingAttributes = typing
     }

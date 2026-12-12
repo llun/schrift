@@ -34,11 +34,12 @@ final class NativeBlockFragment: NSTextLayoutFragment {
     var blockType: String? { attribute(.nativeBlockType) }
     var blockID: String? { attribute(.nativeBlockID) }
 
-    /// The first line's vertical centre and baseline, in fragment coordinates.
+    /// The first line's vertical centre and visual baseline, in fragment coordinates.
     var firstLineMetrics: (minY: CGFloat, midY: CGFloat, baseline: CGFloat)? {
         guard let line = textLineFragments.first else { return nil }
         let bounds = line.typographicBounds
-        return (bounds.minY, bounds.midY, bounds.minY + line.glyphOrigin.y)
+        let baselineOffset = attribute(.baselineOffset, as: NSNumber.self).map { CGFloat($0.doubleValue) } ?? 0
+        return (bounds.minY, bounds.midY, bounds.minY + line.glyphOrigin.y - baselineOffset)
     }
 
     private var textBounds: CGRect {

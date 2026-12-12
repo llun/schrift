@@ -342,6 +342,7 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         }
         if renumbers {
             renumberLists()
+            refreshBlockSpacing()
             // Only a non-text patch moves, adds or retypes a block.
             foldChanged = refreshFolding()
         }
@@ -653,6 +654,30 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         }
     }
 
+    /// Spacing between blocks depends on neighbours (consecutive list items tighten,
+    /// headings carry space above except at index 0). Only the paragraph style attribute
+    /// is updated where it changed: no text changes, so UIKit's selection stays put.
+    private func refreshBlockSpacing() {
+        for position in blocks.indices {
+            let block = blocks[position]
+            let previous = position > 0 ? blocks[position - 1] : nil
+            let next = position + 1 < blocks.count ? blocks[position + 1] : nil
+            let expected = AttributedDocumentProjection.blockVerticalSpacing(
+                for: block, previous: previous, next: next, traits: traits)
+            let range = rangeIndex.entries[position].range
+            guard range.length > 0,
+                let current = storage.attribute(.paragraphStyle, at: range.location, effectiveRange: nil)
+                    as? NSParagraphStyle
+            else { continue }
+            if current.paragraphSpacingBefore != expected.before || current.paragraphSpacing != expected.after {
+                guard let updated = current.mutableCopy() as? NSMutableParagraphStyle else { continue }
+                updated.paragraphSpacingBefore = expected.before
+                updated.paragraphSpacing = expected.after
+                storage.addAttribute(.paragraphStyle, value: updated, range: range)
+            }
+        }
+    }
+
     /// The block's slice, numbered by the run of numbered siblings it ends
     /// (and, in preorder, their children between them).
     private func rendered(_ block: BlockSnapshot, at position: Int) -> NSAttributedString {
@@ -664,9 +689,12 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
             first -= 1
         }
         let run = Array(blocks[first..<position]) + [block]
+        let previous = position > 0 ? blocks[position - 1] : nil
+        let next = position + 1 < blocks.count ? blocks[position + 1] : nil
         return AttributedDocumentProjection.attributedBlock(
             block, traits: traits, labels: labels,
-            listNumber: AttributedDocumentProjection.listNumbers(in: run).last ?? nil, geometry: attachmentGeometry)
+            listNumber: AttributedDocumentProjection.listNumbers(in: run).last ?? nil, geometry: attachmentGeometry,
+            previous: previous, next: next)
     }
 
     private func applyText(_ deltas: [TextDelta], at position: Int) {
