@@ -107,6 +107,13 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     }
 }
 
+extension Document {
+    /// Whether the page, or a page above it, is in the trash. The server answers its owner with a
+    /// 200 for as long as it can be restored, and only then is an owner refused `update`; everyone
+    /// else gets a 404.
+    public var isInTrash: Bool { userRole == .owner && !abilities.update }
+}
+
 // The decoder lives in an extension so the memberwise initializer survives — `SubpageRow`'s
 // preview builds a `Document` with it.
 extension Document {

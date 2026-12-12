@@ -382,7 +382,9 @@
   already hold (and if the editor's own server load later returns 404/403, `onUnavailable`
   forgets it and returns to the blank page); otherwise — for a subpage, a row past the first
   page, or a search result — it fetches the real document by id (`GET documents/{id}/` via
-  `DocsAPIClient.refusalRead`). A JSON 404/403 forgets it and keeps the blank page; any
+  `DocsAPIClient.refusalRead`). A JSON 404/403 forgets it and keeps the blank page, and so does
+  a page in the trash, which the server still answers its owner with a 200 (`Document.isInTrash`;
+  a saved row opens first and is asked about then: it stays open, for any unsent edits, but is forgotten); any
   transient or offline failure keeps the blank page and leaves it remembered for the next
   launch. A selection already on screen (a deep link, a shared document) or made while the
   fetch is in flight wins (dropping the fetch result without touching the new selection), and

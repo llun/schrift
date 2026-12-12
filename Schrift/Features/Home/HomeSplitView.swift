@@ -207,6 +207,8 @@ struct HomeSplitView: View {
     /// selection already on screen — or made while an unlisted document's fetch is in flight —
     /// wins.
     private func restoreLastOpenedDocument() async {
+        let signIn = viewModel.saveCoordinator.signInIsCurrent?()
+        var isSavedRow = false
         guard
             let document = await lastOpened.restore(
                 serverOrigin: serverOrigin,
@@ -217,12 +219,20 @@ struct HomeSplitView: View {
                     viewModel.saveCoordinator.isListablePendingDelete(
                         documentID: $0, currentUserID: viewModel.signedInUser.userID)
                 },
-                knownDocument: { knownDocument(for: $0) },
-                signIn: viewModel.saveCoordinator.signInIsCurrent?()
+                knownDocument: {
+                    let row = knownDocument(for: $0)
+                    isSavedRow = row != nil
+                    return row
+                },
+                signIn: signIn
             )
         else { return }
         restoredDocumentID = document.id
         selectedRoute = DocumentEditorRoute(document: document)
+        if isSavedRow, !viewModel.availability.isOffline {
+            await lastOpened.forgetIfInTrash(
+                document.id, serverOrigin: serverOrigin, client: viewModel.client, signIn: signIn)
+        }
     }
 
     /// The real `Document` row already held by the loaded lists or account-scoped cache, or nil
