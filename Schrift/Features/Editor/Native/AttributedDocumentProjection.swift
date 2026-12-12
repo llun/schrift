@@ -458,7 +458,7 @@ enum AttributedDocumentProjection {
         var font =
             monospaced
             ? UIFont.monospacedSystemFont(ofSize: spec.size, weight: weight)
-            : UIFont.systemFont(ofSize: spec.size, weight: weight)
+            : DocsDocumentFont.face(spec)
         var symbolic = font.fontDescriptor.symbolicTraits
         if marks.contains("bold") { symbolic.insert(.traitBold) }
         // A quote is italic prose, as on the classic surfaces.

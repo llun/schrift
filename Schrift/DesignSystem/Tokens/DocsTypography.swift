@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -94,33 +95,107 @@ enum DocsFont {
 
 /// Fonts for document content: the title, prose, tables, columns and cards.
 ///
-/// iPhone and iPad: the token's text style, exactly as `DocsFont`. Mac: the token's own size. Mac
-/// text styles are Mac-sized (body 13, title 22) while the editor draws prose at `spec.size`
-/// (on the Mac body 20, H1 32), so a page built from text styles mixed two scales and its title came out
-/// smaller than its own H1. App chrome (sidebar, sheets, toolbars) keeps `DocsFont`.
+/// The face is Charter, which ships with iOS and macOS; the system font is the fallback when the
+/// family is unavailable. Sizes are unchanged: iPhone and iPad scale the token's reference size
+/// through its text style, and the Mac draws the token's own size (body 20, H1 32) — Mac text
+/// styles are Mac-sized (body 13, title 22) while the editor draws prose at `spec.size`, so a page
+/// built from text styles mixed two scales and its title came out smaller than its own H1. App
+/// chrome (sidebar, sheets, toolbars) keeps `DocsFont`, which stays SF Pro.
 enum DocsDocumentFont {
+    /// The document face. Charter's faces are `Charter-Roman`, `-Bold`, `-Italic` and `-BoldItalic`.
+    static let familyName = "Charter"
+
     /// The size is an argument, as in `scaledUIFont`, so the reading page grows with the editor's
     /// prose at a larger text size; views pass the environment's via `.documentFont`.
     static func font(
-        _ spec: TypographySpec, design: Font.Design? = nil, dynamicTypeSize: DynamicTypeSize = .large,
-        mac: Bool = DocsPlatform.isMac
+        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false,
+        dynamicTypeSize: DynamicTypeSize = .large, mac: Bool = DocsPlatform.isMac
     ) -> Font {
-        guard mac else { return .system(spec.textStyle, design: design, weight: spec.weight) }
         let traits = UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
-        return .system(
-            size: UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
-                for: spec.size, compatibleWith: traits),
-            weight: spec.weight, design: design)
+        // Code and inline code stay monospaced, on the system's monospaced face. Italic is a
+        // symbolic trait `.system` cannot express, so those runs go through `uiFont`.
+        if design != nil {
+            if italic { return Font(uiFont(spec, design: design, italic: true, compatibleWith: traits)) }
+            guard mac else { return .system(spec.textStyle, design: design, weight: spec.weight) }
+            return .system(
+                size: UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
+                    for: spec.size, compatibleWith: traits),
+                weight: spec.weight, design: design)
+        }
+        return Font(uiFont(spec, italic: italic, compatibleWith: traits))
     }
 
-    /// The UIKit twin, at regular weight like `UIFont.preferredFont`.
+    /// The UIKit twin, scaled through the token's text style.
     static func uiFont(
-        _ spec: TypographySpec, compatibleWith traits: UITraitCollection? = nil, mac: Bool = DocsPlatform.isMac
+        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false,
+        compatibleWith traits: UITraitCollection? = nil
     ) -> UIFont {
-        let style = uiFontTextStyle(for: spec.textStyle)
-        guard mac else { return .preferredFont(forTextStyle: style, compatibleWith: traits) }
-        return UIFontMetrics(forTextStyle: style).scaledFont(
-            for: .systemFont(ofSize: spec.size), compatibleWith: traits)
+        let base: UIFont
+        if design == .monospaced {
+            let mono = UIFont.monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
+            base = italic ? italicised(mono) : mono
+        } else {
+            base = face(spec, italic: italic)
+        }
+        return UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle))
+            .scaledFont(for: base, compatibleWith: traits)
+    }
+
+    /// The document face at a token's reference size: Charter, or the system font when the family
+    /// is unavailable. Bold and italic resolve to Charter's own faces through the descriptor, so a
+    /// bold or italic run never gets a synthesised slant.
+    static func face(_ spec: TypographySpec, italic: Bool = false, family: String = familyName) -> UIFont {
+        let weight = uiFontWeight(spec.weight)
+        var traits: UIFontDescriptor.SymbolicTraits = []
+        if weight == .bold || weight == .semibold { traits.insert(.traitBold) }
+        if italic { traits.insert(.traitItalic) }
+        let base = UIFontDescriptor(fontAttributes: [.family: family])
+        if let descriptor = traits.isEmpty ? base : base.withSymbolicTraits(traits) {
+            let font = UIFont(descriptor: descriptor, size: spec.size)
+            if font.familyName == family { return font }
+        }
+        return systemFace(spec, weight: weight, italic: italic)
+    }
+
+    /// Regular document face at an explicit point size, with tabular figures requested through the
+    /// descriptor when supported so numbered-list markers stay in Charter at the same size.
+    static func monospacedDigitFace(ofSize size: CGFloat, family: String = familyName) -> UIFont {
+        let base = face(TypographySpec(size: size, weight: .regular, textStyle: .body), family: family)
+        let tabular = base.fontDescriptor.addingAttributes([
+            .featureSettings: [
+                [
+                    UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
+                    UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
+                ]
+            ]
+        ])
+        let font = UIFont(descriptor: tabular, size: size)
+        return font.familyName == base.familyName ? font : base
+    }
+
+    private static func systemFace(_ spec: TypographySpec, weight: UIFont.Weight, italic: Bool) -> UIFont {
+        let system = UIFont.systemFont(ofSize: spec.size, weight: weight)
+        return italic ? italicised(system) : system
+    }
+
+    /// The same font with the italic trait, or the font itself when the face has no italic.
+    private static func italicised(_ font: UIFont) -> UIFont {
+        let traits = font.fontDescriptor.symbolicTraits.union(.traitItalic)
+        guard let descriptor = font.fontDescriptor.withSymbolicTraits(traits) else { return font }
+        return UIFont(descriptor: descriptor, size: font.pointSize)
+    }
+}
+
+/// The UIKit twin of the weights the typography table actually uses.
+///
+/// Deliberately not exhaustive over `Font.Weight` (which is not enumerable): anything outside the
+/// table falls back to `.regular`, which is what a token with no weight would draw as anyway.
+func uiFontWeight(_ weight: Font.Weight) -> UIFont.Weight {
+    switch weight {
+    case .bold: return .bold
+    case .semibold: return .semibold
+    case .medium: return .medium
+    default: return .regular
     }
 }
 
