@@ -81,20 +81,37 @@ final class MarkdownBlockViewTests: XCTestCase {
 
     /// With a `Font(UIFont)` Charter base, SwiftUI's `.code` presentation intent no longer switches
     /// backtick spans to a monospaced face on its own, so `markdownInlineText` sets the monospaced
-    /// document font on every `.code` run explicitly.
-    func testInlineCodeRunsCarryTheMonospacedDocumentFont() {
-        let result = markdownInlineText("Run `swift test` and **`xcodebuild`** now")
-        let codeRuns = result.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }
-        let plainRuns = result.runs.filter { $0.inlinePresentationIntent?.contains(.code) != true }
-
-        XCTAssertEqual(codeRuns.map { String(result[$0.range].characters) }, ["swift test", "xcodebuild"])
-        let expected = DocsDocumentFont.font(DocsTypographySpec.code, design: .monospaced)
-        for run in codeRuns {
-            XCTAssertEqual(run.swiftUI.font, expected)
+    /// document font on every `.code` run — at the surrounding block's size and weight, so a
+    /// heading's inline code is heading-sized and bold/italic marks survive.
+    func testInlineCodeTakesTheSurroundingBlocksSizeAndWeight() {
+        func codeFont(_ text: String, spec: TypographySpec, isItalic: Bool = false) -> Font? {
+            markdownInlineText(text, spec: spec, isItalic: isItalic).runs
+                .first { $0.inlinePresentationIntent?.contains(.code) == true }?.swiftUI.font
         }
+        func monospaced(_ spec: TypographySpec, weight: Font.Weight? = nil, italic: Bool = false) -> Font {
+            DocsDocumentFont.font(
+                TypographySpec(size: spec.size, weight: weight ?? spec.weight, textStyle: spec.textStyle),
+                design: .monospaced, italic: italic)
+        }
+
+        XCTAssertEqual(
+            codeFont("Title `code`", spec: DocsTypographySpec.title1), monospaced(DocsTypographySpec.title1),
+            "inline code in a heading draws at the heading's size")
+        XCTAssertEqual(
+            codeFont("Run `swift test`", spec: DocsTypographySpec.body), monospaced(DocsTypographySpec.body),
+            "plain inline code in body draws at the body size")
+        XCTAssertEqual(
+            codeFont("**`xcodebuild`**", spec: DocsTypographySpec.body),
+            monospaced(DocsTypographySpec.body, weight: .bold), "bold inline code stays bold")
+        XCTAssertEqual(
+            codeFont("*`xcodebuild`*", spec: DocsTypographySpec.body),
+            monospaced(DocsTypographySpec.body, italic: true), "italic inline code stays italic")
+
         // Negative control: surrounding prose has no run-level font override so it inherits Charter.
-        XCTAssertFalse(plainRuns.isEmpty)
-        XCTAssertTrue(plainRuns.allSatisfy { $0.swiftUI.font == nil })
+        let result = markdownInlineText("Run `swift test` and **`xcodebuild`** now")
+        XCTAssertTrue(
+            result.runs.filter { $0.inlinePresentationIntent?.contains(.code) != true }
+                .allSatisfy { $0.swiftUI.font == nil })
     }
 
     /// Several links in one block: the styling pass collects its ranges before it

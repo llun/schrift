@@ -17,23 +17,25 @@ import SwiftUI
 /// marks nothing.
 ///
 /// The reading surface builds every row on every redraw, so results are memoized in a
-/// bounded `NSCache`. The output is a pure function of `(text, theme, serverHost,
-/// dynamicTypeSize)` — the theme tints links (dynamic light/dark pair), the host decides
-/// which links are chips, and the text size scales inline-code runs on Mac — so that is the
-/// whole key.
+/// bounded `NSCache`. The output is a pure function of `(text, theme, serverHost, spec,
+/// isItalic, dynamicTypeSize)` — the theme tints links (dynamic light/dark pair), the host
+/// decides which links are chips, and the block's spec and italic face set the size and
+/// weight of inline-code runs — so that is the whole key.
 func markdownInlineText(
     _ text: String, theme: AppTheme = .white, serverHost: String = "",
+    spec: TypographySpec = DocsTypographySpec.body, isItalic: Bool = false,
     dynamicTypeSize: DynamicTypeSize = .large
 ) -> AttributedString {
     let sizeKey = uiContentSizeCategory(for: dynamicTypeSize).rawValue
-    let key = "\(theme.rawValue)\u{0}\(serverHost)\u{0}\(sizeKey)\u{0}\(text)" as NSString
+    let specKey = "\(spec.size)\u{0}\(spec.weight)\u{0}\(spec.textStyle)\u{0}\(isItalic)"
+    let key = "\(theme.rawValue)\u{0}\(serverHost)\u{0}\(sizeKey)\u{0}\(specKey)\u{0}\(text)" as NSString
     if let cached = inlineTextCache.object(forKey: key) { return cached.value }
     var attributed =
         (try? AttributedString(markdown: text, options: inlineMarkdownOptions)) ?? AttributedString(text)
     markDocumentLinks(in: &attributed, serverHost: serverHost)
     autolinkBareURLs(in: &attributed)
     styleLinks(in: &attributed, theme: theme)
-    styleInlineCode(in: &attributed, dynamicTypeSize: dynamicTypeSize)
+    styleInlineCode(in: &attributed, spec: spec, isItalic: isItalic, dynamicTypeSize: dynamicTypeSize)
     inlineTextCache.setObject(InlineTextCacheEntry(attributed), forKey: key)
     return attributed
 }
@@ -135,15 +137,27 @@ private func styleLinks(in attributed: inout AttributedString, theme: AppTheme) 
     }
 }
 
-/// Explicitly sets the monospaced document font on every `.code` run. SwiftUI's
-/// `.code` presentation intent only switches to a monospaced face on a system-font
-/// base; with a `Font(UIFont)` Charter base it would otherwise draw in Charter.
-private func styleInlineCode(in attributed: inout AttributedString, dynamicTypeSize: DynamicTypeSize) {
-    let codeRanges = attributed.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }.map(\.range)
-    guard !codeRanges.isEmpty else { return }
-    let codeFont = DocsDocumentFont.font(DocsTypographySpec.code, design: .monospaced, dynamicTypeSize: dynamicTypeSize)
-    for range in codeRanges {
-        attributed[range].swiftUI.font = codeFont
+/// Explicitly sets the monospaced document font on every `.code` run, at the surrounding
+/// block's size and weight. SwiftUI's `.code` presentation intent only switches to a
+/// monospaced face on a system-font base; with a `Font(UIFont)` Charter base it would
+/// otherwise draw in Charter — and a fixed code token would draw a heading's inline code at
+/// body size. Bold and italic come from the run's own intents, so a bold code run stays bold.
+private func styleInlineCode(
+    in attributed: inout AttributedString, spec: TypographySpec, isItalic: Bool,
+    dynamicTypeSize: DynamicTypeSize
+) {
+    let codeRuns = attributed.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }.map { run in
+        let intent = run.inlinePresentationIntent
+        return (
+            range: run.range,
+            weight: intent?.contains(.stronglyEmphasized) == true ? Font.Weight.bold : spec.weight,
+            italic: isItalic || intent?.contains(.emphasized) == true
+        )
+    }
+    for run in codeRuns {
+        let codeSpec = TypographySpec(size: spec.size, weight: run.weight, textStyle: spec.textStyle)
+        attributed[run.range].swiftUI.font = DocsDocumentFont.font(
+            codeSpec, design: .monospaced, italic: run.italic, dynamicTypeSize: dynamicTypeSize)
     }
 }
 
@@ -306,7 +320,7 @@ struct MarkdownBlockView: View {
             ? AttributedString(block.text)
             : markdownInlineText(
                 block.text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin),
-                dynamicTypeSize: textSize)
+                spec: appearance.spec, isItalic: appearance.isItalic, dynamicTypeSize: textSize)
         let segments = isVerbatim ? [] : inlineTextSegments(content)
         let chips = segments.contains(where: \.isDocumentLink) ? chipRendering(appearance: appearance) : nil
         let text =

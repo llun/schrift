@@ -112,8 +112,10 @@ enum DocsDocumentFont {
         dynamicTypeSize: DynamicTypeSize = .large, mac: Bool = DocsPlatform.isMac
     ) -> Font {
         let traits = UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
-        // Code and inline code stay monospaced, on the system's monospaced face.
+        // Code and inline code stay monospaced, on the system's monospaced face. Italic is a
+        // symbolic trait `.system` cannot express, so those runs go through `uiFont`.
         if design != nil {
+            if italic { return Font(uiFont(spec, design: design, italic: true, compatibleWith: traits)) }
             guard mac else { return .system(spec.textStyle, design: design, weight: spec.weight) }
             return .system(
                 size: UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
@@ -130,7 +132,8 @@ enum DocsDocumentFont {
     ) -> UIFont {
         let base: UIFont
         if design == .monospaced {
-            base = .monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
+            let mono = UIFont.monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
+            base = italic ? italicised(mono) : mono
         } else {
             base = face(spec, italic: italic)
         }
@@ -172,10 +175,14 @@ enum DocsDocumentFont {
 
     private static func systemFace(_ spec: TypographySpec, weight: UIFont.Weight, italic: Bool) -> UIFont {
         let system = UIFont.systemFont(ofSize: spec.size, weight: weight)
-        guard italic else { return system }
-        let traits = system.fontDescriptor.symbolicTraits.union(.traitItalic)
-        guard let descriptor = system.fontDescriptor.withSymbolicTraits(traits) else { return system }
-        return UIFont(descriptor: descriptor, size: spec.size)
+        return italic ? italicised(system) : system
+    }
+
+    /// The same font with the italic trait, or the font itself when the face has no italic.
+    private static func italicised(_ font: UIFont) -> UIFont {
+        let traits = font.fontDescriptor.symbolicTraits.union(.traitItalic)
+        guard let descriptor = font.fontDescriptor.withSymbolicTraits(traits) else { return font }
+        return UIFont(descriptor: descriptor, size: font.pointSize)
     }
 }
 

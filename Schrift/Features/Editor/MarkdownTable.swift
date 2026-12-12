@@ -161,12 +161,13 @@ struct MarkdownTableView: View {
 
     private func cell(_ text: String, column: Int, isHeader: Bool) -> some View {
         let alignment = table.alignments.indices.contains(column) ? table.alignments[column] : .unspecified
+        let spec = isHeader ? DocsTypographySpec.headline : DocsTypographySpec.body
         return Text(
             markdownInlineText(
                 text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin),
-                dynamicTypeSize: dynamicTypeSize)
+                spec: spec, dynamicTypeSize: dynamicTypeSize)
         )
-        .documentFont(isHeader ? DocsTypographySpec.headline : DocsTypographySpec.body)
+        .documentFont(spec)
         .foregroundStyle(theme.colors.textPrimary)
         .multilineTextAlignment(textAlignment(alignment))
         .padding(.horizontal, DocsSpacing.spaceXS)
