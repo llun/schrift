@@ -152,13 +152,17 @@ struct NativeEditorView: View {
                             if let headerContent {
                                 headerContent()
                             }
-                            if session.hasUnsupportedRoot {
-                                ContentUnavailableView(
-                                    loc[.native_editor_preserved_title], systemImage: "doc.richtext",
-                                    description: Text(loc[.native_editor_preserved_body]))
-                            } else {
-                                emptyDocumentView
+                            Group {
+                                if session.hasUnsupportedRoot {
+                                    ContentUnavailableView(
+                                        loc[.native_editor_preserved_title], systemImage: "doc.richtext",
+                                        description: Text(loc[.native_editor_preserved_body]))
+                                } else {
+                                    emptyDocumentView
+                                }
                             }
+                            // It hugs its text in a scroll view, which the leading stack would pin left.
+                            .frame(maxWidth: .infinity)
                             if let footerContent {
                                 footerContent()
                             }
