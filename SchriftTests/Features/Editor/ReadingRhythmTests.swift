@@ -201,6 +201,33 @@ final class ReadingRhythmTests: XCTestCase {
             BlockPatch(
                 [.replaceBlock(blockID: "l2", block: block("l2", "paragraph", "Second"))], origin: .localUser))
         assertStorageMatchesFresh("after converting list item to paragraph")
+
+        // A heading level change resizes the gap above it.
+        surface.applyPatch(
+            BlockPatch([.insert(after: nil, blocks: [block("p0", "paragraph", "New first")])], origin: .localUser))
+        assertStorageMatchesFresh("after inserting a first block")
+        surface.applyPatch(
+            BlockPatch([.props(blockID: "h2", props: heading("h2", level: 3, "Section").props)], origin: .localUser))
+        assertStorageMatchesFresh("after changing a heading level")
+    }
+
+    /// A text edit can replace a readable item with a placeholder, which is no list item, so the
+    /// item above it needs the full gap back.
+    func testTextEditThatTurnsABlockIntoAPlaceholderRespacesItsNeighbour() {
+        let items = [block("l1", "bulletListItem", "First"), block("l2", "bulletListItem", "Second")]
+        var opaque = items[1]
+        opaque.isOpaque = true
+        let surface = NativeTextSurface(blocks: items, storage: NativeTextView().textStorage, traits: largeTraits)
+        XCTAssertTrue(AttributedDocumentProjection.isPlaceholder(opaque))
+
+        surface.applyPatch(
+            BlockPatch([.text(blockID: "l2", deltas: [TextDelta(range: 6..<6, replacement: "!")])], origin: .remote),
+            settled: ["l2": opaque])
+
+        let fresh = AttributedDocumentProjection.attributedString(
+            blocks: surface.blocks, traits: surface.traits, labels: surface.labels,
+            geometry: surface.attachmentGeometry)
+        XCTAssertTrue(surface.storage.isEqual(to: fresh))
     }
 
     // MARK: - Reading vs editing agreement
@@ -374,5 +401,53 @@ final class ReadingRhythmTests: XCTestCase {
         let selectionRange = try XCTUnwrap(view.textRange(from: startPos, to: endPos))
         let rects = view.selectionRects(for: selectionRange).map(\.rect).filter { !$0.isEmpty && !$0.isNull }
         XCTAssertGreaterThanOrEqual(rects.count, 2, "multi-line selection spans multiple line rects")
+    }
+}
+
+/// The rhythm through a live editor: what typing continues with, and tap areas on closer rows.
+@MainActor
+final class ReadingRhythmEditingTests: NativeEditingTestCase {
+    private func item(_ node: String, _ id: String, _ text: String) -> BlockNoteBlock {
+        let checked: [(key: String, value: YAnyValue)] = node == "checkListItem" ? [("checked", .bool(false))] : []
+        return BlockNoteBlock(node: node, props: Self.paragraphProps + checked, runs: [InlineRun(text)], id: id)
+    }
+
+    /// A block that changes type under a still caret: the next typed text takes the new spacing.
+    func testTypingTakesTheSpacingOfABlockRetypedUnderTheCaret() async throws {
+        let harness = try await makeHarness([paragraph("a", "A"), heading("h", "Head"), paragraph("b", "B")])
+        addTeardownBlock { await harness.close() }
+        setSelection(harness, NSRange(location: try location(harness.session, "h", 0), length: 0))
+        let before = try XCTUnwrap(harness.view.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
+        XCTAssertGreaterThan(before.paragraphSpacingBefore, 0)
+
+        harness.view.deleteBackward()
+        await harness.settle()
+
+        XCTAssertEqual(try block(harness.session, "h").node, "paragraph")
+        let typing = try XCTUnwrap(harness.view.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
+        XCTAssertEqual(typing.paragraphSpacingBefore, 0)
+    }
+
+    /// Toggles and checkboxes on neighbouring rows share the space between them.
+    func testNeighbouringToggleAndCheckboxTargetsDoNotOverlap() async throws {
+        let harness = try await makeHarness([
+            item("toggleListItem", "t1", "One"), item("toggleListItem", "t2", "Two"),
+            item("checkListItem", "c1", "Three"),
+        ])
+        addTeardownBlock { await harness.close() }
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        harness.view.frame = window.bounds
+        window.addSubview(harness.view)
+        window.isHidden = false
+        harness.view.layoutIfNeeded()
+        let controls = try XCTUnwrap(harness.view.blockControls)
+        let frames = [
+            try XCTUnwrap(controls.toggleButtons["t1"]).frame, try XCTUnwrap(controls.toggleButtons["t2"]).frame,
+            try XCTUnwrap(controls.checkboxes["c1"]).frame,
+        ]
+        for (upper, lower) in zip(frames, frames.dropFirst()) {
+            XCTAssertLessThanOrEqual(upper.maxY, lower.minY + 0.5)
+            XCTAssertGreaterThan(lower.height, 24)
+        }
     }
 }

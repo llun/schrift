@@ -230,7 +230,8 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         isApplyingPatch = true
         storage.beginEditing()
         defer { storage.endEditing() }
-        // Text edits never move a block, so only other changes renumber lists.
+        // Text edits never move a block, so only other changes, and a text edit that turns a block
+        // into a placeholder or back, renumber lists and respace neighbours.
         var renumbers = false
         for change in patch.changes {
             if case .text = change {} else { renumbers = true }
@@ -256,6 +257,11 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
                     if AttributedDocumentProjection.isPlaceholder(blocks[position])
                         || AttributedDocumentProjection.isPlaceholder(fresh) || predicted != fresh
                     {
+                        if AttributedDocumentProjection.isPlaceholder(blocks[position])
+                            != AttributedDocumentProjection.isPlaceholder(fresh)
+                        {
+                            renumbers = true
+                        }
                         replace(at: position, with: fresh)
                         continue
                     }
@@ -343,7 +349,7 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         if renumbers {
             renumberLists()
             refreshBlockSpacing()
-            // Only a non-text patch moves, adds or retypes a block.
+            // Only these patches move, add or retype a block.
             foldChanged = refreshFolding()
         }
     }
