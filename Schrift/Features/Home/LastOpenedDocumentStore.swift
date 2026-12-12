@@ -172,13 +172,17 @@ final class LastOpenedDocumentRestorer {
         }
     }
 
-    /// Whether the server says the restored page is in the trash. A saved row opens without a
-    /// request, so it can predate a deletion made elsewhere. No answer is not a yes.
-    func isInTrash(_ documentID: UUID, client: DocsAPIClient, signIn: (@Sendable () -> Bool)? = nil) async -> Bool {
+    /// Forgets a restored page the server says is in the trash, for the next launch. A saved row
+    /// opens without a request, so it can predate a deletion made elsewhere. The page stays open
+    /// now: it may hold unsent edits. No answer is not a yes.
+    func forgetIfInTrash(
+        _ documentID: UUID, serverOrigin: String, client: DocsAPIClient, signIn: (@Sendable () -> Bool)? = nil
+    ) async {
         let document = try? await DocsAPIClient.refusalRead(signIn: signIn) {
             try await client.document(documentID: documentID)
         }
-        return document?.id == documentID && document?.isInTrash == true && signIn?() != false
+        guard let document, document.id == documentID, document.isInTrash, signIn?() != false else { return }
+        store.forget(documentID: documentID, serverOrigin: serverOrigin)
     }
 
     /// A handover starts blank: the next account's launch restores its own document.

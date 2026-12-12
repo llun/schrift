@@ -229,10 +229,9 @@ struct HomeSplitView: View {
         else { return }
         restoredDocumentID = document.id
         selectedRoute = DocumentEditorRoute(document: document)
-        if isSavedRow, !viewModel.availability.isOffline,
-            await lastOpened.isInTrash(document.id, client: viewModel.client, signIn: signIn)
-        {
-            restoredDocumentUnavailable(document.id)
+        if isSavedRow, !viewModel.availability.isOffline {
+            await lastOpened.forgetIfInTrash(
+                document.id, serverOrigin: serverOrigin, client: viewModel.client, signIn: signIn)
         }
     }
 
@@ -249,8 +248,8 @@ struct HomeSplitView: View {
         return viewModel.saveCoordinator.pins.applyingFlags([cached], ownerUserID: userID, fetchedAt: -1).first
     }
 
-    /// The restored document was refused (404/403) or is in the trash: show today's blank page and
-    /// forget it, silently. A document the user opened from the list keeps the editor's own terminal state.
+    /// The restored document was refused (404/403): show today's blank page and forget it,
+    /// silently. A document the user opened from the list keeps the editor's own terminal state.
     private func restoredDocumentUnavailable(_ documentID: UUID) {
         guard restoredDocumentID == documentID else { return }
         restoredDocumentID = nil
