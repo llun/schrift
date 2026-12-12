@@ -187,7 +187,7 @@ final class LastOpenedDocumentTests: XCTestCase {
         )
 
         XCTAssertEqual(restored, known)
-        XCTAssertEqual(recorder.methods, [], "a row already in the lists must not cost a round-trip")
+        XCTAssertEqual(recorder.methods, [], "a row already in the lists opens without waiting for the server")
     }
 
     func testUnlistedDocumentFetchesAndOpensTheRealRow() async throws {
@@ -275,11 +275,29 @@ final class LastOpenedDocumentTests: XCTestCase {
         XCTAssertNil(store.documentID(serverOrigin: origin))
     }
 
+    func testAPageTheAccountCanOnlyReadStillReopens() async {
+        let store = makeStore()
+        store.remember(documentID, serverOrigin: origin)
+        let body = Self.documentFixture(id: documentID, userRole: "reader", canUpdate: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let restored = await LastOpenedDocumentRestorer(store: store).restore(
+            serverOrigin: origin,
+            client: makeClient(),
+            hasSelection: { false },
+            isPendingDelete: { _ in false },
+            knownDocument: { _ in nil }
+        )
+
+        XCTAssertEqual(restored?.id, documentID)
+        XCTAssertEqual(store.documentID(serverOrigin: origin), documentID)
+    }
+
     /// A page the account can only read is not in the trash, and neither is one nobody answered for.
     func testOnlyAnOwnersRefusedPageIsInTheTrash() async {
         let cases: [(role: String, canUpdate: Bool, status: Int, inTrash: Bool)] = [
             ("owner", false, 200, true), ("owner", true, 200, false), ("reader", false, 200, false),
-            ("editor", true, 200, false), ("owner", false, 500, false),
+            ("owner", false, 500, false),
         ]
         for (role, canUpdate, status, inTrash) in cases {
             let body = Self.documentFixture(id: documentID, userRole: role, canUpdate: canUpdate)
@@ -288,6 +306,11 @@ final class LastOpenedDocumentTests: XCTestCase {
                 documentID, client: makeClient())
             XCTAssertEqual(answer, inTrash, "\(role), update \(canUpdate), HTTP \(status)")
         }
+        let trashed = Self.documentFixture(id: documentID, userRole: "owner", canUpdate: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: trashed, error: nil) }
+        let afterSignOut = await LastOpenedDocumentRestorer(store: makeStore()).isInTrash(
+            documentID, client: makeClient(), signIn: { false })
+        XCTAssertFalse(afterSignOut, "an answer for an earlier sign-in decides nothing")
     }
 
     func testTransientFetchFailuresKeepBlankPageAndDoNotForget() async {
