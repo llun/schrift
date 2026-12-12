@@ -211,23 +211,25 @@ final class ReadingRhythmTests: XCTestCase {
         assertStorageMatchesFresh("after changing a heading level")
     }
 
-    /// A text edit can replace a readable item with a placeholder, which is no list item, so the
-    /// item above it needs the full gap back.
-    func testTextEditThatTurnsABlockIntoAPlaceholderRespacesItsNeighbour() {
+    /// A text edit can arrive with a settled block that is a placeholder or another type by now:
+    /// no longer a list item, so the item above it needs the full gap back.
+    func testTextEditWithAnotherSettledBlockRespacesItsNeighbour() {
         let items = [block("l1", "bulletListItem", "First"), block("l2", "bulletListItem", "Second")]
         var opaque = items[1]
         opaque.isOpaque = true
-        let surface = NativeTextSurface(blocks: items, storage: NativeTextView().textStorage, traits: largeTraits)
         XCTAssertTrue(AttributedDocumentProjection.isPlaceholder(opaque))
+        for settled in [opaque, block("l2", "paragraph", "Second!")] {
+            let surface = NativeTextSurface(blocks: items, storage: NativeTextView().textStorage, traits: largeTraits)
+            surface.applyPatch(
+                BlockPatch(
+                    [.text(blockID: "l2", deltas: [TextDelta(range: 6..<6, replacement: "!")])], origin: .remote),
+                settled: ["l2": settled])
 
-        surface.applyPatch(
-            BlockPatch([.text(blockID: "l2", deltas: [TextDelta(range: 6..<6, replacement: "!")])], origin: .remote),
-            settled: ["l2": opaque])
-
-        let fresh = AttributedDocumentProjection.attributedString(
-            blocks: surface.blocks, traits: surface.traits, labels: surface.labels,
-            geometry: surface.attachmentGeometry)
-        XCTAssertTrue(surface.storage.isEqual(to: fresh))
+            let fresh = AttributedDocumentProjection.attributedString(
+                blocks: surface.blocks, traits: surface.traits, labels: surface.labels,
+                geometry: surface.attachmentGeometry)
+            XCTAssertTrue(surface.storage.isEqual(to: fresh), settled.node)
+        }
     }
 
     // MARK: - Reading vs editing agreement
