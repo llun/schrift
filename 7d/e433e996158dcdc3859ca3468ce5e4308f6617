@@ -1,0 +1,21 @@
+SchriftTests/Features/Home/LastOpenedDocumentTests.swift
+  s_5c24cc7d657e9b::t_41dfcc51fe0013 190,278-295,300,309-313
+docs/architecture.md
+  s_5c24cc7d657e9b::t_ac8ba51f4c6ea7 2420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7de433e996158dcdc3859ca3468ce5e4308f6617",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
