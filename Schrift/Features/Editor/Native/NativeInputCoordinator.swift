@@ -4104,9 +4104,19 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @discardableResult
     func cancelComposition() -> Bool {
         guard composition.isActive else { return false }
+        let replaced = composition.target
         let cancelled = composition.cancel()
         // A cancel that could not be posted froze authoring: its notice stays.
         if cancelled, !isFrozen { noticeKey = nil }
+        surface.holdForComposition(false)
+        // The text the marked text stood over is back, and selected again: macOS takes back a word
+        // completion this way and inserts the whole word over it. Before the drain, whose peer
+        // edits then move the selection like any other.
+        if let replaced, let entry = surface.rangeIndex.entry(for: replaced.blockID) {
+            selection.place(
+                NSRange(
+                    location: entry.textRange.location + replaced.range.lowerBound, length: replaced.range.count))
+        }
         releaseComposition()
         return cancelled
     }

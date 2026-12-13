@@ -54,7 +54,7 @@ final class NativeCompositionSession {
     /// to disk only when there is a replica store.
     private var recoveries: [ProvisionalRecovery]
     private var commandID = UUID()
-    private var target: (blockID: String, range: Range<Int>)?
+    private(set) var target: (blockID: String, range: Range<Int>)?
     /// Commits posted and not answered: their entries stay on disk until then.
     private var committing: Set<UUID> = []
 

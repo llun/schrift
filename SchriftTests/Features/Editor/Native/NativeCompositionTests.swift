@@ -311,6 +311,114 @@ final class NativeCompositionTests: DocumentEngineTestCase {
             session.textView.selectedRange, NSRange(location: car, length: 0))
     }
 
+    /// macOS shows a word completion as marked text over the typed word, then takes it back and
+    /// inserts the whole word. The word came out twice, and every later key was held for good.
+    func testACompletionTakenBackAndInsertedReplacesTheTypedWordAndTypingGoesOn() async throws {
+        for settlesFirst in [true, false] {
+            var blocks = Self.seedBlocks()
+            blocks.insert(
+                BlockNoteBlock(node: "paragraph", props: Self.paragraphProps, runs: [], id: "empty"), at: 1)
+            let harness = try await makeSession(blocks)
+            addTeardownBlock { await harness.close() }
+            let session = harness.session
+            let start = try caret(session, "empty", 0)
+            session.textView.selectedRange = NSRange(location: start, length: 0)
+            for key in "docu" { session.textView.insertText(String(key)) }
+            if settlesFirst { await harness.settle() }
+
+            session.textView.selectedRange = NSRange(location: start, length: 4)
+            session.textView.setAttributedMarkedText(
+                NSAttributedString(string: "document"), selectedRange: NSRange(location: 4, length: 0))
+            session.textView.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            XCTAssertEqual(session.textView.selectedRange, NSRange(location: start, length: 4))
+            session.textView.insertText("document")
+            await harness.settle()
+            XCTAssertEqual(try text(session, "empty"), "document", "settled first: \(settlesFirst)")
+
+            for key in " ok" { session.textView.insertText(String(key)) }
+            await harness.settle()
+            XCTAssertEqual(try text(session, "empty"), "document ok", "settled first: \(settlesFirst)")
+            XCTAssertEqual(session.textView.selectedRange, NSRange(location: start + 11, length: 0))
+            XCTAssertEqual(session.input?.composition.pendingRecoveries.isEmpty, true)
+            assertMatches(session)
+            try assertDurableProjection(harness)
+            await harness.close()
+        }
+    }
+
+    /// A cancel changes no text, so a key typed before its delivery arrives is not in conflict with it.
+    func testKeysTypedRightAfterACancelAreKept() async throws {
+        for settlesFirst in [true, false] {
+            let harness = try await makeSession()
+            addTeardownBlock { await harness.close() }
+            let session = harness.session
+            session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 5), length: 0)
+            session.textView.insertText("a")
+            if settlesFirst { await harness.settle() }
+            session.textView.setMarkedText("bc", selectedRange: NSRange(location: 2, length: 0))
+            session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+            session.textView.insertText("b")
+            await harness.settle()
+            session.textView.insertText("c")
+            await harness.settle()
+
+            XCTAssertEqual(try text(session, Self.firstID), "Firstabc paragraph.", "settled first: \(settlesFirst)")
+            XCTAssertEqual(session.input?.hasInFlightWork, false)
+            XCTAssertEqual(session.input?.composition.pendingRecoveries.isEmpty, true)
+            assertMatches(session)
+            try assertDurableProjection(harness)
+            await harness.close()
+        }
+    }
+
+    /// A cancel that shows a peer edit it held back is a change the surface has not seen: a key
+    /// typed before it arrives rolls back into recovery, and the editor still takes the next key.
+    func testAKeyTypedRightAfterACancelThatHeldAPeerEditNeverBlocksTyping() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        let peerEngine = DocumentEngine(doc: peer, surface: HeadlessSurface(blocks: projection(peer)))
+        await compose(session, marked: ["日本"], at: try caret(session, Self.firstID, 6), length: 3)
+        try await session.integrateServerState(
+            try peerEngine.replaceText(block: Self.firstID, range: 0..<0, with: "A "))
+        await harness.settle()
+
+        session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+        session.textView.insertText("x")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "A First paragraph.")
+        XCTAssertEqual(session.input?.composition.pendingRecoveries.map(\.text), ["x"])
+        XCTAssertEqual(session.input?.hasInFlightWork, false)
+
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 0), length: 0)
+        session.textView.insertText("y")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "yA First paragraph.")
+        assertMatches(session)
+        try assertDurableProjection(harness)
+    }
+
+    func testCancelRestoresTheReplacedSelectionThroughAPeerEdit() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        let peerEngine = DocumentEngine(doc: peer, surface: HeadlessSurface(blocks: projection(peer)))
+        await compose(session, marked: ["日本"], at: try caret(session, Self.secondID, 2), length: 3)
+        try await session.integrateServerState(
+            try peerEngine.replaceText(block: Self.firstID, range: 0..<0, with: "Peer "))
+        await harness.settle()
+
+        session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+        await harness.settle()
+        XCTAssertEqual(
+            session.textView.selectedRange, NSRange(location: try caret(session, Self.secondID, 2), length: 3))
+        assertMatches(session)
+    }
+
     func testFocusLossWithoutUnmarkWritesNothingAndKeepsTheTextForRecovery() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }

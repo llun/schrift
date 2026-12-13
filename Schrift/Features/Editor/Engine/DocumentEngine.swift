@@ -2926,9 +2926,11 @@ final class DocumentEngine {
         return .committed(update, foldsOtherChanges: folds || isWholeListDeferred)
     }
 
-    /// No write. The caret returns to the resolved start of the replaced span,
-    /// so a cancelled composition leaves the selection where it began.
-    func compositionCancelled() throws {
+    /// No write. The caret returns to the resolved start of the replaced span.
+    /// Returns whether the rebuild shows peer changes the composition held back;
+    /// otherwise it changes nothing.
+    @discardableResult
+    func compositionCancelled() throws -> Bool {
         try requireCompositionBoundary()
         guard let composing = composition else { throw DocumentEngineError.compositionNotActive }
         if let range = composing.range.resolve(in: doc, index: builder.index) {
@@ -2936,6 +2938,7 @@ final class DocumentEngine {
             selection = try RelativeEditorSelection(EditorSelection(anchor: caret, head: caret), index: builder.index)
         }
         finishComposition(origin: .other)
+        return composing.foldsOtherChanges || composing.requiresReset
     }
 
     private func finishComposition(origin: BlockPatchOrigin, echo: NativePatchStamp? = nil) {

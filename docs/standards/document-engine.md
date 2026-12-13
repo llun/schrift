@@ -214,7 +214,10 @@ classic-editor fallback.
   Backspace inside marked text edits the marked string; an emptied composition cancels.
   A target deleted or replaced during the composition returns `.orphaned`: nothing is
   written and the commit is never redirected into a new text under the same block id.
-  Cancel writes nothing and returns the caret to the composition start. Focus loss that
+  Cancel writes nothing and selects the replaced text again, so text inserted next replaces it.
+  Its rebuild reaches the surface only when it shows a held peer edit, and then ends the surface's
+  epoch: a rebuild that changed nothing met the next key's prediction and held all later typing.
+  Focus loss that
   never reached `unmarkText` writes nothing and keeps the text for recovery. A
   multi-block selection or an opaque/placeholder target keeps the preserved read-only
   refusal (`native_editor_marked_unavailable`).
