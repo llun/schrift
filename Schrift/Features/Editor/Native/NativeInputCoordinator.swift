@@ -1091,8 +1091,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         settleDroppedMoveIntents(droppedIntents)
     }
 
+    /// A step must not be posted: one is in flight, or it would overtake a key held behind a
+    /// composition cancel. A stale step's retry goes ahead of the keys typed after it.
     private var hasActiveBarrier: Bool {
-        barrier != nil
+        barrier != nil || (unansweredCancels > 0 && !intents.isEmpty && !isRetrying)
     }
 
     /// Something is in flight that the next key must wait for (a resolved
@@ -1118,7 +1120,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// True while a command, a held key, a composition result or a reset is in flight.
     var hasInFlightWork: Bool {
         barrier != nil || hasUnansweredPrediction || !intents.isEmpty || !pendingCopies.isEmpty || awaitsReset
-            || pendingCompositionCommit != nil || pendingSeed
+            || pendingCompositionCommit != nil || pendingSeed || unansweredCancels > 0
     }
 
     /// Typing that has not reached the journal: in-flight work, marked text owning the view,
@@ -1682,7 +1684,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// surrogate). The session refuses anything else, and a block it refused
     /// once is typed through barriers from then on.
     private func canPredict(_ block: BlockSnapshot, _ range: Range<Int>, _ text: String, _ marks: [TextMark]?) -> Bool {
-        guard !surface.expectsInvalidation, !barrierOnly.contains(block.id), !block.isOpaque, !block.hasInlineObjects,
+        guard !surface.expectsInvalidation, unansweredCancels == 0, !barrierOnly.contains(block.id), !block.isOpaque,
+            !block.hasInlineObjects,
             !AttributedDocumentProjection.isPlaceholder(block), BlockNoteWriter.nativePropSchemas[block.node] != nil,
             // A table cell's hard break (PR11a): shown, not typed into.
             block.node == "codeBlock" || !block.runs.contains(where: { $0.text.contains("\n") }),
@@ -2229,7 +2232,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         undoBefore: Bool, undoAfter: Bool, retry: (() -> Bool)?, readsSelection: Bool = false,
         requestedSource: NativeSourceRequest? = nil, onSettled: ((Bool) -> Void)? = nil
     ) -> Bool {
-        guard barrier == nil else { return false }
+        guard !hasActiveBarrier else { return false }
         let command = NativeEditCommand(id: UUID(), baseRevision: canonicalRevision, blockID: blockID, kind: kind)
         guard
             post(

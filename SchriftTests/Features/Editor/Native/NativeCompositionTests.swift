@@ -371,6 +371,46 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         }
     }
 
+    /// The word a cancel selects again is cut as a step, not a prediction the block's rebuild conflicts with.
+    func testACutRightAfterACancelNeverBlocksTyping() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let pasteboard = UIPasteboard.withUniqueName()
+        session.input?.pasteboard = pasteboard
+        addTeardownBlock { @MainActor in UIPasteboard.remove(withName: pasteboard.name) }
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 0), length: 6)
+        session.textView.setMarkedText("日", selectedRange: NSRange(location: 1, length: 0))
+        session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+        XCTAssertEqual(session.input?.cutSelection(), true)
+        session.textView.insertText("x")
+        await harness.settle()
+        session.textView.insertText("y")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "xyparagraph.")
+        XCTAssertEqual(pasteboard.string, "First ")
+        assertMatches(session)
+        try assertDurableProjection(harness)
+    }
+
+    /// A step asked for while a key is held behind a cancel must not run before that key.
+    func testUndoNeverOvertakesAKeyHeldBehindACancel() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 5), length: 0)
+        session.textView.insertText("a")
+        await harness.settle()
+        session.textView.setMarkedText("日", selectedRange: NSRange(location: 1, length: 0))
+        session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+        session.textView.insertText("b")
+        XCTAssertEqual(session.input?.undo(), false)
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "Firstab paragraph.")
+        assertMatches(session)
+        try assertDurableProjection(harness)
+    }
+
     func testKeysTypedRightAfterACancelThatHeldAPeerEditAreKept() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }
