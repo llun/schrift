@@ -479,6 +479,48 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         assertMatches(session)
     }
 
+    /// The next completion can be shown and accepted before the session answered the one taken back.
+    func testACompletionAcceptedRightAfterOneTakenBackReplacesTheTypedWord() async throws {
+        for held in ["", "x"] {
+            let harness = try await makeSession()
+            addTeardownBlock { await harness.close() }
+            let session = harness.session
+            let start = try caret(session, Self.firstID, 0)
+            session.textView.selectedRange = NSRange(location: start, length: 5)
+            session.textView.setMarkedText("Firstly", selectedRange: NSRange(location: 7, length: 0))
+            session.textView.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            if !held.isEmpty { session.textView.insertText(held) }
+            session.textView.setMarkedText("Firstly", selectedRange: NSRange(location: 7, length: 0))
+            session.textView.insertText("Firstly")
+            await harness.settle()
+            XCTAssertEqual(try text(session, Self.firstID), held + "Firstly paragraph.")
+            assertMatches(session)
+            try assertDurableProjection(harness)
+            await harness.close()
+        }
+    }
+
+    /// The selection a cancel leaves is captured again once the session has answered it.
+    func testTheSelectionACancelLeavesFollowsALaterPeerEdit() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        let peerEngine = DocumentEngine(doc: peer, surface: HeadlessSurface(blocks: projection(peer)))
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.secondID, 0), length: 0)
+        session.textView.insertText("a")
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.secondID, 2), length: 3)
+        session.textView.setMarkedText("日", selectedRange: NSRange(location: 1, length: 0))
+        session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
+        await harness.settle()
+        try await session.integrateServerState(
+            try peerEngine.replaceText(block: Self.firstID, range: 0..<0, with: "Peer "))
+        await harness.settle()
+        XCTAssertEqual(
+            session.textView.selectedRange, NSRange(location: try caret(session, Self.secondID, 2), length: 3))
+    }
+
     func testFocusLossWithoutUnmarkWritesNothingAndKeepsTheTextForRecovery() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }

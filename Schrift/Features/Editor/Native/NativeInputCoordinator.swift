@@ -688,6 +688,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                     ? nil : result.commandID.flatMap { pendingInputStarts.removeValue(forKey: $0) }
                 let shownBefore = (surface.shownDeltas.count, surface.shownReplaced, surface.shownRetexted)
                 handle(result, selection: delivery.selection)
+                // The rebuild of a cancelled composition's block dropped the session's capture of the
+                // selection; a step in flight places its own.
+                if case .composition(nil, _) = result, barrier == nil, needsRestore, let shownSelection {
+                    follow(shownSelection)
+                }
                 if case .applied = result, let inputStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
                     let seq = surface.sessionSeq
                     CATransaction.begin()
@@ -1117,7 +1122,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// True while a command, a held key, a composition result or a reset is in flight.
     var hasInFlightWork: Bool {
         barrier != nil || hasUnansweredPrediction || !intents.isEmpty || !pendingCopies.isEmpty || awaitsReset
-            || pendingCompositionCommit != nil || pendingSeed || unansweredCancels > 0
+            || pendingCompositionCommit != nil || pendingSeed
     }
 
     /// Typing that has not reached the journal: in-flight work, marked text owning the view,
@@ -4062,6 +4067,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             // session's composition is cancelled); a full queue keeps it as recovery.
             composition.finish(commit.id)
             _ = post(.compositionCancel(surfaceID: surfaceID))
+            // Held text replaces the selection then current, so the replaced text is selected again.
+            if !commit.range.isEmpty { select(commit.range, in: commit.blockID) }
             if intents.count < Self.maxIntents {
                 hold(.insert(commitText))
             } else {
@@ -4122,13 +4129,14 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         surface.holdForComposition(false)
         // The text the marked text stood over is back, and selected again: macOS takes back a word
         // completion this way and inserts the whole word over it.
-        if let replaced, let entry = surface.rangeIndex.entry(for: replaced.blockID) {
-            selection.place(
-                NSRange(
-                    location: entry.textRange.location + replaced.range.lowerBound, length: replaced.range.count))
-        }
+        if let replaced { select(replaced.range, in: replaced.blockID) }
         releaseComposition()
         return cancelled
+    }
+
+    private func select(_ range: Range<Int>, in blockID: String) {
+        guard let entry = surface.rangeIndex.entry(for: blockID) else { return }
+        selection.place(NSRange(location: entry.textRange.location + range.lowerBound, length: range.count))
     }
 
     // MARK: - Undo (PR07b)
