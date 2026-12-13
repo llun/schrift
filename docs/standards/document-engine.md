@@ -214,8 +214,9 @@ classic-editor fallback.
   Backspace inside marked text edits the marked string; an emptied composition cancels.
   A target deleted or replaced during the composition returns `.orphaned`: nothing is
   written and the commit is never redirected into a new text under the same block id.
-  Cancel writes nothing and selects the replaced text again: macOS takes back a word completion
-  this way, then inserts the whole word over it. Keys are held until the session answers the
+  Cancel (an empty commit too) writes nothing and selects the replaced text again, unless a step
+  in flight brings its own caret: macOS takes back a word completion this way, then inserts the
+  whole word over it. Keys are held until the session answers the
   cancel, since its rebuild conflicts with a key predicted in that block. Focus loss that
   never reached `unmarkText` writes nothing and keeps the text for recovery. A
   multi-block selection or an opaque/placeholder target keeps the preserved read-only

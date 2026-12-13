@@ -4140,9 +4140,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         releaseComposition()
     }
 
-    /// Not while a step or a commit is in flight: its own caret comes with its answer.
+    /// Not while a step or a commit is in flight: its own caret comes with its answer. Nor once frozen:
+    /// the rollback dropped the predictions `range` was measured with.
     private func select(_ range: Range<Int>, in blockID: String) {
-        guard barrier == nil, pendingCompositionCommit == nil, let entry = surface.rangeIndex.entry(for: blockID)
+        guard barrier == nil, pendingCompositionCommit == nil, !isFrozen,
+            let entry = surface.rangeIndex.entry(for: blockID)
         else { return }
         selection.place(NSRange(location: entry.textRange.location + range.lowerBound, length: range.count))
     }
