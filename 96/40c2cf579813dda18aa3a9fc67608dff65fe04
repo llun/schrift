@@ -1,0 +1,21 @@
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_5c24cc7d657e9b::t_b5f1c2135edbae 4143-4144,4146-4147
+docs/standards/document-engine.md
+  s_5c24cc7d657e9b::t_7bc8b18b5b7847 217-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9640c2cf579813dda18aa3a9fc67608dff65fe04",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
