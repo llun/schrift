@@ -400,6 +400,30 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         try assertDurableProjection(harness)
     }
 
+    /// Committed behind an unanswered step, the text is held as a key and the session's composition
+    /// is cancelled: a peer edit that cancel shows must not send the text to recovery.
+    func testACommitHeldBehindABarrierIsTypedAfterAPeerEditInItsBlock() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let peer = try makeDoc(clientID: 2)
+        defer { peer.destroy() }
+        let peerEngine = DocumentEngine(doc: peer, surface: HeadlessSurface(blocks: projection(peer)))
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.thirdID, 16), length: 0)
+        session.textView.insertText("\n")
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 6), length: 0)
+        session.textView.setMarkedText("日", selectedRange: NSRange(location: 1, length: 0))
+        try await session.integrateServerState(
+            try peerEngine.replaceText(block: Self.firstID, range: 16..<16, with: "!"))
+
+        session.textView.insertText("日")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "First 日paragraph.!")
+        XCTAssertEqual(session.input?.composition.pendingRecoveries.isEmpty, true)
+        assertMatches(session)
+        try assertDurableProjection(harness)
+    }
+
     func testCancelRestoresTheReplacedSelectionThroughAPeerEdit() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }

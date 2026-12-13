@@ -1006,7 +1006,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             }
             self.epoch = epoch
             lastOutcome = false
-            rollBack()
+            // A cancelled composition that showed a held peer edit ends the epoch too. With nothing
+            // typed since, nothing is out of date: held keys still go in.
+            if !surface.predictions.isEmpty || pendingCompositionCommit != nil { rollBack() }
             dropped?(false)
         case .failed:
             let dropped = barrier?.onSettled
