@@ -500,6 +500,20 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         }
     }
 
+    /// A composition can also end as an empty commit, which is a cancel.
+    func testAnEmptyCommitSelectsTheReplacedWordAgain() async throws {
+        let harness = try await makeSession()
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 0), length: 5)
+        session.textView.setMarkedText("Firstly", selectedRange: NSRange(location: 7, length: 0))
+        session.textView.insertText("")
+        session.textView.insertText("Firstly")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "Firstly paragraph.")
+        assertMatches(session)
+    }
+
     /// The selection a cancel leaves is captured again once the session has answered it.
     func testTheSelectionACancelLeavesFollowsALaterPeerEdit() async throws {
         let harness = try await makeSession()

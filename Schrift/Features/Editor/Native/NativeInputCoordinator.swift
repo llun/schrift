@@ -4030,8 +4030,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     func commitComposition(text: String? = nil) -> Bool {
         guard composition.isActive else { return false }
         typingCaret = nil
+        let replaced = composition.target
         guard let commit = composition.commit(text: text) else {
-            releaseComposition()
+            releaseCancelled(replaced)
             return true
         }
         surface.holdForComposition(false)
@@ -4066,9 +4067,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             // Behind held input the commit is held like a key, in order (the
             // session's composition is cancelled); a full queue keeps it as recovery.
             composition.finish(commit.id)
+            // Held text replaces the selection then current. Behind a cancel that is the word it left
+            // selected, which this composition stood over.
+            if unansweredCancels > 0 { select(commit.range, in: commit.blockID) }
             _ = post(.compositionCancel(surfaceID: surfaceID))
-            // Held text replaces the selection then current, so the replaced text is selected again.
-            if !commit.range.isEmpty { select(commit.range, in: commit.blockID) }
             if intents.count < Self.maxIntents {
                 hold(.insert(commitText))
             } else {
@@ -4126,16 +4128,22 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         let cancelled = composition.cancel()
         // A cancel that could not be posted froze authoring: its notice stays.
         if cancelled, !isFrozen { noticeKey = nil }
-        surface.holdForComposition(false)
-        // The text the marked text stood over is back, and selected again: macOS takes back a word
-        // completion this way and inserts the whole word over it.
-        if let replaced { select(replaced.range, in: replaced.blockID) }
-        releaseComposition()
+        releaseCancelled(replaced)
         return cancelled
     }
 
+    /// The text the marked text stood over is back, and selected again: macOS takes back a word
+    /// completion this way and inserts the whole word over it.
+    private func releaseCancelled(_ replaced: (blockID: String, range: Range<Int>)?) {
+        surface.holdForComposition(false)
+        if let replaced { select(replaced.range, in: replaced.blockID) }
+        releaseComposition()
+    }
+
+    /// Not while a step or a commit is in flight: its own caret comes with its answer.
     private func select(_ range: Range<Int>, in blockID: String) {
-        guard let entry = surface.rangeIndex.entry(for: blockID) else { return }
+        guard barrier == nil, pendingCompositionCommit == nil, let entry = surface.rangeIndex.entry(for: blockID)
+        else { return }
         selection.place(NSRange(location: entry.textRange.location + range.lowerBound, length: range.count))
     }
 

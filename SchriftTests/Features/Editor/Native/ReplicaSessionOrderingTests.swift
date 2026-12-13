@@ -1685,6 +1685,30 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
         XCTAssertEqual(harness.view.selectedRange, NSRange(location: try location(harness.session, "a", 5), length: 0))
     }
 
+    /// The undo's own caret wins over the text a composition ended during it stood over.
+    func testAnUndoInFlightKeepsItsCaretThroughACompositionOverASelection() async throws {
+        for commits in [true, false] {
+            let harness = try await makeHarness([paragraph("a", "Alpha"), paragraph("b", "Beta")])
+            addTeardownBlock { await harness.close() }
+            try caret(harness, "a", 5)
+            harness.view.insertText("!")
+            await harness.settle()
+            harness.view.selectedRange = NSRange(location: try location(harness.session, "b", 1), length: 2)
+            XCTAssertTrue(harness.input.undo())
+            harness.view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
+            if commits {
+                harness.view.insertText("か")
+            } else {
+                harness.view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            }
+            await harness.settle()
+            XCTAssertEqual(texts(harness.session), [commits ? "Alphaか" : "Alpha", "Beta"])
+            XCTAssertEqual(
+                harness.view.selectedRange,
+                NSRange(location: try location(harness.session, "a", commits ? 6 : 5), length: 0))
+        }
+    }
+
     // MARK: - Round 9: the optimistic commit (PR #272)
 
     /// A commit shows at once as a prediction, and the next marked text
