@@ -571,15 +571,9 @@ actor DocumentReplicaSession {
         case .compositionCommit(let surfaceID, let epoch, let commandID, let text):
             commitComposition(surfaceID: surfaceID, epoch: epoch, commandID: commandID, text: text)
         case .compositionCancel(let surfaceID):
-            let folds = surfaces[surfaceID]?.composing != nil && engine.isComposing && cancelEngineComposition()
+            if surfaces[surfaceID]?.composing != nil, engine.isComposing { try? engine.compositionCancelled() }
             surfaces[surfaceID]?.composing = nil
-            if folds {
-                // The rebuild has no revision of its own, so a key typed before the surface shows it
-                // cannot be told from one typed after: the surface's epoch ends.
-                invalidate(surfaceID, commandID: UUID())
-            } else {
-                deliver(to: surfaceID, result: .composition(commandID: nil, .cancelled), selection: true)
-            }
+            deliver(to: surfaceID, result: .composition(commandID: nil, .cancelled), selection: true)
         case .writeProvisional(let entries):
             // A convenience copy, never committed content: a failed write
             // must not block typing.
@@ -648,7 +642,7 @@ actor DocumentReplicaSession {
             }
             // A composition nobody can commit any more ends here.
             if surface.composing != nil, engine.isComposing {
-                cancelEngineComposition()
+                try? engine.compositionCancelled()
                 deliver(to: nil)
             }
             if let table = surface.table { closeTable(table) }
@@ -755,16 +749,6 @@ actor DocumentReplicaSession {
             timings: ReplicaTimings(engine: ContinuousClock.now - started, journal: journalTime))
     }
 
-    /// Ends the engine's composition without a write. The rebuild of a block nothing changed is not
-    /// delivered: a surface would take it as a conflict with a key typed meanwhile and hold every
-    /// later key for an invalidation the session never sends. True when it shows held peer changes.
-    @discardableResult
-    private func cancelEngineComposition() -> Bool {
-        let folds = (try? engine.compositionCancelled()) ?? false
-        if !folds { sink.dropPatches() }
-        return folds
-    }
-
     /// A commit is a predicted command: the surface shows its text already.
     /// Its rebuild is the surface's own echo, kept out of its unseen ring
     /// unless discarded peer changes were folded in. A commit whose target
@@ -775,7 +759,7 @@ actor DocumentReplicaSession {
         surfaces[surfaceID]?.composing = nil
         guard surfaces[surfaceID]?.epoch == epoch else {
             // The surface rolls this epoch back already.
-            if begun != nil, engine.isComposing { cancelEngineComposition() }
+            if begun != nil, engine.isComposing { try? engine.compositionCancelled() }
             deliver(to: surfaceID, result: .composition(commandID: commandID, .orphaned))
             return
         }
@@ -788,7 +772,7 @@ actor DocumentReplicaSession {
             // Read-only (`setWritable(nil)`): like a predicted key, the commit
             // is never written without a journal and rolls back into a
             // recovery entry.
-            cancelEngineComposition()
+            try? engine.compositionCancelled()
             invalidate(surfaceID, commandID: commandID)
             return
         }
@@ -818,7 +802,7 @@ actor DocumentReplicaSession {
         } catch {
             // A boundary refusal leaves the engine composing; end it. A failed
             // append keeps the entry on disk.
-            if engine.isComposing { cancelEngineComposition() }
+            if engine.isComposing { try? engine.compositionCancelled() }
             if engine.nativeWriteFailed {
                 deliver(to: surfaceID, result: .composition(commandID: commandID, .failed), selection: true)
             } else {
@@ -1354,10 +1338,6 @@ private final class ReplicaPatchSink: EditorSurface {
 
     func setCompositionDeferred(_ deferred: Bool) {
         events.append(.compositionDeferred(deferred))
-    }
-
-    func dropPatches() {
-        events.removeAll { if case .patch = $0 { true } else { false } }
     }
 
     func take() -> [ReplicaDelivery.Event] {

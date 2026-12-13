@@ -214,11 +214,9 @@ classic-editor fallback.
   Backspace inside marked text edits the marked string; an emptied composition cancels.
   A target deleted or replaced during the composition returns `.orphaned`: nothing is
   written and the commit is never redirected into a new text under the same block id.
-  Cancel writes nothing and selects the replaced text again, so text inserted next replaces it
-  (a held peer edit in that block collapses the selection instead).
-  Its rebuild reaches the surface only when it shows a held peer edit, and then ends the surface's
-  epoch: a rebuild that changed nothing met the next key's prediction and held all later typing.
-  Focus loss that
+  Cancel writes nothing and selects the replaced text again: macOS takes back a word completion
+  this way, then inserts the whole word over it. Keys are held until the session answers the
+  cancel, since its rebuild conflicts with a key predicted in that block. Focus loss that
   never reached `unmarkText` writes nothing and keeps the text for recovery. A
   multi-block selection or an opaque/placeholder target keeps the preserved read-only
   refusal (`native_editor_marked_unavailable`).
@@ -2241,9 +2239,8 @@ classic-editor fallback.
   replaced: no write, never redirected into a new text under the same block id).
   The commit stamps `nativeCommand`, so its own echo is deduplicated and the durable
   owner's unjournaled-transaction guard does not fire. `compositionCancelled()`
-  performs no write, returns the caret to the resolved start of the replaced span and
-  returns whether its rebuild shows peer changes the composition held back (the replica
-  session drops a rebuild that does not). `isComposing` reports an active composition. Remote data is accepted **during** a
+  performs no write and returns the caret to the resolved start of the replaced span.
+  `isComposing` reports an active composition. Remote data is accepted **during** a
   composition (`durablyIntegrateRemote` no longer refuses): the queue defers the
   composing block and the surface buffers the rest. The engine signals
   `EditorSurface.setCompositionDeferred(true/false)` (recorded by `HeadlessSurface`).

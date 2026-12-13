@@ -346,7 +346,7 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         }
     }
 
-    /// A cancel changes no text, so a key typed before its delivery arrives is not in conflict with it.
+    /// A key waits for the cancel's answer: predicted before it, the block's rebuild blocked all typing.
     func testKeysTypedRightAfterACancelAreKept() async throws {
         for settlesFirst in [true, false] {
             let harness = try await makeSession()
@@ -371,37 +371,31 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         }
     }
 
-    /// A cancel that shows a peer edit it held back is a change the surface has not seen: a key
-    /// typed before it arrives rolls back into recovery, and the editor still takes the next key.
-    func testAKeyTypedRightAfterACancelThatHeldAPeerEditNeverBlocksTyping() async throws {
+    func testKeysTypedRightAfterACancelThatHeldAPeerEditAreKept() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }
         let session = harness.session
         let peer = try makeDoc(clientID: 2)
         defer { peer.destroy() }
         let peerEngine = DocumentEngine(doc: peer, surface: HeadlessSurface(blocks: projection(peer)))
-        await compose(session, marked: ["日本"], at: try caret(session, Self.firstID, 6), length: 3)
+        await compose(session, marked: ["日"], at: try caret(session, Self.firstID, 6))
         try await session.integrateServerState(
-            try peerEngine.replaceText(block: Self.firstID, range: 0..<0, with: "A "))
+            try peerEngine.replaceText(block: Self.firstID, range: 16..<16, with: "!"))
         await harness.settle()
 
         session.textView.setMarkedText(nil, selectedRange: NSRange(location: 0, length: 0))
         session.textView.insertText("x")
         await harness.settle()
-        XCTAssertEqual(try text(session, Self.firstID), "A First paragraph.")
-        XCTAssertEqual(session.input?.composition.pendingRecoveries.map(\.text), ["x"])
-        XCTAssertEqual(session.input?.hasInFlightWork, false)
-
-        session.textView.selectedRange = NSRange(location: try caret(session, Self.firstID, 0), length: 0)
         session.textView.insertText("y")
         await harness.settle()
-        XCTAssertEqual(try text(session, Self.firstID), "yA First paragraph.")
+        XCTAssertEqual(try text(session, Self.firstID), "First xyparagraph.!")
+        XCTAssertEqual(session.input?.composition.pendingRecoveries.isEmpty, true)
         assertMatches(session)
         try assertDurableProjection(harness)
     }
 
     /// Committed behind an unanswered step, the text is held as a key and the session's composition
-    /// is cancelled: a peer edit that cancel shows must not send the text to recovery.
+    /// is cancelled.
     func testACommitHeldBehindABarrierIsTypedAfterAPeerEditInItsBlock() async throws {
         let harness = try await makeSession()
         addTeardownBlock { await harness.close() }
@@ -418,7 +412,9 @@ final class NativeCompositionTests: DocumentEngineTestCase {
 
         session.textView.insertText("日")
         await harness.settle()
-        XCTAssertEqual(try text(session, Self.firstID), "First 日paragraph.!")
+        session.textView.insertText("z")
+        await harness.settle()
+        XCTAssertEqual(try text(session, Self.firstID), "First 日zparagraph.!")
         XCTAssertEqual(session.input?.composition.pendingRecoveries.isEmpty, true)
         assertMatches(session)
         try assertDurableProjection(harness)

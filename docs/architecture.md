@@ -759,8 +759,8 @@ one `.other` rebuild. Reconciliation replaces only the provisional block's stora
 then applies the buffered patches and any deferred restyle. A target deleted or replaced
 during the composition returns `.orphaned`: nothing is written, and a commit is never
 redirected into a new text under the same block id. Cancel (empty marked text) writes
-nothing and selects the replaced text again (macOS takes back a word completion this way, then
-inserts the whole word over it); focus loss that never
+nothing, reconciles and selects the replaced text again, and keys wait until the session has
+answered it; focus loss that never
 reached `unmarkText` also writes nothing but keeps the text for recovery. A multi-block
 selection or an opaque/placeholder target keeps the preserved read-only refusal
 (`native_editor_marked_unavailable`). Provisional text is persisted beside the journal
@@ -1324,9 +1324,8 @@ silently replaced by nil (transactions have no rollback). Later edits remap the
 captured caret, and later deletion/replacement invalidates it normally. The
 write's own delta is discarded too. Commit and `compositionCancelled()` then
 deliver one `.replaceBlock` projected from the replica (a fresh whole-list `.reset` for the
-structural fallback) before clearing deferral. Cancel writes nothing, returns the
-caret to the resolved start of the replaced span and says whether its rebuild shows held peer
-changes: the replica session delivers only such a rebuild, and ends the surface's epoch with it. A deleted,
+structural fallback) before clearing deferral. Cancel writes nothing and returns the
+caret to the resolved start of the replaced span. A deleted,
 replaced or non-addressable original text drops the commit write, returns the
 empty update, and still rebuilds. Rebuild and deferral completion share the
 serialized delivery queue so surface callbacks can transact without reentrant
