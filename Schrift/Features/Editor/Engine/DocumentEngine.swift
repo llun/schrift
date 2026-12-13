@@ -2928,7 +2928,7 @@ final class DocumentEngine {
 
     /// No write. The caret returns to the resolved start of the replaced span.
     /// Returns whether the rebuild shows peer changes the composition held back;
-    /// otherwise it changes nothing.
+    /// otherwise it only repeats what the block already was.
     @discardableResult
     func compositionCancelled() throws -> Bool {
         try requireCompositionBoundary()
