@@ -688,11 +688,6 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                     ? nil : result.commandID.flatMap { pendingInputStarts.removeValue(forKey: $0) }
                 let shownBefore = (surface.shownDeltas.count, surface.shownReplaced, surface.shownRetexted)
                 handle(result, selection: delivery.selection)
-                // The rebuild of a cancelled composition's block must not move the selection; a step in
-                // flight places its own.
-                if case .composition(nil, _) = result, barrier == nil, needsRestore, let shownSelection {
-                    follow(shownSelection)
-                }
                 if case .applied = result, let inputStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
                     let seq = surface.sessionSeq
                     CATransaction.begin()
@@ -1099,10 +1094,12 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     /// Something is in flight that the next key must wait for (a resolved
     /// composition's own delivery included: held keys go after its text).
-    private var isBusy: Bool {
+    private var isBusy: Bool { blocksRetries || unansweredCancels > 0 }
+
+    /// What even a stale step's retry waits for.
+    private var blocksRetries: Bool {
         barrier != nil || surface.expectsInvalidation
-            || surface.predictions.count >= Self.maxPendingTyping || awaitsReset || unansweredCancels > 0
-            || pendingCompositionCommit != nil
+            || surface.predictions.count >= Self.maxPendingTyping || awaitsReset || pendingCompositionCommit != nil
     }
 
     /// A key must be held: something is in flight, or keys held before it have not been typed yet.
@@ -1114,7 +1111,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// (`isRetrying`: any step — a key, paste, undo, Return split, slash item), which takes its
     /// step's place ahead of the keys typed after it.
     private func holdsKeys(replayed: Bool = false) -> Bool {
-        isBusy || (!intents.isEmpty && !replayed && !isRetrying)
+        isRetrying ? blocksRetries : isBusy || (!intents.isEmpty && !replayed)
     }
 
     /// True while a command, a held key, a composition result or a reset is in flight.

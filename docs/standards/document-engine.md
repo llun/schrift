@@ -853,8 +853,8 @@ classic-editor fallback.
   offsets. Return during a composition always commits it. **The commit is a predicted
   command** (option A for IME too): it is shown at once as a prediction, posted with its
   epoch, and the composition stops owning the view there and then (no resolving window);
-  while input is held (a barrier, an awaited invalidation, the prediction bound, or held
-  keys) it is instead held as an ordinary key behind them and the session's composition
+  while input is held (a barrier, an awaited invalidation, the prediction bound, an
+  unanswered cancel, or held keys) it is instead held as an ordinary key behind them and the session's composition
   cancelled; the queue then applies in order through `apply(_:)`
   (rebasing through the commit like any typed key), followed by the failure that waited,
   stale retries and held keys. Its rebuild is stamped as its echo and confirms or repairs
@@ -867,8 +867,10 @@ classic-editor fallback.
   already invalidated is answered orphaned. Cancel posts with nothing to show. While a
   barrier is in flight the commit is recorded as a shown change and its caret as the
   user's selection; the editor's own placements are never taken for the user's. A begin
-  carries its epoch: one from an invalidated epoch is not captured. A cut while input is
-  held is refused with the busy notice. A begin or cancel that could not be posted (a full
+  carries its epoch: one from an invalidated epoch is not captured. A cut while a
+  step is in flight, or while a key is held behind a cancel, is refused with the busy
+  notice; right after a cancel it is a step, not a prediction. Undo and redo are refused
+  in the same two cases. A begin or cancel that could not be posted (a full
   mailbox) freezes authoring; the session's engine may stay composing, and the read-only
   display of that block stops following peers until the editor is reopened (accepted).
   An echo spelled as a whole-block rebuild settles from that
