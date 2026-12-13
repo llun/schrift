@@ -1,0 +1,33 @@
+Schrift/Features/Editor/Engine/DocumentEngine.swift
+  s_5c24cc7d657e9b::t_310cd2cc9ce0fa 2930-2933,2941
+  s_5c24cc7d657e9b::t_acdd09bb64755c 2929
+Schrift/Features/Editor/Native/DocumentReplicaSession.swift
+  s_5c24cc7d657e9b::t_310cd2cc9ce0fa 574,576-582,651,758-765
+  s_5c24cc7d657e9b::t_60e8558ee69297 766-767,778,791,821,1359-1362
+docs/standards/document-engine.md
+  s_5c24cc7d657e9b::t_d1c21bd855df19 217-220
+docs/architecture.md
+  s_5c24cc7d657e9b::t_d1c21bd855df19 762-763,1327-1329
+Schrift/Features/Editor/Native/NativeCompositionSession.swift
+  s_5c24cc7d657e9b::t_e19efa75fdcb6f 57
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_5c24cc7d657e9b::t_163d9444e799f2 4107,4111-4119
+SchriftTests/Features/Editor/Native/NativeCompositionTests.swift
+  s_5c24cc7d657e9b::t_8028c13b7bc215 314-421
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6f0b6fb409f5009f8ab556a761f89aed83dc761f",
+  "prompts": {},
+  "sessions": {
+    "s_5c24cc7d657e9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1d72b9a-5303-43fe-be0b-021ac64b3072",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
