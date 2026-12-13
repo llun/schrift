@@ -293,6 +293,7 @@ private struct OutlinePresentation: ViewModifier {
     let onQueryMatch: ((EditorScrollTarget) -> Void)?
     let onAppear: () -> Void
     let onDismiss: () -> Void
+    @Environment(LocalizationStore.self) private var loc
 
     func body(content: Content) -> some View {
         if DocumentOutlineLayout.usesPopover(isMac: DocsPlatform.isMac) {
@@ -300,6 +301,7 @@ private struct OutlinePresentation: ViewModifier {
                 isPresented: $isPresented, attachmentAnchor: .point(.topTrailing), arrowEdge: .top
             ) {
                 outline
+                    .environment(loc)
                     .frame(width: DocumentOutlineLayout.popoverWidth, height: DocumentOutlineLayout.popoverHeight)
                     .onAppear(perform: onAppear)
                     // Release held presentations on the next turn, once UIKit has finished removing the popover.
@@ -308,6 +310,7 @@ private struct OutlinePresentation: ViewModifier {
         } else {
             content.sheet(isPresented: $isPresented, onDismiss: onDismiss) {
                 outline
+                    .environment(loc)
                     .presentationDetents([.medium, .large])
                     // Let the canvas behind the half-height sheet be seen and scrolled while stepping
                     // through matches. Regular-width iPad ignores detents (centered form sheet), so

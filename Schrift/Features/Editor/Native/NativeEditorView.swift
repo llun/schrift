@@ -313,6 +313,7 @@ struct NativeEditorView: View {
                 }
             )
             .ignoresSafeArea()
+            .environment(loc)
         }
         .fullScreenCover(
             item: $openColumns,
@@ -325,7 +326,9 @@ struct NativeEditorView: View {
             ColumnEditorScreen(
                 model: model, serverOrigin: serverOrigin, isOffline: isOffline, uploads: uploads,
                 documentTitle: documentTitle, inlinePickerSource: inlinePickerSource,
-                onOpenDocument: { id, _ in openInlineDocument(id) })
+                onOpenDocument: { id, _ in openInlineDocument(id) }
+            )
+            .environment(loc)
         }
         .sheet(
             item: $openMedia,
@@ -333,7 +336,9 @@ struct NativeEditorView: View {
         ) { request in
             NativeMediaInspector(
                 session: session, blockID: request.id, uploads: uploads, serverOrigin: serverOrigin,
-                isOffline: isOffline, onClose: { openMedia = nil })
+                isOffline: isOffline, onClose: { openMedia = nil }
+            )
+            .environment(loc)
         }
         .sheet(
             item: $openSource,
@@ -352,7 +357,9 @@ struct NativeEditorView: View {
                 onClose: {
                     lastSource = request
                     openSource = nil
-                })
+                }
+            )
+            .environment(loc)
         }
         .onChange(of: session.input?.requestedMedia) { _, id in
             // The slash menu's new media block: its inspector uploads or links the file.
@@ -373,7 +380,7 @@ struct NativeEditorView: View {
             guard let mediaQueue else { return }
             uploads = session.makeMediaUploads(uploadsToServer: uploadDocumentID != nil, queue: mediaQueue)
         }
-        .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil)
+        .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil, loc: loc)
         .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in
             cancelAllSettleTasks()
             checklistSettling.removeAll()
@@ -831,6 +838,7 @@ struct NativeFormattingBar: View {
             }
             .popover(isPresented: $showsBlockMenu) {
                 NativeBlockMenu(input: input) { showsBlockMenu = false }
+                    .environment(loc)
             }
             attach
             groupSeparator
@@ -1444,7 +1452,9 @@ private final class NativeCanvasViewController: UIViewController {
 
 /// The link editor over a native input: the document's and a column's (PR12a).
 extension View {
-    func nativeLinkEditing(_ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?) -> some View {
+    func nativeLinkEditing(
+        _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore
+    ) -> some View {
         sheet(item: target) { link in
             LinkEditorSheet(
                 request: EditorViewModel.LinkEditorRequest(
@@ -1462,7 +1472,9 @@ extension View {
                     input?.removeLink(link)
                     target.wrappedValue = nil
                 },
-                onCancel: { target.wrappedValue = nil })
+                onCancel: { target.wrappedValue = nil }
+            )
+            .environment(loc)
         }
     }
 }

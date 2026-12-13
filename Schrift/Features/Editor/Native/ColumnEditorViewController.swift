@@ -526,13 +526,16 @@ struct ColumnEditorScreen: View {
                     }
                 )
                 .ignoresSafeArea()
+                .environment(loc)
             }
         }
         .sheet(item: $model.openMedia) { request in
             if let session = model.activeSession {
                 NativeMediaInspector(
                     session: session, blockID: request.id, uploads: uploads, serverOrigin: serverOrigin,
-                    isOffline: isOffline, onClose: { model.openMedia = nil })
+                    isOffline: isOffline, onClose: { model.openMedia = nil }
+                )
+                .environment(loc)
             }
         }
         .sheet(
@@ -552,7 +555,9 @@ struct ColumnEditorScreen: View {
                     onClose: {
                         model.lastSource = request
                         model.openSource = nil
-                    })
+                    }
+                )
+                .environment(loc)
             }
         }
         .onChange(of: model.activeSession?.input?.requestedMedia) { _, id in
@@ -571,7 +576,7 @@ struct ColumnEditorScreen: View {
                 model.openSource = request
             }
         }
-        .nativeLinkEditing($linkTarget, input: model.activeSession?.input)
+        .nativeLinkEditing($linkTarget, input: model.activeSession?.input, loc: loc)
     }
 }
 

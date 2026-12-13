@@ -82,11 +82,13 @@ struct OptionsPresentationsModifier: ViewModifier {
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
             }
             .sheet(isPresented: isPresentingMove) {
                 MoveDocumentSheetView(viewModel: presentations.moveViewModel, onMoved: onMoved)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+                    .environment(loc)
             }
     }
 
