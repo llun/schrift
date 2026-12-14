@@ -100,6 +100,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// arriving deliveries lose their patches (the reset shows them), nothing
     /// is applied, and keys are held.
     @ObservationIgnored private var resyncsAsked = 0
+    /// Composition cancels the session has not answered. Keys wait: the answer rebuilds the block,
+    /// and a key predicted in it meanwhile is a conflict that held every later key for good.
+    @ObservationIgnored private var unansweredCancels = 0
     /// A reset is on its way or queued: keys wait for it.
     private var awaitsReset: Bool { resyncsAsked > 0 || queued.contains { $0.resync != nil } }
     /// Marked text owns the view: storage and its offsets are UIKit's.
@@ -250,6 +253,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         self.view = view
         let mailbox = replica.mailbox
         var stop: () -> Void = {}
+        var cancel: () -> Void = {}
         var base: () -> UInt64 = { revision }
         var canAuthor: () -> Bool = { true }
         var currentEpoch: () -> UInt64 = { 0 }
@@ -264,7 +268,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                     if !posted { stop() }
                     return posted
                 },
-                cancel: { if !mailbox.post(.compositionCancel(surfaceID: surfaceID)) { stop() } },
+                cancel: { cancel() },
                 writeRecoveries: { mailbox.post(.writeProvisional($0)) }),
             recoveries: recoveries, hasRecoveryStore: hasRecoveryStore, canAuthor: { canAuthor() })
         var postSelection: (UInt64, EditorSelection?) -> Void = { _, _ in }
@@ -272,6 +276,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         self.history = NativeUndoManager()
         super.init()
         stop = { [weak self] in self?.stopAfterStorageFailure() }
+        cancel = { [weak self] in _ = self?.post(.compositionCancel(surfaceID: surfaceID)) }
         currentEpoch = { [weak self] in self?.epoch ?? 0 }
         base = { [weak self] in self?.canonicalRevision ?? revision }
         canAuthor = { [weak self] in self.map { !$0.isFrozen && !$0.isDetached } ?? false }
@@ -683,6 +688,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                     ? nil : result.commandID.flatMap { pendingInputStarts.removeValue(forKey: $0) }
                 let shownBefore = (surface.shownDeltas.count, surface.shownReplaced, surface.shownRetexted)
                 handle(result, selection: delivery.selection)
+                // The rebuild of a cancelled composition's block dropped the session's capture of the
+                // selection; a step in flight places its own.
+                if case .composition(nil, _) = result, barrier == nil, needsRestore, let shownSelection {
+                    follow(shownSelection)
+                }
                 if case .applied = result, let inputStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
                     let seq = surface.sessionSeq
                     CATransaction.begin()
@@ -1018,7 +1028,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             stopAfterStorageFailure()
             dropped?(false)
         case .composition(let id, let result):
-            if let id { composition.finish(id) }
+            if let id { composition.finish(id) } else { unansweredCancels -= 1 }
             switch result {
             case .committed:
                 didJournal()
@@ -1081,16 +1091,20 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         settleDroppedMoveIntents(droppedIntents)
     }
 
+    /// A step must not be posted: one is in flight, or it would overtake a key held behind a
+    /// composition cancel. A stale step's retry goes ahead of the keys typed after it.
     private var hasActiveBarrier: Bool {
-        barrier != nil
+        barrier != nil || (unansweredCancels > 0 && !intents.isEmpty && !isRetrying)
     }
 
     /// Something is in flight that the next key must wait for (a resolved
     /// composition's own delivery included: held keys go after its text).
-    private var isBusy: Bool {
+    private var isBusy: Bool { blocksRetries || unansweredCancels > 0 }
+
+    /// What even a stale step's retry waits for.
+    private var blocksRetries: Bool {
         barrier != nil || surface.expectsInvalidation
-            || surface.predictions.count >= Self.maxPendingTyping || awaitsReset
-            || pendingCompositionCommit != nil
+            || surface.predictions.count >= Self.maxPendingTyping || awaitsReset || pendingCompositionCommit != nil
     }
 
     /// A key must be held: something is in flight, or keys held before it have not been typed yet.
@@ -1102,7 +1116,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// (`isRetrying`: any step — a key, paste, undo, Return split, slash item), which takes its
     /// step's place ahead of the keys typed after it.
     private func holdsKeys(replayed: Bool = false) -> Bool {
-        isBusy || (!intents.isEmpty && !replayed && !isRetrying)
+        isRetrying ? blocksRetries : isBusy || (!intents.isEmpty && !replayed)
     }
 
     /// True while a command, a held key, a composition result or a reset is in flight.
@@ -1229,6 +1243,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             stopAfterStorageFailure()
             return false
         }
+        if case .compositionCancel = message { unansweredCancels += 1 }
         return true
     }
 
@@ -1671,7 +1686,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// surrogate). The session refuses anything else, and a block it refused
     /// once is typed through barriers from then on.
     private func canPredict(_ block: BlockSnapshot, _ range: Range<Int>, _ text: String, _ marks: [TextMark]?) -> Bool {
-        guard !surface.expectsInvalidation, !barrierOnly.contains(block.id), !block.isOpaque, !block.hasInlineObjects,
+        guard !surface.expectsInvalidation, unansweredCancels == 0, !barrierOnly.contains(block.id), !block.isOpaque,
+            !block.hasInlineObjects,
             !AttributedDocumentProjection.isPlaceholder(block), BlockNoteWriter.nativePropSchemas[block.node] != nil,
             // A table cell's hard break (PR11a): shown, not typed into.
             block.node == "codeBlock" || !block.runs.contains(where: { $0.text.contains("\n") }),
@@ -2218,7 +2234,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         undoBefore: Bool, undoAfter: Bool, retry: (() -> Bool)?, readsSelection: Bool = false,
         requestedSource: NativeSourceRequest? = nil, onSettled: ((Bool) -> Void)? = nil
     ) -> Bool {
-        guard barrier == nil else { return false }
+        guard !hasActiveBarrier else { return false }
         let command = NativeEditCommand(id: UUID(), baseRevision: canonicalRevision, blockID: blockID, kind: kind)
         guard
             post(
@@ -4014,8 +4030,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     func commitComposition(text: String? = nil) -> Bool {
         guard composition.isActive else { return false }
         typingCaret = nil
+        let replaced = composition.target
         guard let commit = composition.commit(text: text) else {
-            releaseComposition()
+            releaseCancelled(replaced)
             return true
         }
         surface.holdForComposition(false)
@@ -4050,6 +4067,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             // Behind held input the commit is held like a key, in order (the
             // session's composition is cancelled); a full queue keeps it as recovery.
             composition.finish(commit.id)
+            // Held text replaces the selection then current. Behind a cancel that is the word it left
+            // selected, which this composition stood over.
+            if unansweredCancels > 0 { select(commit.range, in: commit.blockID) }
             _ = post(.compositionCancel(surfaceID: surfaceID))
             if intents.count < Self.maxIntents {
                 hold(.insert(commitText))
@@ -4104,11 +4124,29 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @discardableResult
     func cancelComposition() -> Bool {
         guard composition.isActive else { return false }
+        let replaced = composition.target
         let cancelled = composition.cancel()
         // A cancel that could not be posted froze authoring: its notice stays.
         if cancelled, !isFrozen { noticeKey = nil }
-        releaseComposition()
+        releaseCancelled(replaced)
         return cancelled
+    }
+
+    /// The text the marked text stood over is back, and selected again: macOS takes back a word
+    /// completion this way and inserts the whole word over it.
+    private func releaseCancelled(_ replaced: (blockID: String, range: Range<Int>)?) {
+        surface.holdForComposition(false)
+        if let replaced { select(replaced.range, in: replaced.blockID) }
+        releaseComposition()
+    }
+
+    /// Not while a step or a commit is in flight: its own caret comes with its answer. Nor once frozen:
+    /// the rollback dropped the predictions `range` was measured with.
+    private func select(_ range: Range<Int>, in blockID: String) {
+        guard barrier == nil, pendingCompositionCommit == nil, !isFrozen,
+            let entry = surface.rangeIndex.entry(for: blockID)
+        else { return }
+        selection.place(NSRange(location: entry.textRange.location + range.lowerBound, length: range.count))
     }
 
     // MARK: - Undo (PR07b)

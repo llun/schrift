@@ -759,7 +759,8 @@ one `.other` rebuild. Reconciliation replaces only the provisional block's stora
 then applies the buffered patches and any deferred restyle. A target deleted or replaced
 during the composition returns `.orphaned`: nothing is written, and a commit is never
 redirected into a new text under the same block id. Cancel (empty marked text) writes
-nothing, reconciles and returns the caret to the composition start; focus loss that never
+nothing, reconciles and selects the replaced text again, and keys wait until the session has
+answered it; focus loss that never
 reached `unmarkText` also writes nothing but keeps the text for recovery. A multi-block
 selection or an opaque/placeholder target keeps the preserved read-only refusal
 (`native_editor_marked_unavailable`). Provisional text is persisted beside the journal

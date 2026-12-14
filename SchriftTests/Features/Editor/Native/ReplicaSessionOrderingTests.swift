@@ -1641,6 +1641,27 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
         try await assertConsistent(harness, localCommands: 2)
     }
 
+    /// A stale typed key is retried ahead of text committed after it, although that commit's
+    /// cancelled composition is not answered yet.
+    func testAStaleKeyIsRetriedAheadOfTheCommitHeldBehindIt() async throws {
+        // A line break in the paragraph: its keys are steps, never predictions.
+        let blocks = [paragraph("a", "Al\npha"), paragraph("b", "Beta")]
+        let harness = try await makeHarness(blocks)
+        addTeardownBlock { await harness.close() }
+        let peer = try makeDoc(blocks, clientID: 9)
+        defer { peer.destroy() }
+        let edit = try BlockNoteWriter(doc: peer).replaceText(block: "b", range: 0..<0, with: "Peer ")
+        harness.session.replica?.mailbox.post(.integrate(edit, reply: nil))
+        try caret(harness, "a", 2)
+        harness.view.insertText("x")
+        harness.view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
+        harness.view.unmarkText()
+        await harness.settle()
+        XCTAssertNil(harness.input.noticeKey)
+        XCTAssertEqual(texts(harness.session), ["Alxか\npha", "Peer Beta"])
+        try await assertConsistent(harness, localCommands: 2)
+    }
+
     /// P5: a cancelled composition's caret is not taken as the user's
     /// selection (nor is the editor's own placement during the barrier): an
     /// undo retried behind it puts the caret where its step was.
@@ -1662,6 +1683,30 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
         await harness.settle()
         XCTAssertEqual(texts(harness.session), ["Alpha", "Peer Beta"])
         XCTAssertEqual(harness.view.selectedRange, NSRange(location: try location(harness.session, "a", 5), length: 0))
+    }
+
+    /// The undo's own caret wins over the text a composition ended during it stood over.
+    func testAnUndoInFlightKeepsItsCaretThroughACompositionOverASelection() async throws {
+        for commits in [true, false] {
+            let harness = try await makeHarness([paragraph("a", "Alpha"), paragraph("b", "Beta")])
+            addTeardownBlock { await harness.close() }
+            try caret(harness, "a", 5)
+            harness.view.insertText("!")
+            await harness.settle()
+            harness.view.selectedRange = NSRange(location: try location(harness.session, "b", 1), length: 2)
+            XCTAssertTrue(harness.input.undo())
+            harness.view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
+            if commits {
+                harness.view.insertText("か")
+            } else {
+                harness.view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            }
+            await harness.settle()
+            XCTAssertEqual(texts(harness.session), [commits ? "Alphaか" : "Alpha", "Beta"])
+            XCTAssertEqual(
+                harness.view.selectedRange,
+                NSRange(location: try location(harness.session, "a", commits ? 6 : 5), length: 0))
+        }
     }
 
     // MARK: - Round 9: the optimistic commit (PR #272)
