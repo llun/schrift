@@ -84,16 +84,21 @@ struct ProfileScreen: View {
             AppearancePickerSheet()
                 .presentationDetents([.height(appearanceSheetHeight)])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
+                .environment(appearance)
         }
         .sheet(isPresented: $showThemeSheet) {
             ThemePickerSheet()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
+                .environment(themeStore)
         }
         .sheet(isPresented: $showLanguageSheet) {
             LanguagePickerSheet()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
         }
         .alert(loc.format(.profile_disconnect_title, serverHost), isPresented: $isConfirmingDisconnect) {
             Button(loc[.common_cancel], role: .cancel) {}

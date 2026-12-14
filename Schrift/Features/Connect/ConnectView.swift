@@ -85,6 +85,7 @@ struct ConnectView: View {
                     }
                 )
                 .webLoginSheetSizing()
+                .environment(loc)
             }
         }
     }

@@ -457,6 +457,7 @@ struct NativeDocumentShellView: View {
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
             }
             .background(theme.colors.surfacePage)
             .toast($toastMessage, bottomInset: toastBottomInset)
@@ -485,7 +486,7 @@ struct NativeDocumentShellView: View {
                     pendingShareAfterOptions = false
                 }
             }
-            .sheet(isPresented: heldForOutline($isPresentingShareSheet)) { shareSheet }
+            .sheet(isPresented: heldForOutline($isPresentingShareSheet)) { shareSheet.environment(loc) }
             .sheet(
                 isPresented: heldForOutline($isPresentingOptionsSheet),
                 onDismiss: {
@@ -498,7 +499,7 @@ struct NativeDocumentShellView: View {
                     }
                 }
             ) {
-                optionsSheet
+                optionsSheet.environment(loc)
             }
             .alert(
                 loc[.native_editor_waiting_classic_discard_title],
@@ -533,6 +534,7 @@ struct NativeDocumentShellView: View {
                 )
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
+                .environment(loc)
             }
             .modifier(macOptionsPresentations)
     }
