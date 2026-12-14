@@ -6,6 +6,15 @@ struct OpenPageTitle: Equatable {
     /// The title its row was opened with.
     let listed: String?
     let server: String?
+
+    @MainActor
+    init(documentID: UUID, listed: String?, coordinator: DocumentSaveCoordinator) {
+        self.documentID = documentID
+        self.listed = listed
+        // A page created offline keeps its route's local id after it syncs under a server one.
+        server = coordinator.knownServerTitle(
+            documentID: coordinator.resolvedDocumentID(forLocalID: documentID) ?? documentID)
+    }
 }
 
 /// Whether the open page was renamed on the server, so the lists beside it are out of date.
@@ -179,12 +188,8 @@ struct HomeSplitView: View {
 
     private var openPageTitle: OpenPageTitle? {
         selectedRoute.map {
-            let id = $0.document.id
-            // A page created offline keeps its route's local id after it syncs under a server one.
-            let serverID = viewModel.saveCoordinator.resolvedDocumentID(forLocalID: id) ?? id
-            return OpenPageTitle(
-                documentID: id, listed: $0.document.title,
-                server: viewModel.saveCoordinator.knownServerTitle(documentID: serverID))
+            OpenPageTitle(
+                documentID: $0.document.id, listed: $0.document.title, coordinator: viewModel.saveCoordinator)
         }
     }
 

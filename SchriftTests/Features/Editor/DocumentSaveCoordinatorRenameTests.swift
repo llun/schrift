@@ -167,9 +167,7 @@ final class DocumentSaveCoordinatorRenameTests: DocumentSaveCoordinatorTestCase 
         stubSavePipeline(log: RequestRecorder(), releasedBy: patchGate)
         let (coordinator, _, _) = makeCoordinator()
         func openPage(_ id: UUID? = nil) -> OpenPageTitle {
-            OpenPageTitle(
-                documentID: id ?? documentID, listed: "Untitled document",
-                server: coordinator.knownServerTitle(documentID: documentID))
+            OpenPageTitle(documentID: id ?? documentID, listed: "Untitled document", coordinator: coordinator)
         }
         let opened = openPage()
         coordinator.noteServerTitle(documentID: documentID, title: "Untitled document")
