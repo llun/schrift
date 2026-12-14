@@ -20,6 +20,13 @@ final class NativeTextSurfaceTests: DocumentEngineTestCase {
             file: file, line: line)
     }
 
+    func testOnlyTheMacEditorTurnsInlinePredictionsOff() {
+        XCTAssertEqual(NativeTextView(isMac: true).inlinePredictionType, .no)
+        let touch = NativeTextView(isMac: false)
+        XCTAssertEqual(touch.inlinePredictionType, .default)
+        XCTAssertEqual(touch.autocorrectionType, .default)
+    }
+
     private func assertMatches(
         _ session: NativeEditorSession, file: StaticString = #filePath, line: UInt = #line
     ) async throws {

@@ -822,7 +822,7 @@ the moved text to the split point. An endpoint in a placeholder is not tracked. 
 command's storage edit and caret, and a patch's restored selection, reach the keyboard
 as one text change (`inputDelegate` `textWillChange`/`textDidChange`): UIKit accepts a
 pending autocorrection or inline prediction, at the range it last saw, when the caret is
-set outside one.
+set outside one. The Mac editor turns inline predictions off.
 `NativeClipboard` and the view's `copy:`/`cut:`/`paste:`/`pasteAndMatchStyle:` overrides
 give a plain-text clipboard: copy is one line per block (placeholders contribute nothing,
 and nothing copyable or marked text leaves the pasteboard alone);
