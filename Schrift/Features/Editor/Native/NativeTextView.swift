@@ -1210,7 +1210,7 @@ final class NativeTextView: UITextView {
         return chips
     }
 
-    init() {
+    init(isMac: Bool = DocsPlatform.isMac) {
         super.init(frame: .zero, textContainer: nil)
         precondition(textLayoutManager != nil, "The native editor requires TextKit 2")
         blockControls = NativeBlockControls(textView: self)
@@ -1233,6 +1233,8 @@ final class NativeTextView: UITextView {
         alwaysBounceVertical = true
         backgroundColor = .clear
         adjustsFontForContentSizeCategory = true
+        // The Mac has no keyboard bar for suggestions: it draws them in grey inside the text.
+        if isMac { inlinePredictionType = .no }
         textContainerInset = UIEdgeInsets(
             top: DocsSpacing.spaceBase, left: DocsSpacing.spaceBase,
             bottom: DocsSpacing.spaceLG, right: DocsSpacing.spaceBase)
