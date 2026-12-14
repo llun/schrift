@@ -26,6 +26,20 @@ final class MacTitleBarTests: XCTestCase {
         XCTAssertEqual(macSidebarNavigationTitle("Schrift", isMac: false), "Schrift")
     }
 
+    /// Words typed but not sent yet showed "Save" on the page and "Saved" in the title bar.
+    func testTheTitleBarNeverSaysSavedWhileThePageOffersSave() {
+        let status = nativeSaveStatusDisplay(
+            hasUnsentEdits: true, saveState: .saved, hasConflict: false, hasUnsavedLocalContent: true,
+            connectionDown: false)
+        XCTAssertEqual(status, .save)
+        XCTAssertEqual(macTitleBarStatus(status), .editor_sync_edited_just_now)
+        XCTAssertEqual(macTitleBarStatus(.saving), .editor_saving)
+        XCTAssertEqual(macTitleBarStatus(.saved), .editor_saved)
+        XCTAssertEqual(macTitleBarStatus(.savedOnDevice), .editor_sync_saved_on_device)
+        XCTAssertEqual(macTitleBarStatus(.retry), .editor_save_failed)
+        XCTAssertNil(macTitleBarStatus(.none), "reading keeps the sync caption")
+    }
+
     /// The Mac title bar's chrome is neutral; the brand tint stays for the selected (Done) state
     /// and on iPhone and iPad.
     func testTheMacTitleBarIsNeutralExceptForTheSelectedState() {

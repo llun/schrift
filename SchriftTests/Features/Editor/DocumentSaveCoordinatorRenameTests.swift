@@ -160,6 +160,34 @@ final class DocumentSaveCoordinatorRenameTests: DocumentSaveCoordinatorTestCase 
         XCTAssertNil(draftStore.draft(for: documentID), "there is no unsaved work to retitle")
     }
 
+    /// The lists beside an open page reload once its new title is on the server, not before, and
+    /// only for a rename of the page that stayed open.
+    func testListsReloadWhenTheOpenPagesNewTitleLands() async {
+        let patchGate = MockURLProtocol.ResponseGate()
+        stubSavePipeline(log: RequestRecorder(), releasedBy: patchGate)
+        let (coordinator, _, _) = makeCoordinator()
+        func openPage(_ id: UUID? = nil) -> OpenPageTitle {
+            OpenPageTitle(
+                documentID: id ?? documentID, listed: "Untitled document",
+                server: coordinator.knownServerTitle(documentID: documentID))
+        }
+        let opened = openPage()
+        coordinator.noteServerTitle(documentID: documentID, title: "Untitled document")
+        let unchanged = openPage()
+        XCTAssertFalse(listsMissRename(from: opened, to: unchanged), "the first read is not a rename")
+
+        coordinator.enqueue(documentID: documentID, title: "Named", markdown: "# Mine")
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+        XCTAssertFalse(listsMissRename(from: unchanged, to: openPage()), "the server does not have it yet")
+
+        patchGate.open()
+        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+        XCTAssertTrue(listsMissRename(from: unchanged, to: openPage()))
+        XCTAssertTrue(listsMissRename(from: opened, to: openPage()))
+        XCTAssertFalse(listsMissRename(from: openPage(UUID()), to: openPage()), "another page was opened")
+        XCTAssertFalse(listsMissRename(from: openPage(), to: nil))
+    }
+
     func testDiscardPendingWorkClearsTheKnownServerTitle() {
         let (coordinator, _, _) = makeCoordinator()
         coordinator.noteServerTitle(documentID: documentID, title: "Doc")

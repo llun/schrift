@@ -146,7 +146,8 @@
   above the canvas.** `saveStatusDisplay`'s precedence is untouched — a recorded
   conflict still refuses to claim a sync or to offer a retry that would only
   re-park — and `.none` falls through to the reading sync caption instead of
-  collapsing, so the slot is never empty. The status **scrolls with the
+  collapsing, so the slot is never empty. The Mac title bar shows the same
+  status (`macTitleBarStatus`), with "Edited just now" for `.save`. The status **scrolls with the
   document** rather than staying pinned. Nothing becomes unreachable — the
   toolbar keeps **Done**, which flushes the native session.
 - **Presence is drawn once, in the shared header.** `presentedPeerCount` stays as

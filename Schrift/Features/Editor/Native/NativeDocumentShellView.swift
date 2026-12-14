@@ -960,6 +960,7 @@ struct NativeDocumentShellView: View {
             ToolbarItem(placement: .topBarLeading) {
                 MacTitleBarTitle(
                     title: viewModel.title,
+                    status: titleBarStatus,
                     hasUnsavedLocalContent: titleBarHasUnsavedLocalContent,
                     hasConflict: viewModel.visibleNativeSyncConflict != nil,
                     showsOfflineStatus: showsOfflineStatus,
@@ -1033,6 +1034,12 @@ struct NativeDocumentShellView: View {
         .help(loc[.editor_action_share])
         .accessibilityHidden(presentsPagesTree)
         .toolbarIconTint()
+    }
+
+    /// The status the header shows while editing; `.none` leaves both on the sync caption.
+    private var titleBarStatus: SaveStatusDisplay {
+        guard case .native(let session) = route, session.input != nil else { return .none }
+        return nativeSaveStatus(session)
     }
 
     /// The title bar's sync line, from the same caption the header uses.

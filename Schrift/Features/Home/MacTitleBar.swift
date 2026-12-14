@@ -31,6 +31,19 @@ func macSidebarNavigationTitle(_ title: String, isMac: Bool) -> String {
     isMac ? "" : title
 }
 
+/// The title bar's words for the page's own editing status, so the two never disagree. Nil leaves
+/// the sync caption. "Save" is the page's button; the title bar only says what it means.
+func macTitleBarStatus(_ status: SaveStatusDisplay) -> L10nKey? {
+    switch status {
+    case .none: return nil
+    case .save: return .editor_sync_edited_just_now
+    case .saving: return .editor_saving
+    case .saved: return .editor_saved
+    case .savedOnDevice: return .editor_sync_saved_on_device
+    case .retry: return .editor_save_failed
+    }
+}
+
 /// The Mac title bar: the system's row, with the window title hidden so the open document's title
 /// and sync state (a toolbar item) are the only title. iPhone and iPad keep their own bars.
 extension View {
@@ -98,6 +111,7 @@ extension View {
         @Environment(LocalizationStore.self) private var loc
 
         let title: String
+        let status: SaveStatusDisplay
         let hasUnsavedLocalContent: Bool
         let hasConflict: Bool
         let showsOfflineStatus: Bool
@@ -122,7 +136,7 @@ extension View {
                         .foregroundStyle(theme.colors.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    Text(resolved(caption.text))
+                    Text(macTitleBarStatus(status).map { loc[$0] } ?? resolved(caption.text))
                         .font(DocsFont.caption)
                         .foregroundStyle(theme.colors.textTertiary)
                         .lineLimit(1)
