@@ -1,5 +1,29 @@
 import SwiftUI
 
+/// The open page and the newest title the server is known to hold for it.
+struct OpenPageTitle: Equatable {
+    let documentID: UUID
+    /// The title its row was opened with.
+    let listed: String?
+    let server: String?
+
+    @MainActor
+    init(documentID: UUID, listed: String?, coordinator: DocumentSaveCoordinator) {
+        self.documentID = documentID
+        self.listed = listed
+        // A page created offline keeps its route's local id after it syncs under a server one.
+        server = coordinator.knownServerTitle(
+            documentID: coordinator.resolvedDocumentID(forLocalID: documentID) ?? documentID)
+    }
+}
+
+/// Whether the open page was renamed on the server, so the lists beside it are out of date.
+/// Opening another page reloads them by itself, and the first read of an unchanged title is no rename.
+func listsMissRename(from old: OpenPageTitle?, to new: OpenPageTitle?) -> Bool {
+    guard let old, let new, old.documentID == new.documentID, let title = new.server else { return false }
+    return title != (old.server ?? old.listed ?? "")
+}
+
 /// The documents tab on a regular width: the list beside the open document.
 ///
 /// The search field here searches inline rather than pushing a dedicated Search screen
@@ -102,6 +126,13 @@ struct HomeSplitView: View {
                     Task { await tree?.reloadExpanded() }
                 }
             }
+            // A rename reaches the server while its page stays open beside the lists.
+            .onChange(of: openPageTitle) { old, new in
+                guard listsMissRename(from: old, to: new) else { return }
+                Task { await viewModel.load() }
+                refreshSharedList()
+                Task { await tree?.reloadExpanded() }
+            }
         } detail: {
             Group {
                 if let selectedRoute {
@@ -153,6 +184,13 @@ struct HomeSplitView: View {
         // and around the floating sidebar. Left alone it is the system
         // background, which matched only White's light page colour.
         .background(theme.colors.surfacePage.ignoresSafeArea())
+    }
+
+    private var openPageTitle: OpenPageTitle? {
+        selectedRoute.map {
+            OpenPageTitle(
+                documentID: $0.document.id, listed: $0.document.title, coordinator: viewModel.saveCoordinator)
+        }
     }
 
     private var documentList: some View {

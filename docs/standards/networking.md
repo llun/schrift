@@ -49,7 +49,8 @@
   and so does returning from a pushed screen: `MainTabView` reacts when the compact docs `NavigationPath`
   shrinks, and `HomeSplitView` when the selection switches from one document to another (a deletion reloads
   through `onDeleted`), by calling `HomeViewModel.markListStale()` and then `loadIfStale()` — one fetch even if
-  another passive trigger also fires — so a rename made in the editor shows at once. First appearance and tab switches stay on `loadIfStale()`.
+  another passive trigger also fires — so a rename made in the editor shows at once. `HomeSplitView` also calls
+  `load()` when the open page's new title reaches the server (`listsMissRename`), since its lists stay on screen. First appearance and tab switches stay on `loadIfStale()`.
 - **Paged lists ask for `page=N` themselves.** Home's Recent, Home's inline search, Shared and Search load
   the server's next page (20, its default; `page_size` is never sent) when their end row scrolls into view,
   through `listDocuments(page:)` / `searchDocuments(query:page:)` (`page` is added only past page 1, so the

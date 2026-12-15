@@ -26,6 +26,30 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
         await waitUntil { env.coordinator.lastConfirmedPush(documentID: self.serverID) == "# Written offline" }
     }
 
+    /// The open page keeps its local id once the server assigns another, and the sidebar must still
+    /// learn its title.
+    func testListsReloadWhenAnOfflinePagesTitleLandsUnderItsServerID() async {
+        stubReplayPipeline(log: RequestRecorder())
+        let env = makeEnvironment()
+        let local = env.coordinator.createLocalDocument(
+            title: "Untitled document", parentID: nil, ownerUserID: user)
+        env.coordinator.enqueue(documentID: local.id, title: "Untitled document", markdown: "# Written offline")
+        func openPage() -> OpenPageTitle {
+            OpenPageTitle(documentID: local.id, listed: "Untitled document", coordinator: env.coordinator)
+        }
+        let opened = openPage()
+        await env.coordinator.syncPendingDrafts()
+        await waitUntil { env.coordinator.lastConfirmedPush(documentID: self.serverID) == "# Written offline" }
+        let synced = openPage()
+        XCTAssertEqual(synced.server, "Untitled document")
+        XCTAssertFalse(listsMissRename(from: opened, to: synced), "only the id changed")
+
+        env.coordinator.enqueue(documentID: serverID, title: "Notes", markdown: "# Written offline")
+        await waitUntil { env.coordinator.knownServerTitle(documentID: self.serverID) == "Notes" }
+
+        XCTAssertTrue(listsMissRename(from: synced, to: openPage()))
+    }
+
     /// The body has to survive the id change. Note what this does **not** prove: for a pending
     /// create the draft and the queued slot always agree, because `enqueue` write-ahead-saves
     /// the draft from the same `save` it then parks — no save is ever in flight to make them
