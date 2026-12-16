@@ -108,6 +108,13 @@ targets:
         # multitasking, or App Store upload validation rejects the build.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      configs:
+        # Development builds are their own app, so they never share the TestFlight/App Store
+        # build's sandbox container, Keychain group or sign-in: on the Mac both apps otherwise
+        # read and wipe the same saved session. Release (CI, TestFlight) keeps dev.llun.Schrift.
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.dev
+          INFOPLIST_KEY_CFBundleDisplayName: Schrift Dev
     scheme:
       testTargets:
         - SchriftTests
@@ -143,6 +150,11 @@ targets:
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.llun.Schrift
         TARGETED_DEVICE_FAMILY: "4"
         CODE_SIGN_STYLE: Automatic
+      configs:
+        # Follows the iOS app's Debug bundle id (a watch app's id must extend its companion's).
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.llun.Schrift.dev.watchkitapp
+          INFOPLIST_KEY_WKCompanionAppBundleIdentifier: dev.llun.Schrift.dev
   SchriftTests:
     type: bundle.unit-test
     platform: iOS
