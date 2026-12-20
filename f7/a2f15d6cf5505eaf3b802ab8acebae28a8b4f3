@@ -1,0 +1,21 @@
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_ceccd098627390 38-39
+SchriftTests/App/MacReloadCommandTests.swift
+  s_7eb763542eb580::t_ceccd098627390 27-29,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7a2f15d6cf5505eaf3b802ab8acebae28a8b4f3",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
