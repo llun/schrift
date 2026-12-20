@@ -237,6 +237,9 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await waitUntil {
             env.model.contentCache.content(for: env.documentID)?.markdown == "Fresh server-exported offline text"
         }
+        XCTAssertGreaterThanOrEqual(
+            env.model.saveCoordinator.contentCacheWrites, 1,
+            "the body an open caches is what the watch's next send follows")
         await waitUntil {
             NativeEditorDiagnosticsStore.shared
                 .sessionSummary(for: session.sessionSeq)?

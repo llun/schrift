@@ -107,6 +107,10 @@ final class DocumentSaveCoordinator {
     /// rewritten or queued only for its own account; nil fails closed.
     private let signedInUser: SignedInUserStore
     let contentCache: DocumentContentCacheStore
+    /// Bumped on every write to `contentCache`, so one signal covers every writer of a
+    /// document body (a save that landed here, an editor's fetch, its conflict resolution)
+    /// and the watch can be handed the new text without polling for it.
+    private(set) var contentCacheWrites = 0
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
@@ -698,6 +702,13 @@ final class DocumentSaveCoordinator {
         draftStore.assignServerToDraftsOf(owner)
         contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore)
         draftsVersion &+= 1
+    }
+
+    /// A writer of `contentCache` other than this one (an editor's fetch of a page it opened, a
+    /// native conflict resolution) reports its write here, so every body that lands reaches
+    /// `contentCacheWrites` and the watch is told once.
+    func noteContentCached() {
+        contentCacheWrites &+= 1
     }
 
     /// The live `/users/me/` and the account drafts are scoped to name the same account. A replay
@@ -6050,6 +6061,7 @@ final class DocumentSaveCoordinator {
                     syncedAt: Date(),
                     serverUpdatedAt: nil
                 ), during: session)
+            noteContentCached()
             if let request = save.replicaRequest {
                 shouldEvictCleanReplicas = true
                 if !request.adapter.isCurrent(request) {
