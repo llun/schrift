@@ -37,10 +37,13 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     var partialUpdate: Bool = false
     public var destroy: Bool = false
     var linkConfiguration: Bool = false
-    var accessesManage: Bool = false
+    /// May manage this document's accesses — what the Share sheet's role pickers and invite
+    /// are offered behind.
+    public var accessesManage: Bool = false
     var favorite: Bool = false
     var duplicate: Bool = false
-    var childrenCreate: Bool = false
+    /// May file a sub-page under this document.
+    public var childrenCreate: Bool = false
     public var mention: Bool = false
 
     enum CodingKeys: String, CodingKey {
@@ -79,7 +82,9 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let path: String
     public let createdAt: Date
     public let updatedAt: Date
-    let userRole: DocumentRole?
+    /// The signed-in account's own role on this document, when the server names one: only an
+    /// owner may grant ownership, which is what gates the invite picker's Owner role.
+    public let userRole: DocumentRole?
     public let creator: UUID?
 
     public init(

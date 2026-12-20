@@ -37,6 +37,13 @@ final class ShareSheetChromeTests: XCTestCase {
         XCTAssertEqual(shareRoleChoices(for: invitation), [])
     }
 
+    /// **The invite asks which role, instead of making everyone a Reader to promote after.**
+    /// Owner is only there where the server allows it.
+    func testTheInvitePickerOffersEveryRoleButOwnerIsOnlyWhereTheServerAllowsIt() {
+        XCTAssertEqual(inviteRoleChoices(canGrantOwner: false), [.reader, .editor, .administrator])
+        XCTAssertEqual(inviteRoleChoices(canGrantOwner: true), [.reader, .editor, .administrator, .owner])
+    }
+
     func testLinkReachChoicesMatchTheDialog() {
         XCTAssertEqual(shareLinkReachChoices.map(\.reach), [.restricted, .authenticated, .public])
         XCTAssertEqual(shareLinkReachChoices.map(\.role), [nil, .reader, .reader])

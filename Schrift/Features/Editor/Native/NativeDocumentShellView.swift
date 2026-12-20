@@ -231,6 +231,7 @@ struct EditorSubpagesSection: View {
                 isLocalDocument: false,
                 isFavorite: child.isFavorite,
                 offersPin: false,
+                abilities: child.abilities,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -882,10 +883,18 @@ struct NativeDocumentShellView: View {
             .padding(.bottom, DocsSpacing.spaceLG)
     }
 
+    /// Whether a sub-page may be filed under the open page — the server's `childrenCreate` for
+    /// it, unknown-but-allowed where the row is missing, and always allowed under a page that
+    /// exists only on this device. See `nativeOffersAddChild`.
+    private var canCreateChild: Bool {
+        viewModel.isLocalDocument || (pinRow?.abilities.childrenCreate ?? true)
+    }
+
     private var subpagesSection: some View {
         EditorSubpagesSection(
             viewModel: viewModel,
-            showsAddSubpage: nativeOffersAddChild(route: route, isUnavailable: viewModel.isUnavailable),
+            showsAddSubpage: nativeOffersAddChild(
+                route: route, isUnavailable: viewModel.isUnavailable, canCreateChild: canCreateChild),
             subpageSwipe: $subpageSwipe,
             documentPendingUndo: $documentPendingUndo,
             subpagePendingDeleteConfirmation: $subpagePendingDeleteConfirmation,
@@ -1062,7 +1071,8 @@ struct NativeDocumentShellView: View {
                         isLocalDocument: optionsViewModel.isLocalDocument,
                         isOffline: isOffline,
                         canOpenOutline: canOpenOutline,
-                        canShare: true),
+                        canShare: true,
+                        abilities: optionsViewModel.abilities),
                     id: \.kind
                 ) { action in
                     menuItem(for: action)
@@ -1171,7 +1181,11 @@ struct NativeDocumentShellView: View {
             viewModel: shareViewModel,
             shareURL: documentShareURL(serverHost: serverHost, documentID: viewModel.documentID),
             currentUserID: viewModel.signedInUserID,
-            onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) }
+            onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
+            // The server's answer decides what this account may do here: roles and invites need
+            // `accessesManage`, and Owner may only be granted by an owner.
+            canManageAccesses: pinRow?.abilities.accessesManage == true,
+            canGrantOwner: pinRow?.userRole == .owner
         )
         .modifier(ShareSheetPresentation())
     }
@@ -1233,7 +1247,8 @@ struct NativeDocumentShellView: View {
         PagesTreeDrawer(
             viewModel: pagesTreeViewModel,
             rootTitle: viewModel.title.isEmpty ? loc[.common_untitled] : viewModel.title,
-            showsNewPage: nativeOffersAddChild(route: route, isUnavailable: viewModel.isUnavailable),
+            showsNewPage: nativeOffersAddChild(
+                route: route, isUnavailable: viewModel.isUnavailable, canCreateChild: canCreateChild),
             onOpen: { document in
                 guard !viewModel.isDeletePending(document) else {
                     isPresentingPagesTree = false

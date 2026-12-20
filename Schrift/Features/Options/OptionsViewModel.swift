@@ -72,6 +72,11 @@ final class OptionsViewModel {
     /// This document exists only on this device — every server-addressed row must be hidden.
     var isLocalDocument: Bool { actions.isLocalDocument(documentID) }
 
+    /// What the server says this document allows, and so which of Move/Delete the sheet and the
+    /// Mac menu offer. Nil when the screen was opened without a row to ask (a link with no list
+    /// entry): the two stay offered, and the server answers for itself.
+    var abilities: DocumentAbilities? { pinRow?.abilities }
+
     /// Whether deleting this document also throws away sub-pages that exist nowhere else, so
     /// the confirmation can say so. Not gated on `isLocalDocument`: a *checkpointed* record is
     /// met under its server id, and its sub-pages still go with it.

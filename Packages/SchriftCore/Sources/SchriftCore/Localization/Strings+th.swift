@@ -179,6 +179,7 @@ enum Strings_th {
         .share_members_one: "แชร์กับ %d คน",
         .share_members_other: "แชร์กับ %d คน",
         .share_add_people: "เพิ่มบุคคล",
+        .share_invite_role_title: "เชิญ %@",
         .share_no_people_found: "ไม่พบบุคคล",
         .share_link_parameters: "พารามิเตอร์ลิงก์",
         .share_change_link_access: "เปลี่ยนการเข้าถึงลิงก์",

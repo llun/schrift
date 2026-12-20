@@ -307,7 +307,9 @@
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical
 > rows (`pinnedShelfIsEnabled`). A card's swipe actions are its context menu and VoiceOver
-> actions. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
+> actions — and so are a row's: `SwipeRevealRow` attaches that same menu on every platform
+> (right-click on the Mac, long-press on iPhone and iPad), so the rows below the shelf are not
+> the only place an action takes two gestures to find. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
@@ -623,6 +625,13 @@
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
+>
+> **Move and Delete are offered only where the document's server-supplied `abilities` allow
+> them** — `update` for Move, `destroy` for Delete — so someone who can only read a page is no
+> longer shown either, on any surface that draws this strip, its context menu, the Options
+> sheet or the Mac "…" menu. A locally-created document keeps both: its dictionary claims only
+> what the server would allow for an id it has never seen, while re-parenting the record here
+> is the move and dropping it is the deletion.
 >
 > Two notes for whoever touches it next. The strip is now **at its width
 > budget**, in the sense that matters: `swipeActionButtonWidth` is
@@ -1315,12 +1324,13 @@ Final Profile structure (matches the screenshot exactly):
      Language sheet.
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
-   - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →
-     disconnect confirmation.
+   - Server row: `dns` + host + `Connected`/`Offline` `Badge`. **Plain information** —
+     no chevron and nothing to tap: it used to raise the disconnect alert, which
+     reads as a screen to open and then asks to sign you out.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
+5. **Sign out** — destructive row → the disconnect confirmation
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static

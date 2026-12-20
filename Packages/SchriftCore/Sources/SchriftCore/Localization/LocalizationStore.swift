@@ -66,6 +66,17 @@ public final class LocalizationStore {
         String(format: self[key], locale: locale, arguments: args)
     }
 
+    /// A document's title as a list row, a sheet or a window title shows it.
+    ///
+    /// A new document is created with **no** title (`createDocument(title: "")`), so an empty
+    /// — or whitespace-only, which reads as empty — title is the localized "Untitled document"
+    /// rather than a blank line. Rows that split a leading emoji off the title
+    /// (`docTitleParts`) apply the same rule to what is left.
+    public func documentTitle(_ title: String?) -> String {
+        let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? self[.common_untitled] : trimmed
+    }
+
     /// Resolves the correct plural form for `count` in the current language
     /// (see `pluralCategory(_:language:)`) and substitutes it into the
     /// matching key's format string.

@@ -113,7 +113,7 @@ struct MoveDocumentSheetView: View {
     private func destinationRow(_ destination: Document) -> some View {
         ListRow(
             icon: .description,
-            title: destination.title ?? loc[.common_untitled],
+            title: loc.documentTitle(destination.title),
             action: { Task { await run { await viewModel.move(under: destination) } } })
     }
 

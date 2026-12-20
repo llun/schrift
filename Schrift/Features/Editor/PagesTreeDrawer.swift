@@ -223,6 +223,7 @@ struct PagesTreeDrawer: View {
                     isLocalDocument: false,
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
+                    abilities: row.document.abilities,
                     keepLabel: loc[.pending_delete_undo],
                     pinLabel: loc[.options_pin],
                     unpinLabel: loc[.options_unpin],

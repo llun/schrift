@@ -7,17 +7,27 @@ import XCTest
 /// logic inlined in three `ForEach` bodies is exactly so these can be stated once.
 final class DocumentRowSwipeActionsTests: XCTestCase {
 
+    /// An editor's document, unless a test says otherwise: every ability the row consults.
+    private func abilities(update: Bool = true, destroy: Bool = true) -> DocumentAbilities {
+        var abilities = DocumentAbilities()
+        abilities.update = update
+        abilities.destroy = destroy
+        return abilities
+    }
+
     private func actions(
         isPendingDelete: Bool = false,
         isLocalDocument: Bool = false,
         isFavorite: Bool = false,
-        offersPin: Bool = true
+        offersPin: Bool = true,
+        abilities: DocumentAbilities? = nil
     ) -> [SwipeRevealAction] {
         documentRowSwipeActions(
             isPendingDelete: isPendingDelete,
             isLocalDocument: isLocalDocument,
             isFavorite: isFavorite,
             offersPin: offersPin,
+            abilities: abilities ?? self.abilities(),
             keepLabel: "Keep this document",
             pinLabel: "Pin",
             unpinLabel: "Unpin",
@@ -28,6 +38,51 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
 
     func testAnOrdinaryHomeRowOffersPinThenMoveThenDelete() {
         XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+    }
+
+    /// **A row someone can only read offers neither verb**, so the swipe strip, the context menu
+    /// and the VoiceOver actions stop advertising moves and deletions the server would refuse.
+    func testAReadOnlyRowOffersNeitherMoveNorDelete() {
+        XCTAssertEqual(
+            actions(abilities: abilities(update: false, destroy: false)).map(\.id), ["pin"])
+    }
+
+    /// The two rights are independent on the server, so they are independent here.
+    func testMoveAndDeleteAreGatedSeparately() {
+        XCTAssertEqual(
+            actions(abilities: abilities(update: true, destroy: false)).map(\.id), ["pin", "move"])
+        XCTAssertEqual(
+            actions(abilities: abilities(update: false, destroy: true)).map(\.id), ["pin", "delete"])
+    }
+
+    /// A row built without a server document has no abilities to consult; both stay, and the
+    /// server answers for itself rather than the row silently losing the only way to move it.
+    func testUnknownAbilitiesLeaveMoveAndDeleteInPlace() {
+        XCTAssertEqual(
+            documentRowSwipeActions(
+                isPendingDelete: false, isLocalDocument: false, isFavorite: false, offersPin: true,
+                abilities: nil, keepLabel: "Keep this document", pinLabel: "Pin", unpinLabel: "Unpin",
+                moveLabel: "Move", deleteLabel: "Delete",
+                onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}
+            ).map(\.id), ["pin", "move", "delete"])
+    }
+
+    /// The row's own record claims nothing the server would allow for an id it has never seen,
+    /// yet both verbs work on this device: the move re-parents the record here, and dropping it
+    /// is the deletion.
+    func testALocalRowKeepsMoveAndDeleteWhateverItsAbilitiesSay() {
+        XCTAssertEqual(
+            actions(isLocalDocument: true, abilities: abilities(update: false, destroy: false)).map(\.id),
+            ["move", "delete"])
+    }
+
+    /// **The long-press menu lists exactly this array.** `SwipeRevealRow` draws the strip, the
+    /// context menu and the VoiceOver actions from one `[SwipeRevealAction]`, and a pinned card
+    /// draws its menu from the same builder — so what a Home row offers on long-press is what
+    /// this asserts, not a second list that could drift from it.
+    func testAHomeRowsMenuOffersTheSameItemsAsItsSwipeStrip() {
+        XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+        XCTAssertEqual(actions().map(\.label), ["Pin", "Move", "Delete"])
     }
 
     func testTheDeleteActionIsDestructive() {
@@ -95,6 +150,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
             isLocalDocument: isLocalDocument,
             isFavorite: false,
             offersPin: true,
+            abilities: abilities(),
             keepLabel: "Keep this document",
             pinLabel: "Pin",
             unpinLabel: "Unpin",

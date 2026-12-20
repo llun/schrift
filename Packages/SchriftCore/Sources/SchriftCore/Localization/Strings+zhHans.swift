@@ -177,6 +177,7 @@ enum Strings_zhHans {
         .share_members_one: "已与 %d 人共享",
         .share_members_other: "已与 %d 人共享",
         .share_add_people: "添加成员",
+        .share_invite_role_title: "邀请 %@",
         .share_no_people_found: "未找到成员",
         .share_link_parameters: "链接参数",
         .share_change_link_access: "更改链接访问权限",

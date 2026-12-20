@@ -432,7 +432,10 @@
   exception:** it is `440pt` wide, 440×600pt (fixed, so the
   scrolling member list is never clipped) and hides the drag indicator
   (`ShareSheetPresentation`), and its role/link-access choices are `Menu`
-  pull-downs rather than confirmation dialogs.
+  pull-downs rather than confirmation dialogs. **One exception:** the role an
+  invite is made with is a confirmation dialog on every platform (one dialog
+  over the whole sheet, not one per row) — the person being invited is a row in
+  a search result list, and a `Menu` would have to grow inside it.
 - **Every list rendered inside a sheet/dialog is flat — boxless and
   dividerless.** Rows draw directly on `DocsColor.surfacePage` under a
   `SheetHeader`; a sheet **never** wraps its list in a `ListSection` card and

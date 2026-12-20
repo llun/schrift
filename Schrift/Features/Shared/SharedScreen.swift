@@ -58,7 +58,7 @@ struct SharedScreen: View {
             )
         } else {
             SharedRow(
-                title: document.title ?? loc[.common_untitled],
+                title: loc.documentTitle(document.title),
                 subtitle: subtitle(for: document),
                 sharedByName: viewModel.enrichment[document.id]?.sharedByName,
                 memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
