@@ -22,6 +22,9 @@ struct SharedScreen: View {
     /// the banner and push the list down and back. Work Offline is a choice, so it is immediate.
     @State private var offlineStatus = DebouncedStatus()
     private var showsOfflineBanner: Bool { workOffline || offlineStatus.value }
+    /// A tab not selected, or a list under a pushed editor, stays alive: the menu bar commands
+    /// must not reach it there.
+    @State private var isOnScreen = false
 
     private func subtitle(for document: Document) -> String {
         let date = documentRowDate(document, locale: loc.locale)
@@ -84,11 +87,21 @@ struct SharedScreen: View {
             VStack(alignment: .leading, spacing: DocsSpacing.spaceBase) {
                 Group {
                     if let errorKey = viewModel.errorKey {
-                        Text(loc[errorKey])
-                            .font(DocsFont.footnote)
-                            .foregroundStyle(theme.colors.danger)
-                            .padding(.horizontal, DocsSpacing.gutter)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        let error = loadErrorPresentation(for: errorKey)
+                        HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
+                            Text(loc[error.textKey])
+                                .font(DocsFont.footnote)
+                                .foregroundStyle(theme.colors.danger)
+                            Spacer(minLength: 0)
+                            if error.canRetry {
+                                // The Mac has no pull to refresh: the same load, as a button.
+                                DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                                    Task { await viewModel.refresh() }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, DocsSpacing.gutter)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -208,6 +221,14 @@ struct SharedScreen: View {
         }
         .navigationTitle(macSidebarNavigationTitle(loc[.shared_title], isMac: DocsPlatform.isMac))
         .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .focusedSceneValue(
+            \.reloadScreen,
+            reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {
+                Task { await viewModel.refresh() }
+            }
+        )
         .task(
             id: SharedViewModel.LoadKey(token: viewModel.availability.token, sessionGeneration: signInGeneration)
         ) {

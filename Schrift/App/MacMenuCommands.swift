@@ -8,13 +8,39 @@ extension FocusedValues {
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
     @Entry var openSettings: (() -> Void)?
+    /// View > Reload: the same load as the screen's pull to refresh, which a Mac has no gesture for.
+    @Entry var reloadScreen: (() -> Void)?
     /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
     /// their commands are held here instead.
     @Entry var sheetCoversWindow: Bool?
 }
 
+/// The View > Reload command's action: only the screen on screen owns it, and only while no load
+/// of its own is in flight.
+func reloadAction(
+    isOnScreen: Bool, isLoading: Bool, reload: @escaping () -> Void
+) -> (() -> Void)? {
+    isOnScreen && !isLoading ? reload : nil
+}
+
+/// What a failed list load says, and whether it offers the same load again. iOS names the pull
+/// gesture; the Mac says the plain failure, because a button and View > Reload do the retrying.
+struct LoadErrorPresentation: Equatable {
+    let textKey: L10nKey
+    let canRetry: Bool
+}
+
+func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> LoadErrorPresentation {
+    guard mac else { return LoadErrorPresentation(textKey: key, canRetry: false) }
+    switch key {
+    case .home_error_load: return LoadErrorPresentation(textKey: .mac_home_error_load, canRetry: true)
+    case .share_error_load: return LoadErrorPresentation(textKey: .mac_share_error_load, canRetry: true)
+    default: return LoadErrorPresentation(textKey: key, canRetry: false)
+    }
+}
+
 /// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
-/// only), Find in the Edit menu, and a Format menu. Format sends the standard toggle actions up
+/// only), Find in the Edit menu, Reload (⌘R) in the View menu, and a Format menu. Format sends the standard toggle actions up
 /// the responder chain, which the editor's text view turns into its own marks and refuses where
 /// it cannot format.
 struct MacMenuCommands: Commands {
@@ -23,6 +49,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
     @FocusedValue(\.openSettings) private var openSettings
+    @FocusedValue(\.reloadScreen) private var reloadScreen
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
 
     var body: some Commands {
@@ -44,6 +71,12 @@ struct MacMenuCommands: Commands {
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(searchDocuments == nil || covered)
+        }
+        // The View menu: what a Mac reloads the list it is showing with, since it has no pull.
+        CommandGroup(after: .sidebar) {
+            Button(loc[.mac_reload]) { reloadScreen?() }
+                .keyboardShortcut("r")
+                .disabled(reloadScreen == nil || covered)
         }
         CommandMenu(loc[.native_editor_table_format]) {
             Button(loc[.editor_format_bold]) {

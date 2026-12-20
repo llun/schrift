@@ -46,6 +46,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case home_dismiss_error = "home.dismiss_error"  // "Dismiss error"
     case home_select_document = "home.select_document"  // "Select a Document"
     case home_error_load = "home.error.load"  // "Couldn't load documents. Pull to refresh to try again."
+    case mac_home_error_load = "mac.home.error.load"  // "Couldn't load documents." — the Mac retries with a button
     case home_error_search = "home.error.search"  // "Search failed. Please try again."
     case home_error_create = "home.error.create"  // "Couldn't create a document. Please try again."
 
@@ -72,6 +73,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case shared_title = "shared.title"  // "Shared"
     case mac_sidebar_documents = "mac.sidebar.documents"  // "Documents" — the Mac sidebar's own-documents source
     case mac_sidebar_toggle = "mac.sidebar.toggle"  // "Toggle Sidebar" — the Mac title bar's sidebar button
+    case mac_reload = "mac.reload"  // "Reload" — View menu, ⌘R
     case shared_count_one = "shared.count.one"  // "%d document"
     case shared_count_other = "shared.count.other"  // "%d documents"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.
@@ -210,6 +212,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_role_owner = "share.role.owner"  // "Owner"
     case share_role_pending = "share.role.pending"  // "%@ (Pending)"
     case share_error_load = "share.error.load"  // "Couldn't load members. Pull to refresh to try again."
+    case mac_share_error_load = "mac.share.error.load"  // "Couldn't load members." — as above
     case share_error_search = "share.error.search"  // "Search failed. Please try again."
     case share_error_invite = "share.error.invite"  // "Couldn't add member. Please try again."
     case share_error_update_role = "share.error.update_role"  // "Couldn't update role. Please try again."

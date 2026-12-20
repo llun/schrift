@@ -70,6 +70,7 @@ enum Strings_es {
         .home_select_document: "Selecciona un documento",
         .home_error_load:
             "No se pudieron cargar los documentos. Desliza hacia abajo para actualizar e inténtalo de nuevo.",
+        .mac_home_error_load: "No se pudieron cargar los documentos.",
         .home_error_search: "La búsqueda falló. Inténtalo de nuevo.",
         .home_error_create: "No se pudo crear el documento. Inténtalo de nuevo.",
 
@@ -200,6 +201,7 @@ enum Strings_es {
         .share_role_pending: "%@ (Pendiente)",
         .share_error_load:
             "No se pudieron cargar los miembros. Desliza hacia abajo para actualizar e inténtalo de nuevo.",
+        .mac_share_error_load: "No se pudieron cargar los miembros.",
         .share_error_search: "La búsqueda falló. Inténtalo de nuevo.",
         .share_error_invite: "No se pudo añadir al miembro. Inténtalo de nuevo.",
         .share_error_update_role: "No se pudo actualizar el rol. Inténtalo de nuevo.",
@@ -363,6 +365,7 @@ enum Strings_es {
         .profile_title: "Perfil",
         .settings_title: "Ajustes",
         .mac_sidebar_documents: "Documentos",
+        .mac_reload: "Recargar",
         .profile_user: "Usuario",
         .profile_prefs: "Preferencias",
         .profile_prefs_footer:

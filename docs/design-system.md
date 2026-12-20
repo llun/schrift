@@ -313,15 +313,18 @@
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
-> (`MacSidebarSources`) take the same fill when chosen.
+> (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
 > 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
 > (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
 > in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
-> (the count stays in the VoiceOver label). The selected row is `brandFillSoft` (1.22:1 on
-> `surfaceSunken`) with the fill wrapping the disclosure slot, and a row under the pointer takes
-> `surfaceMuted` (`macHover`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
+> (the count stays in the VoiceOver label). The selected row is `sidebarSelection` with the fill
+> wrapping the disclosure slot, and a row under the pointer takes `surfaceMuted` (`macHover`).
+> `sidebarSelection` is a token of its own because `brandFillSoft` — and `brandFillSubtle`, which the
+> source rows used — is exactly `surfaceSunken` on Mist and Paper, so the selection was invisible
+> there; each theme's value keeps a ≥1.2:1 step off the sidebar and stays distinct from the hover
+> fill (`MacSidebarRowTests`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
 > edge.
 > On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
 > lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): the same
@@ -1133,6 +1136,7 @@ initials read on both); the **accent palette is identical** in dark.
 | brandFillHover | `4844AD` | `8F8DF2` |
 | brandFillSoft | `DDE2F5` | `2C2C50` |
 | brandFillSubtle | `EEF1FA` | `1E1E33` |
+| sidebarSelection | `DDE2F5` | `2C2C50` |
 | textBrand | `3E3B98` | `A9ADF9` |
 | textBrandSecondary | `534FC2` | `9195FC` |
 | brandLogo | `5F5BE0` | `7B79E8` |
@@ -1181,7 +1185,9 @@ lighten while their soft backgrounds darken; the neutral badge foreground
   unit-tested (they are checked in the `#Preview` catalogs and Sketch); this file
   pins the relationships that can regress: ink-on-fill contrast in light and dark,
   dark differing from light for neutral surfaces and text, the dark elevation
-  ladder, and the mode-independent accent palette.
+  ladder, the mode-independent accent palette, and — for the Mac sidebar's
+  `sidebarSelection`, which no single theme's raw values define — title ink readable
+  on it and a visible step off the sidebar on all six theme/appearance pairs.
 - Resolver tests (`BadgeStyleResolverTests`, `ButtonStyleResolverTests`,
   `IconButtonStyleResolverTests`, `TextFieldStyleResolverTests`,
   `LinkReachPillTests`) — assert invariants (readable ink on its fill in both

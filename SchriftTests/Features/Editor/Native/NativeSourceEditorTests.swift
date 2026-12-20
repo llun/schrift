@@ -1925,4 +1925,42 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         defer { window.isHidden = true }
         XCTAssertNotNil(codeHarness.view.blockControls.languageButtons["code"], "a code block keeps its language")
     }
+
+    /// The source editor's page and its own text are the theme's, not the system's white/black:
+    /// Paper and Mist only look right if the math/diagram sheet reads `docsTheme` like the rest.
+    func testTheSourceEditorReadsTheThemeRatherThanTheSystemColours() async throws {
+        let harness = try await makeHarness(state: makeSourceSheetState())
+        addTeardownBlock { await harness.close() }
+        let request = NativeSourceRequest.block(blockID: "mx")
+        let editor = NativeSourceEditorViewController(document: harness.session, request: request)
+        editor.theme = .paper
+        let window = try hostController(UINavigationController(rootViewController: editor))
+        defer { window.isHidden = true }
+        await waitForSourceLoaded(editor)
+        let session = try XCTUnwrap(editor.sourceSession)
+
+        func assertPage(_ theme: AppTheme, _ message: String) {
+            let expected = UIColor(DocsColors(theme: theme).surfacePage)
+                .resolvedColor(with: editor.traitCollection)
+            var (ar, ag, ab, aa, er, eg, eb, ea):
+                (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) =
+                    (0, 0, 0, 0, 0, 0, 0, 0)
+            XCTAssertTrue(editor.view.backgroundColor?.getRed(&ar, green: &ag, blue: &ab, alpha: &aa) ?? false, message)
+            _ = expected.getRed(&er, green: &eg, blue: &eb, alpha: &ea)
+            let actualComponents = [ar, ag, ab, aa]
+            let expectedComponents = [er, eg, eb, ea]
+            for index in 0..<4 {
+                XCTAssertEqual(actualComponents[index], expectedComponents[index], accuracy: 0.01, message)
+            }
+        }
+
+        assertPage(.paper, "the sheet's page is Paper's")
+        XCTAssertEqual(session.textView.blockControls.theme, .paper, "the source's own text reads the theme")
+
+        // A theme change while the sheet is open repaints it, and its text with it.
+        editor.theme = .mist
+        assertPage(.mist, "repainted for Mist")
+        XCTAssertEqual(session.textView.blockControls.theme, .mist)
+    }
+
 }

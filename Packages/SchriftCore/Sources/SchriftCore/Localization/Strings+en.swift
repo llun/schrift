@@ -74,6 +74,7 @@ public enum Strings_en {
         .home_dismiss_error: "Dismiss error",
         .home_select_document: "Select a Document",
         .home_error_load: "Couldn't load documents. Pull to refresh to try again.",
+        .mac_home_error_load: "Couldn't load documents.",
         .home_error_search: "Search failed. Please try again.",
         .home_error_create: "Couldn't create a document. Please try again.",
 
@@ -201,6 +202,7 @@ public enum Strings_en {
         .share_role_owner: "Owner",
         .share_role_pending: "%@ (Pending)",
         .share_error_load: "Couldn't load members. Pull to refresh to try again.",
+        .mac_share_error_load: "Couldn't load members.",
         .share_error_search: "Search failed. Please try again.",
         .share_error_invite: "Couldn't add member. Please try again.",
         .share_error_update_role: "Couldn't update role. Please try again.",
@@ -366,6 +368,7 @@ public enum Strings_en {
         .settings_title: "Settings",
         .mac_sidebar_documents: "Documents",
         .mac_sidebar_toggle: "Toggle Sidebar",
+        .mac_reload: "Reload",
         .profile_user: "User",
         .profile_prefs: "Preferences",
         .profile_prefs_footer:

@@ -52,6 +52,8 @@ struct DocsTextField: View {
     var helper: String? = nil
     var error: String? = nil
     var isDisabled: Bool = false
+    /// Takes keyboard focus as it appears: the first field of a form, which should be ready to type.
+    var autoFocus: Bool = false
 
     @FocusState private var isFocused: Bool
 
@@ -109,6 +111,13 @@ struct DocsTextField: View {
                 Text(helper)
                     .font(DocsFont.caption)
                     .foregroundStyle(theme.colors.textTertiary)
+            }
+        }
+        .onAppear {
+            // Deferred, as `SearchField` does: a focus request made in `onAppear` itself is dropped,
+            // because the field is not in the responder chain yet.
+            if autoFocus {
+                DispatchQueue.main.async { isFocused = true }
             }
         }
     }
