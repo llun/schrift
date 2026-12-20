@@ -388,7 +388,7 @@ struct NativeEditorView: View {
         }
         // A source editor has its own text view, which takes no marks; a table's and a column's do.
         .focusedSceneValue(\.canFormatDocument, isEditing && openSource == nil)
-        .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
+        .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover() || linkTarget != nil)
         .onChange(of: isEditing, initial: false) { _, editing in
             syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
         }

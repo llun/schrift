@@ -70,6 +70,25 @@ final class WatchSnapshotSendTests: DocumentSaveCoordinatorTestCase {
             "a sign-out during the drain must leave the watch alone, and still end the assertion")
     }
 
+    /// The cache the snapshot reads changes only when the save lands, not when it is handed over.
+    func testWaitingForTheSavesOnTheWireEndsWithTheirBodyCached() async {
+        let gate = MockURLProtocol.ResponseGate()
+        stubSavePipeline(log: RequestRecorder(), releasedBy: gate)
+        let (coordinator, _, contentCache) = makeCoordinator()
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Typed before locking")
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+        var cachedAfterWait: String?
+        let wait = Task {
+            await coordinator.awaitSavesOnTheWire()
+            cachedAfterWait = contentCache.content(for: self.documentID)?.markdown
+        }
+
+        gate.open()
+        await wait.value
+
+        XCTAssertEqual(cachedAfterWait, "# Typed before locking")
+    }
+
     func testABodyCachedInTheBackgroundIsSentAtOnce() async {
         let (coordinator, _, _) = makeCoordinator()
         var sends = 0

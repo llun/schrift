@@ -2259,6 +2259,15 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// `awaitSaveSettled` for every save on the wire now. The content cache changes only when a
+    /// save lands, so the background watch send waits for this.
+    func awaitSavesOnTheWire(timeout: Duration = .seconds(20)) async {
+        let deadline = ContinuousClock.now + timeout
+        for documentID in Array(inFlight.keys) {
+            await awaitSaveSettled(documentID: documentID, timeout: deadline - ContinuousClock.now)
+        }
+    }
+
     /// Only this server's media URL for this very document is ever written.
     private func isDocumentMediaURL(_ url: String, documentID: UUID) -> Bool {
         guard let display = parseAttachmentLink("[file](\(url))", serverOrigin: client.serverOrigin) else {
