@@ -31,7 +31,7 @@ final class SilentReauthenticationAttempt {
     private var graceTask: Task<Void, Never>?
     /// The scene is out of the foreground; no timer runs until `resume()`.
     private var isPaused = false
-    /// The latest progress left the login at rest (`.stopped`) rather than moving on — so a
+    /// The latest progress left the login at rest (`.stopped` or `.failed`) rather than moving on — so a
     /// `resume()` re-arms the grace, since nothing will report the same stop a second time.
     private var isStopped = false
 
