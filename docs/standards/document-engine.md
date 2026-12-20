@@ -9,7 +9,9 @@ classic-editor fallback.
   proves Docs 6 already decides what the open asks it — the route and the org — so the
   state request goes out at once and config is refreshed beside it; only with nothing
   stored, or a stored answer that proves nothing, does the open wait for `/config/`
-  first. A page with pending local work (local document, pending deletion, checkpointed
+  first. The collaboration server answers an org nobody writes with an empty page, so an
+  empty state fetched on the stored answer waits for the refresh and, when the org moved,
+  is asked again of the server's own org. A page with pending local work (local document, pending deletion, checkpointed
   create, classic draft, pending save, unsent classic content) opens read-only:
   `.waitingClassicEdits` ("Waiting to sync") for classic work, `.readOnly(.pendingDelete)`
   for a queued deletion, `.preservedUnavailable` for a missing or unreadable native
@@ -40,7 +42,7 @@ classic-editor fallback.
   projection with no replica session at all. A writable first open takes only that
   projection (`NativeEditorSession.projection`) and reads `canType` from it, so it never
   builds an inspected surface and then a seeded one: one open, one text view. An editable
-  session's replica belongs to `DocumentReplicaSession` (PR08b bullet below), which
+  session's replica belongs to `DocumentReplicaSession` (its bullet below), which
   destroys it on close, failed initialization and deinitialization. It never borrows the
   manager's replica.
   `NativeTextView` is selectable, non-editable TextKit 2 with one main scroller;
