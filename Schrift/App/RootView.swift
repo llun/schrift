@@ -31,7 +31,8 @@ func collaborationScenePhaseAction(_ phase: ScenePhase) -> CollaborationScenePha
 
 /// Sends the watch snapshot once `drain` has handed the saves over and they have landed: the
 /// person locks the phone right after typing, and the watch must get what they typed rather
-/// than what was there before. A save that cannot land (offline) is sent once it does.
+/// than what was there before. A save that cannot land (offline) is
+/// sent by `followContentCacheWrites` once a later retry lands.
 ///
 /// A background assertion is held across the wait so the handover can finish
 /// after they left the app, and it is ended on every path out of here. The

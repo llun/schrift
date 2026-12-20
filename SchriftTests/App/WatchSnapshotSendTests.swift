@@ -77,12 +77,15 @@ final class WatchSnapshotSendTests: DocumentSaveCoordinatorTestCase {
         let (coordinator, _, contentCache) = makeCoordinator()
         coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Typed before locking")
         await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+        var returned = false
         var cachedAfterWait: String?
         let wait = Task {
             await coordinator.awaitSavesOnTheWire()
+            returned = true
             cachedAfterWait = contentCache.content(for: self.documentID)?.markdown
         }
 
+        await waitAndConfirmNever { returned }
         gate.open()
         await wait.value
 
