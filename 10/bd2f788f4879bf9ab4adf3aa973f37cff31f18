@@ -1,0 +1,75 @@
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_1313730b71ee19::t_55651dfa9fa56b 137-138
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_1313730b71ee19::t_53030debaca198 148-149
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_1313730b71ee19::t_962360127a79b0 145
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_1313730b71ee19::t_faffd764ebf404 146-147
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_1313730b71ee19::t_9459b64b6a58a0 145-146
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_1313730b71ee19::t_38b57bd6f2b3b0 144-145
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_1313730b71ee19::t_8a3e0b0a30e22f 146-147
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_1313730b71ee19::t_9a6801aa4c1dfc 144-145
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_1313730b71ee19::t_b425cffa4bb7b0 152-153
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_1313730b71ee19::t_33af7f3a150abd 141
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_1313730b71ee19::t_19e9a04e588a1f 139
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_1313730b71ee19::t_edc8b4b190be32 139
+Schrift/Features/Connect/ConnectView.swift
+  s_1313730b71ee19::t_792891211c010a 79-96
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_7eb763542eb580::t_eda81ea7ee85fa 9-10,61-89
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_1313730b71ee19::t_411ed7ce7081d2 30-43,47
+Schrift/Features/Connect/SilentReauthenticationAttempt.swift
+  s_1313730b71ee19::t_203d1605552a0d 6-7,84
+Schrift/Features/Connect/WebLoginSheet.swift
+  s_1313730b71ee19::t_4bd3a701a2f0e2 1-71
+Schrift/Features/Connect/WebLoginView.swift
+  s_1313730b71ee19::t_c677e68b3a6100 36-38,143,282,284-286
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_1313730b71ee19::t_a5b261f9e39b43 203-268
+SchriftTests/Features/Connect/SilentReauthenticationAttemptTests.swift
+  s_1313730b71ee19::t_e9e9c83076669c 34-44
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_1313730b71ee19::t_d9ad87bb34943f 280-282,288
+docs/architecture.md
+  s_1313730b71ee19::t_070bafa95361cf 1793
+docs/standards/persistence.md
+  s_1313730b71ee19::t_1dbb729b026cd8 300-304
+docs/design-system.md
+  s_1313730b71ee19::t_b3fe4b5b1e6c1d 1274-1275
+docs/repository-layout.md
+  s_1313730b71ee19::t_28efd46b1ab112 25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "10bd2f788f4879bf9ab4adf3aa973f37cff31f18",
+  "prompts": {},
+  "sessions": {
+    "s_1313730b71ee19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a167a598-00f7-472d-b645-208a346dda2a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
