@@ -35,6 +35,8 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
     switch key {
     case .home_error_load: return LoadErrorPresentation(textKey: .mac_home_error_load, canRetry: true)
     case .share_error_load: return LoadErrorPresentation(textKey: .mac_share_error_load, canRetry: true)
+    // Its wording names no gesture already.
+    case .shared_error_load: return LoadErrorPresentation(textKey: key, canRetry: true)
     default: return LoadErrorPresentation(textKey: key, canRetry: false)
     }
 }
