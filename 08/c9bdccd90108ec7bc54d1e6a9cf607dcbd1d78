@@ -1,0 +1,29 @@
+Schrift/Features/Editor/Native/DocumentReplicaSession.swift
+  s_7eb763542eb580::t_fa3c460c162b13 346-356,358,365-371
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_7eb763542eb580::t_92f8f3126a3b40 397-406,409-412,1408-1414,1417-1426,1585,1587,1613-1615,1629,1662-1676
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_7eb763542eb580::t_0b7b05354e0d63 65-134,2900,2936-2940,3057
+docs/architecture.md
+  s_7eb763542eb580::t_90dc12cdbbf446 530-533,559-561
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_61af0e89ce6df8 3111-3113
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_17c1b174d855db 8-19,40-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "08c9bdccd90108ec7bc54d1e6a9cf607dcbd1d78",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
