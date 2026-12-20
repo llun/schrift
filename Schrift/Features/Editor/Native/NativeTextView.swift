@@ -192,19 +192,21 @@ final class NativeTextView: UITextView {
             ])
         }
         if inputCoordinator?.canFormat == true {
-            // On the Mac the Format menu carries Command-B/I/U (through `toggleBoldface:` and the rest).
+            // On the Mac the Format menu carries Command-B/I/U (through `toggleBoldface:` and the
+            // rest) and Shift-Command-X, Command-E and Command-K (through the selectors below), so
+            // registering them here too would fire each mark twice.
             #if !targetEnvironment(macCatalyst)
                 commands.append(contentsOf: [
                     UIKeyCommand(input: "b", modifierFlags: .command, action: #selector(nativeBold)),
                     UIKeyCommand(input: "i", modifierFlags: .command, action: #selector(nativeItalic)),
                     UIKeyCommand(input: "u", modifierFlags: .command, action: #selector(nativeUnderline)),
+                    UIKeyCommand(
+                        input: "x", modifierFlags: [.command, .shift],
+                        action: #selector(nativeStrikethrough)),
+                    UIKeyCommand(input: "e", modifierFlags: .command, action: #selector(nativeInlineCode)),
+                    UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(nativeLink)),
                 ])
             #endif
-            commands.append(contentsOf: [
-                UIKeyCommand(input: "x", modifierFlags: [.command, .shift], action: #selector(nativeStrikethrough)),
-                UIKeyCommand(input: "e", modifierFlags: .command, action: #selector(nativeInlineCode)),
-                UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(nativeLink)),
-            ])
         }
         // A table cell (PR11a): Escape returns to the document.
         if inputCoordinator?.tableMove != nil {
@@ -284,17 +286,17 @@ final class NativeTextView: UITextView {
         inputCoordinator?.toggleMark("underline")
     }
 
-    @objc private func nativeStrikethrough() {
+    @objc func nativeStrikethrough() {
         guard markedTextRange == nil else { return }
         inputCoordinator?.toggleMark("strike")
     }
 
-    @objc private func nativeInlineCode() {
+    @objc func nativeInlineCode() {
         guard markedTextRange == nil else { return }
         inputCoordinator?.toggleMark("code")
     }
 
-    @objc private func nativeLink() {
+    @objc func nativeLink() {
         guard markedTextRange == nil, let inputCoordinator, let target = inputCoordinator.linkTarget() else { return }
         inputCoordinator.onRequestLinkEdit?(target)
     }
