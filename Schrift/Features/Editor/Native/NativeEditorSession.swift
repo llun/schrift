@@ -1411,10 +1411,10 @@ final class NativeEditorOpen {
                 // nothing, the open waits for the server's own answer.
                 let stored = viewModel.saveCoordinator.cachedServerConfig()
                 let storedDecides = stored?.usesCollaborationYDocServer == true
-                if storedDecides { Self.refreshServerConfigBesideOpen(viewModel: viewModel) }
+                let refresh = storedDecides ? Self.refreshServerConfigBesideOpen(viewModel: viewModel) : nil
                 let configStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
-                let config: ServerConfig
+                var config: ServerConfig
                 if storedDecides, let stored {
                     config = stored
                 } else {
@@ -1449,7 +1449,7 @@ final class NativeEditorOpen {
                 // A cookie handover moves the sign-in before the cookies: a refusal sent with
                 // another login's cookies says nothing about this account's page.
                 let signIn = viewModel.saveCoordinator.signInIsCurrent?()
-                let state: Data
+                var state: Data
                 do {
                     state = try await DocsAPIClient.refusalRead(signIn: signIn) {
                         try await viewModel.client.collaborationYDocState(
@@ -1468,6 +1468,20 @@ final class NativeEditorOpen {
                         return
                     }
                     throw error
+                }
+                // The collaboration server answers any org, and an org nobody writes is an empty
+                // page: before opening one on the stored answer, the server's own answer confirms it.
+                if state.isEmpty, let refresh, let fresh = await refresh.value,
+                    fresh.collaborationOrg != config.collaborationOrg
+                        || !fresh.usesCollaborationYDocServer
+                {
+                    config = fresh
+                    guard fresh.usesCollaborationYDocServer else {
+                        continuation.yield(.unavailable(.openFailed))
+                        return
+                    }
+                    state = try await viewModel.client.collaborationYDocState(
+                        documentID: viewModel.documentID, org: fresh.collaborationOrg)
                 }
                 let answer = await ability
                 if let stateStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
@@ -1662,15 +1676,15 @@ final class NativeEditorOpen {
     /// Keeps the stored `/config/` answer current beside an open that already had one proving
     /// Docs 6: that answer decided this open, so nothing waits for the refresh.
     ///
-    /// shortcut: an org the server no longer uses fails this open's state request; the next open
-    /// (its Retry) reads the refreshed answer. Ask again before the state fetch if a deployment
-    /// ever moves its org.
-    private static func refreshServerConfigBesideOpen(viewModel: EditorViewModel) {
+    /// An org the server no longer uses answers with an empty page, so the open waits for this
+    /// answer only when the state it fetched is empty.
+    private static func refreshServerConfigBesideOpen(viewModel: EditorViewModel) -> Task<ServerConfig?, Never> {
         let client = viewModel.client
         let coordinator = viewModel.saveCoordinator
-        Task { @MainActor in
-            guard let config = try? await client.serverConfig() else { return }
+        return Task { @MainActor in
+            guard let config = try? await client.serverConfig() else { return nil }
             coordinator.noteServerConfig(config)
+            return config
         }
     }
 

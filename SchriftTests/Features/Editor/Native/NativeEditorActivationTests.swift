@@ -90,6 +90,27 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             "the stored answer is still refreshed beside the open")
     }
 
+    /// A stored org the server has since moved from answers an empty page: the open waits for the
+    /// refreshed answer and asks the server's own org instead of opening that empty page.
+    func testStoredOrgTheServerMovedFromOpensTheDocumentFromTheRefreshedOrg() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.collaborationWsUrl = "wss://docs.example.org/collaboration/ws/v1/moved"
+        server.stateOrg = "moved"
+        server.install()
+        ServerConfigStore(userDefaults: env.defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: env.model.client.serverOrigin)
+
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/docs/"), 1)
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/moved/"), 1)
+        XCTAssertFalse(text(session, block: 0).isEmpty, "the page opens with the document, not the empty room")
+    }
+
     /// With nothing stored the open still waits for `/config/`: the document request follows that
     /// answer, and the answer is stored for the next open.
     func testOpenWithNothingStoredAsksForConfigBeforeTheDocument() async throws {
@@ -2885,6 +2906,7 @@ private final class ServerStub: @unchecked Sendable {
     private var _isOffline = false
     private var _releaseVersion = "6.0.0"
     private var _collaborationWsUrl: String?
+    private var _stateOrg: String?
     private var _canUpdate = true
     private var _detailFails = false
     private var _detailStatus = 200
@@ -3032,6 +3054,12 @@ private final class ServerStub: @unchecked Sendable {
         get { locked { _collaborationWsUrl } }
         set { locked { _collaborationWsUrl = newValue } }
     }
+    /// The org whose room holds the state; any other org answers an empty page, as the
+    /// collaboration server does for a room nobody writes. Nil serves every org.
+    var stateOrg: String? {
+        get { locked { _stateOrg } }
+        set { locked { _stateOrg = newValue } }
+    }
     var patchedUpdates: [Data] { locked { _patched } }
     var titles: [String] { locked { _titles } }
 
@@ -3070,7 +3098,9 @@ private final class ServerStub: @unchecked Sendable {
                     }
                     return .init(statusCode: 204, headers: [:], body: Data(), error: nil, releasedBy: patchGate)
                 }
-                let body = try! JSONSerialization.data(withJSONObject: ["doc": mutableState.base64EncodedString()])
+                let inRoom = stateOrg.map { url.contains("/ydoc/v1/\($0)/") } ?? true
+                let doc = inRoom ? mutableState.base64EncodedString() : ""
+                let body = try! JSONSerialization.data(withJSONObject: ["doc": doc])
                 return .init(
                     statusCode: stateStatus, headers: stateHeaders, body: body, error: nil, releasedBy: stateGate)
             }
