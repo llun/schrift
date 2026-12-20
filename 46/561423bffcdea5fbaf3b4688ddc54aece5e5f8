@@ -1,0 +1,21 @@
+Schrift/Features/Editor/LinkEditorSheet.swift
+  s_7eb763542eb580::t_7b15eef0f70b9e 73,95-97
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_ea237659a4840b 1842-1848
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46561423bffcdea5fbaf3b4688ddc54aece5e5f8",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
