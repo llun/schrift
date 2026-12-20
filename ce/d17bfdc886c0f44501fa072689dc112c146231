@@ -1,0 +1,29 @@
+docs/architecture.md
+  s_7eb763542eb580::t_f079933c2a30e1 110
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_f079933c2a30e1 35-36,56,139-140
+Schrift/App/RootView.swift
+  s_7eb763542eb580::t_f079933c2a30e1 42,46-48,50-57,286-290
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_f079933c2a30e1 485-486
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_f079933c2a30e1 389-391
+SchriftTests/App/WatchSnapshotSendTests.swift
+  s_7eb763542eb580::t_f079933c2a30e1 44-45,65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ced17bfdc886c0f44501fa072689dc112c146231",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
