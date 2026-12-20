@@ -73,9 +73,9 @@ struct ShareMemberRow: View {
         .padding(.vertical, DocsSpacing.spaceXS)
     }
 
-    /// Whether this row offers anything beyond the role itself. Someone who may not manage the
-    /// document's accesses gets no control at all, so the role reads as plain text rather than a
-    /// pull-down that opens an empty menu.
+    /// Whether this row offers anything beyond the role itself. A member the server lets this
+    /// account neither re-role nor remove gets no control at all, so the role reads as plain text
+    /// rather than a pull-down that opens an empty menu.
     private var offersRoleControl: Bool {
         onTapRole != nil || !roleChoices.isEmpty || removeTitle != nil
     }

@@ -74,7 +74,7 @@ final class OptionsViewModel {
 
     /// What the server says this document allows, and so which of Move/Delete the sheet and the
     /// Mac menu offer. Nil when the screen was opened without a row to ask (a link with no list
-    /// entry): the two stay offered, and the server answers for itself.
+    /// entry), which hides both — the same fail-closed rule Add a subpage and Share follow.
     var abilities: DocumentAbilities? { pinRow?.abilities }
 
     /// Whether deleting this document also throws away sub-pages that exist nowhere else, so

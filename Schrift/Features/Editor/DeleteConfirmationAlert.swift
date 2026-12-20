@@ -77,10 +77,12 @@ extension View {
 /// them.
 ///
 /// **`abilities` decides both verbs, so someone who can only read is not offered them.** Move
-/// needs the `update` right and Delete the `destroy` one. A locally-created row keeps both:
-/// its dictionary claims only what the server would allow for an id it has never seen, while
-/// dropping the record here *is* the deletion. A nil `abilities` (a row built from no server
-/// document) leaves both offered rather than hiding them on a guess.
+/// needs the `move` right and Delete the `destroy` one — two separate answers on the server, an
+/// editor holding `update` and neither of these. A locally-created row keeps both: its
+/// dictionary claims only what the server would allow for an id it has never seen, while
+/// dropping the record here *is* the deletion and re-parenting it is the move. **A nil
+/// `abilities`** (a row built from no server document) offers neither: with no answer to ask,
+/// the safe reading is that this account may not move or delete it.
 ///
 /// Labels are the caller's already-localized strings, matching `docRowAccessibilityLabel`'s
 /// contract, and they reuse the Options sheet's own keys so the two routes to the same verb
@@ -119,12 +121,12 @@ func documentRowSwipeActions(
     // tree glyph is the closest thing already bundled and reads correctly here, since what a
     // move changes is the document's place in the page tree. It always appears with the
     // localized "Move" label beside it, in the strip and in the Options sheet alike.
-    if isLocalDocument || abilities?.update != false {
+    if isLocalDocument || abilities?.move == true {
         actions.append(
             SwipeRevealAction(
                 id: "move", icon: .account_tree, label: moveLabel, role: .neutral, handler: onMove))
     }
-    if isLocalDocument || abilities?.destroy != false {
+    if isLocalDocument || abilities?.destroy == true {
         actions.append(
             SwipeRevealAction(
                 id: "delete", icon: .delete, label: deleteLabel, role: .destructive, handler: onDelete))

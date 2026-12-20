@@ -1714,9 +1714,12 @@ data, where the shape is a tree only by construction.
 **Synthetic `Document`s never enter a persisted metadata cache.**
 `localDocument(from:)` fills the server-owned fields with inert placeholders
 (`path: ""`, `depth: 1`, `numchild: 0`) and claims only locally-true abilities
-(update/partialUpdate — `destroy` and `childrenCreate` stay false even though both
-work on this device, because the affordances ask `isLocalDocument` first and then
-these abilities; the dictionary keeps its one meaning). A list load replaces its array *and* its cache
+(update/partialUpdate — `move`, `destroy` and `childrenCreate` stay false even though all
+three work on this device, because the affordances ask `isLocalDocument` **for that row**
+first and then these abilities; the dictionary keeps its one meaning). Asking per row is not
+a detail: a sub-page created here is exactly the row whose dictionary says no to all three,
+so a constant `false` at the Subpages list or the Pages drawer took their Move and Delete
+away (`EditorViewModel.isLocalDocument(_:)`, `PagesTreeViewModel.isLocalDocument(_:)`). A list load replaces its array *and* its cache
 entry wholesale, so a locally-inserted row would vanish on the next fetch — lists
 merge at **read** time via `mergedWithLocalDocuments(fetched:local:)` instead,
 whose id de-duplication is a cheap guard against overlapping lists and
@@ -1727,9 +1730,11 @@ instead. It also overlays the draft's title, so a document renamed since it was
 minted does not read "Untitled document" in every list.
 `abilities.childrenCreate` is false, and it is read for **server** documents only: a
 sub-page under a local parent works (it mints a second record, which the replay sends once
-the parent has a server id), so every affordance adds `isLocalDocument ||` in front of it.
-It stays false because this dictionary means one thing throughout: *what the server would
-allow for this id*, and a `POST documents/{local-uuid}/children/` is a 404.
+the parent has a server id), so every affordance adds `isLocalDocument ||` in front of it —
+and where there is **no** row to ask at all, it now adds nothing: a missing source row hides
+Add a subpage, Move and Delete alike, the same fail-closed reading the Share sheet's invite
+makes. It stays false because this dictionary means one thing throughout: *what the server
+would allow for this id*, and a `POST documents/{local-uuid}/children/` is a 404.
 
 **Protection and permission are separate things, and conflating them cost the
 content.** `isPendingCreate` is deliberately *not* origin-scoped: a record minted

@@ -220,7 +220,7 @@ struct PagesTreeDrawer: View {
                 // succeed with nothing here to show for it.
                 actions: documentRowSwipeActions(
                     isPendingDelete: isDeletePending(row),
-                    isLocalDocument: false,
+                    isLocalDocument: viewModel.isLocalDocument(row.document),
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
                     abilities: row.document.abilities,

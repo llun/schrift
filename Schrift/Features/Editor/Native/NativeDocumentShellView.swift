@@ -228,7 +228,7 @@ struct EditorSubpagesSection: View {
             state: $subpageSwipe,
             actions: documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
-                isLocalDocument: false,
+                isLocalDocument: viewModel.isLocalDocument(child),
                 isFavorite: child.isFavorite,
                 offersPin: false,
                 abilities: child.abilities,
@@ -884,10 +884,10 @@ struct NativeDocumentShellView: View {
     }
 
     /// Whether a sub-page may be filed under the open page — the server's `childrenCreate` for
-    /// it, unknown-but-allowed where the row is missing, and always allowed under a page that
-    /// exists only on this device. See `nativeOffersAddChild`.
+    /// it, denied where the row is missing, and always allowed under a page that exists only on
+    /// this device. See `nativeOffersAddChild`.
     private var canCreateChild: Bool {
-        viewModel.isLocalDocument || (pinRow?.abilities.childrenCreate ?? true)
+        viewModel.isLocalDocument || (pinRow?.abilities.childrenCreate ?? false)
     }
 
     private var subpagesSection: some View {

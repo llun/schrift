@@ -86,6 +86,31 @@ final class DocumentDecodingTests: XCTestCase {
         }
     }
 
+    /// **`move` is its own ability, not `update`.** The server grants it to an owner or an
+    /// administrator, so an editor holds `update` without it and the Move affordance must read
+    /// this key or it offers a verb the server refuses.
+    func testDecodesTheMoveAbilitySeparatelyFromUpdate() throws {
+        let original = String(decoding: fixture, as: UTF8.self)
+        let json = original.replacingOccurrences(
+            of: "\"children_create\": true,",
+            with: "\"children_create\": true,\n                \"move\": true,")
+        let document = try JSONDecoder.docsAPI.decode(Document.self, from: Data(json.utf8))
+
+        XCTAssertTrue(document.abilities.move)
+        XCTAssertTrue(document.abilities.update)
+
+        let roundTripped = try JSONDecoder().decode(Document.self, from: try JSONEncoder().encode(document))
+        XCTAssertTrue(roundTripped.abilities.move, "the ability survives a round trip, as the caches store it")
+    }
+
+    /// A serializer that omits `move` reads as **denied**, the same defensive rule every other
+    /// flag here follows.
+    func testAnAbsentMoveAbilityReadsAsDenied() throws {
+        let document = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+
+        XCTAssertFalse(document.abilities.move)
+    }
+
     func testDecodesDatesWithAndWithoutFractionalSeconds() throws {
         let document = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
 

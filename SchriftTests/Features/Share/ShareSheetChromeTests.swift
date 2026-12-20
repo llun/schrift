@@ -28,13 +28,49 @@ final class ShareSheetChromeTests: XCTestCase {
         XCTAssertTrue(phone.usesSheetDetents)
     }
 
-    func testOnlyAnAccessOffersRoleChoices() {
-        let access = ShareMember.access(DocumentAccess(id: UUID(), user: nil, team: nil, role: .editor))
+    /// **The roles a row offers are the access's own** (`set_role_to`), not the document's
+    /// `accessesManage`: an owner may raise one member and not another, and a sub-document access
+    /// may only ever be lowered. A pending invitation has no update-role endpoint at all.
+    func testAnAccessOffersOnlyTheRolesItsOwnAbilitiesAllow() {
+        let access = ShareMember.access(
+            DocumentAccess(
+                id: UUID(), user: nil, team: nil, role: .editor,
+                abilities: DocumentAccessAbilities(destroy: true, setRoleTo: [.reader, .editor])))
         let invitation = ShareMember.invitation(
             Invitation(id: UUID(), email: "pending@example.com", role: .reader, isExpired: false))
 
-        XCTAssertEqual(shareRoleChoices(for: access), [.reader, .commenter, .editor, .administrator])
+        XCTAssertEqual(shareRoleChoices(for: access), [.reader, .editor])
         XCTAssertEqual(shareRoleChoices(for: invitation), [])
+    }
+
+    /// A member the server lets this account neither re-role nor remove gets no control, so the
+    /// row shows a plain role rather than a pull-down that opens an empty menu.
+    func testAMemberWithNoAbilitiesOffersNeitherRolesNorRemove() {
+        let access = ShareMember.access(DocumentAccess(id: UUID(), user: nil, team: nil, role: .editor))
+
+        XCTAssertEqual(shareRoleChoices(for: access), [])
+        XCTAssertFalse(shareMemberOffersRemove(access, canManageAccesses: true))
+    }
+
+    /// Remove follows the access's own `destroy` — a document that lets this account manage
+    /// accesses may still hold a member it may not remove — while an invitation, which carries no
+    /// abilities of its own, falls back to `accessesManage`.
+    func testRemoveFollowsTheAccessesDestroyAndAnInvitationsDocument() {
+        let removable = ShareMember.access(
+            DocumentAccess(
+                id: UUID(), user: nil, team: nil, role: .editor,
+                abilities: DocumentAccessAbilities(destroy: true)))
+        let locked = ShareMember.access(
+            DocumentAccess(
+                id: UUID(), user: nil, team: nil, role: .owner,
+                abilities: DocumentAccessAbilities(destroy: false)))
+        let invitation = ShareMember.invitation(
+            Invitation(id: UUID(), email: "pending@example.com", role: .reader, isExpired: false))
+
+        XCTAssertTrue(shareMemberOffersRemove(removable, canManageAccesses: false))
+        XCTAssertFalse(shareMemberOffersRemove(locked, canManageAccesses: true))
+        XCTAssertTrue(shareMemberOffersRemove(invitation, canManageAccesses: true))
+        XCTAssertFalse(shareMemberOffersRemove(invitation, canManageAccesses: false))
     }
 
     /// **The invite asks which role, instead of making everyone a Reader to promote after.**

@@ -197,3 +197,61 @@ final class DocRowPageCountTests: XCTestCase {
         XCTAssertEqual(docRowPageCountLabel(5, loc: store), "5 strani")
     }
 }
+
+/// **A blank title must read as "Untitled document", not as an empty line.** A new document is
+/// created with no title, and a whitespace-only one is indistinguishable from it on screen — the
+/// `isEmpty` check the four list rows used missed exactly that case.
+@MainActor
+final class DocRowTitleTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() async throws {
+        suiteName = "DocRowTitleTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suiteName)
+        defaults = nil
+    }
+
+    private func loc(_ language: AppLanguage = .english) -> LocalizationStore {
+        let store = LocalizationStore(userDefaults: defaults)
+        store.language = language
+        return store
+    }
+
+    func testAnUntitledDocumentReadsAsTheLocalizedUntitled() {
+        let store = loc()
+
+        XCTAssertEqual(docRowTitleParts(nil, loc: store).title, store[.common_untitled])
+        XCTAssertEqual(docRowTitleParts("", loc: store).title, store[.common_untitled])
+    }
+
+    func testAWhitespaceOnlyTitleReadsAsTheLocalizedUntitled() {
+        let store = loc()
+
+        XCTAssertEqual(docRowTitleParts("   ", loc: store).title, store[.common_untitled])
+        XCTAssertEqual(docRowTitleParts("\n\t ", loc: store).title, store[.common_untitled])
+        // An emoji-only title keeps its emoji: there is something to show, so it is not blank.
+        XCTAssertEqual(docRowTitleParts("🚀   ", loc: store).title, "🚀")
+    }
+
+    /// The localized wording, not an English constant: the app shows its own Untitled in the
+    /// user's language.
+    func testTheUntitledWordingFollowsTheChosenLanguage() {
+        XCTAssertNotEqual(
+            docRowTitleParts(" ", loc: loc(.french)).title,
+            docRowTitleParts(" ", loc: loc(.english)).title)
+    }
+
+    func testANamedDocumentKeepsItsEmojiSplitAndItsTitle() {
+        let store = loc()
+
+        XCTAssertEqual(
+            docRowTitleParts("🚀 Release checklist", loc: store), DocTitleParts(emoji: "🚀", title: "Release checklist"))
+        XCTAssertEqual(docRowTitleParts("Plan 2026", loc: store), DocTitleParts(emoji: nil, title: "Plan 2026"))
+    }
+}

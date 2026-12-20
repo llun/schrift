@@ -276,7 +276,9 @@
 > after `[[` (case- and diacritic-insensitive), each a `description` glyph on a
 > `brandFillSubtle` tile in `textBrand`, the title in `body` `textPrimary` with the
 > matched part bold. The row Return picks has a `brandFillSubtle` fill (`DocsRadius.md`);
-> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`.
+> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`. An untitled
+> page — every page a fresh create makes — is listed with the localized "Untitled document"
+> rather than dropped: it has no words to match, so it appears while nothing is typed.
 > Choosing a row inserts an ordinary page chip (`[Title](https://<host>/docs/<uuid>/)`).
 > No new token, so it follows every theme and both modes; it lists only documents
 > already cached on the device that the signed-in account is known to see, so it works
@@ -298,7 +300,10 @@
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
 > excerpt does not bury the row's state. The tile: a title that *starts with an emoji*
 > shows it as the tile and displays the title without it (`docTitleParts`; digits and `#`
-> are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
+> are not emoji, an emoji-only title is left whole), and a blank remainder — empty **or
+> whitespace-only**, which is how a new page is created — reads as the localized "Untitled
+> document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
+> Search and the Mac sidebar's subpage rows agree); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
@@ -309,7 +314,11 @@
 > rows (`pinnedShelfIsEnabled`). A card's swipe actions are its context menu and VoiceOver
 > actions — and so are a row's: `SwipeRevealRow` attaches that same menu on every platform
 > (right-click on the Mac, long-press on iPhone and iPad), so the rows below the shelf are not
-> the only place an action takes two gestures to find. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
+> the only place an action takes two gestures to find. **Shared and Search rows carry that
+> same menu too** — Pin/Unpin, Move and Delete from `documentRowSwipeActions`, so a document
+> offers the same verbs wherever it is listed — and the Shared tab's Mac-sidebar subpages get
+> it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
+> `move` and `destroy` are the abilities that decide those two, and a reader holds neither. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
@@ -627,11 +636,15 @@
 > can pick somewhere else without losing the sheet.
 >
 > **Move and Delete are offered only where the document's server-supplied `abilities` allow
-> them** — `update` for Move, `destroy` for Delete — so someone who can only read a page is no
-> longer shown either, on any surface that draws this strip, its context menu, the Options
-> sheet or the Mac "…" menu. A locally-created document keeps both: its dictionary claims only
-> what the server would allow for an id it has never seen, while re-parenting the record here
-> is the move and dropping it is the deletion.
+> them** — `move` for Move, `destroy` for Delete, two separate answers the server gives
+> independently of `update`: an editor may edit a page it may not move, so nothing here reads
+> `update` — on any surface that draws this strip, its context menu, the Options sheet or the
+> Mac "…" menu. A locally-created document keeps both: its dictionary claims only what the
+> server would allow for an id it has never seen, while re-parenting the record here is the
+> move and dropping it is the deletion — which is why every surface asks
+> `isLocalDocument` **for that row**, never a constant. A row with **no** abilities to ask (a
+> screen opened without a list entry) offers neither: one missing source row fails closed
+> everywhere, Add a subpage and the Share sheet's invite included.
 >
 > Two notes for whoever touches it next. The strip is now **at its width
 > budget**, in the sense that matters: `swipeActionButtonWidth` is

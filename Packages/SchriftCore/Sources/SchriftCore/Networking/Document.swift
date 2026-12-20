@@ -45,10 +45,14 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     /// May file a sub-page under this document.
     public var childrenCreate: Bool = false
     public var mention: Bool = false
+    /// May move this document elsewhere in the tree — its own right on the server, granted to an
+    /// owner or an administrator and **not** implied by `update`: an editor may edit a page it
+    /// may not move.
+    public var move: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case update, partialUpdate, destroy, linkConfiguration, accessesManage, favorite, duplicate, childrenCreate,
-            mention
+            mention, move
     }
 
     public init() {}
@@ -64,6 +68,7 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
         childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
         mention = try container.decodeIfPresent(Bool.self, forKey: .mention) ?? false
+        move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? false
     }
 }
 

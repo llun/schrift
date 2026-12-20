@@ -658,10 +658,14 @@ markdown write endpoint**. Understand this before touching the save path:
   read for **server** documents only — creating a sub-page under a local parent works (it
   mints a second record, which the replay sends once the parent has a server id), so the
   affordances add `isLocalDocument ||` in front of it; it stays false because a
-  `POST documents/{local-uuid}/children/` is a 404. `destroy` stays false for the same
-  reason: the surfaces ask `isLocalDocument` before these abilities, so flipping it would
-  change no behaviour while costing the dictionary its one meaning: what the *server* would
-  allow for this id, which is nothing.
+  `POST documents/{local-uuid}/children/` is a 404. `move` and `destroy` stay false for the
+  same reason: the surfaces ask `isLocalDocument` before these abilities, so flipping them
+  would change no behaviour while costing the dictionary its one meaning: what the *server*
+  would allow for this id, which is nothing. **That `isLocalDocument` is asked per row, not per
+  screen** — `EditorViewModel.isLocalDocument(_:)` and `PagesTreeViewModel.isLocalDocument(_:)`
+  answer for the sub-page being drawn. Passing a constant `false` (as the Subpages list and the
+  Pages drawer both did) took Delete away from a page created here, since that row is the one
+  whose dictionary denies it.
   **Protection and ownership are separate, and conflating them cost content.**
   `isPendingCreate` is deliberately **unscoped** — a record minted against another
   server still names an id that would 404 here — while one `belongsToSession`
@@ -1246,10 +1250,12 @@ markdown write endpoint**. Understand this before touching the save path:
   load the documents after it. Note what the subtraction does *not* change: Home's top row was already
   `pinnedDocuments[0]` whenever anything was pinned, since `DocumentListView` has always drawn
   Pinned above Recent.
-- **`abilities.destroy` / `childrenCreate` gate the affordances, `abilities.favorite` does not.**
-  Delete and Add a subpage are offered only where the server says they are allowed, because
-  showing them to someone who can only read is the thing being fixed; the reading is the same
-  one `canUpdate: pinRow?.abilities.update == true` has always made for the editor. The
+- **`abilities.move` / `destroy` / `childrenCreate` gate the affordances, `abilities.favorite`
+  does not.** Move, Delete and Add a subpage are offered only where the server says they are
+  allowed, because showing them to someone who can only read is the thing being fixed — and
+  `move` is its own right there (owner or administrator), so it is **never** read off `update`,
+  which an editor holds: the same reading `canUpdate: pinRow?.abilities.update == true` has
+  always made for the editor. Where there is no row to ask, all three are hidden. The
   residual is the decoder: these keys are `decodeIfPresent(...) ?? false`, so a serializer
   that omits one reads as denied and the action disappears — the same false negative `update`
   and `mention` already carry, and the reason a **locally-created** document (whose
@@ -1926,9 +1932,11 @@ markdown write endpoint**. Understand this before touching the save path:
   (`children(ofParents:)`) of exactly those pages plus this document. No children list
   under any other parent is read. It works offline and makes no request. The current
   document, pending creates (their id is re-keyed when the create syncs, so a link would
-  dangle) and pending deletes are never offered. Ranking (`rankedPageLinkCandidates`)
-  folds case and diacritics, requires every query word, and orders title-prefix,
-  word-prefix, then contains, newest first within each, six rows at most. The card
+  dangle) and pending deletes are never offered. An **untitled** page has no words to match,
+  so it is offered only while nothing is typed — where a page just created sits — and its row
+  reads the localized "Untitled document" (`LocalizationStore.documentTitle(_:)`). Ranking
+  (`rankedPageLinkCandidates`) folds case and diacritics, requires every query word, and
+  orders title-prefix, word-prefix, then contains, newest first within each, six rows at most. The card
   (`NativeInlinePickerCard`, rendering `PageLinkPickerView` or `NativeMentionPickerView`)
   is the slash menu's glass sibling in the same `GlassEffectContainer`, hosted by
   `NativeInlinePickerHost` so a caret move re-renders only the card; VoiceOver hears

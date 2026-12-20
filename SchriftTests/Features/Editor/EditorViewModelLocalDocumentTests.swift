@@ -35,6 +35,22 @@ final class EditorViewModelLocalDocumentTests: EditorViewModelTestCase {
         await waitUntil { !env.coordinator.hasOpenEditorForTesting(documentID: env.document.id) }
     }
 
+    /// **The Subpages list asks this per row.** A sub-page minted here carries a record whose
+    /// `destroy` is false — the server would allow nothing for an id it has never seen — yet
+    /// dropping that record is exactly what its Delete does, so a constant `isLocalDocument: false`
+    /// in the row took Delete away from a document the user had just created.
+    func testAListedLocalPageIsReportedAsLocalAndAServerPageIsNot() async {
+        let env = makeLocalEnvironment()
+
+        let serverPage = Document(
+            id: documentID, title: "From the server", excerpt: nil, abilities: DocumentAbilities(),
+            linkReach: .restricted, linkRole: .reader, isFavorite: false, depth: 1, numchild: 0,
+            path: "0001", createdAt: Date(), updatedAt: Date(), userRole: .owner, creator: nil)
+
+        XCTAssertTrue(env.viewModel.isLocalDocument(env.document))
+        XCTAssertFalse(env.viewModel.isLocalDocument(serverPage))
+    }
+
     /// **A local sub-page must never be readable by the next account.** The children cache is
     /// neither account-scoped nor cleared on sign-out, and `load()` seeds `subpages` from it
     /// synchronously — so persisting a synthetic there hands the previous user's draft, title

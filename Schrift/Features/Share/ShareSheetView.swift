@@ -18,11 +18,24 @@ func shareRoleDisplayTitle(_ role: DocumentRole, isPending: Bool, loc: Localizat
     return isPending ? loc.format(.share_role_pending, base) : base
 }
 
-/// The roles a member's pull-down offers: an existing access can change role, a pending
-/// invitation has no update-role endpoint, so it offers none (only Remove).
+/// The roles a member's pull-down offers: the ones the server lets this account set on
+/// **that** member (`DocumentAccess.abilities.setRoleTo`). Per access, not per document — an
+/// owner may raise one member and not another (a sub-document access may only be lowered), and
+/// the server refuses a role it would not have offered. A pending invitation has no
+/// update-role endpoint, so it offers none (only Remove).
 func shareRoleChoices(for member: ShareMember) -> [DocumentRole] {
-    guard case .access = member else { return [] }
-    return [.reader, .commenter, .editor, .administrator]
+    guard case .access(let access) = member else { return [] }
+    return access.abilities?.setRoleTo ?? []
+}
+
+/// Whether a member row offers Remove — again the access's own answer, not the document's: an
+/// access only where its `destroy` says so, an invitation where the document lets this account
+/// manage accesses, since an invitation carries no abilities of its own.
+func shareMemberOffersRemove(_ member: ShareMember, canManageAccesses: Bool) -> Bool {
+    switch member {
+    case .access(let access): return access.abilities?.destroy == true
+    case .invitation: return canManageAccesses
+    }
 }
 
 /// The roles the invite picker offers. Somebody is no longer always made a **Reader** and
@@ -205,8 +218,10 @@ struct ShareSheetView: View {
                         Task { await viewModel.updateRole(accessID: access.id, role: role) }
                     }
                 }
-                Button(loc[.share_remove], role: .destructive) {
-                    Task { await viewModel.removeMember(member) }
+                if shareMemberOffersRemove(member, canManageAccesses: canManageAccesses) {
+                    Button(loc[.share_remove], role: .destructive) {
+                        Task { await viewModel.removeMember(member) }
+                    }
                 }
             }
             .confirmationDialog(loc[.share_link_access], isPresented: $isChoosingLinkReach) {
@@ -358,9 +373,12 @@ struct ShareSheetView: View {
             // button (outside this inner scroll) stay reachable below it.
             ScrollView {
                 ForEach(viewModel.members) { member in
-                    // Role and Remove only where the server lets this account manage accesses.
-                    // A reader sees the same list with each role as plain text.
-                    let choices = canManageAccesses ? shareRoleChoices(for: member) : []
+                    // Each row offers what the server says about *that* access: the roles it may
+                    // be set to and whether it may be removed. Neither, and the role is plain
+                    // text — which is also what a reader sees on every row.
+                    let choices = shareRoleChoices(for: member)
+                    let canRemove = shareMemberOffersRemove(member, canManageAccesses: canManageAccesses)
+                    let offersControl = !choices.isEmpty || canRemove
                     ShareMemberRow(
                         name: member.displayName,
                         // A pending invite has no name, so displayName == email; drop
@@ -368,7 +386,7 @@ struct ShareSheetView: View {
                         email: member.displayName == member.email ? "" : member.email,
                         role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
                         isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
-                        onTapRole: canManageAccesses ? { memberPendingRoleChange = member } : nil,
+                        onTapRole: offersControl ? { memberPendingRoleChange = member } : nil,
                         roleChoices: choices.map {
                             ShareRoleChoice(role: $0, title: loc[roleTitleKey($0)])
                         },
@@ -376,7 +394,7 @@ struct ShareSheetView: View {
                             guard case .access(let access) = member else { return }
                             Task { await viewModel.updateRole(accessID: access.id, role: role) }
                         },
-                        removeTitle: canManageAccesses ? loc[.share_remove] : nil,
+                        removeTitle: canRemove ? loc[.share_remove] : nil,
                         onRemove: { Task { await viewModel.removeMember(member) } }
                     )
                 }

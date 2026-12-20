@@ -18,11 +18,12 @@ struct OptionsAction: Equatable {
 /// which rows appear or which are disabled. The callers differ only in where `isOffline`
 /// comes from and whether they can share at all.
 ///
-/// `abilities` is what the **server** says this document allows, and it decides Move (an
-/// `update` right) and Delete (`destroy`): someone who can only read a page is not offered
-/// either. Nil means the screen holds no server row to ask — it was opened from a link with no
-/// list entry — and the two stay offered rather than disappearing on a guess; the server then
-/// answers the request it always did.
+/// `abilities` is what the **server** says this document allows, and it decides Move (the
+/// `move` right) and Delete (`destroy`): someone who can only read a page is not offered
+/// either, and an editor — who holds `update` but not `move` — may edit it without moving it.
+/// Nil means the screen holds no server row to ask, and both are hidden: failing closed is the
+/// only safe reading of "no answer", and the same rule the swipe actions and Add a subpage
+/// follow.
 ///
 /// A **locally-created** document claims only `update`/`partialUpdate`, because that dictionary
 /// means what the server would allow for an id it has never seen. Both verbs still work on this
@@ -49,10 +50,10 @@ func optionsActions(
         }
         actions.append(OptionsAction(kind: .versionHistory, isEnabled: !isOffline))
     }
-    if isLocalDocument || abilities?.update != false {
+    if isLocalDocument || abilities?.move == true {
         actions.append(OptionsAction(kind: .move))
     }
-    if isLocalDocument || abilities?.destroy != false {
+    if isLocalDocument || abilities?.destroy == true {
         actions.append(OptionsAction(kind: .delete))
     }
     return actions

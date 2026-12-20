@@ -374,8 +374,8 @@ struct DocumentListView: View {
     private func presentation(
         _ document: Document, isLocal: Bool, isPendingDelete: Bool
     ) -> RowPresentation {
-        let parts = docTitleParts(document.title)
-        let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let title = parts.title
         let excerpt = docRowExcerptText(document.excerpt)
         let date = documentRowDate(document, locale: loc.locale)
         let pageCountLabel = docRowPageCountLabel(document.numchild, loc: loc)
