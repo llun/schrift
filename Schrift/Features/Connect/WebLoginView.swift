@@ -33,9 +33,9 @@ struct WebLoginView: UIViewRepresentable {
     /// The captured cookies, for the handover to write once it knows this login is still the
     /// latest; nil when the capture did not answer within the coordinator's timeout.
     let onLoginComplete: @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void
-    /// Where the login has got to (`WebLoginProgress`). The interactive sheet ignores it; the
-    /// silent re-login uses it to decide when to stop waiting and hand over to the sheet, since
-    /// a hidden login form can never be filled in.
+    /// Where the login has got to (`WebLoginProgress`). The first sign-in sheet shows its
+    /// spinner and its error from it; the silent re-login uses it to decide when to stop waiting
+    /// and hand over to the sheet, since a hidden login form can never be filled in.
     var onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
@@ -140,7 +140,7 @@ struct WebLoginView: UIViewRepresentable {
         /// load interrupted by a policy change) is not a stop: the chain is still moving.
         func handleFailedNavigation(error: Error) {
             guard !isSupersededNavigationError(error) else { return }
-            report(.stopped)
+            report(.failed)
         }
 
         /// A page finished loading. On the server host this is the same completion check as
@@ -279,8 +279,11 @@ enum WebLoginProgress: Equatable, Sendable {
     /// A load began; any earlier stop was not the end of the chain.
     case navigating
     /// The chain came to rest short of the signed-in app: a page off the server host finished
-    /// loading (an IdP login form, or a `form_post` page about to submit itself), or a load failed.
+    /// loading (an IdP login form, or a `form_post` page about to submit itself).
     case stopped
+    /// A load failed for a reason other than being superseded — a host that does not resolve, a
+    /// server that refuses the connection. Nothing moves this chain on by itself.
+    case failed
     /// The web view is back on the server, signed in. The cookie hand-off and the completion
     /// callback follow.
     case reachedServer

@@ -145,6 +145,8 @@ enum Strings_de {
         .connect_recent_servers: "Letzte Server",
         .connect_error_invalid_server: "Gib eine gültige Serveradresse ein.",
         .connect_error_sign_in_failed: "Die Anmeldung konnte nicht bestätigt werden. Bitte versuche es erneut.",
+        .connect_error_login_page_failed:
+            "Die Anmeldeseite konnte nicht geladen werden. Prüfe die Serveradresse und versuche es erneut.",
 
         // Reauthentication
         .reauth_title: "Sitzung abgelaufen",

@@ -277,13 +277,15 @@ final class WebLoginCoordinatorTests: XCTestCase {
         XCTAssertEqual(progress, [.navigating])
     }
 
-    func testAFailedLoadReportsStopped() {
+    /// A failed load is not a stop: the page the user was shown is gone, and the first sign-in
+    /// sheet has to say so rather than wait for a chain that will never move.
+    func testAFailedLoadReportsFailed() {
         var progress: [WebLoginProgress] = []
         let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleFailedNavigation(error: URLError(.notConnectedToInternet))
 
-        XCTAssertEqual(progress, [.stopped])
+        XCTAssertEqual(progress, [.failed])
     }
 
     /// A redirect or a self-submitting form cancels the load it replaces; that is the chain

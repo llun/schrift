@@ -6,6 +6,8 @@ final class ConnectViewModel {
     var serverURLInput: String = ""
     var isPresentingWebLogin = false
     var isSigningIn = false
+    /// The login sheet's page is loading: it shows a spinner until the page comes to rest.
+    var isLoadingLoginPage = false
     var errorKey: L10nKey?
     private(set) var pendingServerURL: URL?
 
@@ -54,6 +56,35 @@ final class ConnectViewModel {
         errorKey = nil
         pendingServerURL = url
         presentWebLogin()
+    }
+
+    /// The login sheet's Cancel, and the swipe-down SwiftUI allows (it clears
+    /// `isPresentingWebLogin` itself). The login is over: the dismantled `WebLoginView` abandons
+    /// any cookie capture it still held, so a page that reports back afterwards writes, confirms
+    /// and signs in nothing.
+    func cancelWebLogin() {
+        isPresentingWebLogin = false
+        isLoadingLoginPage = false
+    }
+
+    /// The hosted login's own progress. A page that fails to load — a mistyped host, a server
+    /// that is down — never reaches the signed-in app, so the sheet says so instead of sitting
+    /// on nothing. A new load clears it, which is the retry.
+    func webLoginDidProgress(_ progress: WebLoginProgress) {
+        // A page that reports back after the sheet closed is no longer anyone's error.
+        guard isPresentingWebLogin else { return }
+        switch progress {
+        case .navigating:
+            isLoadingLoginPage = true
+            errorKey = nil
+        case .stopped:
+            isLoadingLoginPage = false
+        case .failed:
+            isLoadingLoginPage = false
+            errorKey = .connect_error_login_page_failed
+        case .reachedServer:
+            isLoadingLoginPage = false
+        }
     }
 
     /// After every wipe of the web view's store still under way (a sign-out a moment ago, and

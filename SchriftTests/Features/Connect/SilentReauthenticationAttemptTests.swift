@@ -31,6 +31,17 @@ final class SilentReauthenticationAttemptTests: XCTestCase {
         await waitUntil { self.escalations == 1 }
     }
 
+    /// A load that failed leaves the hidden login just as at rest as an IdP page does: nothing
+    /// is going to move the chain on, so the sheet has to take over.
+    func testAFailedLoadEscalatesAfterTheGrace() async {
+        let attempt = makeAttempt(stopGrace: .milliseconds(50))
+        attempt.start()
+
+        attempt.handle(.failed)
+
+        await waitUntil { self.escalations == 1 }
+    }
+
     /// A `form_post` page finishes, then submits itself: the submission is progress.
     func testANewLoadWithinTheGraceCancelsIt() async {
         let attempt = makeAttempt(stopGrace: .milliseconds(100))

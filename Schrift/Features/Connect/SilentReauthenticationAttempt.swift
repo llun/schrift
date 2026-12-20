@@ -3,8 +3,8 @@ import Foundation
 /// How long a silent re-login may run before the sheet takes over, however it is going.
 let silentReauthenticationTimeout: Duration = .seconds(15)
 
-/// How long the hidden login may sit on a page it stopped on (`WebLoginProgress.stopped`)
-/// before the sheet takes over. Not zero, because an IdP answering with
+/// How long the hidden login may sit on a page it stopped on (`WebLoginProgress.stopped`, or a
+/// load that `.failed`) before the sheet takes over. Not zero, because an IdP answering with
 /// `response_mode=form_post` finishes loading a page whose script then submits it back to the
 /// server — a page that looks stopped and is not; the submission's `.navigating` cancels the
 /// wait. A real login form never moves on by itself.
@@ -81,7 +81,7 @@ final class SilentReauthenticationAttempt {
             isStopped = false
             graceTask?.cancel()
             graceTask = nil
-        case .stopped:
+        case .stopped, .failed:
             isStopped = true
             startGrace()
         case .reachedServer:

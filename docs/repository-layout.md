@@ -22,7 +22,8 @@ Schrift/
 │                        #Preview catalog and no style resolver
 ├── DesignSystemCatalog/ ComponentCatalogPreview (visual QA catalog)
 ├── Features/
-│   ├── Connect/         server URL entry + WKWebView OIDC login + the session-expiry
+│   ├── Connect/         server URL entry + WKWebView OIDC login sheets (WebLoginSheet,
+│   │                    the Cancel/spinner/error chrome both of them share) + the session-expiry
 │   │                    re-login sheet (ReauthenticationSheetView +
 │   │                    ReauthenticationViewModel, tried first invisibly by
 │   │                    SilentReauthenticationView), RecentServersStore
