@@ -3,6 +3,7 @@ import SwiftUI
 struct SharedRow: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.docsCanvasRole) private var canvasRole
     let title: String
     let subtitle: String
     /// Who shared the document, when known. Leads the row as an `Avatar`; nil keeps the
@@ -46,7 +47,9 @@ struct SharedRow: View {
                         .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
                         .strikethrough(pendingDelete)
                         .lineLimit(
-                            docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize))
+                            docRowTitleLineLimit(
+                                hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize),
+                                inSidebar: canvasRole == .sidebar)
                         )
 
                     Text(subtitle)

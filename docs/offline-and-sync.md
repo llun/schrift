@@ -510,8 +510,9 @@ stays classic and syncs through the classic replay.
 > documents cached on the device — Home's account-stamped lists, the cached sub-pages
 > of those documents and, for body text, their cached content — before and without the
 > server, then merges the server's rows in when they arrive. Offline it makes no
-> request and says its results are from this device only; the iPad inline field is
-> still the server's search and stays disabled.
+> request and says its results are from this device only. The regular-width sidebar's
+> inline field does the same (`HomeViewModel.searchOnDevice`): offline it answers from
+> that same on-device set, keeps the same account scoping and says so under the field.
 > Work Offline still does **not** hold saves: the write-ahead draft and conflict
 > checks remain the durability guarantee. Reads are withheld; save/replay behavior
 > is unchanged. A satisfied network path does not promise a usable server, so
@@ -3061,11 +3062,12 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
   over editing or clearing unrelated action/save errors. Physical disconnect or
   Work Offline immediately ends an uncached spinner. The open's tail is guarded
   so an old response cannot stop a newer reconnect spinner.
-- Home's iPhone search shortcut, pushed Search field and iPad inline field are
-  unavailable offline with visible and accessibility explanations. Search is
-  server-backed: retained results/recent terms are not an offline index. Home
-  continues to show its cached document list while inline search is withheld.
-  Search/Quick Access/Version history also suppress requests at the VM boundary.
+- Search is server-backed online and device-backed offline. The pushed Search field and
+  the regular-width sidebar's inline field both keep working offline against this
+  device's documents and say the results are from this device only; retained server
+  results and recent terms are never used as an offline index. Their view models
+  suppress the request at that boundary (`searchOnDevice`), as Quick Access and
+  Version history suppress theirs.
 - Shared `OnlineAvailability.Token` captures network-path and Work Offline
   revisions. Response guards combine that token with request generations, so
   stale results/content/errors cannot land across offline → reconnect, including

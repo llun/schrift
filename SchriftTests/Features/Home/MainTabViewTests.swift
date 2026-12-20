@@ -132,4 +132,45 @@ final class MainTabViewTests: XCTestCase {
         (view as? UITextField).map { [$0] } ?? view.subviews.flatMap { textFields(in: $0) }
     }
 
+    /// Shared is the same split view as Documents on a regular width: its list beside the page it
+    /// opens, rather than a full-width list that pushes the editor over it.
+    func testRegularWidthSharedKeepsItsListBesideTheOpenDocument() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else {
+            throw XCTSkip("Regular-width Shared split is verified on the iPad simulator")
+        }
+        let client = DocsAPIClient(
+            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!,
+            session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let host = UIHostingController(
+            rootView: MainTabView(
+                viewModel: HomeViewModel(
+                    client: client, cache: DocumentCacheStore(userDefaults: defaults), userDefaults: defaults),
+                serverHost: "docs.example.org", serverOrigin: "https://docs.example.org", signInGeneration: 0
+            )
+            .environment(LocalizationStore(userDefaults: defaults))
+            .environment(AppearanceStore(userDefaults: defaults))
+            .environment(ThemeStore(userDefaults: defaults))
+            .environment(AttachmentLoader.inert())
+            .environment(\.horizontalSizeClass, .regular)
+            .defaultAppStorage(defaults))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let previousKeyWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            previousKeyWindow?.makeKey()
+        }
+        await waitUntil { !self.controllers(in: host, of: UITabBarController.self).isEmpty }
+        let tabs = try XCTUnwrap(controllers(in: host, of: UITabBarController.self).first)
+
+        tabs.selectedIndex = 1
+        await waitUntil { !self.controllers(in: tabs.selectedViewController!, of: UISplitViewController.self).isEmpty }
+        let split = try XCTUnwrap(controllers(in: tabs.selectedViewController!, of: UISplitViewController.self).first)
+        XCTAssertNotNil(
+            split.viewController(for: .secondary),
+            "Shared keeps the document detail alongside its list, as Documents does")
+    }
+
 }

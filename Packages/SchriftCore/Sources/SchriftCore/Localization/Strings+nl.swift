@@ -70,6 +70,8 @@ enum Strings_nl {
         .home_newdoc: "Nieuw document",
         .home_dismiss_error: "Foutmelding sluiten",
         .home_select_document: "Selecteer een document",
+        .history_back: "Terug",
+        .history_forward: "Vooruit",
         .home_error_load: "Kan documenten niet laden. Trek omlaag om het opnieuw te proberen.",
         .home_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .home_error_create: "Kan geen document maken. Probeer het opnieuw.",
@@ -85,7 +87,6 @@ enum Strings_nl {
         .search_empty_title: "Geen documenten gevonden",
         .search_empty_body:
             "Niets komt overeen met \u{201C}%@\u{201D}. Probeer een andere titel of een ander trefwoord.",
-        .search_offline_explanation: "Zoeken is beschikbaar wanneer je online bent.",
         .search_offline_local_only: "Alleen resultaten van dit apparaat",
         .search_on_this_device: "Op dit apparaat",
         .versions_offline_explanation: "Versiegeschiedenis is beschikbaar wanneer je online bent.",

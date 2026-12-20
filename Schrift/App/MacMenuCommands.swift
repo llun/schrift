@@ -8,6 +8,9 @@ extension FocusedValues {
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
     @Entry var openSettings: (() -> Void)?
+    /// The split view's document trail: Back (⌘[) and Forward (⌘]) in the View menu.
+    @Entry var historyBack: (() -> Void)?
+    @Entry var historyForward: (() -> Void)?
     /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
     /// their commands are held here instead.
     @Entry var sheetCoversWindow: Bool?
@@ -23,6 +26,8 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
     @FocusedValue(\.openSettings) private var openSettings
+    @FocusedValue(\.historyBack) private var historyBack
+    @FocusedValue(\.historyForward) private var historyForward
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
 
     var body: some Commands {
@@ -44,6 +49,16 @@ struct MacMenuCommands: Commands {
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(searchDocuments == nil || covered)
+        }
+        // The View menu's own group: the split view's trail, on the keys a Mac browser uses.
+        CommandGroup(after: .sidebar) {
+            Divider()
+            Button(loc[.history_back]) { historyBack?() }
+                .keyboardShortcut("[")
+                .disabled(historyBack == nil || covered)
+            Button(loc[.history_forward]) { historyForward?() }
+                .keyboardShortcut("]")
+                .disabled(historyForward == nil || covered)
         }
         CommandMenu(loc[.native_editor_table_format]) {
             Button(loc[.editor_format_bold]) {

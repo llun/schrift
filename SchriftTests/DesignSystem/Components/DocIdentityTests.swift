@@ -92,6 +92,16 @@ final class DocIdentityTests: XCTestCase {
         XCTAssertEqual(docRowTitleLineLimit(hasDetailLine: false, isStacked: true), 3)
     }
 
+    /// The sidebar's column has room for a second line even when the row's own detail is only the
+    /// date, so a long title there wraps instead of truncating at one line.
+    func testTheSidebarGivesATitleTwoLinesWithOrWithoutADetailLine() {
+        XCTAssertEqual(docRowTitleLineLimit(hasDetailLine: false, isStacked: false, inSidebar: true), 2)
+        XCTAssertEqual(docRowTitleLineLimit(hasDetailLine: true, isStacked: false, inSidebar: true), 2)
+        XCTAssertEqual(
+            docRowTitleLineLimit(hasDetailLine: false, isStacked: true, inSidebar: true), 3,
+            "an accessibility size keeps the stacked layout's three")
+    }
+
     // MARK: - Accessibility label
 
     func testAccessibilityLabelPlacesExcerptLast() {

@@ -68,6 +68,8 @@ enum Strings_es {
         .home_newdoc: "Nuevo doc",
         .home_dismiss_error: "Descartar error",
         .home_select_document: "Selecciona un documento",
+        .history_back: "Atrás",
+        .history_forward: "Adelante",
         .home_error_load:
             "No se pudieron cargar los documentos. Desliza hacia abajo para actualizar e inténtalo de nuevo.",
         .home_error_search: "La búsqueda falló. Inténtalo de nuevo.",
@@ -83,7 +85,6 @@ enum Strings_es {
         .search_quick_empty: "Los documentos fijados aparecerán aquí.",
         .search_empty_title: "No se encontraron documentos",
         .search_empty_body: "Nada coincide con \u{201C}%@\u{201D}. Prueba con otro título o palabra clave.",
-        .search_offline_explanation: "La búsqueda está disponible cuando estás en línea.",
         .search_offline_local_only: "Solo resultados de este dispositivo",
         .search_on_this_device: "En este dispositivo",
         .versions_offline_explanation: "El historial de versiones está disponible cuando estás en línea.",

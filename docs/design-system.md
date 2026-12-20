@@ -292,7 +292,9 @@
 > `surfaceMuted` capsule "4 pages" trailing the excerpt line, plural-aware through the
 > `docrow.pages.*` keys including the Slovene dual/few forms). The date stays trailing on the
 > title's first line; the title's line limit is 2 when a second line exists
-> (`docRowTitleLineLimit`), and the accessibility-size stacked layout is unchanged (excerpt
+> (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
+> column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
+> the same) — and the accessibility-size stacked layout is unchanged (excerpt
 > up to two lines, date and badge below). The composed VoiceOver label reads
 > title, pinned, state/reach, date, page count, excerpt — the excerpt is spoken last and capped
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
@@ -485,17 +487,24 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
-> separate glass surfaces. On the Mac the title bar's icons are neutral
-> (`textSecondary`, brand only for the selected Done state), the open document's
-> title and sync state sit at its leading edge, and the pages-tree button appears only
-> while the sidebar is collapsed. Swipe actions also use circles when their captions are
+> separate glass surfaces. The regular-width split view's document toolbar leads with a
+> history pair — Back and Forward, each a `ToolbarIcon` the size of the bar's own actions,
+> Forward being the Back chevron mirrored because the bundled glyph subset has no
+> `arrow_forward` — shown once the trail holds a page and disabled at its ends. On the Mac
+> the title bar's icons are neutral (`textSecondary`, brand only for the selected Done
+> state), the open document's title and sync state sit at its leading edge, and the
+> pages-tree button appears only while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> editor. On the iPhone that is a full-width strip that scrolls; at a regular width the
+> bar fits its buttons and sits centred, so the page does not end in a band of empty
+> glass, and it falls back to the scrolling strip when large text stops the buttons
+> fitting (`formattingBarFitsItsButtons`, `ViewThatFits`).
+> [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
 > floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.

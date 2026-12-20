@@ -771,6 +771,12 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// Whether the floating formatting bar fits its buttons and centres (a regular width), rather
+/// than stretching across the page as a scrolling strip (a compact one).
+func formattingBarFitsItsButtons(sizeClass: UserInterfaceSizeClass?) -> Bool {
+    sizeClass == .regular
+}
+
 /// The native editor's formatting bar: the shared tokens and labels over the
 /// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
@@ -778,6 +784,7 @@ struct NativeFormattingBar: View {
     let editLink: (NativeLinkTarget) -> Void
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsBlockMenu = false
     @State private var showsPhotoPicker = false
     @State private var pickedMedia: [PhotosPickerItem] = []
@@ -807,15 +814,42 @@ struct NativeFormattingBar: View {
             .frame(height: Self.macStripHeight)
             .background(theme.colors.surfacePage)
             .overlay(alignment: .bottom) { Divider() }
+        } else if formattingBarFitsItsButtons(sizeClass: horizontalSizeClass) {
+            // The iPad's page is wide enough that a full-width capsule reads as an empty band: the
+            // bar hugs its buttons and sits centred instead, and takes the scrolling strip back
+            // when large text stops them fitting.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    floatingBar
+                    scrollingBar
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.bottom, DocsSpacing.space2xs)
         } else {
-            ScrollView(.horizontal) { items }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, DocsSpacing.space2xs)
-                .padding(.vertical, DocsSpacing.space3xs)
-                .glassEffect(.regular, in: Capsule())
+            scrollingBar
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.bottom, DocsSpacing.space2xs)
         }
+    }
+
+    /// The bar's buttons in their glass capsule, hugging what they hold.
+    private var floatingBar: some View {
+        items
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
+    }
+
+    /// The compact width's full-width strip, which scrolls once the buttons pass the screen edge.
+    private var scrollingBar: some View {
+        ScrollView(.horizontal) { items }
+            .scrollIndicators(.hidden)
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
     }
 
     /// The Mac strip's height: a control (32pt on the Mac) plus 6pt above and below.
