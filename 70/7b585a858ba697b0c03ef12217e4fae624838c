@@ -1,0 +1,23 @@
+Schrift/App/RootView.swift
+  s_7eb763542eb580::t_3e4ceeb8627125 34-35
+SchriftTests/App/WatchSnapshotSendTests.swift
+  s_7eb763542eb580::t_8e133591ff0413 80,84,88
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_61535c3552fda3 3015
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "707b585a858ba697b0c03ef12217e4fae624838c",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
