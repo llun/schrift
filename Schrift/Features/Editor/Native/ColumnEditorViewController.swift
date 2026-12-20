@@ -475,15 +475,11 @@ struct ColumnEditorScreen: View {
             if let input = model.activeSession?.input {
                 VStack(spacing: 0) {
                     if model.openMedia == nil, let failure = uploads?.failure {
-                        Text(failure.text(loc))
-                            .font(.footnote)
-                            .padding()
+                        NativeEditorNotice(text: failure.text(loc))
                             .accessibilityIdentifier("nativeEditor.mediaNotice")
                     }
                     if let key = input.noticeKey {
-                        Text(loc[key])
-                            .font(.footnote)
-                            .padding()
+                        NativeEditorNotice(text: loc[key])
                             .accessibilityIdentifier("nativeEditor.inputNotice")
                     }
                     GlassEffectContainer(spacing: DocsSpacing.space2xs) {

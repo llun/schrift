@@ -320,6 +320,7 @@ enum Strings_zhHant {
         .editor_video_external: "外部影片 · 點一下載入",
         .editor_video_external_a11y: "來自 %@ 的外部影片。點一下載入。",
         .editor_attachment_downloading: "正在下載…",
+        .editor_attachment_download_failed: "下載失敗",
         .editor_attachment_failed_retry: "下載失敗 · 點一下重試",
         .editor_attachment_offline: "連網後可用",
         .editor_attachment_a11y: "附件：%@。%@",

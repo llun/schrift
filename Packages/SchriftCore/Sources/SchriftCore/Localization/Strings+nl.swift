@@ -330,6 +330,7 @@ enum Strings_nl {
         .editor_video_external: "Externe video · Tik om te laden",
         .editor_video_external_a11y: "Externe video van %@. Tik om te laden.",
         .editor_attachment_downloading: "Downloaden…",
+        .editor_attachment_download_failed: "Downloaden mislukt",
         .editor_attachment_failed_retry: "Downloaden mislukt · Tik om opnieuw te proberen",
         .editor_attachment_offline: "Beschikbaar zodra je online bent",
         .editor_attachment_a11y: "Bijlage: %@. %@",

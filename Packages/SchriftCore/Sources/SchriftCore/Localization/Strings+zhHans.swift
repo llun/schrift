@@ -320,6 +320,7 @@ enum Strings_zhHans {
         .editor_video_external: "外部视频 · 点按加载",
         .editor_video_external_a11y: "来自 %@ 的外部视频。点按加载。",
         .editor_attachment_downloading: "正在下载…",
+        .editor_attachment_download_failed: "下载失败",
         .editor_attachment_failed_retry: "下载失败 · 点按重试",
         .editor_attachment_offline: "联网后可用",
         .editor_attachment_a11y: "附件：%@。%@",

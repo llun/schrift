@@ -49,7 +49,9 @@
 > unit-tested) and all built on `DocsMotion.crossfade`. **Checklist:** ticking or unticking a
 > checkbox fires a selection haptic (`.sensoryFeedback` triggered by the person's own tap count,
 > so the first render and a collaborator's edit arriving over sync stay silent) and swells the
-> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched); with "Hide
+> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched). The native editor's
+> checkbox is a `UIButton`: it does the same in its own action, with `UISelectionFeedbackGenerator`
+> and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
 > Motion) it slides out to the leading edge while fading and the rows below close the gap
@@ -61,7 +63,7 @@
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
 > **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
 > `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
-> `AvatarGroup` takes optional per-face `identities` (the collaborator's client id) and an
+> `AvatarGroup` overlaps its discs by 0.18 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
 > blur — each piece is a plain opacity crossfade (the check is simply drawn); **haptics stay on**,
@@ -495,10 +497,11 @@
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> editor, and an end with more behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown
+> button reads as more to scroll. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
-> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
+> floating glass bar at the bottom, each with a tooltip and the title bar's hover fill; the slash menu and inline pickers stay at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.

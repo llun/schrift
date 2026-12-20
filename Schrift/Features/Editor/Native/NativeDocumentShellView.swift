@@ -263,6 +263,7 @@ struct NativeDocumentShellView: View {
     let route: NativeEditorOpen.Route
     let nativeOpen: NativeEditorOpen
     let viewModel: EditorViewModel
+    /// The opener's value. The header shows `shareViewModel.linkReach`, which Share also changes.
     let reach: LinkReach
     let serverHost: String
     let serverOrigin: String
@@ -465,6 +466,7 @@ struct NativeDocumentShellView: View {
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
+            .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
             .onAppear {
                 viewModel.noteEditorAppeared()
             }
@@ -680,7 +682,7 @@ struct NativeDocumentShellView: View {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                 VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
                     EditorDocumentHeader(
-                        title: title, onEditTitle: nil, reach: reach, peers: []
+                        title: title, onEditTitle: nil, reach: shareViewModel.linkReach, peers: []
                     ) {
                         nativeHeaderStatus(session: nil)
                     }
@@ -799,7 +801,7 @@ struct NativeDocumentShellView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                 EditorDocumentHeader(
-                    title: viewModel.title, onEditTitle: nil, reach: reach, peers: []
+                    title: viewModel.title, onEditTitle: nil, reach: shareViewModel.linkReach, peers: []
                 ) {
                     nativeHeaderStatus(session: nil)
                 }
@@ -856,7 +858,7 @@ struct NativeDocumentShellView: View {
                 onEditTitle: effectiveNativeEditing
                     ? { nativeOpen.updateTitle($0, viewModel: viewModel) }
                     : nil,
-                reach: reach,
+                reach: shareViewModel.linkReach,
                 peers: peers,
                 onOpenShare: canShare ? { isPresentingShareSheet = true } : nil,
                 onConsumeInitialTitleFocus: {

@@ -333,6 +333,7 @@ public enum Strings_en {
         .editor_video_external: "External video · tap to load",
         .editor_video_external_a11y: "External video from %@. Tap to load.",
         .editor_attachment_downloading: "Downloading…",
+        .editor_attachment_download_failed: "Couldn't download",
         .editor_attachment_failed_retry: "Couldn't download · Tap to retry",
         .editor_attachment_offline: "Available when online",
         .editor_attachment_a11y: "Attachment: %@. %@",

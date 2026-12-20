@@ -122,7 +122,7 @@ enum NativeMediaPresenter {
                     guard let top = topViewController(of: view) else { return }
                     top.present(NativeMediaPreviewController(url: file), animated: true)
                 case .notice(let text):
-                    notice(text, on: host, labels: controls.labels)
+                    notice(text, on: host, labels: controls.labels) { show(tap, from: view, controls: controls) }
                 }
             }
         }
@@ -146,7 +146,9 @@ enum NativeMediaPresenter {
                 start(file, in: player)
             case .notice(let text):
                 guard player.presentingViewController != nil else { return }
-                player.dismiss(animated: true) { notice(text, on: host, labels: controls.labels) }
+                player.dismiss(animated: true) {
+                    notice(text, on: host, labels: controls.labels) { play(source, on: host, controls: controls) }
+                }
             }
         }
     }
@@ -282,10 +284,24 @@ enum NativeMediaPresenter {
         }
     }
 
-    private static func notice(_ text: String, on host: UIViewController, labels: NativeEditorLabels) {
+    /// Why a tap could not play or preview. Only a failed download offers Retry: offline, trying
+    /// again cannot help yet.
+    static func noticeAlert(_ text: String, labels: NativeEditorLabels, retry: (() -> Void)?) -> UIAlertController {
         let alert = UIAlertController(title: nil, message: text, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: labels.mediaDismiss, style: .default))
+        alert.addAction(UIAlertAction(title: labels.mediaDismiss, style: .cancel))
+        if text == labels.mediaFailed, let retry {
+            let action = UIAlertAction(title: labels.mediaRetry, style: .default) { _ in retry() }
+            alert.addAction(action)
+            alert.preferredAction = action
+        }
         alert.view.accessibilityIdentifier = "nativeMedia.notice"
+        return alert
+    }
+
+    private static func notice(
+        _ text: String, on host: UIViewController, labels: NativeEditorLabels, retry: (() -> Void)? = nil
+    ) {
+        let alert = noticeAlert(text, labels: labels, retry: retry)
         (topViewController(of: host.view) ?? host).present(alert, animated: true)
     }
 

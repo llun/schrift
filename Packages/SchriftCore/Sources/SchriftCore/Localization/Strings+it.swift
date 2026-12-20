@@ -328,6 +328,7 @@ enum Strings_it {
         .editor_video_external: "Video esterno · Tocca per caricare",
         .editor_video_external_a11y: "Video esterno da %@. Tocca per caricare.",
         .editor_attachment_downloading: "Download in corso…",
+        .editor_attachment_download_failed: "Download non riuscito",
         .editor_attachment_failed_retry: "Download non riuscito · Tocca per riprovare",
         .editor_attachment_offline: "Disponibile quando sei online",
         .editor_attachment_a11y: "Allegato: %@. %@",
