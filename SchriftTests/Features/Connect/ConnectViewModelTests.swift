@@ -74,7 +74,10 @@ final class ConnectViewModelTests: XCTestCase {
     /// The login sheet's handover, for the server it was opened for.
     private func completeLogin(_ viewModel: ConnectViewModel) async throws {
         let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [], serverURL: serverURL)
+        let attempt = viewModel.loginAttempt
+        await viewModel.loginDidFinish(
+            attempt: attempt, token: viewModel.loginWillChangeCookies(attempt: attempt), cookies: [],
+            serverURL: serverURL)
     }
 
     /// What a login web view captures: the server's session cookie.

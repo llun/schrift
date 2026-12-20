@@ -5,8 +5,8 @@ import SwiftUI
 /// Cancel, the spinner and the error live here once.
 ///
 /// Cancel and the swipe-down end the login; its view model answers a page that reports back
-/// afterwards as stale, so nothing is written or signed in. Only the first sign-in shows the
-/// spinner and the error.
+/// afterwards as stale, so nothing is written or signed in. Only the first sign-in shows a
+/// page that is loading or failed to.
 struct WebLoginSheet<Login: View>: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
