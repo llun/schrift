@@ -136,6 +136,7 @@ enum Strings_zhHans {
         .connect_recent_servers: "最近的服务器",
         .connect_error_invalid_server: "请输入有效的服务器地址。",
         .connect_error_sign_in_failed: "无法确认登录。请重试。",
+        .connect_error_login_page_failed: "无法加载登录页面。请检查服务器地址并重试。",
 
         // Reauthentication
         .reauth_title: "会话已过期",

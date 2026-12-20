@@ -1271,7 +1271,8 @@ count, "N documents", "Shared with N people").
 ### 5.6 String extraction inventory
 
 Every user-facing literal becomes an `L10n.Key`, across: Connect/login
-(`ConnectView`, `ServerURLInput`, `WebLoginView`, `ReauthenticationSheetView`),
+(`ConnectView`, `ServerURLInput`, `WebLoginView`, `WebLoginSheet`,
+`ReauthenticationSheetView`),
 Home/`DocumentListView`, Search, Shared, Profile, Options sheet, Share sheet,
 Version history, Editor chrome (`EditorScreen`, save bar, slash menu labels,
 formatting bar accessibility, link editor), `OfflineBanner`, and all friendly

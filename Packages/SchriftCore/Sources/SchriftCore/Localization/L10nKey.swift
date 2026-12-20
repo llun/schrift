@@ -134,6 +134,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case connect_error_invalid_server = "connect.error.invalid_server"  // "Enter a valid server address."
     case connect_error_sign_in_failed = "connect.error.sign_in_failed"
     // "Sign-in could not be confirmed. Please try again."
+    case connect_error_login_page_failed = "connect.error.login_page_failed"
+    // "Couldn't load the sign-in page. Check the server address and try again."
 
     // Server support (Schrift requires Docs 6+)
     case server_unsupported = "server.unsupported"  // "This server needs Docs 6 or later"

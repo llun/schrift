@@ -74,7 +74,10 @@ final class ConnectViewModelTests: XCTestCase {
     /// The login sheet's handover, for the server it was opened for.
     private func completeLogin(_ viewModel: ConnectViewModel) async throws {
         let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [], serverURL: serverURL)
+        let attempt = viewModel.loginAttempt
+        await viewModel.loginDidFinish(
+            attempt: attempt, token: viewModel.loginWillChangeCookies(attempt: attempt), cookies: [],
+            serverURL: serverURL)
     }
 
     /// What a login web view captures: the server's session cookie.
@@ -198,6 +201,105 @@ final class ConnectViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.isPresentingWebLogin)
         XCTAssertEqual(viewModel.pendingServerURL, url)
+    }
+
+    // MARK: - The login sheet's states
+
+    /// A page that cannot load is the mistyped-host/unreachable-server case: the chain never
+    /// reaches the app, so the sheet has to say why instead of sitting on a blank page forever.
+    func testAFailedLoginPageLoadShowsTheErrorAndANewLoadClearsIt() {
+        let viewModel = makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .navigating)
+        XCTAssertTrue(viewModel.isLoadingLoginPage)
+
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .failed)
+
+        XCTAssertFalse(viewModel.isLoadingLoginPage)
+        XCTAssertEqual(viewModel.errorKey, .connect_error_login_page_failed)
+        XCTAssertTrue(viewModel.isPresentingWebLogin, "the sheet stays, so the error is where the user is")
+
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .navigating)
+
+        XCTAssertTrue(viewModel.isLoadingLoginPage)
+        XCTAssertNil(viewModel.errorKey, "a new load is the retry: the failure is cleared")
+    }
+
+    /// A page coming to rest is not a failure — an IdP login form is exactly where the user is
+    /// about to type — so only the spinner stops.
+    func testAPageComingToRestOnlyStopsTheSpinner() {
+        let viewModel = makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .navigating)
+
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .stopped)
+
+        XCTAssertFalse(viewModel.isLoadingLoginPage)
+        XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// A 404 from a host that is no Docs server finishes like any page: it must not spin forever.
+    func testAServerPageThatIsNotTheAppShowsTheError() {
+        let viewModel = makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .navigating)
+
+        viewModel.loginDidProgress(attempt: viewModel.loginAttempt, .deadEnd)
+
+        XCTAssertFalse(viewModel.isLoadingLoginPage)
+        XCTAssertEqual(viewModel.errorKey, .connect_error_login_page_failed)
+    }
+
+    /// The web view outlives Cancel by the sheet's dismissal animation, so its answer can land
+    /// after it, before anything abandoned the capture.
+    func testAnAnswerAfterCancelSignsNobodyIn() async throws {
+        let log = RequestRecorder()
+        let viewModel = makeViewModel { request in
+            log.record(request)
+            return identityStub
+        }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let serverURL = try XCTUnwrap(viewModel.pendingServerURL)
+        let attempt = viewModel.loginAttempt
+        let token = viewModel.loginWillChangeCookies(attempt: attempt)
+
+        viewModel.cancelWebLogin()
+        await viewModel.loginDidFinish(
+            attempt: attempt, token: token, cookies: [try sessionCookie("fake-cancelled-session")],
+            serverURL: serverURL)
+
+        XCTAssertFalse(viewModel.isPresentingWebLogin)
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
+        XCTAssertNil(viewModel.errorKey, "a cancelled login is not a failed one")
+        XCTAssertTrue(log.methods.isEmpty, "the late answer sends nothing")
+        XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()(), "the next sign-in is not blocked")
+        XCTAssertTrue(viewModel.recentServers.servers.isEmpty)
+    }
+
+    /// Cancel, then another sign-in at once: the first login's page must not close or sign in
+    /// through the second one's sheet.
+    func testAnEarlierLoginsPageLeavesTheNextSheetAlone() async throws {
+        let viewModel = makeViewModel { _ in identityStub }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let first = viewModel.loginAttempt
+        viewModel.cancelWebLogin()
+        viewModel.startSignIn()
+
+        viewModel.loginDidProgress(attempt: first, .failed)
+        XCTAssertNil(viewModel.errorKey)
+        let token = viewModel.loginWillChangeCookies(attempt: first)
+        await viewModel.loginDidFinish(
+            attempt: first, token: token, cookies: [try sessionCookie("fake-earlier-session")],
+            serverURL: try XCTUnwrap(viewModel.pendingServerURL))
+
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
     }
 
     /// An identity the client cannot parse is "signed in, identity unknown", never a blocked

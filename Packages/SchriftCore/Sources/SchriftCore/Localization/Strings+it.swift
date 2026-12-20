@@ -141,6 +141,8 @@ enum Strings_it {
         .connect_recent_servers: "Server recenti",
         .connect_error_invalid_server: "Inserisci un indirizzo del server valido.",
         .connect_error_sign_in_failed: "Impossibile confermare l'accesso. Riprova.",
+        .connect_error_login_page_failed:
+            "Impossibile caricare la pagina di accesso. Controlla l'indirizzo del server e riprova.",
 
         // Reauthentication
         .reauth_title: "Sessione scaduta",

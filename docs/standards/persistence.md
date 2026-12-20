@@ -297,10 +297,11 @@
   `presentsReauthenticationSheet`, not `needsReauthentication`, and appears only
   via `escalateReauthentication(attempt:)`. *When* to escalate is
   `SilentReauthenticationAttempt` (tested, durations injected), fed by
-  `WebLoginView`'s `WebLoginProgress`: stopped off the server for a 2 s grace
-  that any new load cancels (superseded loads — `NSURLErrorCancelled`, WebKit
-  102 — are not stops), a failed confirmation, or the 15 s timeout;
-  `.reachedServer` (reported before the cookie hand-off) disarms both timers.
+  `WebLoginView`'s `WebLoginProgress`: at rest off the server (a finished IdP page
+  or a failed load) for a 2 s grace that any new load cancels (superseded loads —
+  `NSURLErrorCancelled`, WebKit 102 — are not stops), a failed confirmation, or the
+  15 s timeout; `.reachedServer` (reported before the cookie hand-off) disarms both
+  timers.
   Escalation names the attempt and is a no-op unless that silent attempt is
   running, so a late timer can't reopen an answered sheet or escalate a later
   attempt. After one failed silent attempt, or a 401 within
