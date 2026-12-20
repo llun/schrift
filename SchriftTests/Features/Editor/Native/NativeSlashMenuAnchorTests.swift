@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 import XCTest
 
 @testable import Schrift
@@ -42,5 +43,67 @@ final class NativeSlashMenuAnchorTests: XCTestCase {
 
         XCTAssertEqual(
             NativeSlashMenuAnchor.origin(caret: CGRect(x: 20, y: 4, width: 2, height: 22), container: short).y, 0)
+    }
+}
+
+/// B14's other half: the caret the rule is given comes from the text view, which answers in the
+/// document's content coordinates — the canvas places the menu in its visible space — and the
+/// caret is read again on every layout pass so scrolling moves the menu with it. A real
+/// `NativeTextView` in a window over a restored durable replica.
+@MainActor
+final class NativeSlashMenuCaretTests: NativeEditingTestCase {
+    private func host(_ harness: Harness) throws {
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        harness.view.frame = window.bounds
+        window.addSubview(harness.view)
+        window.isHidden = false
+        harness.view.layoutIfNeeded()
+    }
+
+    private func long() -> [BlockNoteBlock] {
+        (0..<40).map { index in
+            paragraph("p\(index)", "Paragraph \(index) with enough words to wrap onto two lines here.")
+        }
+    }
+
+    /// A caret at the end of a long document is on screen: the rect is the caret's place in the
+    /// canvas, not its offset into the content the scroll moved under it.
+    func testTheCaretIsMeasuredInCanvasSpace() async throws {
+        let harness = try await makeHarness(long())
+        addTeardownBlock { await harness.close() }
+        try host(harness)
+        XCTAssertTrue(harness.view.scroll(toBlock: "p39", surface: harness.session.surface))
+        harness.view.layoutIfNeeded()
+        setSelection(harness, NSRange(location: try location(harness.session, "p39", 0), length: 0))
+
+        let caret = try XCTUnwrap(harness.input.slashMenuCaretRect)
+
+        XCTAssertGreaterThan(harness.view.contentOffset.y, 100, "the view is scrolled to the last block")
+        XCTAssertGreaterThanOrEqual(caret.minY, 0, "on screen, not at the document's offset")
+        XCTAssertLessThanOrEqual(caret.maxY, harness.view.bounds.height)
+    }
+
+    /// Scrolling under an open menu moves the caret it is placed by: the layout pass the scroll
+    /// causes reads it again.
+    func testTheCaretFollowsTheScrollWhileTheMenuIsOpen() async throws {
+        let harness = try await makeHarness(long())
+        addTeardownBlock { await harness.close() }
+        try host(harness)
+        var read: [CGRect] = []
+        harness.input.onSlashMenuCaretChange = { rect in
+            if let rect { read.append(rect) }
+        }
+        harness.view.insertText("/")
+        await harness.settle()
+        harness.view.layoutIfNeeded()
+        XCTAssertEqual(harness.input.slashMenuQuery, "", "the menu is open on the empty query")
+        let first = try XCTUnwrap(read.last)
+
+        harness.view.setContentOffset(CGPoint(x: 0, y: harness.view.contentOffset.y + 100), animated: false)
+        harness.view.setNeedsLayout()
+        harness.view.layoutIfNeeded()
+
+        let moved = try XCTUnwrap(read.last)
+        XCTAssertEqual(moved.minY, first.minY - 100, accuracy: 1, "the caret moved up with the scroll")
     }
 }

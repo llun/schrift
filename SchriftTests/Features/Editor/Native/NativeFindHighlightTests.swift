@@ -74,6 +74,115 @@ final class NativeFindHighlightTests: NativeEditingTestCase {
         XCTAssertNil(session.textView.findHighlight)
     }
 
+    /// `text` behind an inline page-link chip ("Roadmap"), written the way the engine writes one:
+    /// find reads the chip as its title, the surface draws one placeholder character for it.
+    private func stateWithChip(behind text: String) throws -> Data {
+        let doc = YDoc(clientID: UInt(Self.seedClientID))
+        defer { doc.destroy() }
+        try doc.applyUpdate(
+            YUpdateDecoder.decode(BlockNoteYjs.encode([paragraph("a", text)], clientID: Self.seedClientID)),
+            origin: .localUser)
+        let engine = DocumentEngine(doc: doc)
+        defer { engine.detach() }
+        let chip = NativeInlineObject.interlink(
+            docID: "11111111-1111-4111-8111-111111111111", blockID: "", title: "Roadmap", disabled: false,
+            trigger: "/")
+        _ = try engine.applyStructural(
+            NativeEditCommand(
+                id: UUID(), baseRevision: engine.revision, blockID: "a",
+                kind: .insertInlineObject(chip, replacing: 0..<0))
+        ) { _ in }
+        return try YStateEncoder.encodeStateAsUpdate(doc)
+    }
+
+    /// The characters the tint covers, in the view's own text.
+    private func tinted(_ session: NativeEditorSession) throws -> String {
+        (session.textView.text as NSString).substring(with: try XCTUnwrap(session.textView.findHighlight))
+    }
+
+    /// A match after a chip — find reads the chip spelled out (its page title) while the surface
+    /// shows one placeholder character, so the tint has to be mapped onto what is really there.
+    func testAMatchAfterAChipTintsTheWordNotTheChipsSpelling() async throws {
+        let harness = try await makeHarness(state: try stateWithChip(behind: "Alpha beta"))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let blocks = await findBlocks(session)
+        let only = try XCTUnwrap(blocks.first)
+
+        session.navigation.showFindHighlight(findHighlight(in: blocks, query: "alpha", matching: only.id))
+
+        XCTAssertEqual(try tinted(session), "Alpha")
+    }
+
+    /// A query that matches the chip's own words tints the chip: it is the character on screen.
+    func testAMatchInsideAChipTintsTheChip() async throws {
+        let harness = try await makeHarness(state: try stateWithChip(behind: "Alpha beta"))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let blocks = await findBlocks(session)
+        let only = try XCTUnwrap(blocks.first)
+
+        session.navigation.showFindHighlight(findHighlight(in: blocks, query: "roadmap", matching: only.id))
+
+        XCTAssertEqual(try tinted(session), AttributedDocumentProjection.attachmentCharacter)
+    }
+
+    /// A match inside a folded toggle is tinted once find's jump has unfolded it: the step asks for
+    /// the tint before the jump, when the block is not laid out yet.
+    func testAMatchInsideAFoldedToggleIsTintedAfterTheJumpUnfoldsIt() async throws {
+        var toggle = heading("t", "Toggle title", toggle: true)
+        toggle.children = [paragraph("kid", "Alpha inside")]
+        let harness = try await makeHarness([paragraph("a", "Intro"), toggle])
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        harness.view.frame = window.bounds
+        window.addSubview(harness.view)
+        window.isHidden = false
+        harness.view.layoutIfNeeded()
+        let blocks = await findBlocks(session)
+        let kid = try XCTUnwrap(blocks.first { $0.text == "Alpha inside" })
+
+        session.navigation.showFindHighlight(findHighlight(in: blocks, query: "alpha", matching: kid.id))
+        XCTAssertNil(session.textView.findHighlight, "folded away: nothing is painted yet")
+
+        let jumped = await session.navigation.jump(to: .block(kid.id))
+        XCTAssertTrue(jumped)
+        let entry = try XCTUnwrap(session.surface.rangeIndex.entry(for: "kid"))
+        XCTAssertEqual(
+            session.textView.findHighlight, NSRange(location: entry.range.location, length: 5),
+            "the unfolded block's match is tinted")
+    }
+
+    /// Off the viewport, TextKit is not asked for rects: the tint waits for the pass that shows it.
+    func testAMatchOutsideTheViewportDrawsNothing() async throws {
+        let harness = try await makeHarness(
+            (0..<40).map { paragraph("p\($0)", "Paragraph \($0) with enough words to wrap onto two lines here.") })
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        harness.view.frame = window.bounds
+        window.addSubview(harness.view)
+        window.isHidden = false
+        harness.view.layoutIfNeeded()
+        let layout = try XCTUnwrap(harness.view.textLayoutManager)
+        // Laid out end to end, so the far block's rects exist and would be placed without the skip.
+        layout.ensureLayout(for: layout.documentRange)
+        let entry = try XCTUnwrap(session.surface.rangeIndex.entry(for: "p39"))
+        let blocks = await findBlocks(session)
+        let last = try XCTUnwrap(blocks.last)
+
+        session.navigation.showFindHighlight(FindMatch(blockID: last.id, range: 0..<9))
+        harness.view.layoutIfNeeded()
+        XCTAssertTrue(harness.view.findHighlightView.tints.isEmpty, "off screen: nothing is placed")
+
+        XCTAssertTrue(harness.view.scroll(toBlock: "p39", surface: session.surface))
+        harness.view.setNeedsLayout()
+        harness.view.layoutIfNeeded()
+        XCTAssertFalse(harness.view.findHighlightView.tints.isEmpty, "scrolled to, the same pass places it")
+        XCTAssertEqual(session.textView.findHighlight?.location, entry.range.location)
+    }
+
     /// The sheet's own cadence: a step re-tints, and a query typed from nothing tints its first
     /// match — the rule the sheet calls on every step and every query.
     func testSteppingThroughMatchesTintsEachInTurn() async throws {

@@ -5,10 +5,12 @@ import UIKit
 /// Painting only, like the collaborator overlay: it never takes touches, focus or the selection,
 /// and it draws from `selectionRects`, so neither storage nor Yjs ever sees it — a temporary
 /// highlight that a patch, a restyle or a composition cannot fight. `range` is in document
-/// offsets; a match scrolled out of view draws nothing, and the next layout pass places it.
+/// offsets; only text the viewport has laid out is asked about, so a match scrolled out of view
+/// draws nothing and costs nothing, and the next layout pass places it.
 @MainActor
 final class NativeFindHighlightView: UIView {
-    private var tints: [UIView] = []
+    /// The tints drawn now, one per visible line of the match (tests read them).
+    private(set) var tints: [UIView] = []
     /// The wash, set from the theme by the text view. A clear one paints nothing visible.
     var tint: UIColor = .clear
 
@@ -25,6 +27,9 @@ final class NativeFindHighlightView: UIView {
     func layout(range: NSRange?, in textView: NativeTextView) {
         frame = textView.bounds
         guard let range, range.length > 0,
+            // Off screen draws nothing, so TextKit is not asked for rects it has not laid out: the
+            // same skip the collaborator overlay makes.
+            textView.visibleTextRange.map({ NSIntersectionRange($0, range).length > 0 }) ?? true,
             let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
             let end = textView.position(from: start, offset: range.length),
             let textRange = textView.textRange(from: start, to: end)

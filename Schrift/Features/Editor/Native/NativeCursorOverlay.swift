@@ -61,7 +61,7 @@ final class NativeCursorOverlay: UIView {
             }
             accessibilityElementsHidden = carets.isEmpty && badges.isEmpty && highlights.isEmpty
         }
-        guard let awareness, let surface, !awareness.places.isEmpty, let visible = visibleRange(textView)
+        guard let awareness, let surface, !awareness.places.isEmpty, let visible = textView.visibleTextRange
         else { return }
         var badgesPerBlock: [String: Int] = [:]
         // Once per pass, not per peer: walking the folds is O(blocks).
@@ -125,17 +125,7 @@ final class NativeCursorOverlay: UIView {
         return .caret(range.location)
     }
 
-    /// TextKit's laid-out viewport as document offsets.
-    private func visibleRange(_ textView: NativeTextView) -> NSRange? {
-        guard let layout = textView.textLayoutManager, let content = layout.textContentManager,
-            let viewport = layout.textViewportLayoutController.viewportRange
-        else { return nil }
-        let start = content.offset(from: content.documentRange.location, to: viewport.location)
-        let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
-        guard start != NSNotFound, end != NSNotFound, end >= start else { return nil }
-        return NSRange(location: start, length: end - start)
-    }
-
+    /// A caret at a document offset, in the text view's content coordinates.
     private func caretRect(_ offset: Int, in textView: NativeTextView) -> CGRect? {
         guard let position = textView.position(from: textView.beginningOfDocument, offset: offset) else { return nil }
         let rect = textView.caretRect(for: position)

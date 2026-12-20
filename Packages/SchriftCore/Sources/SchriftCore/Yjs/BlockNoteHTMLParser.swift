@@ -146,7 +146,7 @@ public enum BlockNoteHTMLParser {
                 })
         }
         guard !rowCopies.isEmpty else { return nil }
-        let table = BlockNoteWriter.Copy.element("table", [("textColor", .string("default"))], rowCopies)
+        let table = BlockNoteWriter.Copy.element("table", BlockNoteWriter.tableAttrs, rowCopies)
         return .element("blockContainer", [("id", .string(id))], [table])
     }
 

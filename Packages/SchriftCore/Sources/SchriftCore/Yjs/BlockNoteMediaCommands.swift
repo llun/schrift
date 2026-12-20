@@ -340,8 +340,9 @@ extension BlockNoteWriter {
     }
 
     /// The slash menu's Table item: an empty `rows` × `columns` table, the first row
-    /// `tableHeader` when `headerRow` (BlockNote's own default table), each cell one empty
-    /// `tableParagraph` — the shape `TableGrid` reads as familiar, so the table editor opens it.
+    /// `tableHeader` when `headerRow`, each cell one empty `tableParagraph` — the attributes the
+    /// schema's own defaults and the HTML paste path write (`textColor` on the table,
+    /// `TableModel.Cell.empty` on every cell), so the table editor reads it as familiar and opens it.
     ///
     /// `replacing` swaps the paragraph element inside `item`'s container for the table (the
     /// container keeps its id), otherwise a new container `blockID` goes after `item` in `group`.
@@ -354,7 +355,8 @@ extension BlockNoteWriter {
     ) throws -> Data {
         guard case .type(let container) = item.content else { throw Error.unsupportedBlockType("table") }
         return try transaction { tx in
-            let table = Copy.element("table", [], Self.tableRows(rows: rows, columns: columns, headerRow: headerRow))
+            let table = Copy.element(
+                "table", Self.tableAttrs, Self.tableRows(rows: rows, columns: columns, headerRow: headerRow))
             let inserted: YItem
             if replacing {
                 guard let element = children(container).first, case .type(let paragraph) = element.content else {
@@ -375,17 +377,24 @@ extension BlockNoteWriter {
         }
     }
 
-    /// `rows` × `columns` `tableRow` copies, the first row `tableHeader`: `tableCell`'s and
-    /// `tableHeader`'s documented default spans, one empty `tableParagraph` in each.
+    /// The `table` element's own attributes, as the HTML paste path writes them.
+    static let tableAttrs: [(key: String, value: YAnyValue)] = [("textColor", .string("default"))]
+
+    /// `rows` × `columns` `tableRow` copies, the first row `tableHeader`: every cell the attributes
+    /// `TableModel.Cell.empty` writes (spans and BlockNote's colour and alignment defaults), with
+    /// one empty `tableParagraph` in each.
     static func tableRows(rows: Int, columns: Int, headerRow: Bool) -> [Copy] {
-        let span: [(key: String, value: YAnyValue)] = [("colspan", .int(1)), ("rowspan", .int(1))]
-        return (0..<max(0, rows)).map { row in
+        (0..<max(0, rows)).map { row in
             .element(
                 "tableRow", [],
                 (0..<max(0, columns)).map { _ in
-                    .element(
-                        row == 0 && headerRow ? "tableHeader" : "tableCell", span,
-                        [.element("tableParagraph", [], [])])
+                    let cell = TableModel.Cell.empty(row == 0 && headerRow ? "tableHeader" : "tableCell")
+                    return .element(
+                        cell.node, TableModel.ordered(cell.attrs),
+                        cell.paragraphs.compactMap { paragraph in
+                            if case .copy(let copy) = paragraph { return copy }
+                            return nil
+                        })
                 })
         }
     }

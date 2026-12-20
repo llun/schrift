@@ -2779,15 +2779,30 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return 0..<caret
     }
 
-    /// The caret's rect in the text view's own coordinates, for the Mac's caret-anchored slash
+    /// The caret's rect in the canvas's visible coordinates, for the Mac's caret-anchored slash
     /// menu (B14): nil for a selection, for a view with no caret placed, or one not in a window.
+    ///
+    /// `caretRect(for:)` answers in the text view's *content* coordinates — scroll offset and
+    /// content insets included — and the overlay is placed in the canvas's visible space, which
+    /// the text view's frame is: the bounds' origin comes off.
     var slashMenuCaretRect: CGRect? {
         guard let view, view.window != nil, view.selectedRange.length == 0,
             let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
         else { return nil }
         let rect = view.caretRect(for: position)
         guard !rect.isNull, !rect.isInfinite, !rect.isEmpty else { return nil }
-        return rect
+        return rect.offsetBy(dx: -view.bounds.minX, dy: -view.bounds.minY)
+    }
+
+    /// Where the Mac's caret-anchored menu goes, read again on every query change and on every
+    /// layout pass while it is open, so scrolling moves it with the caret (B14).
+    @ObservationIgnored var onSlashMenuCaretChange: ((CGRect?) -> Void)?
+
+    /// After a layout pass of the text view: with the caret-anchored menu open, its caret has
+    /// moved if the view scrolled.
+    func textViewDidLayout() {
+        guard slashMenuQuery != nil else { return }
+        onSlashMenuCaretChange?(slashMenuCaretRect)
     }
 
     /// The slash items this editor can apply, in `allSlashMenuItems`' order,

@@ -434,4 +434,11 @@ final class PagesDrawerPanTests: XCTestCase {
         XCTAssertTrue(PagesDrawerInsets.scrimSafeAreaEdges.contains(.horizontal))
         XCTAssertFalse(PagesDrawerInsets.scrimSafeAreaEdges.contains(.top), "the toolbar stays legible")
     }
+
+    /// Only the top is measured through, so every other edge keeps its inset: the footer above the
+    /// home indicator, landscape content clear of the notch, the rows above the keyboard (which is
+    /// no part of `.container` either).
+    func testEveryOtherSafeAreaIsKept() {
+        XCTAssertEqual(PagesDrawerInsets.ignoredSafeAreaEdges, .top)
+    }
 }

@@ -364,12 +364,17 @@ func pagesDrawerRunsAlongside(_ other: UIGestureRecognizer) -> Bool {
 ///
 /// The drawer is an overlay on the editor, whose canvas runs under the navigation bar: pinned to
 /// the overlay's top edge the panel drew up behind the toolbar and cut through the Share button.
-/// Both the panel and the shade now begin below the top safe area — the toolbar stays whole — and
-/// still run to the bottom edge, where the shade belongs under the home indicator.
+/// Both the panel and the shade now begin below the top safe area — the toolbar stays whole —
+/// while the bottom (the home indicator, the keyboard) and the sides (a notch in landscape) keep
+/// their insets, so the footer and the rows stay clear of them.
 enum PagesDrawerInsets {
     /// The panel's top inset in a hosting view whose top safe area is `safeAreaTop`. A negative
     /// inset (never produced by the system, but a value a test can hand in) reads as none.
     static func top(safeAreaTop: CGFloat) -> CGFloat { max(0, safeAreaTop) }
+
+    /// The safe area the panel is measured through: the top only. The bottom and the sides are
+    /// respected, and the keyboard is not part of `.container` at all.
+    static let ignoredSafeAreaEdges: Edge.Set = .top
 
     /// The edges the scrim's `.ignoresSafeArea` may reach past: the bottom and the sides, never
     /// the top.
@@ -496,13 +501,14 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
             }
             .overlay {
                 if isMounted {
-                    // Measured full-bleed so the insets read before the drawer is padded: the
-                    // panel then starts below the toolbar (B5).
+                    // Measured through the top safe area only, so the inset reads before the drawer
+                    // is padded and the panel then starts below the toolbar (B5). Every other edge
+                    // keeps its safe area: the footer stays above the home indicator.
                     GeometryReader { proxy in
                         drawer(progress, handlers)
                             .padding(.top, PagesDrawerInsets.top(safeAreaTop: proxy.safeAreaInsets.top))
                     }
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(.container, edges: PagesDrawerInsets.ignoredSafeAreaEdges)
                     .onAppear(perform: runPendingEntrance)
                 }
             }

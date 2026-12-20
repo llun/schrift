@@ -4,10 +4,10 @@ import XCTest
 @testable import Schrift
 @testable import SchriftCore
 
-/// B7: the slash menu's **Table** item. The engine writes BlockNote's own small table — three
-/// columns, two rows, the first a header row — in place of the emptied "/query" paragraph, and the
-/// existing table editor opens it. Every assertion reads the replica, so the structure checked is
-/// the one that saves and syncs, not a rendering of it.
+/// B7: the slash menu's **Table** item. The engine writes the table the schema's own defaults and
+/// the HTML paste path write — three columns, two rows, the first a header row — in place of the
+/// emptied "/query" paragraph, and the existing table editor opens it. Every assertion reads the
+/// replica, so the structure checked is the one that saves and syncs, not a rendering of it.
 @MainActor
 final class NativeTableInsertTests: NativeEditingTestCase {
     /// Types "/tab" and picks the Table item, as the slash menu does.
@@ -22,6 +22,24 @@ final class NativeTableInsertTests: NativeEditingTestCase {
     private func tables(_ session: NativeEditorSession) async -> [String: TableGrid] {
         let read: [String: TableGrid]? = await session.replicaDoc { TableGrid.tables(in: $0) }
         return read ?? [:]
+    }
+
+    /// The table's own `textColor`, as the replica holds it.
+    private func tableAttrs(_ session: NativeEditorSession, _ blockID: String) async -> [ProjectedProp] {
+        let attrs: [ProjectedProp]? = await session.replicaDoc { doc -> [ProjectedProp] in
+            guard let root = doc.share[BlockNoteYjs.fragmentField],
+                case .type(let group)? = YBlockProjection.children(of: root, includeFormats: false).first?.content
+            else { return [] }
+            for item in YBlockProjection.children(of: group, includeFormats: false) {
+                guard case .type(let container) = item.content, BlockIndex.blockID(of: container) == blockID,
+                    case .type(let table)? = YBlockProjection.children(of: container, includeFormats: false)
+                        .first?.content
+                else { continue }
+                return YBlockProjection.props(of: table) ?? []
+            }
+            return []
+        }
+        return attrs ?? []
     }
 
     func testTheSlashItemInsertsASmallTableWithAHeaderRow() async throws {
@@ -45,6 +63,15 @@ final class NativeTableInsertTests: NativeEditingTestCase {
         XCTAssertTrue(
             grid.rows.flatMap { $0 }.allSatisfy { $0.paragraphs.count == 1 && $0.paragraphs[0].runs.isEmpty },
             "every cell holds one empty paragraph")
+        // The attributes the rest of the writer uses: the shape a reopened table keeps, not one
+        // whose cells have lost BlockNote's colour and alignment defaults.
+        let cells = grid.rows.flatMap { $0 }
+        XCTAssertTrue(cells.allSatisfy { $0.string("backgroundColor") == "default" }, "the cell fill default")
+        XCTAssertTrue(cells.allSatisfy { $0.string("textColor") == "default" }, "the cell text colour default")
+        XCTAssertTrue(cells.allSatisfy { $0.string("textAlignment") == "left" }, "the cell alignment default")
+        let attrs = await tableAttrs(session, tableID)
+        let textColor = attrs.first { $0.key == "textColor" }?.value
+        XCTAssertEqual(textColor, YAnyValue.string("default"), "the table's own text colour")
         // The existing table editor opens it: the shape it types into is the shape written here.
         let table = await session.openTable(tableID)
         XCTAssertNotNil(table, "the table editor opens the new table")

@@ -110,8 +110,10 @@ struct DocumentOutlineSheet: View {
             currentMatchID = found.first
             if let first = found.first { (onQueryMatch ?? onScroll)(.block(first)) }
             announceMatch(position: found.isEmpty ? nil : 0, count: found.count)
+            // Every query re-tints, not only one that moved to another block: typing on in the same
+            // block lengthens the match, and the tint has to follow the query.
+            publishHighlight()
         }
-        .onChange(of: currentMatchID) { _, _ in publishHighlight() }
         .onChange(of: blocks) { _, _ in
             // The text was edited (or a peer's change arrived) and the words under the tint are not
             // the ones it marked: it goes until the reader picks a match again.
@@ -164,6 +166,8 @@ struct DocumentOutlineSheet: View {
     private func step(_ delta: Int, matches: [UUID], from position: Int?) {
         guard let index = steppedMatchIndex(from: position, by: delta, count: matches.count) else { return }
         currentMatchID = matches[index]
+        // Re-tint on every step: one match wraps back onto itself, and an edit cleared the last tint.
+        publishHighlight()
         onScroll(.block(matches[index]))
         announceMatch(position: index, count: matches.count)
     }

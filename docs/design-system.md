@@ -1991,16 +1991,23 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > - **Find marks the word it steps to.** The "In this document" sheet's find already
 >   scrolled to a match; it now also tints it (`NativeFindHighlightView`, over the
 >   text, under the collaborators' carets). The tint is a **temporary** highlight:
->   it clears when find closes and when the text it marks is edited, and a new
->   query or step re-tints. It is painted, never an attribute on the text, so no
->   style, patch or composition can leave it behind and nothing reaches the
->   document. On the Mac, Return in the find field steps to the next match and the
->   Edit menu carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
+>   it clears when find closes and when the text it marks is edited, and every
+>   change of the query and every step re-tints — including a match inside a folded
+>   toggle, which the jump unfolds before the tint lands. A match beside an inline
+>   chip is mapped onto the characters the surface shows, where the chip is one
+>   character and find reads it spelled out. It is painted, never an attribute on
+>   the text, so no style, patch or composition can leave it behind and nothing
+>   reaches the document. On the Mac, Return in the find field steps to the next
+>   match (the field keeps focus, so a second Return steps again) and the Edit menu
+>   carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
 >   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
 > - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
 >   the navigation bar intact above it instead of running up behind it, which had
->   cut the Share button in half. Both the panel and the shade are inset by the top
->   safe area and still run to the bottom edge.
+>   cut the Share button in half. Only the top safe area is measured through
+>   (`PagesDrawerInsets.ignoredSafeAreaEdges`); every other edge keeps its inset, so
+>   the footer stays above the home indicator, landscape content clear of the notch
+>   and the rows above the keyboard. The shade still reaches the sides and the
+>   bottom.
 > - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
 >   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
 >   buttons now sit at the end of the floating bar, enabled from the editor's own
@@ -2021,5 +2028,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > - **On the Mac the slash menu opens at the caret.** Docked above the keyboard it sat
 >   at the far bottom of the window, unrelated to the line being typed; there it is now
 >   a 280pt popover beside the caret (`NativeSlashMenuAnchor`: below the line when it
->   fits, above it otherwise, clamped inside the canvas), and it falls back to the docked
->   position when there is no caret rect to anchor to. iPhone and iPad are unchanged.
+>   fits, above it otherwise, clamped inside the canvas). The caret is read in the
+>   canvas's visible coordinates — `caretRect(for:)` answers in the text view's content
+>   space — and again on every layout pass while the menu is open, so scrolling moves it
+>   with the caret. With no caret rect to anchor to it falls back to the docked position.
+>   iPhone and iPad are unchanged.

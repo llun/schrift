@@ -1162,17 +1162,23 @@ classic-editor fallback.
   relocates TextKit's viewport rather than laying out the document. A jump never writes the
   replica or moves the selection. Closing the sheet with a caret in an early paragraph does not
   scroll the jump back to the caret (UIKit hands focus back without a selection change);
-  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks what it stepped to (B4).** A step — and the query that starts the search — also
+  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks what it stepped to (B4).** A step — and every change of the query, not only one that moves to another block — also
   tints the matched word: `findMatchRange` is its UTF-16 range in the block's displayed text (the
-  same case- and diacritic-insensitive match `findMatchingBlockIDs` uses) and
-  `NativeDocumentNavigation.showFindHighlight` maps it to document offsets
-  (`rangeIndex.documentRange`). The tint is a painting overlay (`NativeFindHighlightView`, built
-  from the view's own `selectionRects`), never a text attribute: a patch, a restyle or a
-  composition never has to fight it and nothing it draws can reach Yjs. It clears on the next
+  same case- and diacritic-insensitive match `findMatchingBlockIDs` uses), and
+  `NativeDocumentNavigation.showFindHighlight` maps it through
+  `NativeNavigationEntry.displayedRange` — find reads an inline chip spelled out (a page title,
+  `@name`, the math source) where the surface shows one placeholder character, so a match after a
+  chip moves back by the chip's extra length and a match inside one becomes the chip itself — then
+  to document offsets (`rangeIndex.documentRange`). The tint is a painting overlay
+  (`NativeFindHighlightView`, built from the view's own `selectionRects`, and only for a range the
+  viewport has laid out), never a text attribute: a patch, a restyle or a composition never has to
+  fight it and nothing it draws can reach Yjs. It clears on the next
   delivered patch (`documentChanged`), when find closes (`isOutlinePresented` going false covers
   the sheet's dismiss and every navigation) and when the sheet's block list changes — nil, a
-  blank query, a query with no match, and a match inside a folded toggle paint nothing. On the
-  Mac, Return in the find field and ⌘G / ⇧⌘G step through the same `steppedMatchIndex` wrap; the
+  blank query and a query with no match paint nothing, and a match inside a folded toggle paints
+  once the jump has unfolded it (`jump` re-applies the match it was asked for after `reveal`). On the
+  Mac, Return in the find field (which keeps focus, so a second Return steps again) and ⌘G / ⇧⌘G
+  step through the same `steppedMatchIndex` wrap; the
   two Edit-menu items read `findNextInDocument`/`findPreviousInDocument`, which the sheet
   publishes only while it is up, so ⌘G keeps its system meaning elsewhere.
   **Continue reading** is the reading-position session keyed by the
@@ -1372,16 +1378,19 @@ classic-editor fallback.
   `.insertTable(ids:removing:)` on the "/query" paragraph, prepared whole by
   `DocumentEngine.prepareInsertTable` before arming: `ids` holds the table block's id and the
   trailing paragraph's, one of them spare, and the shape is `DocumentEngine.insertTableShape`
-  (3 columns × 2 rows, the first row a header). `BlockNoteWriter.insertTable` writes BlockNote's
-  own table — `blockContainer` → `table` → `tableRow` → `tableHeader`/`tableCell`
-  (`colspan`/`rowspan` 1) → one empty `tableParagraph` — replacing the emptied paragraph in place
+  (3 columns × 2 rows, the first row a header). `BlockNoteWriter.insertTable` writes the table the
+  schema's defaults spell — `blockContainer` → `table` (`textColor` `default`) → `tableRow` →
+  `tableHeader`/`tableCell` (`TableModel.Cell.empty`: spans 1, `backgroundColor`/`textColor`
+  `default`, `textAlignment` `left`, the attributes the HTML paste path writes too) → one empty
+  `tableParagraph` — replacing the emptied paragraph in place
   (its id kept) or after it, plus the trailing paragraph `needsTrailingParagraph` asks for when
   nothing below takes text; the caret lands where the web's does, below the table
   (`mediaInsertCaret`). A table is root-only (`rootOnlyNodes`) with no shadow below the root, so a
   nested paragraph, a column's paragraph and a table's own cell paragraphs refuse it — as media
   does. The written table is `familiar` to `TableGrid`, so the existing table editor opens it and
   its cells type like any other (PR11a). Tests: `NativeTableInsertTests` (the structure through
-  the replica, the header row, the id kept on a replace, undo as one step, the nested refusal) and
+  the replica, the header row, the cell and table defaults, the id kept on a replace, undo as one
+  step, the nested refusal) and
   `SlashMenuTests` (the item, its keywords, offline).
 
 - **PR11c CellSelection, clipboard, VoiceOver, scale.** **Commands** (`BlockNoteTableCommands`):

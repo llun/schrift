@@ -27,7 +27,12 @@ struct SearchField: View {
             TextField(placeholder, text: $text)
                 .font(DocsPlatform.isMac ? DocsFont.footnote : DocsFont.callout)
                 .focused($isFocused)
-                .onSubmit { onSubmit?() }
+                .onSubmit {
+                    onSubmit?()
+                    // Return must not drop the field: the next Return steps to the next match.
+                    // Deferred like `autoFocus`, so the focus is taken back after Return's own.
+                    DispatchQueue.main.async { isFocused = true }
+                }
             if !text.isEmpty {
                 IconButton(icon: .cancel, label: loc[.common_clear_search], size: .small, filled: true) {
                     text = ""

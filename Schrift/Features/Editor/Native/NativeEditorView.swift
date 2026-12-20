@@ -240,8 +240,8 @@ struct NativeEditorView: View {
                 )
                 .overlay(alignment: .topLeading) {
                     // The Mac's slash menu, at the caret it was typed at (B14). Its overlay shares
-                    // the canvas's frame, and the text view fills the canvas, so the caret rect
-                    // needs no conversion.
+                    // the canvas's frame, and `slashMenuCaretRect` answers in that same visible
+                    // space, so the caret rect needs no conversion here.
                     if DocsPlatform.isMac, isEditing, let input = session.input,
                         let query = input.slashMenuQuery, let caret = slashMenuAnchor
                     {
@@ -395,7 +395,8 @@ struct NativeEditorView: View {
             openMedia = NativeMediaRequest(id: id)
         }
         .onChange(of: session.input?.slashMenuQuery) { _, query in
-            // The Mac's slash menu opens at the caret it was typed at (B14).
+            // The Mac's slash menu opens at the caret it was typed at (B14), and a scroll while it
+            // is up moves that caret (`NativeInputCoordinator.textViewDidLayout`).
             slashMenuAnchor = query == nil ? nil : session.input?.slashMenuCaretRect
         }
         .onChange(of: session.input?.requestedSource) { _, request in
@@ -417,6 +418,7 @@ struct NativeEditorView: View {
             checklistSettling.removeAll()
             session.input?.onRequestLinkEdit = { linkTarget = $0 }
             session.input?.onDone = { onExitEditing?() }
+            session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
             // On the Mac, Escape also finishes editing once no picker, table or column claims it.
             if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
             syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
