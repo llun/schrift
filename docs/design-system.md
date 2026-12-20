@@ -498,7 +498,9 @@
 > editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
-> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
+> floating glass bar at the bottom; the slash menu opens at the caret there instead (it
+> stays docked on iPhone and iPad, where a thumb expects it), and the inline pickers stay
+> at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
@@ -952,7 +954,10 @@
 >
 > **Deviation:** the drawer sits below the navigation bar rather than covering
 > the full height as the mock does, so the toolbar (and its back button) stays
-> reachable while the tree is open. **Still deferred:** breadcrumbs, for the
+> reachable while the tree is open. The panel and its scrim are both inset by the
+> top safe area (`PagesDrawerInsets`); pinned to the overlay's top edge the panel
+> drew up *behind* the bar and cut through the Share button, so the inset is the
+> requirement, not a preference. **Still deferred:** breadcrumbs, for the
 > reason recorded in the previous amendment — the API exposes no ancestors
 > route, and the tree drawer does not change that.
 
@@ -1978,3 +1983,43 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > spacing (`EditorBlockMetrics.leading`), so they draw the same line pitch and
 > inter-block gaps. `ReadingRhythmTests` pins the tokens, projection attributes,
 > surface agreement and caret/selection hit-testing.
+
+> **Revised: 2026-12-20 (find marks its match, the drawer clears the toolbar,
+> Undo/Redo on iPhone and iPad, Table in the slash menu, the Mac's slash menu at
+> the caret).**
+>
+> - **Find marks the word it steps to.** The "In this document" sheet's find already
+>   scrolled to a match; it now also tints it (`NativeFindHighlightView`, over the
+>   text, under the collaborators' carets). The tint is a **temporary** highlight:
+>   it clears when find closes and when the text it marks is edited, and a new
+>   query or step re-tints. It is painted, never an attribute on the text, so no
+>   style, patch or composition can leave it behind and nothing reaches the
+>   document. On the Mac, Return in the find field steps to the next match and the
+>   Edit menu carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
+>   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
+> - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
+>   the navigation bar intact above it instead of running up behind it, which had
+>   cut the Share button in half. Both the panel and the shade are inset by the top
+>   safe area and still run to the bottom edge.
+> - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
+>   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
+>   buttons now sit at the end of the floating bar, enabled from the editor's own
+>   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
+>   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
+>   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
+>   in the bundled subset, so it is the undo arrow mirrored — the same licence the
+>   bar already takes with the turned-over `expand_more` chevron. The Mac keeps its
+>   Edit menu and adds nothing.
+> - **Table is a slash item.** The web's Table entry inserts a small table — three
+>   columns, two rows, the first a header row — that the existing table editor opens
+>   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)
+>   or follows it, with an empty paragraph below when nothing else takes text, so the
+>   caret lands below the table. It writes through the engine's journal like every
+>   other edit: it syncs and undoes as one step. The bundled icon subset has no grid
+>   glyph, so the row borrows the two-pane `content_copy` the Columns items use — the
+>   label carries the meaning until the font is re-subsetted.
+> - **On the Mac the slash menu opens at the caret.** Docked above the keyboard it sat
+>   at the far bottom of the window, unrelated to the line being typed; there it is now
+>   a 280pt popover beside the caret (`NativeSlashMenuAnchor`: below the line when it
+>   fits, above it otherwise, clamped inside the canvas), and it falls back to the docked
+>   position when there is no caret rect to anchor to. iPhone and iPad are unchanged.

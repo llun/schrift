@@ -287,6 +287,7 @@ public enum Strings_en {
         .editor_slash_toggle_heading: "Toggle heading",
         .editor_slash_two_columns: "Two columns",
         .editor_slash_three_columns: "Three columns",
+        .editor_slash_table: "Table",
         .editor_slash_divider: "Divider",
         .editor_slash_photo: "Photo",
 
@@ -297,6 +298,8 @@ public enum Strings_en {
         .editor_format_attach: "Attach",
         .editor_format_indent: "Indent",
         .editor_format_outdent: "Outdent",
+        .editor_format_undo: "Undo",
+        .editor_format_redo: "Redo",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Add link",

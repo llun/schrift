@@ -285,6 +285,7 @@ enum Strings_pt {
         .editor_slash_toggle_heading: "Título expansível",
         .editor_slash_two_columns: "Duas colunas",
         .editor_slash_three_columns: "Três colunas",
+        .editor_slash_table: "Tabela",
         .editor_slash_divider: "Divisor",
         .editor_slash_photo: "Fotografia",
 
@@ -295,6 +296,8 @@ enum Strings_pt {
         .editor_format_attach: "Anexar",
         .editor_format_indent: "Aumentar avanço",
         .editor_format_outdent: "Diminuir avanço",
+        .editor_format_undo: "Desfazer",
+        .editor_format_redo: "Refazer",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Adicionar link",

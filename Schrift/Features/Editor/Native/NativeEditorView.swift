@@ -73,6 +73,9 @@ struct NativeEditorView: View {
     @State private var lastColumns: String?
     /// A find or outline result in a column, opened once the outline has gone (PR12c).
     @State private var pendingColumnJump: ColumnJump?
+    /// Where the Mac's slash menu opens: the caret's rect in the text canvas, captured when the
+    /// menu appears (B14). Nil anchors it to the bottom inset instead.
+    @State private var slashMenuAnchor: CGRect?
     /// The media block whose inspector is open, and the document's uploads (PR13a).
     @State private var openMedia: NativeMediaRequest?
     /// The focused source block or inline `<math>` editor currently open (PR14).
@@ -235,6 +238,26 @@ struct NativeEditorView: View {
                         handleCheckboxToggle(blockID: blockID)
                     }
                 )
+                .overlay(alignment: .topLeading) {
+                    // The Mac's slash menu, at the caret it was typed at (B14). Its overlay shares
+                    // the canvas's frame, and the text view fills the canvas, so the caret rect
+                    // needs no conversion.
+                    if DocsPlatform.isMac, isEditing, let input = session.input,
+                        let query = input.slashMenuQuery, let caret = slashMenuAnchor
+                    {
+                        GeometryReader { proxy in
+                            let origin = NativeSlashMenuAnchor.origin(
+                                caret: caret, container: CGRect(origin: .zero, size: proxy.size))
+                            SlashMenuView(query: query, available: input.slashItems) { item in
+                                input.applySlashItem(item)
+                            }
+                            .frame(width: NativeSlashMenuAnchor.width)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .offset(x: origin.x, y: origin.y)
+                        }
+                        .accessibilityIdentifier("nativeEditor.slashMenu.atCaret")
+                    }
+                }
                 .id(ObjectIdentifier(session))
             }
         }
@@ -268,11 +291,15 @@ struct NativeEditorView: View {
                             // The slash menu, offering only what this editor can apply;
                             // each choice is one durable type change.
                             if let query = input.slashMenuQuery {
-                                SlashMenuView(query: query, available: input.slashItems) { item in
-                                    input.applySlashItem(item)
+                                // On the Mac it opens at the caret instead (B14); with no caret to
+                                // anchor to, it stays here, docked above the keyboard's place.
+                                if !DocsPlatform.isMac || slashMenuAnchor == nil {
+                                    SlashMenuView(query: query, available: input.slashItems) { item in
+                                        input.applySlashItem(item)
+                                    }
+                                    .padding(.horizontal, DocsSpacing.gutter)
+                                    .padding(.bottom, DocsSpacing.space2xs)
                                 }
-                                .padding(.horizontal, DocsSpacing.gutter)
-                                .padding(.bottom, DocsSpacing.space2xs)
                             } else {
                                 NativeInlinePickerHost(input: input)
                             }
@@ -367,6 +394,10 @@ struct NativeEditorView: View {
             session.input?.requestedMedia = nil
             openMedia = NativeMediaRequest(id: id)
         }
+        .onChange(of: session.input?.slashMenuQuery) { _, query in
+            // The Mac's slash menu opens at the caret it was typed at (B14).
+            slashMenuAnchor = query == nil ? nil : session.input?.slashMenuCaretRect
+        }
         .onChange(of: session.input?.requestedSource) { _, request in
             // The slash menu's new `mathBlock` or inline `<math>` chip opens immediately.
             guard let request else { return }
@@ -420,7 +451,9 @@ struct NativeEditorView: View {
                     }
                 },
                 onSelectHeading: { jump(.block($0)) },
-                onQueryMatch: { target in jump(target, deliberate: false) })
+                onQueryMatch: { target in jump(target, deliberate: false) },
+                // Find marks the word it stepped to, and clears on a close or an edit (B4).
+                onHighlight: { match in session.navigation.showFindHighlight(match) })
         )
         .onChange(of: isOutlinePresented) { _, presented in
             session.navigation.isOutlinePresented = presented
@@ -870,6 +903,29 @@ struct NativeFormattingBar: View {
             button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
                 MaterialSymbol(.format_indent_increase, size: 20, scales: false)
             }
+            // iPhone and iPad have no menu bar or ⌘Z: a block, a table row or a whole selection
+            // deleted in one command would otherwise have no way back but the shake gesture.
+            if !DocsPlatform.isMac {
+                history
+            }
+        }
+    }
+
+    /// Undo and Redo, enabled from the editor's history — the same state UIKit's own undo route
+    /// reads (`NativeUndoManager`). Each is one durable step on the engine.
+    private var history: some View {
+        Group {
+            button(id: "undo", label: loc[.editor_format_undo], isOn: false, action: { input.undo() }) {
+                MaterialSymbol(.undo, size: 20, scales: false)
+            }
+            .opacity(input.canUndo ? 1 : 0.4)
+            .disabled(!input.canUndo)
+            button(id: "redo", label: loc[.editor_format_redo], isOn: false, action: { input.redo() }) {
+                // No redo glyph in the bundled icon subset: the undo arrow turned round.
+                MaterialSymbol(.undo, size: 20, scales: false).scaleEffect(x: -1)
+            }
+            .opacity(input.canRedo ? 1 : 0.4)
+            .disabled(!input.canRedo)
         }
     }
 

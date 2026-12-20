@@ -339,6 +339,57 @@ extension BlockNoteWriter {
         }
     }
 
+    /// The slash menu's Table item: an empty `rows` × `columns` table, the first row
+    /// `tableHeader` when `headerRow` (BlockNote's own default table), each cell one empty
+    /// `tableParagraph` — the shape `TableGrid` reads as familiar, so the table editor opens it.
+    ///
+    /// `replacing` swaps the paragraph element inside `item`'s container for the table (the
+    /// container keeps its id), otherwise a new container `blockID` goes after `item` in `group`.
+    /// When `paragraphID` is non-nil an empty paragraph follows it, so the document carries on
+    /// below the table. One transaction.
+    @discardableResult
+    public func insertTable(
+        at item: YItem, in group: YType, replacing: Bool, blockID: String, paragraphID: String?, rows: Int,
+        columns: Int, headerRow: Bool
+    ) throws -> Data {
+        guard case .type(let container) = item.content else { throw Error.unsupportedBlockType("table") }
+        return try transaction { tx in
+            let table = Copy.element("table", [], Self.tableRows(rows: rows, columns: columns, headerRow: headerRow))
+            let inserted: YItem
+            if replacing {
+                guard let element = children(container).first, case .type(let paragraph) = element.content else {
+                    throw Error.malformedBlock(blockID)
+                }
+                element.delete(tx)
+                _ = try insertCopy(tx, table, into: container, after: nil)
+                inserted = item
+            } else {
+                let copy = Copy.element("blockContainer", [("id", .string(blockID))], [table])
+                inserted = try insertCopy(tx, copy, into: group, after: item)
+            }
+            guard let paragraphID else { return }
+            let paragraph = Copy.element(
+                "blockContainer", [("id", .string(paragraphID))],
+                [.element("paragraph", schemas["paragraph"] ?? [], [])])
+            _ = try insertCopy(tx, paragraph, into: group, after: inserted)
+        }
+    }
+
+    /// `rows` × `columns` `tableRow` copies, the first row `tableHeader`: `tableCell`'s and
+    /// `tableHeader`'s documented default spans, one empty `tableParagraph` in each.
+    static func tableRows(rows: Int, columns: Int, headerRow: Bool) -> [Copy] {
+        let span: [(key: String, value: YAnyValue)] = [("colspan", .int(1)), ("rowspan", .int(1))]
+        return (0..<max(0, rows)).map { row in
+            .element(
+                "tableRow", [],
+                (0..<max(0, columns)).map { _ in
+                    .element(
+                        row == 0 && headerRow ? "tableHeader" : "tableCell", span,
+                        [.element("tableParagraph", [], [])])
+                })
+        }
+    }
+
     /// Inserts one or more empty media blocks at `item` in `group` inside a
     /// single Yjs transaction.
     ///

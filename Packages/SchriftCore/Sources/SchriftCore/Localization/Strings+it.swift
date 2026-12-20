@@ -285,6 +285,7 @@ enum Strings_it {
         .editor_slash_toggle_heading: "Intestazione espandibile",
         .editor_slash_two_columns: "Due colonne",
         .editor_slash_three_columns: "Tre colonne",
+        .editor_slash_table: "Tabella",
         .editor_slash_divider: "Divisore",
         .editor_slash_photo: "Foto",
 
@@ -295,6 +296,8 @@ enum Strings_it {
         .editor_format_attach: "Allega",
         .editor_format_indent: "Aumenta rientro",
         .editor_format_outdent: "Riduci rientro",
+        .editor_format_undo: "Annulla",
+        .editor_format_redo: "Ripeti",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Aggiungi link",

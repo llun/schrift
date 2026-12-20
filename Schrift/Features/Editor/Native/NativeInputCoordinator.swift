@@ -2705,6 +2705,17 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 refusal: .native_editor_input_unavailable,
                 retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
         }
+        // A table (B7): the engine decides replace or insert after, and its shape.
+        if case .table = item.action {
+            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
+                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            else { return false }
+            let ids = [UUID().uuidString, UUID().uuidString]
+            return applyStructural(
+                entry.blockID, .insertTable(ids: ids, removing: token),
+                refusal: .native_editor_input_unavailable,
+                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+        }
         guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
             let type = Self.slashType(item.action),
             let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
@@ -2768,6 +2779,17 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return 0..<caret
     }
 
+    /// The caret's rect in the text view's own coordinates, for the Mac's caret-anchored slash
+    /// menu (B14): nil for a selection, for a view with no caret placed, or one not in a window.
+    var slashMenuCaretRect: CGRect? {
+        guard let view, view.window != nil, view.selectedRange.length == 0,
+            let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
+        else { return nil }
+        let rect = view.caretRect(for: position)
+        guard !rect.isNull, !rect.isInfinite, !rect.isEmpty else { return nil }
+        return rect
+    }
+
     /// The slash items this editor can apply, in `allSlashMenuItems`' order,
     /// with the native-only toggles after Heading 3 and the checklist.
     static let slashItems =
@@ -2777,7 +2799,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             case "checklist": [item, toggleListSlashItem]
             default: [item]
             }
-        } + [twoColumnsSlashItem, threeColumnsSlashItem] + mediaSlashItems + sourceSlashItems
+        } + [twoColumnsSlashItem, threeColumnsSlashItem, tableSlashItem] + mediaSlashItems + sourceSlashItems
 
     /// Slash items offered for this surface, adding `"Link a page"` when
     /// `inlinePickerSource?.canInsertPageLink()` is enabled.

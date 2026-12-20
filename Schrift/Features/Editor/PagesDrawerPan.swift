@@ -360,6 +360,22 @@ func pagesDrawerRunsAlongside(_ other: UIGestureRecognizer) -> Bool {
 
 // MARK: - Presentation decisions
 
+/// Where the Pages drawer starts, and what its scrim may cover (B5).
+///
+/// The drawer is an overlay on the editor, whose canvas runs under the navigation bar: pinned to
+/// the overlay's top edge the panel drew up behind the toolbar and cut through the Share button.
+/// Both the panel and the shade now begin below the top safe area — the toolbar stays whole — and
+/// still run to the bottom edge, where the shade belongs under the home indicator.
+enum PagesDrawerInsets {
+    /// The panel's top inset in a hosting view whose top safe area is `safeAreaTop`. A negative
+    /// inset (never produced by the system, but a value a test can hand in) reads as none.
+    static func top(safeAreaTop: CGFloat) -> CGFloat { max(0, safeAreaTop) }
+
+    /// The edges the scrim's `.ignoresSafeArea` may reach past: the bottom and the sides, never
+    /// the top.
+    static let scrimSafeAreaEdges: Edge.Set = [.horizontal, .bottom]
+}
+
 /// What a released — or system-cancelled — drag does to the presentation.
 struct PagesDrawerFinish: Equatable {
     /// The value to write to `isPresented`, or nil when it already says so.
@@ -480,8 +496,14 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
             }
             .overlay {
                 if isMounted {
-                    drawer(progress, handlers)
-                        .onAppear(perform: runPendingEntrance)
+                    // Measured full-bleed so the insets read before the drawer is padded: the
+                    // panel then starts below the toolbar (B5).
+                    GeometryReader { proxy in
+                        drawer(progress, handlers)
+                            .padding(.top, PagesDrawerInsets.top(safeAreaTop: proxy.safeAreaInsets.top))
+                    }
+                    .ignoresSafeArea()
+                    .onAppear(perform: runPendingEntrance)
                 }
             }
             .onChange(of: isPresented) { _, presented in presentationChanged(presented) }

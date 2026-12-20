@@ -122,6 +122,8 @@ final class NativeDocumentNavigation {
             if !isOutlinePresented {
                 refreshTask?.cancel()
                 refreshTask = nil
+                // Find closed (a dismiss, a navigation): its tint goes with it.
+                showFindHighlight(nil)
             }
         }
     }
@@ -142,6 +144,9 @@ final class NativeDocumentNavigation {
 
     /// A delivered patch: the open outline follows, at most every `refreshDelay`.
     func documentChanged() {
+        // The words under a find tint moved, so it no longer marks them: clear it until the
+        // reader steps again.
+        showFindHighlight(nil)
         guard isOutlinePresented, refreshTask == nil else { return }
         let delay = refreshDelay
         refreshTask = Task { [weak self] in
@@ -150,6 +155,25 @@ final class NativeDocumentNavigation {
             self?.refreshTask = nil
             await self?.refresh()
         }
+    }
+
+    // MARK: - Find highlight
+
+    /// The tint drawn in the text now, in document offsets; nil when none is.
+    @ObservationIgnored private(set) var findHighlight: NSRange?
+
+    /// Tints `match` — the word find stepped to — in the text. Nil, or a match in a block that
+    /// has gone or is folded away, clears it.
+    ///
+    /// Not a text attribute: a patch, a restyle or a composition would each have to fight it, and
+    /// none of it may reach the replica.
+    func showFindHighlight(_ match: FindMatch?) {
+        findHighlight = match.flatMap { match -> NSRange? in
+            guard let surface, let entry = entries[match.blockID], !surface.isHidden(blockID: entry.blockID)
+            else { return nil }
+            return surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: match.range)
+        }
+        textView?.findHighlight = findHighlight
     }
 
     /// The classic rules read markdown: a heading's literal text is escaped so

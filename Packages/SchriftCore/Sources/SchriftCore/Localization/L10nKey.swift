@@ -310,6 +310,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_slash_toggle_heading = "editor.slash.toggle_heading"  // "Toggle heading"
     case editor_slash_two_columns = "editor.slash.two_columns"  // "Two columns"
     case editor_slash_three_columns = "editor.slash.three_columns"  // "Three columns"
+    case editor_slash_table = "editor.slash.table"  // "Table"
     case editor_slash_divider = "editor.slash.divider"  // "Divider"
     case editor_slash_photo = "editor.slash.photo"  // "Photo"
     case editor_slash_file = "editor.slash.file"  // "File"
@@ -334,6 +335,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_format_attach = "editor.format.attach"  // "Attach"
     case editor_format_indent = "editor.format.indent"  // "Indent"
     case editor_format_outdent = "editor.format.outdent"  // "Outdent"
+    case editor_format_undo = "editor.format.undo"  // "Undo" — where the bar offers one (iPhone/iPad)
+    case editor_format_redo = "editor.format.redo"  // "Redo"
 
     // Editor - link editor sheet
     case editor_link_add_title = "editor.link.add_title"  // "Add link"

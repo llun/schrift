@@ -288,6 +288,7 @@ enum Strings_es {
         .editor_slash_toggle_heading: "Encabezado plegable",
         .editor_slash_two_columns: "Dos columnas",
         .editor_slash_three_columns: "Tres columnas",
+        .editor_slash_table: "Tabla",
         .editor_slash_divider: "Separador",
         .editor_slash_photo: "Foto",
 
@@ -298,6 +299,8 @@ enum Strings_es {
         .editor_format_attach: "Adjuntar",
         .editor_format_indent: "Aumentar sangría",
         .editor_format_outdent: "Reducir sangría",
+        .editor_format_undo: "Deshacer",
+        .editor_format_redo: "Rehacer",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Añadir enlace",

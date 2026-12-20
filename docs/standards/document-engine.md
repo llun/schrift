@@ -386,8 +386,9 @@ classic-editor fallback.
   grapheme) before arming, and `BlockNoteWriter.setBlockProps` is `updateBlock`'s same-type
   path, never a type change; an unchanged value sends nothing. The **slash menu** reuses
   `SlashMenuView` (`available: NativeInputCoordinator.slashItems`: paragraph, heading 1–3,
-  bullet, numbered, checklist, quote, code, and since PR06b toggle heading and toggle list;
-  divider, photo and file wait for later slices): a
+  bullet, numbered, checklist, quote, code, and since PR06b toggle heading and toggle list,
+  then columns, table, the media blocks and the source blocks — see their own bullets
+  below): a
   paragraph that starts with "/" and has the caret after a whitespace-free "/query" shows
   it, and a choice is one `.blockType(node:props:removing:)` that deletes only that token
   (text after the caret stays) and
@@ -1161,7 +1162,20 @@ classic-editor fallback.
   relocates TextKit's viewport rather than laying out the document. A jump never writes the
   replica or moves the selection. Closing the sheet with a caret in an early paragraph does not
   scroll the jump back to the caret (UIKit hands focus back without a selection change);
-  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Continue reading** is the reading-position session keyed by the
+  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks what it stepped to (B4).** A step — and the query that starts the search — also
+  tints the matched word: `findMatchRange` is its UTF-16 range in the block's displayed text (the
+  same case- and diacritic-insensitive match `findMatchingBlockIDs` uses) and
+  `NativeDocumentNavigation.showFindHighlight` maps it to document offsets
+  (`rangeIndex.documentRange`). The tint is a painting overlay (`NativeFindHighlightView`, built
+  from the view's own `selectionRects`), never a text attribute: a patch, a restyle or a
+  composition never has to fight it and nothing it draws can reach Yjs. It clears on the next
+  delivered patch (`documentChanged`), when find closes (`isOutlinePresented` going false covers
+  the sheet's dismiss and every navigation) and when the sheet's block list changes — nil, a
+  blank query, a query with no match, and a match inside a folded toggle paint nothing. On the
+  Mac, Return in the find field and ⌘G / ⇧⌘G step through the same `steppedMatchIndex` wrap; the
+  two Edit-menu items read `findNextInDocument`/`findPreviousInDocument`, which the sheet
+  publishes only while it is up, so ⌘G keeps its system meaning elsewhere.
+  **Continue reading** is the reading-position session keyed by the
   route's `documentID` (`NativeEditorView.documentID`, from `EditorView`): restored once after
   the first refresh when the view has a size (every block counts as laid out; one in a fold is
   unfolded), **never while the text view is first responder** (a reader who tapped to type
@@ -1351,6 +1365,24 @@ classic-editor fallback.
   keeping a peer's concurrent typing, concurrent structure changes, merged-cell marks, a
   hard-break cell typed into, Shift-Return, IME after a break), `TableGridTests` (web widths) and
   the host UI test `testTheRowMenuInsertsARowThatSurvivesRelaunch`.
+
+- **B7 Table insertion from the slash menu.** The web's **Table** item
+  (`tableSlashItem`, `SlashMenuAction.table`, `L10nKey.editor_slash_table` — native only, like the
+  Columns items, since only the native editor has a table editor to open it in). The choice is one
+  `.insertTable(ids:removing:)` on the "/query" paragraph, prepared whole by
+  `DocumentEngine.prepareInsertTable` before arming: `ids` holds the table block's id and the
+  trailing paragraph's, one of them spare, and the shape is `DocumentEngine.insertTableShape`
+  (3 columns × 2 rows, the first row a header). `BlockNoteWriter.insertTable` writes BlockNote's
+  own table — `blockContainer` → `table` → `tableRow` → `tableHeader`/`tableCell`
+  (`colspan`/`rowspan` 1) → one empty `tableParagraph` — replacing the emptied paragraph in place
+  (its id kept) or after it, plus the trailing paragraph `needsTrailingParagraph` asks for when
+  nothing below takes text; the caret lands where the web's does, below the table
+  (`mediaInsertCaret`). A table is root-only (`rootOnlyNodes`) with no shadow below the root, so a
+  nested paragraph, a column's paragraph and a table's own cell paragraphs refuse it — as media
+  does. The written table is `familiar` to `TableGrid`, so the existing table editor opens it and
+  its cells type like any other (PR11a). Tests: `NativeTableInsertTests` (the structure through
+  the replica, the header row, the id kept on a replace, undo as one step, the nested refusal) and
+  `SlashMenuTests` (the item, its keywords, offline).
 
 - **PR11c CellSelection, clipboard, VoiceOver, scale.** **Commands** (`BlockNoteTableCommands`):
   `.clear(from:to:)` is prosemirror-tables 1.8.5's `deleteCellSelection` (each cell of

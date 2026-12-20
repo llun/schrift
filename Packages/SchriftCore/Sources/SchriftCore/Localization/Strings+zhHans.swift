@@ -276,6 +276,7 @@ enum Strings_zhHans {
         .editor_slash_toggle_heading: "可折叠标题",
         .editor_slash_two_columns: "两列",
         .editor_slash_three_columns: "三列",
+        .editor_slash_table: "表格",
         .editor_slash_divider: "分隔线",
         .editor_slash_photo: "照片",
 
@@ -286,6 +287,8 @@ enum Strings_zhHans {
         .editor_format_attach: "附加",
         .editor_format_indent: "增加缩进",
         .editor_format_outdent: "减少缩进",
+        .editor_format_undo: "撤销",
+        .editor_format_redo: "重做",
 
         // Editor - link editor sheet
         .editor_link_add_title: "添加链接",
