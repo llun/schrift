@@ -1,0 +1,88 @@
+SchriftTests/Features/Editor/DocumentRowSwipeActionsTests.swift
+  s_7eb763542eb580::t_cd8d8fc0d5bf8d 50
+  s_7eb763542eb580::t_66ddd3d9bfe192 10-13,16,53-56,58,60-64,67-71,78,81-85,88-91
+SchriftTests/Features/Editor/PageLinkPickerTests.swift
+  s_7eb763542eb580::t_b408eb04c7ddbd 64,71-73,143
+  s_7eb763542eb580::t_bbd528c677d90b 144-163
+SchriftTests/Features/Options/OptionsActionsTests.swift
+  s_7eb763542eb580::t_b408eb04c7ddbd 31,40
+  s_7eb763542eb580::t_8166087c2f7ebe 9-11,14,64,68-71,73,76,78-80,83-86,91,98,102-111
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocTitleParts.swift
+  s_7eb763542eb580::t_dc9ec504d39a22 39-50
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_7eb763542eb580::t_5a6c7031a904ee 48-51,55,71
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareModels.swift
+  s_7eb763542eb580::t_eeab5fb8aebe6b 16-38
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_7eb763542eb580::t_beb4c70a60b7eb 76-78
+Schrift/Features/Editor/DeleteConfirmationAlert.swift
+  s_7eb763542eb580::t_3ec2b69e9d3aac 80-85,124,129
+Schrift/Features/Editor/EditorView.swift
+  s_7eb763542eb580::t_fe5846ffa996c3 294-297
+Schrift/Features/Editor/EditorViewModel.swift
+  s_7eb763542eb580::t_76eb987a201923 351-358
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_992d028afbad83 231,887-888,890
+Schrift/Features/Editor/PageLinkPicker.swift
+  s_7eb763542eb580::t_5bbb2e6b05efd0 25-30,42-44,63-65
+Schrift/Features/Editor/PageLinkPickerView.swift
+  s_7eb763542eb580::t_4a1cfd23776166 69-71
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_62dd4b18cc40ad 223
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_c401a34e2e652f 307-313
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_51618e1302add9 377-378
+Schrift/Features/Home/SidebarPageTree.swift
+  s_7eb763542eb580::t_e98ae397dd2c86 80-81
+Schrift/Features/Options/OptionsActions.swift
+  s_7eb763542eb580::t_81c7d6383bbe1c 21-26,53,56
+Schrift/Features/Options/OptionsViewModel.swift
+  s_7eb763542eb580::t_bb1bc47eacf7c8 77
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_75dd85931c7de9 17-20,58-72,240-259,264-265,268,285-297
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_0097ff879ba969 174-175,253-294
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_2eeec3478f5d4d 21-25,27-38,221-224,376-381,389,397
+Schrift/Features/Shared/SharedScreen.swift
+  s_7eb763542eb580::t_1232213fb9ffcf 20-23,38-57,61-62,173,185-200,204-205,251-265
+Schrift/Features/Shared/SharedViewModel.swift
+  s_7eb763542eb580::t_f869b0f5b95581 58-59,195-236
+SchriftTests/Core/Networking/DocumentDecodingTests.swift
+  s_7eb763542eb580::t_0f916113b8982b 89-113
+SchriftTests/Core/Networking/ShareModelsTests.swift
+  s_7eb763542eb580::t_cc9350110955a6 92-127
+SchriftTests/DesignSystem/Components/DocIdentityTests.swift
+  s_7eb763542eb580::t_f00fc1f9f1f056 200-257
+SchriftTests/Features/Editor/EditorViewModelLocalDocumentTests.swift
+  s_7eb763542eb580::t_4e039d0046c4a9 38-53
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_1a7e2ec8fd557f 718-731
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_7eb763542eb580::t_bcc9db58891a08 31-38,42,46-75
+docs/architecture.md
+  s_7eb763542eb580::t_a8491f5e06c5a1 101,119,1887,2427-2428
+docs/design-system.md
+  s_7eb763542eb580::t_0a4014d22fd0bc 279-281,303-306,317-321,639-647
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_342ec86c237a21 1717-1722,1733-1737
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_bc73a8e9f70b97 661-668,1253-1258,1935-1939
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "528104f354b5cbfe7b5febda6e964336ec3f4f4e",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
