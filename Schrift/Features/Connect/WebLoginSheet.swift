@@ -4,8 +4,9 @@ import SwiftUI
 /// (`ReauthenticationSheetView`). They differ only in whose view model answers the login, so the
 /// Cancel, the spinner and the error live here once.
 ///
-/// Cancel and the swipe-down both just dismiss. A `WebLoginView` going away abandons any cookie
-/// capture it still held, so a page that reports back afterwards writes and signs in nothing.
+/// Cancel and the swipe-down end the login; its view model answers a page that reports back
+/// afterwards as stale, so nothing is written or signed in. Only the first sign-in shows the
+/// spinner and the error.
 struct WebLoginSheet<Login: View>: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
@@ -60,7 +61,7 @@ struct WebLoginSheet<Login: View>: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(loc[.common_cancel], action: onCancel)
-                        // Escape on the Mac. iPhone and iPad ignore it.
+                        // Escape, on the Mac and on a hardware keyboard.
                         .keyboardShortcut(.cancelAction)
                 }
             }

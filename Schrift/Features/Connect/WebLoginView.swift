@@ -148,12 +148,12 @@ struct WebLoginView: UIViewRepresentable {
         /// redirect chain is server-side 302s, which finish only at their destination — so it
         /// is reported as stopped. (A `form_post` IdP page that submits itself also finishes
         /// first; the silent re-login gives such a page a short grace before acting on this.)
-        /// A server-host page that is not a completion — an `/api/v1.0/` error page — reports
-        /// nothing, and is left to the silent re-login's timeout.
+        /// A server-host page that is not a completion — an `/api/v1.0/` error page, or the 404 of
+        /// a host that is no Docs server — is `.deadEnd`.
         func handleFinishedNavigation(to url: URL?) {
             handleNavigation(to: url)
-            guard let url, url.host?.caseInsensitiveCompare(serverHost) != .orderedSame else { return }
-            report(.stopped)
+            guard let url else { return }
+            report(url.host?.caseInsensitiveCompare(serverHost) == .orderedSame ? .deadEnd : .stopped)
         }
 
         /// Nothing is reported once the login has reached the server: what the signed-in web app
@@ -284,6 +284,9 @@ enum WebLoginProgress: Equatable, Sendable {
     /// A load failed for a reason other than being superseded — a host that does not resolve, a
     /// server that refuses the connection. Nothing moves this chain on by itself.
     case failed
+    /// The server answered the login itself with a page: an error, or no Docs server at all. The
+    /// silent re-login leaves it to its timeout.
+    case deadEnd
     /// The web view is back on the server, signed in. The cookie hand-off and the completion
     /// callback follow.
     case reachedServer

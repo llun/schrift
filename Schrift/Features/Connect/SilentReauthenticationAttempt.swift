@@ -84,6 +84,8 @@ final class SilentReauthenticationAttempt {
         case .stopped, .failed:
             isStopped = true
             startGrace()
+        case .deadEnd:
+            break
         case .reachedServer:
             hasReachedServer = true
             isStopped = false

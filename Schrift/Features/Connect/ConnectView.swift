@@ -76,6 +76,7 @@ struct ConnectView: View {
         .background(theme.colors.surfacePage)
         .sheet(isPresented: $viewModel.isPresentingWebLogin) {
             if let url = viewModel.pendingServerURL {
+                let attempt = viewModel.loginAttempt
                 WebLoginSheet(
                     title: .connect_sign_in,
                     isLoadingPage: viewModel.isLoadingLoginPage,
@@ -84,15 +85,17 @@ struct ConnectView: View {
                 ) {
                     WebLoginView(
                         serverURL: url,
-                        onCookiesWillChange: { viewModel.cookiesWillChange() },
+                        onCookiesWillChange: { viewModel.loginWillChangeCookies(attempt: attempt) },
                         onCookiesAbandoned: { viewModel.abandonCookieCapture($0) },
                         onLoginComplete: { token, cookies in
                             Task {
-                                await viewModel.handleLoginComplete(token: token, cookies: cookies, serverURL: url)
+                                await viewModel.loginDidFinish(
+                                    attempt: attempt, token: token, cookies: cookies, serverURL: url)
                             }
                         },
-                        onProgress: { viewModel.webLoginDidProgress($0) }
+                        onProgress: { viewModel.loginDidProgress(attempt: attempt, $0) }
                     )
+                    .id(attempt)
                 }
                 .environment(loc)
             }

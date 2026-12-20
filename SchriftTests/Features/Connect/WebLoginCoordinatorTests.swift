@@ -254,6 +254,15 @@ final class WebLoginCoordinatorTests: XCTestCase {
         XCTAssertEqual(progress, [.stopped])
     }
 
+    func testAServerPageThatIsNotTheAppIsADeadEnd() {
+        var progress: [WebLoginProgress] = []
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
+
+        coordinator.handleFinishedNavigation(to: URL(string: "https://docs.llun.dev/api/v1.0/authenticate/"))
+
+        XCTAssertEqual(progress, [.deadEnd])
+    }
+
     /// Reported synchronously and before the asynchronous cookie capture, so a waiting timer
     /// cannot give up on a login that has already arrived.
     func testReachingTheServerIsReportedBeforeCompletion() async {
