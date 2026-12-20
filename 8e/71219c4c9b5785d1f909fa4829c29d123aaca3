@@ -1,0 +1,19 @@
+Schrift/Features/Connect/SilentReauthenticationAttempt.swift
+  s_7eb763542eb580::t_a28fb36efed2cd 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8e71219c4c9b5785d1f909fa4829c29d123aaca3",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
