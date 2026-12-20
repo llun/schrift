@@ -343,26 +343,32 @@ actor DocumentReplicaSession {
         }
     }
 
+    /// What a state decodes to with no session and no surface: the read-only route's input, and
+    /// the typability a writable open checks before it seeds its durable replica.
+    struct Inspection: Sendable {
+        let blocks: [BlockSnapshot]
+        let hasUnsupportedRoot: Bool
+        let canType: Bool
+        let unfamiliarContent: NativeUnfamiliarBlock?
+        let tables: [String: TableGrid]
+        let columns: [String: (group: ColumnGroup, blocks: [[BlockSnapshot]])]
+    }
+
     /// The read-only route's one-shot projection: no session outlives it.
-    static func inspect(state: Data, interlinkingOrigin: String? = nil) throws -> (
-        blocks: [BlockSnapshot], hasUnsupportedRoot: Bool, canType: Bool,
-        unfamiliarContent: NativeUnfamiliarBlock?,
-        tables: [String: TableGrid],
-        columns: [String: (group: ColumnGroup, blocks: [[BlockSnapshot]])]
-    ) {
+    static func inspect(state: Data, interlinkingOrigin: String? = nil) throws -> Inspection {
         let doc = YDoc(clientID: 1, gc: true)
         defer { doc.destroy() }
         try doc.applyUpdate(YUpdateDecoder.decode(state), origin: .remote)
         let projected = NativeBlockProjection.project(doc)
         let typability = NativeBlockProjection.typability(
             doc, projected: projected, interlinkingOrigin: interlinkingOrigin)
-        return (
-            projected.blocks.map(BlockSnapshot.init), projected.blocks.isEmpty && !projected.isFullyRenderable,
-            typability.canType,
-            typability.unfamiliarContent,
-            TableGrid.tables(in: doc),
-            ColumnGroup.groups(in: doc)
-        )
+        return Inspection(
+            blocks: projected.blocks.map(BlockSnapshot.init),
+            hasUnsupportedRoot: projected.blocks.isEmpty && !projected.isFullyRenderable,
+            canType: typability.canType,
+            unfamiliarContent: typability.unfamiliarContent,
+            tables: TableGrid.tables(in: doc),
+            columns: ColumnGroup.groups(in: doc))
     }
 
     /// Proves fetched server bytes would install as a fresh durable replica:
