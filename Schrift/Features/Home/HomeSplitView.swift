@@ -91,7 +91,12 @@ struct HomeSplitView: View {
         .onAppear { if tree == nil { makeTree() } }
         // A re-login can switch accounts without rebuilding this view: start the tree over
         // so the previous account's expanded levels are not shown.
-        .onChange(of: signInGeneration) { makeTree() }
+        .onChange(of: signInGeneration) {
+            makeTree()
+            // The trail holds the previous sign-in's rows, rights included; another account
+            // must not step back into them.
+            history = DocumentHistory()
+        }
         // Reopen the remembered document in parallel with the sidebar refresh: a listed or
         // cached row opens immediately; an unlisted one fetches its real metadata by id.
         .task {

@@ -500,7 +500,7 @@
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. On the iPhone that is a full-width strip that scrolls; at a regular width the
+> editor. At a compact width that is a full-width strip that scrolls; at a regular width the
 > bar fits its buttons and sits centred, so the page does not end in a band of empty
 > glass, and it falls back to the scrolling strip when large text stops the buttons
 > fitting (`formattingBarFitsItsButtons`, `ViewThatFits`).

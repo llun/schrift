@@ -722,6 +722,8 @@ final class HomeViewModel {
             return
         }
         if availability.isOffline {
+            // A server search's failure says nothing about the device's own results.
+            if errorKey == .home_error_search { clearError() }
             isSearching = true
             await searchOnDevice(trimmed, generation: generation)
             if generation == searchGeneration { isSearching = false }
@@ -787,7 +789,8 @@ final class HomeViewModel {
     /// The offline half of `search()`: matches `trimmed` against the documents on this device, off
     /// the main actor, and installs the rows unless a newer search began meanwhile.
     private func searchOnDevice(_ trimmed: String, generation: Int) async {
-        let entries = onDeviceEntries(for: signedInUser.userID)
+        let entries = await onDeviceEntries(for: signedInUser.userID)
+        guard generation == searchGeneration, !Task.isCancelled else { return }
         let scan = Task.detached(priority: .userInitiated) {
             localSearchResults(query: trimmed, entries: entries)
         }
@@ -801,7 +804,7 @@ final class HomeViewModel {
     /// that account, their cached sub-pages and their cached bodies — as the entries the
     /// on-device matcher ranks. The same set the pushed Search screen searches; the cache is not
     /// cleared on sign-out, so it is only ever read through the account-scoped accessors.
-    private func onDeviceEntries(for owner: UUID?) -> [LocalSearchEntry] {
+    private func onDeviceEntries(for owner: UUID?) async -> [LocalSearchEntry] {
         guard let owner else { return [] }
         let token = availability.token
         if let onDeviceSearchIndex, onDeviceSearchIndex.owner == owner, onDeviceSearchIndex.token == token {
@@ -809,8 +812,11 @@ final class HomeViewModel {
         }
         let documents = cache.documents(fetchedFor: owner)
         let children = saveCoordinator.childrenCache.children(ofParents: Set(documents.map(\.id)))
-        let entries = localSearchEntries(
-            documents: documents + children, contents: saveCoordinator.contentCache.allContentsReader()())
+        // Reading every cached body is file work: off the main actor, as the Search screen does.
+        let readContents = saveCoordinator.contentCache.allContentsReader()
+        let entries = await Task.detached(priority: .userInitiated) {
+            localSearchEntries(documents: documents + children, contents: readContents())
+        }.value
         onDeviceSearchIndex = (owner, token, entries)
         return entries
     }

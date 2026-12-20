@@ -12,16 +12,16 @@ struct DocumentHistory: Equatable {
     /// Where the open page sits in `entries`; nil shows the blank page — nothing opened yet, or
     /// the open page was deleted.
     private(set) var cursor: Int?
+    /// With the blank page showing, how many entries lie behind it: Back reaches the one before,
+    /// Forward the one at this index.
+    private var blankPosition = 0
 
     /// The page on screen, or nil for the blank page.
     var current: Document? { cursor.map { entries[$0] } }
 
-    var canGoBack: Bool { cursor.map { $0 > 0 } ?? !entries.isEmpty }
+    var canGoBack: Bool { (cursor ?? blankPosition) > 0 }
 
-    var canGoForward: Bool {
-        guard let cursor else { return false }
-        return cursor + 1 < entries.count
-    }
+    var canGoForward: Bool { cursor.map { $0 + 1 } ?? blankPosition < entries.count }
 
     /// A page was opened: the list, a link inside a document, a subpage, a new document. Opening
     /// the page already on screen only refreshes its row — it is not a step — and opening
@@ -31,7 +31,7 @@ struct DocumentHistory: Equatable {
             entries[cursor] = document
             return
         }
-        if let cursor { entries.removeSubrange((cursor + 1)...) }
+        entries.removeSubrange((cursor.map { $0 + 1 } ?? blankPosition)...)
         entries.append(document)
         cursor = entries.count - 1
     }
@@ -39,29 +39,41 @@ struct DocumentHistory: Equatable {
     /// The page before the open one, or nil when there is none (`canGoBack` said so).
     mutating func back() -> Document? {
         guard canGoBack else { return nil }
-        // From the blank page, Back reaches the newest entry.
-        cursor = (cursor ?? entries.count) - 1
+        cursor = (cursor ?? blankPosition) - 1
         return current
     }
 
     /// The page after the open one, or nil when there is none (`canGoForward` said so).
     mutating func forward() -> Document? {
-        guard canGoForward, let cursor else { return nil }
-        self.cursor = cursor + 1
+        guard canGoForward else { return nil }
+        cursor = cursor.map { $0 + 1 } ?? blankPosition
         return current
     }
 
-    /// The page was deleted. Its entry goes and nothing is opened in its place — the screen shows
-    /// the blank page, as it did before the trail existed — but what is left stays reachable, so
-    /// the other documents opened here are not lost with it.
+    /// The page was deleted. Every entry of it goes and nothing is opened in its place — the
+    /// screen shows the blank page, as it did before the trail existed — but what is left stays
+    /// reachable from where it stood, so Back still reaches the page it was opened from.
     mutating func forget(_ documentID: UUID) {
-        guard let removed = entries.firstIndex(where: { $0.id == documentID }) else { return }
-        entries.remove(at: removed)
-        guard let cursor else { return }
-        if removed < cursor {
-            self.cursor = cursor - 1
-        } else if removed == cursor {
-            self.cursor = nil
+        let position = cursor ?? blankPosition
+        let wasOpen = cursor.map { entries[$0].id == documentID } ?? false
+        let removedBefore = entries[..<min(position, entries.count)].filter { $0.id == documentID }.count
+        entries.removeAll { $0.id == documentID }
+        // Two copies of one page left side by side would make a Back step that goes nowhere.
+        var kept: [Document] = []
+        var newPosition = position - removedBefore
+        for (index, entry) in entries.enumerated() {
+            if let last = kept.last, last.id == entry.id {
+                if index < newPosition { newPosition -= 1 }
+                continue
+            }
+            kept.append(entry)
+        }
+        entries = kept
+        if wasOpen || cursor == nil {
+            cursor = nil
+            blankPosition = min(newPosition, entries.count)
+        } else {
+            cursor = min(newPosition, entries.count - 1)
         }
     }
 }

@@ -75,22 +75,68 @@ final class DocumentHistoryTests: XCTestCase {
         XCTAssertTrue(history.canGoForward, "the entry ahead is still there")
     }
 
-    /// A deleted document leaves the blank page behind it, as it did before the trail existed —
-    /// but the pages opened around it are not thrown away with it.
-    func testForgettingTheOpenPageLeavesTheRestOfTheTrailReachable() {
+    /// A deleted document leaves the blank page where it stood, as it did before the trail existed:
+    /// Back reaches the page it was opened from, Forward the page after it.
+    func testForgettingTheOpenPageLeavesTheBlankPageWhereItStood() {
         var history = DocumentHistory()
         history.open(document(1))
         history.open(document(2))
         history.open(document(3))
         _ = history.back()
+
+        history.forget(document(2).id)
+
+        XCTAssertNil(history.current, "the blank page, as a deleted document leaves the split view")
+        XCTAssertEqual(history.entries.map(\.id), [document(1).id, document(3).id])
+        XCTAssertTrue(history.canGoForward)
+        XCTAssertEqual(history.back()?.id, document(1).id, "Back reaches the page it was opened from")
+        XCTAssertEqual(history.forward()?.id, document(3).id)
+    }
+
+    func testForgettingTheFirstOpenPageLeavesNothingBehindIt() {
+        var history = DocumentHistory()
+        history.open(document(1))
+        history.open(document(2))
         _ = history.back()
 
         history.forget(document(1).id)
 
-        XCTAssertNil(history.current, "the blank page, as a deleted document leaves the split view")
+        XCTAssertNil(history.current)
+        XCTAssertFalse(history.canGoBack)
+        XCTAssertEqual(history.forward()?.id, document(2).id)
+    }
+
+    /// A page opened twice goes from the trail entirely, so neither Back nor Forward reopens it.
+    func testForgettingAPageOpenedTwiceRemovesEveryEntryOfIt() {
+        var history = DocumentHistory()
+        history.open(document(1))
+        history.open(document(2))
+        history.open(document(1))
+
+        history.forget(document(1).id)
+
+        XCTAssertEqual(history.entries.map(\.id), [document(2).id])
+        XCTAssertNil(history.current)
+        XCTAssertEqual(history.back()?.id, document(2).id)
+        XCTAssertFalse(history.canGoForward)
+        history.open(document(3))
         XCTAssertEqual(history.entries.map(\.id), [document(2).id, document(3).id])
-        XCTAssertNil(history.forward(), "nothing ahead of the blank page")
-        XCTAssertEqual(history.back()?.id, document(3).id, "what is left stays reachable")
+    }
+
+    /// Removing a page between two entries of another leaves no Back step that goes nowhere.
+    func testForgettingThePageBetweenTwoEntriesOfAnotherMergesThem() {
+        var history = DocumentHistory()
+        history.open(document(1))
+        history.open(document(2))
+        history.open(document(1))
+        history.open(document(3))
+
+        history.forget(document(2).id)
+
+        XCTAssertEqual(history.entries.map(\.id), [document(1).id, document(3).id])
+        XCTAssertEqual(history.current?.id, document(3).id)
+        XCTAssertEqual(history.back()?.id, document(1).id)
+        XCTAssertFalse(history.canGoBack)
     }
 
     func testForgettingAPageBehindTheOpenOneKeepsTheOpenDocumentOpen() {
