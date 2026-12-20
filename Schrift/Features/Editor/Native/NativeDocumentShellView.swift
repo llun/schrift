@@ -482,8 +482,8 @@ struct NativeDocumentShellView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
             .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
-            .focusedSceneValue(\.canFormatDocument, effectiveNativeEditing)
-            .focusedSceneValue(\.documentActions, documentMenuActions)
+            // Nil under this screen's own sheets, where a second presentation would be refused.
+            .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)
             .onAppear {
                 viewModel.noteEditorAppeared()
             }

@@ -32,6 +32,8 @@ extension FocusedValues {
     /// The open document is being edited, so the Format marks apply.
     @Entry var canFormatDocument: Bool?
     @Entry var documentActions: MacDocumentMenuActions?
+    /// A table, column, media or source editor, or the outline, is over the document.
+    @Entry var editorCoversDocument: Bool?
     @Entry var toggleSidebar: (() -> Void)?
     /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
     /// their commands are held here instead.
@@ -51,6 +53,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.openSettings) private var openSettings
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
     @FocusedValue(\.documentActions) private var documentActions
+    @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
     @FocusedValue(\.toggleSidebar) private var toggleSidebar
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
 
@@ -133,7 +136,8 @@ struct MacMenuCommands: Commands {
 
     private func enabled(_ kind: OptionsAction.Kind) -> Bool {
         macMenuCommandEnabled(
-            published: macOffersDocumentAction(kind, of: documentActions), sheetCoversWindow: covered)
+            published: macOffersDocumentAction(kind, of: documentActions),
+            sheetCoversWindow: covered || editorCoversDocument == true)
     }
 
     private func send(_ action: Selector) {

@@ -386,6 +386,9 @@ struct NativeEditorView: View {
             if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
             syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
         }
+        // A source editor has its own text view, which takes no marks; a table's and a column's do.
+        .focusedSceneValue(\.canFormatDocument, isEditing && openSource == nil)
+        .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
         .onChange(of: isEditing, initial: false) { _, editing in
             syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
         }

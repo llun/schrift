@@ -39,17 +39,22 @@ func collaborationScenePhaseAction(_ phase: ScenePhase) -> CollaborationScenePha
 /// account signing in, can land while the drain runs, and one account's
 /// documents must never reach the watch as another's.
 @MainActor
+@discardableResult
 func sendWatchSnapshotWhenDrained(
     afterDraining drain: @MainActor () -> Task<Void, Never>,
     backgroundTasks: BackgroundTaskProvider,
-    snapshot: @MainActor () -> WatchSnapshot?,
-    send: @MainActor (WatchSnapshot) -> Void
-) async {
+    snapshot: @escaping @MainActor () -> WatchSnapshot?,
+    send: @escaping @MainActor (WatchSnapshot) -> Void
+) -> Task<Void, Never> {
     let token = backgroundTasks.begin("SchriftWatchSnapshot")
-    defer { backgroundTasks.end(token) }
-    await drain().value
-    guard let snapshot = snapshot() else { return }
-    send(snapshot)
+    // The assertion and the saves' hand-over start in this turn, before the app can be suspended.
+    let drained = drain()
+    return Task {
+        defer { backgroundTasks.end(token) }
+        await drained.value
+        guard let snapshot = snapshot() else { return }
+        send(snapshot)
+    }
 }
 
 /// Calls `send` after every write to the content cache, until the task is cancelled. While the
@@ -278,13 +283,11 @@ private struct AuthenticatedHomeContainer: View {
     /// sent what was typed a moment before the app was locked, not the text before
     /// it.
     private func sendWatchSnapshotAfterSaveDrain() {
-        Task { @MainActor in
-            await sendWatchSnapshotWhenDrained(
-                afterDraining: nativeSessions.drainAll,
-                backgroundTasks: .uiApplication,
-                snapshot: watchSnapshot,
-                send: watchSync.send)
-        }
+        sendWatchSnapshotWhenDrained(
+            afterDraining: nativeSessions.drainAll,
+            backgroundTasks: .uiApplication,
+            snapshot: watchSnapshot,
+            send: watchSync.send)
     }
 
     private var signedInContent: some View {

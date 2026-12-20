@@ -41,7 +41,8 @@ final class WatchSnapshotSendTests: DocumentSaveCoordinatorTestCase {
                 events.recorded.append("built")
                 return self.snapshot
             },
-            send: { _ in events.recorded.append("sent") })
+            send: { _ in events.recorded.append("sent") }
+        ).value
 
         XCTAssertEqual(
             events.recorded, ["begin SchriftWatchSnapshot", "drained", "built", "sent", "end \(token)"],
@@ -61,7 +62,8 @@ final class WatchSnapshotSendTests: DocumentSaveCoordinatorTestCase {
                 events.recorded.append("asked")
                 return nil
             },
-            send: { _ in events.recorded.append("sent") })
+            send: { _ in events.recorded.append("sent") }
+        ).value
 
         XCTAssertEqual(
             events.recorded, ["begin SchriftWatchSnapshot", "drained", "asked", "end \(token)"],
