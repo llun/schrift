@@ -1,0 +1,29 @@
+docs/design-system.md
+  s_7eb763542eb580::t_8b8283777e8c26 503
+Schrift/Features/Home/DocumentHistory.swift
+  s_7eb763542eb580::t_8b8283777e8c26 15-17,22,24,34,42,48-49,53-55,57-76
+docs/architecture.md
+  s_7eb763542eb580::t_8b8283777e8c26 2420
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_8b8283777e8c26 94-99
+SchriftTests/Features/Home/DocumentHistoryTests.swift
+  s_7eb763542eb580::t_139548e407a34f 78-80,86-99,104-122,124-139
+Schrift/Features/Home/HomeViewModel.swift
+  s_7eb763542eb580::t_8b8283777e8c26 725-726,792-793,807,815-819
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a7638698820e79c2fa59c10374c87b9f5a9be7e",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
