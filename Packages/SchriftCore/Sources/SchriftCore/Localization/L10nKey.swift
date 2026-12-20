@@ -16,7 +16,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case common_load_more_failed = "common.load_more_failed"  // "Couldn't load more" — a paged list's end row
     case common_try_again = "common.try_again"  // "Try again" — retries the next page from that row
     // Creating a page while no server config is cached
-    case create_needs_online = "create.needs_online"  // "Go online to create a page."
+    case create_needs_online = "create.needs_online"  // "Go online to create a document."
     // Search results plural
     case search_results_one = "search.results.one"  // "%d result"
     case search_results_other = "search.results.other"  // "%d results"
@@ -26,7 +26,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // Offline banner (common chrome)
     case offline_status = "offline.status"  // "Offline"
-    case offline_note = "offline.note"  // "All documents saved on this device"
+    case offline_note = "offline.note"  // "Opened documents are available offline"
 
     // Home
     case home_title = "home.title"  // "Schrift"
@@ -42,9 +42,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case watch_reader_not_synced = "watch.reader.not_synced"  // "This document hasn't synced to your watch yet."
     case watch_reader_attachment = "watch.reader.attachment"  // "Attachment" — an unnamed attachment line
     case watch_reader_pending = "watch.reader.pending"  // "Pending" — a tick waiting for the iPhone
-    case home_newdoc = "home.new_document"  // "New doc"
+    case home_newdoc = "home.new_document"  // "New document"
     case home_dismiss_error = "home.dismiss_error"  // "Dismiss error"
-    case home_select_document = "home.select_document"  // "Select a Document"
+    case home_select_document = "home.select_document"  // "Select a document"
     case home_error_load = "home.error.load"  // "Couldn't load documents. Pull to refresh to try again."
     case home_error_search = "home.error.search"  // "Search failed. Please try again."
     case home_error_create = "home.error.create"  // "Couldn't create a document. Please try again."
@@ -71,7 +71,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Shared
     case shared_title = "shared.title"  // "Shared"
     case mac_sidebar_documents = "mac.sidebar.documents"  // "Documents" — the Mac sidebar's own-documents source
-    case mac_sidebar_toggle = "mac.sidebar.toggle"  // "Toggle Sidebar" — the Mac title bar's sidebar button
+    case mac_sidebar_toggle = "mac.sidebar.toggle"  // "Toggle sidebar" — the Mac title bar's sidebar button
     case shared_count_one = "shared.count.one"  // "%d document"
     case shared_count_other = "shared.count.other"  // "%d documents"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.
@@ -83,9 +83,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // "Documents other people have invited you to. Your access depends on your role on each one."
     case shared_empty_title = "shared.empty_title"  // "Nothing shared with you yet"
     case shared_error_load = "shared.error.load"
-    // "Could not load shared documents. Check your connection and try again."
+    // "Couldn't load shared documents. Check your connection and try again."
     case reach_restricted = "reach.restricted"  // "Restricted"
-    case reach_connected = "reach.connected"  // "Connected"
+    case reach_connected = "reach.connected"  // "Organization"
     case reach_public = "reach.public"  // "Public"
 
     // DocRow (design-system component)
@@ -113,7 +113,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // LinkReachPill hints (design-system component; labels reuse reach.*)
     case linkreach_hint_restricted = "linkreach.hint.restricted"  // "Only invited people"
-    case linkreach_hint_authenticated = "linkreach.hint.authenticated"  // "Anyone in the org"
+    case linkreach_hint_authenticated = "linkreach.hint.authenticated"  // "Anyone in the organization"
     case linkreach_hint_public = "linkreach.hint.public"  // "Anyone with the link"
 
     // ShareMemberRow (design-system component)
@@ -133,7 +133,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case connect_recent_servers = "connect.recent_servers"  // "Recent servers"
     case connect_error_invalid_server = "connect.error.invalid_server"  // "Enter a valid server address."
     case connect_error_sign_in_failed = "connect.error.sign_in_failed"
-    // "Sign-in could not be confirmed. Please try again."
+    // "Sign-in couldn't be confirmed. Please try again."
     case connect_error_login_page_failed = "connect.error.login_page_failed"
     // "Couldn't load the sign-in page. Check the server address and try again."
 
@@ -143,7 +143,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Reauthentication
     case reauth_title = "reauth.title"  // "Session expired"
     case reauth_error_sign_in_failed = "reauth.error.sign_in_failed"
-    // "Sign-in could not be confirmed. Please try again."
+    // "Sign-in couldn't be confirmed. Please try again."
 
     // Options sheet
     case options_title = "options.title"  // "Options"
@@ -197,12 +197,12 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_members_few = "share.members.few"  // "Deljeno s %d osebami"
     case share_add_people = "share.add_people"  // "Add people"
     case share_no_people_found = "share.no_people_found"  // "No people found"
-    case share_link_parameters = "share.link_parameters"  // "Link parameters"
-    case share_change_link_access = "share.change_link_access"  // "Change link access"
+    case share_link_parameters = "share.link_parameters"  // "Link access"
+    case share_change_link_access = "share.change_link_access"  // "Link access"
     case share_copy_link = "share.copy_link"  // "Copy link"
-    case share_change_role = "share.change_role"  // "Change Role"
+    case share_change_role = "share.change_role"  // "Change role"
     case share_remove = "share.remove"  // "Remove"
-    case share_link_access = "share.link_access"  // "Link Access"
+    case share_link_access = "share.link_access"  // "Link access"
     case share_reach_authenticated = "share.reach.authenticated"  // "Anyone in the organization"
     case share_reach_public = "share.reach.public"  // "Anyone with the link"
     case share_role_reader = "share.role.reader"  // "Reader"
@@ -538,7 +538,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case native_editor_block_insert_above = "native.editor.block_insert_above"  // "Insert block above"
     case native_editor_block_insert_below = "native.editor.block_insert_below"  // "Insert block below"
     case native_editor_paste_unavailable = "native.editor.paste_unavailable"
-    case native_editor_paste_and_match_style = "native.editor.paste_and_match_style"  // "Paste and Match Style"
+    case native_editor_paste_and_match_style = "native.editor.paste_and_match_style"  // "Paste and match style"
     // Native media (PR13a)
     case editor_slash_image = "editor.slash.image"  // "Image"
     case editor_slash_video = "editor.slash.video"  // "Video"
@@ -596,8 +596,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case attachments_empty_body = "attachments.empty_body"  // "Files attached to documents you've opened…"
     case profile_version = "profile.version"  // "Version"
     case profile_sign_out = "profile.sign_out"  // "Sign out"
-    case profile_disconnect_title = "profile.disconnect_title"  // "Disconnect from %@?"
-    case profile_disconnect = "profile.disconnect"  // "Disconnect"
+    case profile_disconnect_title = "profile.disconnect_title"  // "Sign out of Schrift and %@?"
+    case profile_disconnect = "profile.disconnect"  // "Sign out in both places"
     case profile_disconnect_body = "profile.disconnect_body"  // "You'll need to sign in again to reconnect."
 
     // Appearance picker (values shared by the Profile row and the sheet)

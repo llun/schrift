@@ -874,7 +874,7 @@
 >   the page, matching Home's sections. The grouped `ListSection` card it used
 >   to sit in is gone.
 > - **The four feedback registers now exist as the handoff defines them.**
->   *Alert* for destructive confirms (delete document, disconnect, keep-server)
+>   *Alert* for destructive confirms (delete document, sign out, keep-server)
 >   — these moved off `.confirmationDialog`, which is for choosing among
 >   options, not for confirming one destructive verb. *Toast* for transient
 >   confirmations ("Link copied", ~2s, glass, no button — a message you must
@@ -1316,11 +1316,12 @@ Final Profile structure (matches the screenshot exactly):
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
    - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →
-     disconnect confirmation.
+     the sign-out confirmation.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
+5. **Sign out** — destructive row → the same sign-out confirmation as the server row: it signs
+   out of Schrift and of the server's web session (**Sign out in both places**).
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static
@@ -1481,7 +1482,7 @@ Target:
 - **Share sheet keeps its primary action reachable.** The invite field stays
   pinned at the top; the **members list scrolls in a bounded region**
   (`maxHeight` ≈ 208pt like the handoff, via an inner scroll / `.frame(maxHeight:)`),
-  so "Link parameters" and the **Copy link** pill remain visible without
+  so the link access row and the **Copy link** pill remain visible without
   scrolling the whole sheet. This is the concrete scroll fix.
 - Sheet bodies respect the **bottom safe area** (home indicator) so no control
   sits under the indicator.

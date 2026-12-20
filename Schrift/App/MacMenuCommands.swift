@@ -13,7 +13,7 @@ extension FocusedValues {
     @Entry var sheetCoversWindow: Bool?
 }
 
-/// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
+/// The Mac menu bar: Settings… (⌘,) in the app menu, New document replaces New Window (one window
 /// only), Find in the Edit menu, and a Format menu. Format sends the standard toggle actions up
 /// the responder chain, which the editor's text view turns into its own marks and refuses where
 /// it cannot format.

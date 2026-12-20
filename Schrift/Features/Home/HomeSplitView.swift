@@ -68,7 +68,7 @@ struct HomeSplitView: View {
                             selectedDocumentID: selectedRoute?.document.id,
                             tree: tree
                         )
-                        // New doc stays in the title bar and on ⌘N here too; the new document
+                        // New document stays in the title bar and on ⌘N here too; the created document
                         // is the user's own, so the sidebar moves to Documents to show it.
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {

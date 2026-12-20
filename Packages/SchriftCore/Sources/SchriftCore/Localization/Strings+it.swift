@@ -49,13 +49,13 @@ enum Strings_it {
         .common_loading: "Caricamento",
         .common_load_more_failed: "Impossibile caricarne altri",
         .common_try_again: "Riprova",
-        .create_needs_online: "Vai online per creare una pagina.",
+        .create_needs_online: "Vai online per creare un documento.",
         .search_results_one: "%d risultato",
         .search_results_other: "%d risultati",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Tutti i documenti salvati su questo dispositivo",
+        .offline_note: "I documenti aperti sono disponibili offline",
 
         // Home
         .home_title: "Schrift",
@@ -102,7 +102,7 @@ enum Strings_it {
         .shared_empty_title: "Nessun documento condiviso con te",
         .shared_error_load: "Impossibile caricare i documenti condivisi. Controlla la connessione e riprova.",
         .reach_restricted: "Limitato",
-        .reach_connected: "Connesso",
+        .reach_connected: "Organizzazione",
         .reach_public: "Pubblico",
 
         // DocRow (design-system component)
@@ -184,8 +184,8 @@ enum Strings_it {
         .share_members_other: "Condiviso con %d persone",
         .share_add_people: "Aggiungi persone",
         .share_no_people_found: "Nessuna persona trovata",
-        .share_link_parameters: "Parametri del link",
-        .share_change_link_access: "Cambia accesso al link",
+        .share_link_parameters: "Accesso al link",
+        .share_change_link_access: "Accesso al link",
         .share_copy_link: "Copia link",
         .share_change_role: "Cambia ruolo",
         .share_remove: "Rimuovi",
@@ -485,8 +485,8 @@ enum Strings_it {
         .attachments_empty_body: "Qui compaiono i file allegati ai documenti aperti su questo dispositivo.",
         .profile_version: "Versione",
         .profile_sign_out: "Disconnetti",
-        .profile_disconnect_title: "Disconnettersi da %@?",
-        .profile_disconnect: "Disconnetti",
+        .profile_disconnect_title: "Disconnettersi da Schrift e da %@?",
+        .profile_disconnect: "Disconnetti da entrambi",
         .profile_disconnect_body: "Dovrai accedere di nuovo per riconnetterti.",
 
         // Appearance picker

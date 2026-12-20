@@ -51,7 +51,7 @@ enum Strings_sl {
         .common_loading: "Nalaganje",
         .common_load_more_failed: "Več ni bilo mogoče naložiti",
         .common_try_again: "Poskusi znova",
-        .create_needs_online: "Pojdite na splet, da ustvarite stran.",
+        .create_needs_online: "Pojdite na splet, da ustvarite dokument.",
         .search_results_one: "%d rezultat",
         .search_results_other: "%d rezultatov",
         .search_results_two: "%d rezultata",
@@ -59,7 +59,7 @@ enum Strings_sl {
 
         // Offline banner (common chrome)
         .offline_status: "Brez povezave",
-        .offline_note: "Vsi dokumenti, shranjeni v tej napravi",
+        .offline_note: "Odprti dokumenti so na voljo brez povezave",
 
         // Home
         .home_title: "Schrift",
@@ -108,7 +108,7 @@ enum Strings_sl {
         .shared_empty_title: "Z vami še ni nič deljeno",
         .shared_error_load: "Deljenih dokumentov ni bilo mogoče naložiti. Preverite povezavo in poskusite znova.",
         .reach_restricted: "Omejeno",
-        .reach_connected: "Povezano",
+        .reach_connected: "Organizacija",
         .reach_public: "Javno",
 
         // DocRow (design-system component)
@@ -194,8 +194,8 @@ enum Strings_sl {
         .share_members_few: "Deljeno s %d osebami",
         .share_add_people: "Dodaj osebe",
         .share_no_people_found: "Ni najdenih oseb",
-        .share_link_parameters: "Parametri povezave",
-        .share_change_link_access: "Spremeni dostop do povezave",
+        .share_link_parameters: "Dostop do povezave",
+        .share_change_link_access: "Dostop do povezave",
         .share_copy_link: "Kopiraj povezavo",
         .share_change_role: "Spremeni vlogo",
         .share_remove: "Odstrani",
@@ -494,8 +494,8 @@ enum Strings_sl {
         .attachments_empty_body: "Tukaj so prikazane datoteke, priložene dokumentom, ki ste jih odprli v tej napravi.",
         .profile_version: "Različica",
         .profile_sign_out: "Odjava",
-        .profile_disconnect_title: "Prekinem povezavo z %@?",
-        .profile_disconnect: "Prekini povezavo",
+        .profile_disconnect_title: "Se odjavim iz Schrifta in iz %@?",
+        .profile_disconnect: "Odjava na obeh mestih",
         .profile_disconnect_body: "Za ponovno povezavo se boste morali znova prijaviti.",
 
         // Appearance picker
