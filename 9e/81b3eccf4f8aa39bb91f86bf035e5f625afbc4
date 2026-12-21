@@ -1,0 +1,25 @@
+docs/ci.md
+  s_7eb763542eb580::t_f290869e86baac 42,46-54
+.github/workflows/pr-checks.yml
+  s_7eb763542eb580::t_0453ddcadf333a 36-43,176-177,195,197-199,206-207,210,277,356-359,384-435,439,447,449-450
+SchriftTests/Features/Editor/Native/NativeInlineObjectTests.swift
+  s_7eb763542eb580::t_13e8d52c1114c9 1928-1930
+SchriftTests/Features/Editor/Native/NativeSelectionTests.swift
+  s_7eb763542eb580::t_e60bd189724814 286-288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e81b3eccf4f8aa39bb91f86bf035e5f625afbc4",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
