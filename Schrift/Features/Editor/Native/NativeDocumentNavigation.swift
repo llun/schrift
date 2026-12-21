@@ -10,8 +10,8 @@ struct NativeNavigationEntry: Equatable, Sendable {
     var blockID: String
     var level: Int?
     var text: String
-    /// Inline runs retained only when `hasInlineObjects`, so navigation can
-    /// re-resolve cached interlink titles dynamically.
+    /// Inline runs retained only when `hasInlineObjects`, every chip kept a chip: navigation
+    /// re-resolves cached interlink titles, and find maps a match back onto the chip's character.
     var runs: [InlineRun]
     /// The column group this block is in (PR12c); nil for a document block.
     var group: NativeBlockHandle?
