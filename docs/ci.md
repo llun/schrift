@@ -68,8 +68,9 @@ The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8)
    app is embedded in the iOS app, so the iOS build below builds it too. Then an
    unsigned Mac (Catalyst) build of the `Schrift` scheme, the app the TestFlight
    workflow's `mac` job ships.
-4. Pick an iPhone simulator — prefers the documented **iPhone 17**, falls back
-   to the first available iPhone on the runner image (image lineups change),
+4. Pick a simulator — the `ipad` shard prefers **iPad Air 11-inch (M4)**, every other
+   shard the documented **iPhone 17**; each falls back to the first available device of
+   its family on the runner image (image lineups change),
    and resolves that name to the device on the newest iOS runtime.
 5. Start booting that simulator (`xcrun simctl boot`), without waiting.
 6. `xcodebuild build-for-testing` into `$RUNNER_TEMP/DerivedData`, with

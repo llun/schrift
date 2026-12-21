@@ -13,10 +13,10 @@ name: PR Checks
 #
 # The final job surfaces as the status check "Build & Test", intended as the
 # required check guarding merges to `main` (a repo admin enables the ruleset
-# once — see docs/ci.md). It passes only when the build and every test shard
-# pass: the products are built once, then the unit tests and three UI shards
-# run in parallel on their own runners, so wall time is the build plus the
-# slowest shard instead of every test in a row.
+# once — see docs/ci.md). It passes only when the build, every test shard and
+# the Mac tests pass: the products are built once, then the unit tests, three UI
+# shards and the iPad shard run in parallel on their own runners, so wall time is
+# the build plus the slowest shard instead of every test in a row.
 on:
   pull_request:
     branches: [main]
@@ -198,7 +198,7 @@ jobs:
           FAMILY: ${{ matrix.shard == 'ipad' && 'iPad' || 'iPhone' }}
           PREFERRED: ${{ matrix.shard == 'ipad' && 'iPad Air 11-inch (M4)' || 'iPhone 17' }}
         run: |
-          # `|| true`: grep exits 1 when no iPhone matches; the empty-check
+          # `|| true`: grep exits 1 when no simulator of the family matches; the empty-check
           # below owns that failure so the device-list diagnostic still prints
           # even if this step ever runs under a pipefail shell.
           names="$(xcrun simctl list -j devices available \
