@@ -1658,7 +1658,7 @@ markdown write endpoint**. Understand this before touching the save path:
   `SharedScreen` keys its load on `availability.token` so a reconnect reloads.
   The regular-width inline field searches the server online and this device's documents
   offline, and says which under the field, so it stays enabled either way — like the pushed
-  Search screen (see "Search is on-device first, then server"). Keep PR #148's pushed Home Search route and retain its model/query. The
+  Search screen (see "Search is on-device first, then server"). Keep the pushed Home Search route and retain its model/query. The
   server half of Search and Quick Access reads are withheld at the VM boundary too; do
   not rely on a disabled view to suppress requests.
   Reads capture an availability token (path and preference revisions) alongside
