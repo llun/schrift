@@ -1,0 +1,21 @@
+.github/workflows/pr-checks.yml
+  s_7eb763542eb580::t_06740b4a53457b 16-19,201
+docs/ci.md
+  s_7eb763542eb580::t_9078760d7699c0 71-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c34c2d164c293b105362a9fb663cd143e7f2d31a",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
