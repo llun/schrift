@@ -181,7 +181,7 @@ struct HomeSplitView: View {
         .macSidebarToggle(slot: .detail, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
         .toolbar {
             // A page opened from inside a document replaces it, so the way back is here.
-            if !history.entries.isEmpty {
+            if showsHistory, !history.entries.isEmpty {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: DocsSpacing.spaceXS) {
                         historyButton(.history_back, forward: false, enabled: history.canGoBack, action: goBack)
@@ -197,13 +197,17 @@ struct HomeSplitView: View {
         .focusedSceneValue(\.historyForward, historyForwardCommand)
     }
 
+    /// Back and Forward are an iPad and Mac control; a large iPhone turned to landscape also gets
+    /// this split view, but keeps the phone's own navigation.
+    private var showsHistory: Bool { DocsPlatform.isMac || UIDevice.current.userInterfaceIdiom == .pad }
+
     private var historyBackCommand: (() -> Void)? {
-        guard history.canGoBack else { return nil }
+        guard showsHistory, history.canGoBack else { return nil }
         return { goBack() }
     }
 
     private var historyForwardCommand: (() -> Void)? {
-        guard history.canGoForward else { return nil }
+        guard showsHistory, history.canGoForward else { return nil }
         return { goForward() }
     }
 
