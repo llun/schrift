@@ -135,9 +135,6 @@ final class MainTabViewTests: XCTestCase {
     /// Shared is the same split view as Documents on a regular width: its list beside the page it
     /// opens, rather than a full-width list that pushes the editor over it.
     func testRegularWidthSharedKeepsItsListBesideTheOpenDocument() async throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else {
-            throw XCTSkip("Regular-width Shared split is verified on the iPad simulator")
-        }
         let client = DocsAPIClient(
             baseURL: URL(string: "https://docs.example.org/api/v1.0/")!,
             session: MockURLProtocol.makeSession(), cookieProvider: { [] })
