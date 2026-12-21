@@ -14,6 +14,10 @@ struct SearchScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The struck-through row the user tapped, if any — see `pendingDeleteUndoAlert`.
     @State private var documentPendingUndo: Document?
+    /// The row whose Delete was tapped in its long-press menu, awaiting confirmation.
+    @State private var documentPendingDeleteConfirmation: Document?
+    /// The row whose Move was tapped, presenting the destination picker.
+    @State private var documentPendingMove: Document?
 
     private var trimmedQuery: String {
         viewModel.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,6 +54,21 @@ struct SearchScreen: View {
         .background(theme.colors.surfacePage)
         .pendingDeleteUndoAlert(for: $documentPendingUndo) { document in
             viewModel.undoPendingDelete(document)
+        }
+        .deleteConfirmationAlert(
+            for: $documentPendingDeleteConfirmation,
+            hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
+        ) { document in
+            Task { await viewModel.deleteDocument(document) }
+        }
+        .sheet(item: $documentPendingMove) { document in
+            MoveDocumentSheet(
+                client: viewModel.client, document: document,
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .environment(loc)
         }
         .navigationTitle(loc[.search_title])
         .navigationSubtitle(serverHost)
@@ -218,14 +237,35 @@ struct SearchScreen: View {
 
     // MARK: - Helpers
 
+    /// A row's long-press menu, from the same builder Home's rows use — so the verbs match and
+    /// the document's own abilities still decide which of them appear.
+    private func rowActions(_ document: Document) -> [SwipeRevealAction] {
+        documentRowSwipeActions(
+            isPendingDelete: viewModel.isDeletePending(document),
+            isLocalDocument: viewModel.isLocalDocument(document),
+            isFavorite: document.isFavorite,
+            offersPin: true,
+            abilities: document.abilities,
+            keepLabel: loc[.pending_delete_undo],
+            pinLabel: loc[.options_pin],
+            unpinLabel: loc[.options_unpin],
+            moveLabel: loc[.options_move],
+            deleteLabel: loc[.options_delete],
+            onKeep: { documentPendingUndo = document },
+            onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
+            onMove: { documentPendingMove = document },
+            onDelete: { documentPendingDeleteConfirmation = document })
+    }
+
     @ViewBuilder
     private func documentList(_ documents: [Document], highlightQuery: String? = nil) -> some View {
         VStack(spacing: 0) {
             ForEach(documents) { document in
-                let parts = docTitleParts(document.title)
+                let parts = docRowTitleParts(document.title, loc: loc)
+                let actions = rowActions(document)
                 DocRow(
                     emoji: parts.emoji,
-                    title: parts.title.isEmpty ? loc[.common_untitled] : parts.title,
+                    title: parts.title,
                     pinned: document.isFavorite,
                     reach: document.linkReach,
                     date: documentRowDate(document, locale: loc.locale),
@@ -242,6 +282,19 @@ struct SearchScreen: View {
                         }
                     }
                 )
+                // The long-press menu Home's rows have, on the same verbs.
+                .contextMenu {
+                    ForEach(actions) { action in
+                        Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
+                            Text(action.label)
+                        }
+                    }
+                }
+                .accessibilityActions {
+                    ForEach(actions) { action in
+                        Button(action.label, action: action.handler)
+                    }
+                }
             }
         }
     }

@@ -18,11 +18,33 @@ func shareRoleDisplayTitle(_ role: DocumentRole, isPending: Bool, loc: Localizat
     return isPending ? loc.format(.share_role_pending, base) : base
 }
 
-/// The roles a member's pull-down offers: an existing access can change role, a pending
-/// invitation has no update-role endpoint, so it offers none (only Remove).
+/// The roles a member's pull-down offers: the ones the server lets this account set on
+/// **that** member (`DocumentAccess.abilities.setRoleTo`). Per access, not per document — an
+/// owner may raise one member and not another (a sub-document access may only be lowered), and
+/// the server refuses a role it would not have offered. A pending invitation has no
+/// update-role endpoint, so it offers none (only Remove).
 func shareRoleChoices(for member: ShareMember) -> [DocumentRole] {
-    guard case .access = member else { return [] }
-    return [.reader, .commenter, .editor, .administrator]
+    guard case .access(let access) = member else { return [] }
+    return access.abilities?.setRoleTo ?? []
+}
+
+/// Whether a member row offers Remove — again the access's own answer, not the document's: an
+/// access only where its `destroy` says so, an invitation where the document lets this account
+/// manage accesses, since an invitation carries no abilities of its own.
+func shareMemberOffersRemove(_ member: ShareMember, canManageAccesses: Bool) -> Bool {
+    switch member {
+    case .access(let access): return access.abilities?.destroy == true
+    case .invitation: return canManageAccesses
+    }
+}
+
+/// The roles the invite picker offers. Somebody is no longer always made a **Reader** and
+/// promoted afterwards: the role is chosen here and sent with the invitation.
+///
+/// Owner is offered only where the server allows it, which is when `canGrantOwner` holds —
+/// only a document's owner may hand ownership on, and the request is refused otherwise.
+func inviteRoleChoices(canGrantOwner: Bool) -> [DocumentRole] {
+    canGrantOwner ? [.reader, .editor, .administrator, .owner] : [.reader, .editor, .administrator]
 }
 
 /// One link-access choice: the reach, the role it sets (restricted clears it) and its label.
@@ -95,10 +117,19 @@ struct ShareSheetView: View {
     /// Called when the link reached the pasteboard — the presenter confirms it,
     /// since this sheet dismisses itself.
     var onLinkCopied: (() -> Void)? = nil
+    /// The document's `accessesManage`. Someone who may only read the page can open this sheet
+    /// to see who it is shared with, but is offered no invite and no role — the server would
+    /// refuse both, and offering them was the bug.
+    var canManageAccesses: Bool = false
+    /// Whether the invite picker offers Owner: only an owner may grant it.
+    var canGrantOwner: Bool = false
     @Environment(\.dismiss) private var dismiss
     @Environment(LocalizationStore.self) private var loc
 
     @State private var memberPendingRoleChange: ShareMember?
+    /// The person a role is being chosen for. Tapping a search result asks which role, instead
+    /// of inviting them as a Reader and changing it afterwards.
+    @State private var userPendingInvite: UserSearchResult?
     @State private var isChoosingLinkReach = false
     @ScaledMetric(relativeTo: .body) private var membersMaxHeight: CGFloat = ShareSheetLayout.membersMaxHeight
 
@@ -112,12 +143,14 @@ struct ShareSheetView: View {
         VStack(spacing: 0) {
             SheetHeader(title: loc[.share_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 
-            DocsTextField(
-                text: $viewModel.searchQuery, placeholder: loc[.share_invite_placeholder],
-                icon: .person_add
-            )
-            .padding(.horizontal, DocsSpacing.gutter)
-            .padding(.vertical, DocsSpacing.spaceSM)
+            if canManageAccesses {
+                DocsTextField(
+                    text: $viewModel.searchQuery, placeholder: loc[.share_invite_placeholder],
+                    icon: .person_add
+                )
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.vertical, DocsSpacing.spaceSM)
+            }
 
             if let errorKey = viewModel.errorKey {
                 let error = loadErrorPresentation(for: errorKey)
@@ -160,6 +193,23 @@ struct ShareSheetView: View {
         .task(id: viewModel.searchQuery) {
             await viewModel.search()
         }
+        // Not a Mac menu: the person being invited is a row, not a pull-down, so the role is a
+        // dialog on every platform — the same question the member row's control asks.
+        .confirmationDialog(
+            userPendingInvite.map { loc.format(.share_invite_role_title, $0.fullName) }
+                ?? loc[.share_invite_role_title],
+            isPresented: Binding(
+                get: { userPendingInvite != nil },
+                set: { if !$0 { userPendingInvite = nil } }
+            ),
+            presenting: userPendingInvite
+        ) { user in
+            ForEach(inviteRoleChoices(canGrantOwner: canGrantOwner), id: \.self) { role in
+                Button(loc[roleTitleKey(role)]) {
+                    Task { await viewModel.invite(user: user, role: role) }
+                }
+            }
+        }
         #if !targetEnvironment(macCatalyst)
             .confirmationDialog(
                 loc[.share_change_role],
@@ -178,8 +228,10 @@ struct ShareSheetView: View {
                         Task { await viewModel.updateRole(accessID: access.id, role: role) }
                     }
                 }
-                Button(loc[.share_remove], role: .destructive) {
-                    Task { await viewModel.removeMember(member) }
+                if shareMemberOffersRemove(member, canManageAccesses: canManageAccesses) {
+                    Button(loc[.share_remove], role: .destructive) {
+                        Task { await viewModel.removeMember(member) }
+                    }
                 }
             }
             .confirmationDialog(loc[.share_link_access], isPresented: $isChoosingLinkReach) {
@@ -220,9 +272,7 @@ struct ShareSheetView: View {
                 ForEach(viewModel.searchResults, id: \.id) { user in
                     ListRow(
                         title: user.fullName, subtitle: user.email,
-                        action: {
-                            Task { await viewModel.invite(user: user, role: .reader) }
-                        })
+                        action: { userPendingInvite = user })
                 }
             }
             .padding(.top, DocsSpacing.space3xs)
@@ -333,6 +383,12 @@ struct ShareSheetView: View {
             // button (outside this inner scroll) stay reachable below it.
             ScrollView {
                 ForEach(viewModel.members) { member in
+                    // Each row offers what the server says about *that* access: the roles it may
+                    // be set to and whether it may be removed. Neither, and the role is plain
+                    // text — which is also what a reader sees on every row.
+                    let choices = shareRoleChoices(for: member)
+                    let canRemove = shareMemberOffersRemove(member, canManageAccesses: canManageAccesses)
+                    let offersControl = !choices.isEmpty || canRemove
                     ShareMemberRow(
                         name: member.displayName,
                         // A pending invite has no name, so displayName == email; drop
@@ -340,15 +396,15 @@ struct ShareSheetView: View {
                         email: member.displayName == member.email ? "" : member.email,
                         role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
                         isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
-                        onTapRole: { memberPendingRoleChange = member },
-                        roleChoices: shareRoleChoices(for: member).map {
+                        onTapRole: offersControl ? { memberPendingRoleChange = member } : nil,
+                        roleChoices: choices.map {
                             ShareRoleChoice(role: $0, title: loc[roleTitleKey($0)])
                         },
                         onSelectRole: { role in
                             guard case .access(let access) = member else { return }
                             Task { await viewModel.updateRole(accessID: access.id, role: role) }
                         },
-                        removeTitle: loc[.share_remove],
+                        removeTitle: canRemove ? loc[.share_remove] : nil,
                         onRemove: { Task { await viewModel.removeMember(member) } }
                     )
                 }
@@ -365,7 +421,9 @@ struct ShareSheetView: View {
             documentID: UUID(),
             linkReach: .restricted,
             linkRole: nil
-        )
+        ),
+        canManageAccesses: true,
+        canGrantOwner: true
     )
     .environment(LocalizationStore())
 }

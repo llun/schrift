@@ -385,8 +385,8 @@ struct DocumentListView: View {
     private func presentation(
         _ document: Document, isLocal: Bool, isPendingDelete: Bool
     ) -> RowPresentation {
-        let parts = docTitleParts(document.title)
-        let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let title = parts.title
         let excerpt = docRowExcerptText(document.excerpt)
         let date = documentRowDate(document, locale: loc.locale)
         let pageCountLabel = docRowPageCountLabel(document.numchild, loc: loc)
@@ -438,6 +438,7 @@ struct DocumentListView: View {
             isLocalDocument: isLocal,
             isFavorite: document.isFavorite,
             offersPin: true,
+            abilities: document.abilities,
             keepLabel: loc[.pending_delete_undo],
             pinLabel: loc[.options_pin],
             unpinLabel: loc[.options_unpin],
@@ -495,12 +496,13 @@ struct DocumentListView: View {
         // On the Mac sidebar Add a subpage leads: `SwipeRevealRow` turns these into the row's
         // right-click menu and its VoiceOver actions there.
         let actions =
-            addSubpageAction(under: document, isPendingDelete: isPendingDelete)
+            addSubpageAction(under: document, isLocalDocument: isLocal, isPendingDelete: isPendingDelete)
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: isLocal,
                 isFavorite: document.isFavorite,
                 offersPin: true,
+                abilities: document.abilities,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -534,9 +536,15 @@ struct DocumentListView: View {
         }
     }
 
-    /// Add a subpage, for a row's actions in the Mac sidebar; none elsewhere or while a delete is queued.
-    private func addSubpageAction(under document: Document, isPendingDelete: Bool) -> [SwipeRevealAction] {
-        guard let tree, !isPendingDelete else { return [] }
+    /// Add a subpage, for a row's actions in the Mac sidebar; none elsewhere, while a delete is
+    /// queued, or where the server says this document cannot take a child (`childrenCreate` — a
+    /// read-only page). A locally-created document keeps it: a sub-page under a local parent
+    /// mints a second record the replay sends once the parent has a server id, which is why the
+    /// record's own dictionary says false.
+    private func addSubpageAction(
+        under document: Document, isLocalDocument: Bool, isPendingDelete: Bool
+    ) -> [SwipeRevealAction] {
+        guard let tree, !isPendingDelete, isLocalDocument || document.abilities.childrenCreate else { return [] }
         return [
             SwipeRevealAction(id: "subpage", icon: .add, label: loc[.editor_add_subpage]) {
                 addSubpage(under: document, tree: tree)
@@ -547,12 +555,14 @@ struct DocumentListView: View {
     /// A subpage's right-click menu: Add a subpage, Move and Delete (no Pin: the row shows none).
     private func subpageActions(_ document: Document, tree: PagesTreeViewModel) -> [SwipeRevealAction] {
         let isPendingDelete = tree.isDeletePending(document)
-        return addSubpageAction(under: document, isPendingDelete: isPendingDelete)
+        let isLocal = viewModel.isLocalDocument(document)
+        return addSubpageAction(under: document, isLocalDocument: isLocal, isPendingDelete: isPendingDelete)
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
-                isLocalDocument: viewModel.isLocalDocument(document),
+                isLocalDocument: isLocal,
                 isFavorite: document.isFavorite,
                 offersPin: false,
+                abilities: document.abilities,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -593,7 +603,7 @@ struct DocumentListView: View {
                 accessibilityLabel: row.label,
                 onOpen: open
             )
-            .swipeActionsContextMenuOnMac(actions) { $0.handler() }
+            .swipeActionsContextMenu(actions) { $0.handler() }
             .accessibilityActions {
                 ForEach(actions) { action in
                     Button(action.label, action: action.handler)

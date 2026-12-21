@@ -1,7 +1,8 @@
 import XCTest
 
 /// Profile's Sign out goes through one confirmation: it signs out of Schrift and of the server's
-/// web session, and removes this device's cached pages and files, so one tap must not do it.
+/// web session, and removes this device's cached pages and files, so one tap must not do it. The
+/// server row above it is information only — it no longer raises this alert.
 @MainActor
 final class ProfileSignOutTests: XCTestCase {
     func testSignOutAsksFirst() {

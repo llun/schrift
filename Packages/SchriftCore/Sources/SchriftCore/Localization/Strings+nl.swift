@@ -186,6 +186,7 @@ enum Strings_nl {
         .share_members_one: "Gedeeld met %d persoon",
         .share_members_other: "Gedeeld met %d personen",
         .share_add_people: "Personen toevoegen",
+        .share_invite_role_title: "%@ uitnodigen",
         .share_no_people_found: "Geen personen gevonden",
         .share_link_parameters: "Linktoegang",
         .share_change_link_access: "Linktoegang",

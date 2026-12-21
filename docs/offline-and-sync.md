@@ -1714,9 +1714,12 @@ data, where the shape is a tree only by construction.
 **Synthetic `Document`s never enter a persisted metadata cache.**
 `localDocument(from:)` fills the server-owned fields with inert placeholders
 (`path: ""`, `depth: 1`, `numchild: 0`) and claims only locally-true abilities
-(update/partialUpdate — `destroy` stays false even
-though the local-delete branch shipped, because nothing consults these abilities
-to decide what to offer: the sheet asks `isLocalDocument`). A list load replaces its array *and* its cache
+(update/partialUpdate — `move`, `destroy` and `childrenCreate` stay false even though all
+three work on this device, because the affordances ask `isLocalDocument` **for that row**
+first and then these abilities; the dictionary keeps its one meaning). Asking per row is not
+a detail: a sub-page created here is exactly the row whose dictionary says no to all three,
+so a constant `false` at the Subpages list or the Pages drawer took their Move and Delete
+away (`EditorViewModel.isLocalDocument(_:)`, `PagesTreeViewModel.isLocalDocument(_:)`). A list load replaces its array *and* its cache
 entry wholesale, so a locally-inserted row would vanish on the next fetch — lists
 merge at **read** time via `mergedWithLocalDocuments(fetched:local:)` instead,
 whose id de-duplication is a cheap guard against overlapping lists and
@@ -1725,11 +1728,13 @@ whose id de-duplication is a cheap guard against overlapping lists and
 id filter can match them; `pendingLocalDocuments` withholds a checkpointed record
 instead. It also overlays the draft's title, so a document renamed since it was
 minted does not read "Untitled document" in every list.
-`abilities.childrenCreate` is false, and **nothing reads it** — creating a sub-page under
-a local parent works (it mints a second record, which the replay sends once the parent has
-a server id), and the affordances decide that for themselves. It stays false because this
-dictionary means one thing throughout: *what the server would allow for this id*, and a
-`POST documents/{local-uuid}/children/` is a 404.
+`abilities.childrenCreate` is false, and it is read for **server** documents only: a
+sub-page under a local parent works (it mints a second record, which the replay sends once
+the parent has a server id), so every affordance adds `isLocalDocument ||` in front of it —
+and where there is **no** row to ask at all, it now adds nothing: a missing source row hides
+Add a subpage, Move and Delete alike, the same fail-closed reading the Share sheet's invite
+makes. It stays false because this dictionary means one thing throughout: *what the server
+would allow for this id*, and a `POST documents/{local-uuid}/children/` is a 404.
 
 **Protection and permission are separate things, and conflating them cost the
 content.** `isPendingCreate` is deliberately *not* origin-scoped: a record minted
@@ -1896,10 +1901,10 @@ already-recorded ghost residual below, not a new one.
   `OptionsViewModel.delete()` short-circuiting for a pending-create id (it
   previously always called the server, which 404s) and the Options sheet hiding the
   rows that address a server copy. `abilities.destroy` was expected to flip to true
-  alongside, and deliberately did not: nothing consults those abilities to decide
-  whether to offer Delete — the sheet asks `isLocalDocument` — so flipping it would
-  change no behaviour while costing the dictionary its one meaning, *what the server
-  would let you do with this id*, which is nothing. And
+  alongside, and deliberately did not: the surfaces ask `isLocalDocument` **before**
+  `abilities.destroy`, so flipping it would change no behaviour while costing the
+  dictionary its one meaning, *what the server would let you do with this id*, which is
+  nothing. And
   that branch is load-bearing, since `discardPendingWork` is what makes the
   replay's mid-POST delete guard fire. **And it needs a third piece: when the
   record carries a `syncedServerID`, the branch must issue the server `DELETE`
@@ -2272,12 +2277,10 @@ ask about — and nowhere else:
   caption reading "syncs when online".
 - **reachable ⇒ terminal `.failed`.** The failure was about the create itself, which is
   how the root path treats the same error. `abilities.childrenCreate` is deliberately
-  **not** consulted: `Document` decodes it `decodeIfPresent(...) ?? false`, so an
-  `abilities` object that merely omits the key is indistinguishable from one denying it
-  — this would be the app's only read of that field, on a route whose serializer it has
-  never depended on, and the repo has already been bitten by exactly that variance with
-  `is_favorite`. Both readings reach the same terminal outcome anyway, so consulting it
-  would buy a distinction the code does not act on.
+  **not** consulted *here*: the replay must not treat "the server never said" as "the
+  server denied", and both readings reach the same terminal outcome anyway — consulting it
+  would buy a distinction the code does not act on. (The UI's Add a subpage *is* gated on
+  that field, where the false negative costs an affordance rather than a document.)
 - **unanswerable (transport, 5xx) ⇒ retry.** "I couldn't ask" must never read as "it
   isn't there".
 

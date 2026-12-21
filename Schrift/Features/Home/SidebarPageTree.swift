@@ -77,8 +77,8 @@ struct SidebarSubpages: View {
         let document = row.document
         let isPendingDelete = tree.isDeletePending(document)
         let isSelected = document.id == selectedDocumentID
-        let parts = docTitleParts(document.title)
-        let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let title = parts.title
         let actions = menuActions(document)
         return MacSidebarRow(
             selected: isSelected,

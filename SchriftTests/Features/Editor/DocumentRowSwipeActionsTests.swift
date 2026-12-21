@@ -7,17 +7,30 @@ import XCTest
 /// logic inlined in three `ForEach` bodies is exactly so these can be stated once.
 final class DocumentRowSwipeActionsTests: XCTestCase {
 
+    /// An administrator's document, unless a test says otherwise: every ability the row consults.
+    /// `move` is its own right on the server (owner or administrator), so an editor holds
+    /// `update` without it.
+    private func abilities(update: Bool = true, move: Bool = true, destroy: Bool = true) -> DocumentAbilities {
+        var abilities = DocumentAbilities()
+        abilities.update = update
+        abilities.move = move
+        abilities.destroy = destroy
+        return abilities
+    }
+
     private func actions(
         isPendingDelete: Bool = false,
         isLocalDocument: Bool = false,
         isFavorite: Bool = false,
-        offersPin: Bool = true
+        offersPin: Bool = true,
+        abilities: DocumentAbilities? = nil
     ) -> [SwipeRevealAction] {
         documentRowSwipeActions(
             isPendingDelete: isPendingDelete,
             isLocalDocument: isLocalDocument,
             isFavorite: isFavorite,
             offersPin: offersPin,
+            abilities: abilities ?? self.abilities(),
             keepLabel: "Keep this document",
             pinLabel: "Pin",
             unpinLabel: "Unpin",
@@ -28,6 +41,64 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
 
     func testAnOrdinaryHomeRowOffersPinThenMoveThenDelete() {
         XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+    }
+
+    /// **A row someone can only read offers neither verb**, so the swipe strip, the context menu
+    /// and the VoiceOver actions stop advertising moves and deletions the server would refuse.
+    func testAReadOnlyRowOffersNeitherMoveNorDelete() {
+        XCTAssertEqual(
+            actions(abilities: abilities(update: false, move: false, destroy: false)).map(\.id), ["pin"])
+    }
+
+    /// **Move follows `move`, Delete follows `destroy`** — two separate answers on the server,
+    /// and neither is `update`: an editor may edit a page it may not move, and moving it is
+    /// exactly what the server refuses. Gating Move on `update` offered it to every editor.
+    func testMoveFollowsMoveAndDeleteFollowsDestroy() {
+        XCTAssertEqual(
+            actions(abilities: abilities(update: true, move: true, destroy: false)).map(\.id), ["pin", "move"])
+        XCTAssertEqual(
+            actions(abilities: abilities(update: true, move: false, destroy: true)).map(\.id), ["pin", "delete"])
+        XCTAssertEqual(
+            actions(abilities: abilities(update: false, move: true, destroy: false)).map(\.id), ["pin", "move"])
+        XCTAssertEqual(
+            actions(abilities: abilities(update: true, move: false, destroy: false)).map(\.id), ["pin"])
+    }
+
+    /// A row built without a server document has no abilities to consult, and that fails
+    /// **closed**: with no answer, the safe reading is that this account may neither move nor
+    /// delete it. A local document is the one exception, and it says so through
+    /// `isLocalDocument` rather than by guessing here.
+    func testUnknownAbilitiesOfferNeitherMoveNorDelete() {
+        XCTAssertEqual(
+            documentRowSwipeActions(
+                isPendingDelete: false, isLocalDocument: false, isFavorite: false, offersPin: true,
+                abilities: nil, keepLabel: "Keep this document", pinLabel: "Pin", unpinLabel: "Unpin",
+                moveLabel: "Move", deleteLabel: "Delete",
+                onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}
+            ).map(\.id), ["pin"])
+    }
+
+    /// The row's own record claims nothing the server would allow for an id it has never seen —
+    /// `move`, `destroy` and `childrenCreate` are all false — yet both verbs work on this
+    /// device: the move re-parents the record here, and dropping it is the deletion. This is the
+    /// row a sub-page created on this device has, and it lost Delete while the callers passed a
+    /// constant `isLocalDocument: false`.
+    func testALocalRowKeepsMoveAndDeleteWhateverItsAbilitiesSay() {
+        XCTAssertEqual(
+            actions(isLocalDocument: true, abilities: abilities(update: true, move: false, destroy: false)).map(\.id),
+            ["move", "delete"])
+        XCTAssertEqual(
+            actions(isLocalDocument: true, abilities: abilities(update: false, move: false, destroy: false)).map(\.id),
+            ["move", "delete"])
+    }
+
+    /// **The long-press menu lists exactly this array.** `SwipeRevealRow` draws the strip, the
+    /// context menu and the VoiceOver actions from one `[SwipeRevealAction]`, and a pinned card
+    /// draws its menu from the same builder — so what a Home row offers on long-press is what
+    /// this asserts, not a second list that could drift from it.
+    func testAHomeRowsMenuOffersTheSameItemsAsItsSwipeStrip() {
+        XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+        XCTAssertEqual(actions().map(\.label), ["Pin", "Move", "Delete"])
     }
 
     func testTheDeleteActionIsDestructive() {
@@ -95,6 +166,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
             isLocalDocument: isLocalDocument,
             isFavorite: false,
             offersPin: true,
+            abilities: abilities(),
             keepLabel: "Keep this document",
             pinLabel: "Pin",
             unpinLabel: "Unpin",

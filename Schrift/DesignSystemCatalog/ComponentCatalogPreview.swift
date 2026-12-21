@@ -100,8 +100,9 @@ struct ComponentCatalogPreview: View {
                     VStack(spacing: 0) {
                         ShareMemberRow(
                             name: "Camille Moreau", email: "camille.moreau@beta.gouv.fr", role: "Admin",
-                            isCurrentUser: true)
-                        ShareMemberRow(name: "Alfredo Levin", email: "alfredo.levin@test.gouv.fr", role: "Editor")
+                            isCurrentUser: true, onTapRole: {})
+                        ShareMemberRow(
+                            name: "Alfredo Levin", email: "alfredo.levin@test.gouv.fr", role: "Editor", onTapRole: {})
                         ShareMemberRow(name: "Desirae Dokidis", email: "desirae.dokidis@gmail.com", role: "Reader")
                     }
                 }

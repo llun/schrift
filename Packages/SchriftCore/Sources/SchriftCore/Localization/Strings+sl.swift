@@ -194,6 +194,7 @@ enum Strings_sl {
         .share_members_two: "Deljeno z %d osebama",
         .share_members_few: "Deljeno s %d osebami",
         .share_add_people: "Dodaj osebe",
+        .share_invite_role_title: "Povabi %@",
         .share_no_people_found: "Ni najdenih oseb",
         .share_link_parameters: "Dostop do povezave",
         .share_change_link_access: "Dostop do povezave",

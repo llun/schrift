@@ -22,10 +22,12 @@ let pageLinkMaxResults = 6
 /// other match; within a rank the most recently updated document leads, and the title
 /// breaks a tie so the order is stable. An empty query offers the most recently updated.
 ///
-/// Excluded: `currentDocumentID` (a page linking to itself), documents with no title
-/// (there is nothing to match, and nothing to show as the link's text), and every
-/// repeat of an id already offered — the sources overlap (a pinned document is usually
-/// in recents too), and the first copy wins.
+/// Excluded: `currentDocumentID` (a page linking to itself) and every repeat of an id already
+/// offered — the sources overlap (a pinned document is usually in recents too), and the first
+/// copy wins. An **untitled** page has no words to match, so it is offered only while nothing is
+/// typed — which is where a page just created sits, and where leaving it out made it impossible
+/// to link to. The row draws it as the localized "Untitled document"
+/// (`LocalizationStore.documentTitle(_:)`).
 func rankedPageLinkCandidates(
     query: String, documents: [Document], excluding currentDocumentID: UUID, limit: Int = pageLinkMaxResults
 ) -> [Document] {
@@ -36,9 +38,10 @@ func rankedPageLinkCandidates(
     for document in documents {
         guard seen.insert(document.id).inserted else { continue }
         let title = pageLinkTitle(of: document)
-        guard !title.isEmpty else { continue }
         let foldedTitle = foldedForPageLinkMatch(title)
-        guard words.allSatisfy({ foldedTitle.contains($0) }) else { continue }
+        guard foldedTitle.isEmpty ? words.isEmpty : words.allSatisfy({ foldedTitle.contains($0) }) else {
+            continue
+        }
         let rank: Int
         if folded.isEmpty || foldedTitle.hasPrefix(folded) {
             rank = 0
@@ -57,8 +60,9 @@ func rankedPageLinkCandidates(
     return ranked.prefix(max(0, limit)).map { $0.document }
 }
 
-/// A document's title as the picker shows it and the link carries it: trimmed,
-/// display-safe, bounded, and empty for an untitled document.
+/// A document's title as the picker matches it: trimmed, display-safe, bounded, and empty for an
+/// untitled document — the row draws those with the localized "Untitled document" instead
+/// (`LocalizationStore.documentTitle(_:)`).
 func pageLinkTitle(of document: Document) -> String {
     NativeInlineObject.clippedNonEmptyDisplayText(document.title) ?? ""
 }

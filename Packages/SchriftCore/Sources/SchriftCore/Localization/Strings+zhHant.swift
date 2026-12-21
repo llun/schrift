@@ -178,6 +178,7 @@ enum Strings_zhHant {
         .share_members_one: "已與 %d 人共用",
         .share_members_other: "已與 %d 人共用",
         .share_add_people: "新增成員",
+        .share_invite_role_title: "邀請 %@",
         .share_no_people_found: "找不到成員",
         .share_link_parameters: "連結存取權",
         .share_change_link_access: "連結存取權",

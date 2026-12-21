@@ -141,7 +141,11 @@
     substitute top alignment or a fixed 44pt box: equal row heights do not prove
     first-line alignment.
   - `EditorDocumentHeader` — the title plus the reach/status/presence row. An
-    untitled document shows an "Untitled" placeholder.
+    untitled document shows an "Untitled" placeholder. **A new page is created with no
+    title at all** (`createDocument(title: "")`), and the editor is handed the raw title, so
+    the placeholder stays a placeholder: an English "Untitled document" written at create
+    time — or passed in where the title is nil — is stored on the server and shown in every
+    language. Lists render a blank title through `documentTitle(_:)`.
 - **The save status lives in the shared header's status slot, not in a strip
   above the canvas.** `saveStatusDisplay`'s precedence is untouched — a recorded
   conflict still refuses to claim a sync or to offer a retry that would only
@@ -650,14 +654,18 @@ markdown write endpoint**. Understand this before touching the save path:
   metadata cache** — lists merge them at read time via
   `mergedWithLocalDocuments(fetched:local:)`, because a list load replaces its
   array *and* its cache entry wholesale, and a cached synthetic would afterwards
-  be indistinguishable from a real document. `abilities.childrenCreate` is false and
-  **nothing reads it** — creating a sub-page under a local parent works (it mints a second
-  record, which the replay sends once the parent has a server id), and the affordances
-  decide that themselves; it stays false because a
-  `POST documents/{local-uuid}/children/` is a 404. `destroy` stays false even though deleting one now works, because nothing
-  consults these abilities to decide whether to offer Delete (the sheet asks `isLocalDocument`),
-  so flipping it would change no behaviour while costing the dictionary its one meaning: what
-  the *server* would allow for this id, which is nothing.
+  be indistinguishable from a real document. `abilities.childrenCreate` is false and is
+  read for **server** documents only — creating a sub-page under a local parent works (it
+  mints a second record, which the replay sends once the parent has a server id), so the
+  affordances add `isLocalDocument ||` in front of it; it stays false because a
+  `POST documents/{local-uuid}/children/` is a 404. `move` and `destroy` stay false for the
+  same reason: the surfaces ask `isLocalDocument` before these abilities, so flipping them
+  would change no behaviour while costing the dictionary its one meaning: what the *server*
+  would allow for this id, which is nothing. **That `isLocalDocument` is asked per row, not per
+  screen** — `EditorViewModel.isLocalDocument(_:)` and `PagesTreeViewModel.isLocalDocument(_:)`
+  answer for the sub-page being drawn. Passing a constant `false` (as the Subpages list and the
+  Pages drawer both did) took Delete away from a page created here, since that row is the one
+  whose dictionary denies it.
   **Protection and ownership are separate, and conflating them cost content.**
   `isPendingCreate` is deliberately **unscoped** — a record minted against another
   server still names an id that would 404 here — while one `belongsToSession`
@@ -1242,14 +1250,20 @@ markdown write endpoint**. Understand this before touching the save path:
   load the documents after it. Note what the subtraction does *not* change: Home's top row was already
   `pinnedDocuments[0]` whenever anything was pinned, since `DocumentListView` has always drawn
   Pinned above Recent.
-- **`abilities.destroy` / `abilities.favorite` are still not consulted, deliberately.** They
-  decode `decodeIfPresent ?? false`, so absent and denied are indistinguishable — and the
-  false negative is the harmful direction with no recovery: hiding Delete on a server whose
-  serializer omits the key leaves no way to delete from a list at all. The false positive
-  costs one request the server answers 403, which surfaces as a friendly error. It would
-  also break the case that needs Delete most: `localDocument(from:)` mints `destroy = false`
-  *on purpose*. The meaningful gates are `isLocalDocument` (withhold Pin) and
-  `isDeletePending` (withhold both) — the same ones `OptionsSheetView` already applies.
+- **`abilities.move` / `destroy` / `childrenCreate` gate the affordances, `abilities.favorite`
+  does not.** Move, Delete and Add a subpage are offered only where the server says they are
+  allowed, because showing them to someone who can only read is the thing being fixed — and
+  `move` is its own right there (owner or administrator), so it is **never** read off `update`,
+  which an editor holds: the same reading `canUpdate: pinRow?.abilities.update == true` has
+  always made for the editor. Where there is no row to ask, all three are hidden. The
+  residual is the decoder: these keys are `decodeIfPresent(...) ?? false`, so a serializer
+  that omits one reads as denied and the action disappears — except `move`, which reads
+  `accesses_manage` (granted to the same owners and administrators) when absent, so a row
+  cached before `move` was decoded keeps Move for an owner — the same false negative `update`
+  and `mention` already carry, and the reason a **locally-created** document (whose
+  `destroy`/`childrenCreate` are false *on purpose*) is offered both by `isLocalDocument`
+  rather than by its dictionary. Pin stays ungated on `favorite` for the same reason: the
+  remaining gates are `isLocalDocument` and `isDeletePending`.
 - **Drafts carry the replica bytes.** Native drafts reference the scoped
   `ReplicaStore` checkpoint/journal through optional `PendingDraft.replica`; large bytes
   stay out of UserDefaults.
@@ -1926,9 +1940,11 @@ markdown write endpoint**. Understand this before touching the save path:
   (`children(ofParents:)`) of exactly those pages plus this document. No children list
   under any other parent is read. It works offline and makes no request. The current
   document, pending creates (their id is re-keyed when the create syncs, so a link would
-  dangle) and pending deletes are never offered. Ranking (`rankedPageLinkCandidates`)
-  folds case and diacritics, requires every query word, and orders title-prefix,
-  word-prefix, then contains, newest first within each, six rows at most. The card
+  dangle) and pending deletes are never offered. An **untitled** page has no words to match,
+  so it is offered only while nothing is typed — where a page just created sits — and its row
+  reads the localized "Untitled document" (`LocalizationStore.documentTitle(_:)`). Ranking
+  (`rankedPageLinkCandidates`) folds case and diacritics, requires every query word, and
+  orders title-prefix, word-prefix, then contains, newest first within each, six rows at most. The card
   (`NativeInlinePickerCard`, rendering `PageLinkPickerView` or `NativeMentionPickerView`)
   is the slash menu's glass sibling in the same `GlassEffectContainer`, hosted by
   `NativeInlinePickerHost` so a caret move re-renders only the card; VoiceOver hears

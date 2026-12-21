@@ -187,6 +187,7 @@ public enum Strings_en {
         .share_members_one: "Shared with %d person",
         .share_members_other: "Shared with %d people",
         .share_add_people: "Add people",
+        .share_invite_role_title: "Invite %@",
         .share_no_people_found: "No people found",
         .share_link_parameters: "Link access",
         .share_change_link_access: "Link access",
