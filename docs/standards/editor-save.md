@@ -1844,8 +1844,8 @@ markdown write endpoint**. Understand this before touching the save path:
   `SearchField` does) and Return runs the Save button's own action — `linkEditorCanSave`,
   so an empty or whitespace-only address saves nothing either way; that is the difference
   between the sheet working and having to click the field first. Touch keeps Return as the
-  keyboard's own. Escape cancels on every keyboard (`.keyboardShortcut(.cancelAction)` on
-  the Cancel button, as `SheetHeader` does).
+  keyboard's own. On the Mac Escape cancels too (`.keyboardShortcut(.cancelAction)` on the
+  Cancel button, as `SheetHeader` does).
 - **A link to another document is just a markdown link.** The web editor stores
   one as a custom `interlinkingLinkInline` BlockNote node, but the server's
   markdown export flattens it to `[Title](https://<serverHost>/docs/<uuid>/)` —

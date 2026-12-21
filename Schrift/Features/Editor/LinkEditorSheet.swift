@@ -104,7 +104,7 @@ struct LinkEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(loc[.common_cancel], action: onCancel)
-                        .keyboardShortcut(.cancelAction)
+                        .keyboardShortcut(DocsPlatform.isMac ? .cancelAction : nil)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isEditingExistingLink ? loc[.editor_link_save] : loc[.editor_link_add], action: save)
