@@ -124,7 +124,7 @@ public enum Strings_en {
 
         // LinkReachPill hints (design-system component; labels reuse reach.*)
         .linkreach_hint_restricted: "Only invited people",
-        .linkreach_hint_authenticated: "Anyone in the organization",
+        .linkreach_hint_authenticated: "Anyone in the org",
         .linkreach_hint_public: "Anyone with the link",
 
         // ShareMemberRow (design-system component)
@@ -337,7 +337,7 @@ public enum Strings_en {
         .editor_attachment_failed_retry: "Couldn't download · Tap to retry",
         .editor_attachment_offline: "Available when online",
         .editor_attachment_a11y: "Attachment: %@. %@",
-        .editor_attachment_not_previewable: "Can't be previewed here",
+        .editor_attachment_not_previewable: "Can’t be previewed here",
         .editor_error_file_too_large: "That file is too large to add.",
         .editor_slash_file: "File",
         .editor_slash_math_block: "Math block",

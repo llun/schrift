@@ -488,7 +488,7 @@ enum Strings_nl {
         .profile_sign_out: "Afmelden",
         .profile_disconnect_title: "Afmelden bij Schrift en %@?",
         .profile_disconnect: "Op beide plekken afmelden",
-        .profile_disconnect_body: "Je moet opnieuw inloggen om weer verbinding te maken.",
+        .profile_disconnect_body: "U moet opnieuw inloggen om weer verbinding te maken.",
 
         // Appearance picker
         .appearance_system: "Systeem",

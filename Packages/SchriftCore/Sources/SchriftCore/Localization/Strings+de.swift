@@ -492,7 +492,7 @@ enum Strings_de {
         .profile_sign_out: "Abmelden",
         .profile_disconnect_title: "Von Schrift und %@ abmelden?",
         .profile_disconnect: "An beiden Stellen abmelden",
-        .profile_disconnect_body: "Du musst dich erneut anmelden, um dich wieder zu verbinden.",
+        .profile_disconnect_body: "Sie müssen sich erneut anmelden, um die Verbindung wiederherzustellen.",
 
         // Appearance picker
         .appearance_system: "System",

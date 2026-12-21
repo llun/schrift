@@ -113,7 +113,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // LinkReachPill hints (design-system component; labels reuse reach.*)
     case linkreach_hint_restricted = "linkreach.hint.restricted"  // "Only invited people"
-    case linkreach_hint_authenticated = "linkreach.hint.authenticated"  // "Anyone in the organization"
+    case linkreach_hint_authenticated = "linkreach.hint.authenticated"  // "Anyone in the org"
     case linkreach_hint_public = "linkreach.hint.public"  // "Anyone with the link"
 
     // ShareMemberRow (design-system component)
