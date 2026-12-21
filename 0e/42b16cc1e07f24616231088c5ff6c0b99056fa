@@ -1,0 +1,21 @@
+SchriftTests/Features/Editor/Native/NativeBlockPresentationTests.swift
+  s_7eb763542eb580::t_72cf34cf3d4aa8 491-492
+SchriftTests/Features/Editor/Native/NativeSlashMenuAnchorTests.swift
+  s_7eb763542eb580::t_1a1a616ba5c9b1 99-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e42b16cc1e07f24616231088c5ff6c0b99056fa",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
