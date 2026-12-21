@@ -36,3 +36,15 @@ public func docTitleParts(_ rawTitle: String?) -> DocTitleParts {
     guard !rest.isEmpty else { return DocTitleParts(emoji: nil, title: raw) }
     return DocTitleParts(emoji: String(first), title: rest)
 }
+
+/// A list row's title: split from its leading emoji as `docTitleParts` does, with what is left
+/// read as the localized "Untitled document" when it is blank.
+///
+/// A new page is created with **no** title, and a blank one may be whitespace only, which an
+/// `isEmpty` check on the raw string misses — that drew a nameless row. `documentTitle(_:)` is
+/// the one rule, so every row agrees.
+@MainActor
+public func docRowTitleParts(_ rawTitle: String?, loc: LocalizationStore) -> DocTitleParts {
+    let parts = docTitleParts(rawTitle)
+    return DocTitleParts(emoji: parts.emoji, title: loc.documentTitle(parts.title))
+}

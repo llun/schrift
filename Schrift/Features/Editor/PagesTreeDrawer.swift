@@ -220,9 +220,10 @@ struct PagesTreeDrawer: View {
                 // succeed with nothing here to show for it.
                 actions: documentRowSwipeActions(
                     isPendingDelete: isDeletePending(row),
-                    isLocalDocument: false,
+                    isLocalDocument: viewModel.isLocalDocument(row.document),
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
+                    abilities: row.document.abilities,
                     keepLabel: loc[.pending_delete_undo],
                     pinLabel: loc[.options_pin],
                     unpinLabel: loc[.options_unpin],

@@ -198,6 +198,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_members_two = "share.members.two"  // "Deljeno z %d osebama"
     case share_members_few = "share.members.few"  // "Deljeno s %d osebami"
     case share_add_people = "share.add_people"  // "Add people"
+    case share_invite_role_title = "share.invite_role_title"  // "Invite %@" — pick the role they get
     case share_no_people_found = "share.no_people_found"  // "No people found"
     case share_link_parameters = "share.link_parameters"  // "Link parameters"
     case share_change_link_access = "share.change_link_access"  // "Change link access"

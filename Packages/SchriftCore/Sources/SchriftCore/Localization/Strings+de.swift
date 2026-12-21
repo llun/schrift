@@ -188,6 +188,7 @@ enum Strings_de {
         .share_members_one: "Mit %d Person geteilt",
         .share_members_other: "Mit %d Personen geteilt",
         .share_add_people: "Personen hinzufügen",
+        .share_invite_role_title: "%@ einladen",
         .share_no_people_found: "Keine Personen gefunden",
         .share_link_parameters: "Linkparameter",
         .share_change_link_access: "Link-Zugriff ändern",
