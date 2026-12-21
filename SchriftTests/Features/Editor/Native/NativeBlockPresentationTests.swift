@@ -488,7 +488,8 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
             NativeInputCoordinator.slashItems.map(\.id),
             [
                 "paragraph", "heading1", "heading2", "heading3", "toggleHeading", "bullet", "numbered", "checklist",
-                "toggleList", "quote", "code", "divider", "twoColumns", "threeColumns", "mediaImage", "mediaVideo",
+                "toggleList", "quote", "code", "divider", "twoColumns", "threeColumns", "table", "mediaImage",
+                "mediaVideo",
                 "mediaAudio", "mediaFile", "mediaPDF", "mathBlock", "inlineMath", "diagram",
             ]
         )

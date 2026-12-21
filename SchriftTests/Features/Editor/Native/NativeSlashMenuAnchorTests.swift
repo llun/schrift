@@ -95,8 +95,11 @@ final class NativeSlashMenuCaretTests: NativeEditingTestCase {
         }
         harness.view.insertText("/")
         await harness.settle()
-        harness.view.layoutIfNeeded()
         XCTAssertEqual(harness.input.slashMenuQuery, "", "the menu is open on the empty query")
+        // A layout pass the settle already ran may have read it before; ask for one now.
+        harness.view.setNeedsLayout()
+        harness.view.layoutIfNeeded()
+        await waitUntil { !read.isEmpty }
         let first = try XCTUnwrap(read.last)
 
         harness.view.setContentOffset(CGPoint(x: 0, y: harness.view.contentOffset.y + 100), animated: false)
