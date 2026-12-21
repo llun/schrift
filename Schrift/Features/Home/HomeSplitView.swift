@@ -101,8 +101,12 @@ struct HomeSplitView: View {
         // cached row opens immediately; an unlisted one fetches its real metadata by id.
         .task {
             async let load: Void = viewModel.loadIfStale()
-            await restoreLastOpenedDocument()
+            // The remembered page is a Documents page; the Shared tab's split view starts blank.
+            if initialSource == .documents { await restoreLastOpenedDocument() }
             _ = await load
+        }
+        .onChange(of: viewModel.deletedDocumentIDs) { old, new in
+            for id in new.subtracting(old) { history.forget(id) }
         }
         // Moving off a document may leave a rename or edit the list has not seen; the list
         // stays mounted here, so its freshness-gated `.task` never refires. Deleting is

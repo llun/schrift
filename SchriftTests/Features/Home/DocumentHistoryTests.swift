@@ -166,4 +166,32 @@ final class DocumentHistoryTests: XCTestCase {
         XCTAssertFalse(history.canGoForward)
         XCTAssertEqual(history.entries.map(\.id), [document(1).id])
     }
+
+    /// Several merges before the open page: the blank page still lands between what stood
+    /// behind it and what stood ahead.
+    func testForgettingAnOpenPageAfterSeveralMergesKeepsBackAndForwardInOrder() {
+        var history = DocumentHistory()
+        for id in [1, 2, 1, 2, 1, 2, 3] { history.open(document(id)) }
+        _ = history.back()  // the third copy of 2
+
+        history.forget(document(2).id)
+
+        XCTAssertEqual(history.entries.map(\.id), [document(1).id, document(3).id])
+        XCTAssertNil(history.current)
+        XCTAssertTrue(history.canGoForward)
+        XCTAssertEqual(history.back()?.id, document(1).id)
+        XCTAssertEqual(history.forward()?.id, document(3).id)
+    }
+
+    /// The open page merging into the copy before it stays the open page.
+    func testForgettingAPageBehindTheOpenOneThatMergesItKeepsItOpen() {
+        var history = DocumentHistory()
+        for id in [1, 2, 1, 3] { history.open(document(id)) }
+        _ = history.back()  // the second copy of 1
+
+        history.forget(document(2).id)
+
+        XCTAssertEqual(history.current?.id, document(1).id)
+        XCTAssertEqual(history.forward()?.id, document(3).id)
+    }
 }

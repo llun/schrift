@@ -68,6 +68,7 @@ struct SharedRow: View {
                 }
             }
             .padding(.horizontal, DocsSpacing.spaceBase)
+            .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
             .frame(minHeight: DocsSpacing.rowMinHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(

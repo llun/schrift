@@ -209,6 +209,9 @@ final class HomeViewModel {
     /// id that named a deleted document can never name a live one. It grows by one `UUID` per
     /// landed deletion per process.
     private var deletedSinceLoad: Set<UUID> = []
+    /// Every document whose deletion landed while this model lived, so the split view's Back and
+    /// Forward forget it wherever it was deleted from.
+    private(set) var deletedDocumentIDs: Set<UUID> = []
 
     /// Pins and unpins made on this device that a list fetch in flight does not yet know
     /// about. Unlike `deletedSinceLoad` these are **retired** as soon as a fetch agrees with
@@ -317,6 +320,7 @@ final class HomeViewModel {
             // list stale, `isOffline` unset, and `isLoading` stuck true, because the guarded
             // early return skips the line that clears it. Filter instead.
             self.deletedSinceLoad.insert(documentID)
+            self.deletedDocumentIDs.insert(documentID)
             // **And drop any move override for it.** A promotion override carries its own
             // stored row, so it re-inserts from itself rather than from the fetch — which
             // means `deletedSinceLoad`, which filters the fetch, cannot stop it putting a
@@ -798,6 +802,10 @@ final class HomeViewModel {
         guard generation == searchGeneration, !Task.isCancelled else { return }
         searchPinRevision = saveCoordinator.pins.revision
         rawSearchResults = found.filter { !deletedSinceLoad.contains($0.id) }
+        // These rows have no server pages behind them: no Load more, and a server page still
+        // in flight from before going offline is dropped rather than appended here.
+        searchResultsQuery = nil
+        searchCursor.restart(afterPages: 1, hasMore: false)
     }
 
     /// The documents this device holds that `owner` is known to see — Home's cached lists for

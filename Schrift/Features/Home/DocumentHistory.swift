@@ -56,24 +56,28 @@ struct DocumentHistory: Equatable {
     mutating func forget(_ documentID: UUID) {
         let position = cursor ?? blankPosition
         let wasOpen = cursor.map { entries[$0].id == documentID } ?? false
-        let removedBefore = entries[..<min(position, entries.count)].filter { $0.id == documentID }.count
-        entries.removeAll { $0.id == documentID }
-        // Two copies of one page left side by side would make a Back step that goes nowhere.
+        // Where each old entry lands: nil when it was this page, else its index in `kept`. Two
+        // copies of one page left side by side merge — a Back step that goes nowhere.
         var kept: [Document] = []
-        var newPosition = position - removedBefore
-        for (index, entry) in entries.enumerated() {
-            if let last = kept.last, last.id == entry.id {
-                if index < newPosition { newPosition -= 1 }
-                continue
+        var landing: [Int?] = []
+        for entry in entries {
+            if entry.id == documentID {
+                landing.append(nil)
+            } else if let last = kept.last, last.id == entry.id {
+                landing.append(kept.count - 1)
+            } else {
+                kept.append(entry)
+                landing.append(kept.count - 1)
             }
-            kept.append(entry)
         }
         entries = kept
-        if wasOpen || cursor == nil {
-            cursor = nil
-            blankPosition = min(newPosition, entries.count)
+        if let cursor, !wasOpen, let landed = landing[cursor] {
+            self.cursor = landed
         } else {
-            cursor = min(newPosition, entries.count - 1)
+            // The blank page sits after every kept entry that stood before it.
+            let before = landing[..<min(position, landing.count)].compactMap { $0 }.max()
+            cursor = nil
+            blankPosition = before.map { $0 + 1 } ?? 0
         }
     }
 }
