@@ -180,13 +180,19 @@ struct NativeMediaInspector: View {
                 if block.node == "image" {
                     let uploadPhotoLabel = loc[.native_media_upload_photo]
                     PhotosPicker(selection: $photo, matching: .images) {
-                        Label(uploadPhotoLabel, systemImage: "photo")
+                        Label {
+                            Text(uploadPhotoLabel)
+                        } icon: {
+                            // The subset's photo glyph is Material's `image`.
+                            MaterialSymbol(.image, size: 17)
+                        }
                     }
                     .disabled(uploads?.canUpload(blockID) != true)
                     .accessibilityIdentifier("nativeMedia.uploadPhoto")
                 } else if block.node == "video" {
                     let uploadVideoLabel = loc[.native_media_upload_video]
                     PhotosPicker(selection: $video, matching: .videos) {
+                        // No bundled Material video glyph yet (`videocam` is the one it needs).
                         Label(uploadVideoLabel, systemImage: "video")
                     }
                     .disabled(uploads?.canUpload(blockID) != true)
@@ -195,7 +201,11 @@ struct NativeMediaInspector: View {
                 Button {
                     isImporting = true
                 } label: {
-                    Label(loc[.native_media_upload_file], systemImage: "doc")
+                    Label {
+                        Text(loc[.native_media_upload_file])
+                    } icon: {
+                        MaterialSymbol(.description, size: 17)
+                    }
                 }
                 .disabled(uploads?.canUpload(blockID) != true)
                 .accessibilityIdentifier("nativeMedia.uploadFile")
@@ -249,13 +259,18 @@ struct NativeMediaInspector: View {
                     .accessibilityIdentifier("nativeMedia.uploadFailed")
                     .announcedToVoiceOver(labels.mediaUploadFailed)
             } else if let record, uploads?.state(of: record) == .waiting {
-                Label(labels.mediaUploadWaiting, systemImage: "clock")
-                    .accessibilityIdentifier("nativeMedia.uploadWaiting")
+                Label {
+                    Text(labels.mediaUploadWaiting)
+                } icon: {
+                    MaterialSymbol(.schedule, size: 17)
+                }
+                .accessibilityIdentifier("nativeMedia.uploadWaiting")
                 if isOffline {
                     Text(loc[.native_editor_media_upload_waiting]).font(.footnote)
                         .foregroundStyle(theme.colors.textSecondary)
                 }
             } else if record != nil || uploads?.isPreparing(blockID) == true {
+                // No bundled Material upload glyph yet (`cloud_upload` is the one it needs).
                 Label(labels.mediaUploading, systemImage: "arrow.up.circle")
                     .accessibilityIdentifier("nativeMedia.uploading")
                 if let fraction = uploads?.uploadProgress(for: blockID) {
@@ -306,7 +321,11 @@ struct NativeMediaInspector: View {
                 openURL(target.url)
             } label: {
                 VStack(alignment: .leading) {
-                    Label(loc[.native_media_open], systemImage: "arrow.up.forward.app")
+                    Label {
+                        Text(loc[.native_media_open])
+                    } icon: {
+                        MaterialSymbol(.open_in_new, size: 17)
+                    }
                     // The host on its own line: what the tap really opens.
                     Text(target.host).font(.footnote).foregroundStyle(theme.colors.textSecondary)
                         .accessibilityIdentifier("nativeMedia.openHost")

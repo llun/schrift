@@ -264,7 +264,6 @@ struct NativeDocumentShellView: View {
     let nativeOpen: NativeEditorOpen
     let viewModel: EditorViewModel
     let reach: LinkReach
-    let serverHost: String
     let serverOrigin: String
     let linkRole: LinkRole?
     let pinRow: Document?
@@ -379,7 +378,6 @@ struct NativeDocumentShellView: View {
         nativeOpen: NativeEditorOpen,
         viewModel: EditorViewModel,
         reach: LinkReach,
-        serverHost: String,
         serverOrigin: String,
         childrenCache: DocumentChildrenCacheStore,
         linkRole: LinkRole?,
@@ -398,7 +396,6 @@ struct NativeDocumentShellView: View {
         self.nativeOpen = nativeOpen
         self.viewModel = viewModel
         self.reach = reach
-        self.serverHost = serverHost
         self.serverOrigin = serverOrigin
         self.linkRole = linkRole
         self.pinRow = pinRow
@@ -420,7 +417,7 @@ struct NativeDocumentShellView: View {
         #if targetEnvironment(macCatalyst)
             _optionsPresentations = State(
                 initialValue: OptionsPresentations(
-                    client: viewModel.client, documentID: viewModel.documentID, serverHost: serverHost,
+                    client: viewModel.client, documentID: viewModel.documentID, serverOrigin: serverOrigin,
                     saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
                     availability: viewModel.availability))
         #endif
@@ -950,6 +947,7 @@ struct NativeDocumentShellView: View {
                 }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.pages_open])
+                .accessibilityInputLabels([loc[.pages_open]])
                 .help(loc[.pages_open])
                 .accessibilityHidden(presentsPagesTree)
                 .toolbarIconTint()
@@ -994,6 +992,7 @@ struct NativeDocumentShellView: View {
                 }
                 .buttonBorderShape(.circle)
                 .accessibilityLabel(loc[.editor_action_options])
+                .accessibilityInputLabels([loc[.editor_action_options]])
                 .help(loc[.editor_action_options])
                 .accessibilityHidden(presentsPagesTree)
                 .toolbarIconTint()
@@ -1017,6 +1016,7 @@ struct NativeDocumentShellView: View {
         .disabled(!editing && !canEditNative)
         .buttonBorderShape(.circle)
         .accessibilityLabel(loc[editing ? .editor_action_done : .editor_action_edit])
+        .accessibilityInputLabels([loc[editing ? .editor_action_done : .editor_action_edit]])
         .help(loc[editing ? .editor_action_done : .editor_action_edit])
         .accessibilityHidden(presentsPagesTree)
         .toolbarIconTint(isSelected: editing)
@@ -1031,6 +1031,7 @@ struct NativeDocumentShellView: View {
         }
         .buttonBorderShape(.circle)
         .accessibilityLabel(loc[.editor_action_share])
+        .accessibilityInputLabels([loc[.editor_action_share]])
         .help(loc[.editor_action_share])
         .accessibilityHidden(presentsPagesTree)
         .toolbarIconTint()
@@ -1073,6 +1074,7 @@ struct NativeDocumentShellView: View {
             .menuIndicator(.hidden)
             .menuStyle(.button)
             .accessibilityLabel(loc[.editor_action_options])
+            .accessibilityInputLabels([loc[.editor_action_options]])
             .help(loc[.editor_action_options])
             .accessibilityHidden(presentsPagesTree)
             .toolbarIconTint()
@@ -1085,7 +1087,11 @@ struct NativeDocumentShellView: View {
                 Button {
                     presentOutline(focusingFind: false)
                 } label: {
-                    Label(loc[.outline_title], systemImage: "list.bullet.indent")
+                    Label {
+                        Text(loc[.outline_title])
+                    } icon: {
+                        MaterialIcon.subject.templateImage(pointSize: 16)
+                    }
                 }
             case .pin:
                 Button {
@@ -1096,41 +1102,63 @@ struct NativeDocumentShellView: View {
                         }
                     }
                 } label: {
-                    Label(
-                        optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
-                        systemImage: optionsViewModel.isFavorite ? "pin.slash" : "pin")
+                    Label {
+                        Text(optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin])
+                    } icon: {
+                        MaterialIcon.push_pin.templateImage(pointSize: 16, fill: optionsViewModel.isFavorite)
+                    }
                 }
             case .copyLink:
                 Button {
                     copyDocumentLink()
                 } label: {
-                    Label(loc[.options_copy_link], systemImage: "link")
+                    Label {
+                        Text(loc[.options_copy_link])
+                    } icon: {
+                        MaterialIcon.link.templateImage(pointSize: 16)
+                    }
                 }
             case .share:
                 Button {
                     isPresentingShareSheet = true
                 } label: {
-                    Label(loc[.options_share], systemImage: "person.2")
+                    Label {
+                        Text(loc[.options_share])
+                    } icon: {
+                        MaterialIcon.group.templateImage(pointSize: 16)
+                    }
                 }
             case .versionHistory:
                 Button {
                     optionsPresentations.isPresentingVersionHistory = true
                 } label: {
-                    Label(loc[.versions_title], systemImage: "clock.arrow.circlepath")
+                    Label {
+                        Text(loc[.versions_title])
+                    } icon: {
+                        MaterialIcon.history.templateImage(pointSize: 16)
+                    }
                 }
                 .disabled(!action.isEnabled)
             case .move:
                 Button {
                     optionsPresentations.isPresentingMove = true
                 } label: {
-                    Label(loc[.options_move], systemImage: "arrow.turn.up.right")
+                    Label {
+                        Text(loc[.options_move])
+                    } icon: {
+                        MaterialIcon.account_tree.templateImage(pointSize: 16)
+                    }
                 }
             case .delete:
                 Divider()
                 Button(role: .destructive) {
                     optionsPresentations.isConfirmingDelete = true
                 } label: {
-                    Label(loc[.options_delete_document], systemImage: "trash")
+                    Label {
+                        Text(loc[.options_delete_document])
+                    } icon: {
+                        MaterialIcon.delete.templateImage(pointSize: 16)
+                    }
                 }
             }
         }
@@ -1160,7 +1188,7 @@ struct NativeDocumentShellView: View {
     }
 
     private func copyDocumentLink() {
-        if let url = documentShareURL(serverHost: serverHost, documentID: viewModel.documentID) {
+        if let url = documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID) {
             UIPasteboard.general.string = url.absoluteString
             toastMessage = ToastMessage(loc[.toast_link_copied])
         }
@@ -1169,7 +1197,7 @@ struct NativeDocumentShellView: View {
     private var shareSheet: some View {
         ShareSheetView(
             viewModel: shareViewModel,
-            shareURL: documentShareURL(serverHost: serverHost, documentID: viewModel.documentID),
+            shareURL: documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID),
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) }
         )
@@ -1181,8 +1209,8 @@ struct NativeDocumentShellView: View {
             viewModel: optionsViewModel,
             client: viewModel.client,
             documentID: viewModel.documentID,
-            serverHost: serverHost,
-            shareURL: documentShareURL(serverHost: serverHost, documentID: viewModel.documentID),
+            serverOrigin: serverOrigin,
+            shareURL: documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID),
             saveCoordinator: viewModel.saveCoordinator,
             signedInUser: viewModel.signedInUser,
             availability: viewModel.availability,

@@ -8,7 +8,6 @@ import SwiftUI
 /// replace a focused editor.
 struct EditorScreen: View {
     let reach: LinkReach
-    let serverHost: String
     /// Server origin for the off-origin image gate (`imageLoadPolicy`).
     let serverOrigin: String
     var linkRole: LinkRole? = nil
@@ -50,7 +49,6 @@ struct EditorScreen: View {
         availability: OnlineAvailability = OnlineAvailability(),
         signedInUser: SignedInUserStore = SignedInUserStore(),
         reach: LinkReach,
-        serverHost: String,
         serverOrigin: String,
         linkRole: LinkRole? = nil,
         initialIsFavorite: Bool = false,
@@ -83,7 +81,6 @@ struct EditorScreen: View {
         self.makeViewModel = { makeViewModel($0, $1, nil) }
         self.childrenCache = childrenCache
         self.reach = reach
-        self.serverHost = serverHost
         self.serverOrigin = serverOrigin
         self.linkRole = linkRole
         self.initialIsFavorite = initialIsFavorite
@@ -101,7 +98,6 @@ struct EditorScreen: View {
         EditorView(
             viewModel: viewModel,
             reach: reach,
-            serverHost: serverHost,
             serverOrigin: serverOrigin,
             childrenCache: childrenCache,
             linkRole: linkRole,

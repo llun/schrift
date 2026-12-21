@@ -532,6 +532,9 @@ final class NativeAttachmentView: UIView {
         badge.isUserInteractionEnabled = false
         badge.isAccessibilityElement = false
         badge.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+        // An SF Symbol because the bundled subset has no play glyph yet (`play_arrow`, or
+        // `smart_display` for the card). A Material glyph is a font character, so it would also
+        // need its own template image here rather than a `UIImageView` of the symbol.
         let symbolConfig = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         let playIcon = UIImageView(image: UIImage(systemName: "play.fill", withConfiguration: symbolConfig))
         playIcon.tintColor = .white
@@ -737,7 +740,10 @@ final class NativeAttachmentView: UIView {
         var configuration = UIButton.Configuration.plain()
         configuration.title = isVideo ? labels.videoExternal : labels.imageExternal
         configuration.subtitle = host
-        configuration.image = UIImage(systemName: isVideo ? "play.rectangle" : "photo")
+        // Video keeps its SF Symbol: the subset has no `smart_display` yet. The photo glyph
+        // is Material's `image`.
+        configuration.image =
+            isVideo ? UIImage(systemName: "play.rectangle") : MaterialIcon.image.uiImage(pointSize: 17)
         configuration.imagePadding = DocsSpacing.spaceXS
         configuration.titleLineBreakMode = .byTruncatingMiddle
         configuration.subtitleLineBreakMode = .byTruncatingMiddle

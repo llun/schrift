@@ -22,7 +22,6 @@ final class EditorScreenAccountTests: EditorViewModelTestCase {
             childrenCache: env.children,
             availability: OnlineAvailability(userDefaults: availabilityDefaults),
             reach: .restricted,
-            serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org",
             onDeleted: { deleted = true })
         let old = screen.viewModel
@@ -62,7 +61,6 @@ final class EditorScreenAccountTests: EditorViewModelTestCase {
             childrenCache: env.children,
             availability: OnlineAvailability(userDefaults: availabilityDefaults),
             reach: .restricted,
-            serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org",
             pinRow: row)
         XCTAssertEqual(screen.pinRow.row?.abilities.update, true)

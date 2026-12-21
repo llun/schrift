@@ -63,13 +63,15 @@ enum DocsColorHexDark {
     static let surfaceRaised: UInt32 = 0x202028
     static let surfaceScrim: UInt32 = 0x000000  // rendered at 0.45 opacity
 
-    // Accent palette (avatars, emoji chips, tags) — unchanged in dark; white
-    // initials read on both, and the accent hues are already dark enough.
-    static let accentOrange: UInt32 = 0xB95D33
-    static let accentBrown: UInt32 = 0x8F7158
-    static let accentGreen: UInt32 = 0x008948
-    static let accentBlue1: UInt32 = 0x4279B9
-    static let accentBlue2: UInt32 = 0x00848F
-    static let accentPurple: UInt32 = 0x9961AF
+    // Accent palette (avatars, emoji chips, tags) — unchanged in dark; the accent hues are
+    // already dark enough for white initials. `brandFill` is the one fill that is lighter
+    // here than in light, so an avatar's initials take the solid-control ink on it instead
+    // (`avatarInitialsHex(on:)`).
+    static let accentOrange: UInt32 = 0xB95B32
+    static let accentBrown: UInt32 = 0x8E7057
+    static let accentGreen: UInt32 = 0x008847
+    static let accentBlue1: UInt32 = 0x4278B7
+    static let accentBlue2: UInt32 = 0x00838E
+    static let accentPurple: UInt32 = 0x9860AE
     static let accentPink: UInt32 = 0xAA5F80
 }

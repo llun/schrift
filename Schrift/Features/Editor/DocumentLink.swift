@@ -15,7 +15,7 @@ enum DocumentLinkAction: Equatable {
 /// Classifies a link tapped in document content.
 ///
 /// Documents are linked as ordinary absolute markdown links to the web app's own page —
-/// `[Title](https://<serverHost>/docs/<uuid>/)`, the inverse of `documentShareURL` — so
+/// `[Title](<server origin>/docs/<uuid>/)`, the same link `documentShareURL` copies — so
 /// nothing in the markdown marks them as internal. (The web editor stores them as a
 /// custom `interlinkingLinkInline` node, but the server's markdown export flattens that
 /// to a plain link.) Recognising the shape here is what keeps a sub-page link in the app

@@ -26,7 +26,7 @@ struct OptionsSheetView: View {
         viewModel: OptionsViewModel,
         client: DocsAPIClient,
         documentID: UUID,
-        serverHost: String,
+        serverOrigin: String,
         shareURL: URL?,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
@@ -45,7 +45,7 @@ struct OptionsSheetView: View {
         self.onDeleted = onDeleted
         _presentations = State(
             initialValue: OptionsPresentations(
-                client: client, documentID: documentID, serverHost: serverHost,
+                client: client, documentID: documentID, serverOrigin: serverOrigin,
                 saveCoordinator: saveCoordinator, signedInUser: signedInUser, availability: availability))
     }
 
@@ -162,7 +162,7 @@ struct OptionsSheetView: View {
         viewModel: OptionsViewModel(client: client, documentID: documentID, isFavorite: false),
         client: client,
         documentID: documentID,
-        serverHost: "docs.llun.dev",
+        serverOrigin: "https://docs.llun.dev",
         shareURL: URL(string: "https://docs.llun.dev/docs/abc/")
     )
     .environment(LocalizationStore())

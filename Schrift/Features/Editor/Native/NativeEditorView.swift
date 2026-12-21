@@ -154,9 +154,15 @@ struct NativeEditorView: View {
                             }
                             Group {
                                 if session.hasUnsupportedRoot {
-                                    ContentUnavailableView(
-                                        loc[.native_editor_preserved_title], systemImage: "doc.richtext",
-                                        description: Text(loc[.native_editor_preserved_body]))
+                                    ContentUnavailableView {
+                                        Label {
+                                            Text(loc[.native_editor_preserved_title])
+                                        } icon: {
+                                            MaterialSymbol(.warning, size: 52)
+                                        }
+                                    } description: {
+                                        Text(loc[.native_editor_preserved_body])
+                                    }
                                 } else {
                                     emptyDocumentView
                                 }
@@ -172,9 +178,15 @@ struct NativeEditorView: View {
                     }
                     .scrollDismissesKeyboard(.interactively)
                 } else if session.hasUnsupportedRoot {
-                    ContentUnavailableView(
-                        loc[.native_editor_preserved_title], systemImage: "doc.richtext",
-                        description: Text(loc[.native_editor_preserved_body]))
+                    ContentUnavailableView {
+                        Label {
+                            Text(loc[.native_editor_preserved_title])
+                        } icon: {
+                            MaterialSymbol(.warning, size: 52)
+                        }
+                    } description: {
+                        Text(loc[.native_editor_preserved_body])
+                    }
                 } else {
                     emptyDocumentView
                 }
@@ -515,9 +527,15 @@ extension NativeEditorView {
 
     @ViewBuilder
     private var emptyDocumentView: some View {
-        ContentUnavailableView(
-            loc[.editor_empty_title], systemImage: "doc.text",
-            description: Text(loc[.editor_empty_body]))
+        ContentUnavailableView {
+            Label {
+                Text(loc[.editor_empty_title])
+            } icon: {
+                MaterialSymbol(.description, size: 52)
+            }
+        } description: {
+            Text(loc[.editor_empty_body])
+        }
     }
 
     /// A tap on a writable empty page's first line: enter editing, then focus
@@ -762,11 +780,13 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
         }
     }
 
-    var systemImage: String {
+    /// The row's glyph, from the bundled Material Symbols subset. Audio and PDF have
+    /// no glyph in it yet (`graphic_eq` and `picture_as_pdf` are the ones they need).
+    var icon: Image {
         switch self {
-        case .file: "doc"
-        case .audio: "waveform"
-        case .pdf: "doc.richtext"
+        case .file: MaterialIcon.description.templateImage(pointSize: 16)
+        case .audio: Image(systemName: "waveform")
+        case .pdf: Image(systemName: "doc.richtext")
         }
     }
 }
@@ -884,14 +904,23 @@ struct NativeFormattingBar: View {
             Button {
                 showsPhotoPicker = true
             } label: {
-                Label(loc[.native_editor_attach_photos], systemImage: "photo.on.rectangle")
+                Label {
+                    Text(loc[.native_editor_attach_photos])
+                } icon: {
+                    // Material's `photo_library` is not in the subset; `image` is its photo.
+                    MaterialIcon.image.templateImage(pointSize: 16)
+                }
             }
             .disabled(!input.canInsertMediaBlock || !input.canAcceptMediaDrop)
             ForEach(NativeAttachChoice.allCases) { choice in
                 Button {
                     input.insertMediaBlock(node: choice.node)
                 } label: {
-                    Label(loc[choice.titleKey], systemImage: choice.systemImage)
+                    Label {
+                        Text(loc[choice.titleKey])
+                    } icon: {
+                        choice.icon
+                    }
                 }
                 .disabled(!input.canInsertMediaBlock)
             }
@@ -900,6 +929,7 @@ struct NativeFormattingBar: View {
         }
         .modifier(MacPlainMenu())
         .accessibilityLabel(loc[.editor_format_attach])
+        .accessibilityInputLabels([loc[.editor_format_attach]])
         .accessibilityIdentifier("nativeEditor.format.attach")
     }
 
@@ -943,6 +973,7 @@ struct NativeFormattingBar: View {
         }
         .modifier(MacPlainMenu())
         .accessibilityLabel(loc[label])
+        .accessibilityInputLabels([loc[label]])
         .accessibilityIdentifier("nativeEditor.format.\(key)")
     }
 
@@ -952,6 +983,8 @@ struct NativeFormattingBar: View {
         Button(action: action) { circle(isOn: isOn, glyph: glyph) }
             .buttonStyle(.plain)
             .accessibilityLabel(label)
+            // The bar's controls are glyphs only, so Voice Control needs the words.
+            .accessibilityInputLabels([label])
             .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityIdentifier("nativeEditor.format.\(id)")
     }

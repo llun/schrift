@@ -38,7 +38,30 @@ struct ShareMemberRow: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// At accessibility sizes the row gives each part its own line: a name, an email and a
+    /// role sharing one line overlap or clip (the role button is a fixed 44pt target, and the
+    /// email truncates to nothing). `rowUsesStackedLayout` is the shared predicate.
+    private var isStacked: Bool { rowUsesStackedLayout(dynamicTypeSize) }
+
     var body: some View {
+        Group {
+            if isStacked {
+                VStack(alignment: .leading, spacing: DocsSpacing.space2xs) {
+                    identity
+                    roleControl
+                }
+            } else {
+                HStack(spacing: DocsSpacing.spaceSM) {
+                    identity
+                    roleControl
+                }
+            }
+        }
+        .padding(.horizontal, DocsSpacing.space3xs)
+        .padding(.vertical, DocsSpacing.spaceXS)
+    }
+
+    private var identity: some View {
         HStack(spacing: DocsSpacing.spaceSM) {
             Avatar(name: name, size: 40)
 
@@ -47,9 +70,7 @@ struct ShareMemberRow: View {
                     Text(name)
                         .docsScaledFont(size: 16, weight: .semibold, relativeTo: .callout)
                         .foregroundStyle(theme.colors.textPrimary)
-                        .lineLimit(
-                            docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize))
-                        )
+                        .lineLimit(docRowTitleLineLimit(hasDetailLine: false, isStacked: isStacked))
                         .truncationMode(.tail)
                     if let suffix = shareMemberDisplaySuffix(isCurrentUser: isCurrentUser, youLabel: loc[.common_you]) {
                         Text(suffix)
@@ -61,16 +82,13 @@ struct ShareMemberRow: View {
                     Text(email)
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.textTertiary)
-                        .lineLimit(1)
+                        // Its own line can wrap; sharing one with the name, it must not push it.
+                        .lineLimit(isStacked ? nil : 1)
                         .truncationMode(.tail)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            roleControl
         }
-        .padding(.horizontal, DocsSpacing.space3xs)
-        .padding(.vertical, DocsSpacing.spaceXS)
     }
 
     @ViewBuilder

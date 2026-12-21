@@ -164,10 +164,10 @@ extension View {
 
         var body: some View {
             Button(action: action) {
-                Image(systemName: "sidebar.left")
-                    .macTitleBarCircle()
+                ToolbarIcon(.left_panel_close)
             }
             .accessibilityLabel(loc[.mac_sidebar_toggle])
+            .accessibilityInputLabels([loc[.mac_sidebar_toggle]])
             .help(loc[.mac_sidebar_toggle])
             .toolbarIconTint()
         }

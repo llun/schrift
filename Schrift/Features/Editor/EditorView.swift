@@ -297,7 +297,6 @@ func nativeOffersAddChild(route: NativeEditorOpen.Route, isUnavailable: Bool) ->
 struct EditorView: View {
     let viewModel: EditorViewModel
     let reach: LinkReach
-    let serverHost: String
     let serverOrigin: String
     /// The Pages drawer's store; nil reads the view model's, which is bound to its server.
     var childrenCache: DocumentChildrenCacheStore? = nil
@@ -337,7 +336,6 @@ struct EditorView: View {
                     nativeOpen: nativeOpen,
                     viewModel: viewModel,
                     reach: reach,
-                    serverHost: serverHost,
                     serverOrigin: serverOrigin,
                     childrenCache: childrenCache ?? viewModel.childrenCache,
                     linkRole: linkRole,
@@ -521,7 +519,6 @@ struct EditorView: View {
             serverOrigin: "https://docs.llun.dev"
         ),
         reach: .restricted,
-        serverHost: "docs.llun.dev",
         serverOrigin: "https://docs.llun.dev"
     )
     .environment(LocalizationStore())

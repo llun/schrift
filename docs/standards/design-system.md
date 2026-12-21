@@ -148,6 +148,9 @@
     example: its date holds `layoutPriority(1)` so the date never truncates,
     which meant the *title* collapsed to `"A…"`. `rowUsesStackedLayout(_:)` is
     the shared predicate — stack the metadata under the title instead.
+    `ShareMemberRow` is the other case: a name, an email and a 44pt role control
+    on one line clip or overlap, so at those sizes the role moves under them and
+    the email may wrap.
 - **A `MaterialSymbol`'s footprint is its glyph's typographic box, not its point
   size** — about 23pt for a 24pt symbol. So a tap target sized by arithmetic off
   the point size comes up short: `checkboxSize + 2 * ((44 - checkboxSize) / 2)`
@@ -191,12 +194,18 @@
   [`docs/design-system.md`](../design-system.md)) — you can't just name any
   Material glyph. `MaterialSymbol` is `accessibilityHidden` (the glyph is a
   Private-Use-Area char with no spoken text), so every icon-only control must carry
-  its own `.accessibilityLabel` and decorative icons rely on adjacent text.
-  **The Mac title bar is the one exception:** its sidebar toggle is the system
-  `sidebar.left` SF Symbol (the system's own window controls are SF Symbols too),
-  and its icons take the neutral `textSecondary` tint — brand only for the
-  selected Done state. The app draws the round glass itself (`macTitleBarCircle`
-  with `macTitleBarItem`); never put `.buttonStyle(.automatic)` on these buttons,
+  its own `.accessibilityLabel` **and** the same words as
+  `.accessibilityInputLabels` — Voice Control matches what it hears, which an
+  accessibility label and a pointer `.help` tooltip alone do not give it — and
+  decorative icons rely on adjacent text. **An SF Symbol is a gap, not a choice:**
+  today only the system's own window controls and the six glyphs the subset does
+  not carry (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`,
+  `videocam`, `cloud_upload`) still use one, each marked in code with the Material
+  name it needs; a `UIMenu` row that must draw an image takes the template image,
+  `MaterialIcon.templateImage(pointSize:)`. **The Mac title bar's icons** take the
+  neutral `textSecondary` tint — brand only for the selected Done state. The app
+  draws the round glass itself (`macTitleBarCircle` with `macTitleBarItem`); never
+  put `.buttonStyle(.automatic)` on these buttons,
   since AppKit then crashes laying out the toolbar when documents change quickly.
   The open document's buttons share one toolbar item, and its title and sync
   state sit at the leading edge; the pages-tree button shows only while the
