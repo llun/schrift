@@ -1257,7 +1257,9 @@ markdown write endpoint**. Understand this before touching the save path:
   which an editor holds: the same reading `canUpdate: pinRow?.abilities.update == true` has
   always made for the editor. Where there is no row to ask, all three are hidden. The
   residual is the decoder: these keys are `decodeIfPresent(...) ?? false`, so a serializer
-  that omits one reads as denied and the action disappears — the same false negative `update`
+  that omits one reads as denied and the action disappears — except `move`, which reads
+  `accesses_manage` (granted to the same owners and administrators) when absent, so a row
+  cached before `move` was decoded keeps Move for an owner — the same false negative `update`
   and `mention` already carry, and the reason a **locally-created** document (whose
   `destroy`/`childrenCreate` are false *on purpose*) is offered both by `isLocalDocument`
   rather than by its dictionary. Pin stays ungated on `favorite` for the same reason: the

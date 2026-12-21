@@ -68,7 +68,9 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
         childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
         mention = try container.decodeIfPresent(Bool.self, forKey: .mention) ?? false
-        move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? false
+        // A row cached before `move` was read lacks the key; the server grants both to the same
+        // owners and admins, so it answers for it until the next fetch.
+        move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? accessesManage
     }
 }
 

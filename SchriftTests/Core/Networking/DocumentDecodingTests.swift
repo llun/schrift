@@ -103,12 +103,17 @@ final class DocumentDecodingTests: XCTestCase {
         XCTAssertTrue(roundTripped.abilities.move, "the ability survives a round trip, as the caches store it")
     }
 
-    /// A serializer that omits `move` reads as **denied**, the same defensive rule every other
-    /// flag here follows.
-    func testAnAbsentMoveAbilityReadsAsDenied() throws {
-        let document = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+    /// A row cached before `move` was read has no such key: `accesses_manage`, which the server
+    /// grants to the same owners and admins, answers for it — so an upgrade does not hide Move
+    /// from owners until the next fetch, and a reader's cached row still gets no Move.
+    func testAnAbsentMoveAbilityFollowsAccessesManage() throws {
+        let owner = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+        XCTAssertTrue(owner.abilities.move)
 
-        XCTAssertFalse(document.abilities.move)
+        let readerJSON = String(decoding: fixture, as: UTF8.self)
+            .replacingOccurrences(of: "\"accesses_manage\": true", with: "\"accesses_manage\": false")
+        let reader = try JSONDecoder.docsAPI.decode(Document.self, from: Data(readerJSON.utf8))
+        XCTAssertFalse(reader.abilities.move)
     }
 
     func testDecodesDatesWithAndWithoutFractionalSeconds() throws {
