@@ -76,7 +76,7 @@ final class NativeFindHighlightTests: NativeEditingTestCase {
 
     /// `text` behind an inline page-link chip ("Roadmap"), written the way the engine writes one:
     /// find reads the chip as its title, the surface draws one placeholder character for it.
-    private func stateWithChip(behind text: String) throws -> Data {
+    private func stateWithChip(behind text: String, chip: NativeInlineObject? = nil) throws -> Data {
         let doc = YDoc(clientID: UInt(Self.seedClientID))
         defer { doc.destroy() }
         try doc.applyUpdate(
@@ -84,9 +84,11 @@ final class NativeFindHighlightTests: NativeEditingTestCase {
             origin: .localUser)
         let engine = DocumentEngine(doc: doc)
         defer { engine.detach() }
-        let chip = NativeInlineObject.interlink(
-            docID: "11111111-1111-4111-8111-111111111111", blockID: "", title: "Roadmap", disabled: false,
-            trigger: "/")
+        let chip =
+            chip
+            ?? NativeInlineObject.interlink(
+                docID: "11111111-1111-4111-8111-111111111111", blockID: "", title: "Roadmap", disabled: false,
+                trigger: "/")
         _ = try engine.applyStructural(
             NativeEditCommand(
                 id: UUID(), baseRevision: engine.revision, blockID: "a",
@@ -125,6 +127,33 @@ final class NativeFindHighlightTests: NativeEditingTestCase {
         session.navigation.showFindHighlight(findHighlight(in: blocks, query: "roadmap", matching: only.id))
 
         XCTAssertEqual(try tinted(session), AttributedDocumentProjection.attachmentCharacter)
+    }
+
+    /// A match that starts inside the chip's words still takes in the chip's one character.
+    func testAMatchStartingMidChipTintsTheChip() async throws {
+        let harness = try await makeHarness(state: try stateWithChip(behind: "Alpha beta"))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let blocks = await findBlocks(session)
+        let only = try XCTUnwrap(blocks.first)
+
+        session.navigation.showFindHighlight(findHighlight(in: blocks, query: "oadmap", matching: only.id))
+
+        XCTAssertEqual(try tinted(session), AttributedDocumentProjection.attachmentCharacter)
+    }
+
+    /// A mention is a chip too: the words after it are tinted, not the mention's spelling.
+    func testAMatchAfterAMentionTintsTheWord() async throws {
+        let mention = NativeInlineObject.mention(userID: "u1", fullName: "Jane Doe")
+        let harness = try await makeHarness(state: try stateWithChip(behind: "Alpha beta", chip: mention))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let blocks = await findBlocks(session)
+        let only = try XCTUnwrap(blocks.first)
+
+        session.navigation.showFindHighlight(findHighlight(in: blocks, query: "alpha", matching: only.id))
+
+        XCTAssertEqual(try tinted(session), "Alpha")
     }
 
     /// A match inside a folded toggle is tinted once find's jump has unfolded it: the step asks for

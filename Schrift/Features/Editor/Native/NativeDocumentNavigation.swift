@@ -22,12 +22,11 @@ struct NativeNavigationEntry: Equatable, Sendable {
         text = block.clippedVisibleText()
         runs =
             block.hasInlineObjects
+            // Every chip stays a chip — a page link, a mention, inline math — so find can map its
+            // spelling back onto the one character the surface draws for it.
             ? block.runs.map { run in
                 guard let inline = run.inlineObject else { return run }
-                if case .interlink = inline {
-                    return InlineRun(inlineObject: inline.clippedForDisplay())
-                }
-                return InlineRun(inline.clippedVisibleText())
+                return InlineRun(inlineObject: inline.clippedForDisplay())
             } : []
         if block.node == "heading", case .int(let level)? = block.props.first(where: { $0.key == "level" })?.value {
             self.level = level
@@ -46,8 +45,8 @@ struct NativeNavigationEntry: Equatable, Sendable {
 
     /// `range` in this entry's text as find reads it (a chip spelled out: its page title, `@name`,
     /// the math source) as a range in the text the surface displays, where a chip is its one
-    /// placeholder character. A match inside a chip's own words becomes that character, so the tint
-    /// lands on what is really on screen. Nil when the range is not inside the text.
+    /// placeholder character. A match that touches a chip's own words takes in that whole character,
+    /// so the tint lands on what is really on screen. Nil when the range is not inside the text.
     func displayedRange(of range: Range<Int>, titleForDocument: (UUID) -> String?) -> Range<Int>? {
         guard !runs.isEmpty else { return range.upperBound <= text.utf16.count ? range : nil }
         var spelled = 0
@@ -58,11 +57,12 @@ struct NativeNavigationEntry: Equatable, Sendable {
             let shown = run.inlineObject.map { $0.clippedVisibleText(titleForDocument: titleForDocument) } ?? run.text
             let length = shown.utf16.count
             let shownLength = run.text.utf16.count
+            let isChip = run.inlineObject != nil
             if lower == nil, range.lowerBound < spelled + length {
-                lower = displayed + min(range.lowerBound - spelled, shownLength)
+                lower = displayed + (isChip ? 0 : range.lowerBound - spelled)
             }
             if upper == nil, range.upperBound <= spelled + length {
-                upper = displayed + min(range.upperBound - spelled, shownLength)
+                upper = displayed + (isChip ? shownLength : range.upperBound - spelled)
             }
             spelled += length
             displayed += shownLength
