@@ -527,6 +527,10 @@ The native editor's foundation; this engine backs its TextKit 2 surface.
 **Native reader.** The native editor is always on: `NativeEditorOpen`
 selects it at each open or reopen. `NativeEditorOpen` fetches the
 existing raw `collaborationYDocState` for eligible online Docs 6 documents.
+`/config/` is not on that path when the stored answer already proves Docs 6: that answer
+decides what the open asks it (the route and the org), so the state request goes out at
+once and the live answer is refreshed beside it for the next open. Only with nothing
+stored, or a stored answer that proves nothing, does the open wait for `/config/` first.
 Pending local work (a local document, a checkpointed create, a classic draft, or a
 queued classic save) opens read-only on `.waitingClassicEdits` until the classic replay
 drains it; a pending deletion opens read-only on `.readOnly(.pendingDelete)`, and an
@@ -552,6 +556,9 @@ The native replica is separate from `DocumentCollaborationManager`. Since PR08b 
 read-only reader is a one-shot projection (`NativeEditorSession.inspect`), and an
 editable session's replica belongs to `actor DocumentReplicaSession`, which integrates
 the raw baseline, attaches one engine and hands `NativeTextSurface` its first projection.
+A writable first open projects the fetched state once, without building a surface, for the
+typability check: the text view the open shows is the seeded replica's own, so one open
+builds one.
 Close and deinitialization destroy the replica; failed seeding also destroys it.
 `NativeTextView` uses standard TextKit 2 storage, asserts a text layout manager,
 allows selection/copy, and owns scrolling. There is no legacy layout-manager read,
