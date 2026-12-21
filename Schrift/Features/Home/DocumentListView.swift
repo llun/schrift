@@ -81,9 +81,10 @@ struct DocumentListView: View {
 
                 Group {
                     if let errorKey = viewModel.errorKey {
+                        let error = loadErrorPresentation(for: errorKey)
                         HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
                             VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
-                                Text(loc[errorKey])
+                                Text(loc[error.textKey])
                                     .font(DocsFont.footnote)
                                     .foregroundStyle(theme.colors.danger)
                                 if let errorDetail = viewModel.errorDetail {
@@ -93,7 +94,12 @@ struct DocumentListView: View {
                                 }
                             }
                             Spacer(minLength: 0)
-                            if viewModel.errorKey == .create_needs_online, let onRetryCreate {
+                            if error.canRetry {
+                                // The Mac has no pull to refresh: the same load, as a button.
+                                DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                                    Task { await viewModel.refresh() }
+                                }
+                            } else if viewModel.errorKey == .create_needs_online, let onRetryCreate {
                                 DocsButton(
                                     title: loc[.common_retry], variant: .secondary, size: .small,
                                     action: onRetryCreate)
@@ -112,7 +118,7 @@ struct DocumentListView: View {
                         .padding(.bottom, DocsSpacing.spaceXS)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         .announcedToVoiceOver(
-                            viewModel.errorDetail.map { "\(loc[errorKey]). \($0)" } ?? loc[errorKey])
+                            viewModel.errorDetail.map { "\(loc[error.textKey]). \($0)" } ?? loc[error.textKey])
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -215,6 +221,11 @@ struct DocumentListView: View {
         .onDisappear { isOnScreen = false }
         .focusedSceneValue(\.newDocument, isOnScreen && !viewModel.isCreatingDocument ? onNewDocument : nil)
         .focusedSceneValue(\.searchDocuments, isOnScreen ? searchDocumentsCommand : nil)
+        .focusedSceneValue(
+            \.reloadScreen,
+            reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {
+                Task { await viewModel.refresh() }
+            })
     }
 
     @ViewBuilder

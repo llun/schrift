@@ -13,6 +13,14 @@ final class NativeSourceEditorViewController: UIViewController {
     var doneTitle: String = Strings_en.table[.editor_action_done] ?? "Done"
     var goneTitle: String = Strings_en.table[.native_editor_source_gone] ?? "This source is no longer in the document."
     var contentSize: UIContentSizeCategory?
+    /// The display theme: the source's own text and page read it, not the system's white/black,
+    /// which only White's palette happens to match.
+    var theme: AppTheme = .white {
+        didSet {
+            guard theme != oldValue else { return }
+            applyTheme()
+        }
+    }
     var onClose: (() -> Void)?
 
     private(set) var sourceSession: NativeEditorSession?
@@ -45,7 +53,12 @@ final class NativeSourceEditorViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        applyTheme()
+        // Light/dark is a redraw of the same page; the theme's own change comes through `theme`.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
+            (controller: NativeSourceEditorViewController, _) in
+            controller.applyTheme()
+        }
         view.accessibilityIdentifier = "nativeEditor.source"
         if case .inlineMath = request {
             title = labels.mathSource
@@ -58,7 +71,7 @@ final class NativeSourceEditorViewController: UIViewController {
 
         goneLabel.translatesAutoresizingMaskIntoConstraints = false
         goneLabel.text = goneTitle
-        goneLabel.textColor = .secondaryLabel
+        goneLabel.textColor = themeColor(\.textSecondary)
         goneLabel.font = .preferredFont(forTextStyle: .body)
         goneLabel.adjustsFontForContentSizeCategory = true
         goneLabel.numberOfLines = 0
@@ -89,6 +102,7 @@ final class NativeSourceEditorViewController: UIViewController {
             return
         }
         sourceSession = session
+        applyTheme()
         if let kind = session.source {
             title = NativeSourcePreview.editorTitle(for: kind, labels: labels)
         }
@@ -122,9 +136,23 @@ final class NativeSourceEditorViewController: UIViewController {
         isLoaded = true
     }
 
+    /// The page and the source's own text follow the theme and the current appearance.
+    private func applyTheme() {
+        guard isViewLoaded else { return }
+        view.backgroundColor = themeColor(\.surfacePage)
+        goneLabel.textColor = themeColor(\.textSecondary)
+        sourceSession?.textView.blockControls.theme = theme
+    }
+
+    /// A token's colour for this view, resolved for its current interface style.
+    private func themeColor(_ role: KeyPath<DocsColors, Color>) -> UIColor {
+        UIColor(DocsColors(theme: theme)[keyPath: role]).resolvedColor(with: traitCollection)
+    }
+
     func updatePresentation() {
         navigationItem.rightBarButtonItem?.title = doneTitle
         goneLabel.text = goneTitle
+        applyTheme()
         guard let session = sourceSession else { return }
         if let kind = session.source {
             title = NativeSourcePreview.editorTitle(for: kind, labels: labels)
@@ -209,10 +237,12 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
     let goneTitle: String
     var contentSize: UIContentSizeCategory = .large
     let onClose: () -> Void
+    @Environment(\.docsTheme) private var theme
 
     func makeUIViewController(context: Context) -> UINavigationController {
         let editor = NativeSourceEditorViewController(document: document, request: request)
         editor.labels = labels
+        editor.theme = theme
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize
@@ -223,6 +253,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UINavigationController, context: Context) {
         guard let editor = controller.topViewController as? NativeSourceEditorViewController else { return }
         editor.labels = labels
+        editor.theme = theme
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize

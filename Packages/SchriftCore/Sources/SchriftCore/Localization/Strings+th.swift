@@ -68,6 +68,7 @@ enum Strings_th {
         .home_dismiss_error: "ปิดข้อผิดพลาด",
         .home_select_document: "เลือกเอกสาร",
         .home_error_load: "โหลดเอกสารไม่ได้ ดึงลงเพื่อรีเฟรชแล้วลองอีกครั้ง",
+        .mac_home_error_load: "โหลดเอกสารไม่ได้",
         .home_error_search: "ค้นหาไม่สำเร็จ โปรดลองอีกครั้ง",
         .home_error_create: "สร้างเอกสารไม่ได้ โปรดลองอีกครั้ง",
 
@@ -195,6 +196,7 @@ enum Strings_th {
         .share_role_owner: "เจ้าของ",
         .share_role_pending: "%@ (รอดำเนินการ)",
         .share_error_load: "โหลดสมาชิกไม่ได้ ดึงลงเพื่อรีเฟรชแล้วลองอีกครั้ง",
+        .mac_share_error_load: "โหลดสมาชิกไม่ได้",
         .share_error_search: "ค้นหาไม่สำเร็จ โปรดลองอีกครั้ง",
         .share_error_invite: "เพิ่มสมาชิกไม่ได้ โปรดลองอีกครั้ง",
         .share_error_update_role: "อัปเดตบทบาทไม่ได้ โปรดลองอีกครั้ง",
@@ -355,6 +357,7 @@ enum Strings_th {
         .profile_title: "โปรไฟล์",
         .settings_title: "การตั้งค่า",
         .mac_sidebar_documents: "เอกสาร",
+        .mac_reload: "โหลดใหม่",
         .profile_user: "ผู้ใช้",
         .profile_prefs: "การตั้งค่า",
         .profile_prefs_footer:

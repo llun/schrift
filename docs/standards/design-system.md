@@ -45,7 +45,12 @@
   Never remap raw hex numbers globally (page and on-brand can both be white), use a
   mutable global palette, or reset identity with `.id(theme)`. The native editor's
   UIKit surface takes the theme through `NativeBlockControls.theme` and the inline
-  chip attachments; a change only redraws chrome, never storage or selection.
+  chip attachments; a change only redraws chrome, never storage or selection. The
+  UIKit screens that are not the document take it as a `theme` property and resolve
+  `DocsColors(theme:)` against their own traits — `TableEditorViewController` (its page
+  and header/body cell fills) and `NativeSourceEditorViewController` (the math and
+  diagram sheet's page and its own text) — because `.systemBackground` is only White's
+  light page, never Mist's or Paper's.
   Container chrome White's light
   page hid is easy to miss: `HomeSplitView` paints `surfacePage` behind the whole
   `NavigationSplitView`, or the status-bar strip and the margin around the
