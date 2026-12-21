@@ -33,6 +33,14 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The short iPad and Mac run (the `ipad` shard and the `test-mac` job): the layout, sidebar,
+  # menu and tab tests whose answer depends on the device. The rest of SchriftTests runs on the
+  # iPhone shard only. Keep these to classes that finish on both; see docs/ci.md.
+  WIDE_TESTS: >-
+    MainTabViewTests MacSidebarRowTests MacTitleBarTests MacWindowMetricsTests
+    MacReloadCommandTests SidebarArrowKeysTests EditorToolbarActionsTests
+
 jobs:
   build:
     name: Build
@@ -165,7 +173,8 @@ jobs:
         # unit: SchriftTests. native-even / native-odd: NativeEditorUITests split by
         # method (it is one class of about 21 minutes); native-odd also runs any
         # other class in SchriftNativeUITests. features: SchriftChecklistUITests.
-        shard: [unit, native-even, native-odd, features]
+        # ipad: the WIDE_TESTS classes on an iPad simulator.
+        shard: [unit, native-even, native-odd, features, ipad]
 
     steps:
       # Actions are pinned to full commit SHAs (not mutable tags) so a moved or
@@ -183,19 +192,22 @@ jobs:
       # documented "iPhone 17", fall back to any available iPhone simulator.
       # JSON + jq (preinstalled) so device names containing parentheses
       # (e.g. "iPhone SE (3rd generation)") are extracted intact.
-      - name: Pick an iPhone simulator
+      - name: Pick a simulator
         id: sim
+        env:
+          FAMILY: ${{ matrix.shard == 'ipad' && 'iPad' || 'iPhone' }}
+          PREFERRED: ${{ matrix.shard == 'ipad' && 'iPad Air 11-inch (M4)' || 'iPhone 17' }}
         run: |
           # `|| true`: grep exits 1 when no iPhone matches; the empty-check
           # below owns that failure so the device-list diagnostic still prints
           # even if this step ever runs under a pipefail shell.
           names="$(xcrun simctl list -j devices available \
             | jq -r '.devices[][] | select(.isAvailable) | .name' \
-            | grep '^iPhone' | sort -u || true)"
-          device="$(printf '%s\n' "$names" | grep -x 'iPhone 17' || true)"
+            | grep "^$FAMILY" | sort -u || true)"
+          device="$(printf '%s\n' "$names" | grep -xF "$PREFERRED" || true)"
           [ -n "$device" ] || device="$(printf '%s\n' "$names" | head -n 1)"
           if [ -z "$device" ]; then
-            echo "No iPhone simulator available on this runner:" >&2
+            echo "No $FAMILY simulator available on this runner:" >&2
             xcrun simctl list devices available >&2
             exit 1
           fi
@@ -262,7 +274,7 @@ jobs:
       # shard before any test runs. Turn accessibility on and let SpringBoard launch and quit an
       # app first, so the server is up before the runner asks for it. Best-effort.
       - name: Warm the simulator for UI tests
-        if: matrix.shard != 'unit'
+        if: matrix.shard != 'unit' && matrix.shard != 'ipad'
         env:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: |
@@ -341,6 +353,10 @@ jobs:
             features)
               selection=(-only-testing:SchriftChecklistUITests)
               retry=(-retry-tests-on-failure -test-iterations 2) ;;
+            ipad)
+              for c in $WIDE_TESTS; do selection+=("-only-testing:SchriftTests/$c"); done
+              selection+=(-test-timeouts-enabled YES -default-test-execution-time-allowance 120
+                -maximum-test-execution-time-allowance 300) ;;
             *) echo "unknown shard $SHARD" >&2; exit 1 ;;
           esac
           xcodebuild test-without-building \
@@ -365,10 +381,62 @@ jobs:
   # "Build & Test" is the merge-guard status check on `main` (see docs/ci.md).
   # Renaming this job breaks the guard until the ruleset is updated. It runs
   # even when a needed job failed or was cancelled, so the check always reports.
+  # The WIDE_TESTS classes on the Mac (Catalyst), built and run on its own runner: the shards'
+  # products are simulator builds. Unsigned, as the Build job's Mac build is; none of these
+  # classes touches the Keychain.
+  test-mac:
+    name: Test (mac)
+    # Same image as the other jobs; see the Build job's comment.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Test
+        run: |
+          set -o pipefail
+          formatter=cat
+          command -v xcbeautify >/dev/null && formatter=xcbeautify
+          selection=()
+          for c in $WIDE_TESTS; do selection+=("-only-testing:SchriftTests/$c"); done
+          xcodebuild test \
+            -project Schrift.xcodeproj \
+            -scheme Schrift \
+            -destination "platform=macOS,variant=Mac Catalyst" \
+            -derivedDataPath "$RUNNER_TEMP/MacDerivedData" \
+            -enableCodeCoverage NO \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 120 \
+            -maximum-test-execution-time-allowance 300 \
+            "${selection[@]}" \
+            -resultBundlePath TestResults-mac.xcresult \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            | "$formatter"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-mac
+          path: TestResults-mac.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
   build-and-test:
     name: Build & Test
     if: always()
-    needs: [build, test]
+    needs: [build, test, test-mac]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -376,6 +444,7 @@ jobs:
         env:
           BUILD_RESULT: ${{ needs.build.result }}
           TEST_RESULT: ${{ needs.test.result }}
+          MAC_RESULT: ${{ needs.test-mac.result }}
         run: |
-          echo "build: $BUILD_RESULT, tests: $TEST_RESULT"
-          test "$BUILD_RESULT" = success && test "$TEST_RESULT" = success
+          echo "build: $BUILD_RESULT, tests: $TEST_RESULT, mac tests: $MAC_RESULT"
+          test "$BUILD_RESULT" = success && test "$TEST_RESULT" = success && test "$MAC_RESULT" = success

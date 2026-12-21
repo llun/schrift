@@ -39,12 +39,19 @@ the push run is the post-merge verification of the real `main` history
   (which also builds the embedded watch app). The products directory (the app, both test
   hosts, the test bundles and the `.xctestrun` file) is packed into a tar — an artifact
   upload on its own drops the executable bits — and uploaded as `test-products`.
-- **Test (shard)** (four runners in parallel, `fail-fast: false`): each downloads the
+- **Test (shard)** (five runners in parallel, `fail-fast: false`): each downloads the
   products, boots its own simulator and runs `xcodebuild test-without-building -xctestrun`.
   `unit` runs `SchriftTests`; `native-even` and `native-odd` split `NativeEditorUITests` by
   method in source order (it is one class of about 21 minutes; `native-odd` also takes any
-  other class in `SchriftNativeUITests`); `features` runs `SchriftChecklistUITests`.
-- **Build & Test** (Ubuntu, seconds): passes only when Build and every shard passed. It runs
+  other class in `SchriftNativeUITests`); `features` runs `SchriftChecklistUITests`; `ipad`
+  runs the workflow's `WIDE_TESTS` classes on an iPad simulator.
+- **Test (mac)** (one runner, beside the Build job): builds and runs the same `WIDE_TESTS`
+  classes on the Mac (Catalyst), unsigned. A class joins `WIDE_TESTS` only when its answer
+  depends on the device and it finishes on both: `MacEntitlementsTests`, `ColumnLayoutTests`
+  and `NewDocumentToolbarButtonTests` hang past their time allowance on the Mac, so they stay
+  iPhone-only. Test files compile for Catalyst, so a `UITextInputDelegate` stand-in leaves out
+  `conversationContext(_:didChange:)` there (`UIConversationContext` is unavailable).
+- **Build & Test** (Ubuntu, seconds): passes only when Build, every shard and Test (mac) passed. It runs
   even when a needed job failed or was cancelled, so the merge guard always reports.
 
 The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8):

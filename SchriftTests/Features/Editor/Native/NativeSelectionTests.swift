@@ -283,5 +283,7 @@ private final class KeyboardInputDelegateSpy: NSObject, UITextInputDelegate {
         events.append("textDidChange")
         depth -= 1
     }
-    func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
+    #if !targetEnvironment(macCatalyst)
+        func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
+    #endif
 }
