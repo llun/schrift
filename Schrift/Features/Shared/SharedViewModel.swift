@@ -129,10 +129,6 @@ final class SharedViewModel {
         saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
             self?.dropDeletedDocument(documentID)
         }
-        // A move from a row here (or anywhere) can change which documents this list holds.
-        saveCoordinator?.observeDocumentMoved(self) { [weak self] _ in
-            Task { await self?.refresh() }
-        }
 
         if let withMe = self.cache.loadSharedWithMeDocuments() {
             // Not `reseededSession(for:)`, which reads observed state: this initializer runs in a
