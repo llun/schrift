@@ -386,7 +386,7 @@ classic-editor fallback.
   grapheme) before arming, and `BlockNoteWriter.setBlockProps` is `updateBlock`'s same-type
   path, never a type change; an unchanged value sends nothing. The **slash menu** reuses
   `SlashMenuView` (`available: NativeInputCoordinator.slashItems`: paragraph, heading 1–3,
-  bullet, numbered, checklist, quote, code, and since PR06b toggle heading and toggle list,
+  bullet, numbered, checklist, quote, code, and toggle heading and toggle list,
   then columns, table, the media blocks and the source blocks — see their own bullets
   below): a
   paragraph that starts with "/" and has the caret after a whitespace-free "/query" shows
@@ -1388,7 +1388,7 @@ classic-editor fallback.
   (`mediaInsertCaret`). A table is root-only (`rootOnlyNodes`) with no shadow below the root, so a
   nested paragraph, a column's paragraph and a table's own cell paragraphs refuse it — as media
   does. The written table is `familiar` to `TableGrid`, so the existing table editor opens it and
-  its cells type like any other (PR11a). Tests: `NativeTableInsertTests` (the structure through
+  its cells type like any other. Tests: `NativeTableInsertTests` (the structure through
   the replica, the header row, the cell and table defaults, the id kept on a replace, undo as one
   step, the nested refusal) and
   `SlashMenuTests` (the item, its keywords, offline).
