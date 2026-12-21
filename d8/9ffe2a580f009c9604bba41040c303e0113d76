@@ -1,0 +1,74 @@
+SchriftTests/DesignSystem/Components/ShareMemberRowLayoutTests.swift
+  s_7eb763542eb580::t_4ad770771ef4bc 20-41
+  s_7eb763542eb580::t_4d48f3ce57923d 1-19,42-70
+SchriftUITests/Support/OfflineControlsTestHost.swift
+  s_7eb763542eb580::t_9bf2a18802d2d5 150
+SchriftUITests/Support/ChecklistTestHostApp.swift
+  s_7eb763542eb580::t_96ed467907c2ed 104
+Schrift/App/SessionStore+AppStores.swift
+  s_7eb763542eb580::t_e743bab52d7cbf 13-18
+Schrift/DesignSystem/Components/Avatar.swift
+  s_7eb763542eb580::t_7421a3c17b7c52 43-68,139-142
+Schrift/DesignSystem/Components/IconButton.swift
+  s_7eb763542eb580::t_e964d5a94100a4 167-168
+Schrift/DesignSystem/Components/MaterialSymbol.swift
+  s_7eb763542eb580::t_c4b92053dc4fed 43-49
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_7eb763542eb580::t_0610a951b43848 41-45,47-64,73,85-86
+Schrift/DesignSystem/Tokens/DocsColor.swift
+  s_7eb763542eb580::t_f0ef28a5eac2bd 64-71
+Schrift/DesignSystem/Tokens/DocsColorHexDark.swift
+  s_7eb763542eb580::t_c9b951617b9bb7 66-75
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_7eb763542eb580::t_72c5178de99f4f 302-305,307,321-325
+Schrift/Features/Editor/DocumentLink.swift
+  s_7eb763542eb580::t_0e6a47b81430b7 18
+Schrift/Features/Editor/Native/NativeBlockAttachment.swift
+  s_7eb763542eb580::t_15771173189627 535-537,743-746
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_7eb763542eb580::t_60aa4564274a4b 479-487,679,720,750-751,779
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_90ac3d4dc8f4c2 420,950,995,1019,1034,1077,1090-1094,1105-1109,1115-1119,1125-1129,1135-1139,1146-1150,1157-1161,1191,1200,1212-1213
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_0ceffcfac29488 157-165,181-189,530-538,783-785,787-789,907-912,919-923,932,976,986-987
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_7eb763542eb580::t_0c3eedf6c53e89 183-188,195,204-208,262-267,273,324-328
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_ba84239f55adba 682
+Schrift/Features/Home/MacTitleBar.swift
+  s_7eb763542eb580::t_8f616e7376b3ad 167,170
+Schrift/Features/Options/OptionsPresentations.swift
+  s_7eb763542eb580::t_c1ac63c3768716 20,25
+Schrift/Features/Options/OptionsSheetView.swift
+  s_7eb763542eb580::t_8ff1455922ec7b 29,48,165
+Schrift/Features/Options/OptionsViewModel.swift
+  s_7eb763542eb580::t_6f8eb1d6e7fb1d 3-7
+SchriftTests/Core/Auth/SessionStoreIdentitySideEffectsTests.swift
+  s_7eb763542eb580::t_6935b7b76095b4 1,800-817
+SchriftTests/DesignSystem/Tokens/DocsColorTokenInvariantTests.swift
+  s_7eb763542eb580::t_1f9878921f24ca 117-132
+SchriftTests/Features/Options/DocumentShareURLTests.swift
+  s_7eb763542eb580::t_8508878c431589 11,15,17-18,20-51
+docs/design-system.md
+  s_7eb763542eb580::t_4e800ee14eb420 1115-1118
+docs/standards/design-system.md
+  s_7eb763542eb580::t_72fac6ce5c627f 151-153,197-208
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_cecfe4af0abc1b 1845-1846
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d89ffe2a580f009c9604bba41040c303e0113d76",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
