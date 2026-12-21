@@ -111,6 +111,28 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertFalse(text(session, block: 0).isEmpty, "the page opens with the document, not the empty room")
     }
 
+    /// A page the moved org no longer holds is refused through the same Django confirmation as a
+    /// first answer: the re-asked state is not a bare request.
+    func testAMovedOrgThatRefusesThePageGoesThroughTheRefusalPath() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.collaborationWsUrl = "wss://docs.example.org/collaboration/ws/v1/moved"
+        server.stateOrg = "moved"
+        server.install()
+        ServerConfigStore(userDefaults: env.defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: env.model.client.serverOrigin)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        server.refusingOrg = "moved"
+        server.detailStatus = 404
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/moved/"), 1)
+        guard case .unavailable(.noLongerAvailable) = open.route else {
+            return XCTFail("a refusal Django confirms closes the page, not a failed open: \(open.route)")
+        }
+    }
+
     /// With nothing stored the open still waits for `/config/`: the document request follows that
     /// answer, and the answer is stored for the next open.
     func testOpenWithNothingStoredAsksForConfigBeforeTheDocument() async throws {
@@ -2907,6 +2929,7 @@ private final class ServerStub: @unchecked Sendable {
     private var _releaseVersion = "6.0.0"
     private var _collaborationWsUrl: String?
     private var _stateOrg: String?
+    private var _refusingOrg: String?
     private var _canUpdate = true
     private var _detailFails = false
     private var _detailStatus = 200
@@ -3060,6 +3083,12 @@ private final class ServerStub: @unchecked Sendable {
         get { locked { _stateOrg } }
         set { locked { _stateOrg = newValue } }
     }
+    /// An org whose room answers 404 with JSON, as the collaboration server does for a page it
+    /// does not hold.
+    var refusingOrg: String? {
+        get { locked { _refusingOrg } }
+        set { locked { _refusingOrg = newValue } }
+    }
     var patchedUpdates: [Data] { locked { _patched } }
     var titles: [String] { locked { _titles } }
 
@@ -3097,6 +3126,9 @@ private final class ServerStub: @unchecked Sendable {
                         locked { _patched.append(update) }
                     }
                     return .init(statusCode: 204, headers: [:], body: Data(), error: nil, releasedBy: patchGate)
+                }
+                if let refusingOrg, url.contains("/ydoc/v1/\(refusingOrg)/") {
+                    return .init(statusCode: 404, headers: json, body: Data("{}".utf8), error: nil)
                 }
                 let inRoom = stateOrg.map { url.contains("/ydoc/v1/\($0)/") } ?? true
                 let doc = inRoom ? mutableState.base64EncodedString() : ""

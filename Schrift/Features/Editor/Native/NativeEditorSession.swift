@@ -1442,46 +1442,52 @@ final class NativeEditorOpen {
                 }
                 // Asked beside the state, inside the same fetch.
                 let saveMarker = viewModel.saveCoordinator.saveMarker(documentID: viewModel.documentID)
-                let stateStartNs =
+                var stateStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
                 let diagnosticsMarker = viewModel.diagnostics?.marker()
                 // A cookie handover moves the sign-in before the cookies: a refusal sent with
                 // another login's cookies says nothing about this account's page.
                 let signIn = viewModel.saveCoordinator.signInIsCurrent?()
-                var state: Data
-                do {
-                    state = try await DocsAPIClient.refusalRead(signIn: signIn) {
-                        try await viewModel.client.collaborationYDocState(
-                            documentID: viewModel.documentID, org: config.collaborationOrg)
-                    }
-                } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                    // The collaboration server's answer, once Django confirms it is about this page.
-                    // The consumer closes the page after its own currency checks.
-                    if !Task.isCancelled, signIn?() != false,
-                        self.isCurrent(request: request, viewModel: viewModel, account: account),
-                        !self.availabilityMoved(viewModel, isOffline: isOffline),
-                        viewModel.mayForgetPageAfterRefusal(),
-                        await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
-                    {
-                        continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
-                        return
-                    }
-                    throw error
-                }
+                var state = Data()
                 // The collaboration server answers any org, and an org nobody writes is an empty
-                // page: before opening one on the stored answer, the server's own answer confirms it.
-                if state.isEmpty, let refresh, let fresh = await refresh.value,
-                    fresh.collaborationOrg != config.collaborationOrg
-                        || !fresh.usesCollaborationYDocServer
-                {
+                // page: an empty page fetched on the stored answer waits for the server's own
+                // answer and, when the org moved, is asked again there — through the same refusal
+                // handling. A refresh that fails leaves the stored answer's page.
+                var confirmOrg = refresh
+                while true {
+                    do {
+                        state = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                            try await viewModel.client.collaborationYDocState(
+                                documentID: viewModel.documentID, org: config.collaborationOrg)
+                        }
+                    } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+                        // The collaboration server's answer, once Django confirms it is about this
+                        // page. The consumer closes the page after its own currency checks.
+                        if !Task.isCancelled, signIn?() != false,
+                            self.isCurrent(request: request, viewModel: viewModel, account: account),
+                            !self.availabilityMoved(viewModel, isOffline: isOffline),
+                            viewModel.mayForgetPageAfterRefusal(),
+                            await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
+                        {
+                            continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
+                            return
+                        }
+                        throw error
+                    }
+                    guard state.isEmpty, let pending = confirmOrg else { break }
+                    confirmOrg = nil
+                    guard let fresh = await pending.value, !Task.isCancelled,
+                        fresh.collaborationOrg != config.collaborationOrg || !fresh.usesCollaborationYDocServer
+                    else { break }
                     config = fresh
                     guard fresh.usesCollaborationYDocServer else {
                         continuation.yield(.unavailable(.openFailed))
                         return
                     }
-                    state = try await viewModel.client.collaborationYDocState(
-                        documentID: viewModel.documentID, org: fresh.collaborationOrg)
+                    if NativeEditorDiagnosticsStore.shared.isCollecting {
+                        stateStartNs = DispatchTime.now().uptimeNanoseconds
+                    }
                 }
                 let answer = await ability
                 if let stateStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
