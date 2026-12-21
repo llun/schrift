@@ -121,6 +121,19 @@ final class DocsColorTokenInvariantTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(contrastRatio(DocsColorHexDark.brandLogo, DocsColorHexDark.surfacePage), 3)
     }
 
+    /// The Mac sidebar's selected row is a document title, `textPrimary` on `sidebarSelection` — on
+    /// every theme, since the fill is a token of its own rather than the sidebar's own surface.
+    func testTextIsReadableOnTheSidebarSelectionInEveryTheme() {
+        for theme in AppTheme.allCases {
+            for isDark in [false, true] {
+                let palette = DocsPalette(theme: theme, isDark: isDark)
+                XCTAssertGreaterThanOrEqual(
+                    contrastRatio(palette.textPrimary, palette.sidebarSelection), readable,
+                    "\(theme) \(isDark ? "dark" : "light")")
+            }
+        }
+    }
+
     /// White media overlays keep their independent role, so `textOnBrand` is the same in both modes;
     /// `textOnFill` is the contrasting solid-control ink (`docs/standards/design-system.md`, "Personal themes" bullet).
     func testMediaOverlayInkIsModeIndependent() {

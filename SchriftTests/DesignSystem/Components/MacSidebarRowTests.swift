@@ -36,11 +36,22 @@ final class MacSidebarRowTests: XCTestCase {
         }
     }
 
-    /// The selected fill must read as a selection on the sidebar, not a 1.06:1 smudge.
-    func testTheSelectedFillIsClearlyVisibleOnTheSidebar() {
-        XCTAssertGreaterThanOrEqual(contrastRatio(DocsColorHex.brandFillSoft, DocsColorHex.surfaceSunken), 1.2)
-        XCTAssertGreaterThanOrEqual(
-            contrastRatio(DocsColorHexDark.brandFillSoft, DocsColorHexDark.surfaceSunken), 1.2)
+    /// The selected fill must read as a selection on every theme's sidebar. `brandFillSubtle` is
+    /// exactly Mist's and Paper's `surfaceSunken` — the sidebar's own colour — so the fill is its
+    /// own token, and it also has to stay distinguishable from the pointer hover's `surfaceMuted`.
+    func testTheSidebarSelectionIsVisibleOnEveryTheme() {
+        for theme in AppTheme.allCases {
+            for isDark in [false, true] {
+                let palette = DocsPalette(theme: theme, isDark: isDark)
+                let themeName = "\(theme) \(isDark ? "dark" : "light")"
+                XCTAssertGreaterThanOrEqual(
+                    contrastRatio(palette.sidebarSelection, palette.surfaceSunken), 1.2,
+                    "\(themeName) selection on the sidebar")
+                XCTAssertNotEqual(palette.sidebarSelection, palette.surfaceSunken, "\(themeName) invisible selection")
+                XCTAssertNotEqual(
+                    palette.sidebarSelection, palette.surfaceMuted, "\(themeName) selection and hover differ")
+            }
+        }
     }
 
     /// The hairline that separates the sidebar from the page.
