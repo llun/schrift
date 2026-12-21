@@ -158,7 +158,7 @@ struct NativeEditorView: View {
                                         Label {
                                             Text(loc[.native_editor_preserved_title])
                                         } icon: {
-                                            MaterialSymbol(.warning, size: 52)
+                                            MaterialSymbol(.description, size: 52)
                                         }
                                     } description: {
                                         Text(loc[.native_editor_preserved_body])
@@ -182,7 +182,7 @@ struct NativeEditorView: View {
                         Label {
                             Text(loc[.native_editor_preserved_title])
                         } icon: {
-                            MaterialSymbol(.warning, size: 52)
+                            MaterialSymbol(.description, size: 52)
                         }
                     } description: {
                         Text(loc[.native_editor_preserved_body])

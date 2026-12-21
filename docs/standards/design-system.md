@@ -198,9 +198,10 @@
   `.accessibilityInputLabels` — Voice Control matches what it hears, which an
   accessibility label and a pointer `.help` tooltip alone do not give it — and
   decorative icons rely on adjacent text. **An SF Symbol is a gap, not a choice:**
-  today only the system's own window controls and the six glyphs the subset does
-  not carry (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`,
-  `videocam`, `cloud_upload`) still use one, each marked in code with the Material
+  today only the system's own window controls, the Mac sidebar toggle (the subset has
+  only a directional `left_panel_close`) and the six glyphs the subset does not carry
+  (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`, `videocam`,
+  `cloud_upload`) still use one, each marked in code with the Material
   name it needs; a `UIMenu` row that must draw an image takes the template image,
   `MaterialIcon.templateImage(pointSize:)`. **The Mac title bar's icons** take the
   neutral `textSecondary` tint — brand only for the selected Done state. The app
