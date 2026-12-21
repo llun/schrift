@@ -60,8 +60,8 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         let document = try XCTUnwrap(created)
 
         XCTAssertEqual(log.methods.count, 0, "the toggle means no network, creation included")
-        XCTAssertEqual(document.title, "Untitled document")
-        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"], "merged at read time")
+        XCTAssertEqual(document.title, "", "a new page has no title of its own")
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), [""], "merged at read time")
         XCTAssertNil(cache.loadRecentDocuments(), "and never written into the metadata cache")
         XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document.id))
         XCTAssertNil(viewModel.errorKey)
@@ -98,7 +98,25 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         XCTAssertNotNil(document)
         XCTAssertNil(viewModel.errorKey)
         XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document!.id))
-        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"])
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), [""])
+    }
+
+    /// **The create sends no title at all.** A page minted with an English "Untitled document"
+    /// kept that title forever, in every language, and a list or editor that renders a blank
+    /// title as its own localized "Untitled document" never got the chance to.
+    func testTheCreatePostsAnEmptyTitleRatherThanTheEnglishPlaceholder() async throws {
+        let viewModel = makeViewModel()
+        let posted = PostedTitleRecorder()
+        MockURLProtocol.stubHandler = { request in
+            posted.record(request)
+            let body = request.httpMethod == "POST" ? Self.documentFixture() : Self.emptyPageFixture()
+            return .init(statusCode: request.httpMethod == "POST" ? 201 : 200, headers: [:], body: body, error: nil)
+        }
+
+        let document = await viewModel.createDocument()
+
+        XCTAssertNotNil(document)
+        XCTAssertEqual(posted.all, [""], "the POST's title is empty, not \"Untitled document\"")
     }
 
     func testFailedCreateDocumentSurfacesTheServersOwnReason() async {
@@ -136,7 +154,7 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
 
         XCTAssertNil(viewModel.errorKey, "kept on the device, not reported as a failure")
         XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document.id))
-        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"])
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), [""])
     }
 
     /// Online, so "go online" would be the wrong advice: with no saved server setup the
@@ -295,5 +313,29 @@ final class HomeViewModelCreateTests: HomeViewModelTestCase {
         XCTAssertEqual(log.methods.count, 0)
         XCTAssertTrue(viewModel.saveCoordinator.isPendingCreate(documentID: document.id))
         XCTAssertNil(viewModel.errorKey)
+    }
+}
+
+/// Reads the title every `POST documents/` actually sent. Lock-guarded because
+/// `MockURLProtocol`'s stub handler runs off the main actor.
+private final class PostedTitleRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var titles: [String] = []
+
+    func record(_ request: URLRequest) {
+        guard request.httpMethod == "POST",
+            let body = bodyData(from: request),
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: String],
+            let title = json["title"]
+        else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        titles.append(title)
+    }
+
+    var all: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return titles
     }
 }

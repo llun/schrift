@@ -1486,10 +1486,10 @@ final class DocumentSaveCoordinator {
     /// too would duplicate the row under an id nothing can reconcile.
     ///
     /// The title comes from the **draft** when there is a non-blank one: the record's is
-    /// the title at creation time, so a document renamed since would otherwise read
-    /// "Untitled document" in every list until the replay landed. Blank falls back to the
-    /// record's, because every list renders `title ?? untitled` — a nil check, not an
-    /// emptiness one — so overlaying "" (or "   ") would produce a blank row.
+    /// the title at creation time, so a document renamed since would otherwise go on reading
+    /// the old one in every list until the replay landed. A blank draft title leaves the
+    /// record's alone, which for a page nobody has named is blank too — every list renders a
+    /// blank title as the localized "Untitled document" (`documentTitle(_:)`).
     func pendingLocalDocuments(parentID: UUID?, currentUserID: UUID?) -> [Document] {
         let keys = parentIDAliases(parentID)
         let listed = pendingCreates.values
@@ -4743,10 +4743,10 @@ final class DocumentSaveCoordinator {
             purgeLocalTraces(documentID: documentID, ownerUserID: ownerUserID)
             return
         }
-        let known = draft?.title ?? cached?.title ?? knownServerTitles[documentID] ?? ""
-        // Lists render `title ?? untitled` — a **nil** check, not a blank one — so an empty
-        // string would come back as a nameless row rather than "Untitled document".
-        let title = known.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled document" : known
+        // Kept **as it is**, blank included: a new page is created without a title, and every
+        // list renders a blank one as the localized "Untitled document" (`documentTitle(_:)`).
+        // Substituting an English title here would write it to the server on the replay.
+        let title = draft?.title ?? cached?.title ?? knownServerTitles[documentID] ?? ""
         // The body is seeded **in the same call that mints the record**, so it is on disk under
         // the new id before the old one is touched. Writing it afterwards left a two-write
         // window in which the body existed only at the old id — whose tombstone the undo has

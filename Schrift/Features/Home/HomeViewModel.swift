@@ -1086,8 +1086,11 @@ final class HomeViewModel {
             errorKey = .create_needs_online
             return nil
         }
+        // A new page has **no** title: the server, every list and the editor's header show the
+        // localized "Untitled document" for a blank one, where an English title here would be
+        // whatever language this build happened to ship in.
         return saveCoordinator.createLocalDocument(
-            title: "Untitled document", parentID: nil, ownerUserID: ownerUserID)
+            title: "", parentID: nil, ownerUserID: ownerUserID)
     }
 
     /// True from the moment `createDocument` starts until it returns. The `+` is disabled
@@ -1114,7 +1117,7 @@ final class HomeViewModel {
         }
         let marker = diagnostics?.marker()
         do {
-            let document = try await client.createDocument(title: "Untitled document")
+            let document = try await client.createDocument(title: "")
             // The new page opens now; the list catches up behind it rather than holding the
             // caller until the refetch answers.
             Task { await load() }

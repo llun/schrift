@@ -45,7 +45,12 @@
   Never remap raw hex numbers globally (page and on-brand can both be white), use a
   mutable global palette, or reset identity with `.id(theme)`. The native editor's
   UIKit surface takes the theme through `NativeBlockControls.theme` and the inline
-  chip attachments; a change only redraws chrome, never storage or selection.
+  chip attachments; a change only redraws chrome, never storage or selection. The
+  UIKit screens that are not the document take it as a `theme` property and resolve
+  `DocsColors(theme:)` against their own traits — `TableEditorViewController` (its page
+  and header/body cell fills) and `NativeSourceEditorViewController` (the math and
+  diagram sheet's page and its own text) — because `.systemBackground` is only White's
+  light page, never Mist's or Paper's.
   Container chrome White's light
   page hid is easy to miss: `HomeSplitView` paints `surfacePage` behind the whole
   `NavigationSplitView`, or the status-bar strip and the margin around the
@@ -432,7 +437,10 @@
   exception:** it is `440pt` wide, 440×600pt (fixed, so the
   scrolling member list is never clipped) and hides the drag indicator
   (`ShareSheetPresentation`), and its role/link-access choices are `Menu`
-  pull-downs rather than confirmation dialogs.
+  pull-downs rather than confirmation dialogs. **One exception:** the role an
+  invite is made with is a confirmation dialog on every platform (one dialog
+  over the whole sheet, not one per row) — the person being invited is a row in
+  a search result list, and a `Menu` would have to grow inside it.
 - **Every list rendered inside a sheet/dialog is flat — boxless and
   dividerless.** Rows draw directly on `DocsColor.surfacePage` under a
   `SheetHeader`; a sheet **never** wraps its list in a `ListSection` card and

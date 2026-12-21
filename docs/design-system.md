@@ -276,7 +276,9 @@
 > after `[[` (case- and diacritic-insensitive), each a `description` glyph on a
 > `brandFillSubtle` tile in `textBrand`, the title in `body` `textPrimary` with the
 > matched part bold. The row Return picks has a `brandFillSubtle` fill (`DocsRadius.md`);
-> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`.
+> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`. An untitled
+> page — every page a fresh create makes — is listed with the localized "Untitled document"
+> rather than dropped: it has no words to match, so it appears while nothing is typed.
 > Choosing a row inserts an ordinary page chip (`[Title](https://<host>/docs/<uuid>/)`).
 > No new token, so it follows every theme and both modes; it lists only documents
 > already cached on the device that the signed-in account is known to see, so it works
@@ -300,7 +302,10 @@
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
 > excerpt does not bury the row's state. The tile: a title that *starts with an emoji*
 > shows it as the tile and displays the title without it (`docTitleParts`; digits and `#`
-> are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
+> are not emoji, an emoji-only title is left whole), and a blank remainder — empty **or
+> whitespace-only**, which is how a new page is created — reads as the localized "Untitled
+> document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
+> Search and the Mac sidebar's subpage rows agree); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
@@ -309,21 +314,30 @@
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical
 > rows (`pinnedShelfIsEnabled`). A card's swipe actions are its context menu and VoiceOver
-> actions. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
+> actions — and so are a row's: `SwipeRevealRow` attaches that same menu on every platform
+> (right-click on the Mac, long-press on iPhone and iPad), so the rows below the shelf are not
+> the only place an action takes two gestures to find. **Shared and Search rows carry that
+> same menu too** — Pin/Unpin, Move and Delete from `documentRowSwipeActions`, so a document
+> offers the same verbs wherever it is listed — and the Shared tab's Mac-sidebar subpages get
+> it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
+> `move` and `destroy` are the abilities that decide those two, and a reader holds neither. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
-> (`MacSidebarSources`) take the same fill when chosen.
+> (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
 > 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
 > (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
 > in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
-> (the count stays in the VoiceOver label). The selected row is `brandFillSoft` (1.22:1 on
-> `surfaceSunken`) with the fill wrapping the disclosure slot, and a row under the pointer takes
-> `surfaceMuted` (`macHover`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
+> (the count stays in the VoiceOver label). The selected row is `sidebarSelection` with the fill
+> wrapping the disclosure slot, and a row under the pointer takes `surfaceMuted` (`macHover`).
+> `sidebarSelection` is a token of its own because `brandFillSoft` — and `brandFillSubtle`, which the
+> source rows used — is exactly `surfaceSunken` on Mist and Paper, so the selection was invisible
+> there; each theme's value keeps a ≥1.2:1 step off the sidebar and stays distinct from the hover
+> fill (`MacSidebarRowTests`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
 > edge.
 > On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
 > lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): the same
@@ -632,6 +646,17 @@
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
+>
+> **Move and Delete are offered only where the document's server-supplied `abilities` allow
+> them** — `move` for Move, `destroy` for Delete, two separate answers the server gives
+> independently of `update`: an editor may edit a page it may not move, so nothing here reads
+> `update` — on any surface that draws this strip, its context menu, the Options sheet or the
+> Mac "…" menu. A locally-created document keeps both: its dictionary claims only what the
+> server would allow for an id it has never seen, while re-parenting the record here is the
+> move and dropping it is the deletion — which is why every surface asks
+> `isLocalDocument` **for that row**, never a constant. A row with **no** abilities to ask (a
+> screen opened without a list entry) offers neither: one missing source row fails closed
+> everywhere, Add a subpage and the Share sheet's invite included.
 >
 > Two notes for whoever touches it next. The strip is now **at its width
 > budget**, in the sense that matters: `swipeActionButtonWidth` is
@@ -1142,6 +1167,7 @@ initials read on both); the **accent palette is identical** in dark.
 | brandFillHover | `4844AD` | `8F8DF2` |
 | brandFillSoft | `DDE2F5` | `2C2C50` |
 | brandFillSubtle | `EEF1FA` | `1E1E33` |
+| sidebarSelection | `DDE2F5` | `2C2C50` |
 | textBrand | `3E3B98` | `A9ADF9` |
 | textBrandSecondary | `534FC2` | `9195FC` |
 | brandLogo | `5F5BE0` | `7B79E8` |
@@ -1190,7 +1216,9 @@ lighten while their soft backgrounds darken; the neutral badge foreground
   unit-tested (they are checked in the `#Preview` catalogs and Sketch); this file
   pins the relationships that can regress: ink-on-fill contrast in light and dark,
   dark differing from light for neutral surfaces and text, the dark elevation
-  ladder, and the mode-independent accent palette.
+  ladder, the mode-independent accent palette, and — for the Mac sidebar's
+  `sidebarSelection`, which no single theme's raw values define — title ink readable
+  on it and a visible step off the sidebar on all six theme/appearance pairs.
 - Resolver tests (`BadgeStyleResolverTests`, `ButtonStyleResolverTests`,
   `IconButtonStyleResolverTests`, `TextFieldStyleResolverTests`,
   `LinkReachPillTests`) — assert invariants (readable ink on its fill in both
@@ -1324,12 +1352,13 @@ Final Profile structure (matches the screenshot exactly):
      Language sheet.
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
-   - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →
-     disconnect confirmation.
+   - Server row: `dns` + host + `Connected`/`Offline` `Badge`. **Plain information** —
+     no chevron and nothing to tap: it used to raise the disconnect alert, which
+     reads as a screen to open and then asks to sign you out.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
+5. **Sign out** — destructive row → the disconnect confirmation
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static

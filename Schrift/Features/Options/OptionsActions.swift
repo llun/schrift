@@ -17,8 +17,21 @@ struct OptionsAction: Equatable {
 /// Pure, and shared by both surfaces, so the two routes to the same verbs cannot drift on
 /// which rows appear or which are disabled. The callers differ only in where `isOffline`
 /// comes from and whether they can share at all.
+///
+/// `abilities` is what the **server** says this document allows, and it decides Move (the
+/// `move` right) and Delete (`destroy`): someone who can only read a page is not offered
+/// either, and an editor — who holds `update` but not `move` — may edit it without moving it.
+/// Nil means the screen holds no server row to ask, and both are hidden: failing closed is the
+/// only safe reading of "no answer", and the same rule the swipe actions and Add a subpage
+/// follow.
+///
+/// A **locally-created** document claims only `update`/`partialUpdate`, because that dictionary
+/// means what the server would allow for an id it has never seen. Both verbs still work on this
+/// device — dropping the record is the deletion, and re-parenting it is the move — so
+/// `isLocalDocument` offers them regardless.
 func optionsActions(
-    isLocalDocument: Bool, isOffline: Bool, canOpenOutline: Bool, canShare: Bool
+    isLocalDocument: Bool, isOffline: Bool, canOpenOutline: Bool, canShare: Bool,
+    abilities: DocumentAbilities?
 ) -> [OptionsAction] {
     var actions: [OptionsAction] = []
     if canOpenOutline {
@@ -37,7 +50,11 @@ func optionsActions(
         }
         actions.append(OptionsAction(kind: .versionHistory, isEnabled: !isOffline))
     }
-    actions.append(OptionsAction(kind: .move))
-    actions.append(OptionsAction(kind: .delete))
+    if isLocalDocument || abilities?.move == true {
+        actions.append(OptionsAction(kind: .move))
+    }
+    if isLocalDocument || abilities?.destroy == true {
+        actions.append(OptionsAction(kind: .delete))
+    }
     return actions
 }

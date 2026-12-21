@@ -140,10 +140,14 @@ final class SwipeRevealRowTests: XCTestCase {
         // **Derived from the real resolver, not a literal.** Deriving the count keeps the test honest
         // as actions change. At 343pt it starts failing only at a fifth action, so a fourth must be
         // checked at 288pt (see the doc comment above).
+        var abilities = DocumentAbilities()
+        abilities.update = true
+        abilities.destroy = true
         let actionCount = documentRowSwipeActions(
             isPendingDelete: false, isLocalDocument: false, isFavorite: false, offersPin: true,
-            keepLabel: "Keep", pinLabel: "Pin", unpinLabel: "Unpin", moveLabel: "Move",
-            deleteLabel: "Delete", onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}
+            abilities: abilities, keepLabel: "Keep", pinLabel: "Pin", unpinLabel: "Unpin",
+            moveLabel: "Move", deleteLabel: "Delete",
+            onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}
         ).count
         let width = swipeActionButtonWidth(actionCount: actionCount, scaledBase: 72, rowWidth: 343)
 

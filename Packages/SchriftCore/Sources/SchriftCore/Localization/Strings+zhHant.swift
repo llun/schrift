@@ -68,6 +68,7 @@ enum Strings_zhHant {
         .history_back: "上一頁",
         .history_forward: "下一頁",
         .home_error_load: "無法載入文件。下拉重新整理以再試一次。",
+        .mac_home_error_load: "無法載入文件。",
         .home_error_search: "搜尋失敗。請再試一次。",
         .home_error_create: "無法建立文件。請再試一次。",
 
@@ -178,6 +179,7 @@ enum Strings_zhHant {
         .share_members_one: "已與 %d 人共用",
         .share_members_other: "已與 %d 人共用",
         .share_add_people: "新增成員",
+        .share_invite_role_title: "邀請 %@",
         .share_no_people_found: "找不到成員",
         .share_link_parameters: "連結參數",
         .share_change_link_access: "變更連結存取權",
@@ -194,6 +196,7 @@ enum Strings_zhHant {
         .share_role_owner: "擁有者",
         .share_role_pending: "%@ (待處理)",
         .share_error_load: "無法載入成員。下拉重新整理以再試一次。",
+        .mac_share_error_load: "無法載入成員。",
         .share_error_search: "搜尋失敗。請再試一次。",
         .share_error_invite: "無法新增成員。請再試一次。",
         .share_error_update_role: "無法更新角色。請再試一次。",
@@ -354,6 +357,7 @@ enum Strings_zhHant {
         .profile_title: "個人檔案",
         .settings_title: "設定",
         .mac_sidebar_documents: "文件",
+        .mac_reload: "重新載入",
         .profile_user: "使用者",
         .profile_prefs: "偏好設定",
         .profile_prefs_footer:

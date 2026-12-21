@@ -76,6 +76,7 @@ enum Strings_sl {
         .history_back: "Nazaj",
         .history_forward: "Naprej",
         .home_error_load: "Dokumentov ni bilo mogoče naložiti. Povlecite za osvežitev in poskusite znova.",
+        .mac_home_error_load: "Dokumentov ni bilo mogoče naložiti.",
         .home_error_search: "Iskanje ni uspelo. Poskusite znova.",
         .home_error_create: "Dokumenta ni bilo mogoče ustvariti. Poskusite znova.",
 
@@ -194,6 +195,7 @@ enum Strings_sl {
         .share_members_two: "Deljeno z %d osebama",
         .share_members_few: "Deljeno s %d osebami",
         .share_add_people: "Dodaj osebe",
+        .share_invite_role_title: "Povabi %@",
         .share_no_people_found: "Ni najdenih oseb",
         .share_link_parameters: "Parametri povezave",
         .share_change_link_access: "Spremeni dostop do povezave",
@@ -210,6 +212,7 @@ enum Strings_sl {
         .share_role_owner: "Lastnik",
         .share_role_pending: "%@ (na čakanju)",
         .share_error_load: "Članov ni bilo mogoče naložiti. Povlecite za osvežitev in poskusite znova.",
+        .mac_share_error_load: "Članov ni bilo mogoče naložiti.",
         .share_error_search: "Iskanje ni uspelo. Poskusite znova.",
         .share_error_invite: "Člana ni bilo mogoče dodati. Poskusite znova.",
         .share_error_update_role: "Vloge ni bilo mogoče posodobiti. Poskusite znova.",
@@ -374,6 +377,7 @@ enum Strings_sl {
         .profile_title: "Profil",
         .settings_title: "Nastavitve",
         .mac_sidebar_documents: "Dokumenti",
+        .mac_reload: "Znova naloži",
         .profile_user: "Uporabnik",
         .profile_prefs: "Nastavitve",
         .profile_prefs_footer:

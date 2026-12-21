@@ -1426,6 +1426,68 @@ extension TableEditorTests {
         editor.documentTitle = { _ in resolvedTitle.value }
         XCTAssertEqual(editor.documentTitleRefreshCount, baselineTitleRefreshes + 1)
     }
+
+    /// The page and the cells are the theme's, not the system's white/black — which only White's
+    /// palette happens to match, so Paper and Mist tables looked like a different app.
+    func testThePageAndTheCellsTakeTheThemesColours() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = TableEditorViewController(document: harness.session, tableID: "tbl")
+        editor.theme = .paper
+        let window = try makeTestWindow()
+        window.rootViewController = editor
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        windows.append(window)
+        await editor.load()
+        for _ in 0..<200 where !editor.isLoaded { try await Task.sleep(for: .milliseconds(10)) }
+        let session = try XCTUnwrap(editor.cellSession)
+        addTeardownBlock { await session.close().value }
+        let grid = try XCTUnwrap(editor.grid)
+
+        func assertColour(_ actual: UIColor?, is expected: UIColor, _ message: String) {
+            var (ar, ag, ab, aa, er, eg, eb, ea):
+                (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) =
+                    (0, 0, 0, 0, 0, 0, 0, 0)
+            XCTAssertTrue(actual?.getRed(&ar, green: &ag, blue: &ab, alpha: &aa) ?? false, message)
+            _ = expected.getRed(&er, green: &eg, blue: &eb, alpha: &ea)
+            let actualComponents = [ar, ag, ab, aa]
+            let expectedComponents = [er, eg, eb, ea]
+            for index in 0..<4 {
+                XCTAssertEqual(actualComponents[index], expectedComponents[index], accuracy: 0.01, message)
+            }
+        }
+
+        func expectedCellColour(_ palette: DocsColors, _ ref: TableGrid.CellRef) -> UIColor? {
+            let cell = grid.cell(ref)
+            // A web-authored cell colour is the document's, and wins on every theme.
+            guard cell.string("backgroundColor") == nil else { return nil }
+            // The header row is the sunken surface, as the markdown table's is.
+            let role: KeyPath<DocsColors, Color> = cell.isHeader ? \.surfaceSunken : \.surfacePage
+            return UIColor(palette[keyPath: role]).resolvedColor(with: editor.traitCollection)
+        }
+
+        let paper = DocsColors(theme: .paper)
+        assertColour(
+            editor.view.backgroundColor,
+            is: UIColor(paper.surfacePage).resolvedColor(with: editor.traitCollection), "the page is Paper's")
+        XCTAssertFalse(editor.cellViews.isEmpty, "the grid has realised cells")
+        for (ref, cellView) in editor.cellViews {
+            guard let expected = expectedCellColour(paper, ref) else { continue }
+            assertColour(cellView.backgroundColor, is: expected, "cell \(ref.row), \(ref.index) is Paper's")
+        }
+
+        // A theme change while the table is open repaints it too.
+        editor.theme = .mist
+        let mist = DocsColors(theme: .mist)
+        assertColour(
+            editor.view.backgroundColor,
+            is: UIColor(mist.surfacePage).resolvedColor(with: editor.traitCollection), "repainted for Mist")
+        for (ref, cellView) in editor.cellViews {
+            guard let expected = expectedCellColour(mist, ref) else { continue }
+            assertColour(cellView.backgroundColor, is: expected, "cell \(ref.row), \(ref.index) is Mist's")
+        }
+    }
 }
 
 /// `documentTitle` is a sendable closure; the test changes the title after the closure captures it.

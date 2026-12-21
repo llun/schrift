@@ -90,6 +90,34 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorKey)
     }
 
+    /// **The chosen role is what the invite sends.** It used to be hardcoded to `reader` on the
+    /// way in, which meant promoting every person afterwards — so this reads the POST body, not
+    /// just that one was made.
+    func testInviteSendsTheChosenRoleRatherThanAlwaysReader() async {
+        let viewModel = makeViewModel()
+        let posted = PostedAccessBody()
+        let accesses = Self.accessesFixture
+        let invitations = Self.invitationsFixture
+        MockURLProtocol.stubHandler = { request in
+            if request.httpMethod == "POST" {
+                posted.record(request)
+                return .init(statusCode: 201, headers: [:], body: accesses, error: nil)
+            }
+            if request.url?.path.contains("invitations") == true {
+                return .init(statusCode: 200, headers: [:], body: invitations, error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: accesses, error: nil)
+        }
+        let user = UserSearchResult(
+            id: UUID(uuidString: "66666666-6666-4666-8666-666666666666")!, email: "new@example.com", fullName: "New",
+            shortName: "New")
+
+        await viewModel.invite(user: user, role: .administrator)
+
+        XCTAssertEqual(posted.role, "administrator")
+        XCTAssertEqual(posted.userID, "66666666-6666-4666-8666-666666666666")
+    }
+
     func testRemoveMemberDeletesAccessThenReloads() async {
         let viewModel = makeViewModel()
         let log = RequestRecorder()
@@ -367,4 +395,29 @@ final class ShareViewModelTests: XCTestCase {
 
         XCTAssertNil(viewModel.errorKey)
     }
+}
+
+/// Reads the `POST documents/{id}/accesses/` body: who was invited, and as what. Lock-guarded
+/// because `MockURLProtocol`'s stub handler runs off the main actor.
+final class PostedAccessBody: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bodies: [[String: String]] = []
+
+    func record(_ request: URLRequest) {
+        guard let body = bodyData(from: request),
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: String]
+        else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        bodies.append(json)
+    }
+
+    private var last: [String: String]? {
+        lock.lock()
+        defer { lock.unlock() }
+        return bodies.last
+    }
+
+    var role: String? { last?["role"] }
+    var userID: String? { last?["user_id"] }
 }

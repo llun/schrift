@@ -72,6 +72,7 @@ enum Strings_it {
         .history_back: "Indietro",
         .history_forward: "Avanti",
         .home_error_load: "Impossibile caricare i documenti. Trascina per aggiornare e riprova.",
+        .mac_home_error_load: "Impossibile caricare i documenti.",
         .home_error_search: "Ricerca non riuscita. Riprova.",
         .home_error_create: "Impossibile creare il documento. Riprova.",
 
@@ -184,6 +185,7 @@ enum Strings_it {
         .share_members_one: "Condiviso con %d persona",
         .share_members_other: "Condiviso con %d persone",
         .share_add_people: "Aggiungi persone",
+        .share_invite_role_title: "Invita %@",
         .share_no_people_found: "Nessuna persona trovata",
         .share_link_parameters: "Parametri del link",
         .share_change_link_access: "Cambia accesso al link",
@@ -200,6 +202,7 @@ enum Strings_it {
         .share_role_owner: "Proprietario",
         .share_role_pending: "%@ (In attesa)",
         .share_error_load: "Impossibile caricare i membri. Trascina per aggiornare e riprova.",
+        .mac_share_error_load: "Impossibile caricare i membri.",
         .share_error_search: "Ricerca non riuscita. Riprova.",
         .share_error_invite: "Impossibile aggiungere il membro. Riprova.",
         .share_error_update_role: "Impossibile aggiornare il ruolo. Riprova.",
@@ -363,6 +366,7 @@ enum Strings_it {
         .profile_title: "Profilo",
         .settings_title: "Impostazioni",
         .mac_sidebar_documents: "Documenti",
+        .mac_reload: "Ricarica",
         .profile_user: "Utente",
         .profile_prefs: "Preferenze",
         .profile_prefs_footer:

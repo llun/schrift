@@ -76,6 +76,18 @@ struct DocsPalette: Equatable, Sendable {
         }
     }
 
+    /// The Mac sidebar's selected row. Not `brandFillSubtle` — that is the sidebar's own
+    /// `surfaceSunken` on Mist and Paper, so a selection in it is invisible there; these are the
+    /// softest brand tints that still read on each theme's sidebar, and none repeat `surfaceMuted`,
+    /// which marks the row under the pointer.
+    var sidebarSelection: UInt32 {
+        switch theme {
+        case .white: return isDark ? 0x2C2C50 : 0xDDE2F5
+        case .mist: return isDark ? 0x343E50 : 0xCDD2E2
+        case .paper: return isDark ? 0x453D31 : 0xD8CDB9
+        }
+    }
+
     var textBrand: UInt32 {
         switch theme {
         case .white: return isDark ? DocsColorHexDark.textBrand : DocsColorHex.textBrand
@@ -339,6 +351,12 @@ struct DocsColors {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).brandFill,
             darkHex: DocsPalette(theme: theme, isDark: true).brandFill)
+    }
+
+    var sidebarSelection: Color {
+        Color(
+            lightHex: DocsPalette(theme: theme, isDark: false).sidebarSelection,
+            darkHex: DocsPalette(theme: theme, isDark: true).sidebarSelection)
     }
 
     var brandFillSubtle: Color {

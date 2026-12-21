@@ -72,6 +72,7 @@ enum Strings_fr {
         .history_back: "Précédent",
         .history_forward: "Suivant",
         .home_error_load: "Impossible de charger les documents. Tirez vers le bas pour réessayer.",
+        .mac_home_error_load: "Impossible de charger les documents.",
         .home_error_search: "Échec de la recherche. Veuillez réessayer.",
         .home_error_create: "Impossible de créer un document. Veuillez réessayer.",
 
@@ -185,6 +186,7 @@ enum Strings_fr {
         .share_members_one: "Partagé avec %d personne",
         .share_members_other: "Partagé avec %d personnes",
         .share_add_people: "Ajouter des personnes",
+        .share_invite_role_title: "Inviter %@",
         .share_no_people_found: "Aucune personne trouvée",
         .share_link_parameters: "Paramètres du lien",
         .share_change_link_access: "Modifier l’accès au lien",
@@ -201,6 +203,7 @@ enum Strings_fr {
         .share_role_owner: "Propriétaire",
         .share_role_pending: "%@ (en attente)",
         .share_error_load: "Impossible de charger les membres. Tirez vers le bas pour réessayer.",
+        .mac_share_error_load: "Impossible de charger les membres.",
         .share_error_search: "Échec de la recherche. Veuillez réessayer.",
         .share_error_invite: "Impossible d’ajouter le membre. Veuillez réessayer.",
         .share_error_update_role: "Impossible de mettre à jour le rôle. Veuillez réessayer.",
@@ -364,6 +367,7 @@ enum Strings_fr {
         .profile_title: "Profil",
         .settings_title: "Réglages",
         .mac_sidebar_documents: "Documents",
+        .mac_reload: "Recharger",
         .profile_user: "Utilisateur",
         .profile_prefs: "Préférences",
         .profile_prefs_footer:

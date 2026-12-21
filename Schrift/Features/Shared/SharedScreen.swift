@@ -17,11 +17,18 @@ struct SharedScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The struck-through row the user tapped, if any — see `pendingDeleteUndoAlert`.
     @State private var documentPendingUndo: Document?
+    /// The row whose Delete was tapped in its long-press menu, awaiting confirmation.
+    @State private var documentPendingDeleteConfirmation: Document?
+    /// The row whose Move was tapped, presenting the destination picker.
+    @State private var documentPendingMove: Document?
     @AppStorage("schrift.workOffline") private var workOffline = false
     /// Display-only debounce of the path/transport offline evidence, so a slow load cannot flash
     /// the banner and push the list down and back. Work Offline is a choice, so it is immediate.
     @State private var offlineStatus = DebouncedStatus()
     private var showsOfflineBanner: Bool { workOffline || offlineStatus.value }
+    /// A tab not selected, or a list under a pushed editor, stays alive: the menu bar commands
+    /// must not reach it there.
+    @State private var isOnScreen = false
 
     private func subtitle(for document: Document) -> String {
         let date = documentRowDate(document, locale: loc.locale)
@@ -31,11 +38,31 @@ struct SharedScreen: View {
         return loc.format(.shared_subtitle_with, date)
     }
 
+    /// A row's long-press menu, from the same builder Home's rows use — so the verbs match and
+    /// the document's own abilities still decide which of them appear.
+    private func rowActions(_ document: Document) -> [SwipeRevealAction] {
+        documentRowSwipeActions(
+            isPendingDelete: viewModel.isDeletePending(document),
+            isLocalDocument: viewModel.isLocalDocument(document),
+            isFavorite: document.isFavorite,
+            offersPin: true,
+            abilities: document.abilities,
+            keepLabel: loc[.pending_delete_undo],
+            pinLabel: loc[.options_pin],
+            unpinLabel: loc[.options_unpin],
+            moveLabel: loc[.options_move],
+            deleteLabel: loc[.options_delete],
+            onKeep: { documentPendingUndo = document },
+            onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
+            onMove: { documentPendingMove = document },
+            onDelete: { documentPendingDeleteConfirmation = document })
+    }
+
     @ViewBuilder
     private func sharedRow(_ document: Document) -> some View {
         if macSidebarRowsAreCompact(canvasRole: canvasRole) {
-            let parts = docTitleParts(document.title)
-            let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+            let parts = docRowTitleParts(document.title, loc: loc)
+            let title = parts.title
             let isPendingDelete = viewModel.isDeletePending(document)
             let label = ([title] + (isPendingDelete ? [loc[.docrow_pending_delete]] : []) + [subtitle(for: document)])
                 .joined(separator: ", ")
@@ -58,7 +85,7 @@ struct SharedScreen: View {
             )
         } else {
             SharedRow(
-                title: document.title ?? loc[.common_untitled],
+                title: loc.documentTitle(document.title),
                 subtitle: subtitle(for: document),
                 sharedByName: viewModel.enrichment[document.id]?.sharedByName,
                 memberNames: viewModel.enrichment[document.id]?.memberNames ?? [],
@@ -84,11 +111,21 @@ struct SharedScreen: View {
             VStack(alignment: .leading, spacing: DocsSpacing.spaceBase) {
                 Group {
                     if let errorKey = viewModel.errorKey {
-                        Text(loc[errorKey])
-                            .font(DocsFont.footnote)
-                            .foregroundStyle(theme.colors.danger)
-                            .padding(.horizontal, DocsSpacing.gutter)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                        let error = loadErrorPresentation(for: errorKey)
+                        HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
+                            Text(loc[error.textKey])
+                                .font(DocsFont.footnote)
+                                .foregroundStyle(theme.colors.danger)
+                            Spacer(minLength: 0)
+                            if error.canRetry {
+                                // The Mac has no pull to refresh: the same load, as a button.
+                                DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                                    Task { await viewModel.refresh() }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, DocsSpacing.gutter)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -146,6 +183,7 @@ struct SharedScreen: View {
                         .accessibilityAddTraits(.isHeader)
 
                         ForEach(viewModel.documents) { document in
+                            let actions = rowActions(document)
                             MacSidebarRow(
                                 selected: document.id == selectedDocumentID,
                                 compact: macSidebarRowsAreCompact(canvasRole: canvasRole)
@@ -157,10 +195,27 @@ struct SharedScreen: View {
                                 }
                                 sharedRow(document)
                             }
+                            // The long-press menu Home's rows have, on the same verbs.
+                            .contextMenu {
+                                ForEach(actions) { action in
+                                    Button(
+                                        role: action.role == .destructive ? .destructive : nil,
+                                        action: action.handler
+                                    ) {
+                                        Text(action.label)
+                                    }
+                                }
+                            }
+                            .accessibilityActions {
+                                ForEach(actions) { action in
+                                    Button(action.label, action: action.handler)
+                                }
+                            }
                             if let tree {
                                 SidebarSubpages(
                                     tree: tree, parent: document, selectedDocumentID: selectedDocumentID,
-                                    onOpen: onOpenDocument, onOpenPendingDelete: { documentPendingUndo = $0 })
+                                    onOpen: onOpenDocument, onOpenPendingDelete: { documentPendingUndo = $0 },
+                                    menuActions: { rowActions($0) })
                             }
                         }
                         LoadMoreFooter(state: viewModel.loadMoreState, shape: .shared) {
@@ -206,8 +261,31 @@ struct SharedScreen: View {
         .pendingDeleteUndoAlert(for: $documentPendingUndo) { document in
             viewModel.undoPendingDelete(document)
         }
+        .deleteConfirmationAlert(
+            for: $documentPendingDeleteConfirmation,
+            hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
+        ) { document in
+            Task { await viewModel.deleteDocument(document) }
+        }
+        .sheet(item: $documentPendingMove) { document in
+            MoveDocumentSheet(
+                client: viewModel.client, document: document,
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .environment(loc)
+        }
         .navigationTitle(macSidebarNavigationTitle(loc[.shared_title], isMac: DocsPlatform.isMac))
         .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
+        .onAppear { isOnScreen = true }
+        .onDisappear { isOnScreen = false }
+        .focusedSceneValue(
+            \.reloadScreen,
+            reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {
+                Task { await viewModel.refresh() }
+            }
+        )
         .task(
             id: SharedViewModel.LoadKey(token: viewModel.availability.token, sessionGeneration: signInGeneration)
         ) {

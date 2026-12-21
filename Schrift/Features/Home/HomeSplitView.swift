@@ -139,7 +139,9 @@ struct HomeSplitView: View {
                 EditorScreen(
                     client: viewModel.client,
                     documentID: selectedDocument.id,
-                    title: selectedDocument.title ?? loc[.common_untitled],
+                    // Raw, never the localized "Untitled document": the header shows that as a
+                    // placeholder, and a real string here would be saved over it.
+                    title: selectedDocument.title ?? "",
                     saveCoordinator: viewModel.saveCoordinator,
                     entryIntent: selectedRoute.entryIntent,
                     diagnostics: viewModel.diagnostics,

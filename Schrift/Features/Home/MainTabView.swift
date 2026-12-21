@@ -306,7 +306,9 @@ struct MainTabView: View {
         return EditorScreen(
             client: viewModel.client,
             documentID: document.id,
-            title: document.title ?? loc[.common_untitled],
+            // Raw, never the localized "Untitled document": the header shows that as a
+            // placeholder, and a real string here would be saved over the empty title.
+            title: document.title ?? "",
             saveCoordinator: viewModel.saveCoordinator,
             entryIntent: route.entryIntent,
             diagnostics: viewModel.diagnostics,

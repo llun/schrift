@@ -89,6 +89,42 @@ final class ShareModelsDecodingTests: XCTestCase {
         XCTAssertEqual(access.user?.fullName, "Camille Moreau")
     }
 
+    /// **Every access carries its own abilities**, separate from the document's: whether this
+    /// account may remove that member and the roles it may set on them. The sheet's per-row
+    /// controls read exactly these.
+    func testDecodesAnAccessesOwnAbilities() throws {
+        let json = """
+            {
+                "id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b",
+                "user": {"id": "9c2c2c2c-2c2c-4c2c-9c2c-2c2c2c2c2c2c", "email": "camille@example.com"},
+                "team": "",
+                "role": "editor",
+                "abilities": {"destroy": true, "update": true, "partial_update": true, "retrieve": true,
+                    "set_role_to": ["reader", "editor"]}
+            }
+            """.data(using: .utf8)!
+
+        let access = try JSONDecoder.docsAPI.decode(DocumentAccess.self, from: json)
+        XCTAssertEqual(access.abilities?.destroy, true)
+        XCTAssertEqual(access.abilities?.setRoleTo, [.reader, .editor])
+    }
+
+    /// An access that arrives without the key reads as "nothing may be done with it", which is
+    /// the fail-closed answer the row's controls need.
+    func testAnAccessWithoutAbilitiesHasNone() throws {
+        let json = """
+            {
+                "id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b",
+                "user": {"id": "9c2c2c2c-2c2c-4c2c-9c2c-2c2c2c2c2c2c", "email": "camille@example.com"},
+                "team": "",
+                "role": "reader"
+            }
+            """.data(using: .utf8)!
+
+        let access = try JSONDecoder.docsAPI.decode(DocumentAccess.self, from: json)
+        XCTAssertNil(access.abilities)
+    }
+
     func testDecodesInvitation() throws {
         let json = """
             {

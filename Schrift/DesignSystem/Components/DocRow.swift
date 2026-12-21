@@ -361,7 +361,7 @@ struct MacSidebarRow<Content: View>: View {
     }
 
     private var fill: Color {
-        if selected { return theme.colors.brandFillSoft }
+        if selected { return theme.colors.sidebarSelection }
         return isHovered ? theme.colors.surfaceMuted : .clear
     }
 }

@@ -73,6 +73,7 @@ enum Strings_nl {
         .history_back: "Terug",
         .history_forward: "Vooruit",
         .home_error_load: "Kan documenten niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_home_error_load: "Kan documenten niet laden.",
         .home_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .home_error_create: "Kan geen document maken. Probeer het opnieuw.",
 
@@ -186,6 +187,7 @@ enum Strings_nl {
         .share_members_one: "Gedeeld met %d persoon",
         .share_members_other: "Gedeeld met %d personen",
         .share_add_people: "Personen toevoegen",
+        .share_invite_role_title: "%@ uitnodigen",
         .share_no_people_found: "Geen personen gevonden",
         .share_link_parameters: "Linkparameters",
         .share_change_link_access: "Linktoegang wijzigen",
@@ -202,6 +204,7 @@ enum Strings_nl {
         .share_role_owner: "Eigenaar",
         .share_role_pending: "%@ (In behandeling)",
         .share_error_load: "Kan leden niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_share_error_load: "Kan leden niet laden.",
         .share_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .share_error_invite: "Kan lid niet toevoegen. Probeer het opnieuw.",
         .share_error_update_role: "Kan rol niet bijwerken. Probeer het opnieuw.",
@@ -365,6 +368,7 @@ enum Strings_nl {
         .profile_title: "Profiel",
         .settings_title: "Instellingen",
         .mac_sidebar_documents: "Documenten",
+        .mac_reload: "Opnieuw laden",
         .profile_user: "Gebruiker",
         .profile_prefs: "Voorkeuren",
         .profile_prefs_footer:

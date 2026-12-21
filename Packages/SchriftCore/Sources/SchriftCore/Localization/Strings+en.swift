@@ -76,6 +76,7 @@ public enum Strings_en {
         .history_back: "Back",
         .history_forward: "Forward",
         .home_error_load: "Couldn't load documents. Pull to refresh to try again.",
+        .mac_home_error_load: "Couldn't load documents.",
         .home_error_search: "Search failed. Please try again.",
         .home_error_create: "Couldn't create a document. Please try again.",
 
@@ -187,6 +188,7 @@ public enum Strings_en {
         .share_members_one: "Shared with %d person",
         .share_members_other: "Shared with %d people",
         .share_add_people: "Add people",
+        .share_invite_role_title: "Invite %@",
         .share_no_people_found: "No people found",
         .share_link_parameters: "Link parameters",
         .share_change_link_access: "Change link access",
@@ -203,6 +205,7 @@ public enum Strings_en {
         .share_role_owner: "Owner",
         .share_role_pending: "%@ (Pending)",
         .share_error_load: "Couldn't load members. Pull to refresh to try again.",
+        .mac_share_error_load: "Couldn't load members.",
         .share_error_search: "Search failed. Please try again.",
         .share_error_invite: "Couldn't add member. Please try again.",
         .share_error_update_role: "Couldn't update role. Please try again.",
@@ -368,6 +371,7 @@ public enum Strings_en {
         .settings_title: "Settings",
         .mac_sidebar_documents: "Documents",
         .mac_sidebar_toggle: "Toggle Sidebar",
+        .mac_reload: "Reload",
         .profile_user: "User",
         .profile_prefs: "Preferences",
         .profile_prefs_footer:

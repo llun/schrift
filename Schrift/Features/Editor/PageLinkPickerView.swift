@@ -66,7 +66,9 @@ struct PageLinkPickerView: View {
     }
 
     private func row(_ document: Document, isHighlighted: Bool) -> some View {
-        let title = pageLinkTitle(of: document)
+        // A page created here has no title yet; the row reads "Untitled document" rather than
+        // a blank line with nothing to aim at.
+        let title = loc.documentTitle(document.title)
         return Button {
             onSelect(document)
         } label: {

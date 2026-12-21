@@ -1,7 +1,8 @@
 import XCTest
 
-/// Profile's Sign out goes through the server row's "Disconnect from <host>?" alert: signing out
-/// removes this device's cached pages and files, so one tap must not do it.
+/// Profile's Sign out asks "Disconnect from <host>?" first: signing out removes this device's
+/// cached pages and files, so one tap must not do it. The server row above it is information
+/// only — it no longer raises this alert.
 @MainActor
 final class ProfileSignOutTests: XCTestCase {
     func testSignOutAsksFirst() {
