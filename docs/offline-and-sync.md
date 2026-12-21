@@ -3108,7 +3108,9 @@ XCTest, mirroring the source tree. New/updated:
   classic without a request; reconnect drains it and transitions to native; conflict
   keep-server/keep-mine, retry and discard.
 - `NativeEditorActivationTests` — first open shows native without waiting for the
-  offline cache refresh; a late refresh does not advance the baseline or clobber a
+  offline cache refresh; a stored Docs 6 config asks for the document without waiting
+  for `/config/`, while one with nothing stored still waits for it; a first open builds
+  one native surface; a late refresh does not advance the baseline or clobber a
   pending title; a deferred refresh skips the cache write while a save is in flight.
 - `DocumentSaveCoordinatorConflictTests` / `…ReplayTests` / `…NativeRetryTests` —
   the conflict hold, draft replay and native retry/backoff.

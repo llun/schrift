@@ -6,7 +6,6 @@ import SwiftUI
 /// cookies, so this often completes without any typing — then confirms and
 /// re-persists the session via `ReauthenticationViewModel`.
 struct ReauthenticationSheetView: View {
-    @Environment(\.docsTheme) private var theme
     // Built once in init and held in @State so a parent body re-evaluation
     // while the sheet is open (e.g. an iPad size-class change mid-login) can't
     // rebuild the VM and reset its transient isConfirming/errorKey or the
@@ -15,7 +14,6 @@ struct ReauthenticationSheetView: View {
     @State private var viewModel: ReauthenticationViewModel
     let onAuthenticated: () -> Void
     let onCancel: () -> Void
-    @Environment(LocalizationStore.self) private var loc
 
     init(
         serverURL: URL,
@@ -29,45 +27,25 @@ struct ReauthenticationSheetView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                WebLoginView(
-                    serverURL: viewModel.serverURL,
-                    onCookiesWillChange: { viewModel.cookiesWillChange() },
-                    onCookiesAbandoned: { viewModel.abandonCookieCapture($0) },
-                    onLoginComplete: { token, cookies in
-                        Task {
-                            if await viewModel.handleLoginComplete(token: token, cookies: cookies) {
-                                onAuthenticated()
-                            }
+        WebLoginSheet(
+            title: .reauth_title,
+            isConfirming: viewModel.isConfirming,
+            errorKey: viewModel.errorKey,
+            onCancel: onCancel
+        ) {
+            WebLoginView(
+                serverURL: viewModel.serverURL,
+                onCookiesWillChange: { viewModel.cookiesWillChange() },
+                onCookiesAbandoned: { viewModel.abandonCookieCapture($0) },
+                onLoginComplete: { token, cookies in
+                    Task {
+                        if await viewModel.handleLoginComplete(token: token, cookies: cookies) {
+                            onAuthenticated()
                         }
                     }
-                )
-
-                if viewModel.isConfirming {
-                    ProgressView()
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                if let errorKey = viewModel.errorKey {
-                    Text(loc[errorKey])
-                        .font(DocsFont.footnote)
-                        .foregroundStyle(theme.colors.danger)
-                        .padding(DocsSpacing.spaceSM)
-                        .frame(maxWidth: .infinity)
-                        .background(theme.colors.surfacePage)
-                }
-            }
-            .navigationTitle(loc[.reauth_title])
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(loc[.common_cancel], action: onCancel)
-                }
-            }
+            )
         }
-        .interactiveDismissDisabled(viewModel.isConfirming)
-        .webLoginSheetSizing()
     }
 }
 

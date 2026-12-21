@@ -254,6 +254,15 @@ final class WebLoginCoordinatorTests: XCTestCase {
         XCTAssertEqual(progress, [.stopped])
     }
 
+    func testAServerPageThatIsNotTheAppIsADeadEnd() {
+        var progress: [WebLoginProgress] = []
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
+
+        coordinator.handleFinishedNavigation(to: URL(string: "https://docs.llun.dev/api/v1.0/authenticate/"))
+
+        XCTAssertEqual(progress, [.deadEnd])
+    }
+
     /// Reported synchronously and before the asynchronous cookie capture, so a waiting timer
     /// cannot give up on a login that has already arrived.
     func testReachingTheServerIsReportedBeforeCompletion() async {
@@ -277,13 +286,15 @@ final class WebLoginCoordinatorTests: XCTestCase {
         XCTAssertEqual(progress, [.navigating])
     }
 
-    func testAFailedLoadReportsStopped() {
+    /// A failed load is not a stop: the page the user was shown is gone, and the first sign-in
+    /// sheet has to say so rather than wait for a chain that will never move.
+    func testAFailedLoadReportsFailed() {
         var progress: [WebLoginProgress] = []
         let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
         coordinator.handleFailedNavigation(error: URLError(.notConnectedToInternet))
 
-        XCTAssertEqual(progress, [.stopped])
+        XCTAssertEqual(progress, [.failed])
     }
 
     /// A redirect or a self-submitting form cancels the load it replaces; that is the chain

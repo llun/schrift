@@ -83,11 +83,13 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     var inlinePickerSource: NativeInlinePickerSource? {
         didSet { applyInlinePickerSource() }
     }
-    /// Theme and localization forwarded to the hosted inline picker card.
+    /// Theme and localization forwarded to the hosted inline picker card, and the table's own
+    /// colours: the grid is drawn by the theme, not by the system's white/black.
     var theme: AppTheme = .white {
         didSet {
             guard theme != oldValue else { return }
             refreshInlinePickerOverlay()
+            applyTheme()
         }
     }
     var localizationStore: LocalizationStore? {
@@ -162,7 +164,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = themeColor(\.surfacePage)
+        // Light/dark is a redraw of the same cells; the theme's own change comes through `theme`.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: TableEditorViewController, _) in
+            controller.applyTheme()
+        }
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: doneTitle, primaryAction: UIAction { [weak self] _ in self?.close() })
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "nativeEditor.table.done"
@@ -282,6 +288,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         guard !isClosed, let cellSession else { return }
         let editor = NativeSourceEditorViewController(document: cellSession, request: request)
         editor.labels = labels
+        editor.theme = theme
         editor.doneTitle = doneTitle
         editor.goneTitle = text(.native_editor_source_gone)
         editor.onClose = { [weak self, weak cellSession] in
@@ -1111,7 +1118,6 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             pool.popLast()
             ?? {
                 let view = TableCellView()
-                view.layer.borderColor = UIColor.separator.cgColor
                 gridView.insertSubview(view, at: 0)
                 return view
             }()
@@ -1119,12 +1125,34 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         let cell = grid.cell(ref)
         view.ref = ref
         view.isHidden = false
-        view.backgroundColor =
-            cell.string("backgroundColor").flatMap(AttributedDocumentProjection.backgroundColor(named:))
-            ?? (cell.isHeader ? .secondarySystemBackground : .systemBackground)
+        view.backgroundColor = cellBackground(cell)
         view.accessibilityIdentifier = "nativeEditor.table.cell.\(cell.row).\(cell.column)"
         configureText(view, ref)
         return view
+    }
+
+    /// The page and the cells follow the theme: a web-authored cell colour wins, then the header
+    /// and body surfaces, never the system's white/black (which only White's palette matches).
+    private func cellBackground(_ cell: TableGrid.Cell) -> UIColor {
+        cell.string("backgroundColor").flatMap(AttributedDocumentProjection.backgroundColor(named:))
+            ?? themeColor(cell.isHeader ? \.surfaceSunken : \.surfacePage)
+    }
+
+    /// A token's colour for this view, resolved for its current interface style.
+    private func themeColor(_ role: KeyPath<DocsColors, Color>) -> UIColor {
+        UIColor(DocsColors(theme: theme)[keyPath: role]).resolvedColor(with: traitCollection)
+    }
+
+    /// Repaints the page and every realised cell for the current theme and appearance. The border
+    /// colours come from the layout pass that follows, which reads the theme too.
+    private func applyTheme() {
+        guard isViewLoaded else { return }
+        view.backgroundColor = themeColor(\.surfacePage)
+        guard let grid else { return }
+        for (ref, cellView) in cellViews {
+            cellView.backgroundColor = cellBackground(grid.cell(ref))
+        }
+        view.setNeedsLayout()
     }
 
     /// The cells' and the active cell's frame, from the column offsets and
@@ -1272,7 +1300,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             let peer = peerMarks[ref]?.first
             let peerColor = peer.map { UIColor(rgb: avatarColorHex(for: $0.name)) }
             view.layer.borderWidth = ref == active ? 2 : (peer != nil ? 2 : hairline)
-            let border: UIColor = ref == active ? view.tintColor : (peerColor ?? .separator)
+            let border: UIColor = ref == active ? view.tintColor : (peerColor ?? themeColor(\.borderDefault))
             view.layer.borderColor = border.cgColor
             view.peerLabel.isHidden = peer == nil
             if let peer {

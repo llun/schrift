@@ -71,6 +71,7 @@ enum Strings_nl {
         .home_dismiss_error: "Foutmelding sluiten",
         .home_select_document: "Selecteer een document",
         .home_error_load: "Kan documenten niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_home_error_load: "Kan documenten niet laden.",
         .home_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .home_error_create: "Kan geen document maken. Probeer het opnieuw.",
 
@@ -143,6 +144,8 @@ enum Strings_nl {
         .connect_recent_servers: "Recente servers",
         .connect_error_invalid_server: "Voer een geldig serveradres in.",
         .connect_error_sign_in_failed: "Aanmelden kon niet worden bevestigd. Probeer het opnieuw.",
+        .connect_error_login_page_failed:
+            "De inlogpagina kon niet worden geladen. Controleer het serveradres en probeer het opnieuw.",
 
         // Reauthentication
         .reauth_title: "Sessie verlopen",
@@ -199,6 +202,7 @@ enum Strings_nl {
         .share_role_owner: "Eigenaar",
         .share_role_pending: "%@ (In behandeling)",
         .share_error_load: "Kan leden niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_share_error_load: "Kan leden niet laden.",
         .share_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .share_error_invite: "Kan lid niet toevoegen. Probeer het opnieuw.",
         .share_error_update_role: "Kan rol niet bijwerken. Probeer het opnieuw.",
@@ -363,6 +367,7 @@ enum Strings_nl {
         .profile_title: "Profiel",
         .settings_title: "Instellingen",
         .mac_sidebar_documents: "Documenten",
+        .mac_reload: "Opnieuw laden",
         .profile_user: "Gebruiker",
         .profile_prefs: "Voorkeuren",
         .profile_prefs_footer:

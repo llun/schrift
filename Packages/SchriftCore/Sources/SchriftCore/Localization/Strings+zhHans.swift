@@ -66,6 +66,7 @@ enum Strings_zhHans {
         .home_dismiss_error: "忽略错误",
         .home_select_document: "选择文档",
         .home_error_load: "无法加载文档。下拉刷新以重试。",
+        .mac_home_error_load: "无法加载文档。",
         .home_error_search: "搜索失败。请重试。",
         .home_error_create: "无法创建文档。请重试。",
 
@@ -136,6 +137,7 @@ enum Strings_zhHans {
         .connect_recent_servers: "最近的服务器",
         .connect_error_invalid_server: "请输入有效的服务器地址。",
         .connect_error_sign_in_failed: "无法确认登录。请重试。",
+        .connect_error_login_page_failed: "无法加载登录页面。请检查服务器地址并重试。",
 
         // Reauthentication
         .reauth_title: "会话已过期",
@@ -192,6 +194,7 @@ enum Strings_zhHans {
         .share_role_owner: "所有者",
         .share_role_pending: "%@ (待接受)",
         .share_error_load: "无法加载成员。下拉刷新以重试。",
+        .mac_share_error_load: "无法加载成员。",
         .share_error_search: "搜索失败。请重试。",
         .share_error_invite: "无法添加成员。请重试。",
         .share_error_update_role: "无法更新角色。请重试。",
@@ -353,6 +356,7 @@ enum Strings_zhHans {
         .profile_title: "个人资料",
         .settings_title: "设置",
         .mac_sidebar_documents: "文档",
+        .mac_reload: "重新加载",
         .profile_user: "用户",
         .profile_prefs: "偏好设置",
         .profile_prefs_footer:

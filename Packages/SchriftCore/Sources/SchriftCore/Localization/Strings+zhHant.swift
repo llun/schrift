@@ -66,6 +66,7 @@ enum Strings_zhHant {
         .home_dismiss_error: "關閉錯誤",
         .home_select_document: "選擇文件",
         .home_error_load: "無法載入文件。下拉重新整理以再試一次。",
+        .mac_home_error_load: "無法載入文件。",
         .home_error_search: "搜尋失敗。請再試一次。",
         .home_error_create: "無法建立文件。請再試一次。",
 
@@ -136,6 +137,7 @@ enum Strings_zhHant {
         .connect_recent_servers: "最近的伺服器",
         .connect_error_invalid_server: "請輸入有效的伺服器位址。",
         .connect_error_sign_in_failed: "無法確認登入。請再試一次。",
+        .connect_error_login_page_failed: "無法載入登入頁面。請檢查伺服器位址並再試一次。",
 
         // Reauthentication
         .reauth_title: "工作階段已過期",
@@ -192,6 +194,7 @@ enum Strings_zhHant {
         .share_role_owner: "擁有者",
         .share_role_pending: "%@ (待處理)",
         .share_error_load: "無法載入成員。下拉重新整理以再試一次。",
+        .mac_share_error_load: "無法載入成員。",
         .share_error_search: "搜尋失敗。請再試一次。",
         .share_error_invite: "無法新增成員。請再試一次。",
         .share_error_update_role: "無法更新角色。請再試一次。",
@@ -353,6 +356,7 @@ enum Strings_zhHant {
         .profile_title: "個人檔案",
         .settings_title: "設定",
         .mac_sidebar_documents: "文件",
+        .mac_reload: "重新載入",
         .profile_user: "使用者",
         .profile_prefs: "偏好設定",
         .profile_prefs_footer:

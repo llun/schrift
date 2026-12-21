@@ -71,6 +71,7 @@ enum Strings_de {
         .home_dismiss_error: "Fehler ausblenden",
         .home_select_document: "Dokument auswählen",
         .home_error_load: "Dokumente konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
+        .mac_home_error_load: "Dokumente konnten nicht geladen werden.",
         .home_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
         .home_error_create: "Dokument konnte nicht erstellt werden. Bitte versuche es erneut.",
 
@@ -145,6 +146,8 @@ enum Strings_de {
         .connect_recent_servers: "Letzte Server",
         .connect_error_invalid_server: "Gib eine gültige Serveradresse ein.",
         .connect_error_sign_in_failed: "Die Anmeldung konnte nicht bestätigt werden. Bitte versuche es erneut.",
+        .connect_error_login_page_failed:
+            "Die Anmeldeseite konnte nicht geladen werden. Prüfe die Serveradresse und versuche es erneut.",
 
         // Reauthentication
         .reauth_title: "Sitzung abgelaufen",
@@ -201,6 +204,7 @@ enum Strings_de {
         .share_role_owner: "Eigentümer",
         .share_role_pending: "%@ (Ausstehend)",
         .share_error_load: "Mitglieder konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
+        .mac_share_error_load: "Mitglieder konnten nicht geladen werden.",
         .share_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
         .share_error_invite: "Mitglied konnte nicht hinzugefügt werden. Bitte versuche es erneut.",
         .share_error_update_role: "Rolle konnte nicht aktualisiert werden. Bitte versuche es erneut.",
@@ -365,6 +369,7 @@ enum Strings_de {
         .profile_title: "Profil",
         .settings_title: "Einstellungen",
         .mac_sidebar_documents: "Dokumente",
+        .mac_reload: "Neu laden",
         .profile_user: "Benutzer",
         .profile_prefs: "Einstellungen",
         .profile_prefs_footer:

@@ -6,8 +6,12 @@ final class ConnectViewModel {
     var serverURLInput: String = ""
     var isPresentingWebLogin = false
     var isSigningIn = false
+    /// The login sheet's page is loading: it shows a spinner until the page comes to rest.
+    var isLoadingLoginPage = false
     var errorKey: L10nKey?
     private(set) var pendingServerURL: URL?
+    /// Names the login sheet on screen, so a page of an earlier or cancelled one changes nothing.
+    private(set) var loginAttempt = 0
 
     let sessionStore: SessionStore
     let recentServers: RecentServersStore
@@ -56,12 +60,63 @@ final class ConnectViewModel {
         presentWebLogin()
     }
 
+    /// The login sheet's Cancel. A swipe-down clears `isPresentingWebLogin` itself. Either way the
+    /// login is over at once (`isCurrentLogin`), though its web view lives until the sheet has gone.
+    func cancelWebLogin() {
+        isPresentingWebLogin = false
+    }
+
+    private func isCurrentLogin(_ attempt: Int) -> Bool {
+        isPresentingWebLogin && loginAttempt == attempt
+    }
+
+    private func showWebLogin() {
+        loginAttempt += 1
+        isLoadingLoginPage = false
+        isPresentingWebLogin = true
+    }
+
+    /// The login sheet's page is about to hand over its cookies; `.stale` for a login that is over.
+    func loginWillChangeCookies(attempt: Int) -> SignInGenerationClock.Token {
+        isCurrentLogin(attempt) ? cookiesWillChange() : .stale
+    }
+
+    /// The login sheet's page finished. Cancelled or replaced meanwhile, it signs nobody in.
+    func loginDidFinish(
+        attempt: Int, token: SignInGenerationClock.Token, cookies: [HTTPCookie]?, serverURL: URL
+    ) async {
+        guard isCurrentLogin(attempt) else {
+            abandonCookieCapture(token)
+            return
+        }
+        await handleLoginComplete(token: token, cookies: cookies, serverURL: serverURL)
+    }
+
+    /// The hosted login's own progress. A page that fails to load — a mistyped host, a server
+    /// that is down — never reaches the signed-in app, so the sheet says so instead of sitting
+    /// on nothing. A new load clears it; Cancel and Sign in is how to try again.
+    func loginDidProgress(attempt: Int, _ progress: WebLoginProgress) {
+        guard isCurrentLogin(attempt) else { return }
+        switch progress {
+        case .navigating:
+            isLoadingLoginPage = true
+            errorKey = nil
+        case .stopped:
+            isLoadingLoginPage = false
+        case .failed, .deadEnd:
+            isLoadingLoginPage = false
+            errorKey = .connect_error_login_page_failed
+        case .reachedServer:
+            isLoadingLoginPage = false
+        }
+    }
+
     /// After every wipe of the web view's store still under way (a sign-out a moment ago, and
     /// any chained behind it); a later tap replaces an earlier wait.
     private func presentWebLogin() {
         presentWebLoginTask?.cancel()
         guard pendingWebDataClear() != nil else {
-            isPresentingWebLogin = true
+            showWebLogin()
             return
         }
         presentWebLoginTask = Task {
@@ -71,7 +126,7 @@ final class ConnectViewModel {
                 await clear.value
             }
             guard !Task.isCancelled else { return }
-            isPresentingWebLogin = true
+            showWebLogin()
         }
     }
 

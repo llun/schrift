@@ -5,13 +5,20 @@ classic-editor fallback.
 
 - **Native reader (PR01).** On first open, or reopen from `.loading` or `.native`,
   `NativeEditorOpen` picks the route. For an online Docs 6 document with no pending
-  local content, it fetches `collaborationYDocState`. A page with pending local work
-  (local document, pending deletion, checkpointed create, classic draft, pending save,
-  unsent classic content) opens read-only: `.waitingClassicEdits` ("Waiting to sync")
-  for classic work, `.readOnly(.pendingDelete)` for a queued deletion, `.preservedUnavailable` for a missing or unreadable native replica. An offline or
-  unreachable open with a cached body shows `.readOnly(.offlineCached)`; with no replica
-  and no cached copy it shows `.unavailable(.offlineNeverOpened)` ("Go online to open this
-  page"). A failed config or raw-state fetch, an unreadable fetched state, a failed replica
+  local content, it fetches `collaborationYDocState`. A stored `/config/` answer that
+  proves Docs 6 already decides what the open asks it — the route and the org — so the
+  state request goes out at once and config is refreshed beside it; only with nothing
+  stored, or a stored answer that proves nothing, does the open wait for `/config/`
+  first. The collaboration server answers an org nobody writes with an empty page, so an
+  empty state fetched on the stored answer waits for the refresh and, when the org moved,
+  is asked again of the server's own org. A page with pending local work (local document, pending deletion, checkpointed
+  create, classic draft, pending save, unsent classic content) opens read-only:
+  `.waitingClassicEdits` ("Waiting to sync") for classic work, `.readOnly(.pendingDelete)`
+  for a queued deletion, `.preservedUnavailable` for a missing or unreadable native
+  replica. An offline or unreachable open with a cached body shows
+  `.readOnly(.offlineCached)`; with no replica and no cached copy it shows
+  `.unavailable(.offlineNeverOpened)` ("Go online to open this page"). A failed config or
+  raw-state fetch, an unreadable fetched state, a failed replica
   seed and a pre-Docs 6 server show `.unavailable(.openFailed)` with Retry. There is no
   prefetch deadline: loading lasts until the fetch answers or fails, and URLSession's own
   timeouts apply. A superseded open (generation, account or availability moved) leaves the
@@ -32,9 +39,12 @@ classic-editor fallback.
   It never installs display state or changes the load route, and its
   failure never blocks the native session.
   Since PR08b the read-only reader is `NativeEditorSession.inspect(state:)`: a one-shot
-  projection with no replica session at all. An editable session's replica belongs
-  to `DocumentReplicaSession` (PR08b bullet below), which destroys it on close, failed
-  initialization and deinitialization. It never borrows the manager's replica.
+  projection with no replica session at all. A writable first open takes only that
+  projection (`NativeEditorSession.projection`) and reads `canType` from it, so it never
+  builds an inspected surface and then a seeded one: one open, one text view. An editable
+  session's replica belongs to `DocumentReplicaSession` (its bullet below), which
+  destroys it on close, failed initialization and deinitialization. It never borrows the
+  manager's replica.
   `NativeTextView` is selectable, non-editable TextKit 2 with one main scroller;
   never read its legacy layout manager or force full-document layout/measurement.
   `AttributedDocumentProjection` and `ProjectionRangeIndex` keep paragraph
