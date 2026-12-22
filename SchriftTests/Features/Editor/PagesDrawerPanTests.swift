@@ -436,13 +436,12 @@ final class PagesDrawerPanTests: XCTestCase {
                     }
                 }))
         host.additionalSafeAreaInsets.top = 54
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
+        let window = try makeTestWindow()
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
         window.layoutIfNeeded()
-        for _ in 0..<50 where top == nil { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<50 where (top ?? 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
 
         XCTAssertEqual(try XCTUnwrap(top), host.view.safeAreaInsets.top, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(host.view.safeAreaInsets.top, 54)
