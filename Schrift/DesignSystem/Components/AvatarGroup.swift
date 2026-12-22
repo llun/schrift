@@ -51,8 +51,8 @@ func avatarGroupMetrics(size: CGFloat, scale: CGFloat) -> AvatarGroupMetrics {
     let diameter = size * scale
     return AvatarGroupMetrics(
         diameter: diameter,
-        // A disc covers its neighbour's edge, never its initials.
-        overlap: -diameter * 0.18,
+        // A disc covers its neighbour's edge, not its initials (only "WW" loses a fraction of a pixel).
+        overlap: -diameter * 0.1,
         overflowFontSize: diameter * 0.36
     )
 }

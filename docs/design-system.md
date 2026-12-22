@@ -63,7 +63,7 @@
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
 > **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
 > `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
-> `AvatarGroup` overlaps its discs by 0.18 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
+> `AvatarGroup` overlaps its discs by 0.1 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
 > blur — each piece is a plain opacity crossfade (the check is simply drawn); **haptics stay on**,
