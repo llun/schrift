@@ -385,6 +385,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // it. `a11y` takes the name and whichever state phrase is showing (or the
     // file type, e.g. "PDF", once the bytes are cached).
     case editor_attachment_downloading = "editor.attachment.downloading"  // "Downloading…"
+    case editor_attachment_download_failed = "editor.attachment.download_failed"  // "Couldn't download" — the alert beside its Retry
     case editor_attachment_failed_retry = "editor.attachment.failed_retry"  // "Couldn't download · Tap to retry"
     case editor_attachment_offline = "editor.attachment.offline"  // "Available when online"
     case editor_attachment_a11y = "editor.attachment.a11y"  // "Attachment: %@. %@"

@@ -1,6 +1,27 @@
 import SwiftUI
 import UIKit
 
+/// The File menu's document actions: the rows the Mac "…" menu lists for the open document, the
+/// wording its pin row reads, and the one closure that runs them.
+struct MacDocumentMenuActions {
+    let rows: [OptionsAction]
+    /// Pin or Unpin, whichever the document's state reads.
+    let pinTitle: L10nKey
+    let run: @MainActor (OptionsAction.Kind) -> Void
+}
+
+/// Whether the File menu offers `kind`: the Mac "…" menu's own rows decide, so both surfaces
+/// disable the same things (nothing open, a local document's absent server copy, Share offline).
+func macOffersDocumentAction(_ kind: OptionsAction.Kind, of actions: MacDocumentMenuActions?) -> Bool {
+    actions?.rows.contains { $0.kind == kind && $0.isEnabled } ?? false
+}
+
+/// A menu command runs only while its screen publishes it and no sheet covers the window: the
+/// screens behind a sheet keep publishing, so both halves are needed.
+func macMenuCommandEnabled(published: Bool, sheetCoversWindow: Bool) -> Bool {
+    published && !sheetCoversWindow
+}
+
 /// What the menu bar can run, published by the screen that owns each action through
 /// `focusedSceneValue`. Nil when that screen is not on screen or cannot run it now.
 extension FocusedValues {
@@ -11,6 +32,12 @@ extension FocusedValues {
     /// The split view's document trail: Back (⌘[) and Forward (⌘]) in the View menu.
     @Entry var historyBack: (() -> Void)?
     @Entry var historyForward: (() -> Void)?
+    /// The open document is being edited, so the Format marks apply.
+    @Entry var canFormatDocument: Bool?
+    @Entry var documentActions: MacDocumentMenuActions?
+    /// A table, column, media or source editor, or the outline, is over the document.
+    @Entry var editorCoversDocument: Bool?
+    @Entry var toggleSidebar: (() -> Void)?
     /// View > Reload: the same load as the screen's pull to refresh, which a Mac has no gesture for.
     @Entry var reloadScreen: (() -> Void)?
     /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
@@ -45,10 +72,10 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
 }
 
 /// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
-/// only), Find in the Edit menu, Reload (⌘R), Back (⌘[) and Forward (⌘]) in the View menu, and a
-/// Format menu. Format sends the standard toggle actions up
-/// the responder chain, which the editor's text view turns into its own marks and refuses where
-/// it cannot format.
+/// only), Find in the Edit menu, the open document's Share/Pin/Move/Delete in File, the sidebar
+/// toggle, Reload (⌘R), Back (⌘[) and Forward (⌘]) in View, and a Format menu. Format sends the
+/// standard toggle actions, and the three marks with no standard action, up the responder chain,
+/// which the editor's text view turns into its own marks and refuses where it cannot format.
 struct MacMenuCommands: Commands {
     let loc: LocalizationStore
     @FocusedValue(\.newDocument) private var newDocument
@@ -57,6 +84,10 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.openSettings) private var openSettings
     @FocusedValue(\.historyBack) private var historyBack
     @FocusedValue(\.historyForward) private var historyForward
+    @FocusedValue(\.canFormatDocument) private var canFormatDocument
+    @FocusedValue(\.documentActions) private var documentActions
+    @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
+    @FocusedValue(\.toggleSidebar) private var toggleSidebar
     @FocusedValue(\.reloadScreen) private var reloadScreen
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
 
@@ -71,6 +102,19 @@ struct MacMenuCommands: Commands {
                 .keyboardShortcut("n")
                 .disabled(newDocument == nil || covered)
         }
+        // The same verbs, in the same order and under the same rules as the Mac "…" menu, which
+        // comes from `optionsActions` too; the delete they open is its confirmation alert.
+        CommandGroup(after: .saveItem) {
+            Divider()
+            Button(loc[.options_share]) { documentActions?.run(.share) }
+                .disabled(!enabled(.share))
+            Button(loc[documentActions?.pinTitle ?? .options_pin]) { documentActions?.run(.pin) }
+                .disabled(!enabled(.pin))
+            Button(loc[.options_move]) { documentActions?.run(.move) }
+                .disabled(!enabled(.move))
+            Button(loc[.options_delete_document], role: .destructive) { documentActions?.run(.delete) }
+                .disabled(!enabled(.delete))
+        }
         CommandGroup(after: .pasteboard) {
             Divider()
             Button(loc[.outline_find_placeholder]) { findInDocument?() }
@@ -79,6 +123,12 @@ struct MacMenuCommands: Commands {
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(searchDocuments == nil || covered)
+        }
+        // Replaces whatever sidebar group the system offers, so ⌃⌘S has exactly one owner.
+        CommandGroup(replacing: .sidebar) {
+            Button(loc[.mac_sidebar_toggle]) { toggleSidebar?() }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+                .disabled(toggleSidebar == nil || covered)
         }
         // The View menu: Reload, since a Mac has no pull, and the split view's trail on the keys
         // a Mac browser uses.
@@ -99,18 +149,44 @@ struct MacMenuCommands: Commands {
                 send(#selector(UIResponderStandardEditActions.toggleBoldface(_:)))
             }
             .keyboardShortcut("b")
+            .disabled(!canFormat)
             Button(loc[.editor_format_italic]) {
                 send(#selector(UIResponderStandardEditActions.toggleItalics(_:)))
             }
             .keyboardShortcut("i")
+            .disabled(!canFormat)
             Button(loc[.native_editor_format_underline]) {
                 send(#selector(UIResponderStandardEditActions.toggleUnderline(_:)))
             }
             .keyboardShortcut("u")
+            .disabled(!canFormat)
+            Divider()
+            // No standard edit action covers these three: the text view's own selectors do, and
+            // it no longer registers them as key commands on the Mac, so the pair cannot fire twice.
+            Button(loc[.native_editor_format_strike]) { send(#selector(NativeTextView.nativeStrikethrough)) }
+                .keyboardShortcut("x", modifiers: [.command, .shift])
+                .disabled(!canFormat)
+            Button(loc[.native_editor_format_code]) { send(#selector(NativeTextView.nativeInlineCode)) }
+                .keyboardShortcut("e")
+                .disabled(!canFormat)
+            Button(loc[.editor_format_link]) { send(#selector(NativeTextView.nativeLink)) }
+                .keyboardShortcut("k")
+                .disabled(!canFormat)
         }
     }
 
     private var covered: Bool { sheetCoversWindow == true }
+
+    /// The marks run only in the editor's text view, on a document it can still format.
+    private var canFormat: Bool {
+        macMenuCommandEnabled(published: canFormatDocument == true, sheetCoversWindow: covered)
+    }
+
+    private func enabled(_ kind: OptionsAction.Kind) -> Bool {
+        macMenuCommandEnabled(
+            published: macOffersDocumentAction(kind, of: documentActions),
+            sheetCoversWindow: covered || editorCoversDocument == true)
+    }
 
     private func send(_ action: Selector) {
         UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)

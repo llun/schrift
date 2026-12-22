@@ -327,6 +327,7 @@ enum Strings_th {
         .editor_video_external: "วิดีโอภายนอก · แตะเพื่อโหลด",
         .editor_video_external_a11y: "วิดีโอภายนอกจาก %@ แตะเพื่อโหลด",
         .editor_attachment_downloading: "กำลังดาวน์โหลด…",
+        .editor_attachment_download_failed: "ดาวน์โหลดไม่สำเร็จ",
         .editor_attachment_failed_retry: "ดาวน์โหลดไม่สำเร็จ · แตะเพื่อลองใหม่",
         .editor_attachment_offline: "ใช้ได้เมื่อออนไลน์",
         .editor_attachment_a11y: "ไฟล์แนบ: %@ %@",

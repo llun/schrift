@@ -766,3 +766,17 @@ final class FormattingBarLayoutTests: XCTestCase {
         XCTAssertFalse(formattingBarFitsItsButtons(sizeClass: nil))
     }
 }
+
+/// The formatting bar fades only the ends that have more behind them.
+final class ScrollEdgeFadeTests: XCTestCase {
+    func testOnlyAnEndWithMoreBehindItFades() {
+        let start = ScrollEdgeFade(offset: 0, contentWidth: 600, containerWidth: 300)
+        XCTAssertTrue(!start.leading && start.trailing)
+        let middle = ScrollEdgeFade(offset: 100, contentWidth: 600, containerWidth: 300)
+        XCTAssertTrue(middle.leading && middle.trailing)
+        let end = ScrollEdgeFade(offset: 299.7, contentWidth: 600, containerWidth: 300)
+        XCTAssertTrue(end.leading && !end.trailing)
+        let fits = ScrollEdgeFade(offset: 0, contentWidth: 300, containerWidth: 300)
+        XCTAssertTrue(!fits.leading && !fits.trailing)
+    }
+}
