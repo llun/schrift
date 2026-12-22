@@ -743,7 +743,7 @@ final class NativeAttachmentView: UIView {
         // Video keeps its SF Symbol: the subset has no `smart_display` yet. The photo glyph
         // is Material's `image`.
         configuration.image =
-            isVideo ? UIImage(systemName: "play.rectangle") : MaterialIcon.image.uiImage(pointSize: 17)
+            isVideo ? UIImage(systemName: "play.rectangle") : MaterialIcon.image.uiImage(pointSize: 22)
         configuration.imagePadding = DocsSpacing.spaceXS
         configuration.titleLineBreakMode = .byTruncatingMiddle
         configuration.subtitleLineBreakMode = .byTruncatingMiddle

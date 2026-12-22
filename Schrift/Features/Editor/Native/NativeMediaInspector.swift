@@ -184,7 +184,7 @@ struct NativeMediaInspector: View {
                             Text(uploadPhotoLabel)
                         } icon: {
                             // The subset's photo glyph is Material's `image`.
-                            MaterialSymbol(.image, size: 17)
+                            MaterialSymbol(.image, size: 22)
                         }
                     }
                     .disabled(uploads?.canUpload(blockID) != true)
@@ -204,7 +204,7 @@ struct NativeMediaInspector: View {
                     Label {
                         Text(loc[.native_media_upload_file])
                     } icon: {
-                        MaterialSymbol(.description, size: 17)
+                        MaterialSymbol(.description, size: 22)
                     }
                 }
                 .disabled(uploads?.canUpload(blockID) != true)
@@ -262,7 +262,7 @@ struct NativeMediaInspector: View {
                 Label {
                     Text(labels.mediaUploadWaiting)
                 } icon: {
-                    MaterialSymbol(.schedule, size: 17)
+                    MaterialSymbol(.schedule, size: 22)
                 }
                 .accessibilityIdentifier("nativeMedia.uploadWaiting")
                 if isOffline {
@@ -324,7 +324,7 @@ struct NativeMediaInspector: View {
                     Label {
                         Text(loc[.native_media_open])
                     } icon: {
-                        MaterialSymbol(.open_in_new, size: 17)
+                        MaterialSymbol(.open_in_new, size: 22)
                     }
                     // The host on its own line: what the tap really opens.
                     Text(target.host).font(.footnote).foregroundStyle(theme.colors.textSecondary)
