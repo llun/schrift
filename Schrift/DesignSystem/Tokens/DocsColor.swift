@@ -61,13 +61,14 @@ enum DocsColorHex {
     static let surfaceRaised: UInt32 = 0xFFFFFF
     static let surfaceScrim: UInt32 = 0x1B1B23  // rendered at 0.45 opacity
 
-    // Accent palette (avatars, emoji chips, tags)
-    static let accentOrange: UInt32 = 0xB95D33
-    static let accentBrown: UInt32 = 0x8F7158
-    static let accentGreen: UInt32 = 0x008948
-    static let accentBlue1: UInt32 = 0x4279B9
-    static let accentBlue2: UInt32 = 0x00848F
-    static let accentPurple: UInt32 = 0x9961AF
+    // Accent palette (avatars, emoji chips, tags). Dark enough for white ink: an avatar's
+    // initials clear 4.5:1 on every one (`DocsColorTokenInvariantTests`).
+    static let accentOrange: UInt32 = 0xB95B32
+    static let accentBrown: UInt32 = 0x8E7057
+    static let accentGreen: UInt32 = 0x008847
+    static let accentBlue1: UInt32 = 0x4278B7
+    static let accentBlue2: UInt32 = 0x00838E
+    static let accentPurple: UInt32 = 0x9860AE
     static let accentPink: UInt32 = 0xAA5F80
 }
 

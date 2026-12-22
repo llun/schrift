@@ -10,7 +10,12 @@ extension SessionStore {
     ) -> SessionStore {
         SessionStore(
             userDefaults: userDefaults, keychain: keychain, cookieStorage: cookieStorage,
-            clearImageCache: { ImageCacheStore().removeAll() },
+            // The disk cache is scanned on every load, so it must go as well as the decoded
+            // thumbnails the attachment cards keep in memory: both are the leaving account's.
+            clearImageCache: {
+                ImageCacheStore().removeAll()
+                AttachmentThumbnailCache.clear()
+            },
             clearMediaDropStaging: { NativeMediaDropPaste.removeStagingRoot() },
             endMediaPlayback: { NativeMediaPresenter.endSession() })
     }

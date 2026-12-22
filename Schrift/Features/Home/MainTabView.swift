@@ -314,7 +314,6 @@ struct MainTabView: View {
             diagnostics: viewModel.diagnostics,
             availability: viewModel.availability,
             reach: document.linkReach,
-            serverHost: serverHost,
             serverOrigin: serverOrigin,
             linkRole: document.linkRole,
             initialIsFavorite: document.isFavorite,

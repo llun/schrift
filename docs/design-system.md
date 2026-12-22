@@ -1154,8 +1154,10 @@ unit-testable without SwiftUI. Resolver tests assert invariants over both the
 light and dark fields (see §4.5), not per-variant hex mirrors.
 
 `listRowTitleColorHex` (ListRow destructive/primary) also resolves raw hex →
-route it through adaptive tokens / dark counterparts. `Avatar` accent backgrounds keep their hue in dark (white
-initials read on both); the **accent palette is identical** in dark.
+route it through adaptive tokens / dark counterparts. `Avatar` accent backgrounds keep their hue in dark,
+and the **accent palette is identical** in dark — every accent is dark enough for white initials. The
+`brandFill` disc is the one fill that is lighter in dark, so it takes the solid-control ink there
+(`avatarInitialsHex(on:)`, 4.5:1 on every theme and appearance).
 
 ### 4.3 The dark palette (authoritative values)
 

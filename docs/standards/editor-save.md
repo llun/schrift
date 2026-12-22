@@ -1861,8 +1861,8 @@ markdown write endpoint**. Understand this before touching the save path:
   Cancel button, as `SheetHeader` does).
 - **A link to another document is just a markdown link.** The web editor stores
   one as a custom `interlinkingLinkInline` BlockNote node, but the server's
-  markdown export flattens it to `[Title](https://<serverHost>/docs/<uuid>/)` —
-  the inverse of `documentShareURL`, and indistinguishable from a pasted URL.
+  markdown export flattens it to `[Title](<server origin>/docs/<uuid>/)` — the
+  same link `documentShareURL` copies, and indistinguishable from a pasted URL.
   Nothing in the markdown marks it as internal, so a `.link` run in a `Text`
   used to reach SwiftUI's **default** `OpenURLAction` and leave the app for
   Safari. `readingSurface` therefore installs its own

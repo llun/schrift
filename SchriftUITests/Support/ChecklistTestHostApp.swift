@@ -101,7 +101,7 @@ struct ChecklistTestHostApp: App {
                 NavigationStack {
                     EditorView(
                         viewModel: model, reach: .restricted,
-                        serverHost: "docs.example.org", serverOrigin: "https://docs.example.org",
+                        serverOrigin: "https://docs.example.org",
                         pinRow: Self.pinRow(documentID: model.documentID), isOffline: true
                     )
                 }

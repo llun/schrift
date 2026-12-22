@@ -658,7 +658,6 @@ private struct InlinePickerEditorHost: View {
         EditorView(
             viewModel: viewModel,
             reach: .restricted,
-            serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org",
             childrenCache: childrenCache,
             pinRow: Document(

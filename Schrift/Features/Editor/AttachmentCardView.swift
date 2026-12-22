@@ -299,8 +299,12 @@ private let attachmentThumbnailSide: CGFloat = 40
 /// Generation is expensive enough that regenerating on every reappear would show
 /// as scroll stutter in a document full of attachments, and the images are tiny.
 /// Capped anyway, because a long reading session can scroll past many.
+///
+/// Process-wide, so it outlives every view and every account: the sign-out path
+/// clears it (`SessionStore`'s image-cache hook), or the next person on the device
+/// could be shown the previous account's thumbnails from memory.
 @MainActor
-private enum AttachmentThumbnailCache {
+enum AttachmentThumbnailCache {
     private static var images: [String: UIImage] = [:]
     private static var order: [String] = []
     private static let limit = 64
@@ -313,6 +317,11 @@ private enum AttachmentThumbnailCache {
         while order.count > limit, !order.isEmpty {
             images.removeValue(forKey: order.removeFirst())
         }
+    }
+
+    static func clear() {
+        images.removeAll()
+        order.removeAll()
     }
 }
 
