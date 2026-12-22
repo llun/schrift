@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Whether a reachability change should trigger a draft sync: only the false→true
 /// (reconnect) edge, never a disconnect or a redundant true→true. Pure so the edge
@@ -25,6 +26,60 @@ func collaborationScenePhaseAction(_ phase: ScenePhase) -> CollaborationScenePha
     case .background: return .suspend
     case .inactive: return .ignore
     @unknown default: return .ignore
+    }
+}
+
+/// Sends the watch snapshot once `drain` has handed the saves over and they have landed: the
+/// person locks the phone right after typing, and the watch must get what they typed rather
+/// than what was there before. A save that cannot land (offline) is
+/// sent by `followContentCacheWrites` once a later retry lands.
+///
+/// A background assertion is held across the wait so the handover can finish
+/// after they left the app, and it is ended on every path out of here. The
+/// snapshot is built *after* the await, not before: signing out, or another
+/// account signing in, can land while the drain runs, and one account's
+/// documents must never reach the watch as another's.
+@MainActor
+@discardableResult
+func sendWatchSnapshotWhenDrained(
+    afterDraining drain: @MainActor () -> Task<Void, Never>,
+    backgroundTasks: BackgroundTaskProvider,
+    snapshot: @escaping @MainActor () -> WatchSnapshot?,
+    send: @escaping @MainActor (WatchSnapshot) -> Void
+) -> Task<Void, Never> {
+    let token = backgroundTasks.begin("SchriftWatchSnapshot")
+    // The assertion and the saves' hand-over start in this turn, before the app can be suspended.
+    let drained = drain()
+    return Task {
+        defer { backgroundTasks.end(token) }
+        await drained.value
+        guard let snapshot = snapshot() else { return }
+        send(snapshot)
+    }
+}
+
+/// Calls `send` after every write to the content cache, until the task is cancelled. While the
+/// app is active the writes of a typing run are coalesced (each snapshot reads every listed
+/// document); in the background it sends at once, before the app can be suspended.
+@MainActor
+func followContentCacheWrites(
+    of coordinator: DocumentSaveCoordinator, coalescing delay: Duration = .seconds(3),
+    isActive: @escaping @MainActor () -> Bool, send: @escaping @MainActor () -> Void
+) async {
+    var waiting: Task<Void, Never>?
+    defer { waiting?.cancel() }
+    var seen = coordinator.contentCacheWrites
+    for await writes in Observations({ coordinator.contentCacheWrites }) where writes != seen {
+        seen = writes
+        waiting?.cancel()
+        guard isActive() else {
+            send()
+            continue
+        }
+        waiting = Task {
+            try? await Task.sleep(for: delay)
+            if !Task.isCancelled { send() }
+        }
     }
 }
 
@@ -198,17 +253,24 @@ private struct AuthenticatedHomeContainer: View {
     }
 
     /// Hands the watch the lists Home renders, with whatever bodies the content
-    /// cache already holds. Skipped while the account is unknown: a snapshot with
-    /// no owner means "cleared", and launch must not wipe the watch before
-    /// `/users/me/` names the account.
-    /// Also skipped during sign-out (the clear is already on its way) and while the
-    /// lists on screen are still another account's cache.
+    /// cache already holds.
     private func sendWatchSnapshot() {
+        guard let snapshot = watchSnapshot() else { return }
+        watchSync.send(snapshot)
+    }
+
+    /// The snapshot as things are now, or nil when it must not be sent. Skipped while
+    /// the account is unknown: a snapshot with no owner means "cleared", and launch
+    /// must not wipe the watch before `/users/me/` names the account.
+    /// Also skipped during sign-out (the clear is already on its way) and while the
+    /// lists on screen are still another account's cache. Asked again after any
+    /// await: the account can change while a drain runs.
+    private func watchSnapshot() -> WatchSnapshot? {
         guard !sessionStore.isSigningOut, signOutTask == nil, let owner = SignedInUserStore().userID,
             viewModel.cache.recentDocumentsOwner() == owner
-        else { return }
+        else { return nil }
         let contentCache = DocumentContentCacheStore(serverOrigin: serverOrigin)
-        let snapshot = makeWatchSnapshot(
+        return makeWatchSnapshot(
             pinned: viewModel.pinnedDocuments,
             recent: viewModel.recentDocuments,
             content: { contentCache.content(for: $0) },
@@ -216,7 +278,24 @@ private struct AuthenticatedHomeContainer: View {
             ownerUserID: owner,
             now: Date()
         )
-        watchSync.send(snapshot)
+    }
+
+    /// Background: hand every replica's debounced save over and wait for it to land first, so
+    /// the watch is sent what was typed a moment before the app was locked, not the text before
+    /// it.
+    private func sendWatchSnapshotAfterSaveDrain() {
+        sendWatchSnapshotWhenDrained(
+            afterDraining: {
+                let handedOver = nativeSessions.drainAll()
+                let coordinator = viewModel.saveCoordinator
+                return Task {
+                    await handedOver.value
+                    await coordinator.awaitSavesOnTheWire()
+                }
+            },
+            backgroundTasks: .uiApplication,
+            snapshot: watchSnapshot,
+            send: watchSync.send)
     }
 
     private var signedInContent: some View {
@@ -245,6 +324,15 @@ private struct AuthenticatedHomeContainer: View {
         // A tick's save updated the content cache: hand the watch the new state
         // so its pending mark clears without waiting for another list change.
         .onChange(of: tickApplier.appliedCount) { _, _ in sendWatchSnapshot() }
+        // A document's body landed in the content cache (a save, or a page just opened), so the
+        // watch's copy of it is stale. Not `.onChange`: the save of what was typed just before
+        // locking lands in the background, where SwiftUI need not update the view.
+        .task(id: ObjectIdentifier(viewModel.saveCoordinator)) {
+            await followContentCacheWrites(
+                of: viewModel.saveCoordinator,
+                isActive: { UIApplication.shared.applicationState == .active },
+                send: sendWatchSnapshot)
+        }
         // A dead session is first recovered out of sight: when the identity provider still
         // remembers the user, the OIDC round trip needs no input, and showing it as a sheet
         // was the login popup that flashed up and closed itself at launch. Only an attempt
@@ -316,11 +404,10 @@ private struct AuthenticatedHomeContainer: View {
             // its first request 401s on a session that was still alive.
             if phase == .background {
                 sessionStore.refreshPersistedSessionCookies()
-                // Hand every native replica's debounced save over, then again
-                // once what was already typed is journaled.
-                nativeSessions.drainAll()
-                // The last chance to hand the watch the current lists.
-                sendWatchSnapshot()
+                // Hand every native replica's debounced save over, and only then
+                // hand the watch the lists: the last chance to send them is also
+                // the chance to send what was typed a second ago.
+                sendWatchSnapshotAfterSaveDrain()
             }
             // Live sockets follow the scene: closed on real background, rebuilt on
             // return; a transient `.inactive` blip is ignored. (No-op while the

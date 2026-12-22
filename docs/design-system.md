@@ -49,7 +49,9 @@
 > unit-tested) and all built on `DocsMotion.crossfade`. **Checklist:** ticking or unticking a
 > checkbox fires a selection haptic (`.sensoryFeedback` triggered by the person's own tap count,
 > so the first render and a collaborator's edit arriving over sync stay silent) and swells the
-> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched); with "Hide
+> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched). The native editor's
+> checkbox is a `UIButton`: it does the same in its own action, with `UISelectionFeedbackGenerator`
+> and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
 > Motion) it slides out to the leading edge while fading and the rows below close the gap
@@ -61,7 +63,7 @@
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
 > **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
 > `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
-> `AvatarGroup` takes optional per-face `identities` (the collaborator's client id) and an
+> `AvatarGroup` overlaps its discs by 0.18 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
 > blur — each piece is a plain opacity crossfade (the check is simply drawn); **haptics stay on**,
@@ -294,7 +296,9 @@
 > `surfaceMuted` capsule "4 pages" trailing the excerpt line, plural-aware through the
 > `docrow.pages.*` keys including the Slovene dual/few forms). The date stays trailing on the
 > title's first line; the title's line limit is 2 when a second line exists
-> (`docRowTitleLineLimit`), and the accessibility-size stacked layout is unchanged (excerpt
+> (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
+> column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
+> the same) — and the accessibility-size stacked layout is unchanged (excerpt
 > up to two lines, date and badge below). The composed VoiceOver label reads
 > title, pinned, state/reach, date, page count, excerpt — the excerpt is spoken last and capped
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
@@ -499,20 +503,30 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
-> separate glass surfaces. On the Mac the title bar's icons are neutral
-> (`textSecondary`, brand only for the selected Done state), the open document's
-> title and sync state sit at its leading edge, and the pages-tree button appears only
-> while the sidebar is collapsed. Swipe actions also use circles when their captions are
+> separate glass surfaces. The regular-width split view's document toolbar leads with a
+> history pair — Back and Forward, each a `ToolbarIcon` the size of the bar's own actions,
+> Forward being the Back chevron mirrored because the bundled glyph subset has no
+> `arrow_forward` — shown once the trail holds a page and disabled at its ends. On the Mac
+> the title bar's icons are neutral (`textSecondary`, brand only for the selected Done
+> state), the open document's title and sync state sit at its leading edge, and the
+> pages-tree button appears only while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> editor. At a compact width that is a full-width strip that scrolls, and an end with more
+> behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown button reads as more to
+> scroll; at a regular width the bar fits its buttons and sits centred, so the page does not
+> end in a band of empty glass, and it falls back to the scrolling strip when large text stops
+> the buttons fitting (`formattingBarFitsItsButtons`, `ViewThatFits`).
+> [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
-> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
+> floating glass bar at the bottom, each with a tooltip and the title bar's hover fill; the
+> slash menu opens at the caret there instead (it stays docked on iPhone and iPad, where a
+> thumb expects it), and the inline pickers stay at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
@@ -899,7 +913,7 @@
 >   the page, matching Home's sections. The grouped `ListSection` card it used
 >   to sit in is gone.
 > - **The four feedback registers now exist as the handoff defines them.**
->   *Alert* for destructive confirms (delete document, disconnect, keep-server)
+>   *Alert* for destructive confirms (delete document, sign out, keep-server)
 >   — these moved off `.confirmationDialog`, which is for choosing among
 >   options, not for confirming one destructive verb. *Toast* for transient
 >   confirmations ("Link copied", ~2s, glass, no button — a message you must
@@ -977,7 +991,10 @@
 >
 > **Deviation:** the drawer sits below the navigation bar rather than covering
 > the full height as the mock does, so the toolbar (and its back button) stays
-> reachable while the tree is open. **Still deferred:** breadcrumbs, for the
+> reachable while the tree is open. The panel and its scrim are both inset by the
+> top safe area (`PagesDrawerInsets`); pinned to the overlay's top edge the panel
+> drew up *behind* the bar and cut through the Share button, so the inset is the
+> requirement, not a preference. **Still deferred:** breadcrumbs, for the
 > reason recorded in the previous amendment — the API exposes no ancestors
 > route, and the tree drawer does not change that.
 
@@ -1344,12 +1361,13 @@ Final Profile structure (matches the screenshot exactly):
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
    - Server row: `dns` + host + `Connected`/`Offline` `Badge`. **Plain information** —
-     no chevron and nothing to tap: it used to raise the disconnect alert, which
+     no chevron and nothing to tap: it used to raise the sign-out alert, which
      reads as a screen to open and then asks to sign you out.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the disconnect confirmation
+5. **Sign out** — destructive row → the sign-out confirmation: it signs out of Schrift and of
+   the server's web session (**Sign out in both places**).
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static
@@ -1510,7 +1528,7 @@ Target:
 - **Share sheet keeps its primary action reachable.** The invite field stays
   pinned at the top; the **members list scrolls in a bounded region**
   (`maxHeight` ≈ 208pt like the handoff, via an inner scroll / `.frame(maxHeight:)`),
-  so "Link parameters" and the **Copy link** pill remain visible without
+  so the link access row and the **Copy link** pill remain visible without
   scrolling the whole sheet. This is the concrete scroll fix.
 - Sheet bodies respect the **bottom safe area** (home indicator) so no control
   sits under the indicator.
@@ -2007,3 +2025,53 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > spacing (`EditorBlockMetrics.leading`), so they draw the same line pitch and
 > inter-block gaps. `ReadingRhythmTests` pins the tokens, projection attributes,
 > surface agreement and caret/selection hit-testing.
+
+> **Revised: 2026-12-20 (find marks its match, the drawer clears the toolbar,
+> Undo/Redo on iPhone and iPad, Table in the slash menu, the Mac's slash menu at
+> the caret).**
+>
+> - **Find marks the word it steps to.** The "In this document" sheet's find already
+>   scrolled to a match; it now also tints it (`NativeFindHighlightView`, over the
+>   text, under the collaborators' carets). The tint is a **temporary** highlight:
+>   it clears when find closes and when the text it marks is edited, and every
+>   change of the query and every step re-tints — including a match inside a folded
+>   toggle, which the jump unfolds before the tint lands. A match beside an inline
+>   chip is mapped onto the characters the surface shows, where the chip is one
+>   character and find reads it spelled out. It is painted, never an attribute on
+>   the text, so no style, patch or composition can leave it behind and nothing
+>   reaches the document. On the Mac, Return in the find field steps to the next
+>   match (the field keeps focus, so a second Return steps again) and the Edit menu
+>   carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
+>   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
+> - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
+>   the navigation bar intact above it instead of running up behind it, which had
+>   cut the Share button in half. Only the top safe area is measured through
+>   (`PagesDrawerInsets.ignoredSafeAreaEdges`); every other edge keeps its inset, so
+>   the footer stays above the home indicator, landscape content clear of the notch
+>   and the rows above the keyboard. The shade still reaches the sides and the
+>   bottom.
+> - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
+>   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
+>   buttons now sit at the end of the floating bar, enabled from the editor's own
+>   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
+>   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
+>   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
+>   in the bundled subset, so it is the undo arrow mirrored — the same licence the
+>   bar already takes with the turned-over `expand_more` chevron. The Mac keeps its
+>   Edit menu and adds nothing.
+> - **Table is a slash item.** The web's Table entry inserts a small table — three
+>   columns, two rows, the first a header row — that the existing table editor opens
+>   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)
+>   or follows it, with an empty paragraph below when nothing else takes text, so the
+>   caret lands below the table. It writes through the engine's journal like every
+>   other edit: it syncs and undoes as one step. The bundled icon subset has no grid
+>   glyph, so the row borrows the two-pane `content_copy` the Columns items use — the
+>   label carries the meaning until the font is re-subsetted.
+> - **On the Mac the slash menu opens at the caret.** Docked above the keyboard it sat
+>   at the far bottom of the window, unrelated to the line being typed; there it is now
+>   a 280pt popover beside the caret (`NativeSlashMenuAnchor`: below the line when it
+>   fits, above it otherwise, clamped inside the canvas). The caret is read in the
+>   canvas's visible coordinates — `caretRect(for:)` answers in the text view's content
+>   space — and again on every layout pass while the menu is open, so scrolling moves it
+>   with the caret. With no caret rect to anchor to it falls back to the docked position.
+>   iPhone and iPad are unchanged.

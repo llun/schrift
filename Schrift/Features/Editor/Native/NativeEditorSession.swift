@@ -318,6 +318,7 @@ final class NativeEditorSession {
         view.onLayout = { [weak navigation, weak self] in
             navigation?.layoutPassed()
             self?.recordLayoutDiagnostics()
+            self?.input?.textViewDidLayout()
         }
         view.onFirstVisibleContent = { [weak self] in
             self?.recordFirstVisibleContent()

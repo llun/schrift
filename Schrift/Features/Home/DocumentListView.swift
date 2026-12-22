@@ -9,12 +9,13 @@ struct DocumentListView: View {
     /// When set, the search field becomes a read-only shortcut into Home’s Search screen
     /// (compact width). Left nil at regular width, where the field performs inline search.
     var onSearchTap: (() -> Void)? = nil
-    /// When set, shows a "New doc" nav-bar action that creates and opens a document.
+    /// When set, shows a "New document" nav-bar action that creates and opens a document.
     var onNewDocument: (() -> Void)? = nil
     /// When set, the create-needs-online banner offers a Retry that runs the same
-    /// create-and-open flow as the "New doc" action.
+    /// create-and-open flow as the "New document" action.
     var onRetryCreate: (() -> Void)? = nil
-    /// The document open beside the list (Mac sidebar). Its row is filled, and ↑/↓ move it.
+    /// The document open beside the list (the iPad and Mac sidebar). Its row is filled, and ↑/↓
+    /// move it.
     var selectedDocumentID: UUID? = nil
     /// Opens a page the sidebar's "Add a subpage" just created (title focused). Falls back to
     /// `onSelect`.
@@ -55,16 +56,16 @@ struct DocumentListView: View {
             ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
     }
 
+    /// The inline field searches inline offline too, over the documents on this device — the
+    /// same search the compact shortcut's Search screen makes.
     private var isSearchShown: Bool {
-        !viewModel.availability.isOffline
-            && !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The menu bar's Search documents: the compact shortcut opens Search, the inline field takes
-    /// focus; nil while that field is disabled offline.
+    /// focus.
     private var searchDocumentsCommand: (() -> Void)? {
         if let onSearchTap { return onSearchTap }
-        if viewModel.availability.isOffline { return nil }
         return { searchFocusRequest += 1 }
     }
 
@@ -257,13 +258,12 @@ struct DocumentListView: View {
                     text: $viewModel.searchQuery, placeholder: loc[.home_search_documents],
                     focusRequest: searchFocusRequest
                 )
-                .disabled(viewModel.availability.isOffline)
-                .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_explanation] : "")
+                .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_local_only] : "")
             }
-            // The inline field is the server's search and stays unavailable offline; the compact
-            // shortcut opens the Search screen, which searches this device instead.
+            // The inline field is the server's search online and this device's offline, so it
+            // stays usable either way; offline it says which of the two it is answering from.
             if viewModel.availability.isOffline, onSearchTap == nil {
-                Text(loc[.search_offline_explanation])
+                Text(loc[.search_offline_local_only])
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.textSecondary)
                     .transition(.opacity)

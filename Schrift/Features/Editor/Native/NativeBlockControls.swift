@@ -727,7 +727,12 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         button.isAccessibilityElement = true
         button.accessibilityIdentifier = "nativeEditor.checkbox.\(blockID)"
         button.addAction(
-            UIAction { [weak self] _ in
+            UIAction { [weak self, weak button] _ in
+                // The person's own tap only: a peer's tick never reaches this action.
+                UISelectionFeedbackGenerator().selectionChanged()
+                if DocsMotion.checklistPulses(reduceMotion: UIAccessibility.isReduceMotionEnabled) {
+                    button?.layer.add(DocsMotion.checklistPulseLayerAnimation(), forKey: "checklistPulse")
+                }
                 if let onToggleCheckbox = self?.onToggleCheckbox {
                     onToggleCheckbox(blockID)
                 } else {

@@ -192,19 +192,21 @@ final class NativeTextView: UITextView {
             ])
         }
         if inputCoordinator?.canFormat == true {
-            // On the Mac the Format menu carries Command-B/I/U (through `toggleBoldface:` and the rest).
+            // On the Mac the Format menu carries Command-B/I/U (through `toggleBoldface:` and the
+            // rest) and Shift-Command-X, Command-E and Command-K (through the selectors below), so
+            // registering them here too would fire each mark twice.
             #if !targetEnvironment(macCatalyst)
                 commands.append(contentsOf: [
                     UIKeyCommand(input: "b", modifierFlags: .command, action: #selector(nativeBold)),
                     UIKeyCommand(input: "i", modifierFlags: .command, action: #selector(nativeItalic)),
                     UIKeyCommand(input: "u", modifierFlags: .command, action: #selector(nativeUnderline)),
+                    UIKeyCommand(
+                        input: "x", modifierFlags: [.command, .shift],
+                        action: #selector(nativeStrikethrough)),
+                    UIKeyCommand(input: "e", modifierFlags: .command, action: #selector(nativeInlineCode)),
+                    UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(nativeLink)),
                 ])
             #endif
-            commands.append(contentsOf: [
-                UIKeyCommand(input: "x", modifierFlags: [.command, .shift], action: #selector(nativeStrikethrough)),
-                UIKeyCommand(input: "e", modifierFlags: .command, action: #selector(nativeInlineCode)),
-                UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(nativeLink)),
-            ])
         }
         // A table cell (PR11a): Escape returns to the document.
         if inputCoordinator?.tableMove != nil {
@@ -284,17 +286,17 @@ final class NativeTextView: UITextView {
         inputCoordinator?.toggleMark("underline")
     }
 
-    @objc private func nativeStrikethrough() {
+    @objc func nativeStrikethrough() {
         guard markedTextRange == nil else { return }
         inputCoordinator?.toggleMark("strike")
     }
 
-    @objc private func nativeInlineCode() {
+    @objc func nativeInlineCode() {
         guard markedTextRange == nil else { return }
         inputCoordinator?.toggleMark("code")
     }
 
-    @objc private func nativeLink() {
+    @objc func nativeLink() {
         guard markedTextRange == nil, let inputCoordinator, let target = inputCoordinator.linkTarget() else { return }
         inputCoordinator.onRequestLinkEdit?(target)
     }
@@ -1035,6 +1037,9 @@ final class NativeTextView: UITextView {
         blockControls?.completeAspectRatioRefresh(anchor)
         blockControls?.layoutControls()
         blockDragController?.textViewDidLayout()
+        // Under the collaborators' cursors: the find tint, then the carets over it (B4).
+        if let blockControls { findHighlightView.tint = blockControls.color(\.brandFillSoft) }
+        findHighlightView.layout(range: findHighlight, in: self)
         // After the viewport settled: collaborators' cursors on screen (PR10).
         cursorOverlay.layout(in: self)
         chipAccessibilityOverlay.frame = bounds
@@ -1110,6 +1115,9 @@ final class NativeTextView: UITextView {
         if let footerAccessoryView, footerAccessoryView.superview === self {
             ordered.append(footerAccessoryView)
         }
+        if findHighlightView.superview === self {
+            ordered.append(findHighlightView)
+        }
         if cursorOverlay.superview === self {
             ordered.append(cursorOverlay)
         }
@@ -1122,6 +1130,7 @@ final class NativeTextView: UITextView {
         for container in subviews
         where container !== headerAccessoryView && container !== footerAccessoryView
             && container !== cursorOverlay && container !== chipAccessibilityOverlay
+            && container !== findHighlightView
         {
             collectAttachmentViews(in: container, into: &nestedByParent)
         }
@@ -1182,6 +1191,14 @@ final class NativeTextView: UITextView {
 
     /// Collaborators' cursors (PR10), painted over the text, never touched.
     let cursorOverlay = NativeCursorOverlay()
+    /// The word find stepped to (B4), painted over the text, never touched. `findHighlight` is
+    /// its range in document offsets; nil draws nothing.
+    let findHighlightView = NativeFindHighlightView()
+    var findHighlight: NSRange? {
+        didSet {
+            if findHighlight != oldValue { setNeedsLayout() }
+        }
+    }
     /// Accessibility overlay exposing visible navigable inline chips without
     /// adding per-chip `UIView` subviews or intercepting touches.
     private let chipAccessibilityOverlay = NativeInlineChipAccessibilityOverlay()
@@ -1245,6 +1262,7 @@ final class NativeTextView: UITextView {
         // Wraps at large Dynamic Type or a narrow page instead of clipping.
         emptyHintLabel.numberOfLines = 0
         addSubview(emptyHintLabel)
+        addSubview(findHighlightView)
         addSubview(cursorOverlay)
         chipAccessibilityOverlay.textView = self
         addSubview(chipAccessibilityOverlay)

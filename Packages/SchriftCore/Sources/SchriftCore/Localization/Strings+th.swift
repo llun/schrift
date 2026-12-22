@@ -47,13 +47,13 @@ enum Strings_th {
         .common_loading: "กำลังโหลด",
         .common_load_more_failed: "โหลดเพิ่มไม่ได้",
         .common_try_again: "ลองอีกครั้ง",
-        .create_needs_online: "เชื่อมต่ออินเทอร์เน็ตเพื่อสร้างหน้า",
+        .create_needs_online: "เชื่อมต่ออินเทอร์เน็ตเพื่อสร้างเอกสาร",
         .search_results_one: "%d ผลลัพธ์",
         .search_results_other: "%d ผลลัพธ์",
 
         // Offline banner (common chrome)
         .offline_status: "ออฟไลน์",
-        .offline_note: "เอกสารทั้งหมดบันทึกไว้บนอุปกรณ์นี้แล้ว",
+        .offline_note: "เอกสารที่เปิดไว้ใช้งานแบบออฟไลน์ได้",
 
         // Home
         .home_title: "Schrift",
@@ -67,6 +67,8 @@ enum Strings_th {
         .home_newdoc: "เอกสารใหม่",
         .home_dismiss_error: "ปิดข้อผิดพลาด",
         .home_select_document: "เลือกเอกสาร",
+        .history_back: "ย้อนกลับ",
+        .history_forward: "ถัดไป",
         .home_error_load: "โหลดเอกสารไม่ได้ ดึงลงเพื่อรีเฟรชแล้วลองอีกครั้ง",
         .mac_home_error_load: "โหลดเอกสารไม่ได้",
         .home_error_search: "ค้นหาไม่สำเร็จ โปรดลองอีกครั้ง",
@@ -82,7 +84,6 @@ enum Strings_th {
         .search_quick_empty: "เอกสารที่ปักหมุดแล้วจะปรากฏที่นี่",
         .search_empty_title: "ไม่พบเอกสาร",
         .search_empty_body: "ไม่มีรายการที่ตรงกับ \u{201C}%@\u{201D} ลองใช้ชื่อหรือคำสำคัญอื่น",
-        .search_offline_explanation: "ค้นหาได้เมื่อออนไลน์",
         .search_offline_local_only: "ผลลัพธ์จากอุปกรณ์เครื่องนี้เท่านั้น",
         .search_on_this_device: "บนอุปกรณ์นี้",
         .versions_offline_explanation: "ดูประวัติเวอร์ชันได้เมื่อออนไลน์",
@@ -101,7 +102,7 @@ enum Strings_th {
         .shared_empty_title: "ยังไม่มีเอกสารที่แชร์กับคุณ",
         .shared_error_load: "โหลดเอกสารที่แชร์ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
         .reach_restricted: "จำกัด",
-        .reach_connected: "เชื่อมต่อ",
+        .reach_connected: "องค์กร",
         .reach_public: "สาธารณะ",
 
         // DocRow (design-system component)
@@ -182,8 +183,8 @@ enum Strings_th {
         .share_add_people: "เพิ่มบุคคล",
         .share_invite_role_title: "เชิญ %@",
         .share_no_people_found: "ไม่พบบุคคล",
-        .share_link_parameters: "พารามิเตอร์ลิงก์",
-        .share_change_link_access: "เปลี่ยนการเข้าถึงลิงก์",
+        .share_link_parameters: "การเข้าถึงลิงก์",
+        .share_change_link_access: "การเข้าถึงลิงก์",
         .share_copy_link: "คัดลอกลิงก์",
         .share_change_role: "เปลี่ยนบทบาท",
         .share_remove: "นำออก",
@@ -281,6 +282,7 @@ enum Strings_th {
         .editor_slash_toggle_heading: "หัวข้อแบบย่อ/ขยายได้",
         .editor_slash_two_columns: "สองคอลัมน์",
         .editor_slash_three_columns: "สามคอลัมน์",
+        .editor_slash_table: "ตาราง",
         .editor_slash_divider: "เส้นแบ่ง",
         .editor_slash_photo: "รูปภาพ",
 
@@ -291,6 +293,8 @@ enum Strings_th {
         .editor_format_attach: "แนบ",
         .editor_format_indent: "เพิ่มการเยื้อง",
         .editor_format_outdent: "ลดการเยื้อง",
+        .editor_format_undo: "เลิกทำ",
+        .editor_format_redo: "ทำซ้ำ",
 
         // Editor - link editor sheet
         .editor_link_add_title: "เพิ่มลิงก์",
@@ -326,6 +330,7 @@ enum Strings_th {
         .editor_video_external: "วิดีโอภายนอก · แตะเพื่อโหลด",
         .editor_video_external_a11y: "วิดีโอภายนอกจาก %@ แตะเพื่อโหลด",
         .editor_attachment_downloading: "กำลังดาวน์โหลด…",
+        .editor_attachment_download_failed: "ดาวน์โหลดไม่สำเร็จ",
         .editor_attachment_failed_retry: "ดาวน์โหลดไม่สำเร็จ · แตะเพื่อลองใหม่",
         .editor_attachment_offline: "ใช้ได้เมื่อออนไลน์",
         .editor_attachment_a11y: "ไฟล์แนบ: %@ %@",
@@ -478,8 +483,8 @@ enum Strings_th {
         .attachments_empty_body: "ไฟล์ที่แนบในเอกสารที่คุณเปิดบนอุปกรณ์นี้จะแสดงที่นี่",
         .profile_version: "เวอร์ชัน",
         .profile_sign_out: "ออกจากระบบ",
-        .profile_disconnect_title: "ยกเลิกการเชื่อมต่อจาก %@?",
-        .profile_disconnect: "ยกเลิกการเชื่อมต่อ",
+        .profile_disconnect_title: "ออกจากระบบ Schrift และ %@?",
+        .profile_disconnect: "ออกจากระบบทั้งสองที่",
         .profile_disconnect_body: "คุณจะต้องลงชื่อเข้าใช้อีกครั้งเพื่อเชื่อมต่อใหม่",
 
         // Appearance picker

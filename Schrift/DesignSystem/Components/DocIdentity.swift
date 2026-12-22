@@ -35,8 +35,10 @@ func docRowSpokenExcerpt(_ excerpt: String, limit: Int = 100) -> String {
 }
 
 /// How many lines a row's title may use. Stacked (accessibility) rows keep their three; a row
-/// with a second line of detail lets the title wrap to two so similar names stay distinguishable.
-func docRowTitleLineLimit(hasDetailLine: Bool, isStacked: Bool) -> Int {
+/// with a second line of detail lets the title wrap to two so similar names stay
+/// distinguishable. The sidebar has room for the second line whether or not the row has one of
+/// its own, and a title cut to one there is truncation, not restraint.
+func docRowTitleLineLimit(hasDetailLine: Bool, isStacked: Bool, inSidebar: Bool = false) -> Int {
     if isStacked { return 3 }
-    return hasDetailLine ? 2 : 1
+    return hasDetailLine || inSidebar ? 2 : 1
 }

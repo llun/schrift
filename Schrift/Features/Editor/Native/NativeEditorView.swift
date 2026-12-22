@@ -73,6 +73,9 @@ struct NativeEditorView: View {
     @State private var lastColumns: String?
     /// A find or outline result in a column, opened once the outline has gone (PR12c).
     @State private var pendingColumnJump: ColumnJump?
+    /// Where the Mac's slash menu opens: the caret's rect in the text canvas, captured when the
+    /// menu appears (B14). Nil anchors it to the bottom inset instead.
+    @State private var slashMenuAnchor: CGRect?
     /// The media block whose inspector is open, and the document's uploads (PR13a).
     @State private var openMedia: NativeMediaRequest?
     /// The focused source block or inline `<math>` editor currently open (PR14).
@@ -235,6 +238,26 @@ struct NativeEditorView: View {
                         handleCheckboxToggle(blockID: blockID)
                     }
                 )
+                .overlay(alignment: .topLeading) {
+                    // The Mac's slash menu, at the caret it was typed at (B14). Its overlay shares
+                    // the canvas's frame, and `slashMenuCaretRect` answers in that same visible
+                    // space, so the caret rect needs no conversion here.
+                    if DocsPlatform.isMac, isEditing, let input = session.input,
+                        let query = input.slashMenuQuery, let caret = slashMenuAnchor
+                    {
+                        GeometryReader { proxy in
+                            let origin = NativeSlashMenuAnchor.origin(
+                                caret: caret, container: CGRect(origin: .zero, size: proxy.size))
+                            SlashMenuView(query: query, available: input.slashItems) { item in
+                                input.applySlashItem(item)
+                            }
+                            .frame(width: NativeSlashMenuAnchor.width)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .offset(x: origin.x, y: origin.y)
+                        }
+                        .accessibilityIdentifier("nativeEditor.slashMenu.atCaret")
+                    }
+                }
                 .id(ObjectIdentifier(session))
             }
         }
@@ -251,15 +274,11 @@ struct NativeEditorView: View {
                     recoveryBanner(recovery, input: input)
                 }
                 if openMedia == nil, let failure = uploads?.failure {
-                    Text(failure.text(loc))
-                        .font(.footnote)
-                        .padding()
+                    NativeEditorNotice(text: failure.text(loc))
                         .accessibilityIdentifier("nativeEditor.mediaNotice")
                 }
                 if let key = session.input?.noticeKey {
-                    Text(loc[key])
-                        .font(.footnote)
-                        .padding()
+                    NativeEditorNotice(text: loc[key])
                         .accessibilityIdentifier("nativeEditor.inputNotice")
                 }
                 if let input = session.input, isEditing {
@@ -268,11 +287,15 @@ struct NativeEditorView: View {
                             // The slash menu, offering only what this editor can apply;
                             // each choice is one durable type change.
                             if let query = input.slashMenuQuery {
-                                SlashMenuView(query: query, available: input.slashItems) { item in
-                                    input.applySlashItem(item)
+                                // On the Mac it opens at the caret instead (B14); with no caret to
+                                // anchor to, it stays here, docked above the keyboard's place.
+                                if !DocsPlatform.isMac || slashMenuAnchor == nil {
+                                    SlashMenuView(query: query, available: input.slashItems) { item in
+                                        input.applySlashItem(item)
+                                    }
+                                    .padding(.horizontal, DocsSpacing.gutter)
+                                    .padding(.bottom, DocsSpacing.space2xs)
                                 }
-                                .padding(.horizontal, DocsSpacing.gutter)
-                                .padding(.bottom, DocsSpacing.space2xs)
                             } else {
                                 NativeInlinePickerHost(input: input)
                             }
@@ -367,6 +390,11 @@ struct NativeEditorView: View {
             session.input?.requestedMedia = nil
             openMedia = NativeMediaRequest(id: id)
         }
+        .onChange(of: session.input?.slashMenuQuery) { _, query in
+            // The Mac's slash menu opens at the caret it was typed at (B14), and a scroll while it
+            // is up moves that caret (`NativeInputCoordinator.textViewDidLayout`).
+            slashMenuAnchor = query == nil ? nil : session.input?.slashMenuCaretRect
+        }
         .onChange(of: session.input?.requestedSource) { _, request in
             // The slash menu's new `mathBlock` or inline `<math>` chip opens immediately.
             guard let request else { return }
@@ -386,10 +414,14 @@ struct NativeEditorView: View {
             checklistSettling.removeAll()
             session.input?.onRequestLinkEdit = { linkTarget = $0 }
             session.input?.onDone = { onExitEditing?() }
+            session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
             // On the Mac, Escape also finishes editing once no picker, table or column claims it.
             if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
             syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
         }
+        // A source editor has its own text view, which takes no marks; a table's and a column's do.
+        .focusedSceneValue(\.canFormatDocument, isEditing && openSource == nil)
+        .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover() || linkTarget != nil)
         .onChange(of: isEditing, initial: false) { _, editing in
             syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
         }
@@ -420,7 +452,9 @@ struct NativeEditorView: View {
                     }
                 },
                 onSelectHeading: { jump(.block($0)) },
-                onQueryMatch: { target in jump(target, deliberate: false) })
+                onQueryMatch: { target in jump(target, deliberate: false) },
+                // Find marks the word it stepped to, and clears on a close or an edit (B4).
+                onHighlight: { match in session.navigation.showFindHighlight(match) })
         )
         .onChange(of: isOutlinePresented) { _, presented in
             session.navigation.isOutlinePresented = presented
@@ -771,6 +805,12 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// Whether the floating formatting bar fits its buttons and centres (a regular width), rather
+/// than stretching across the page as a scrolling strip (a compact one).
+func formattingBarFitsItsButtons(sizeClass: UserInterfaceSizeClass?) -> Bool {
+    sizeClass == .regular
+}
+
 /// The native editor's formatting bar: the shared tokens and labels over the
 /// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
@@ -778,9 +818,11 @@ struct NativeFormattingBar: View {
     let editLink: (NativeLinkTarget) -> Void
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsBlockMenu = false
     @State private var showsPhotoPicker = false
     @State private var pickedMedia: [PhotosPickerItem] = []
+    @State private var edgeFade = ScrollEdgeFade()
 
     var body: some View {
         bar
@@ -807,14 +849,60 @@ struct NativeFormattingBar: View {
             .frame(height: Self.macStripHeight)
             .background(theme.colors.surfacePage)
             .overlay(alignment: .bottom) { Divider() }
+        } else if formattingBarFitsItsButtons(sizeClass: horizontalSizeClass) {
+            // The iPad's page is wide enough that a full-width capsule reads as an empty band: the
+            // bar hugs its buttons and sits centred instead, and takes the scrolling strip back
+            // when large text stops them fitting.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    floatingBar
+                    scrollingBar
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.bottom, DocsSpacing.space2xs)
         } else {
-            ScrollView(.horizontal) { items }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, DocsSpacing.space2xs)
-                .padding(.vertical, DocsSpacing.space3xs)
-                .glassEffect(.regular, in: Capsule())
+            scrollingBar
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.bottom, DocsSpacing.space2xs)
+        }
+    }
+
+    /// The bar's buttons in their glass capsule, hugging what they hold.
+    private var floatingBar: some View {
+        items
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
+    }
+
+    /// The compact width's full-width strip, which scrolls once the buttons pass the screen edge.
+    private var scrollingBar: some View {
+        ScrollView(.horizontal) { items }
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: ScrollEdgeFade.self) {
+                ScrollEdgeFade(
+                    offset: $0.contentOffset.x, contentWidth: $0.contentSize.width,
+                    containerWidth: $0.containerSize.width)
+            } action: { _, fade in
+                edgeFade = fade
+            }
+            .mask { edgeFadeMask }
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
+    }
+
+    /// Fades the row where it goes on past the bar, so a half-shown control reads as more to scroll.
+    private var edgeFadeMask: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: edgeFade.leading ? ScrollEdgeFade.width : 0)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: edgeFade.trailing ? ScrollEdgeFade.width : 0)
         }
     }
 
@@ -870,6 +958,29 @@ struct NativeFormattingBar: View {
             button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
                 MaterialSymbol(.format_indent_increase, size: 20, scales: false)
             }
+            // iPhone and iPad have no menu bar or ⌘Z: a block, a table row or a whole selection
+            // deleted in one command would otherwise have no way back but the shake gesture.
+            if !DocsPlatform.isMac {
+                history
+            }
+        }
+    }
+
+    /// Undo and Redo, enabled from the editor's history — the same state UIKit's own undo route
+    /// reads (`NativeUndoManager`). Each is one durable step on the engine.
+    private var history: some View {
+        Group {
+            button(id: "undo", label: loc[.editor_format_undo], isOn: false, action: { input.undo() }) {
+                MaterialSymbol(.undo, size: 20, scales: false)
+            }
+            .opacity(input.canUndo ? 1 : 0.4)
+            .disabled(!input.canUndo)
+            button(id: "redo", label: loc[.editor_format_redo], isOn: false, action: { input.redo() }) {
+                // No redo glyph in the bundled icon subset: the undo arrow turned round.
+                MaterialSymbol(.undo, size: 20, scales: false).scaleEffect(x: -1)
+            }
+            .opacity(input.canRedo ? 1 : 0.4)
+            .disabled(!input.canRedo)
         }
     }
 
@@ -880,26 +991,27 @@ struct NativeFormattingBar: View {
     /// media blocks, with File standing in for the file block (its inspector
     /// holds the file importer). Each inserts at the caret.
     private var attach: some View {
-        Menu {
-            Button {
-                showsPhotoPicker = true
-            } label: {
-                Label(loc[.native_editor_attach_photos], systemImage: "photo.on.rectangle")
-            }
-            .disabled(!input.canInsertMediaBlock || !input.canAcceptMediaDrop)
-            ForEach(NativeAttachChoice.allCases) { choice in
+        MacHoverControl(label: loc[.editor_format_attach]) { isHovered in
+            Menu {
                 Button {
-                    input.insertMediaBlock(node: choice.node)
+                    showsPhotoPicker = true
                 } label: {
-                    Label(loc[choice.titleKey], systemImage: choice.systemImage)
+                    Label(loc[.native_editor_attach_photos], systemImage: "photo.on.rectangle")
                 }
-                .disabled(!input.canInsertMediaBlock)
+                .disabled(!input.canInsertMediaBlock || !input.canAcceptMediaDrop)
+                ForEach(NativeAttachChoice.allCases) { choice in
+                    Button {
+                        input.insertMediaBlock(node: choice.node)
+                    } label: {
+                        Label(loc[choice.titleKey], systemImage: choice.systemImage)
+                    }
+                    .disabled(!input.canInsertMediaBlock)
+                }
+            } label: {
+                circle(isOn: false, isHovered: isHovered) { MaterialSymbol(.attach_file, size: 20, scales: false) }
             }
-        } label: {
-            circle(isOn: false) { MaterialSymbol(.attach_file, size: 20, scales: false) }
+            .modifier(MacPlainMenu())
         }
-        .modifier(MacPlainMenu())
-        .accessibilityLabel(loc[.editor_format_attach])
         .accessibilityIdentifier("nativeEditor.format.attach")
     }
 
@@ -928,41 +1040,46 @@ struct NativeFormattingBar: View {
             ? "video" : "image"
     }
 
-    private func toggle(_ key: String, label: L10nKey, @ViewBuilder glyph: () -> some View) -> some View {
+    private func toggle(_ key: String, label: L10nKey, @ViewBuilder glyph: @escaping () -> some View) -> some View {
         button(id: key, label: loc[label], isOn: isOn(key), action: { input.toggleMark(key) }, glyph: glyph)
     }
 
-    private func colors(_ key: String, label: L10nKey, @ViewBuilder glyph: () -> some View) -> some View {
-        Menu {
-            Button(loc[.native_editor_color_default]) { input.setColor(key, name: nil) }
-            ForEach(NativeMark.colors, id: \.self) { name in
-                Button(loc[Self.colorLabels[name] ?? .native_editor_color_default]) { input.setColor(key, name: name) }
+    private func colors(_ key: String, label: L10nKey, @ViewBuilder glyph: @escaping () -> some View) -> some View {
+        MacHoverControl(label: loc[label]) { isHovered in
+            Menu {
+                Button(loc[.native_editor_color_default]) { input.setColor(key, name: nil) }
+                ForEach(NativeMark.colors, id: \.self) { name in
+                    Button(loc[Self.colorLabels[name] ?? .native_editor_color_default]) {
+                        input.setColor(key, name: name)
+                    }
+                }
+            } label: {
+                circle(isOn: isOn(key), isHovered: isHovered, glyph: glyph)
             }
-        } label: {
-            circle(isOn: isOn(key), glyph: glyph)
+            .modifier(MacPlainMenu())
         }
-        .modifier(MacPlainMenu())
-        .accessibilityLabel(loc[label])
         .accessibilityIdentifier("nativeEditor.format.\(key)")
     }
 
     private func button(
-        id: String, label: String, isOn: Bool, action: @escaping () -> Void, @ViewBuilder glyph: () -> some View
+        id: String, label: String, isOn: Bool, action: @escaping () -> Void,
+        @ViewBuilder glyph: @escaping () -> some View
     ) -> some View {
-        Button(action: action) { circle(isOn: isOn, glyph: glyph) }
-            .buttonStyle(.plain)
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            .accessibilityIdentifier("nativeEditor.format.\(id)")
+        MacHoverControl(label: label) { isHovered in
+            Button(action: action) { circle(isOn: isOn, isHovered: isHovered, glyph: glyph) }
+                .buttonStyle(.plain)
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityIdentifier("nativeEditor.format.\(id)")
     }
 
     /// The control-sized circle (44pt, 32pt on the Mac); the brand fill marks a mark that is on.
-    private func circle(isOn: Bool, @ViewBuilder glyph: () -> some View) -> some View {
+    private func circle(isOn: Bool, isHovered: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
             .font(DocsFont.body.weight(.semibold))
             .frame(width: DocsSpacing.controlHeight, height: DocsSpacing.controlHeight)
             .foregroundStyle(isOn ? theme.colors.textBrand : theme.colors.textPrimary)
-            .background(isOn ? theme.colors.brandFillSubtle : .clear)
+            .background(isOn ? theme.colors.brandFillSubtle : isHovered ? theme.colors.surfaceMuted : .clear)
             .clipShape(Circle())
             .contentShape(Circle())
     }
@@ -973,6 +1090,50 @@ struct NativeFormattingBar: View {
         "green": .native_editor_color_green, "blue": .native_editor_color_blue,
         "purple": .native_editor_color_purple, "pink": .native_editor_color_pink,
     ]
+}
+
+/// An upload or typing refusal over the text, on the same pill as the other editor notices: bare
+/// text ran into the page behind it.
+struct NativeEditorNotice: View {
+    let text: String
+    @Environment(\.docsTheme) private var theme
+
+    var body: some View {
+        EditorNoticeLabel(icon: .warning, title: text, foreground: theme.colors.textPrimary)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.vertical, DocsSpacing.space2xs)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+            .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+/// A formatting control's name and pointer state on the Mac, as `IconButton` has them.
+private struct MacHoverControl<Content: View>: View {
+    let label: String
+    @ViewBuilder let content: (_ isHovered: Bool) -> Content
+    @State private var isHovered = false
+
+    var body: some View {
+        content(isHovered)
+            .macHover($isHovered)
+            .accessibilityLabel(label)
+            .help(label)
+    }
+}
+
+/// Which ends of a scrolling row have more behind them.
+struct ScrollEdgeFade: Equatable {
+    var leading = false
+    var trailing = false
+
+    static let width: CGFloat = 24
+
+    /// A point of slack: a row resting at its end can be a fraction short of it.
+    init(offset: CGFloat = 0, contentWidth: CGFloat = 0, containerWidth: CGFloat = 0) {
+        leading = offset > 1
+        trailing = offset + containerWidth < contentWidth - 1
+    }
 }
 
 /// On the Mac a `Menu` draws as a bordered pop-up button with a chevron; the strip's menus look like
@@ -1079,7 +1240,8 @@ extension NativeEditorLabels {
             mediaUploadWaiting: loc[.native_editor_media_upload_queued],
             uploadElsewhere: loc[.native_editor_upload_elsewhere],
             mediaOptions: loc[.editor_action_options], mediaOffline: loc[.editor_attachment_offline],
-            mediaFailed: loc[.editor_attachment_failed_retry], mediaDismiss: loc[.editor_action_done],
+            mediaFailed: loc[.editor_attachment_download_failed], mediaRetry: loc[.common_retry],
+            mediaDismiss: loc[.editor_action_done],
             chipPage: loc[.native_editor_chip_page],
             chipMention: loc[.native_editor_chip_mention],
             chipUntitled: loc[.native_editor_chip_untitled],
