@@ -313,6 +313,8 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertFalse(texts.contains("r6c0"), "rows past the bound are not shown")
         XCTAssertFalse(texts.contains("H4"), "columns past the bound are not shown")
         XCTAssertTrue(texts.contains("… more"))
+        XCTAssertEqual(
+            (tableView as? NativeAttachmentView)?.cellLines.count, 6 * 3 + 5 * 4, "lines between its 6 by 4 cells")
         assertS2Consistent(session)
         try await assertConsistent(harness, localCommands: 0)
     }
