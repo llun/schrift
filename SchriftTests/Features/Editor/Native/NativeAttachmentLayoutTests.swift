@@ -313,9 +313,6 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertFalse(texts.contains("r6c0"), "rows past the bound are not shown")
         XCTAssertFalse(texts.contains("H4"), "columns past the bound are not shown")
         XCTAssertTrue(texts.contains("… more"))
-        let lines = try XCTUnwrap(tableView as? NativeAttachmentView).cellLines
-        XCTAssertEqual(lines.count, 6 * 3 + 5 * 4 + 1, "lines between its 6 by 4 cells, and above the more row")
-        XCTAssertTrue(lines.allSatisfy { ($0.backgroundColor?.cgColor.alpha ?? 0) > 0 }, "in a visible colour")
         assertS2Consistent(session)
         try await assertConsistent(harness, localCommands: 0)
     }
@@ -1296,6 +1293,26 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(try journalCount(harness), 0, "opening and scrolling write nothing")
         let failed = await harness.engine { $0.nativeWriteFailed }
         XCTAssertEqual(failed, false)
+    }
+
+    /// An empty table shows its cells, or the card would be a blank box. One with text needs no lines.
+    func testOnlyAnEmptyTableDrawsLinesBetweenItsCells() async throws {
+        let blank = Array(repeating: ["", "", ""], count: 2)
+        let harness = try await makeHarness(
+            state: state(
+                [paragraph("intro", "Intro"), paragraph("next", "Next")],
+                inserting: [
+                    (after: "intro", node: container("new", table(blank))),
+                    (after: "next", node: container("used", table([["A", ""], ["", ""]]))),
+                ]))
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        let new = try XCTUnwrap(realized(harness.session, "new"))
+        XCTAssertEqual(new.cellLines.count, 2 * 2 + 1 * 3)
+        XCTAssertTrue(new.cellLines.allSatisfy { ($0.backgroundColor?.cgColor.alpha ?? 0) > 0 }, "in a visible colour")
+        let used = try XCTUnwrap(realized(harness.session, "used"))
+        XCTAssertTrue(used.cellLines.isEmpty)
     }
 
     /// A peer's edit inside a table reaches the preview (one `.replaceBlock`).
