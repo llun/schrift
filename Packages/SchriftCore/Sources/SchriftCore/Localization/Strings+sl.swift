@@ -51,7 +51,7 @@ enum Strings_sl {
         .common_loading: "Nalaganje",
         .common_load_more_failed: "Več ni bilo mogoče naložiti",
         .common_try_again: "Poskusi znova",
-        .create_needs_online: "Pojdite na splet, da ustvarite stran.",
+        .create_needs_online: "Pojdite na splet, da ustvarite dokument.",
         .search_results_one: "%d rezultat",
         .search_results_other: "%d rezultatov",
         .search_results_two: "%d rezultata",
@@ -59,7 +59,7 @@ enum Strings_sl {
 
         // Offline banner (common chrome)
         .offline_status: "Brez povezave",
-        .offline_note: "Vsi dokumenti, shranjeni v tej napravi",
+        .offline_note: "Odprti dokumenti so na voljo brez povezave",
 
         // Home
         .home_title: "Schrift",
@@ -73,7 +73,10 @@ enum Strings_sl {
         .home_newdoc: "Nov dokument",
         .home_dismiss_error: "Skrij napako",
         .home_select_document: "Izberite dokument",
+        .history_back: "Nazaj",
+        .history_forward: "Naprej",
         .home_error_load: "Dokumentov ni bilo mogoče naložiti. Povlecite za osvežitev in poskusite znova.",
+        .mac_home_error_load: "Dokumentov ni bilo mogoče naložiti.",
         .home_error_search: "Iskanje ni uspelo. Poskusite znova.",
         .home_error_create: "Dokumenta ni bilo mogoče ustvariti. Poskusite znova.",
 
@@ -87,7 +90,6 @@ enum Strings_sl {
         .search_quick_empty: "Pripeti dokumenti bodo prikazani tukaj.",
         .search_empty_title: "Ni najdenih dokumentov",
         .search_empty_body: "Nič se ne ujema z \u{201C}%@\u{201D}. Poskusite z drugim naslovom ali ključno besedo.",
-        .search_offline_explanation: "Iskanje je na voljo s spletno povezavo.",
         .search_offline_local_only: "Samo rezultati iz te naprave",
         .search_on_this_device: "V tej napravi",
         .versions_offline_explanation: "Zgodovina različic je na voljo s spletno povezavo.",
@@ -108,7 +110,7 @@ enum Strings_sl {
         .shared_empty_title: "Z vami še ni nič deljeno",
         .shared_error_load: "Deljenih dokumentov ni bilo mogoče naložiti. Preverite povezavo in poskusite znova.",
         .reach_restricted: "Omejeno",
-        .reach_connected: "Povezano",
+        .reach_connected: "Organizacija",
         .reach_public: "Javno",
 
         // DocRow (design-system component)
@@ -193,9 +195,10 @@ enum Strings_sl {
         .share_members_two: "Deljeno z %d osebama",
         .share_members_few: "Deljeno s %d osebami",
         .share_add_people: "Dodaj osebe",
+        .share_invite_role_title: "Povabi %@",
         .share_no_people_found: "Ni najdenih oseb",
-        .share_link_parameters: "Parametri povezave",
-        .share_change_link_access: "Spremeni dostop do povezave",
+        .share_link_parameters: "Dostop do povezave",
+        .share_change_link_access: "Dostop do povezave",
         .share_copy_link: "Kopiraj povezavo",
         .share_change_role: "Spremeni vlogo",
         .share_remove: "Odstrani",
@@ -209,6 +212,7 @@ enum Strings_sl {
         .share_role_owner: "Lastnik",
         .share_role_pending: "%@ (na čakanju)",
         .share_error_load: "Članov ni bilo mogoče naložiti. Povlecite za osvežitev in poskusite znova.",
+        .mac_share_error_load: "Članov ni bilo mogoče naložiti.",
         .share_error_search: "Iskanje ni uspelo. Poskusite znova.",
         .share_error_invite: "Člana ni bilo mogoče dodati. Poskusite znova.",
         .share_error_update_role: "Vloge ni bilo mogoče posodobiti. Poskusite znova.",
@@ -342,6 +346,7 @@ enum Strings_sl {
         .editor_video_external: "Zunanji video · Tapnite za nalaganje",
         .editor_video_external_a11y: "Zunanji video z %@. Tapnite za nalaganje.",
         .editor_attachment_downloading: "Prenašanje…",
+        .editor_attachment_download_failed: "Prenos ni uspel",
         .editor_attachment_failed_retry: "Prenos ni uspel · Tapnite za ponoven poskus",
         .editor_attachment_offline: "Na voljo, ko boste povezani",
         .editor_attachment_a11y: "Priloga: %@. %@",
@@ -376,6 +381,7 @@ enum Strings_sl {
         .profile_title: "Profil",
         .settings_title: "Nastavitve",
         .mac_sidebar_documents: "Dokumenti",
+        .mac_reload: "Znova naloži",
         .profile_user: "Uporabnik",
         .profile_prefs: "Nastavitve",
         .profile_prefs_footer:
@@ -497,8 +503,8 @@ enum Strings_sl {
         .attachments_empty_body: "Tukaj so prikazane datoteke, priložene dokumentom, ki ste jih odprli v tej napravi.",
         .profile_version: "Različica",
         .profile_sign_out: "Odjava",
-        .profile_disconnect_title: "Prekinem povezavo z %@?",
-        .profile_disconnect: "Prekini povezavo",
+        .profile_disconnect_title: "Se odjavim iz Schrifta in iz %@?",
+        .profile_disconnect: "Odjava na obeh mestih",
         .profile_disconnect_body: "Za ponovno povezavo se boste morali znova prijaviti.",
 
         // Appearance picker

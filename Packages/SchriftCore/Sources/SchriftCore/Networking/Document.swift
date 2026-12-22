@@ -37,15 +37,22 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     var partialUpdate: Bool = false
     public var destroy: Bool = false
     var linkConfiguration: Bool = false
-    var accessesManage: Bool = false
+    /// May manage this document's accesses — what the Share sheet's role pickers and invite
+    /// are offered behind.
+    public var accessesManage: Bool = false
     var favorite: Bool = false
     var duplicate: Bool = false
-    var childrenCreate: Bool = false
+    /// May file a sub-page under this document.
+    public var childrenCreate: Bool = false
     public var mention: Bool = false
+    /// May move this document elsewhere in the tree — its own right on the server, granted to an
+    /// owner or an administrator and **not** implied by `update`: an editor may edit a page it
+    /// may not move.
+    public var move: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case update, partialUpdate, destroy, linkConfiguration, accessesManage, favorite, duplicate, childrenCreate,
-            mention
+            mention, move
     }
 
     public init() {}
@@ -61,6 +68,9 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
         childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
         mention = try container.decodeIfPresent(Bool.self, forKey: .mention) ?? false
+        // A row cached before `move` was read lacks the key; the server grants both to the same
+        // owners and admins, so it answers for it until the next fetch.
+        move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? accessesManage
     }
 }
 
@@ -79,7 +89,9 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let path: String
     public let createdAt: Date
     public let updatedAt: Date
-    let userRole: DocumentRole?
+    /// The signed-in account's own role on this document, when the server names one: only an
+    /// owner may grant ownership, which is what gates the invite picker's Owner role.
+    public let userRole: DocumentRole?
     public let creator: UUID?
 
     public init(

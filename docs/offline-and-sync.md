@@ -510,8 +510,9 @@ stays classic and syncs through the classic replay.
 > documents cached on the device — Home's account-stamped lists, the cached sub-pages
 > of those documents and, for body text, their cached content — before and without the
 > server, then merges the server's rows in when they arrive. Offline it makes no
-> request and says its results are from this device only; the iPad inline field is
-> still the server's search and stays disabled.
+> request and says its results are from this device only. The regular-width sidebar's
+> inline field does the same (`HomeViewModel.searchOnDevice`): offline it answers from
+> that same on-device set, keeps the same account scoping and says so under the field.
 > Work Offline still does **not** hold saves: the write-ahead draft and conflict
 > checks remain the durability guarantee. Reads are withheld; save/replay behavior
 > is unchanged. A satisfied network path does not promise a usable server, so
@@ -1714,9 +1715,12 @@ data, where the shape is a tree only by construction.
 **Synthetic `Document`s never enter a persisted metadata cache.**
 `localDocument(from:)` fills the server-owned fields with inert placeholders
 (`path: ""`, `depth: 1`, `numchild: 0`) and claims only locally-true abilities
-(update/partialUpdate — `destroy` stays false even
-though the local-delete branch shipped, because nothing consults these abilities
-to decide what to offer: the sheet asks `isLocalDocument`). A list load replaces its array *and* its cache
+(update/partialUpdate — `move`, `destroy` and `childrenCreate` stay false even though all
+three work on this device, because the affordances ask `isLocalDocument` **for that row**
+first and then these abilities; the dictionary keeps its one meaning). Asking per row is not
+a detail: a sub-page created here is exactly the row whose dictionary says no to all three,
+so a constant `false` at the Subpages list or the Pages drawer took their Move and Delete
+away (`EditorViewModel.isLocalDocument(_:)`, `PagesTreeViewModel.isLocalDocument(_:)`). A list load replaces its array *and* its cache
 entry wholesale, so a locally-inserted row would vanish on the next fetch — lists
 merge at **read** time via `mergedWithLocalDocuments(fetched:local:)` instead,
 whose id de-duplication is a cheap guard against overlapping lists and
@@ -1725,11 +1729,13 @@ whose id de-duplication is a cheap guard against overlapping lists and
 id filter can match them; `pendingLocalDocuments` withholds a checkpointed record
 instead. It also overlays the draft's title, so a document renamed since it was
 minted does not read "Untitled document" in every list.
-`abilities.childrenCreate` is false, and **nothing reads it** — creating a sub-page under
-a local parent works (it mints a second record, which the replay sends once the parent has
-a server id), and the affordances decide that for themselves. It stays false because this
-dictionary means one thing throughout: *what the server would allow for this id*, and a
-`POST documents/{local-uuid}/children/` is a 404.
+`abilities.childrenCreate` is false, and it is read for **server** documents only: a
+sub-page under a local parent works (it mints a second record, which the replay sends once
+the parent has a server id), so every affordance adds `isLocalDocument ||` in front of it —
+and where there is **no** row to ask at all, it now adds nothing: a missing source row hides
+Add a subpage, Move and Delete alike, the same fail-closed reading the Share sheet's invite
+makes. It stays false because this dictionary means one thing throughout: *what the server
+would allow for this id*, and a `POST documents/{local-uuid}/children/` is a 404.
 
 **Protection and permission are separate things, and conflating them cost the
 content.** `isPendingCreate` is deliberately *not* origin-scoped: a record minted
@@ -1896,10 +1902,10 @@ already-recorded ghost residual below, not a new one.
   `OptionsViewModel.delete()` short-circuiting for a pending-create id (it
   previously always called the server, which 404s) and the Options sheet hiding the
   rows that address a server copy. `abilities.destroy` was expected to flip to true
-  alongside, and deliberately did not: nothing consults those abilities to decide
-  whether to offer Delete — the sheet asks `isLocalDocument` — so flipping it would
-  change no behaviour while costing the dictionary its one meaning, *what the server
-  would let you do with this id*, which is nothing. And
+  alongside, and deliberately did not: the surfaces ask `isLocalDocument` **before**
+  `abilities.destroy`, so flipping it would change no behaviour while costing the
+  dictionary its one meaning, *what the server would let you do with this id*, which is
+  nothing. And
   that branch is load-bearing, since `discardPendingWork` is what makes the
   replay's mid-POST delete guard fire. **And it needs a third piece: when the
   record carries a `syncedServerID`, the branch must issue the server `DELETE`
@@ -2272,12 +2278,10 @@ ask about — and nowhere else:
   caption reading "syncs when online".
 - **reachable ⇒ terminal `.failed`.** The failure was about the create itself, which is
   how the root path treats the same error. `abilities.childrenCreate` is deliberately
-  **not** consulted: `Document` decodes it `decodeIfPresent(...) ?? false`, so an
-  `abilities` object that merely omits the key is indistinguishable from one denying it
-  — this would be the app's only read of that field, on a route whose serializer it has
-  never depended on, and the repo has already been bitten by exactly that variance with
-  `is_favorite`. Both readings reach the same terminal outcome anyway, so consulting it
-  would buy a distinction the code does not act on.
+  **not** consulted *here*: the replay must not treat "the server never said" as "the
+  server denied", and both readings reach the same terminal outcome anyway — consulting it
+  would buy a distinction the code does not act on. (The UI's Add a subpage *is* gated on
+  that field, where the false negative costs an affordance rather than a document.)
 - **unanswerable (transport, 5xx) ⇒ retry.** "I couldn't ask" must never read as "it
   isn't there".
 
@@ -3012,9 +3016,9 @@ save success (coordinator) ──▶ write cache (markdown+title, syncedAt = now
 delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ removeAll()
 ```
 
-**Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — as a WatchConnectivity file transfer (`WatchSyncService`). It is sent when Home's lists change and when the app goes to the background, only when the content changed, and only while the recents list on screen was fetched for the signed-in account (and again once the account is known at launch or after a re-login); a snapshot asked for before the session activates is sent once it can be, and a failed transfer is retried up to three times. Sign-out and a re-login send a cleared snapshot (sign-out asks again once the account id is gone, in case anything was sent in between). The watch (`WatchSnapshotStore`) saves what it keeps before the transfer callback returns: a clear always wins, any other snapshot only when it is later than the one held (a held clear included), so a late transfer cannot bring a signed-out account back. The snapshot carries no session cookie or token, and the watch never fetches from the server.
+**Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — as a WatchConnectivity file transfer (`WatchSyncService`). It is sent when Home's lists change, when a document's body lands in the content cache (`DocumentSaveCoordinator.contentCacheWrites`: a save that landed, or a page an editor just opened and cached; coalesced for 3 seconds while the app is active and sent at once in the background, `followContentCacheWrites`), after an applied watch tick's save settles, and when the app goes to the background — there after awaiting `NativeSessionRegistry.drainAll()` and the saves it put on the wire (`awaitSavesOnTheWire`, at most 20 seconds) inside a `UIApplication` background assertion, so what was typed a moment before locking reaches the watch instead of the text before it, except offline, where `followContentCacheWrites` sends it once the retry lands (`sendWatchSnapshotWhenDrained`, which asks the account guards again after that await because a sign-out can land during it). It is sent only when the content changed, and only while the recents list on screen was fetched for the signed-in account (and again once the account is known at launch or after a re-login); a snapshot asked for before the session activates is sent once it can be, and a failed transfer is retried up to three times. Sign-out and a re-login send a cleared snapshot (sign-out asks again once the account id is gone, in case anything was sent in between). The watch (`WatchSnapshotStore`) saves what it keeps before the transfer callback returns: a clear always wins, any other snapshot only when it is later than the one held (a held clear included), so a late transfer cannot bring a signed-out account back. The snapshot carries no session cookie or token, and the watch never fetches from the server.
 
-**Watch ticks.** In a document the snapshot says can be ticked (`canTick`: the account may edit it **and** the iPhone already holds a local replica of it), a checklist line on the watch is a button: a tap flips the shown state at once and queues a `WatchTick` (the item's ordinal among the document's checklist items, its plain text, how many items the watch saw, and the wanted state) in `watch-pending-ticks.json` beside the snapshot, then sends it with `transferUserInfo` — the system holds it until the iPhone is reachable. A pending line shows a small schedule glyph and says "pending" to VoiceOver; the pending list is recomputed with `watchPendingTicks` whenever a snapshot is kept, so a tick clears when the snapshot already shows its state, its item is gone, the document can no longer be ticked, or it is older than 24 hours (the iPhone drops those too). The iPhone persists each received tick (`PendingWatchTickStore`, one JSON file in Application Support, excluded from backups, with the server it arrived for) before the callback returns and drains it (`WatchTickApplier`): a tick for another account or another server, or one older than 24 hours, is dropped. A tick never creates a replica — it only ever writes a document this account already has one of, so it cannot skip the editor's typing gates or race the editor's own first seed. The replica is leased headlessly, the item is resolved by ordinal while its text still matches (and the text is unique, or the item count is unchanged), else by unique text, and one `checked` prop is written through the same journal and save path as an editor's edit — so concurrent edits merge and the write is gated by `abilities.update`, never by the watch's `canTick`. A tick whose item is gone, ambiguous, already matching, or refused by a known reader is dropped; a transient failure (a busy lease, ownership that needs repair, no answer about the document) keeps it for the next drain, which runs on container appear, on arrival, on reconnect and after a re-login. After an applied tick's save settles, the iPhone sends a fresh snapshot so the watch's pending mark clears without waiting for another list change. Sign-out clears the store with the rest of the account's data; a tick the system delivers after that is kept without a server and drained by the next sign-in, which drops it unless it is the same account.
+**Watch ticks.** In a document the snapshot says can be ticked (`canTick`: the account may edit it **and** the iPhone already holds a local replica of it), a checklist line on the watch is a button across the row's full width (so the box, the words and the space beside them all take the tap): a tap flips the shown state at once, ticks a selection haptic for that person's own tap — never for a value a newer snapshot changed — and queues a `WatchTick` (the item's ordinal among the document's checklist items, its plain text, how many items the watch saw, and the wanted state) in `watch-pending-ticks.json` beside the snapshot, then sends it with `transferUserInfo` — the system holds it until the iPhone is reachable. A pending line shows a small schedule glyph and says "pending" to VoiceOver; the pending list is recomputed with `watchPendingTicks` whenever a snapshot is kept, so a tick clears when the snapshot already shows its state, its item is gone, the document can no longer be ticked, or it is older than 24 hours (the iPhone drops those too). A done item is struck through; a line the snapshot says cannot be ticked stays plain text with no tap target and no haptic. The iPhone persists each received tick (`PendingWatchTickStore`, one JSON file in Application Support, excluded from backups, with the server it arrived for) before the callback returns and drains it (`WatchTickApplier`): a tick for another account or another server, or one older than 24 hours, is dropped. A tick never creates a replica — it only ever writes a document this account already has one of, so it cannot skip the editor's typing gates or race the editor's own first seed. The replica is leased headlessly, the item is resolved by ordinal while its text still matches (and the text is unique, or the item count is unchanged), else by unique text, and one `checked` prop is written through the same journal and save path as an editor's edit — so concurrent edits merge and the write is gated by `abilities.update`, never by the watch's `canTick`. A tick whose item is gone, ambiguous, already matching, or refused by a known reader is dropped; a transient failure (a busy lease, ownership that needs repair, no answer about the document) keeps it for the next drain, which runs on container appear, on arrival, on reconnect and after a re-login. After an applied tick's save settles, the iPhone sends a fresh snapshot so the watch's pending mark clears without waiting for another list change. Sign-out clears the store with the rest of the account's data; a tick the system delivers after that is kept without a server and drained by the next sign-in, which drops it unless it is the same account.
 
 ## Error handling
 
@@ -3061,11 +3065,12 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
   over editing or clearing unrelated action/save errors. Physical disconnect or
   Work Offline immediately ends an uncached spinner. The open's tail is guarded
   so an old response cannot stop a newer reconnect spinner.
-- Home's iPhone search shortcut, pushed Search field and iPad inline field are
-  unavailable offline with visible and accessibility explanations. Search is
-  server-backed: retained results/recent terms are not an offline index. Home
-  continues to show its cached document list while inline search is withheld.
-  Search/Quick Access/Version history also suppress requests at the VM boundary.
+- Search is server-backed online and device-backed offline. The pushed Search field and
+  the regular-width sidebar's inline field both keep working offline against this
+  device's documents and say the results are from this device only; retained server
+  results and recent terms are never used as an offline index. Their view models
+  suppress the request at that boundary (`searchOnDevice`), as Quick Access and
+  Version history suppress theirs.
 - Shared `OnlineAvailability.Token` captures network-path and Work Offline
   revisions. Response guards combine that token with request generations, so
   stale results/content/errors cannot land across offline → reconnect, including
@@ -3108,7 +3113,9 @@ XCTest, mirroring the source tree. New/updated:
   classic without a request; reconnect drains it and transitions to native; conflict
   keep-server/keep-mine, retry and discard.
 - `NativeEditorActivationTests` — first open shows native without waiting for the
-  offline cache refresh; a late refresh does not advance the baseline or clobber a
+  offline cache refresh; a stored Docs 6 config asks for the document without waiting
+  for `/config/`, while one with nothing stored still waits for it; a first open builds
+  one native surface; a late refresh does not advance the baseline or clobber a
   pending title; a deferred refresh skips the cache write while a save is in flight.
 - `DocumentSaveCoordinatorConflictTests` / `…ReplayTests` / `…NativeRetryTests` —
   the conflict hold, draft replay and native retry/backoff.

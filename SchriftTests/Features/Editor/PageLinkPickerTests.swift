@@ -61,14 +61,16 @@ final class PageLinkPickerTests: XCTestCase {
             [new.id, middle.id, old.id])
     }
 
-    func testTheCurrentDocumentUntitledDocumentsAndRepeatsAreExcluded() {
+    func testTheCurrentDocumentAndRepeatsAreExcluded() {
         let current = document("Release notes", id: currentID)
         let untitled = document(nil)
         let blank = document("   ")
         let shared = document("Release plan")
         let ranked = rankedPageLinkCandidates(
             query: "", documents: [current, untitled, blank, shared, shared], excluding: currentID)
-        XCTAssertEqual(ranked.map(\.id), [shared.id])
+        // Untitled pages are offered for an empty query (see below); the current page and repeats never.
+        XCTAssertEqual(Set(ranked.map(\.id)), [untitled.id, blank.id, shared.id])
+        XCTAssertEqual(ranked.count, 3)
     }
 
     func testTheFirstCopyOfARepeatedDocumentWins() {
@@ -138,6 +140,26 @@ final class PageLinkPickerTests: XCTestCase {
 
         let ranked = rankedPageLinkCandidates(
             query: "", documents: [strippedOnly, dirty, oversized], excluding: currentID)
-        XCTAssertEqual(ranked.map(\.id), [oversized.id, dirty.id])
+        XCTAssertEqual(Set(ranked.map(\.id)), [strippedOnly.id, dirty.id, oversized.id])
+    }
+
+    /// **An untitled page is offered while nothing is typed**, which is where a page just created
+    /// sits: leaving it out made it impossible to link to. It has no words to match, so a query
+    /// does not find it.
+    func testAnUntitledPageIsOfferedOnlyForAnEmptyQuery() {
+        let untitled = document(nil, updatedAt: 100)
+        let whitespace = document("   ", updatedAt: 50)
+        let named = document("Plan 2026", updatedAt: 0)
+
+        XCTAssertEqual(
+            rankedPageLinkCandidates(
+                query: "", documents: [untitled, whitespace, named], excluding: currentID
+            ).map(\.id),
+            [untitled.id, whitespace.id, named.id])
+        XCTAssertEqual(
+            rankedPageLinkCandidates(
+                query: "plan", documents: [untitled, whitespace, named], excluding: currentID
+            ).map(\.id),
+            [named.id])
     }
 }

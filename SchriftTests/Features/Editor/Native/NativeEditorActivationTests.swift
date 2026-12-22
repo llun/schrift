@@ -62,6 +62,119 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         guard case .native = open.route else { return XCTFail("a fresh install must open the native route") }
     }
 
+    /// A stored answer that proves Docs 6 decides what the open asks it (the route and the org):
+    /// the document request goes out while `/config/` is still in flight, and the refresh lands
+    /// beside it.
+    func testStoredDocs6ConfigAsksForTheDocumentWithoutWaitingForConfig() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        let configGate = MockURLProtocol.ResponseGate()
+        server.configGate = configGate
+        server.install()
+        ServerConfigStore(userDefaults: env.defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: env.model.client.serverOrigin)
+
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        let opening = Task { await open.open(viewModel: env.model, isOffline: false, canUpdate: true) }
+        await waitUntil { server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/") == 1 }
+        XCTAssertEqual(
+            server.log.count(ofMethod: "GET", urlContaining: "/collaboration/ydoc/"), 1,
+            "stored settings that prove Docs 6 must not hold the document request behind /config/")
+        configGate.open()
+        await opening.value
+        guard case .native = open.route else { return XCTFail("expected a native session") }
+        XCTAssertEqual(
+            server.log.count(ofMethod: "GET", urlContaining: "/config/"), 1,
+            "the stored answer is still refreshed beside the open")
+    }
+
+    /// A stored org the server has since moved from answers an empty page: the open waits for the
+    /// refreshed answer and asks the server's own org instead of opening that empty page.
+    func testStoredOrgTheServerMovedFromOpensTheDocumentFromTheRefreshedOrg() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.collaborationWsUrl = "wss://docs.example.org/collaboration/ws/v1/moved"
+        server.stateOrg = "moved"
+        server.install()
+        ServerConfigStore(userDefaults: env.defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: env.model.client.serverOrigin)
+
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/docs/"), 1)
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/moved/"), 1)
+        XCTAssertFalse(text(session, block: 0).isEmpty, "the page opens with the document, not the empty room")
+    }
+
+    /// A page the moved org no longer holds is refused through the same Django confirmation as a
+    /// first answer: the re-asked state is not a bare request.
+    func testAMovedOrgThatRefusesThePageGoesThroughTheRefusalPath() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.collaborationWsUrl = "wss://docs.example.org/collaboration/ws/v1/moved"
+        server.stateOrg = "moved"
+        server.install()
+        ServerConfigStore(userDefaults: env.defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0"), forServerOrigin: env.model.client.serverOrigin)
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        server.refusingOrg = "moved"
+        server.detailStatus = 404
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        XCTAssertEqual(server.log.count(ofMethod: "GET", urlContaining: "/ydoc/v1/moved/"), 1)
+        guard case .unavailable(.noLongerAvailable) = open.route else {
+            return XCTFail("a refusal Django confirms closes the page, not a failed open: \(open.route)")
+        }
+    }
+
+    /// With nothing stored the open still waits for `/config/`: the document request follows that
+    /// answer, and the answer is stored for the next open.
+    func testOpenWithNothingStoredAsksForConfigBeforeTheDocument() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native = open.route else { return XCTFail("expected a native session") }
+        let config = try XCTUnwrap(server.log.indexOfFirstRequest(method: "GET", urlContaining: "/config/"))
+        let state = try XCTUnwrap(
+            server.log.indexOfFirstRequest(method: "GET", urlContaining: "/collaboration/ydoc/"))
+        XCTAssertLessThan(config, state, "unknown settings are asked for before the document")
+        XCTAssertNotNil(
+            ServerConfigStore(userDefaults: env.defaults).config(forServerOrigin: env.model.client.serverOrigin),
+            "the answer is stored for the next open")
+    }
+
+    /// A first open builds one native surface: the state is projected once, for typability, and
+    /// the text view on screen is the seeded replica's own.
+    func testFirstOpenBuildsOneNativeSurface() async throws {
+        NativeEditorDiagnosticsStore.shared.reset()
+        NativeEditorDiagnosticsStore.shared.setForcedCollection(true)
+        defer {
+            NativeEditorDiagnosticsStore.shared.setForcedCollection(nil)
+            NativeEditorDiagnosticsStore.shared.reset()
+        }
+        let env = makeEnvironment()
+        defer { env.clean() }
+        ServerStub(owner: owner, state: seedState()).install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+        XCTAssertNotNil(session.input, "the seeded surface is the typeable one")
+        XCTAssertEqual(
+            NativeEditorDiagnosticsStore.shared.snapshot().sessions.count, 1,
+            "a first open builds the native text view once")
+    }
+
     func testFirstOpenRecordsStepTimingsOnlyWhenCollectingAndNotOnOwnedReopen() async throws {
         let firstOpenStages: [NativeEditorStage] = [
             .openServerConfig, .openDocumentState, .openOfflineCacheRefresh,
@@ -237,6 +350,9 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await waitUntil {
             env.model.contentCache.content(for: env.documentID)?.markdown == "Fresh server-exported offline text"
         }
+        XCTAssertGreaterThanOrEqual(
+            env.model.saveCoordinator.contentCacheWrites, 1,
+            "the body an open caches is what the watch's next send follows")
         await waitUntil {
             NativeEditorDiagnosticsStore.shared
                 .sessionSummary(for: session.sessionSeq)?
@@ -2815,6 +2931,8 @@ private final class ServerStub: @unchecked Sendable {
     private var _isOffline = false
     private var _releaseVersion = "6.0.0"
     private var _collaborationWsUrl: String?
+    private var _stateOrg: String?
+    private var _refusingOrg: String?
     private var _canUpdate = true
     private var _detailFails = false
     private var _detailStatus = 200
@@ -2827,6 +2945,7 @@ private final class ServerStub: @unchecked Sendable {
     private var _formattedHeaders = ["Content-Type": "application/json"]
     private var _patched: [Data] = []
     private var _titles: [String] = []
+    private var _configGate: MockURLProtocol.ResponseGate?
     private var _stateGate: MockURLProtocol.ResponseGate?
     private var _detailGate: MockURLProtocol.ResponseGate?
     private var _contentGate: MockURLProtocol.ResponseGate?
@@ -2861,6 +2980,11 @@ private final class ServerStub: @unchecked Sendable {
     var formattedUpdatedAt: String? {
         get { locked { _formattedUpdatedAt } }
         set { locked { _formattedUpdatedAt = newValue } }
+    }
+    /// Holds the config route's answer (the open's stored-settings refresh).
+    var configGate: MockURLProtocol.ResponseGate? {
+        get { locked { _configGate } }
+        set { locked { _configGate = newValue } }
     }
     var stateGate: MockURLProtocol.ResponseGate? {
         get { locked { _stateGate } }
@@ -2956,6 +3080,18 @@ private final class ServerStub: @unchecked Sendable {
         get { locked { _collaborationWsUrl } }
         set { locked { _collaborationWsUrl = newValue } }
     }
+    /// The org whose room holds the state; any other org answers an empty page, as the
+    /// collaboration server does for a room nobody writes. Nil serves every org.
+    var stateOrg: String? {
+        get { locked { _stateOrg } }
+        set { locked { _stateOrg = newValue } }
+    }
+    /// An org whose room answers 404 with JSON, as the collaboration server does for a page it
+    /// does not hold.
+    var refusingOrg: String? {
+        get { locked { _refusingOrg } }
+        set { locked { _refusingOrg = newValue } }
+    }
     var patchedUpdates: [Data] { locked { _patched } }
     var titles: [String] { locked { _titles } }
 
@@ -2978,7 +3114,7 @@ private final class ServerStub: @unchecked Sendable {
                 return .init(
                     statusCode: 200, headers: json,
                     body: Data(#"{"RELEASE_VERSION":"\#(releaseVersion)\#(socket)"}"#.utf8),
-                    error: nil)
+                    error: nil, releasedBy: configGate)
             }
             if url.hasSuffix("/users/me/") {
                 return .init(
@@ -2994,7 +3130,12 @@ private final class ServerStub: @unchecked Sendable {
                     }
                     return .init(statusCode: 204, headers: [:], body: Data(), error: nil, releasedBy: patchGate)
                 }
-                let body = try! JSONSerialization.data(withJSONObject: ["doc": mutableState.base64EncodedString()])
+                if let refusingOrg, url.contains("/ydoc/v1/\(refusingOrg)/") {
+                    return .init(statusCode: 404, headers: json, body: Data("{}".utf8), error: nil)
+                }
+                let inRoom = stateOrg.map { url.contains("/ydoc/v1/\($0)/") } ?? true
+                let doc = inRoom ? mutableState.base64EncodedString() : ""
+                let body = try! JSONSerialization.data(withJSONObject: ["doc": doc])
                 return .init(
                     statusCode: stateStatus, headers: stateHeaders, body: body, error: nil, releasedBy: stateGate)
             }

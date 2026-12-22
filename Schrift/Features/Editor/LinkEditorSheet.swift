@@ -36,6 +36,14 @@ struct LinkEditorSheet: View {
 
     private var isEditingExistingLink: Bool { request.span != nil }
 
+    private var canSave: Bool { linkEditorCanSave(url: url) }
+
+    /// The Save button's action, and Return's: Return saves no more than the button does.
+    private func save() {
+        guard canSave else { return }
+        showsURLError = !onSave(label, url)
+    }
+
     var body: some View {
         NavigationStack {
             // Scrollable: two labelled fields with helper/error text plus the
@@ -59,7 +67,10 @@ struct LinkEditorSheet: View {
                                 showsURLError = false
                             }),
                         placeholder: loc[.editor_link_address_placeholder],
-                        error: showsURLError ? loc[.editor_link_address_error] : nil
+                        error: showsURLError ? loc[.editor_link_address_error] : nil,
+                        // The address is what the sheet is for, and on the Mac nothing is focused
+                        // when it opens: without this the field has to be clicked before typing.
+                        autoFocus: DocsPlatform.isMac
                     )
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -81,6 +92,9 @@ struct LinkEditorSheet: View {
                         .padding(.top, DocsSpacing.space2xs)
                     }
                 }
+                // On the Mac Return saves from either field, as the Save button does; touch keeps
+                // Return as the keyboard's own.
+                .onSubmit { if DocsPlatform.isMac { save() } }
                 .padding(DocsSpacing.gutter)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,17 +104,21 @@ struct LinkEditorSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(loc[.common_cancel], action: onCancel)
+                        .keyboardShortcut(DocsPlatform.isMac ? .cancelAction : nil)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditingExistingLink ? loc[.editor_link_save] : loc[.editor_link_add]) {
-                        showsURLError = !onSave(label, url)
-                    }
-                    .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(isEditingExistingLink ? loc[.editor_link_save] : loc[.editor_link_add], action: save)
+                        .disabled(!canSave)
                 }
             }
         }
         .presentationDetents([.medium])
     }
+}
+
+/// Whether the link sheet's Save — and therefore its Return key — acts: an address was entered.
+func linkEditorCanSave(url: String) -> Bool {
+    !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 }
 
 #Preview("Add") {

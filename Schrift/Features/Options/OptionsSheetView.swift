@@ -72,7 +72,8 @@ struct OptionsSheetView: View {
                             isLocalDocument: viewModel.isLocalDocument,
                             isOffline: availability.isOffline,
                             canOpenOutline: onOutline != nil,
-                            canShare: onShare != nil),
+                            canShare: onShare != nil,
+                            abilities: viewModel.abilities),
                         id: \.kind
                     ) { action in
                         row(for: action)

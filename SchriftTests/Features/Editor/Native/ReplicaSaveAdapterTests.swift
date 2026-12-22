@@ -485,6 +485,9 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertEqual(cached.title, "Updated Native Doc")
         XCTAssertTrue(cached.markdown.contains("xOne"), "expected saved Markdown shadow in content cache")
         XCTAssertNil(cached.serverUpdatedAt, "void native save must leave serverUpdatedAt nil")
+        XCTAssertGreaterThanOrEqual(
+            f.coordinator.contentCacheWrites, 1,
+            "the body a save lands with is what the watch's next send follows")
     }
 
     func testKeepMineUnderAnotherAccountLeavesTheNativeDraftAndConflictUntouched() async throws {

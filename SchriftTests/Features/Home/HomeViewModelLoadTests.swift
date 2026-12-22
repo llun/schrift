@@ -654,7 +654,7 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
 
         _ = await viewModel.createDocument()
 
-        XCTAssertEqual(viewModel.recentDocuments.map(\.title), ["Untitled document"], "a local row still shows")
+        XCTAssertEqual(viewModel.recentDocuments.map(\.title), [""], "a local row still shows")
     }
 
     /// The first fetch on this server replaces the other server's list in the shared key, and the

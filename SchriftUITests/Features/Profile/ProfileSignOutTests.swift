@@ -1,7 +1,8 @@
 import XCTest
 
-/// Profile's Sign out goes through the server row's "Disconnect from <host>?" alert: signing out
-/// removes this device's cached pages and files, so one tap must not do it.
+/// Profile's Sign out goes through one confirmation: it signs out of Schrift and of the server's
+/// web session, and removes this device's cached pages and files, so one tap must not do it. The
+/// server row above it is information only — it no longer raises this alert.
 @MainActor
 final class ProfileSignOutTests: XCTestCase {
     func testSignOutAsksFirst() {
@@ -9,7 +10,7 @@ final class ProfileSignOutTests: XCTestCase {
         app.launchArguments = ["--offline-controls"]
         app.launch()
         let banner = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Offline. All documents saved on this device")).firstMatch
+            .matching(NSPredicate(format: "label == %@", "Offline. Opened documents are available offline")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         app.absorbFirstTouch(on: banner)
         app.buttons["Profile"].firstMatch.tap()
@@ -25,8 +26,8 @@ final class ProfileSignOutTests: XCTestCase {
         signOut.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts["Disconnect from docs.example.org?"].exists)
-        XCTAssertTrue(alert.buttons["Disconnect"].exists)
+        XCTAssertTrue(alert.staticTexts["Sign out of Schrift and docs.example.org?"].exists)
+        XCTAssertTrue(alert.buttons["Sign out in both places"].exists)
         alert.buttons["Cancel"].tap()
 
         // Cancel closes the alert and leaves Profile as it was.

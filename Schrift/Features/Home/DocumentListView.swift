@@ -9,12 +9,13 @@ struct DocumentListView: View {
     /// When set, the search field becomes a read-only shortcut into Home’s Search screen
     /// (compact width). Left nil at regular width, where the field performs inline search.
     var onSearchTap: (() -> Void)? = nil
-    /// When set, shows a "New doc" nav-bar action that creates and opens a document.
+    /// When set, shows a "New document" nav-bar action that creates and opens a document.
     var onNewDocument: (() -> Void)? = nil
     /// When set, the create-needs-online banner offers a Retry that runs the same
-    /// create-and-open flow as the "New doc" action.
+    /// create-and-open flow as the "New document" action.
     var onRetryCreate: (() -> Void)? = nil
-    /// The document open beside the list (Mac sidebar). Its row is filled, and ↑/↓ move it.
+    /// The document open beside the list (the iPad and Mac sidebar). Its row is filled, and ↑/↓
+    /// move it.
     var selectedDocumentID: UUID? = nil
     /// Opens a page the sidebar's "Add a subpage" just created (title focused). Falls back to
     /// `onSelect`.
@@ -55,16 +56,16 @@ struct DocumentListView: View {
             ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
     }
 
+    /// The inline field searches inline offline too, over the documents on this device — the
+    /// same search the compact shortcut's Search screen makes.
     private var isSearchShown: Bool {
-        !viewModel.availability.isOffline
-            && !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The menu bar's Search documents: the compact shortcut opens Search, the inline field takes
-    /// focus; nil while that field is disabled offline.
+    /// focus.
     private var searchDocumentsCommand: (() -> Void)? {
         if let onSearchTap { return onSearchTap }
-        if viewModel.availability.isOffline { return nil }
         return { searchFocusRequest += 1 }
     }
 
@@ -81,9 +82,10 @@ struct DocumentListView: View {
 
                 Group {
                     if let errorKey = viewModel.errorKey {
+                        let error = loadErrorPresentation(for: errorKey)
                         HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
                             VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
-                                Text(loc[errorKey])
+                                Text(loc[error.textKey])
                                     .font(DocsFont.footnote)
                                     .foregroundStyle(theme.colors.danger)
                                 if let errorDetail = viewModel.errorDetail {
@@ -93,7 +95,12 @@ struct DocumentListView: View {
                                 }
                             }
                             Spacer(minLength: 0)
-                            if viewModel.errorKey == .create_needs_online, let onRetryCreate {
+                            if error.canRetry {
+                                // The Mac has no pull to refresh: the same load, as a button.
+                                DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                                    Task { await viewModel.refresh() }
+                                }
+                            } else if viewModel.errorKey == .create_needs_online, let onRetryCreate {
                                 DocsButton(
                                     title: loc[.common_retry], variant: .secondary, size: .small,
                                     action: onRetryCreate)
@@ -112,7 +119,7 @@ struct DocumentListView: View {
                         .padding(.bottom, DocsSpacing.spaceXS)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                         .announcedToVoiceOver(
-                            viewModel.errorDetail.map { "\(loc[errorKey]). \($0)" } ?? loc[errorKey])
+                            viewModel.errorDetail.map { "\(loc[error.textKey]). \($0)" } ?? loc[error.textKey])
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -215,6 +222,11 @@ struct DocumentListView: View {
         .onDisappear { isOnScreen = false }
         .focusedSceneValue(\.newDocument, isOnScreen && !viewModel.isCreatingDocument ? onNewDocument : nil)
         .focusedSceneValue(\.searchDocuments, isOnScreen ? searchDocumentsCommand : nil)
+        .focusedSceneValue(
+            \.reloadScreen,
+            reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {
+                Task { await viewModel.refresh() }
+            })
     }
 
     @ViewBuilder
@@ -246,13 +258,12 @@ struct DocumentListView: View {
                     text: $viewModel.searchQuery, placeholder: loc[.home_search_documents],
                     focusRequest: searchFocusRequest
                 )
-                .disabled(viewModel.availability.isOffline)
-                .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_explanation] : "")
+                .accessibilityHint(viewModel.availability.isOffline ? loc[.search_offline_local_only] : "")
             }
-            // The inline field is the server's search and stays unavailable offline; the compact
-            // shortcut opens the Search screen, which searches this device instead.
+            // The inline field is the server's search online and this device's offline, so it
+            // stays usable either way; offline it says which of the two it is answering from.
             if viewModel.availability.isOffline, onSearchTap == nil {
-                Text(loc[.search_offline_explanation])
+                Text(loc[.search_offline_local_only])
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.textSecondary)
                     .transition(.opacity)
@@ -374,8 +385,8 @@ struct DocumentListView: View {
     private func presentation(
         _ document: Document, isLocal: Bool, isPendingDelete: Bool
     ) -> RowPresentation {
-        let parts = docTitleParts(document.title)
-        let title = parts.title.isEmpty ? loc[.common_untitled] : parts.title
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let title = parts.title
         let excerpt = docRowExcerptText(document.excerpt)
         let date = documentRowDate(document, locale: loc.locale)
         let pageCountLabel = docRowPageCountLabel(document.numchild, loc: loc)
@@ -427,6 +438,7 @@ struct DocumentListView: View {
             isLocalDocument: isLocal,
             isFavorite: document.isFavorite,
             offersPin: true,
+            abilities: document.abilities,
             keepLabel: loc[.pending_delete_undo],
             pinLabel: loc[.options_pin],
             unpinLabel: loc[.options_unpin],
@@ -484,12 +496,13 @@ struct DocumentListView: View {
         // On the Mac sidebar Add a subpage leads: `SwipeRevealRow` turns these into the row's
         // right-click menu and its VoiceOver actions there.
         let actions =
-            addSubpageAction(under: document, isPendingDelete: isPendingDelete)
+            addSubpageAction(under: document, isLocalDocument: isLocal, isPendingDelete: isPendingDelete)
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: isLocal,
                 isFavorite: document.isFavorite,
                 offersPin: true,
+                abilities: document.abilities,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -523,9 +536,15 @@ struct DocumentListView: View {
         }
     }
 
-    /// Add a subpage, for a row's actions in the Mac sidebar; none elsewhere or while a delete is queued.
-    private func addSubpageAction(under document: Document, isPendingDelete: Bool) -> [SwipeRevealAction] {
-        guard let tree, !isPendingDelete else { return [] }
+    /// Add a subpage, for a row's actions in the Mac sidebar; none elsewhere, while a delete is
+    /// queued, or where the server says this document cannot take a child (`childrenCreate` — a
+    /// read-only page). A locally-created document keeps it: a sub-page under a local parent
+    /// mints a second record the replay sends once the parent has a server id, which is why the
+    /// record's own dictionary says false.
+    private func addSubpageAction(
+        under document: Document, isLocalDocument: Bool, isPendingDelete: Bool
+    ) -> [SwipeRevealAction] {
+        guard let tree, !isPendingDelete, isLocalDocument || document.abilities.childrenCreate else { return [] }
         return [
             SwipeRevealAction(id: "subpage", icon: .add, label: loc[.editor_add_subpage]) {
                 addSubpage(under: document, tree: tree)
@@ -536,12 +555,14 @@ struct DocumentListView: View {
     /// A subpage's right-click menu: Add a subpage, Move and Delete (no Pin: the row shows none).
     private func subpageActions(_ document: Document, tree: PagesTreeViewModel) -> [SwipeRevealAction] {
         let isPendingDelete = tree.isDeletePending(document)
-        return addSubpageAction(under: document, isPendingDelete: isPendingDelete)
+        let isLocal = viewModel.isLocalDocument(document)
+        return addSubpageAction(under: document, isLocalDocument: isLocal, isPendingDelete: isPendingDelete)
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
-                isLocalDocument: viewModel.isLocalDocument(document),
+                isLocalDocument: isLocal,
                 isFavorite: document.isFavorite,
                 offersPin: false,
+                abilities: document.abilities,
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -582,7 +603,7 @@ struct DocumentListView: View {
                 accessibilityLabel: row.label,
                 onOpen: open
             )
-            .swipeActionsContextMenuOnMac(actions) { $0.handler() }
+            .swipeActionsContextMenu(actions) { $0.handler() }
             .accessibilityActions {
                 ForEach(actions) { action in
                     Button(action.label, action: action.handler)

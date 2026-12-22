@@ -330,20 +330,11 @@ struct ProfileScreen: View {
             header: loc[.profile_server],
             footer: loc[.profile_server_footer]
         ) {
-            Button(action: { isConfirmingDisconnect = true }) {
-                ProfileTrailingRow(icon: .dns, title: serverHost) {
-                    HStack(spacing: DocsSpacing.spaceXS) {
-                        Badge(
-                            text: isOfflineOrForced ? loc[.profile_offline] : loc[.profile_connected],
-                            tone: isOfflineOrForced ? .neutral : .success,
-                            dot: true
-                        )
-                        MaterialSymbol(.chevron_right, size: 18)
-                            .foregroundStyle(theme.colors.gray300)
-                    }
-                }
+            let row = profileServerRow(host: serverHost, isOffline: isOfflineOrForced)
+            // Nothing to tap: see `profileServerRow` and the row below, which signs out.
+            ProfileTrailingRow(icon: .dns, title: row.host) {
+                Badge(text: loc[row.statusKey], tone: row.tone, dot: true)
             }
-            .buttonStyle(.plain)
             if let serverVersion = viewModel.serverVersion {
                 ListRow(icon: .deployed_code, title: loc[.profile_server_version], value: serverVersion)
             }
@@ -368,6 +359,24 @@ struct ProfileScreen: View {
                 action: { isConfirmingDisconnect = true })
         }
     }
+}
+
+/// What the Server section's row says — and it says it, nothing more.
+///
+/// The row is **information, not navigation**: it used to wear a chevron and ask "Disconnect
+/// from …?" when tapped, which reads as a screen to open and then asks to sign you out. There
+/// is nothing here to tap, because a model with no action cannot be given one by accident;
+/// signing out has its own row, where it is expected.
+struct ProfileServerRowModel: Equatable {
+    let host: String
+    let statusKey: L10nKey
+    let tone: BadgeTone
+}
+
+func profileServerRow(host: String, isOffline: Bool) -> ProfileServerRowModel {
+    ProfileServerRowModel(
+        host: host, statusKey: isOffline ? .profile_offline : .profile_connected,
+        tone: isOffline ? .neutral : .success)
 }
 
 #Preview {

@@ -49,13 +49,13 @@ enum Strings_pt {
         .common_loading: "A carregar",
         .common_load_more_failed: "Não foi possível carregar mais",
         .common_try_again: "Tentar novamente",
-        .create_needs_online: "Fique online para criar uma página.",
+        .create_needs_online: "Fique online para criar um documento.",
         .search_results_one: "%d resultado",
         .search_results_other: "%d resultados",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Todos os documentos guardados neste dispositivo",
+        .offline_note: "Os documentos abertos ficam disponíveis offline",
 
         // Home
         .home_title: "Schrift",
@@ -69,7 +69,10 @@ enum Strings_pt {
         .home_newdoc: "Novo documento",
         .home_dismiss_error: "Ignorar erro",
         .home_select_document: "Selecionar um documento",
+        .history_back: "Anterior",
+        .history_forward: "Seguinte",
         .home_error_load: "Não foi possível carregar os documentos. Puxe para atualizar e tente novamente.",
+        .mac_home_error_load: "Não foi possível carregar os documentos.",
         .home_error_search: "A pesquisa falhou. Tente novamente.",
         .home_error_create: "Não foi possível criar um documento. Tente novamente.",
 
@@ -83,7 +86,6 @@ enum Strings_pt {
         .search_quick_empty: "Os documentos fixados aparecerão aqui.",
         .search_empty_title: "Nenhum documento encontrado",
         .search_empty_body: "Nada corresponde a \u{201C}%@\u{201D}. Tente outro título ou palavra-chave.",
-        .search_offline_explanation: "A pesquisa está disponível quando estiver online.",
         .search_offline_local_only: "Apenas resultados deste dispositivo",
         .search_on_this_device: "Neste dispositivo",
         .versions_offline_explanation: "O histórico de versões está disponível quando estiver online.",
@@ -103,7 +105,7 @@ enum Strings_pt {
         .shared_error_load:
             "Não foi possível carregar os documentos partilhados. Verifique a sua ligação e tente novamente.",
         .reach_restricted: "Restrito",
-        .reach_connected: "Ligado",
+        .reach_connected: "Organização",
         .reach_public: "Público",
 
         // DocRow (design-system component)
@@ -183,9 +185,10 @@ enum Strings_pt {
         .share_members_one: "Partilhado com %d pessoa",
         .share_members_other: "Partilhado com %d pessoas",
         .share_add_people: "Adicionar pessoas",
+        .share_invite_role_title: "Convidar %@",
         .share_no_people_found: "Nenhuma pessoa encontrada",
-        .share_link_parameters: "Parâmetros do link",
-        .share_change_link_access: "Alterar o acesso do link",
+        .share_link_parameters: "Acesso do link",
+        .share_change_link_access: "Acesso do link",
         .share_copy_link: "Copiar link",
         .share_change_role: "Alterar função",
         .share_remove: "Remover",
@@ -199,6 +202,7 @@ enum Strings_pt {
         .share_role_owner: "Proprietário",
         .share_role_pending: "%@ (Pendente)",
         .share_error_load: "Não foi possível carregar os membros. Puxe para atualizar e tente novamente.",
+        .mac_share_error_load: "Não foi possível carregar os membros.",
         .share_error_search: "A pesquisa falhou. Tente novamente.",
         .share_error_invite: "Não foi possível adicionar o membro. Tente novamente.",
         .share_error_update_role: "Não foi possível atualizar a função. Tente novamente.",
@@ -333,6 +337,7 @@ enum Strings_pt {
         .editor_video_external: "Vídeo externo · Toque para carregar",
         .editor_video_external_a11y: "Vídeo externo de %@. Toque para carregar.",
         .editor_attachment_downloading: "A transferir…",
+        .editor_attachment_download_failed: "Falha na transferência",
         .editor_attachment_failed_retry: "Falha na transferência · Toque para tentar de novo",
         .editor_attachment_offline: "Disponível quando estiver online",
         .editor_attachment_a11y: "Anexo: %@. %@",
@@ -365,6 +370,7 @@ enum Strings_pt {
         .profile_title: "Perfil",
         .settings_title: "Definições",
         .mac_sidebar_documents: "Documentos",
+        .mac_reload: "Recarregar",
         .profile_user: "Usuário",
         .profile_prefs: "Preferências",
         .profile_prefs_footer:
@@ -486,8 +492,8 @@ enum Strings_pt {
         .attachments_empty_body: "Os arquivos anexados aos documentos abertos neste dispositivo aparecem aqui.",
         .profile_version: "Versão",
         .profile_sign_out: "Sair",
-        .profile_disconnect_title: "Desconectar de %@?",
-        .profile_disconnect: "Desconectar",
+        .profile_disconnect_title: "Sair do Schrift e de %@?",
+        .profile_disconnect: "Sair dos dois",
         .profile_disconnect_body: "Você precisará entrar novamente para se reconectar.",
 
         // Appearance picker

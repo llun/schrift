@@ -395,9 +395,22 @@ final class NativeEditorSession {
 
     /// The read-only route (PR01): a one-shot projection, no replica session.
     static func inspect(state: Data, interlinkingOrigin: String? = nil) async throws -> NativeEditorSession {
-        let inspected = try await Task.detached {
+        readOnly(try await projection(state: state, interlinkingOrigin: interlinkingOrigin))
+    }
+
+    /// The state's projection with no surface. A writable open only needs `canType` from it, so
+    /// building the read-only surface for that check put a second text view on the main actor on
+    /// every first open. Throws when the bytes cannot be read at all.
+    static func projection(
+        state: Data, interlinkingOrigin: String? = nil
+    ) async throws -> DocumentReplicaSession.Inspection {
+        try await Task.detached {
             try DocumentReplicaSession.inspect(state: state, interlinkingOrigin: interlinkingOrigin)
         }.value
+    }
+
+    /// The read-only surface over an already-decoded projection.
+    static func readOnly(_ inspected: DocumentReplicaSession.Inspection) -> NativeEditorSession {
         let session = NativeEditorSession(
             replica: nil, blocks: inspected.blocks, revision: 0, hasUnsupportedRoot: inspected.hasUnsupportedRoot,
             canType: inspected.canType, unfamiliarContent: inspected.unfamiliarContent,
@@ -1393,14 +1406,26 @@ final class NativeEditorOpen {
             do {
                 guard !Task.isCancelled else { return }
                 var timings = FirstOpenStepTimings()
+                // A stored answer that proves Docs 6 already decides what this open asks it —
+                // the route and the org — so the state request goes out now and `/config/` is
+                // refreshed beside it. With nothing stored, or a stored answer that proves
+                // nothing, the open waits for the server's own answer.
+                let stored = viewModel.saveCoordinator.cachedServerConfig()
+                let storedDecides = stored?.usesCollaborationYDocServer == true
+                let refresh = storedDecides ? Self.refreshServerConfigBesideOpen(viewModel: viewModel) : nil
                 let configStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
-                let config = try await viewModel.client.serverConfig()
-                if let configStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
-                    timings.serverConfigMs =
-                        Double(DispatchTime.now().uptimeNanoseconds &- configStartNs) / 1_000_000.0
+                var config: ServerConfig
+                if storedDecides, let stored {
+                    config = stored
+                } else {
+                    config = try await viewModel.client.serverConfig()
+                    if let configStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
+                        timings.serverConfigMs =
+                            Double(DispatchTime.now().uptimeNanoseconds &- configStartNs) / 1_000_000.0
+                    }
+                    viewModel.saveCoordinator.noteServerConfig(config)
                 }
-                viewModel.saveCoordinator.noteServerConfig(config)
                 guard let self, !Task.isCancelled,
                     self.isCurrent(request: request, viewModel: viewModel, account: account)
                 else { return }
@@ -1418,32 +1443,52 @@ final class NativeEditorOpen {
                 }
                 // Asked beside the state, inside the same fetch.
                 let saveMarker = viewModel.saveCoordinator.saveMarker(documentID: viewModel.documentID)
-                let stateStartNs =
+                var stateStartNs =
                     NativeEditorDiagnosticsStore.shared.isCollecting ? DispatchTime.now().uptimeNanoseconds : nil
                 async let ability = Self.serverAbility(viewModel, asking: canUpdate)
                 let diagnosticsMarker = viewModel.diagnostics?.marker()
                 // A cookie handover moves the sign-in before the cookies: a refusal sent with
                 // another login's cookies says nothing about this account's page.
                 let signIn = viewModel.saveCoordinator.signInIsCurrent?()
-                let state: Data
-                do {
-                    state = try await DocsAPIClient.refusalRead(signIn: signIn) {
-                        try await viewModel.client.collaborationYDocState(
-                            documentID: viewModel.documentID, org: config.collaborationOrg)
+                var state = Data()
+                // The collaboration server answers any org, and an org nobody writes is an empty
+                // page: an empty page fetched on the stored answer waits for the server's own
+                // answer and, when the org moved, is asked again there — through the same refusal
+                // handling. A refresh that fails leaves the stored answer's page.
+                var confirmOrg = refresh
+                while true {
+                    do {
+                        state = try await DocsAPIClient.refusalRead(signIn: signIn) {
+                            try await viewModel.client.collaborationYDocState(
+                                documentID: viewModel.documentID, org: config.collaborationOrg)
+                        }
+                    } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
+                        // The collaboration server's answer, once Django confirms it is about this
+                        // page. The consumer closes the page after its own currency checks.
+                        if !Task.isCancelled, signIn?() != false,
+                            self.isCurrent(request: request, viewModel: viewModel, account: account),
+                            !self.availabilityMoved(viewModel, isOffline: isOffline),
+                            viewModel.mayForgetPageAfterRefusal(),
+                            await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
+                        {
+                            continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
+                            return
+                        }
+                        throw error
                     }
-                } catch let error as DocsAPIError where error == .notFound || error == .forbidden {
-                    // The collaboration server's answer, once Django confirms it is about this page.
-                    // The consumer closes the page after its own currency checks.
-                    if !Task.isCancelled, signIn?() != false,
-                        self.isCurrent(request: request, viewModel: viewModel, account: account),
-                        !self.availabilityMoved(viewModel, isOffline: isOffline),
-                        viewModel.mayForgetPageAfterRefusal(),
-                        await Self.djangoConfirmsRefusal(viewModel, signIn: signIn)
-                    {
-                        continuation.yield(.refused(diagnosticsMarker: diagnosticsMarker))
+                    guard state.isEmpty, let pending = confirmOrg else { break }
+                    confirmOrg = nil
+                    guard let fresh = await pending.value, !Task.isCancelled,
+                        fresh.collaborationOrg != config.collaborationOrg || !fresh.usesCollaborationYDocServer
+                    else { break }
+                    config = fresh
+                    guard fresh.usesCollaborationYDocServer else {
+                        continuation.yield(.unavailable(.openFailed))
                         return
                     }
-                    throw error
+                    if NativeEditorDiagnosticsStore.shared.isCollecting {
+                        stateStartNs = DispatchTime.now().uptimeNanoseconds
+                    }
                 }
                 let answer = await ability
                 if let stateStartNs, NativeEditorDiagnosticsStore.shared.isCollecting {
@@ -1558,9 +1603,9 @@ final class NativeEditorOpen {
         timings: FirstOpenStepTimings? = nil, saveMarker: DocumentSaveCoordinator.SaveMarker? = nil,
         viewModel: EditorViewModel, request: Int, account: UUID?, canUpdate: Bool
     ) async {
-        let session: NativeEditorSession
+        let inspection: DocumentReplicaSession.Inspection
         do {
-            session = try await NativeEditorSession.inspect(
+            inspection = try await NativeEditorSession.projection(
                 state: state, interlinkingOrigin: viewModel.client.serverOrigin)
         } catch {
             guard generation == request else { return }
@@ -1586,6 +1631,9 @@ final class NativeEditorOpen {
         let verified = canUpdate && ability?.writer != false && !denied
         self.canUpdate = verified
         guard let account, let scope, mayType(viewModel) else {
+            // Only a read-only landing shows an inspected surface: a writable one seeds a
+            // replica below, and that replica's own surface is the one text view it builds.
+            let session = NativeEditorSession.readOnly(inspection)
             self.canMention = false
             editUnavailableReason = unavailableReason(
                 for: session, viewModel: viewModel, hasEditAccess: verified, hasAccount: account != nil)
@@ -1599,8 +1647,7 @@ final class NativeEditorOpen {
             route = .native(session)
             return
         }
-        let writable = verified && session.canType
-        session.close()
+        let writable = verified && inspection.canType
         let seeded = await seedReplica(
             state: state, scope: scope, viewModel: viewModel, request: request, account: account,
             writable: writable)
@@ -1630,6 +1677,21 @@ final class NativeEditorOpen {
             startLive(restoredSession, scope: scope, config: config, viewModel: viewModel, writer: ability?.writer)
         } else {
             self.canMention = false
+        }
+    }
+
+    /// Keeps the stored `/config/` answer current beside an open that already had one proving
+    /// Docs 6: that answer decided this open, so nothing waits for the refresh.
+    ///
+    /// An org the server no longer uses answers with an empty page, so the open waits for this
+    /// answer only when the state it fetched is empty.
+    private static func refreshServerConfigBesideOpen(viewModel: EditorViewModel) -> Task<ServerConfig?, Never> {
+        let client = viewModel.client
+        let coordinator = viewModel.saveCoordinator
+        return Task { @MainActor in
+            guard let config = try? await client.serverConfig() else { return nil }
+            coordinator.noteServerConfig(config)
+            return config
         }
     }
 

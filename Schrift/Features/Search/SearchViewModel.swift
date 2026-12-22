@@ -171,8 +171,8 @@ final class SearchViewModel {
     var locale: Locale = .current
     /// Optional: nil simply means "no queued deletions to annotate here", which is what every
     /// existing call site and `#Preview` gets.
-    private let saveCoordinator: DocumentSaveCoordinator?
-    private let signedInUser: SignedInUserStore
+    let saveCoordinator: DocumentSaveCoordinator?
+    let signedInUser: SignedInUserStore
     /// Documents whose deletion landed while a fetch was in flight. That fetch was issued
     /// before the DELETE and still names them, so its results are filtered through this before
     /// being applied or cached — invariant 0b, without cancelling the fetch (which would throw
@@ -248,6 +248,48 @@ final class SearchViewModel {
         guard let saveCoordinator else { return }
         saveCoordinator.cancelPendingDelete(documentID: document.id)
         Task { await saveCoordinator.syncPendingDrafts() }
+    }
+
+    /// The shared delete/pin ladder, the same one Home's rows and the Options sheet go through.
+    private var actions: DocumentActions {
+        DocumentActions(client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
+    }
+
+    /// Whether this row is a document created on this device — the "On this device" section
+    /// holds them by definition, and its Delete drops the record rather than making a request.
+    func isLocalDocument(_ document: Document) -> Bool {
+        actions.isLocalDocument(document.id)
+    }
+
+    /// Whether deleting this row also throws away sub-pages that exist nowhere else, so the
+    /// confirmation can say so.
+    func hasLocalSubpages(_ document: Document) -> Bool {
+        actions.hasLocalSubpages(document.id)
+    }
+
+    /// Delete from a result row. Nothing is removed here: a landed deletion arrives through
+    /// `observeDocumentDeleted`, and a queued one strikes the row through via `isDeletePending`.
+    func deleteDocument(_ document: Document) async {
+        switch await actions.delete(documentID: document.id) {
+        case .deleted, .queued:
+            break
+        case .failed:
+            errorKey = .options_error_delete
+        }
+    }
+
+    /// Pin or unpin from a result row. The pin store renders the answer on every list, so nothing
+    /// here keeps a copy of its own.
+    func toggleFavorite(_ document: Document) async {
+        switch await actions.setFavorite(
+            documentID: document.id, isFavorite: !document.isFavorite, row: document,
+            isOffline: availability.isOffline)
+        {
+        case .queued, .changed:
+            break
+        case .failed:
+            errorKey = .options_error_toggle_favorite
+        }
     }
 
     /// `signInGeneration` is the session the screen loads for (nil keeps the last one reported).

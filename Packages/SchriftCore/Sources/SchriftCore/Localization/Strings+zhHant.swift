@@ -45,13 +45,13 @@ enum Strings_zhHant {
         .common_loading: "正在載入",
         .common_load_more_failed: "無法載入更多",
         .common_try_again: "重試",
-        .create_needs_online: "連線以建立頁面。",
+        .create_needs_online: "連線以建立文件。",
         .search_results_one: "%d 個結果",
         .search_results_other: "%d 個結果",
 
         // Offline banner (common chrome)
         .offline_status: "離線",
-        .offline_note: "所有文件已儲存在此裝置",
+        .offline_note: "已開啟的文件可離線使用",
 
         // Home
         .home_title: "Schrift",
@@ -65,7 +65,10 @@ enum Strings_zhHant {
         .home_newdoc: "新文件",
         .home_dismiss_error: "關閉錯誤",
         .home_select_document: "選擇文件",
+        .history_back: "上一頁",
+        .history_forward: "下一頁",
         .home_error_load: "無法載入文件。下拉重新整理以再試一次。",
+        .mac_home_error_load: "無法載入文件。",
         .home_error_search: "搜尋失敗。請再試一次。",
         .home_error_create: "無法建立文件。請再試一次。",
 
@@ -79,7 +82,6 @@ enum Strings_zhHant {
         .search_quick_empty: "已釘選的文件會顯示在這裡。",
         .search_empty_title: "找不到文件",
         .search_empty_body: "沒有符合 \u{201C}%@\u{201D} 的項目。請嘗試其他標題或關鍵字。",
-        .search_offline_explanation: "連線時可以搜尋。",
         .search_offline_local_only: "僅顯示此裝置上的結果",
         .search_on_this_device: "在此裝置上",
         .versions_offline_explanation: "連線時可以查看版本記錄。",
@@ -98,7 +100,7 @@ enum Strings_zhHant {
         .shared_empty_title: "還沒有與你共用的文件",
         .shared_error_load: "無法載入共用文件。請檢查你的連線並再試一次。",
         .reach_restricted: "受限",
-        .reach_connected: "已連線",
+        .reach_connected: "機構",
         .reach_public: "公開",
 
         // DocRow (design-system component)
@@ -177,9 +179,10 @@ enum Strings_zhHant {
         .share_members_one: "已與 %d 人共用",
         .share_members_other: "已與 %d 人共用",
         .share_add_people: "新增成員",
+        .share_invite_role_title: "邀請 %@",
         .share_no_people_found: "找不到成員",
-        .share_link_parameters: "連結參數",
-        .share_change_link_access: "變更連結存取權",
+        .share_link_parameters: "連結存取權",
+        .share_change_link_access: "連結存取權",
         .share_copy_link: "複製連結",
         .share_change_role: "變更角色",
         .share_remove: "移除",
@@ -193,6 +196,7 @@ enum Strings_zhHant {
         .share_role_owner: "擁有者",
         .share_role_pending: "%@ (待處理)",
         .share_error_load: "無法載入成員。下拉重新整理以再試一次。",
+        .mac_share_error_load: "無法載入成員。",
         .share_error_search: "搜尋失敗。請再試一次。",
         .share_error_invite: "無法新增成員。請再試一次。",
         .share_error_update_role: "無法更新角色。請再試一次。",
@@ -324,6 +328,7 @@ enum Strings_zhHant {
         .editor_video_external: "外部影片 · 點一下載入",
         .editor_video_external_a11y: "來自 %@ 的外部影片。點一下載入。",
         .editor_attachment_downloading: "正在下載…",
+        .editor_attachment_download_failed: "下載失敗",
         .editor_attachment_failed_retry: "下載失敗 · 點一下重試",
         .editor_attachment_offline: "連網後可用",
         .editor_attachment_a11y: "附件：%@。%@",
@@ -356,6 +361,7 @@ enum Strings_zhHant {
         .profile_title: "個人檔案",
         .settings_title: "設定",
         .mac_sidebar_documents: "文件",
+        .mac_reload: "重新載入",
         .profile_user: "使用者",
         .profile_prefs: "偏好設定",
         .profile_prefs_footer:
@@ -474,8 +480,8 @@ enum Strings_zhHant {
         .attachments_empty_body: "在此裝置上開啟過的文件中的附件會顯示在這裡。",
         .profile_version: "版本",
         .profile_sign_out: "登出",
-        .profile_disconnect_title: "要中斷與 %@ 的連線嗎？",
-        .profile_disconnect: "中斷連線",
+        .profile_disconnect_title: "要登出 Schrift 和 %@ 嗎？",
+        .profile_disconnect: "在兩處都登出",
         .profile_disconnect_body: "您需要重新登入才能再次連線。",
 
         // Appearance picker
