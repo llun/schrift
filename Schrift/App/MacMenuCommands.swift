@@ -71,7 +71,7 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
     }
 }
 
-/// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
+/// The Mac menu bar: Settings… (⌘,) in the app menu, New document replaces New Window (one window
 /// only), Find in the Edit menu, the open document's Share/Pin/Move/Delete in File, the sidebar
 /// toggle, Reload (⌘R), Back (⌘[) and Forward (⌘]) in View, and a Format menu. Format sends the
 /// standard toggle actions, and the three marks with no standard action, up the responder chain,

@@ -9,10 +9,10 @@ struct DocumentListView: View {
     /// When set, the search field becomes a read-only shortcut into Home’s Search screen
     /// (compact width). Left nil at regular width, where the field performs inline search.
     var onSearchTap: (() -> Void)? = nil
-    /// When set, shows a "New doc" nav-bar action that creates and opens a document.
+    /// When set, shows a "New document" nav-bar action that creates and opens a document.
     var onNewDocument: (() -> Void)? = nil
     /// When set, the create-needs-online banner offers a Retry that runs the same
-    /// create-and-open flow as the "New doc" action.
+    /// create-and-open flow as the "New document" action.
     var onRetryCreate: (() -> Void)? = nil
     /// The document open beside the list (the iPad and Mac sidebar). Its row is filled, and ↑/↓
     /// move it.

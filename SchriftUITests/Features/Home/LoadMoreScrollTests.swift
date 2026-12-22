@@ -58,7 +58,7 @@ final class LoadMoreScrollTests: XCTestCase {
         app.launchArguments = ["--offline-controls", "--paged-list"]
         app.launch()
         let banner = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Offline. All documents saved on this device")).firstMatch
+            .matching(NSPredicate(format: "label == %@", "Offline. Opened documents are available offline")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         app.absorbFirstTouch(on: banner)
         app.buttons["fixture.online"].tap()

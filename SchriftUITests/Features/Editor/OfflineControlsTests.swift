@@ -10,7 +10,7 @@ final class OfflineControlsTests: XCTestCase {
         // Home's offline banner: on every size class, and it shows only once the fixture's path
         // is down. (The compact Search shortcut no longer carries an offline footnote: offline it
         // opens Search over this device's documents.)
-        let banner = offlineBanner(app, note: "All documents saved on this device")
+        let banner = offlineBanner(app, note: "Opened documents are available offline")
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
         app.absorbFirstTouch(on: banner)
         return app
@@ -57,7 +57,7 @@ final class OfflineControlsTests: XCTestCase {
             app.terminate()
             throw XCTSkip("Home's large title belongs to the compact navigation stack.")
         }
-        let banner = offlineBanner(app, note: "All documents saved on this device")
+        let banner = offlineBanner(app, note: "Opened documents are available offline")
         let bar = app.navigationBars.firstMatch
         let title = bar.staticTexts["Schrift"].firstMatch
         let subtitle = bar.staticTexts["docs.example.org"].firstMatch
@@ -116,7 +116,7 @@ final class OfflineControlsTests: XCTestCase {
             app.terminate()
             throw XCTSkip("Home's large title belongs to the compact navigation stack.")
         }
-        let banner = offlineBanner(app, note: "All documents saved on this device")
+        let banner = offlineBanner(app, note: "Opened documents are available offline")
         let bar = app.navigationBars.firstMatch
         let title = bar.staticTexts["Schrift"].firstMatch
         let subtitle = bar.staticTexts["docs.example.org"].firstMatch
@@ -150,7 +150,7 @@ final class OfflineControlsTests: XCTestCase {
             app.terminate()
             throw XCTSkip("Home's large title belongs to the compact navigation stack.")
         }
-        let banner = offlineBanner(app, note: "All documents saved on this device")
+        let banner = offlineBanner(app, note: "Opened documents are available offline")
         let bar = app.navigationBars.firstMatch
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Long list row 2")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "The long list is on screen")

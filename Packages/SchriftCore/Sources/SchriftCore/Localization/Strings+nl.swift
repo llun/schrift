@@ -50,13 +50,13 @@ enum Strings_nl {
         .common_loading: "Laden",
         .common_load_more_failed: "Kan niet meer laden",
         .common_try_again: "Opnieuw proberen",
-        .create_needs_online: "Ga online om een pagina te maken.",
+        .create_needs_online: "Ga online om een document te maken.",
         .search_results_one: "%d resultaat",
         .search_results_other: "%d resultaten",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Alle documenten opgeslagen op dit apparaat",
+        .offline_note: "Geopende documenten zijn offline beschikbaar",
 
         // Home
         .home_title: "Schrift",
@@ -106,7 +106,7 @@ enum Strings_nl {
         .shared_empty_title: "Nog niets met je gedeeld",
         .shared_error_load: "Kan gedeelde documenten niet laden. Controleer je verbinding en probeer het opnieuw.",
         .reach_restricted: "Beperkt",
-        .reach_connected: "Verbonden",
+        .reach_connected: "Organisatie",
         .reach_public: "Openbaar",
 
         // DocRow (design-system component)
@@ -189,8 +189,8 @@ enum Strings_nl {
         .share_add_people: "Personen toevoegen",
         .share_invite_role_title: "%@ uitnodigen",
         .share_no_people_found: "Geen personen gevonden",
-        .share_link_parameters: "Linkparameters",
-        .share_change_link_access: "Linktoegang wijzigen",
+        .share_link_parameters: "Linktoegang",
+        .share_change_link_access: "Linktoegang",
         .share_copy_link: "Link kopiëren",
         .share_change_role: "Rol wijzigen",
         .share_remove: "Verwijderen",
@@ -492,8 +492,8 @@ enum Strings_nl {
         .attachments_empty_body: "Bestanden uit documenten die je op dit apparaat hebt geopend, verschijnen hier.",
         .profile_version: "Versie",
         .profile_sign_out: "Afmelden",
-        .profile_disconnect_title: "Verbinding met %@ verbreken?",
-        .profile_disconnect: "Verbreken",
+        .profile_disconnect_title: "Afmelden bij Schrift en %@?",
+        .profile_disconnect: "Op beide plekken afmelden",
         .profile_disconnect_body: "U moet opnieuw inloggen om weer verbinding te maken.",
 
         // Appearance picker
