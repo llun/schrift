@@ -2062,8 +2062,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   Edit menu and adds nothing.
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
->   by tapping it. A table's card draws hairlines between its cells in its border
->   colour (`borderStrong`), or an empty table would be a blank box. It replaces the emptied "/query" paragraph in place (its id kept)
+>   by tapping it. While every cell is empty its card draws hairlines between
+>   them in the border colour (`borderStrong`), or it would be a blank box. It replaces the emptied "/query" paragraph in place (its id kept)
 >   or follows it, with an empty paragraph below when nothing else takes text, so the
 >   caret lands below the table. It writes through the engine's journal like every
 >   other edit: it syncs and undoes as one step. The bundled icon subset has no grid
