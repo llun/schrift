@@ -9,12 +9,13 @@ import XCTest
 final class MacMenuCommandsTests: XCTestCase {
 
     private func actions(
-        isLocalDocument: Bool = false, isOffline: Bool = false
+        isLocalDocument: Bool = false, isOffline: Bool = false,
+        abilities: DocumentAbilities = .administrator
     ) -> MacDocumentMenuActions {
         MacDocumentMenuActions(
             rows: optionsActions(
                 isLocalDocument: isLocalDocument, isOffline: isOffline, canOpenOutline: false,
-                canShare: true),
+                canShare: true, abilities: abilities),
             pinTitle: .options_pin, run: { _ in })
     }
 
@@ -39,6 +40,14 @@ final class MacMenuCommandsTests: XCTestCase {
         XCTAssertTrue(macOffersDocumentAction(.delete, of: actions(isLocalDocument: true, isOffline: true)))
     }
 
+    /// The server's own answers decide, as in the "…" menu: a reader gets neither from the menu bar.
+    func testAReaderIsNotOfferedMoveOrDelete() {
+        let reader = actions(abilities: DocumentAbilities())
+        XCTAssertFalse(macOffersDocumentAction(.move, of: reader))
+        XCTAssertFalse(macOffersDocumentAction(.delete, of: reader))
+        XCTAssertTrue(macOffersDocumentAction(.pin, of: reader))
+    }
+
     func testNoOpenDocumentOffersNothing() {
         for kind in documentKinds {
             XCTAssertFalse(macOffersDocumentAction(kind, of: nil), "\(kind)")
@@ -58,5 +67,14 @@ final class MacMenuCommandsTests: XCTestCase {
         XCTAssertTrue(macMenuCommandEnabled(published: true, sheetCoversWindow: false))
         XCTAssertFalse(macMenuCommandEnabled(published: true, sheetCoversWindow: true))
         XCTAssertFalse(macMenuCommandEnabled(published: false, sheetCoversWindow: false))
+    }
+}
+
+extension DocumentAbilities {
+    fileprivate static var administrator: DocumentAbilities {
+        var abilities = DocumentAbilities()
+        abilities.move = true
+        abilities.destroy = true
+        return abilities
     }
 }

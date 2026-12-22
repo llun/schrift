@@ -383,7 +383,7 @@ struct NativeDocumentShellView: View {
             return MacDocumentMenuActions(
                 rows: optionsActions(
                     isLocalDocument: optionsViewModel.isLocalDocument, isOffline: isOffline,
-                    canOpenOutline: canOpenOutline, canShare: true),
+                    canOpenOutline: canOpenOutline, canShare: true, abilities: optionsViewModel.abilities),
                 pinTitle: optionsViewModel.isFavorite ? .options_unpin : .options_pin,
                 run: runDocumentAction)
         #else
