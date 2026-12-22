@@ -15,7 +15,7 @@ enum DocumentLinkAction: Equatable {
 /// Classifies a link tapped in document content.
 ///
 /// Documents are linked as ordinary absolute markdown links to the web app's own page —
-/// `[Title](https://<serverHost>/docs/<uuid>/)`, the inverse of `documentShareURL` — so
+/// `[Title](<server origin>/docs/<uuid>/)`, the same link `documentShareURL` copies — so
 /// nothing in the markdown marks them as internal. (The web editor stores them as a
 /// custom `interlinkingLinkInline` node, but the server's markdown export flattens that
 /// to a plain link.) Recognising the shape here is what keeps a sub-page link in the app
@@ -35,8 +35,8 @@ enum DocumentLinkAction: Equatable {
 ///
 /// Everything unmatched falls through to `.openInBrowser`, so external links behave exactly
 /// as they did before. The scheme and host checks are not a fetch guard — the extracted id
-/// is only ever used against the client's own `documents/{id}/` path, and the port is not
-/// compared because `serverHost` carries none — they exist so the app never *intercepts* a
+/// is only ever used against the client's own `documents/{id}/` path, and the port is
+/// deliberately not compared (only the host identifies the server's site) — they exist so the app never *intercepts* a
 /// link that belongs to somebody else's site.
 func documentLinkAction(for url: URL, serverHost: String, currentDocumentID: UUID) -> DocumentLinkAction {
     guard let linkedID = linkedDocumentID(from: url, serverHost: serverHost) else { return .openInBrowser }

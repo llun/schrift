@@ -120,6 +120,8 @@ final class MainTabViewTests: XCTestCase {
         await waitUntil { !self.controllers(in: host, of: UISplitViewController.self).isEmpty }
         let split = try XCTUnwrap(controllers(in: host, of: UISplitViewController.self).last)
         XCTAssertNotNil(split.viewController(for: .secondary), "Home keeps the document detail alongside its sidebar")
+        // A portrait iPad starts with the sidebar, and the search field in it, hidden.
+        split.show(.primary)
         let loc = LocalizationStore(userDefaults: defaults)
         await waitUntil { self.textFields(in: host.view).contains { $0.placeholder == loc[.home_search_documents] } }
         let field = try XCTUnwrap(textFields(in: host.view).first { $0.placeholder == loc[.home_search_documents] })

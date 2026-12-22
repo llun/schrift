@@ -45,13 +45,13 @@ enum Strings_zhHans {
         .common_loading: "正在加载",
         .common_load_more_failed: "无法加载更多",
         .common_try_again: "重试",
-        .create_needs_online: "联网以创建页面。",
+        .create_needs_online: "联网以创建文档。",
         .search_results_one: "%d 条结果",
         .search_results_other: "%d 条结果",
 
         // Offline banner (common chrome)
         .offline_status: "离线",
-        .offline_note: "所有文档已保存到此设备",
+        .offline_note: "已打开的文档可离线使用",
 
         // Home
         .home_title: "Schrift",
@@ -100,7 +100,7 @@ enum Strings_zhHans {
         .shared_empty_title: "还没有与你共享的文档",
         .shared_error_load: "无法加载共享文档。请检查网络连接后重试。",
         .reach_restricted: "受限",
-        .reach_connected: "组织内",
+        .reach_connected: "组织",
         .reach_public: "公开",
 
         // DocRow (design-system component)
@@ -181,8 +181,8 @@ enum Strings_zhHans {
         .share_add_people: "添加成员",
         .share_invite_role_title: "邀请 %@",
         .share_no_people_found: "未找到成员",
-        .share_link_parameters: "链接参数",
-        .share_change_link_access: "更改链接访问权限",
+        .share_link_parameters: "链接访问权限",
+        .share_change_link_access: "链接访问权限",
         .share_copy_link: "复制链接",
         .share_change_role: "更改角色",
         .share_remove: "移除",
@@ -280,6 +280,7 @@ enum Strings_zhHans {
         .editor_slash_toggle_heading: "可折叠标题",
         .editor_slash_two_columns: "两列",
         .editor_slash_three_columns: "三列",
+        .editor_slash_table: "表格",
         .editor_slash_divider: "分隔线",
         .editor_slash_photo: "照片",
 
@@ -290,6 +291,8 @@ enum Strings_zhHans {
         .editor_format_attach: "附加",
         .editor_format_indent: "增加缩进",
         .editor_format_outdent: "减少缩进",
+        .editor_format_undo: "撤销",
+        .editor_format_redo: "重做",
 
         // Editor - link editor sheet
         .editor_link_add_title: "添加链接",
@@ -477,8 +480,8 @@ enum Strings_zhHans {
         .attachments_empty_body: "在此设备上打开过的文档中的附件会显示在这里。",
         .profile_version: "版本",
         .profile_sign_out: "退出登录",
-        .profile_disconnect_title: "要断开与 %@ 的连接吗？",
-        .profile_disconnect: "断开连接",
+        .profile_disconnect_title: "要退出 Schrift 和 %@ 的登录吗？",
+        .profile_disconnect: "在两处都退出登录",
         .profile_disconnect_body: "您需要重新登录才能再次连接。",
 
         // Appearance picker

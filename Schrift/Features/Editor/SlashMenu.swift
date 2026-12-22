@@ -26,6 +26,10 @@ enum SlashMenuAction: Equatable, Sendable {
     /// Consumes `/query` and opens the inline page-link picker at that anchor:
     /// native editor only (PR13c2, BlockNote's "Link a doc" / "Link a page").
     case linkPage
+    /// An empty table (BlockNote's "Table") in place of the `/query` paragraph:
+    /// native editor only, since only the native editor has a table editor to
+    /// open it in.
+    case table
 
     /// True for the actions that must reach the server **now** — the only items withheld
     /// offline or on a document that has no server id yet.
@@ -39,7 +43,7 @@ enum SlashMenuAction: Equatable, Sendable {
     var requiresImmediateUpload: Bool {
         switch self {
         case .insertAttachment: return true
-        case .insertPhoto, .convert, .toggle, .columns, .media, .source, .inlineMath, .linkPage: return false
+        case .insertPhoto, .convert, .toggle, .columns, .media, .source, .inlineMath, .linkPage, .table: return false
         }
     }
 }
@@ -157,6 +161,13 @@ let sourceSlashItems: [SlashMenuItem] = [
 let linkPageSlashItem = SlashMenuItem(
     id: "linkPage", title: "Link a page", titleKey: .editor_slash_link_page, icon: .link,
     action: .linkPage, keywords: ["link", "page", "doc", "interlinking", "anchor", "a"])
+/// The web's "Table" item: a small empty table the table editor opens. The
+/// bundled icon subset has no grid glyph (see `MaterialIcon`), so it borrows the
+/// two-pane `content_copy` the Columns items use; the label carries the meaning.
+let tableSlashItem = SlashMenuItem(
+    id: "table", title: "Table", titleKey: .editor_slash_table, icon: .content_copy,
+    action: .table,
+    keywords: ["table", "grid", "row", "column", "cell", "spreadsheet", "t"])
 let toggleHeadingSlashItem = SlashMenuItem(
     id: "toggleHeading", title: "Toggle heading", titleKey: .editor_slash_toggle_heading, icon: .expand_more,
     action: .toggle(heading: true), keywords: ["toggle", "collapsible", "heading", "details"])

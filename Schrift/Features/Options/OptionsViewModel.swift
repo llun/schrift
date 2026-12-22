@@ -1,7 +1,10 @@
 import Foundation
 
-func documentShareURL(serverHost: String, documentID: UUID) -> URL? {
-    URL(string: "https://\(serverHost)/docs/\(documentID.uuidString.lowercased())/")
+/// The document's page on the server, exactly as the app reaches it: the signed-in
+/// origin as it stands (scheme, host and port — `siteOrigin`, so a `http://localhost:8071`
+/// server keeps its scheme and its port), plus the canonical `/docs/<id>/` path.
+func documentShareURL(serverOrigin: String, documentID: UUID) -> URL? {
+    URL(string: "\(serverOrigin)/docs/\(documentID.uuidString.lowercased())/")
 }
 
 @MainActor

@@ -147,7 +147,8 @@ struct OfflineControlsTestHost: View {
                 // changes availability, including Work Offline on a reachable path.
                 OptionsSheetView(
                     viewModel: options, client: client, documentID: OfflineFixtureProtocol.documentID,
-                    serverHost: "docs.example.org", shareURL: URL(string: "https://docs.example.org/docs/fixture/"),
+                    serverOrigin: "https://docs.example.org",
+                    shareURL: URL(string: "https://docs.example.org/docs/fixture/"),
                     saveCoordinator: coordinator, availability: availability, onShare: {})
             } else {
                 MainTabView(

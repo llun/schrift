@@ -45,13 +45,13 @@ enum Strings_zhHant {
         .common_loading: "正在載入",
         .common_load_more_failed: "無法載入更多",
         .common_try_again: "重試",
-        .create_needs_online: "連線以建立頁面。",
+        .create_needs_online: "連線以建立文件。",
         .search_results_one: "%d 個結果",
         .search_results_other: "%d 個結果",
 
         // Offline banner (common chrome)
         .offline_status: "離線",
-        .offline_note: "所有文件已儲存在此裝置",
+        .offline_note: "已開啟的文件可離線使用",
 
         // Home
         .home_title: "Schrift",
@@ -100,7 +100,7 @@ enum Strings_zhHant {
         .shared_empty_title: "還沒有與你共用的文件",
         .shared_error_load: "無法載入共用文件。請檢查你的連線並再試一次。",
         .reach_restricted: "受限",
-        .reach_connected: "已連線",
+        .reach_connected: "機構",
         .reach_public: "公開",
 
         // DocRow (design-system component)
@@ -181,8 +181,8 @@ enum Strings_zhHant {
         .share_add_people: "新增成員",
         .share_invite_role_title: "邀請 %@",
         .share_no_people_found: "找不到成員",
-        .share_link_parameters: "連結參數",
-        .share_change_link_access: "變更連結存取權",
+        .share_link_parameters: "連結存取權",
+        .share_change_link_access: "連結存取權",
         .share_copy_link: "複製連結",
         .share_change_role: "變更角色",
         .share_remove: "移除",
@@ -280,6 +280,7 @@ enum Strings_zhHant {
         .editor_slash_toggle_heading: "可摺疊標題",
         .editor_slash_two_columns: "兩欄",
         .editor_slash_three_columns: "三欄",
+        .editor_slash_table: "表格",
         .editor_slash_divider: "分隔線",
         .editor_slash_photo: "照片",
 
@@ -290,6 +291,8 @@ enum Strings_zhHant {
         .editor_format_attach: "附加",
         .editor_format_indent: "增加縮排",
         .editor_format_outdent: "減少縮排",
+        .editor_format_undo: "復原",
+        .editor_format_redo: "重做",
 
         // Editor - link editor sheet
         .editor_link_add_title: "新增連結",
@@ -477,8 +480,8 @@ enum Strings_zhHant {
         .attachments_empty_body: "在此裝置上開啟過的文件中的附件會顯示在這裡。",
         .profile_version: "版本",
         .profile_sign_out: "登出",
-        .profile_disconnect_title: "要中斷與 %@ 的連線嗎？",
-        .profile_disconnect: "中斷連線",
+        .profile_disconnect_title: "要登出 Schrift 和 %@ 嗎？",
+        .profile_disconnect: "在兩處都登出",
         .profile_disconnect_body: "您需要重新登入才能再次連線。",
 
         // Appearance picker

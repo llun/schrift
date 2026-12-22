@@ -28,6 +28,9 @@ extension FocusedValues {
     @Entry var newDocument: (() -> Void)?
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
+    /// The outline sheet's find, while it is up: ⌘G and ⇧⌘G in the Edit menu (B4).
+    @Entry var findNextInDocument: (() -> Void)?
+    @Entry var findPreviousInDocument: (() -> Void)?
     @Entry var openSettings: (() -> Void)?
     /// The split view's document trail: Back (⌘[) and Forward (⌘]) in the View menu.
     @Entry var historyBack: (() -> Void)?
@@ -71,7 +74,7 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
     }
 }
 
-/// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
+/// The Mac menu bar: Settings… (⌘,) in the app menu, New document replaces New Window (one window
 /// only), Find in the Edit menu, the open document's Share/Pin/Move/Delete in File, the sidebar
 /// toggle, Reload (⌘R), Back (⌘[) and Forward (⌘]) in View, and a Format menu. Format sends the
 /// standard toggle actions, and the three marks with no standard action, up the responder chain,
@@ -81,6 +84,8 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.newDocument) private var newDocument
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
+    @FocusedValue(\.findNextInDocument) private var findNextInDocument
+    @FocusedValue(\.findPreviousInDocument) private var findPreviousInDocument
     @FocusedValue(\.openSettings) private var openSettings
     @FocusedValue(\.historyBack) private var historyBack
     @FocusedValue(\.historyForward) private var historyForward
@@ -120,6 +125,13 @@ struct MacMenuCommands: Commands {
             Button(loc[.outline_find_placeholder]) { findInDocument?() }
                 .keyboardShortcut("f")
                 .disabled(findInDocument == nil || covered)
+            // Only while the outline's find is up, so ⌘G keeps its system meaning elsewhere.
+            Button(loc[.outline_next]) { findNextInDocument?() }
+                .keyboardShortcut("g")
+                .disabled(findNextInDocument == nil || covered)
+            Button(loc[.outline_previous]) { findPreviousInDocument?() }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(findPreviousInDocument == nil || covered)
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(searchDocuments == nil || covered)

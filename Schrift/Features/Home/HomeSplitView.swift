@@ -147,7 +147,6 @@ struct HomeSplitView: View {
                     diagnostics: viewModel.diagnostics,
                     availability: viewModel.availability,
                     reach: selectedDocument.linkReach,
-                    serverHost: serverHost,
                     serverOrigin: serverOrigin,
                     linkRole: selectedDocument.linkRole,
                     initialIsFavorite: selectedDocument.isFavorite,
@@ -262,7 +261,7 @@ struct HomeSplitView: View {
             selectedDocumentID: selectedRoute?.document.id,
             tree: tree
         )
-        // New doc stays in the title bar and on ⌘N here too; the new document is the user's own,
+        // New document stays in the title bar and on ⌘N here too; the created one is the user's own,
         // so the Mac's sidebar moves to Documents to show it. The iPad's Shared tab lists Shared
         // only, so it creates nothing from here.
         .toolbar {

@@ -114,6 +114,22 @@ final class DocsColorTokenInvariantTests: XCTestCase {
         XCTAssertEqual(DocsColorHexDark.accentPink, DocsColorHex.accentPink)
     }
 
+    /// An identity avatar's initials read on their disc in every theme and appearance. The
+    /// accent discs take white; the dark-mode `brandFill` disc is lighter than they are, so it
+    /// takes the solid-control ink (`avatarInitialsHex(on:)`).
+    func testAvatarInitialsAreReadableOnEveryThemedDisc() {
+        for theme in AppTheme.allCases {
+            for isDark in [false, true] {
+                for entry in avatarColorPalette {
+                    let fill = isDark ? entry.dark : entry.light
+                    XCTAssertGreaterThanOrEqual(
+                        contrastRatio(avatarInitialsHex(on: fill), fill), readable,
+                        "\(theme.rawValue) \(isDark ? "dark" : "light") \(String(format: "%06x", fill))")
+                }
+            }
+        }
+    }
+
     /// The sign-in logo's shadow must stay visible on the dark page, so dark `brandLogo` keeps its distance
     /// from the dark page surface.
     func testBrandLogoStaysDistinctFromThePageInBothModes() {

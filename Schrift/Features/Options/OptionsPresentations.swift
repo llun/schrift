@@ -17,12 +17,12 @@ final class OptionsPresentations {
     init(
         client: DocsAPIClient,
         documentID: UUID,
-        serverHost: String,
+        serverOrigin: String,
         saveCoordinator: DocumentSaveCoordinator?,
         signedInUser: SignedInUserStore,
         availability: OnlineAvailability
     ) {
-        self.restoreURL = documentShareURL(serverHost: serverHost, documentID: documentID)
+        self.restoreURL = documentShareURL(serverOrigin: serverOrigin, documentID: documentID)
         self.versionHistoryViewModel = VersionHistoryViewModel(
             client: client, documentID: documentID, availability: availability)
         // No `row:` — the editor holds an id and a title, not the `Document` a list draws. The
