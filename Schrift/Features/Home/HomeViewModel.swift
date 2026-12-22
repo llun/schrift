@@ -191,6 +191,12 @@ final class HomeViewModel {
     /// `onReplayedPushLanded`); a newer landing cancels the pending one.
     @ObservationIgnored private var replayReloadTask: Task<Void, Never>?
     private var searchGeneration = 0
+    /// The on-device index an offline inline search scans: this account's cached lists, the
+    /// cached sub-pages of those documents and their cached bodies. Kept for one search session —
+    /// a scan of memory per keystroke instead of a read of the caches — and dropped when the
+    /// query clears or availability changes, as `SearchViewModel`'s is.
+    @ObservationIgnored private var onDeviceSearchIndex:
+        (owner: UUID?, token: OnlineAvailability.Token, entries: [LocalSearchEntry])?
     /// Documents whose deletion landed while a fetch was in flight. That fetch was issued
     /// before the DELETE and still names them, so its results are filtered through this before
     /// being applied or cached — invariant 0b, without cancelling the fetch (which would throw
@@ -203,6 +209,9 @@ final class HomeViewModel {
     /// id that named a deleted document can never name a live one. It grows by one `UUID` per
     /// landed deletion per process.
     private var deletedSinceLoad: Set<UUID> = []
+    /// Every document whose deletion landed while this model lived, so the split view's Back and
+    /// Forward forget it wherever it was deleted from.
+    private(set) var deletedDocumentIDs: Set<UUID> = []
 
     /// Pins and unpins made on this device that a list fetch in flight does not yet know
     /// about. Unlike `deletedSinceLoad` these are **retired** as soon as a fetch agrees with
@@ -311,6 +320,7 @@ final class HomeViewModel {
             // list stale, `isOffline` unset, and `isLoading` stuck true, because the guarded
             // early return skips the line that clears it. Filter instead.
             self.deletedSinceLoad.insert(documentID)
+            self.deletedDocumentIDs.insert(documentID)
             // **And drop any move override for it.** A promotion override carries its own
             // stored row, so it re-inserts from itself rather than from the fetch — which
             // means `deletedSinceLoad`, which filters the fetch, cannot stop it putting a
@@ -693,24 +703,34 @@ final class HomeViewModel {
         // no-op that returns before the migration happens.
     }
 
+    /// The inline field's search. Online it asks the server. Offline it matches the documents
+    /// cached on this device instead, which is the same search the pushed Search screen makes —
+    /// no request, no pages — so the field is not a dead control while the list beside it still
+    /// shows rows.
     func search() async {
         searchGeneration += 1
         let generation = searchGeneration
         let pinRevision = saveCoordinator.pins.revision
         let searchSession = signedInUser.session
         let pinOwner = searchSession.userID
-        guard !availability.isOffline else {
-            // This call supersedes any search in flight, whose own reset no longer applies.
-            isSearching = false
-            return
-        }
         let availabilityToken = availability.token
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             rawSearchResults = []
             searchResultsQuery = nil
             isSearching = false
+            // The on-device index is a search session's, not the app's: a cleared query reads the
+            // caches again, so a page opened or cached since is found.
+            onDeviceSearchIndex = nil
             if errorKey == .home_error_search { clearError() }
+            return
+        }
+        if availability.isOffline {
+            // A server search's failure says nothing about the device's own results.
+            if errorKey == .home_error_search { clearError() }
+            isSearching = true
+            await searchOnDevice(trimmed, generation: generation)
+            if generation == searchGeneration { isSearching = false }
             return
         }
         isSearching = true
@@ -768,6 +788,45 @@ final class HomeViewModel {
             errorKey = .home_error_search
             errorDetail = requestFailureDetail(after: marker, in: diagnostics)
         }
+    }
+
+    /// The offline half of `search()`: matches `trimmed` against the documents on this device, off
+    /// the main actor, and installs the rows unless a newer search began meanwhile.
+    private func searchOnDevice(_ trimmed: String, generation: Int) async {
+        let entries = await onDeviceEntries(for: signedInUser.userID)
+        guard generation == searchGeneration, !Task.isCancelled else { return }
+        let scan = Task.detached(priority: .userInitiated) {
+            localSearchResults(query: trimmed, entries: entries)
+        }
+        let found = await scan.value
+        guard generation == searchGeneration, !Task.isCancelled else { return }
+        searchPinRevision = saveCoordinator.pins.revision
+        rawSearchResults = found.filter { !deletedSinceLoad.contains($0.id) }
+        // These rows have no server pages behind them: no Load more, and a server page still
+        // in flight from before going offline is dropped rather than appended here.
+        searchResultsQuery = nil
+        searchCursor.restart(afterPages: 1, hasMore: false)
+    }
+
+    /// The documents this device holds that `owner` is known to see — Home's cached lists for
+    /// that account, their cached sub-pages and their cached bodies — as the entries the
+    /// on-device matcher ranks. The same set the pushed Search screen searches; the cache is not
+    /// cleared on sign-out, so it is only ever read through the account-scoped accessors.
+    private func onDeviceEntries(for owner: UUID?) async -> [LocalSearchEntry] {
+        guard let owner else { return [] }
+        let token = availability.token
+        if let onDeviceSearchIndex, onDeviceSearchIndex.owner == owner, onDeviceSearchIndex.token == token {
+            return onDeviceSearchIndex.entries
+        }
+        let documents = cache.documents(fetchedFor: owner)
+        let children = saveCoordinator.childrenCache.children(ofParents: Set(documents.map(\.id)))
+        // Reading every cached body is file work: off the main actor, as the Search screen does.
+        let readContents = saveCoordinator.contentCache.allContentsReader()
+        let entries = await Task.detached(priority: .userInitiated) {
+            localSearchEntries(documents: documents + children, contents: readContents())
+        }.value
+        onDeviceSearchIndex = (owner, token, entries)
+        return entries
     }
 
     /// Learn (or re-learn) which account this session belongs to, and persist it.

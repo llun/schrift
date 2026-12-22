@@ -49,7 +49,9 @@
 > unit-tested) and all built on `DocsMotion.crossfade`. **Checklist:** ticking or unticking a
 > checkbox fires a selection haptic (`.sensoryFeedback` triggered by the person's own tap count,
 > so the first render and a collaborator's edit arriving over sync stay silent) and swells the
-> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched); with "Hide
+> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched). The native editor's
+> checkbox is a `UIButton`: it does the same in its own action, with `UISelectionFeedbackGenerator`
+> and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
 > Motion) it slides out to the leading edge while fading and the rows below close the gap
@@ -61,7 +63,7 @@
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
 > **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
 > `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
-> `AvatarGroup` takes optional per-face `identities` (the collaborator's client id) and an
+> `AvatarGroup` overlaps its discs by 0.18 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
 > blur — each piece is a plain opacity crossfade (the check is simply drawn); **haptics stay on**,
@@ -294,7 +296,9 @@
 > `surfaceMuted` capsule "4 pages" trailing the excerpt line, plural-aware through the
 > `docrow.pages.*` keys including the Slovene dual/few forms). The date stays trailing on the
 > title's first line; the title's line limit is 2 when a second line exists
-> (`docRowTitleLineLimit`), and the accessibility-size stacked layout is unchanged (excerpt
+> (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
+> column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
+> the same) — and the accessibility-size stacked layout is unchanged (excerpt
 > up to two lines, date and badge below). The composed VoiceOver label reads
 > title, pinned, state/reach, date, page count, excerpt — the excerpt is spoken last and capped
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
@@ -499,20 +503,28 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
-> separate glass surfaces. On the Mac the title bar's icons are neutral
-> (`textSecondary`, brand only for the selected Done state), the open document's
-> title and sync state sit at its leading edge, and the pages-tree button appears only
-> while the sidebar is collapsed. Swipe actions also use circles when their captions are
+> separate glass surfaces. The regular-width split view's document toolbar leads with a
+> history pair — Back and Forward, each a `ToolbarIcon` the size of the bar's own actions,
+> Forward being the Back chevron mirrored because the bundled glyph subset has no
+> `arrow_forward` — shown once the trail holds a page and disabled at its ends. On the Mac
+> the title bar's icons are neutral (`textSecondary`, brand only for the selected Done
+> state), the open document's title and sync state sit at its leading edge, and the
+> pages-tree button appears only while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> editor. At a compact width that is a full-width strip that scrolls, and an end with more
+> behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown button reads as more to
+> scroll; at a regular width the bar fits its buttons and sits centred, so the page does not
+> end in a band of empty glass, and it falls back to the scrolling strip when large text stops
+> the buttons fitting (`formattingBarFitsItsButtons`, `ViewThatFits`).
+> [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
-> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
+> floating glass bar at the bottom, each with a tooltip and the title bar's hover fill; the slash menu and inline pickers stay at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.

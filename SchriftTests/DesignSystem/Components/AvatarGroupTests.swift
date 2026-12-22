@@ -22,6 +22,12 @@ final class AvatarGroupMetricsTests: XCTestCase {
             XCTAssertLessThan(avatarGroupMetrics(size: size, scale: 1.6).overlap, 0)
         }
     }
+
+    /// Two initials fill about the middle 60% of a disc; a deeper overlap cut the second one.
+    func testTheOverlapLeavesTheInitialsClear() {
+        let metrics = avatarGroupMetrics(size: 24, scale: 1)
+        XCTAssertLessThan(-metrics.overlap, metrics.diameter * 0.2)
+    }
 }
 
 final class AvatarGroupTests: XCTestCase {

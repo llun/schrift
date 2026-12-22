@@ -2180,8 +2180,8 @@ classic-editor fallback.
   hides checked items and deeper descendants presentation-only in Reading mode without Yjs writes,
   pairing `ChecklistReadingControls` and `ChecklistSettlingStore` (300 ms settle, 150 ms under Reduce
   Motion) with next-survivor scroll restoration and the all-hidden empty state. `NativeTextView` adds
-  `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K` + Edit-menu formatting actions (disabled in `mathBlock`/`diagram`/`inlineMath`
-  source buffers), `NativeInputCoordinator` / `DocumentEngine` add `/divider` and `---`/`***`/`___` + Return
+  `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K` (on the Mac the Format menu carries them) + Edit-menu formatting
+  actions (disabled in `mathBlock`/`diagram`/`inlineMath` source buffers), `NativeInputCoordinator` / `DocumentEngine` add `/divider` and `---`/`***`/`___` + Return
   (`insertDivider`), `NativeEditorView` attaches the localized `BackToTop` accessibility action, and
   `NativeTextView.orderAuxiliarySubviews()` orders header, controls, attachments, footer, `NativeCursorOverlay`,
   and `NativeInlineChipAccessibilityOverlay` deterministically top-to-bottom without disturbing TextKit's

@@ -264,6 +264,7 @@ struct NativeDocumentShellView: View {
     let route: NativeEditorOpen.Route
     let nativeOpen: NativeEditorOpen
     let viewModel: EditorViewModel
+    /// The opener's value. The header shows `shareViewModel.linkReach`, which Share also changes.
     let reach: LinkReach
     let serverHost: String
     let serverOrigin: String
@@ -375,6 +376,21 @@ struct NativeDocumentShellView: View {
         return false
     }
 
+    /// The File menu's document actions: the same rows the Mac "…" menu lists, run by the same
+    /// actions, so the two surfaces cannot drift on permission, offline or delete rules.
+    private var documentMenuActions: MacDocumentMenuActions? {
+        #if targetEnvironment(macCatalyst)
+            return MacDocumentMenuActions(
+                rows: optionsActions(
+                    isLocalDocument: optionsViewModel.isLocalDocument, isOffline: isOffline,
+                    canOpenOutline: canOpenOutline, canShare: true, abilities: optionsViewModel.abilities),
+                pinTitle: optionsViewModel.isFavorite ? .options_unpin : .options_pin,
+                run: runDocumentAction)
+        #else
+            return nil
+        #endif
+    }
+
     init(
         route: NativeEditorOpen.Route,
         nativeOpen: NativeEditorOpen,
@@ -466,6 +482,9 @@ struct NativeDocumentShellView: View {
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
+            .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
+            // Nil under this screen's own sheets, where a second presentation would be refused.
+            .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)
             .onAppear {
                 viewModel.noteEditorAppeared()
             }
@@ -681,7 +700,7 @@ struct NativeDocumentShellView: View {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                 VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
                     EditorDocumentHeader(
-                        title: title, onEditTitle: nil, reach: reach, peers: []
+                        title: title, onEditTitle: nil, reach: shareViewModel.linkReach, peers: []
                     ) {
                         nativeHeaderStatus(session: nil)
                     }
@@ -800,7 +819,7 @@ struct NativeDocumentShellView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                 EditorDocumentHeader(
-                    title: viewModel.title, onEditTitle: nil, reach: reach, peers: []
+                    title: viewModel.title, onEditTitle: nil, reach: shareViewModel.linkReach, peers: []
                 ) {
                     nativeHeaderStatus(session: nil)
                 }
@@ -857,7 +876,7 @@ struct NativeDocumentShellView: View {
                 onEditTitle: effectiveNativeEditing
                     ? { nativeOpen.updateTitle($0, viewModel: viewModel) }
                     : nil,
-                reach: reach,
+                reach: shareViewModel.linkReach,
                 peers: peers,
                 onOpenShare: canShare ? { isPresentingShareSheet = true } : nil,
                 onConsumeInitialTitleFocus: {
@@ -1099,12 +1118,7 @@ struct NativeDocumentShellView: View {
                 }
             case .pin:
                 Button {
-                    Task {
-                        await optionsViewModel.toggleFavorite(isOffline: isOffline)
-                        if let errorKey = optionsViewModel.errorKey {
-                            toastMessage = ToastMessage(loc[errorKey])
-                        }
-                    }
+                    runDocumentAction(.pin)
                 } label: {
                     Label(
                         optionsViewModel.isFavorite ? loc[.options_unpin] : loc[.options_pin],
@@ -1118,7 +1132,7 @@ struct NativeDocumentShellView: View {
                 }
             case .share:
                 Button {
-                    isPresentingShareSheet = true
+                    runDocumentAction(.share)
                 } label: {
                     Label(loc[.options_share], systemImage: "person.2")
                 }
@@ -1131,17 +1145,35 @@ struct NativeDocumentShellView: View {
                 .disabled(!action.isEnabled)
             case .move:
                 Button {
-                    optionsPresentations.isPresentingMove = true
+                    runDocumentAction(.move)
                 } label: {
                     Label(loc[.options_move], systemImage: "arrow.turn.up.right")
                 }
             case .delete:
                 Divider()
                 Button(role: .destructive) {
-                    optionsPresentations.isConfirmingDelete = true
+                    runDocumentAction(.delete)
                 } label: {
                     Label(loc[.options_delete_document], systemImage: "trash")
                 }
+            }
+        }
+
+        /// The one implementation of each document action, run by this menu and by the File menu.
+        private func runDocumentAction(_ kind: OptionsAction.Kind) {
+            switch kind {
+            case .pin:
+                Task {
+                    await optionsViewModel.toggleFavorite(isOffline: isOffline)
+                    if let errorKey = optionsViewModel.errorKey {
+                        toastMessage = ToastMessage(loc[errorKey])
+                    }
+                }
+            case .share: isPresentingShareSheet = true
+            case .move: optionsPresentations.isPresentingMove = true
+            case .delete: optionsPresentations.isConfirmingDelete = true
+            // Not document actions: the outline and the link keep their own surfaces.
+            case .outline, .copyLink, .versionHistory: break
             }
         }
     #endif

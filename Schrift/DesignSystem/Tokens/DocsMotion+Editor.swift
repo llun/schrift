@@ -24,6 +24,17 @@ extension DocsMotion {
     /// The swell's settle back to rest — a small overshoot, so it reads as a tap landing.
     static let checklistPulseSettle: Animation = .spring(duration: 0.3, bounce: 0.4)
 
+    /// The same pulse for the native editor's UIKit checkbox. On the layer, so the model
+    /// transform stays identity and a layout pass mid-pulse cannot misplace the button.
+    static func checklistPulseLayerAnimation() -> CAKeyframeAnimation {
+        let pulse = CAKeyframeAnimation(keyPath: "transform.scale")
+        pulse.values = [1, checklistPulseScale, 0.97, 1]
+        pulse.keyTimes = [0, 0.3, 0.75, 1]
+        pulse.duration = 0.42
+        pulse.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 3)
+        return pulse
+    }
+
     /// Whether a completed row slides out (rather than only fading) when "Hide completed" is on.
     static func checklistCollapseMoves(reduceMotion: Bool) -> Bool {
         !reduceMotion

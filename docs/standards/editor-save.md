@@ -1670,10 +1670,9 @@ markdown write endpoint**. Understand this before touching the save path:
   `OnlineAvailability`, serves its cache with no request or error while
   offline, discards a response whose token no longer permits it, and
   `SharedScreen` keys its load on `availability.token` so a reconnect reloads.
-  The iPad inline field is the server's search, so it is disabled with visible/accessibility
-  explanations; the compact shortcut stays enabled because the pushed Search screen also
-  searches the documents saved on this device (see "Search is on-device first, then
-  server"). Keep PR #148's pushed Home Search route and retain its model/query. The
+  The regular-width inline field searches the server online and this device's documents
+  offline, and says which under the field, so it stays enabled either way — like the pushed
+  Search screen (see "Search is on-device first, then server"). Keep the pushed Home Search route and retain its model/query. The
   server half of Search and Quick Access reads are withheld at the VM boundary too; do
   not rely on a disabled view to suppress requests.
   Reads capture an availability token (path and preference revisions) alongside

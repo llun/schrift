@@ -45,6 +45,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case home_newdoc = "home.new_document"  // "New document"
     case home_dismiss_error = "home.dismiss_error"  // "Dismiss error"
     case home_select_document = "home.select_document"  // "Select a document"
+    // The regular-width split view's document trail (toolbar Back/Forward, ⌘[ and ⌘])
+    case history_back = "history.back"  // "Back"
+    case history_forward = "history.forward"  // "Forward"
     case home_error_load = "home.error.load"  // "Couldn't load documents. Pull to refresh to try again."
     case mac_home_error_load = "mac.home.error.load"  // "Couldn't load documents." — the Mac retries with a button
     case home_error_search = "home.error.search"  // "Search failed. Please try again."
@@ -60,7 +63,6 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case search_quick_empty = "search.quick_empty"  // "Pinned documents will appear here."
     case search_empty_title = "search.empty.title"  // "No documents found"
     case search_empty_body = "search.empty.body"  // "Nothing matches \u{201C}%@\u{201D}. Try another title or keyword."
-    case search_offline_explanation = "search.offline.explanation"
     case search_offline_local_only = "search.offline.local_only"  // "Results from this device only"
     case search_on_this_device = "search.on_this_device"  // "On this device"
     case versions_offline_explanation = "versions.offline.explanation"
@@ -383,6 +385,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // it. `a11y` takes the name and whichever state phrase is showing (or the
     // file type, e.g. "PDF", once the bytes are cached).
     case editor_attachment_downloading = "editor.attachment.downloading"  // "Downloading…"
+    case editor_attachment_download_failed = "editor.attachment.download_failed"  // "Couldn't download" — the alert beside its Retry
     case editor_attachment_failed_retry = "editor.attachment.failed_retry"  // "Couldn't download · Tap to retry"
     case editor_attachment_offline = "editor.attachment.offline"  // "Available when online"
     case editor_attachment_a11y = "editor.attachment.a11y"  // "Attachment: %@. %@"
