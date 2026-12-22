@@ -818,7 +818,7 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
     /// no glyph in it yet (`graphic_eq` and `picture_as_pdf` are the ones they need).
     var icon: Image {
         switch self {
-        case .file: MaterialIcon.description.templateImage(pointSize: 16)
+        case .file: MaterialIcon.description.templateImage(pointSize: 22)
         case .audio: Image(systemName: "waveform")
         case .pdf: Image(systemName: "doc.richtext")
         }
@@ -1020,7 +1020,7 @@ struct NativeFormattingBar: View {
                         Text(loc[.native_editor_attach_photos])
                     } icon: {
                         // Material's `photo_library` is not in the subset; `image` is its photo.
-                        MaterialIcon.image.templateImage(pointSize: 16)
+                        MaterialIcon.image.templateImage(pointSize: 22)
                     }
                 }
                 .disabled(!input.canInsertMediaBlock || !input.canAcceptMediaDrop)
