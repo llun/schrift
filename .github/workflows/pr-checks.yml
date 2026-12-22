@@ -34,11 +34,12 @@ permissions:
   contents: read
 
 env:
-  # The short iPad and Mac run (the `ipad` shard and the `test-mac` job): the layout, sidebar,
-  # menu and tab tests whose answer depends on the device. The rest of SchriftTests runs on the
-  # iPhone shard only. Keep these to classes that finish on both; see docs/ci.md.
+  # The short iPad and Mac run (the `ipad` shard and the `test-mac` job): the layout, sidebar
+  # and menu tests whose answer depends on the device. The `ipad` shard adds MainTabViewTests,
+  # since the Mac has no tab bar. The rest of SchriftTests runs on the iPhone shard only. Keep
+  # these to classes that finish on both; see docs/ci.md.
   WIDE_TESTS: >-
-    MainTabViewTests MacSidebarRowTests MacTitleBarTests MacWindowMetricsTests
+    MacSidebarRowTests MacTitleBarTests MacWindowMetricsTests
     MacReloadCommandTests SidebarArrowKeysTests EditorToolbarActionsTests
 
 jobs:
@@ -173,7 +174,7 @@ jobs:
         # unit: SchriftTests. native-even / native-odd: NativeEditorUITests split by
         # method (it is one class of about 21 minutes); native-odd also runs any
         # other class in SchriftNativeUITests. features: SchriftChecklistUITests.
-        # ipad: the WIDE_TESTS classes on an iPad simulator.
+        # ipad: MainTabViewTests and the WIDE_TESTS classes on an iPad simulator.
         shard: [unit, native-even, native-odd, features, ipad]
 
     steps:
@@ -354,7 +355,7 @@ jobs:
               selection=(-only-testing:SchriftChecklistUITests)
               retry=(-retry-tests-on-failure -test-iterations 2) ;;
             ipad)
-              for c in $WIDE_TESTS; do selection+=("-only-testing:SchriftTests/$c"); done
+              for c in MainTabViewTests $WIDE_TESTS; do selection+=("-only-testing:SchriftTests/$c"); done
               selection+=(-test-timeouts-enabled YES -default-test-execution-time-allowance 120
                 -maximum-test-execution-time-allowance 300) ;;
             *) echo "unknown shard $SHARD" >&2; exit 1 ;;
@@ -402,6 +403,8 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      # MACOSX_DEPLOYMENT_TARGET: left alone it is the SDK's version, which can be newer than
+      # the runner's macOS, and xcodebuild then refuses to test on "My Mac".
       - name: Test
         run: |
           set -o pipefail
@@ -420,6 +423,7 @@ jobs:
             -maximum-test-execution-time-allowance 300 \
             "${selection[@]}" \
             -resultBundlePath TestResults-mac.xcresult \
+            MACOSX_DEPLOYMENT_TARGET=26.0 \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             | "$formatter"
 

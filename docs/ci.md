@@ -44,9 +44,10 @@ the push run is the post-merge verification of the real `main` history
   `unit` runs `SchriftTests`; `native-even` and `native-odd` split `NativeEditorUITests` by
   method in source order (it is one class of about 21 minutes; `native-odd` also takes any
   other class in `SchriftNativeUITests`); `features` runs `SchriftChecklistUITests`; `ipad`
-  runs the workflow's `WIDE_TESTS` classes on an iPad simulator.
+  runs `MainTabViewTests` and the workflow's `WIDE_TESTS` classes on an iPad simulator.
 - **Test (mac)** (one runner, beside the Build job): builds and runs the same `WIDE_TESTS`
-  classes on the Mac (Catalyst), unsigned. A class joins `WIDE_TESTS` only when its answer
+  classes on the Mac (Catalyst), unsigned, with `MACOSX_DEPLOYMENT_TARGET` set below the
+  runner's macOS (its default, the SDK's version, can be newer). A class joins `WIDE_TESTS` only when its answer
   depends on the device and it finishes on both: `MacEntitlementsTests`, `ColumnLayoutTests`
   and `NewDocumentToolbarButtonTests` hang past their time allowance on the Mac, so they stay
   iPhone-only. Test files compile for Catalyst, so a `UITextInputDelegate` stand-in leaves out
