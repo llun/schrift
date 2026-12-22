@@ -383,8 +383,10 @@ jobs:
   # Renaming this job breaks the guard until the ruleset is updated. It runs
   # even when a needed job failed or was cancelled, so the check always reports.
   # The WIDE_TESTS classes on the Mac (Catalyst), built and run on its own runner: the shards'
-  # products are simulator builds. Unsigned, as the Build job's Mac build is; none of these
-  # classes touches the Keychain.
+  # products are simulator builds. The app and its tests are signed ad hoc without the Mac
+  # entitlements (their Keychain group needs a provisioning profile, and none of these classes
+  # touches the Keychain). The two UI-test hosts, which the scheme builds for iphoneos and
+  # nothing here runs, cannot be signed without a profile, so they are not.
   test-mac:
     name: Test (mac)
     # Same image as the other jobs; see the Build job's comment.
@@ -424,7 +426,9 @@ jobs:
             "${selection[@]}" \
             -resultBundlePath TestResults-mac.xcresult \
             MACOSX_DEPLOYMENT_TARGET=26.0 \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS= \
+            "CODE_SIGNING_ALLOWED[sdk=iphoneos*]=NO" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             | "$formatter"
 
       - name: Upload test results
