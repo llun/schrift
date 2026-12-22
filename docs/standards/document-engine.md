@@ -613,7 +613,8 @@ classic-editor fallback.
   uniques equal attribute values, so two storages may share one immutable attachment.
   **Never set its `bounds`**: TextKit 2 then draws a file icon and never asks for a view
   provider (S1 finding 3, reconfirmed). The provider tracks view bounds and the
-  `NativeAttachmentView` reports `content.size` as its intrinsic size. **The S2 fix, attachment
+  `NativeAttachmentView` reports `content.size` as its intrinsic size. A table card draws
+  hairlines between its cells (`borderStrong`) while every cell is empty. **The S2 fix, attachment
   paragraphs only:** `NativeAttachmentLayout.size` computes the card from the usable width,
   Dynamic Type and, for an image, `previewWidth` (capped at the width) over the remembered
   aspect ratio (else the 160 pt placeholder; 44–640 pt), and the paragraph's
