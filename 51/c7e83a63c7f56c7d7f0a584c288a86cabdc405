@@ -1,0 +1,262 @@
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 307-313
+SchriftTests/Features/Home/HomeViewModelCreateTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 63-64,101-119,157,318-340
+  s_7eb763542eb580::t_5cd9a5885dcb0c 341
+SchriftTests/Features/Editor/Native/NativeSourceEditorTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1928-1965
+Schrift/DesignSystem/Components/AvatarGroup.swift
+  s_7eb763542eb580::t_b628c968c0f204 54-55
+Schrift/Features/Editor/PageLinkPickerView.swift
+  s_7eb763542eb580::t_b628c968c0f204 69-71
+Schrift/Features/Home/HomeViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 194-199,212-214,323,706-709,722-729,731-733,793-831,1089-1091,1093,1120
+SchriftTests/Core/Networking/DocumentDecodingTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 89-118
+Schrift/Features/Shared/SharedRow.swift
+  s_7eb763542eb580::t_b628c968c0f204 6,50-52,71
+SchriftTests/DesignSystem/Components/AvatarGroupTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 25-30
+Schrift/DesignSystem/Components/SwipeRevealRow.swift
+  s_7eb763542eb580::t_b628c968c0f204 469,640-644,647-652,655
+Schrift/Features/Editor/PageLinkPicker.swift
+  s_7eb763542eb580::t_b628c968c0f204 25-30,42-44,63-65
+docs/architecture.md
+  s_7eb763542eb580::t_b628c968c0f204 101,110,118-119,530-533,559-561,1249-1250,1894,2427,2430,2434-2441
+SchriftTests/Features/Editor/EditorToolbarActionsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 59-62,64-77
+Schrift/DesignSystem/Components/DocIdentity.swift
+  s_7eb763542eb580::t_b628c968c0f204 38-41,43
+Schrift/Features/Options/OptionsSheetView.swift
+  s_7eb763542eb580::t_b628c968c0f204 75-76
+SchriftTests/Features/Editor/Native/NativeMediaPlaybackTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 408-415
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 93-120,399-422
+  s_7eb763542eb580::t_c8af878906d24b 423
+SchriftTests/Core/Networking/ShareModelsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 92-127
+SchriftTests/Features/Home/HomeViewModelLoadMoreTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 793-811
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_7eb763542eb580::t_b628c968c0f204 52,58,72-73,75,108,188,190-191,205,340,373,495-496
+Schrift/Features/Home/SidebarPageTree.swift
+  s_7eb763542eb580::t_b628c968c0f204 80-81
+SchriftUITests/Features/Home/LoadMoreScrollTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 61
+Schrift/Features/Home/DocumentHistory.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-83
+SchriftTests/App/MacReloadCommandTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-55
+Schrift/Features/Options/OptionsActions.swift
+  s_7eb763542eb580::t_b628c968c0f204 20-31,33-34,53-58
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1429-1490
+Schrift/Features/Documents/MoveDocumentSheetView.swift
+  s_7eb763542eb580::t_b628c968c0f204 116
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_7eb763542eb580::t_b628c968c0f204 52,58,69,72-73,75,107,189,191-192,206,341,374,499-500
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_b628c968c0f204 17-20,58-72,240-259,264-265,268,285-297
+Packages/SchriftCore/Sources/SchriftCore/Localization/LocalizationStore.swift
+  s_7eb763542eb580::t_b628c968c0f204 69-79
+SchriftTests/DesignSystem/Components/AccessibilityAnnouncementTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 11,13,17
+Schrift/DesignSystem/Tokens/DocsMotion+Editor.swift
+  s_7eb763542eb580::t_b628c968c0f204 27-37
+SchriftTests/DesignSystem/Tokens/DocsColorTokenInvariantTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 124-136
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_b628c968c0f204 277,281,422-424,808-813,821,825,852-865,867,873-908,994-995,997,999-1008,1010-1011,1013,1043,1047-1057,1059,1065-1066,1068-1073,1077,1082,1095-1138,1243-1244
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 718-731
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_7eb763542eb580::t_b628c968c0f204 51,57,68,71-72,75,108,190,192-193,208,343,376,500-501
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_7eb763542eb580::t_b628c968c0f204 51,57,73,75-77,79,110,112,146,154,191,193-194,196,198,208,344,377-378,499,515-516
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_b628c968c0f204 4-24,35-45,51-81,90-96,110-122,139-158,164,169,174-186,192-201
+  s_7eb763542eb580::t_3ff05c068afe06 202
+Schrift/Features/Shared/SharedScreen.swift
+  s_7eb763542eb580::t_b628c968c0f204 20-23,29-31,41-60,64-65,88,114-128,186,198-213,217-218,264-278,281-288
+SchriftTests/App/MacMenuCommandsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-80
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_7eb763542eb580::t_b628c968c0f204 730-735
+SchriftUITests/Features/Editor/OfflineControlsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 13,60,119,153
+Schrift/Features/Home/MacTitleBar.swift
+  s_7eb763542eb580::t_b628c968c0f204 34-39,97-98,104-106,108-109
+docs/standards/views-and-view-models.md
+  s_7eb763542eb580::t_b628c968c0f204 30-37,76-77
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_7eb763542eb580::t_b628c968c0f204 86-87,92,167-171,291,1128,1134-1157,1303
+docs/design-system.md
+  s_7eb763542eb580::t_b628c968c0f204 52-54,66,281-283,299-301,307-310,319-325,331,337-342,506-512,519-524,527-529,655-665,916,1178,1227-1229,1363-1365,1369-1370,1531
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_b628c968c0f204 40-41,43-44,47-51,63-69,71-74,76-86,88-121,125-191,194,196-220,226-227,241,249-250,255-285,288-289,291,297,301-302,336,361,371-405,410,416-425
+  s_7eb763542eb580::t_6973f683f48683 426-427
+Schrift/Features/Options/OptionsViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 75-79
+SchriftTests/Features/Editor/Native/NativeFormattingTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1,751-782
+Schrift/Features/Editor/EditorView.swift
+  s_7eb763542eb580::t_b628c968c0f204 292-299
+SchriftTests/Features/Editor/PageLinkPickerTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 64,71-73,143-163
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_b628c968c0f204 231,234,267,379-393,485-487,703,822,879,905-911,915-916,1093-1094,1121,1135,1148,1155,1161-1178,1216-1220,1282-1283
+Schrift/DesignSystem/Components/DocRow.swift
+  s_7eb763542eb580::t_b628c968c0f204 164-165,171,259-262,364
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 657
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 65-177,353-355,2934-2935,2948,2984-2988,3083-3094,3117,3133-3138
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_7eb763542eb580::t_b628c968c0f204 53,59,73-74,76,110,192,194-195,209,344,377,502-503
+Schrift/Features/Editor/Native/NativeSourceEditor.swift
+  s_7eb763542eb580::t_b628c968c0f204 16-23,56-61,74,105,139-151,155,240,245,256
+SchriftUITests/Features/Profile/ProfileSignOutTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 3-5,13,29-30
+SchriftTests/Features/Home/MainTabViewTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 135-172
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_7eb763542eb580::t_b628c968c0f204 50,56,70-71,73,105,184,186-187,201,333,366,486-487
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_7eb763542eb580::t_b628c968c0f204 398-407,410-413,1409-1415,1418-1427,1446,1453-1477,1479-1486,1489-1491,1606,1608,1634-1636,1650,1683-1694,1696
+  s_7eb763542eb580::t_64ec57037fe05c 1695,1697
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_b628c968c0f204 513-515,1718-1723,1732-1738,1905-1908,2281-2284,3019,3021,3068-3073,3116-3118
+SchriftTests/Features/Options/OptionsActionsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 9-18,21,25,31,40,60-110
+  s_7eb763542eb580::t_3d74fc0d3df16a 111
+SchriftTests/Features/Home/MacWindowMetricsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-20
+SchriftWatch/WatchReaderView.swift
+  s_7eb763542eb580::t_b628c968c0f204 154-157,178,184-186,190-197,220-243
+  s_7eb763542eb580::t_036a0d705d8b33 244
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_b628c968c0f204 195-197,203-207,289,294,299
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_7eb763542eb580::t_b628c968c0f204 54,62,76-77,79,113,198,200-201,215,349,384,506-507
+SchriftTests/Features/Home/DocumentHistoryTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-197
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_7eb763542eb580::t_b628c968c0f204 48,54,68-69,71,103,182,184-185,199,331,364,483-484
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_b628c968c0f204 21-25,27-47,120-125,130-132,146-153,156-170,196-212,231-234,275,386-391,399-400,407,424-426
+Schrift/App/AppTheme.swift
+  s_7eb763542eb580::t_b628c968c0f204 79-90,356-360
+  s_7eb763542eb580::t_fac3633de489de 361
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 174-175,253-293
+  s_7eb763542eb580::t_00b7c0cddfc7a7 294
+SchriftTests/Features/Editor/EditorViewModelLocalDocumentTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 38-53
+SchriftTests/App/WatchSnapshotSendTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-126
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_7eb763542eb580::t_b628c968c0f204 76-82,85-87,115,122-127,132-136
+SchriftTests/Features/Editor/DocumentRowSwipeActionsTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 10-20,25-26,33,46-103,169
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocTitleParts.swift
+  s_7eb763542eb580::t_b628c968c0f204 39-50
+Schrift/DesignSystemCatalog/ComponentCatalogPreview.swift
+  s_7eb763542eb580::t_b628c968c0f204 103-105
+Schrift/Features/Home/MainTabView.swift
+  s_7eb763542eb580::t_b628c968c0f204 231-234,236-248,309-311
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_b628c968c0f204 8-21,42-47,2224-2225
+SchriftTests/DesignSystem/Components/MacSidebarRowTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 39-54
+Schrift/Features/Editor/Native/DocumentReplicaSession.swift
+  s_7eb763542eb580::t_b628c968c0f204 346-356,358,365-371
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_7eb763542eb580::t_b628c968c0f204 19,29,45,47-50,52,77-78,90,92,140,150,203,205-206,208,210,220,391,551,609-610
+Schrift/Features/Editor/Native/NativeMediaPlayback.swift
+  s_7eb763542eb580::t_b628c968c0f204 125,149-151,287-289,291-296,298-304
+Packages/SchriftCore/Sources/SchriftCore/Networking/ShareModels.swift
+  s_7eb763542eb580::t_b628c968c0f204 16-38
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_b628c968c0f204 12,15,17-18,59-60,62,66,85,88,98-103,122,225-229,261,263-264,266,388-389,441,499,505,539-547,558-559,562,565,606
+SchriftUITests/Features/Search/SearchClearRecentTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 11
+Schrift/Features/Editor/EditorViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 351-358,609,1367
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_b628c968c0f204 144-148,657-668,1253-1266,1673-1675,1855-1861,1942-1946
+docs/standards/design-system.md
+  s_7eb763542eb580::t_b628c968c0f204 48-53,445-448
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_7eb763542eb580::t_b628c968c0f204 40-42,45-46,48-51,55,71-73,92-94
+Schrift/DesignSystem/Components/TextField.swift
+  s_7eb763542eb580::t_b628c968c0f204 55-56,116-120
+  s_7eb763542eb580::t_e3d8cfdd573cec 121-122
+SchriftTests/Features/Profile/ProfileServerRowTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-28
+Schrift/Features/Editor/LinkEditorSheet.swift
+  s_7eb763542eb580::t_b628c968c0f204 39-46,70-73,95-97,107,110-111,119-121
+  s_7eb763542eb580::t_10ddfb28b050bc 122-123
+Schrift/Features/Editor/Native/AttributedDocumentProjection.swift
+  s_7eb763542eb580::t_b628c968c0f204 78-79
+Schrift/DesignSystem/Components/OfflineBanner.swift
+  s_7eb763542eb580::t_b628c968c0f204 55
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_b628c968c0f204 478,482
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_b628c968c0f204 224,227
+Schrift/App/RootView.swift
+  s_7eb763542eb580::t_b628c968c0f204 2,32-85,256,258-268,271,273,281-298,327-335,407-410
+Schrift/Features/Shared/SharedViewModel.swift
+  s_7eb763542eb580::t_b628c968c0f204 58-59,195-235
+  s_7eb763542eb580::t_42e441b10b1220 236
+Schrift/Features/Home/MacSidebarSources.swift
+  s_7eb763542eb580::t_b628c968c0f204 43,53-59,64-65
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_7eb763542eb580::t_b628c968c0f204 110-113,707-713,1500-1503,2262-2270,4766-4769,6073
+SchriftTests/DesignSystem/Components/DocIdentityTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 95-104,210-266
+  s_7eb763542eb580::t_1cb7e83fa4cfad 267
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_7eb763542eb580::t_b628c968c0f204 52,58,72-73,75,107,188,190-191,205,340,373,497-498
+SchriftTests/DesignSystem/Components/SwipeRevealRowTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 143-145,148-150
+SchriftTests/Features/Home/HomeViewModelSearchTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 72-137
+SchriftTests/Features/Editor/Native/NativeAccessibilityTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 56-58
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_7eb763542eb580::t_b628c968c0f204 48,54,68-69,71,103,182,184-185,199,331,364,483-484
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_7eb763542eb580::t_b628c968c0f204 53,59,73-74,76,109,190,192-193,207,342,375,498-499
+SchriftTests/Features/Editor/Native/ReplicaSaveAdapterTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 488-490
+Schrift/Features/Profile/ProfileScreen.swift
+  s_7eb763542eb580::t_b628c968c0f204 333-336,364-380
+  s_7eb763542eb580::t_3aab96faf71caa 381
+SchriftTests/Features/Editor/LinkEditorSheetRuleTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 1-15
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_7eb763542eb580::t_b628c968c0f204 31-38,42,46-81
+  s_7eb763542eb580::t_4d26c226afb704 82
+Schrift/Features/Editor/DeleteConfirmationAlert.swift
+  s_7eb763542eb580::t_b628c968c0f204 79-86,95,124-133
+Schrift/DesignSystem/Components/ToolbarIcon.swift
+  s_7eb763542eb580::t_b628c968c0f204 8-10,12,15,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51c7e83a63c7f56c7d7f0a584c288a86cabdc405",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
