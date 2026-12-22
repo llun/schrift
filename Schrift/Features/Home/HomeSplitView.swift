@@ -186,6 +186,8 @@ struct HomeSplitView: View {
         // and around the floating sidebar. Left alone it is the system
         // background, which matched only White's light page colour.
         .background(theme.colors.surfacePage.ignoresSafeArea())
+        // The View menu's ⌃⌘S, which drives the same state as the title bar's toggle above.
+        .focusedSceneValue(\.toggleSidebar, toggleSidebar)
     }
 
     private var openPageTitle: OpenPageTitle? {

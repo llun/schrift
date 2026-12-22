@@ -342,6 +342,7 @@ enum Strings_sl {
         .editor_video_external: "Zunanji video · Tapnite za nalaganje",
         .editor_video_external_a11y: "Zunanji video z %@. Tapnite za nalaganje.",
         .editor_attachment_downloading: "Prenašanje…",
+        .editor_attachment_download_failed: "Prenos ni uspel",
         .editor_attachment_failed_retry: "Prenos ni uspel · Tapnite za ponoven poskus",
         .editor_attachment_offline: "Na voljo, ko boste povezani",
         .editor_attachment_a11y: "Priloga: %@. %@",

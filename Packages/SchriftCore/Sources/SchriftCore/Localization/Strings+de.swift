@@ -337,6 +337,7 @@ enum Strings_de {
         .editor_video_external: "Externes Video · Zum Laden tippen",
         .editor_video_external_a11y: "Externes Video von %@. Zum Laden tippen.",
         .editor_attachment_downloading: "Wird geladen…",
+        .editor_attachment_download_failed: "Download fehlgeschlagen",
         .editor_attachment_failed_retry: "Download fehlgeschlagen · Zum Wiederholen tippen",
         .editor_attachment_offline: "Verfügbar, sobald online",
         .editor_attachment_a11y: "Anhang: %@. %@",

@@ -53,6 +53,9 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         XCTAssertTrue(harness.view.subviews.contains(button))
 
         button.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(
+            button.layer.animation(forKey: "checklistPulse") != nil, !UIAccessibility.isReduceMotionEnabled,
+            "the person's own tap pulses the box")
         await harness.settle()
         harness.view.layoutIfNeeded()
         XCTAssertEqual(button.accessibilityLabel, "Mark as not done")

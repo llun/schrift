@@ -606,6 +606,7 @@ final class EditorViewModel {
                 syncedAt: Date(),
                 serverUpdatedAt: formatted.updatedAt
             ), during: loadedSession)
+        saveCoordinator.noteContentCached()
     }
 
     /// The server confirmed this document is gone: purge every local copy so a retained
@@ -1363,6 +1364,7 @@ final class EditorViewModel {
                 syncedAt: now,
                 serverUpdatedAt: formatted.updatedAt
             ), during: loadedSession)
+        saveCoordinator.noteContentCached()
         hasLocalCopy = true
         lastSyncedAt = now
         markAvailableAgain()
