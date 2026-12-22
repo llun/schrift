@@ -298,6 +298,7 @@ enum Strings_sl {
         .editor_slash_toggle_heading: "Zložljiv naslov",
         .editor_slash_two_columns: "Dva stolpca",
         .editor_slash_three_columns: "Trije stolpci",
+        .editor_slash_table: "Tabela",
         .editor_slash_divider: "Ločilna črta",
         .editor_slash_photo: "Fotografija",
 
@@ -308,6 +309,8 @@ enum Strings_sl {
         .editor_format_attach: "Priloži",
         .editor_format_indent: "Povečaj zamik",
         .editor_format_outdent: "Zmanjšaj zamik",
+        .editor_format_undo: "Razveljavi",
+        .editor_format_redo: "Uveljavi",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Dodaj povezavo",

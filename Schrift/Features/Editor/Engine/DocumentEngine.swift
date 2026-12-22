@@ -456,6 +456,9 @@ final class DocumentEngine {
         if case .insertDivider(let ids, let removing) = command.kind {
             return try prepareInsertDivider(command, ids: ids, removing: removing)
         }
+        if case .insertTable(let ids, let removing) = command.kind {
+            return try prepareInsertTable(command, ids: ids, removing: removing)
+        }
         if case .mediaProps(let props, let expecting) = command.kind {
             return try prepareMediaProps(command, props: props, expecting: expecting)
         }
@@ -744,7 +747,8 @@ final class DocumentEngine {
         case .undo, .redo:
             throw DocumentEngineError.unsupportedNativeInput  // `applyHistoryStep`
         case .lineBreak, .table, .columns, .insertColumns, .insertMedia, .insertMediaBatch, .insertSourceBlock,
-            .insertDivider, .mediaProps, .insertInlineObject, .insertInlineMath, .pasteInline, .markShortcut:
+            .insertDivider, .insertTable, .mediaProps, .insertInlineObject, .insertInlineMath, .pasteInline,
+            .markShortcut:
             throw DocumentEngineError.unsupportedNativeInput  // cells, tables, groups, media and inline atoms, prepared above
         }
         return (write, caret)
@@ -1694,6 +1698,52 @@ final class DocumentEngine {
                     } ?? dividerID
                 return EditorPosition(blockID: next, offset: 0, assoc: -1)
             }
+        )
+    }
+
+    /// The shape the slash menu's Table item inserts: BlockNote's own default table — three
+    /// columns, two rows, the first a header row.
+    static let insertTableShape = (rows: 2, columns: 3, headerRow: true)
+
+    /// The slash menu's Table item: `removing` (the "/query") is cleared and the emptied paragraph
+    /// becomes the table (its id kept), or a new table block goes after it. `ids` holds the table
+    /// block's id and the trailing paragraph's, either of which may go unused.
+    ///
+    /// A table is a root-only block with no shadow below the root (like media), so it inserts at
+    /// depth 0 only.
+    private func prepareInsertTable(_ command: NativeEditCommand, ids: [String], removing: Range<Int>)
+        throws -> PreparedCommand
+    {
+        let index = builder.index
+        let (paragraph, units) = try structuralTarget(command.blockID, allowLossy: .styled)
+        guard paragraph == "paragraph", let entry = index.entries[command.blockID], ids.count == 2,
+            ids[0] != ids[1], entry.depth == 0, entry.nestedGroup == nil,
+            removing.lowerBound <= removing.upperBound,
+            Self.isBoundary(removing.lowerBound, in: units),
+            Self.isBoundary(removing.upperBound, in: units),
+            ids.allSatisfy({ [used = usedIDs()] in isUnused($0, in: used) })
+        else { throw DocumentEngineError.unsupportedNativeInput }
+        let replacing = units.count == removing.count
+        let item = entry.containerItem
+        let group = entry.group
+        let trailing = writer.needsTrailingParagraph(after: item, in: group)
+        let tableID = replacing ? command.blockID : ids[0]
+        let shape = Self.insertTableShape
+        return (
+            write: {
+                try self.writer.transaction { _ in
+                    if !removing.isEmpty, !replacing {
+                        try self.writer.replaceText(
+                            in: try self.writer.indexedTarget(item, id: command.blockID), range: removing, with: "")
+                    }
+                    try self.writer.insertTable(
+                        at: item, in: group, replacing: replacing, blockID: tableID,
+                        paragraphID: trailing ? ids[1] : nil, rows: shape.rows, columns: shape.columns,
+                        headerRow: shape.headerRow)
+                }
+            },
+            // The caret goes below the table, where the reader carries on.
+            caret: { self.mediaInsertCaret(after: tableID, trailingParagraphID: trailing ? ids[1] : nil) }
         )
     }
 

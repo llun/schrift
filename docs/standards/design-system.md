@@ -90,7 +90,8 @@
   specified by the handoff but has no call site yet; don't invent one.)
 - **Glass is for surfaces that float over content, never for content itself.**
   A transient/floating surface — the editor's formatting bar (iPhone and iPad; the Mac's
-  is an opaque strip under the title bar) and its slash menu —
+  is an opaque strip under the title bar) and its slash menu (docked above the keyboard on
+  iPhone and iPad; a caret-anchored popover on the Mac, `NativeSlashMenuAnchor`) —
   uses **`.glassEffect(.regular, in:)`**, and sibling glass surfaces share a
   **`GlassEffectContainer`** so the system renders them in one pass and blends
   where they meet. Never hand-roll it: `.ultraThinMaterial` plus a drawn border
@@ -247,7 +248,11 @@
   colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
   every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
   marks a mark that is on. Attach is a `Menu` of the media blocks the slash menu
-  offers; the block menu opens `NativeBlockMenu` in a popover.
+  offers; the block menu opens `NativeBlockMenu` in a popover. Off the Mac it ends with
+  **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
+  `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
+  dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
+  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead.
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest

@@ -1,10 +1,14 @@
+import Observation
 import UIKit
 
 /// The main-actor side of the native history: UIKit's `NativeSystemUndoManager`
 /// and its checkpoint notifications. The history itself (`ReplicaHistory`) is
 /// the replica session's (PR08b): this side only mirrors `canUndo`/`canRedo`
 /// from each delivery's state.
-@MainActor
+///
+/// Observable so a control that shows the two flags (the formatting bar's
+/// Undo/Redo) redraws when a delivery moves them.
+@MainActor @Observable
 final class NativeUndoManager {
     static let maxDepth = 100
 

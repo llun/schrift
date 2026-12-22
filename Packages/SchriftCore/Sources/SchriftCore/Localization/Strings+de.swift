@@ -293,6 +293,7 @@ enum Strings_de {
         .editor_slash_toggle_heading: "Aufklappbare Überschrift",
         .editor_slash_two_columns: "Zwei Spalten",
         .editor_slash_three_columns: "Drei Spalten",
+        .editor_slash_table: "Tabelle",
         .editor_slash_divider: "Trennlinie",
         .editor_slash_photo: "Foto",
 
@@ -303,6 +304,8 @@ enum Strings_de {
         .editor_format_attach: "Anhängen",
         .editor_format_indent: "Einrücken",
         .editor_format_outdent: "Ausrücken",
+        .editor_format_undo: "Rückgängig",
+        .editor_format_redo: "Wiederholen",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",

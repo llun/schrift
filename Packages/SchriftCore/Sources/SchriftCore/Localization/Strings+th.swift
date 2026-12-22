@@ -282,6 +282,7 @@ enum Strings_th {
         .editor_slash_toggle_heading: "หัวข้อแบบย่อ/ขยายได้",
         .editor_slash_two_columns: "สองคอลัมน์",
         .editor_slash_three_columns: "สามคอลัมน์",
+        .editor_slash_table: "ตาราง",
         .editor_slash_divider: "เส้นแบ่ง",
         .editor_slash_photo: "รูปภาพ",
 
@@ -292,6 +293,8 @@ enum Strings_th {
         .editor_format_attach: "แนบ",
         .editor_format_indent: "เพิ่มการเยื้อง",
         .editor_format_outdent: "ลดการเยื้อง",
+        .editor_format_undo: "เลิกทำ",
+        .editor_format_redo: "ทำซ้ำ",
 
         // Editor - link editor sheet
         .editor_link_add_title: "เพิ่มลิงก์",

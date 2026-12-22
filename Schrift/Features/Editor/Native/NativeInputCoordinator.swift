@@ -2705,6 +2705,17 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 refusal: .native_editor_input_unavailable,
                 retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
         }
+        // A table (B7): the engine decides replace or insert after, and its shape.
+        if case .table = item.action {
+            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
+                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            else { return false }
+            let ids = [UUID().uuidString, UUID().uuidString]
+            return applyStructural(
+                entry.blockID, .insertTable(ids: ids, removing: token),
+                refusal: .native_editor_input_unavailable,
+                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+        }
         guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
             let type = Self.slashType(item.action),
             let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
@@ -2768,6 +2779,32 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return 0..<caret
     }
 
+    /// The caret's rect in the canvas's visible coordinates, for the Mac's caret-anchored slash
+    /// menu (B14): nil for a selection, for a view with no caret placed, or one not in a window.
+    ///
+    /// `caretRect(for:)` answers in the text view's *content* coordinates — scroll offset and
+    /// content insets included — and the overlay is placed in the canvas's visible space, which
+    /// the text view's frame is: the bounds' origin comes off.
+    var slashMenuCaretRect: CGRect? {
+        guard let view, view.window != nil, view.selectedRange.length == 0,
+            let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
+        else { return nil }
+        let rect = view.caretRect(for: position)
+        guard !rect.isNull, !rect.isInfinite, !rect.isEmpty else { return nil }
+        return rect.offsetBy(dx: -view.bounds.minX, dy: -view.bounds.minY)
+    }
+
+    /// Where the Mac's caret-anchored menu goes, read again on every query change and on every
+    /// layout pass while it is open, so scrolling moves it with the caret (B14).
+    @ObservationIgnored var onSlashMenuCaretChange: ((CGRect?) -> Void)?
+
+    /// After a layout pass of the text view: with the caret-anchored menu open, its caret has
+    /// moved if the view scrolled.
+    func textViewDidLayout() {
+        guard slashMenuQuery != nil else { return }
+        onSlashMenuCaretChange?(slashMenuCaretRect)
+    }
+
     /// The slash items this editor can apply, in `allSlashMenuItems`' order,
     /// with the native-only toggles after Heading 3 and the checklist.
     static let slashItems =
@@ -2777,7 +2814,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             case "checklist": [item, toggleListSlashItem]
             default: [item]
             }
-        } + [twoColumnsSlashItem, threeColumnsSlashItem] + mediaSlashItems + sourceSlashItems
+        } + [twoColumnsSlashItem, threeColumnsSlashItem, tableSlashItem] + mediaSlashItems + sourceSlashItems
 
     /// Slash items offered for this surface, adding `"Link a page"` when
     /// `inlinePickerSource?.canInsertPageLink()` is enabled.

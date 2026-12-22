@@ -290,6 +290,7 @@ enum Strings_fr {
         .editor_slash_toggle_heading: "Titre repliable",
         .editor_slash_two_columns: "Deux colonnes",
         .editor_slash_three_columns: "Trois colonnes",
+        .editor_slash_table: "Tableau",
         .editor_slash_divider: "Séparateur",
         .editor_slash_photo: "Photo",
 
@@ -300,6 +301,8 @@ enum Strings_fr {
         .editor_format_attach: "Joindre",
         .editor_format_indent: "Augmenter le retrait",
         .editor_format_outdent: "Diminuer le retrait",
+        .editor_format_undo: "Annuler",
+        .editor_format_redo: "Rétablir",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Ajouter un lien",

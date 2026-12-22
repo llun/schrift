@@ -73,7 +73,8 @@ struct PagesTreeDrawer: View {
                 // `.contentShape` is what makes a clear-looking view tappable.
                 theme.colors.surfaceScrim
                     .opacity(pagesDrawerScrimOpacity(progress: progress))
-                    .ignoresSafeArea()
+                    // Below the toolbar only: the panel it shades starts there too (B5).
+                    .ignoresSafeArea(edges: pagesDrawerBleedEdges)
                     .contentShape(Rectangle())
                     .onTapGesture { onClose() }
                     .gesture(closeGesture)
@@ -145,7 +146,7 @@ struct PagesTreeDrawer: View {
         .background {
             theme.colors.surfacePage
                 .padding(.leading, -PagesDrawerMetrics.overshootLimit)
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: pagesDrawerBleedEdges)
         }
         .overlay(alignment: .trailing) {
             Rectangle().fill(theme.colors.borderDefault).frame(width: 0.5)

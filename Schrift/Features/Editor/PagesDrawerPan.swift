@@ -360,6 +360,11 @@ func pagesDrawerRunsAlongside(_ other: UIGestureRecognizer) -> Bool {
 
 // MARK: - Presentation decisions
 
+/// The edges the Pages drawer's panel and scrim may draw past (B5). Never the top: the drawer is an
+/// overlay on the editor, whose canvas runs under the navigation bar, and a panel drawn up behind
+/// the toolbar cut through its Share button.
+let pagesDrawerBleedEdges: Edge.Set = [.horizontal, .bottom]
+
 /// What a released — or system-cancelled — drag does to the presentation.
 struct PagesDrawerFinish: Equatable {
     /// The value to write to `isPresented`, or nil when it already says so.
@@ -480,6 +485,8 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
             }
             .overlay {
                 if isMounted {
+                    // Laid out inside the safe area, so it starts below the toolbar and its footer
+                    // stays above the home indicator.
                     drawer(progress, handlers)
                         .onAppear(perform: runPendingEntrance)
                 }

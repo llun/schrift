@@ -291,6 +291,7 @@ enum Strings_nl {
         .editor_slash_toggle_heading: "Uitklapbare kop",
         .editor_slash_two_columns: "Twee kolommen",
         .editor_slash_three_columns: "Drie kolommen",
+        .editor_slash_table: "Tabel",
         .editor_slash_divider: "Scheidingslijn",
         .editor_slash_photo: "Foto",
 
@@ -301,6 +302,8 @@ enum Strings_nl {
         .editor_format_attach: "Bijvoegen",
         .editor_format_indent: "Inspringen",
         .editor_format_outdent: "Uitspringen",
+        .editor_format_undo: "Ongedaan maken",
+        .editor_format_redo: "Opnieuw",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link toevoegen",
