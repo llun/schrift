@@ -74,7 +74,7 @@ struct PagesTreeDrawer: View {
                 theme.colors.surfaceScrim
                     .opacity(pagesDrawerScrimOpacity(progress: progress))
                     // Below the toolbar only: the panel it shades starts there too (B5).
-                    .ignoresSafeArea(.container, edges: PagesDrawerInsets.scrimSafeAreaEdges)
+                    .ignoresSafeArea(.container, edges: pagesDrawerBleedEdges)
                     .contentShape(Rectangle())
                     .onTapGesture { onClose() }
                     .gesture(closeGesture)
@@ -146,7 +146,7 @@ struct PagesTreeDrawer: View {
         .background {
             theme.colors.surfacePage
                 .padding(.leading, -PagesDrawerMetrics.overshootLimit)
-                .ignoresSafeArea()
+                .ignoresSafeArea(.container, edges: pagesDrawerBleedEdges)
         }
         .overlay(alignment: .trailing) {
             Rectangle().fill(theme.colors.borderDefault).frame(width: 0.5)

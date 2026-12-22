@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -420,25 +421,34 @@ final class PagesDrawerPanTests: XCTestCase {
 
     // MARK: - Where the drawer starts (B5)
 
-    /// The drawer and its scrim begin below the navigation bar, so neither covers it: pinned to the
-    /// overlay's top edge the panel drew up behind the toolbar and cut through Share.
-    func testTheDrawerStartsBelowTheToolbar() {
-        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 0), 0, "no bar: nothing to clear")
-        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 44), 44, "a phone in landscape")
-        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 108), 108, "status bar plus a navigation bar")
-        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: -20), 0, "never a negative inset")
+    /// Laid out in a real window under a bar's safe area: the drawer starts below it, so neither
+    /// the heading nor the close button is covered by the toolbar.
+    func testTheDrawerStartsBelowTheToolbar() async throws {
+        var top: CGFloat?
+        let host = UIHostingController(
+            rootView: Color.clear.modifier(
+                PagesDrawerPresentation(isPresented: .constant(true), isGestureEnabled: true, onPresentedByDrag: {}) {
+                    _, _ in
+                    Color.clear.onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).minY
+                    } action: {
+                        top = $0
+                    }
+                }))
+        host.additionalSafeAreaInsets.top = 54
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        for _ in 0..<50 where top == nil { try await Task.sleep(for: .milliseconds(20)) }
+
+        XCTAssertEqual(try XCTUnwrap(top), host.view.safeAreaInsets.top, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(host.view.safeAreaInsets.top, 54)
     }
 
-    func testTheScrimNeverReachesPastTheTopEdge() {
-        XCTAssertTrue(PagesDrawerInsets.scrimSafeAreaEdges.contains(.bottom))
-        XCTAssertTrue(PagesDrawerInsets.scrimSafeAreaEdges.contains(.horizontal))
-        XCTAssertFalse(PagesDrawerInsets.scrimSafeAreaEdges.contains(.top), "the toolbar stays legible")
-    }
-
-    /// Only the top is measured through, so every other edge keeps its inset: the footer above the
-    /// home indicator, landscape content clear of the notch, the rows above the keyboard (which is
-    /// no part of `.container` either).
-    func testEveryOtherSafeAreaIsKept() {
-        XCTAssertEqual(PagesDrawerInsets.ignoredSafeAreaEdges, .top)
+    func testThePanelAndTheScrimNeverReachPastTheTopEdge() {
+        XCTAssertEqual(pagesDrawerBleedEdges, [.horizontal, .bottom], "the toolbar stays whole")
     }
 }
