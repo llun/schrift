@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -745,6 +746,24 @@ final class NativeFormattingTests: NativeEditingTestCase {
             XCTAssertTrue(deltas.allSatisfy { $0.range.count == $0.replacement.utf16.count }, file: file, line: line)
         }
         XCTAssertEqual(session.surface.blocks.map { text(of: $0) }, expected, file: file, line: line)
+    }
+}
+
+/// The formatting bar's shape. A regular width fits the bar to its buttons and centres it, so the
+/// page does not end in a band of empty glass; a compact one keeps the full-width scrolling strip,
+/// which is the only way its buttons fit on a phone at all.
+@MainActor
+final class FormattingBarLayoutTests: XCTestCase {
+    func testTheBarFitsItsButtonsAtARegularWidth() {
+        XCTAssertTrue(formattingBarFitsItsButtons(sizeClass: .regular))
+    }
+
+    func testTheBarKeepsItsFullWidthStripAtACompactWidth() {
+        XCTAssertFalse(formattingBarFitsItsButtons(sizeClass: .compact))
+    }
+
+    func testAnUnresolvedWidthKeepsTheFullWidthStrip() {
+        XCTAssertFalse(formattingBarFitsItsButtons(sizeClass: nil))
     }
 }
 

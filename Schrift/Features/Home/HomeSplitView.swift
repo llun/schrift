@@ -37,13 +37,18 @@ struct HomeSplitView: View {
     let serverOrigin: String
     /// See `EditorView.signInGeneration`.
     var signInGeneration: Int = 0
-    /// Set on the Mac, where this view is the whole window: the sidebar then leads with its
-    /// sources (Documents, Shared) and lists the chosen one. Nil on the iPad, which reaches
-    /// Shared through its tab bar.
+    /// The Shared list this view can show. The Mac passes it for its sidebar sources; the iPad
+    /// passes it as the Shared tab's whole sidebar. Nil on the documents tab.
     var sharedViewModel: SharedViewModel? = nil
+    /// Which list the sidebar opens on: Documents, or the Shared tab's Shared.
+    var initialSource: MacSidebarSource = .documents
 
     @State private var selectedRoute: DocumentEditorRoute?
-    @State private var source: MacSidebarSource = .documents
+    /// The documents opened here, and the Back/Forward controls over them.
+    @State private var history = DocumentHistory()
+    /// The source the user picked; nil keeps `initialSource`, so the Shared tab cannot be talked
+    /// into listing Documents.
+    @State private var pickedSource: MacSidebarSource?
     /// The Mac title bar's own sidebar toggle drives this; the iPad keeps the system's.
     @State private var columnVisibility: NavigationSplitViewVisibility = DocsPlatform.isMac ? .all : .automatic
     /// The Mac sidebar's subpages, shared by its Documents and Shared lists.
@@ -55,132 +60,164 @@ struct HomeSplitView: View {
 
     @Environment(LocalizationStore.self) private var loc
 
-    var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            VStack(spacing: 0) {
-                if let sharedViewModel {
-                    MacSidebarSources(selection: $source)
-                    if source == .shared {
-                        SharedScreen(
-                            viewModel: sharedViewModel, serverHost: serverHost,
-                            signInGeneration: signInGeneration,
-                            onOpenDocument: { selectedRoute = DocumentEditorRoute(document: $0) },
-                            selectedDocumentID: selectedRoute?.document.id,
-                            tree: tree
-                        )
-                        // New doc stays in the title bar and on ⌘N here too; the new document
-                        // is the user's own, so the sidebar moves to Documents to show it.
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                NewDocumentToolbarButton(action: createDocumentFromShared)
-                                    .disabled(viewModel.isCreatingDocument)
-                            }
-                            .macTitleBarItem()
-                        }
-                        .focusedSceneValue(
-                            \.newDocument, viewModel.isCreatingDocument ? nil : { createDocumentFromShared() })
-                    } else {
-                        documentList
-                    }
-                } else {
-                    documentList
-                }
+    /// Split out of `body`: the whole split view in one expression crashes the type checker.
+    private var sidebarColumn: some View {
+        VStack(spacing: 0) {
+            // The Mac reaches Shared from its sidebar sources; the iPad has it in the tab bar,
+            // so a Shared split view there lists Shared and nothing else.
+            if sharedViewModel != nil, DocsPlatform.isMac {
+                MacSidebarSources(selection: sourceSelection)
             }
-            .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
-            .macSidebarWidth()
-            // A hairline against the page: `surfaceSunken` on `surfacePage` is 1.06:1, so the
-            // column otherwise reads as a smudge on a bright display.
-            .overlay(alignment: .trailing) {
-                if DocsPlatform.isMac {
-                    Rectangle()
-                        .fill(theme.colors.borderDefault)
-                        .frame(width: 1)
-                        .ignoresSafeArea(edges: .top)
-                }
+            if let sharedViewModel, source == .shared {
+                sharedList(sharedViewModel)
+            } else {
+                documentList
             }
-            .macRemovesSystemSidebarToggle()
-            .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
-            .onAppear { if tree == nil { makeTree() } }
-            // A re-login can switch accounts without rebuilding this view: start the tree over
-            // so the previous account's expanded levels are not shown.
-            .onChange(of: signInGeneration) { makeTree() }
-            // Reopen the remembered document in parallel with the sidebar refresh: a listed or
-            // cached row opens immediately; an unlisted one fetches its real metadata by id.
-            .task {
-                async let load: Void = viewModel.loadIfStale()
-                await restoreLastOpenedDocument()
-                _ = await load
+        }
+        .environment(\.docsCanvasRole, DocsCanvasRole.sidebar)
+        .macSidebarWidth()
+        // A hairline against the page: `surfaceSunken` on `surfacePage` is 1.06:1, so the
+        // column otherwise reads as a smudge on a bright display.
+        .overlay(alignment: .trailing) {
+            if DocsPlatform.isMac {
+                Rectangle()
+                    .fill(theme.colors.borderDefault)
+                    .frame(width: 1)
+                    .ignoresSafeArea(edges: .top)
             }
-            // Moving off a document may leave a rename or edit the list has not seen; the list
-            // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
-            // reloaded by `onDeleted` below.
-            .onChange(of: selectedRoute) { old, new in
-                // The restore's own document is the only one whose refusal falls back to the
-                // blank page; once the user moves on, a later 404 must not clear their choice.
-                if new?.document.id != restoredDocumentID { restoredDocumentID = nil }
-                if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
-                if old != nil, new != nil {
-                    viewModel.markListStale()
-                    Task { await viewModel.loadIfStale() }
-                    refreshSharedList()
-                    Task { await tree?.reloadExpanded() }
-                }
-            }
-            // A rename reaches the server while its page stays open beside the lists.
-            .onChange(of: openPageTitle) { old, new in
-                guard listsMissRename(from: old, to: new) else { return }
-                Task { await viewModel.load() }
+        }
+        .macRemovesSystemSidebarToggle()
+        .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
+        .onAppear { if tree == nil { makeTree() } }
+        // A re-login can switch accounts without rebuilding this view: start the tree over
+        // so the previous account's expanded levels are not shown.
+        .onChange(of: signInGeneration) {
+            makeTree()
+            // The trail holds the previous sign-in's rows, rights included; another account
+            // must not step back into them.
+            history = DocumentHistory()
+        }
+        // Reopen the remembered document in parallel with the sidebar refresh: a listed or
+        // cached row opens immediately; an unlisted one fetches its real metadata by id.
+        .task {
+            async let load: Void = viewModel.loadIfStale()
+            // The remembered page is a Documents page; the Shared tab's split view starts blank.
+            if initialSource == .documents { await restoreLastOpenedDocument() }
+            _ = await load
+        }
+        .onChange(of: viewModel.deletedDocumentIDs) { old, new in
+            for id in new.subtracting(old) { history.forget(id) }
+        }
+        // Moving off a document may leave a rename or edit the list has not seen; the list
+        // stays mounted here, so its freshness-gated `.task` never refires. Deleting is
+        // reloaded by `onDeleted` below.
+        .onChange(of: selectedRoute) { old, new in
+            // The restore's own document is the only one whose refusal falls back to the
+            // blank page; once the user moves on, a later 404 must not clear their choice.
+            if new?.document.id != restoredDocumentID { restoredDocumentID = nil }
+            if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
+            if old != nil, new != nil {
+                viewModel.markListStale()
+                Task { await viewModel.loadIfStale() }
                 refreshSharedList()
                 Task { await tree?.reloadExpanded() }
             }
-        } detail: {
-            Group {
-                if let selectedRoute {
-                    let selectedDocument = selectedRoute.document
-                    EditorScreen(
-                        client: viewModel.client,
-                        documentID: selectedDocument.id,
-                        // Raw, never the localized "Untitled document": the header shows that
-                        // as a placeholder, and a real string here would be saved over it.
-                        title: selectedDocument.title ?? "",
-                        saveCoordinator: viewModel.saveCoordinator,
-                        entryIntent: selectedRoute.entryIntent,
-                        diagnostics: viewModel.diagnostics,
-                        availability: viewModel.availability,
-                        reach: selectedDocument.linkReach,
-                        serverHost: serverHost,
-                        serverOrigin: serverOrigin,
-                        linkRole: selectedDocument.linkRole,
-                        initialIsFavorite: selectedDocument.isFavorite,
-                        pinRow: selectedDocument,
-                        onDeleted: {
-                            self.selectedRoute = nil
-                            Task { await viewModel.load() }
-                            refreshSharedList()
-                        },
-                        onOpenDocument: { self.selectedRoute = DocumentEditorRoute(document: $0) },
-                        onCreatedDocument: { self.selectedRoute = DocumentEditorRoute(createdDocument: $0) },
-                        onUnavailable: { restoredDocumentUnavailable(selectedDocument.id) },
-                        sidebarVisible: columnVisibility != .detailOnly,
-                        signInGeneration: signInGeneration
-                    )
-                    .id(selectedDocument.id)
-                    // Unfolded, the iPhone Duo's crease can cross the detail even with the sidebar shown.
-                    .foldClearance()
-                } else {
-                    ContentUnavailableView {
-                        Label {
-                            Text(loc[.home_select_document])
-                        } icon: {
-                            MaterialSymbol(.description, size: 52)
-                        }
+        }
+        // A rename reaches the server while its page stays open beside the lists.
+        .onChange(of: openPageTitle) { old, new in
+            guard listsMissRename(from: old, to: new) else { return }
+            Task { await viewModel.load() }
+            refreshSharedList()
+            Task { await tree?.reloadExpanded() }
+        }
+    }
+
+    private var detailColumn: some View {
+        Group {
+            if let selectedRoute {
+                let selectedDocument = selectedRoute.document
+                EditorScreen(
+                    client: viewModel.client,
+                    documentID: selectedDocument.id,
+                    // Raw, never the localized "Untitled document": the header shows that as a
+                    // placeholder, and a real string here would be saved over it.
+                    title: selectedDocument.title ?? "",
+                    saveCoordinator: viewModel.saveCoordinator,
+                    entryIntent: selectedRoute.entryIntent,
+                    diagnostics: viewModel.diagnostics,
+                    availability: viewModel.availability,
+                    reach: selectedDocument.linkReach,
+                    serverHost: serverHost,
+                    serverOrigin: serverOrigin,
+                    linkRole: selectedDocument.linkRole,
+                    initialIsFavorite: selectedDocument.isFavorite,
+                    pinRow: selectedDocument,
+                    onDeleted: {
+                        history.forget(selectedDocument.id)
+                        self.selectedRoute = nil
+                        Task { await viewModel.load() }
+                        refreshSharedList()
+                    },
+                    onOpenDocument: { open(DocumentEditorRoute(document: $0)) },
+                    onCreatedDocument: { open(DocumentEditorRoute(createdDocument: $0)) },
+                    onUnavailable: { restoredDocumentUnavailable(selectedDocument.id) },
+                    sidebarVisible: columnVisibility != .detailOnly,
+                    signInGeneration: signInGeneration
+                )
+                .id(selectedDocument.id)
+                // Unfolded, the iPhone Duo's crease can cross the detail even with the sidebar shown.
+                .foldClearance()
+            } else {
+                ContentUnavailableView {
+                    Label {
+                        Text(loc[.home_select_document])
+                    } icon: {
+                        MaterialSymbol(.description, size: 52)
                     }
-                    .foldClearance()
-                    .background(theme.colors.surfacePage)
                 }
+                .foldClearance()
+                .background(theme.colors.surfacePage)
             }
-            .macRemovesSystemSidebarToggle()
-            .macSidebarToggle(slot: .detail, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
+        }
+        .macRemovesSystemSidebarToggle()
+        .macSidebarToggle(slot: .detail, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
+        .toolbar {
+            // A page opened from inside a document replaces it, so the way back is here.
+            if showsHistory, !history.entries.isEmpty {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: DocsSpacing.spaceXS) {
+                        historyButton(.history_back, forward: false, enabled: history.canGoBack, action: goBack)
+                        historyButton(
+                            .history_forward, forward: true, enabled: history.canGoForward, action: goForward)
+                    }
+                }
+                .macTitleBarItem()
+            }
+        }
+        // The Mac's menu bar carries the same pair; the iPad's buttons carry their own keys.
+        .focusedSceneValue(\.historyBack, historyBackCommand)
+        .focusedSceneValue(\.historyForward, historyForwardCommand)
+    }
+
+    /// Back and Forward are an iPad and Mac control; a large iPhone turned to landscape also gets
+    /// this split view, but keeps the phone's own navigation.
+    private var showsHistory: Bool { DocsPlatform.isMac || UIDevice.current.userInterfaceIdiom == .pad }
+
+    private var historyBackCommand: (() -> Void)? {
+        guard showsHistory, history.canGoBack else { return nil }
+        return { goBack() }
+    }
+
+    private var historyForwardCommand: (() -> Void)? {
+        guard showsHistory, history.canGoForward else { return nil }
+        return { goForward() }
+    }
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebarColumn
+        } detail: {
+            detailColumn
         }
         // The split view's own container shows through behind the status bar
         // and around the floating sidebar. Left alone it is the system
@@ -201,7 +238,7 @@ struct HomeSplitView: View {
         DocumentListView(
             viewModel: viewModel,
             serverHost: serverHost,
-            onSelect: { selectedRoute = DocumentEditorRoute(document: $0) },
+            onSelect: { open(DocumentEditorRoute(document: $0)) },
             // Creation is owned here, not passed in: a split view opens a
             // document by *selecting* it. Handing this to the tab shell's
             // push-a-path version would create the document on the server
@@ -209,35 +246,60 @@ struct HomeSplitView: View {
             // renders that stack. (iPad had no create action at all before.)
             onNewDocument: createDocument,
             onRetryCreate: createDocument,
-            selectedDocumentID: macSelectedDocumentID,
-            onOpenCreated: { selectedRoute = DocumentEditorRoute(createdDocument: $0) },
+            selectedDocumentID: selectedRoute?.document.id,
+            onOpenCreated: { open(DocumentEditorRoute(createdDocument: $0)) },
             tree: tree
         )
     }
 
-    /// The open document, which the sidebar marks on the Mac only (the iPad keeps its rows plain).
-    private var macSelectedDocumentID: UUID? {
-        #if targetEnvironment(macCatalyst)
-            selectedRoute?.document.id
-        #else
-            nil
-        #endif
+    /// The Shared list in the sidebar: the Mac's chosen source, or the iPad's whole Shared tab.
+    @ViewBuilder
+    private func sharedList(_ sharedViewModel: SharedViewModel) -> some View {
+        SharedScreen(
+            viewModel: sharedViewModel, serverHost: serverHost,
+            signInGeneration: signInGeneration,
+            onOpenDocument: { open(DocumentEditorRoute(document: $0)) },
+            selectedDocumentID: selectedRoute?.document.id,
+            tree: tree
+        )
+        // New doc stays in the title bar and on ⌘N here too; the new document is the user's own,
+        // so the Mac's sidebar moves to Documents to show it. The iPad's Shared tab lists Shared
+        // only, so it creates nothing from here.
+        .toolbar {
+            if DocsPlatform.isMac {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NewDocumentToolbarButton(action: createDocumentFromShared)
+                        .disabled(viewModel.isCreatingDocument)
+                }
+                .macTitleBarItem()
+            }
+        }
+        .focusedSceneValue(\.newDocument, viewModel.isCreatingDocument ? nil : { createDocumentFromShared() })
     }
 
-    /// The Mac sidebar's subpage tree; the iPad (no `sharedViewModel`) has none.
+    /// The source the sidebar lists: what the user picked, else the one this split view was built
+    /// for.
+    private var source: MacSidebarSource { pickedSource ?? initialSource }
+
+    private var sourceSelection: Binding<MacSidebarSource> {
+        Binding(get: { source }, set: { pickedSource = $0 })
+    }
+
+    /// The Mac sidebar's subpage tree: the Mac lists subpages under their parent, and the iPad
+    /// keeps its sidebar rows flat.
     private func makeTree() {
-        guard sharedViewModel != nil else { return }
+        guard sharedViewModel != nil, DocsPlatform.isMac else { return }
         tree = makeSidebarPageTree(
             client: viewModel.client, saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser)
     }
 
     private func createDocumentFromShared() {
-        source = .documents
+        pickedSource = .documents
         createDocument()
     }
 
-    /// The Mac sidebar keeps the Shared list mounted beside the editor, so its freshness window
-    /// would hide a rename or delete made there; the iPad has no Shared list here.
+    /// The sidebar keeps the Shared list mounted beside the editor, so its freshness window
+    /// would hide a rename or delete made there.
     private func refreshSharedList() {
         guard let sharedViewModel else { return }
         sharedViewModel.markListStale()
@@ -271,7 +333,7 @@ struct HomeSplitView: View {
             )
         else { return }
         restoredDocumentID = document.id
-        selectedRoute = DocumentEditorRoute(document: document)
+        open(DocumentEditorRoute(document: document))
         if isSavedRow, !viewModel.availability.isOffline {
             await lastOpened.forgetIfInTrash(
                 document.id, serverOrigin: serverOrigin, client: viewModel.client, signIn: signIn)
@@ -296,6 +358,7 @@ struct HomeSplitView: View {
     private func restoredDocumentUnavailable(_ documentID: UUID) {
         guard restoredDocumentID == documentID else { return }
         restoredDocumentID = nil
+        history.forget(documentID)
         selectedRoute = nil
         lastOpened.forget(documentID: documentID, serverOrigin: serverOrigin)
     }
@@ -305,13 +368,60 @@ struct HomeSplitView: View {
         columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
     }
 
+    /// Opens `route` — from the list, a link inside a document, a subpage or a new document — and
+    /// records it in this window's trail, so Back returns here later.
+    private func open(_ route: DocumentEditorRoute) {
+        history.open(route.document)
+        selectedRoute = route
+    }
+
+    /// Back and Forward move the trail's cursor. They deliberately do not go through `open`, which
+    /// would append the page they land on and drop the entries ahead of it.
+    private func goBack() {
+        guard let document = history.back() else { return }
+        selectedRoute = DocumentEditorRoute(document: document)
+    }
+
+    private func goForward() {
+        guard let document = history.forward() else { return }
+        selectedRoute = DocumentEditorRoute(document: document)
+    }
+
+    /// A toolbar history control. The bundled glyph subset has no `arrow_forward`, so Forward is
+    /// the Back chevron mirrored — the same shape turned round rather than a second icon family.
+    private func historyButton(
+        _ label: L10nKey, forward: Bool, enabled: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            ToolbarIcon(.arrow_back_ios_new, flipped: forward)
+        }
+        .disabled(!enabled)
+        .buttonBorderShape(.circle)
+        .documentHistoryShortcut(forward: forward)
+        .accessibilityLabel(loc[label])
+        .help(loc[label])
+        .toolbarIconTint()
+    }
+
     /// Creates a document and selects it — the split view's idiom for opening one.
     private func createDocument() {
         Task {
             if let document = await viewModel.createDocument() {
-                selectedRoute = DocumentEditorRoute(createdDocument: document)
+                open(DocumentEditorRoute(createdDocument: document))
             }
         }
+    }
+}
+
+extension View {
+    /// ⌘[ and ⌘] on the iPad's history buttons. The Mac's menu bar carries the same pair
+    /// (`MacMenuCommands`), and a toolbar shortcut beside it would fire twice.
+    @ViewBuilder func documentHistoryShortcut(forward: Bool) -> some View {
+        #if targetEnvironment(macCatalyst)
+            self
+        #else
+            keyboardShortcut(KeyEquivalent(forward ? "]" : "["), modifiers: .command)
+        #endif
     }
 }
 

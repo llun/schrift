@@ -770,6 +770,12 @@ private enum NativeAttachChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// Whether the floating formatting bar fits its buttons and centres (a regular width), rather
+/// than stretching across the page as a scrolling strip (a compact one).
+func formattingBarFitsItsButtons(sizeClass: UserInterfaceSizeClass?) -> Bool {
+    sizeClass == .regular
+}
+
 /// The native editor's formatting bar: the shared tokens and labels over the
 /// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
@@ -777,6 +783,7 @@ struct NativeFormattingBar: View {
     let editLink: (NativeLinkTarget) -> Void
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showsBlockMenu = false
     @State private var showsPhotoPicker = false
     @State private var pickedMedia: [PhotosPickerItem] = []
@@ -807,23 +814,50 @@ struct NativeFormattingBar: View {
             .frame(height: Self.macStripHeight)
             .background(theme.colors.surfacePage)
             .overlay(alignment: .bottom) { Divider() }
-        } else {
-            ScrollView(.horizontal) { items }
-                .scrollIndicators(.hidden)
-                .onScrollGeometryChange(for: ScrollEdgeFade.self) {
-                    ScrollEdgeFade(
-                        offset: $0.contentOffset.x, contentWidth: $0.contentSize.width,
-                        containerWidth: $0.containerSize.width)
-                } action: { _, fade in
-                    edgeFade = fade
+        } else if formattingBarFitsItsButtons(sizeClass: horizontalSizeClass) {
+            // The iPad's page is wide enough that a full-width capsule reads as an empty band: the
+            // bar hugs its buttons and sits centred instead, and takes the scrolling strip back
+            // when large text stops them fitting.
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                ViewThatFits(in: .horizontal) {
+                    floatingBar
+                    scrollingBar
                 }
-                .mask { edgeFadeMask }
-                .padding(.horizontal, DocsSpacing.space2xs)
-                .padding(.vertical, DocsSpacing.space3xs)
-                .glassEffect(.regular, in: Capsule())
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.bottom, DocsSpacing.space2xs)
+        } else {
+            scrollingBar
                 .padding(.horizontal, DocsSpacing.gutter)
                 .padding(.bottom, DocsSpacing.space2xs)
         }
+    }
+
+    /// The bar's buttons in their glass capsule, hugging what they hold.
+    private var floatingBar: some View {
+        items
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
+    }
+
+    /// The compact width's full-width strip, which scrolls once the buttons pass the screen edge.
+    private var scrollingBar: some View {
+        ScrollView(.horizontal) { items }
+            .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: ScrollEdgeFade.self) {
+                ScrollEdgeFade(
+                    offset: $0.contentOffset.x, contentWidth: $0.contentSize.width,
+                    containerWidth: $0.containerSize.width)
+            } action: { _, fade in
+                edgeFade = fade
+            }
+            .mask { edgeFadeMask }
+            .padding(.horizontal, DocsSpacing.space2xs)
+            .padding(.vertical, DocsSpacing.space3xs)
+            .glassEffect(.regular, in: Capsule())
     }
 
     /// Fades the row where it goes on past the bar, so a half-shown control reads as more to scroll.

@@ -27,9 +27,14 @@
 - **Top-level navigation is the system `TabView`, and the tab roots use system
   navigation bars.** `MainTabView` (`Schrift/Features/Home/MainTabView.swift`)
   is the one shell for iPhone and iPad: ordinary `Tab(value:)` destinations for
-  Schrift/Shared/Profile, with **Profile last**. The Mac has no tab bar: the split
-  view's sidebar leads with Documents and Shared (`MacSidebarSources`) and Profile
-  is the Settings sheet (⌘,). Search is not a primary tab and
+  Schrift/Shared/Profile, with **Profile last**. At a regular width both lists are
+  `HomeSplitView`s (Documents, and Shared with `initialSource: .shared`), which open a
+  document by selecting it. A split view therefore keeps its own trail of opened documents
+  (`DocumentHistory`) and its own Back/Forward; anything that replaced the page without
+  recording it — a link chip, a subpage, a tapped row — is the bug that trail exists to
+  prevent, so route every open through `HomeSplitView.open(_:)`. The Mac has no tab bar:
+  the split view's sidebar leads with Documents and Shared (`MacSidebarSources`) and
+  Profile is the Settings sheet (⌘,). Search is not a primary tab and
   no destination uses `role: .search`. Screens set `.navigationTitle` /
   `.navigationSubtitle` and put actions in `.toolbar` — they do not draw a `NavBar`.
   Keep native Liquid Glass, minimize-on-scroll, scroll-edge effects and safe areas.
@@ -68,9 +73,8 @@
   - Search uses `.searchable` with `.navigationBarDrawer(displayMode: .always)`;
     do not rely on a search-role tab to reveal its field. Home's shortcut remains
     one localized accessibility button and stays enabled offline (Search then looks
-    through this device's documents); the regular-width inline field is the
-    server's search and disables offline with an explanation, recovering on
-    reconnect.
+    through this device's documents); the regular-width inline field does the same over
+    that same on-device set, and asks the server again once it is reachable.
   - **Search is on-device first, then server** (`LocalSearch.swift`,
     `SearchViewModel.search()`). Every keystroke matches the cached documents at once,
     with no debounce, off the main actor and cancelled with the task; the server is

@@ -5,10 +5,14 @@ import SwiftUI
 struct ToolbarIcon: View {
     let icon: MaterialIcon
     var filled: Bool = false
+    /// Turn the glyph round. The bundled font subset has no `arrow_forward`, so Forward is the
+    /// Back chevron mirrored rather than a second icon family.
+    var flipped: Bool = false
 
-    init(_ icon: MaterialIcon, filled: Bool = false) {
+    init(_ icon: MaterialIcon, filled: Bool = false, flipped: Bool = false) {
         self.icon = icon
         self.filled = filled
+        self.flipped = flipped
     }
 
     /// The Mac's title bar draws a smaller glyph in a 32pt circle; iPhone and iPad keep
@@ -17,6 +21,7 @@ struct ToolbarIcon: View {
 
     var body: some View {
         Image(uiImage: icon.uiImage(pointSize: glyphSize, fill: filled, square: true) ?? UIImage())
+            .scaleEffect(x: flipped ? -1 : 1)
             .frame(width: glyphSize, height: glyphSize)
             .macTitleBarCircle()
             .accessibilityHidden(true)

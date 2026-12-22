@@ -29,6 +29,9 @@ extension FocusedValues {
     @Entry var searchDocuments: (() -> Void)?
     @Entry var findInDocument: (() -> Void)?
     @Entry var openSettings: (() -> Void)?
+    /// The split view's document trail: Back (⌘[) and Forward (⌘]) in the View menu.
+    @Entry var historyBack: (() -> Void)?
+    @Entry var historyForward: (() -> Void)?
     /// The open document is being edited, so the Format marks apply.
     @Entry var canFormatDocument: Bool?
     @Entry var documentActions: MacDocumentMenuActions?
@@ -70,15 +73,17 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
 
 /// The Mac menu bar: Settings… (⌘,) in the app menu, New doc replaces New Window (one window
 /// only), Find in the Edit menu, the open document's Share/Pin/Move/Delete in File, the sidebar
-/// toggle and Reload (⌘R) in View, and a Format menu. Format sends the standard toggle actions,
-/// and the three marks with no standard action, up the responder chain, which the editor's text
-/// view turns into its own marks and refuses where it cannot format.
+/// toggle, Reload (⌘R), Back (⌘[) and Forward (⌘]) in View, and a Format menu. Format sends the
+/// standard toggle actions, and the three marks with no standard action, up the responder chain,
+/// which the editor's text view turns into its own marks and refuses where it cannot format.
 struct MacMenuCommands: Commands {
     let loc: LocalizationStore
     @FocusedValue(\.newDocument) private var newDocument
     @FocusedValue(\.searchDocuments) private var searchDocuments
     @FocusedValue(\.findInDocument) private var findInDocument
     @FocusedValue(\.openSettings) private var openSettings
+    @FocusedValue(\.historyBack) private var historyBack
+    @FocusedValue(\.historyForward) private var historyForward
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
     @FocusedValue(\.documentActions) private var documentActions
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
@@ -125,11 +130,19 @@ struct MacMenuCommands: Commands {
                 .keyboardShortcut("s", modifiers: [.control, .command])
                 .disabled(toggleSidebar == nil || covered)
         }
-        // The View menu: what a Mac reloads the list it is showing with, since it has no pull.
+        // The View menu: Reload, since a Mac has no pull, and the split view's trail on the keys
+        // a Mac browser uses.
         CommandGroup(after: .sidebar) {
             Button(loc[.mac_reload]) { reloadScreen?() }
                 .keyboardShortcut("r")
                 .disabled(reloadScreen == nil || covered)
+            Divider()
+            Button(loc[.history_back]) { historyBack?() }
+                .keyboardShortcut("[")
+                .disabled(historyBack == nil || covered)
+            Button(loc[.history_forward]) { historyForward?() }
+                .keyboardShortcut("]")
+                .disabled(historyForward == nil || covered)
         }
         CommandMenu(loc[.native_editor_table_format]) {
             Button(loc[.editor_format_bold]) {

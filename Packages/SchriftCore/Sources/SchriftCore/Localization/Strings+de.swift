@@ -70,6 +70,8 @@ enum Strings_de {
         .home_newdoc: "Neues Dokument",
         .home_dismiss_error: "Fehler ausblenden",
         .home_select_document: "Dokument auswählen",
+        .history_back: "Zurück",
+        .history_forward: "Vorwärts",
         .home_error_load: "Dokumente konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
         .mac_home_error_load: "Dokumente konnten nicht geladen werden.",
         .home_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
@@ -86,7 +88,6 @@ enum Strings_de {
         .search_empty_title: "Keine Dokumente gefunden",
         .search_empty_body:
             "Nichts entspricht \u{201C}%@\u{201D}. Versuche einen anderen Titel oder ein anderes Stichwort.",
-        .search_offline_explanation: "Die Suche ist online verfügbar.",
         .search_offline_local_only: "Nur Ergebnisse von diesem Gerät",
         .search_on_this_device: "Auf diesem Gerät",
         .versions_offline_explanation: "Der Versionsverlauf ist online verfügbar.",
