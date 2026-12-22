@@ -320,7 +320,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             availability: env.model.availability,
             signedInUser: env.model.signedInUser,
             reach: .restricted,
-            serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org",
             pinRow: local)
         screen.viewModel.noteEditorAppeared()
@@ -1355,7 +1354,6 @@ final class NativeEditorWaitingClassicTests: DocumentEngineTestCase {
             nativeOpen: open,
             viewModel: env.model,
             reach: .restricted,
-            serverHost: "docs.example.org",
             serverOrigin: "https://docs.example.org",
             childrenCache: env.model.childrenCache,
             linkRole: nil,

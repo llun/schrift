@@ -252,6 +252,12 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
         let recorder = PatchLog(session)
         setSelection(harness, NSRange(location: 2, length: 0))
         let button = try XCTUnwrap(harness.view.blockControls.checkboxes["task"])
+        // Drawn at the reading surface's size: a Material glyph has built-in margins, so a smaller
+        // point size reads as a shrunken box.
+        XCTAssertEqual(
+            try XCTUnwrap(button.configuration?.image).size.width,
+            UIFontMetrics(forTextStyle: .body).scaledValue(
+                for: EditorBlockMetrics.checkboxSize, compatibleWith: harness.view.traitCollection), accuracy: 1)
 
         button.sendActions(for: .primaryActionTriggered)
         await harness.settle()

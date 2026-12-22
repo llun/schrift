@@ -40,6 +40,32 @@ func avatarColorHexPair(for name: String) -> (light: UInt32, dark: UInt32) {
     avatarColorPalette[avatarColorIndex(for: name)]
 }
 
+/// The initials' ink on a disc of `fill`: whichever of the two solid-control inks reads
+/// better there. Each accent clears 4.5:1 with white; the dark-mode `brandFill` disc is
+/// lighter than they are, and white on it was 3.66:1 — the low-contrast pair this removed.
+func avatarInitialsHex(on fill: UInt32) -> UInt32 {
+    avatarContrast(DocsColorHex.textOnBrand, fill) >= avatarContrast(DocsColorHexDark.textOnFill, fill)
+        ? DocsColorHex.textOnBrand : DocsColorHexDark.textOnFill
+}
+
+/// WCAG contrast ratio between two `0xRRGGBB` values — the one measurement the ink choice
+/// needs (the invariant tests carry their own copy, so neither can drift unnoticed).
+private func avatarContrast(_ one: UInt32, _ other: UInt32) -> Double {
+    let a = avatarLuminance(one)
+    let b = avatarLuminance(other)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+}
+
+/// WCAG relative luminance (`0...1`).
+private func avatarLuminance(_ hex: UInt32) -> Double {
+    func linear(_ channel: Double) -> Double {
+        channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linear(Double((hex >> 16) & 0xFF) / 255)
+        + 0.7152 * linear(Double((hex >> 8) & 0xFF) / 255)
+        + 0.0722 * linear(Double(hex & 0xFF) / 255)
+}
+
 /// The light hex for a name — the value the light-mode appearance keys off, kept
 /// as a distinct accessor so the palette-index mapping stays testable.
 func avatarColorHex(for name: String) -> UInt32 {
@@ -110,7 +136,10 @@ struct Avatar: View {
             .overlay(
                 Text(avatarInitials(for: name))
                     .font(.system(size: scaledSize * 0.4, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(
+                        Color(
+                            lightHex: avatarInitialsHex(on: colors.light),
+                            darkHex: avatarInitialsHex(on: colors.dark)))
             )
     }
 }

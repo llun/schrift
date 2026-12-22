@@ -700,6 +700,7 @@ struct NewDocumentToolbarButton: View {
         }
         .buttonBorderShape(.circle)
         .accessibilityLabel(loc[.home_newdoc])
+        .accessibilityInputLabels([loc[.home_newdoc]])
         .help(loc[.home_newdoc])
         .toolbarIconTint()
     }

@@ -173,10 +173,13 @@ extension View {
 
         var body: some View {
             Button(action: action) {
+                // shortcut: SF Symbol until the font is re-subset with a direction-neutral sidebar
+                // glyph; `left_panel_close` would say "close" while the button opens the sidebar.
                 Image(systemName: "sidebar.left")
                     .macTitleBarCircle()
             }
             .accessibilityLabel(loc[.mac_sidebar_toggle])
+            .accessibilityInputLabels([loc[.mac_sidebar_toggle]])
             .help(loc[.mac_sidebar_toggle])
             .toolbarIconTint()
         }

@@ -163,7 +163,6 @@ private struct NativeOpenFixture: View {
                 EditorView(
                     viewModel: model,
                     reach: .restricted,
-                    serverHost: mode == .inlineObjects ? InlineObjectsFixture.serverHost : "native-fixture.invalid",
                     serverOrigin: mode == .inlineObjects
                         ? InlineObjectsFixture.serverOrigin : "https://native-fixture.invalid",
                     pinRow: Self.document(mode: mode),
