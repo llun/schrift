@@ -7,29 +7,32 @@ import XCTest
 final class SearchFieldTests: XCTestCase {
     /// Return puts the keyboard away unless the field was given something to do with it.
     func testReturnLeavesTheFieldUnlessItHasAnAction() async throws {
-        let plain = try await focusAfterReturn(onSubmit: nil)
-        XCTAssertFalse(plain, "Home's search and the iPhone's find")
+        // Home's search and the iPhone's find: the keyboard goes and stays away.
+        let plain = try await fieldAfterReturn(onSubmit: nil)
+        await waitUntil { !plain.isFirstResponder }
+        await waitAndConfirmNever { plain.isFirstResponder }
 
+        // The Mac's find: a second Return steps again.
         var submits = 0
-        let stepping = try await focusAfterReturn { submits += 1 }
-        XCTAssertTrue(stepping, "the Mac's find: a second Return steps again")
-        XCTAssertEqual(submits, 1)
+        let stepping = try await fieldAfterReturn { submits += 1 }
+        await waitUntil { submits == 1 && stepping.isFirstResponder }
+        await waitAndConfirmNever { submits > 1 }
+        await waitUntil { stepping.isFirstResponder }
     }
 
-    private func focusAfterReturn(onSubmit: (() -> Void)?) async throws -> Bool {
+    private func fieldAfterReturn(onSubmit: (() -> Void)?) async throws -> UITextField {
         let window = try makeTestWindow()
         window.rootViewController = UIHostingController(
             rootView: SearchField(text: .constant("color"), placeholder: "Find", onSubmit: onSubmit)
                 .environment(LocalizationStore()))
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        addTeardownBlock { @MainActor in window.isHidden = true }
         window.layoutIfNeeded()
         let field = try XCTUnwrap(textField(in: window))
         XCTAssertTrue(field.becomeFirstResponder())
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil { field.isEditing }
         if field.delegate?.textFieldShouldReturn?(field) ?? true { field.sendActions(for: .editingDidEndOnExit) }
-        try await Task.sleep(for: .milliseconds(300))
-        return field.isFirstResponder
+        return field
     }
 
     private func textField(in view: UIView) -> UITextField? {
