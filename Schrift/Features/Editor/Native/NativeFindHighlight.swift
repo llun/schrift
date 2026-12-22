@@ -45,7 +45,7 @@ final class NativeFindHighlightView: UIView {
         while tints.count > rects.count { tints.removeLast().removeFromSuperview() }
         for (view, rect) in zip(tints, rects) {
             // Translucent, as a collaborator's selection is: it lies over the word it marks.
-            view.backgroundColor = tint.withAlphaComponent(0.25)
+            view.backgroundColor = tint.withAlphaComponent(0.25 * tint.cgColor.alpha)
             view.frame = rect.offsetBy(dx: -textView.bounds.minX, dy: -textView.bounds.minY)
         }
     }

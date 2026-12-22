@@ -464,6 +464,7 @@ final class NativeAttachmentView: UIView {
                 let more = label(labels.tableMore, primary: false, font: font)
                 more.textAlignment = .center
                 more.heightAnchor.constraint(equalToConstant: height).isActive = true
+                addCellLine(to: more, vertical: false)
                 stack.addArrangedSubview(more)
             }
         case .columns(let columns, _):
