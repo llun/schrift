@@ -333,7 +333,7 @@ final class NativeAttachmentView: UIView {
         uploadProgressView?.trackTintColor = controls.color(\.borderStrong)
     }
 
-    /// The lines between a table's cells, in the card's border colour.
+    /// The lines between an empty table's cells, in the card's border colour.
     private(set) var cellLines: [UIView] = []
 
     private func addCellLine(to cell: UIView, vertical: Bool) {
@@ -430,6 +430,8 @@ final class NativeAttachmentView: UIView {
             stack.spacing = 0
             let font = NativeAttachmentLayout.detailFont(traits)
             let height = NativeAttachmentLayout.line(font) + 2 * NativeAttachmentLayout.cellPadding
+            // A new table has nothing to show: without its lines it is a blank box.
+            let isBlank = cells.allSatisfy { $0.allSatisfy(\.isEmpty) }
             for (index, row) in cells.enumerated() {
                 let line = UIStackView()
                 line.axis = .horizontal
@@ -452,9 +454,8 @@ final class NativeAttachmentView: UIView {
                             equalTo: cellView.trailingAnchor, constant: -NativeAttachmentLayout.cellPadding),
                         text.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
                     ])
-                    // Without its lines a new, empty table is a blank box.
-                    if column > 0 { addCellLine(to: cellView, vertical: true) }
-                    if index > 0 { addCellLine(to: cellView, vertical: false) }
+                    if isBlank, column > 0 { addCellLine(to: cellView, vertical: true) }
+                    if isBlank, index > 0 { addCellLine(to: cellView, vertical: false) }
                     line.addArrangedSubview(cellView)
                 }
                 line.heightAnchor.constraint(equalToConstant: height).isActive = true
@@ -464,7 +465,6 @@ final class NativeAttachmentView: UIView {
                 let more = label(labels.tableMore, primary: false, font: font)
                 more.textAlignment = .center
                 more.heightAnchor.constraint(equalToConstant: height).isActive = true
-                addCellLine(to: more, vertical: false)
                 stack.addArrangedSubview(more)
             }
         case .columns(let columns, _):
