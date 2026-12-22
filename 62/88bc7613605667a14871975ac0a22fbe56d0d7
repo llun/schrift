@@ -1,0 +1,24 @@
+Schrift/Features/Editor/Native/NativeBlockAttachment.swift
+  s_7eb763542eb580::t_5b443a1be2fcaa 336,433-434,457-458
+docs/design-system.md
+  s_7eb763542eb580::t_5b443a1be2fcaa 2063-2064
+SchriftTests/Features/Editor/Native/NativeAttachmentLayoutTests.swift
+  s_7eb763542eb580::t_5b443a1be2fcaa 1298-1313
+  s_7eb763542eb580::t_7f0d0c12e2b403 1314-1317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6288bc7613605667a14871975ac0a22fbe56d0d7",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
