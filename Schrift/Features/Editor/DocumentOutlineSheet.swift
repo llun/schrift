@@ -75,8 +75,9 @@ struct DocumentOutlineSheet: View {
 
             SearchField(
                 text: $query, placeholder: loc[.outline_find_placeholder], autoFocus: focusesFind,
-                // Return steps to the next match, as the Mac's Find field does.
-                onSubmit: { step(1, matches: matches, from: position) }
+                // On the Mac, Return steps to the next match. Elsewhere it puts the keyboard away,
+                // which is what uncovers the marked word.
+                onSubmit: DocsPlatform.isMac ? { step(1, matches: matches, from: position) } : nil
             )
             .padding(.horizontal, DocsSpacing.gutter)
 
