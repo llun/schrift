@@ -27,7 +27,7 @@ final class AvatarGroupMetricsTests: XCTestCase {
     /// "MM" is the widest pair with upright edges. The neighbour's disc, and the 1pt its ring
     /// adds, stay off it at every size the app draws.
     func testTheNeighboursRingStaysOffTheWidestInitials() {
-        for size in [24.0, 28.0, 32.0] as [CGFloat] {
+        for size in [22.0, 24.0, 28.0, 32.0] as [CGFloat] {
             let metrics = avatarGroupMetrics(size: size, scale: 1)
             let font = UIFont.systemFont(ofSize: metrics.diameter * 0.4, weight: .semibold)  // as `Avatar` sets it
             let ink = NSAttributedString(string: "MM", attributes: [.font: font])
