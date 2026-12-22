@@ -313,8 +313,9 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertFalse(texts.contains("r6c0"), "rows past the bound are not shown")
         XCTAssertFalse(texts.contains("H4"), "columns past the bound are not shown")
         XCTAssertTrue(texts.contains("… more"))
-        XCTAssertEqual(
-            (tableView as? NativeAttachmentView)?.cellLines.count, 6 * 3 + 5 * 4, "lines between its 6 by 4 cells")
+        let lines = try XCTUnwrap(tableView as? NativeAttachmentView).cellLines
+        XCTAssertEqual(lines.count, 6 * 3 + 5 * 4 + 1, "lines between its 6 by 4 cells, and above the more row")
+        XCTAssertTrue(lines.allSatisfy { ($0.backgroundColor?.cgColor.alpha ?? 0) > 0 }, "in a visible colour")
         assertS2Consistent(session)
         try await assertConsistent(harness, localCommands: 0)
     }
