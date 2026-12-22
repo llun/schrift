@@ -208,7 +208,10 @@ final class NativeFindHighlightTests: NativeEditingTestCase {
         XCTAssertTrue(harness.view.scroll(toBlock: "p39", surface: session.surface))
         harness.view.setNeedsLayout()
         harness.view.layoutIfNeeded()
-        XCTAssertFalse(harness.view.findHighlightView.tints.isEmpty, "scrolled to, the same pass places it")
+        let tint = try XCTUnwrap(harness.view.findHighlightView.tints.first, "scrolled to, the same pass places it")
+        let alpha = try XCTUnwrap(tint.backgroundColor).cgColor.alpha
+        XCTAssertGreaterThan(alpha, 0.1, "a mark the reader can see")
+        XCTAssertLessThan(alpha, 0.4, "the tint lies over the word, which must show through")
         XCTAssertEqual(session.textView.findHighlight?.location, entry.range.location)
     }
 
