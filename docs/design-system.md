@@ -991,8 +991,8 @@
 >
 > **Deviation:** the drawer sits below the navigation bar rather than covering
 > the full height as the mock does, so the toolbar (and its back button) stays
-> reachable while the tree is open. The panel and its scrim are both inset by the
-> top safe area (`PagesDrawerInsets`); pinned to the overlay's top edge the panel
+> reachable while the tree is open. The panel and its scrim are laid out inside the
+> top safe area and never bleed past it (`pagesDrawerBleedEdges`); pinned to the overlay's top edge the panel
 > drew up *behind* the bar and cut through the Share button, so the inset is the
 > requirement, not a preference. **Still deferred:** breadcrumbs, for the
 > reason recorded in the previous amendment — the API exposes no ancestors
@@ -2045,11 +2045,10 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
 > - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
 >   the navigation bar intact above it instead of running up behind it, which had
->   cut the Share button in half. Only the top safe area is measured through
->   (`PagesDrawerInsets.ignoredSafeAreaEdges`); every other edge keeps its inset, so
+>   cut the Share button in half. It is laid out inside every safe area, so
 >   the footer stays above the home indicator, landscape content clear of the notch
->   and the rows above the keyboard. The shade still reaches the sides and the
->   bottom.
+>   and the rows above the keyboard. The panel's colour and the shade still reach the
+>   sides and the bottom (`pagesDrawerBleedEdges`).
 > - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
 >   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
 >   buttons now sit at the end of the floating bar, enabled from the editor's own
