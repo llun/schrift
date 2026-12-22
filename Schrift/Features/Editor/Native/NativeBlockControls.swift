@@ -476,8 +476,9 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         textView?.setNeedsLayout()
     }
 
-    /// A bundled Material glyph as a template image, at a point size that follows the
-    /// editor's text size the way a symbol's text-style configuration did.
+    /// A bundled Material glyph as a template image, at a point size that follows the editor's
+    /// text size. A Material glyph fills about three quarters of its point size, so `size` is
+    /// larger than the text it sits beside.
     private func glyph(
         _ icon: MaterialIcon, size: CGFloat, fill: Bool = false, relativeTo style: UIFont.TextStyle
     ) -> UIImage? {
@@ -676,7 +677,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     /// with a 44 pt target. A tap opens the block's inspector.
     private func makeMediaOptions(_ blockID: String) -> UIButton {
         var configuration = UIButton.Configuration.plain()
-        configuration.image = glyph(.more_horiz, size: 16, relativeTo: .footnote)
+        configuration.image = glyph(.more_horiz, size: 20, relativeTo: .footnote)
         configuration.baseForegroundColor = .white
         configuration.background.backgroundColor = UIColor.black.withAlphaComponent(0.55)
         configuration.background.backgroundInsets = NSDirectionalEdgeInsets(
@@ -717,7 +718,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
 
     private func configure(toggle button: UIButton, expanded: Bool) {
         var configuration = UIButton.Configuration.plain()
-        configuration.image = glyph(expanded ? .expand_more : .chevron_right, size: 16, relativeTo: .footnote)
+        configuration.image = glyph(expanded ? .expand_more : .chevron_right, size: 24, relativeTo: .footnote)
         configuration.baseForegroundColor = color(\.textSecondary)
         button.configuration = configuration
         // BlockNote's fixed name, with the state as the value (`aria-expanded`).
@@ -753,7 +754,8 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     private func configure(checkbox button: UIButton, checked: Bool, enabled: Bool) {
         var configuration = UIButton.Configuration.plain()
         configuration.image = glyph(
-            checked ? .check_box : .check_box_outline_blank, size: 20, fill: checked, relativeTo: .title3)
+            checked ? .check_box : .check_box_outline_blank, size: EditorBlockMetrics.checkboxSize, fill: checked,
+            relativeTo: .body)
         configuration.baseForegroundColor = checked ? color(\.brandFill) : color(\.textTertiary)
         button.configuration = configuration
         button.isEnabled = enabled
@@ -781,7 +783,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         guard button.configuration?.title != language || button.menu == nil else { return }
         var configuration = UIButton.Configuration.plain()
         configuration.title = language
-        configuration.image = glyph(.unfold_more, size: 12, relativeTo: .caption2)
+        configuration.image = glyph(.unfold_more, size: 16, relativeTo: .caption2)
         configuration.imagePlacement = .trailing
         configuration.imagePadding = DocsSpacing.space3xs
         configuration.contentInsets = .zero
