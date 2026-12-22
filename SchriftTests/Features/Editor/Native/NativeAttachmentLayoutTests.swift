@@ -1310,6 +1310,8 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         defer { window.isHidden = true }
         let new = try XCTUnwrap(realized(harness.session, "new"))
         XCTAssertEqual(new.cellLines.count, 2 * 2 + 1 * 3)
+        window.layoutIfNeeded()
+        XCTAssertTrue(new.cellLines.allSatisfy { $0.frame.width > 0 && $0.frame.height > 0 }, "laid out, not empty")
         XCTAssertTrue(new.cellLines.allSatisfy { ($0.backgroundColor?.cgColor.alpha ?? 0) > 0 }, "in a visible colour")
         let used = try XCTUnwrap(realized(harness.session, "used"))
         XCTAssertTrue(used.cellLines.isEmpty)
