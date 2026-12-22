@@ -327,31 +327,9 @@ final class NativeAttachmentView: UIView {
         for case let label as UILabel in allSubviews where label.tag != 2 {
             label.textColor = label.tag == 1 ? controls.color(\.textPrimary) : controls.color(\.textTertiary)
         }
-        for line in cellLines { line.backgroundColor = controls.color(\.borderStrong) }
         loadButton?.tintColor = controls.color(\.textBrand)
         uploadProgressView?.progressTintColor = controls.color(\.brandFill)
         uploadProgressView?.trackTintColor = controls.color(\.borderStrong)
-    }
-
-    /// The lines between an empty table's cells, in the card's border colour.
-    private(set) var cellLines: [UIView] = []
-
-    private func addCellLine(to cell: UIView, vertical: Bool) {
-        let line = UIView()
-        line.translatesAutoresizingMaskIntoConstraints = false
-        cell.addSubview(line)
-        cellLines.append(line)
-        let hairline = 1 / max(1, traits.displayScale)
-        NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
-            line.topAnchor.constraint(equalTo: cell.topAnchor),
-            vertical
-                ? line.widthAnchor.constraint(equalToConstant: hairline)
-                : line.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
-            vertical
-                ? line.bottomAnchor.constraint(equalTo: cell.bottomAnchor)
-                : line.heightAnchor.constraint(equalToConstant: hairline),
-        ])
     }
 
     private var allSubviews: [UIView] {
@@ -430,19 +408,16 @@ final class NativeAttachmentView: UIView {
             stack.spacing = 0
             let font = NativeAttachmentLayout.detailFont(traits)
             let height = NativeAttachmentLayout.line(font) + 2 * NativeAttachmentLayout.cellPadding
-            // A new table has nothing to show: without its lines it is a blank box.
-            let isBlank = cells.allSatisfy { $0.allSatisfy(\.isEmpty) }
             for (index, row) in cells.enumerated() {
                 let line = UIStackView()
                 line.axis = .horizontal
                 line.distribution = .fillEqually
                 line.spacing = 0
-                let filled =
-                    row
+                for cell in row
                     + Array(
                         repeating: "", count: max(0, min(columnCount, NativeBlockPreview.Limits.maxColumns) - row.count)
                     )
-                for (column, cell) in filled.enumerated() {
+                {
                     let text = label(cell, primary: true, font: index == 0 ? font.bold : font)
                     let cellView = UIView()
                     cellView.addSubview(text)
@@ -454,8 +429,6 @@ final class NativeAttachmentView: UIView {
                             equalTo: cellView.trailingAnchor, constant: -NativeAttachmentLayout.cellPadding),
                         text.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
                     ])
-                    if isBlank, column > 0 { addCellLine(to: cellView, vertical: true) }
-                    if isBlank, index > 0 { addCellLine(to: cellView, vertical: false) }
                     line.addArrangedSubview(cellView)
                 }
                 line.heightAnchor.constraint(equalToConstant: height).isActive = true
