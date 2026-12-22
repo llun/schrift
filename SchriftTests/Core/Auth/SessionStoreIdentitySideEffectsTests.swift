@@ -1,3 +1,4 @@
+import UIKit
 import WebKit
 import XCTest
 
@@ -794,6 +795,24 @@ final class SessionStoreIdentitySideEffectsTests: SessionStoreTestCase {
             return XCTFail("Expected .cached, got \(String(describing: loader.state(for: display)))")
         }
         XCTAssertEqual(try Data(contentsOf: url), Data("after".utf8))
+    }
+
+    /// The app's wiring (SchriftApp): the attachment cards' decoded thumbnails live in a
+    /// process-wide cache, so nothing else would drop them — a second account on the same
+    /// device could be shown the first account's attachments from memory.
+    func testSignOutEmptiesTheInMemoryAttachmentThumbnailCache() throws {
+        let store = SessionStore.withAppStores(
+            userDefaults: userDefaults, keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
+        try store.signIn(serverURL: serverURL)
+        let thumbnail = try XCTUnwrap(UIImage(data: testPNGData(width: 4, height: 4)))
+        AttachmentThumbnailCache.store(thumbnail, for: "11111111-1111-4111-8111-111111111111@40")
+        XCTAssertNotNil(AttachmentThumbnailCache.image(for: "11111111-1111-4111-8111-111111111111@40"))
+
+        try store.signOut()
+
+        XCTAssertNil(
+            AttachmentThumbnailCache.image(for: "11111111-1111-4111-8111-111111111111@40"),
+            "the leaving account's thumbnails must not outlive its session")
     }
 
     func testDiagnosticsStoreResetsOnEveryAccountChange() throws {

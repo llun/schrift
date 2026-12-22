@@ -40,6 +40,13 @@ extension MaterialIcon {
         }
         return image.withRenderingMode(.alwaysTemplate)
     }
+
+    /// The glyph as a SwiftUI `Image`, for the labels whose icon must be a template `UIImage`:
+    /// a menu row (a SwiftUI `Menu` on the Mac is a `UIMenu`, which draws images and not
+    /// `Text` glyphs). Everywhere else `MaterialSymbol` is the view.
+    func templateImage(pointSize: CGFloat, fill: Bool = false) -> Image {
+        Image(uiImage: uiImage(pointSize: pointSize, fill: fill) ?? UIImage())
+    }
 }
 
 /// Renders a Google Material Symbols glyph from the bundled font — the app's icon

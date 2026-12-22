@@ -282,6 +282,34 @@ final class NativeUndoTests: NativeEditingTestCase {
         XCTAssertFalse(reader.textView.canPerformAction(NSSelectorFromString("undo:"), withSender: nil))
     }
 
+    /// B6: the formatting bar's Undo/Redo read the same two flags UIKit's undo route does, and
+    /// they follow every step — nothing to undo or redo before the first edit, then on for the
+    /// step, and swapped onto redo by an undo.
+    func testTheBarFlagsFollowEachHistoryStep() async throws {
+        let harness = try await makeHarness()
+        XCTAssertFalse(harness.input.canUndo)
+        XCTAssertFalse(harness.input.canRedo)
+        try caret(harness, Self.firstID, 0)
+        type(harness, "x")
+        await harness.settle()
+        XCTAssertTrue(harness.input.canUndo)
+        XCTAssertFalse(harness.input.canRedo)
+        // The bar observes `history`; UIKit reads the same two flags through `system`.
+        XCTAssertEqual(harness.input.history.canUndo, harness.input.canUndo)
+        XCTAssertEqual(harness.input.history.canRedo, harness.input.canRedo)
+        XCTAssertTrue(harness.input.history.system.canUndo)
+
+        yes(await undo(harness))
+        XCTAssertFalse(harness.input.canUndo)
+        XCTAssertTrue(harness.input.canRedo)
+        XCTAssertEqual(harness.input.history.canRedo, true)
+
+        yes(await redo(harness))
+        XCTAssertTrue(harness.input.canUndo)
+        XCTAssertFalse(harness.input.canRedo)
+        try await assertConsistent(harness, localCommands: 3)
+    }
+
     func testSystemUndoRoutesToTheNativeHistory() async throws {
         let harness = try await makeHarness()
         let session = harness.session

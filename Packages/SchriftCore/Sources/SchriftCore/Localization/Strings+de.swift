@@ -50,13 +50,13 @@ enum Strings_de {
         .common_loading: "Wird geladen",
         .common_load_more_failed: "Weitere konnten nicht geladen werden",
         .common_try_again: "Erneut versuchen",
-        .create_needs_online: "Gehe online, um eine Seite zu erstellen.",
+        .create_needs_online: "Gehe online, um ein Dokument zu erstellen.",
         .search_results_one: "%d Ergebnis",
         .search_results_other: "%d Ergebnisse",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Alle Dokumente auf diesem Gerät gespeichert",
+        .offline_note: "Geöffnete Dokumente sind offline verfügbar",
 
         // Home
         .home_title: "Schrift",
@@ -107,7 +107,7 @@ enum Strings_de {
         .shared_error_load:
             "Geteilte Dokumente konnten nicht geladen werden. Überprüfe deine Verbindung und versuche es erneut.",
         .reach_restricted: "Eingeschränkt",
-        .reach_connected: "Verbunden",
+        .reach_connected: "Organisation",
         .reach_public: "Öffentlich",
 
         // DocRow (design-system component)
@@ -191,8 +191,8 @@ enum Strings_de {
         .share_add_people: "Personen hinzufügen",
         .share_invite_role_title: "%@ einladen",
         .share_no_people_found: "Keine Personen gefunden",
-        .share_link_parameters: "Linkparameter",
-        .share_change_link_access: "Link-Zugriff ändern",
+        .share_link_parameters: "Link-Zugriff",
+        .share_change_link_access: "Link-Zugriff",
         .share_copy_link: "Link kopieren",
         .share_change_role: "Rolle ändern",
         .share_remove: "Entfernen",
@@ -293,6 +293,7 @@ enum Strings_de {
         .editor_slash_toggle_heading: "Aufklappbare Überschrift",
         .editor_slash_two_columns: "Zwei Spalten",
         .editor_slash_three_columns: "Drei Spalten",
+        .editor_slash_table: "Tabelle",
         .editor_slash_divider: "Trennlinie",
         .editor_slash_photo: "Foto",
 
@@ -303,6 +304,8 @@ enum Strings_de {
         .editor_format_attach: "Anhängen",
         .editor_format_indent: "Einrücken",
         .editor_format_outdent: "Ausrücken",
+        .editor_format_undo: "Rückgängig",
+        .editor_format_redo: "Wiederholen",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",
@@ -496,8 +499,8 @@ enum Strings_de {
         .attachments_empty_body: "Hier erscheinen Dateien aus Dokumenten, die du auf diesem Gerät geöffnet hast.",
         .profile_version: "Version",
         .profile_sign_out: "Abmelden",
-        .profile_disconnect_title: "Verbindung zu %@ trennen?",
-        .profile_disconnect: "Trennen",
+        .profile_disconnect_title: "Von Schrift und %@ abmelden?",
+        .profile_disconnect: "An beiden Stellen abmelden",
         .profile_disconnect_body: "Sie müssen sich erneut anmelden, um die Verbindung wiederherzustellen.",
 
         // Appearance picker

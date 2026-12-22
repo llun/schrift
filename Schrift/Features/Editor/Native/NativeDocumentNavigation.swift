@@ -10,8 +10,8 @@ struct NativeNavigationEntry: Equatable, Sendable {
     var blockID: String
     var level: Int?
     var text: String
-    /// Inline runs retained only when `hasInlineObjects`, so navigation can
-    /// re-resolve cached interlink titles dynamically.
+    /// Inline runs retained only when `hasInlineObjects`, every chip kept a chip: navigation
+    /// re-resolves cached interlink titles, and find maps a match back onto the chip's character.
     var runs: [InlineRun]
     /// The column group this block is in (PR12c); nil for a document block.
     var group: NativeBlockHandle?
@@ -22,12 +22,11 @@ struct NativeNavigationEntry: Equatable, Sendable {
         text = block.clippedVisibleText()
         runs =
             block.hasInlineObjects
+            // Every chip stays a chip — a page link, a mention, inline math — so find can map its
+            // spelling back onto the one character the surface draws for it.
             ? block.runs.map { run in
                 guard let inline = run.inlineObject else { return run }
-                if case .interlink = inline {
-                    return InlineRun(inlineObject: inline.clippedForDisplay())
-                }
-                return InlineRun(inline.clippedVisibleText())
+                return InlineRun(inlineObject: inline.clippedForDisplay())
             } : []
         if block.node == "heading", case .int(let level)? = block.props.first(where: { $0.key == "level" })?.value {
             self.level = level
@@ -42,6 +41,34 @@ struct NativeNavigationEntry: Equatable, Sendable {
             }
             return run.text
         }.joined()
+    }
+
+    /// `range` in this entry's text as find reads it (a chip spelled out: its page title, `@name`,
+    /// the math source) as a range in the text the surface displays, where a chip is its one
+    /// placeholder character. A match that touches a chip's own words takes in that whole character,
+    /// so the tint lands on what is really on screen. Nil when the range is not inside the text.
+    func displayedRange(of range: Range<Int>, titleForDocument: (UUID) -> String?) -> Range<Int>? {
+        guard !runs.isEmpty else { return range.upperBound <= text.utf16.count ? range : nil }
+        var spelled = 0
+        var displayed = 0
+        var lower: Int?
+        var upper: Int?
+        for run in runs {
+            let shown = run.inlineObject.map { $0.clippedVisibleText(titleForDocument: titleForDocument) } ?? run.text
+            let length = shown.utf16.count
+            let shownLength = run.text.utf16.count
+            let isChip = run.inlineObject != nil
+            if lower == nil, range.lowerBound < spelled + length {
+                lower = displayed + (isChip ? 0 : range.lowerBound - spelled)
+            }
+            if upper == nil, range.upperBound <= spelled + length {
+                upper = displayed + (isChip ? shownLength : range.upperBound - spelled)
+            }
+            spelled += length
+            displayed += shownLength
+        }
+        guard let lower, let upper, upper > lower else { return nil }
+        return lower..<upper
     }
 }
 
@@ -122,6 +149,8 @@ final class NativeDocumentNavigation {
             if !isOutlinePresented {
                 refreshTask?.cancel()
                 refreshTask = nil
+                // Find closed (a dismiss, a navigation): its tint goes with it.
+                showFindHighlight(nil)
             }
         }
     }
@@ -142,6 +171,9 @@ final class NativeDocumentNavigation {
 
     /// A delivered patch: the open outline follows, at most every `refreshDelay`.
     func documentChanged() {
+        // The words under a find tint moved, so it no longer marks them: clear it until the
+        // reader steps again.
+        showFindHighlight(nil)
         guard isOutlinePresented, refreshTask == nil else { return }
         let delay = refreshDelay
         refreshTask = Task { [weak self] in
@@ -150,6 +182,35 @@ final class NativeDocumentNavigation {
             self?.refreshTask = nil
             await self?.refresh()
         }
+    }
+
+    // MARK: - Find highlight
+
+    /// The tint drawn in the text now, in document offsets; nil when none is.
+    @ObservationIgnored private(set) var findHighlight: NSRange?
+    /// The match the sheet asked for, kept as asked: a jump unfolds the toggles around it and only
+    /// then can it be placed (a block inside a fold is not laid out).
+    @ObservationIgnored private var requestedHighlight: FindMatch?
+
+    /// Tints `match` — the word find stepped to — in the text. Nil, or a match in a block that
+    /// has gone, clears it; one in a block folded away waits for the jump that unfolds it.
+    ///
+    /// Not a text attribute: a patch, a restyle or a composition would each have to fight it, and
+    /// none of it may reach the replica.
+    func showFindHighlight(_ match: FindMatch?) {
+        requestedHighlight = match
+        applyHighlight()
+    }
+
+    private func applyHighlight() {
+        findHighlight = requestedHighlight.flatMap { match -> NSRange? in
+            guard let surface, let entry = entries[match.blockID], !surface.isHidden(blockID: entry.blockID),
+                let textRange = entry.displayedRange(
+                    of: match.range, titleForDocument: documentTitle ?? { _ in nil })
+            else { return nil }
+            return surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: textRange)
+        }
+        textView?.findHighlight = findHighlight
     }
 
     /// The classic rules read markdown: a heading's literal text is escaped so
@@ -191,6 +252,9 @@ final class NativeDocumentNavigation {
                 return true
             }
             surface.reveal(blockID)
+            // The match find asked for may have been inside a fold this jump just opened: it can be
+            // placed only now.
+            applyHighlight()
             return textView.scroll(toBlock: blockID, surface: surface)
         }
     }
@@ -292,5 +356,17 @@ extension NativeTextView {
         guard let layout = textLayoutManager else { return nil }
         let y = max(0, contentOffset.y + adjustedContentInset.top - textContainerInset.top + 1)
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
+    }
+
+    /// The text offsets TextKit holds in its viewport: everything an overlay may place, and all a
+    /// layout pass needs to ask about. Nil before the first layout.
+    var visibleTextRange: NSRange? {
+        guard let layout = textLayoutManager, let content = layout.textContentManager,
+            let viewport = layout.textViewportLayoutController.viewportRange
+        else { return nil }
+        let start = content.offset(from: content.documentRange.location, to: viewport.location)
+        let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
+        guard start != NSNotFound, end != NSNotFound, end >= start else { return nil }
+        return NSRange(location: start, length: end - start)
     }
 }

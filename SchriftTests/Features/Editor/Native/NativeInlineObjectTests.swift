@@ -1925,5 +1925,7 @@ private final class KeyboardTypingOnTextDidChange: NSObject, UITextInputDelegate
         pending = nil
         type(key)
     }
-    func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
+    #if !targetEnvironment(macCatalyst)
+        func conversationContext(_ context: UIConversationContext?, didChange textInput: (any UITextInput)?) {}
+    #endif
 }

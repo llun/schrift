@@ -90,7 +90,8 @@
   specified by the handoff but has no call site yet; don't invent one.)
 - **Glass is for surfaces that float over content, never for content itself.**
   A transient/floating surface — the editor's formatting bar (iPhone and iPad; the Mac's
-  is an opaque strip under the title bar) and its slash menu —
+  is an opaque strip under the title bar) and its slash menu (docked above the keyboard on
+  iPhone and iPad; a caret-anchored popover on the Mac, `NativeSlashMenuAnchor`) —
   uses **`.glassEffect(.regular, in:)`**, and sibling glass surfaces share a
   **`GlassEffectContainer`** so the system renders them in one pass and blends
   where they meet. Never hand-roll it: `.ultraThinMaterial` plus a drawn border
@@ -153,6 +154,9 @@
     example: its date holds `layoutPriority(1)` so the date never truncates,
     which meant the *title* collapsed to `"A…"`. `rowUsesStackedLayout(_:)` is
     the shared predicate — stack the metadata under the title instead.
+    `ShareMemberRow` is the other case: a name, an email and a 44pt role control
+    on one line clip or overlap, so at those sizes the role moves under them and
+    the email may wrap.
 - **A `MaterialSymbol`'s footprint is its glyph's typographic box, not its point
   size** — about 23pt for a 24pt symbol. So a tap target sized by arithmetic off
   the point size comes up short: `checkboxSize + 2 * ((44 - checkboxSize) / 2)`
@@ -196,12 +200,19 @@
   [`docs/design-system.md`](../design-system.md)) — you can't just name any
   Material glyph. `MaterialSymbol` is `accessibilityHidden` (the glyph is a
   Private-Use-Area char with no spoken text), so every icon-only control must carry
-  its own `.accessibilityLabel` and decorative icons rely on adjacent text.
-  **The Mac title bar is the one exception:** its sidebar toggle is the system
-  `sidebar.left` SF Symbol (the system's own window controls are SF Symbols too),
-  and its icons take the neutral `textSecondary` tint — brand only for the
-  selected Done state. The app draws the round glass itself (`macTitleBarCircle`
-  with `macTitleBarItem`); never put `.buttonStyle(.automatic)` on these buttons,
+  its own `.accessibilityLabel` **and** the same words as
+  `.accessibilityInputLabels` — Voice Control matches what it hears, which an
+  accessibility label and a pointer `.help` tooltip alone do not give it — and
+  decorative icons rely on adjacent text. **An SF Symbol is a gap, not a choice:**
+  today only the system's own window controls, the Mac sidebar toggle (the subset has
+  only a directional `left_panel_close`) and the six glyphs the subset does not carry
+  (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`, `videocam`,
+  `cloud_upload`) still use one, each marked in code with the Material
+  name it needs; a `UIMenu` row that must draw an image takes the template image,
+  `MaterialIcon.templateImage(pointSize:)`. **The Mac title bar's icons** take the
+  neutral `textSecondary` tint — brand only for the selected Done state. The app
+  draws the round glass itself (`macTitleBarCircle` with `macTitleBarItem`); never
+  put `.buttonStyle(.automatic)` on these buttons,
   since AppKit then crashes laying out the toolbar when documents change quickly.
   The open document's buttons share one toolbar item, and its title and sync
   state sit at the leading edge; the pages-tree button shows only while the
@@ -247,7 +258,11 @@
   colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
   every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
   marks a mark that is on. Attach is a `Menu` of the media blocks the slash menu
-  offers; the block menu opens `NativeBlockMenu` in a popover.
+  offers; the block menu opens `NativeBlockMenu` in a popover. Off the Mac it ends with
+  **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
+  `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
+  dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
+  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead.
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest

@@ -48,13 +48,13 @@ enum Strings_es {
         .common_loading: "Cargando",
         .common_load_more_failed: "No se pudo cargar más",
         .common_try_again: "Volver a intentarlo",
-        .create_needs_online: "Conéctate para crear una página.",
+        .create_needs_online: "Conéctate para crear un documento.",
         .search_results_one: "%d resultado",
         .search_results_other: "%d resultados",
 
         // Offline banner (common chrome)
         .offline_status: "Sin conexión",
-        .offline_note: "Todos los documentos guardados en este dispositivo",
+        .offline_note: "Los documentos abiertos están disponibles sin conexión",
 
         // Home
         .home_title: "Schrift",
@@ -65,7 +65,7 @@ enum Strings_es {
         .home_results: "Resultados",
         .home_empty_title: "Aún no hay documentos",
         .home_empty_body: "Los documentos que crees o que se compartan contigo aparecerán aquí.",
-        .home_newdoc: "Nuevo doc",
+        .home_newdoc: "Nuevo documento",
         .home_dismiss_error: "Descartar error",
         .home_select_document: "Selecciona un documento",
         .history_back: "Atrás",
@@ -105,7 +105,7 @@ enum Strings_es {
         .shared_error_load:
             "No se pudieron cargar los documentos compartidos. Comprueba tu conexión e inténtalo de nuevo.",
         .reach_restricted: "Restringido",
-        .reach_connected: "Conectado",
+        .reach_connected: "Organización",
         .reach_public: "Público",
 
         // DocRow (design-system component)
@@ -189,8 +189,8 @@ enum Strings_es {
         .share_add_people: "Añadir personas",
         .share_invite_role_title: "Invitar a %@",
         .share_no_people_found: "No se encontraron personas",
-        .share_link_parameters: "Parámetros del enlace",
-        .share_change_link_access: "Cambiar acceso del enlace",
+        .share_link_parameters: "Acceso del enlace",
+        .share_change_link_access: "Acceso del enlace",
         .share_copy_link: "Copiar enlace",
         .share_change_role: "Cambiar rol",
         .share_remove: "Quitar",
@@ -292,6 +292,7 @@ enum Strings_es {
         .editor_slash_toggle_heading: "Encabezado plegable",
         .editor_slash_two_columns: "Dos columnas",
         .editor_slash_three_columns: "Tres columnas",
+        .editor_slash_table: "Tabla",
         .editor_slash_divider: "Separador",
         .editor_slash_photo: "Foto",
 
@@ -302,6 +303,8 @@ enum Strings_es {
         .editor_format_attach: "Adjuntar",
         .editor_format_indent: "Aumentar sangría",
         .editor_format_outdent: "Reducir sangría",
+        .editor_format_undo: "Deshacer",
+        .editor_format_redo: "Rehacer",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Añadir enlace",
@@ -494,8 +497,8 @@ enum Strings_es {
             "Aquí aparecen los archivos adjuntos a los documentos que has abierto en este dispositivo.",
         .profile_version: "Versión",
         .profile_sign_out: "Cerrar sesión",
-        .profile_disconnect_title: "¿Desconectar de %@?",
-        .profile_disconnect: "Desconectar",
+        .profile_disconnect_title: "¿Cerrar sesión en Schrift y en %@?",
+        .profile_disconnect: "Cerrar sesión en ambos sitios",
         .profile_disconnect_body: "Deberás iniciar sesión de nuevo para volver a conectarte.",
 
         // Appearance picker

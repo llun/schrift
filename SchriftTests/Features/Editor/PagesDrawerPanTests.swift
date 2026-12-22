@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -416,5 +417,37 @@ final class PagesDrawerPanTests: XCTestCase {
         XCTAssertTrue(pagesDrawerMayBeginDrag(isTracking: false, isSettling: false))
         XCTAssertFalse(pagesDrawerMayBeginDrag(isTracking: false, isSettling: true))
         XCTAssertFalse(pagesDrawerMayBeginDrag(isTracking: true, isSettling: false))
+    }
+
+    // MARK: - Where the drawer starts (B5)
+
+    /// Laid out in a real window under a bar's safe area: the drawer starts below it, so neither
+    /// the heading nor the close button is covered by the toolbar.
+    func testTheDrawerStartsBelowTheToolbar() async throws {
+        var top: CGFloat?
+        let host = UIHostingController(
+            rootView: Color.clear.modifier(
+                PagesDrawerPresentation(isPresented: .constant(true), isGestureEnabled: true, onPresentedByDrag: {}) {
+                    _, _ in
+                    Color.clear.onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .global).minY
+                    } action: {
+                        top = $0
+                    }
+                }))
+        host.additionalSafeAreaInsets.top = 54
+        let window = try makeTestWindow()
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        window.layoutIfNeeded()
+        for _ in 0..<50 where (top ?? 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
+
+        XCTAssertEqual(try XCTUnwrap(top), host.view.safeAreaInsets.top, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(host.view.safeAreaInsets.top, 54)
+    }
+
+    func testThePanelAndTheScrimNeverReachPastTheTopEdge() {
+        XCTAssertEqual(pagesDrawerBleedEdges, [.horizontal, .bottom], "the toolbar stays whole")
     }
 }

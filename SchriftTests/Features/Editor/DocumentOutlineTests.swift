@@ -228,6 +228,54 @@ final class DocumentOutlineTests: XCTestCase {
         XCTAssertEqual(steppedMatchIndex(from: 0, by: -1, count: 1), 0)
     }
 
+    // MARK: - The match's range and its highlight (B4)
+
+    func testTheRangeIsWhereTheQuerySitsInTheVisibleText() {
+        XCTAssertEqual(findMatchRange(in: "Look at the map", query: "the"), 8..<11)
+        // Matched the way the block match is: case- and diacritic-insensitive, trimmed.
+        XCTAssertEqual(findMatchRange(in: "Café au lait", query: "cafe"), 0..<4)
+        XCTAssertEqual(findMatchRange(in: "  Trimmed  ", query: "  trimmed "), 2..<9)
+    }
+
+    func testNoRangeWithoutAMatchOrWithoutAQuery() {
+        XCTAssertNil(findMatchRange(in: "Text", query: "missing"))
+        XCTAssertNil(findMatchRange(in: "Text", query: "   "))
+        XCTAssertNil(findMatchRange(in: "", query: "text"))
+    }
+
+    func testTheHighlightIsTheQueryInsideTheSteppedBlock() {
+        let blocks = [paragraph("Alpha beta"), paragraph("Gamma alpha")]
+        let matches = findMatchingBlockIDs(in: blocks, query: "alpha")
+
+        XCTAssertEqual(matches.count, 2)
+        XCTAssertEqual(
+            findHighlight(in: blocks, query: "alpha", matching: matches[1]),
+            FindMatch(blockID: matches[1], range: 6..<11))
+    }
+
+    func testTheHighlightFallsBackToTheFirstMatchBeforeAStepAndAfterAnEdit() {
+        let blocks = [paragraph("Alpha"), paragraph("Beta alpha")]
+        let matches = findMatchingBlockIDs(in: blocks, query: "alpha")
+
+        XCTAssertEqual(
+            findHighlight(in: blocks, query: "alpha", matching: nil),
+            FindMatch(blockID: matches[0], range: 0..<5), "no step yet: the first match")
+        // The stepped block no longer matches (an edit rewrote it): the first one that does.
+        let edited = [paragraph("Alpha"), paragraph("Rewritten")]
+        XCTAssertEqual(
+            findHighlight(in: edited, query: "alpha", matching: matches[0]),
+            FindMatch(blockID: edited[0].id, range: 0..<5))
+    }
+
+    func testNothingIsHighlightedWithoutAMatch() {
+        let blocks = [paragraph("Alpha")]
+        XCTAssertNil(findHighlight(in: blocks, query: "missing", matching: nil))
+        XCTAssertNil(findHighlight(in: blocks, query: "   ", matching: blocks.first?.id))
+        XCTAssertEqual(
+            findHighlight(in: blocks, query: "alpha", matching: UUID())?.blockID, blocks.first?.id,
+            "an id no block has falls back to the first match")
+    }
+
     // MARK: - Scroll request
 
     func testEachScrollRequestIsDistinctEvenForTheSameTarget() {

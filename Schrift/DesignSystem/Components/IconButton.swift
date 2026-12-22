@@ -164,6 +164,8 @@ struct IconButton: View {
         .disabled(isDisabled)
         .macHover($isHovered)
         .accessibilityLabel(label)
+        // Voice Control matches the same words the control announces.
+        .accessibilityInputLabels([label])
         .help(label)
     }
 }
