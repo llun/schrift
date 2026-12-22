@@ -58,6 +58,8 @@ final class NativeSlashMenuCaretTests: NativeEditingTestCase {
         window.addSubview(harness.view)
         window.isHidden = false
         harness.view.layoutIfNeeded()
+        // The view does not keep its window: without this it is gone at the first suspension.
+        addTeardownBlock { @MainActor in window.isHidden = true }
     }
 
     private func long() -> [BlockNoteBlock] {
@@ -96,10 +98,8 @@ final class NativeSlashMenuCaretTests: NativeEditingTestCase {
         harness.view.insertText("/")
         await harness.settle()
         XCTAssertEqual(harness.input.slashMenuQuery, "", "the menu is open on the empty query")
-        // A layout pass the settle already ran may have read it before; ask for one now.
         harness.view.setNeedsLayout()
         harness.view.layoutIfNeeded()
-        await waitUntil { !read.isEmpty }
         let first = try XCTUnwrap(read.last)
 
         harness.view.setContentOffset(CGPoint(x: 0, y: harness.view.contentOffset.y + 100), animated: false)

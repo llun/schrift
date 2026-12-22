@@ -2790,8 +2790,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             let position = view.position(from: view.beginningOfDocument, offset: view.selectedRange.location)
         else { return nil }
         let rect = view.caretRect(for: position)
-        // A caret may be reported zero wide (a hosted simulator does); its height still places it.
-        guard !rect.isNull, !rect.isInfinite, rect.height > 0 else { return nil }
+        guard !rect.isNull, !rect.isInfinite, !rect.isEmpty else { return nil }
         return rect.offsetBy(dx: -view.bounds.minX, dy: -view.bounds.minY)
     }
 
