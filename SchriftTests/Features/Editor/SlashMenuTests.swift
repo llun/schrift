@@ -103,6 +103,25 @@ final class SlashMenuTests: XCTestCase {
         XCTAssertTrue(ids(isOffline: true, isLocalDocument: true).contains("photo"))
     }
 
+    /// B7: the web's Table item, offered by the native editor's menu only.
+    @MainActor
+    func testTheTableItemIsOfferedAndFoundByItsKeywords() {
+        XCTAssertEqual(tableSlashItem.action, .table)
+        XCTAssertEqual(tableSlashItem.titleKey, .editor_slash_table)
+        XCTAssertFalse(tableSlashItem.action.requiresImmediateUpload)
+        XCTAssertTrue(NativeInputCoordinator.slashItems.contains(tableSlashItem), "the native menu offers it")
+        XCTAssertFalse(allSlashMenuItems.contains(tableSlashItem), "native-only item stays off the classic menu")
+
+        for query in ["table", "tab", "grid", "cell", "spreadsheet", "t"] {
+            XCTAssertTrue(
+                filteredSlashItems(query: query, items: NativeInputCoordinator.slashItems)
+                    .contains { $0.action == .table },
+                "\(query) should surface the Table item")
+        }
+        // Offline keeps it: it writes to the replica and uploads nothing.
+        XCTAssertTrue(filteredSlashItems(query: "", isOffline: true, items: [tableSlashItem]).contains(tableSlashItem))
+    }
+
     func testLinkPageSlashItemMatchesExpectedKeywordsWithoutImmediateUpload() {
         XCTAssertFalse(linkPageSlashItem.action.requiresImmediateUpload)
         XCTAssertEqual(linkPageSlashItem.action, .linkPage)

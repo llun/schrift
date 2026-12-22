@@ -228,14 +228,24 @@ struct MainTabView: View {
         }
     }
 
+    /// On a regular width Shared is the same split view as Documents — its list beside the page
+    /// it opens, rather than a full-width list that pushes the editor over it. A compact width
+    /// keeps the stack.
+    @ViewBuilder
     private var sharedTab: some View {
-        NavigationStack(path: $sharedPath) {
-            SharedScreen(
-                viewModel: sharedViewModel, serverHost: serverHost, signInGeneration: signInGeneration,
-                onOpenDocument: { push(DocumentEditorRoute(document: $0), path: $sharedPath) }
-            )
-            .navigationDestination(for: DocumentEditorRoute.self) { route in
-                editorScreen(for: route, path: $sharedPath)
+        if horizontalSizeClass == .regular {
+            HomeSplitView(
+                viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
+                signInGeneration: signInGeneration, sharedViewModel: sharedViewModel, initialSource: .shared)
+        } else {
+            NavigationStack(path: $sharedPath) {
+                SharedScreen(
+                    viewModel: sharedViewModel, serverHost: serverHost, signInGeneration: signInGeneration,
+                    onOpenDocument: { push(DocumentEditorRoute(document: $0), path: $sharedPath) }
+                )
+                .navigationDestination(for: DocumentEditorRoute.self) { route in
+                    editorScreen(for: route, path: $sharedPath)
+                }
             }
         }
     }
@@ -296,7 +306,9 @@ struct MainTabView: View {
         return EditorScreen(
             client: viewModel.client,
             documentID: document.id,
-            title: document.title ?? loc[.common_untitled],
+            // Raw, never the localized "Untitled document": the header shows that as a
+            // placeholder, and a real string here would be saved over the empty title.
+            title: document.title ?? "",
             saveCoordinator: viewModel.saveCoordinator,
             entryIntent: route.entryIntent,
             diagnostics: viewModel.diagnostics,

@@ -48,13 +48,13 @@ public enum Strings_en {
         .common_loading: "Loading",
         .common_load_more_failed: "Couldn't load more",
         .common_try_again: "Try again",
-        .create_needs_online: "Go online to create a page.",
+        .create_needs_online: "Go online to create a document.",
         .search_results_one: "%d result",
         .search_results_other: "%d results",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "All documents saved on this device",
+        .offline_note: "Opened documents are available offline",
 
         // Home
         .home_title: "Schrift",
@@ -70,10 +70,13 @@ public enum Strings_en {
         .watch_reader_not_synced: "This document hasn't synced to your watch yet.",
         .watch_reader_attachment: "Attachment",
         .watch_reader_pending: "Pending",
-        .home_newdoc: "New doc",
+        .home_newdoc: "New document",
         .home_dismiss_error: "Dismiss error",
-        .home_select_document: "Select a Document",
+        .home_select_document: "Select a document",
+        .history_back: "Back",
+        .history_forward: "Forward",
         .home_error_load: "Couldn't load documents. Pull to refresh to try again.",
+        .mac_home_error_load: "Couldn't load documents.",
         .home_error_search: "Search failed. Please try again.",
         .home_error_create: "Couldn't create a document. Please try again.",
 
@@ -87,7 +90,6 @@ public enum Strings_en {
         .search_quick_empty: "Pinned documents will appear here.",
         .search_empty_title: "No documents found",
         .search_empty_body: "Nothing matches \u{201C}%@\u{201D}. Try another title or keyword.",
-        .search_offline_explanation: "Search is available when online.",
         .search_offline_local_only: "Results from this device only",
         .search_on_this_device: "On this device",
         .versions_offline_explanation: "Version history is available when online.",
@@ -105,9 +107,9 @@ public enum Strings_en {
         .shared_footer_with:
             "Documents other people have invited you to. Your access depends on your role on each one.",
         .shared_empty_title: "Nothing shared with you yet",
-        .shared_error_load: "Could not load shared documents. Check your connection and try again.",
+        .shared_error_load: "Couldn't load shared documents. Check your connection and try again.",
         .reach_restricted: "Restricted",
-        .reach_connected: "Connected",
+        .reach_connected: "Organization",
         .reach_public: "Public",
 
         // DocRow (design-system component)
@@ -141,7 +143,7 @@ public enum Strings_en {
         .connect_sign_in_to: "Sign in to %@",
         .connect_recent_servers: "Recent servers",
         .connect_error_invalid_server: "Enter a valid server address.",
-        .connect_error_sign_in_failed: "Sign-in could not be confirmed. Please try again.",
+        .connect_error_sign_in_failed: "Sign-in couldn't be confirmed. Please try again.",
         .connect_error_login_page_failed: "Couldn't load the sign-in page. Check the server address and try again.",
 
         // Server support (Schrift requires Docs 6+)
@@ -149,7 +151,7 @@ public enum Strings_en {
 
         // Reauthentication
         .reauth_title: "Session expired",
-        .reauth_error_sign_in_failed: "Sign-in could not be confirmed. Please try again.",
+        .reauth_error_sign_in_failed: "Sign-in couldn't be confirmed. Please try again.",
 
         // Options sheet
         .options_title: "Options",
@@ -186,13 +188,14 @@ public enum Strings_en {
         .share_members_one: "Shared with %d person",
         .share_members_other: "Shared with %d people",
         .share_add_people: "Add people",
+        .share_invite_role_title: "Invite %@",
         .share_no_people_found: "No people found",
-        .share_link_parameters: "Link parameters",
-        .share_change_link_access: "Change link access",
+        .share_link_parameters: "Link access",
+        .share_change_link_access: "Link access",
         .share_copy_link: "Copy link",
-        .share_change_role: "Change Role",
+        .share_change_role: "Change role",
         .share_remove: "Remove",
-        .share_link_access: "Link Access",
+        .share_link_access: "Link access",
         .share_reach_authenticated: "Anyone in the organization",
         .share_reach_public: "Anyone with the link",
         .share_role_reader: "Reader",
@@ -202,6 +205,7 @@ public enum Strings_en {
         .share_role_owner: "Owner",
         .share_role_pending: "%@ (Pending)",
         .share_error_load: "Couldn't load members. Pull to refresh to try again.",
+        .mac_share_error_load: "Couldn't load members.",
         .share_error_search: "Search failed. Please try again.",
         .share_error_invite: "Couldn't add member. Please try again.",
         .share_error_update_role: "Couldn't update role. Please try again.",
@@ -287,6 +291,7 @@ public enum Strings_en {
         .editor_slash_toggle_heading: "Toggle heading",
         .editor_slash_two_columns: "Two columns",
         .editor_slash_three_columns: "Three columns",
+        .editor_slash_table: "Table",
         .editor_slash_divider: "Divider",
         .editor_slash_photo: "Photo",
 
@@ -297,6 +302,8 @@ public enum Strings_en {
         .editor_format_attach: "Attach",
         .editor_format_indent: "Indent",
         .editor_format_outdent: "Outdent",
+        .editor_format_undo: "Undo",
+        .editor_format_redo: "Redo",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Add link",
@@ -334,6 +341,7 @@ public enum Strings_en {
         .editor_video_external: "External video · tap to load",
         .editor_video_external_a11y: "External video from %@. Tap to load.",
         .editor_attachment_downloading: "Downloading…",
+        .editor_attachment_download_failed: "Couldn't download",
         .editor_attachment_failed_retry: "Couldn't download · Tap to retry",
         .editor_attachment_offline: "Available when online",
         .editor_attachment_a11y: "Attachment: %@. %@",
@@ -366,7 +374,8 @@ public enum Strings_en {
         .profile_title: "Profile",
         .settings_title: "Settings",
         .mac_sidebar_documents: "Documents",
-        .mac_sidebar_toggle: "Toggle Sidebar",
+        .mac_sidebar_toggle: "Toggle sidebar",
+        .mac_reload: "Reload",
         .profile_user: "User",
         .profile_prefs: "Preferences",
         .profile_prefs_footer:
@@ -487,7 +496,7 @@ public enum Strings_en {
         .native_editor_block_insert_above: "Insert block above",
         .native_editor_block_insert_below: "Insert block below",
         .native_editor_paste_unavailable: "This copied content can't be pasted here. Nothing was changed.",
-        .native_editor_paste_and_match_style: "Paste and Match Style",
+        .native_editor_paste_and_match_style: "Paste and match style",
         .native_editor_preserved_title: "Preserved document",
         .native_editor_preserved_body:
             "This document has a structure Schrift can't display yet. Its original content is preserved.",
@@ -503,8 +512,8 @@ public enum Strings_en {
         .attachments_empty_body: "Files attached to documents you've opened on this device appear here.",
         .profile_version: "Version",
         .profile_sign_out: "Sign out",
-        .profile_disconnect_title: "Disconnect from %@?",
-        .profile_disconnect: "Disconnect",
+        .profile_disconnect_title: "Sign out of Schrift and %@?",
+        .profile_disconnect: "Sign out in both places",
         .profile_disconnect_body: "You'll need to sign in again to reconnect.",
 
         // Appearance picker

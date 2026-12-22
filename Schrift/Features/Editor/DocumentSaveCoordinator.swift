@@ -107,6 +107,10 @@ final class DocumentSaveCoordinator {
     /// rewritten or queued only for its own account; nil fails closed.
     private let signedInUser: SignedInUserStore
     let contentCache: DocumentContentCacheStore
+    /// Bumped on every write to `contentCache`, so one signal covers every writer of a
+    /// document body (a save that landed here, an editor's fetch, its conflict resolution)
+    /// and the watch can be handed the new text without polling for it.
+    private(set) var contentCacheWrites = 0
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
@@ -698,6 +702,13 @@ final class DocumentSaveCoordinator {
         draftStore.assignServerToDraftsOf(owner)
         contentCache.fileLooseBodies(of: owner, replicaStore: replicaStore)
         draftsVersion &+= 1
+    }
+
+    /// A writer of `contentCache` other than this one (an editor's fetch of a page it opened, a
+    /// native conflict resolution) reports its write here, so every body that lands reaches
+    /// `contentCacheWrites` and the watch is told once.
+    func noteContentCached() {
+        contentCacheWrites &+= 1
     }
 
     /// The live `/users/me/` and the account drafts are scoped to name the same account. A replay
@@ -1486,10 +1497,10 @@ final class DocumentSaveCoordinator {
     /// too would duplicate the row under an id nothing can reconcile.
     ///
     /// The title comes from the **draft** when there is a non-blank one: the record's is
-    /// the title at creation time, so a document renamed since would otherwise read
-    /// "Untitled document" in every list until the replay landed. Blank falls back to the
-    /// record's, because every list renders `title ?? untitled` — a nil check, not an
-    /// emptiness one — so overlaying "" (or "   ") would produce a blank row.
+    /// the title at creation time, so a document renamed since would otherwise go on reading
+    /// the old one in every list until the replay landed. A blank draft title leaves the
+    /// record's alone, which for a page nobody has named is blank too — every list renders a
+    /// blank title as the localized "Untitled document" (`documentTitle(_:)`).
     func pendingLocalDocuments(parentID: UUID?, currentUserID: UUID?) -> [Document] {
         let keys = parentIDAliases(parentID)
         let listed = pendingCreates.values
@@ -2245,6 +2256,15 @@ final class DocumentSaveCoordinator {
             idlePolls = inFlight ? 0 : idlePolls + 1
             if idlePolls >= 20 { return }
             guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return }
+        }
+    }
+
+    /// `awaitSaveSettled` for every save on the wire now. The content cache changes only when a
+    /// save lands, so the background watch send waits for this.
+    func awaitSavesOnTheWire(timeout: Duration = .seconds(20)) async {
+        let deadline = ContinuousClock.now + timeout
+        for documentID in Array(inFlight.keys) {
+            await awaitSaveSettled(documentID: documentID, timeout: deadline - ContinuousClock.now)
         }
     }
 
@@ -4743,10 +4763,10 @@ final class DocumentSaveCoordinator {
             purgeLocalTraces(documentID: documentID, ownerUserID: ownerUserID)
             return
         }
-        let known = draft?.title ?? cached?.title ?? knownServerTitles[documentID] ?? ""
-        // Lists render `title ?? untitled` — a **nil** check, not a blank one — so an empty
-        // string would come back as a nameless row rather than "Untitled document".
-        let title = known.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled document" : known
+        // Kept **as it is**, blank included: a new page is created without a title, and every
+        // list renders a blank one as the localized "Untitled document" (`documentTitle(_:)`).
+        // Substituting an English title here would write it to the server on the replay.
+        let title = draft?.title ?? cached?.title ?? knownServerTitles[documentID] ?? ""
         // The body is seeded **in the same call that mints the record**, so it is on disk under
         // the new id before the old one is touched. Writing it afterwards left a two-write
         // window in which the body existed only at the old id — whose tombstone the undo has
@@ -6050,6 +6070,7 @@ final class DocumentSaveCoordinator {
                     syncedAt: Date(),
                     serverUpdatedAt: nil
                 ), during: session)
+            noteContentCached()
             if let request = save.replicaRequest {
                 shouldEvictCleanReplicas = true
                 if !request.adapter.isCurrent(request) {

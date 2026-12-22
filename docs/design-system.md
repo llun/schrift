@@ -49,7 +49,9 @@
 > unit-tested) and all built on `DocsMotion.crossfade`. **Checklist:** ticking or unticking a
 > checkbox fires a selection haptic (`.sensoryFeedback` triggered by the person's own tap count,
 > so the first render and a collaborator's edit arriving over sync stay silent) and swells the
-> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched); with "Hide
+> glyph 1.18x with a short overshoot (`scaleEffect`, so layout is untouched). The native editor's
+> checkbox is a `UIButton`: it does the same in its own action, with `UISelectionFeedbackGenerator`
+> and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
 > Motion) it slides out to the leading edge while fading and the rows below close the gap
@@ -61,7 +63,7 @@
 > draws itself in; the animation is an ease, never a spring, because it runs on every autosave.
 > **Formatting bar:** the shipped `NativeFormattingBar` never swaps its row, so the
 > `formattingBarSwitch…` motion tokens have nothing to animate. **Presence:**
-> `AvatarGroup` takes optional per-face `identities` (the collaborator's client id) and an
+> `AvatarGroup` overlaps its discs by 0.18 of a diameter, which leaves the initials clear, and takes optional per-face `identities` (the collaborator's client id) and an
 > `arrivalTransition`, so a newly joined avatar springs in (scale from 0.4 with opacity) while the
 > others stay put; the disc colour is unchanged. **Reduce Motion:** no scale, slide, spring or
 > blur — each piece is a plain opacity crossfade (the check is simply drawn); **haptics stay on**,
@@ -276,7 +278,9 @@
 > after `[[` (case- and diacritic-insensitive), each a `description` glyph on a
 > `brandFillSubtle` tile in `textBrand`, the title in `body` `textPrimary` with the
 > matched part bold. The row Return picks has a `brandFillSubtle` fill (`DocsRadius.md`);
-> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`.
+> hardware Up/Down move it. No match shows "No matching pages" in `textSecondary`. An untitled
+> page — every page a fresh create makes — is listed with the localized "Untitled document"
+> rather than dropped: it has no words to match, so it appears while nothing is typed.
 > Choosing a row inserts an ordinary page chip (`[Title](https://<host>/docs/<uuid>/)`).
 > No new token, so it follows every theme and both modes; it lists only documents
 > already cached on the device that the signed-in account is known to see, so it works
@@ -292,13 +296,18 @@
 > `surfaceMuted` capsule "4 pages" trailing the excerpt line, plural-aware through the
 > `docrow.pages.*` keys including the Slovene dual/few forms). The date stays trailing on the
 > title's first line; the title's line limit is 2 when a second line exists
-> (`docRowTitleLineLimit`), and the accessibility-size stacked layout is unchanged (excerpt
+> (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
+> column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
+> the same) — and the accessibility-size stacked layout is unchanged (excerpt
 > up to two lines, date and badge below). The composed VoiceOver label reads
 > title, pinned, state/reach, date, page count, excerpt — the excerpt is spoken last and capped
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
 > excerpt does not bury the row's state. The tile: a title that *starts with an emoji*
 > shows it as the tile and displays the title without it (`docTitleParts`; digits and `#`
-> are not emoji, an emoji-only title is left whole); otherwise the page glyph sits on a soft
+> are not emoji, an emoji-only title is left whole), and a blank remainder — empty **or
+> whitespace-only**, which is how a new page is created — reads as the localized "Untitled
+> document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
+> Search and the Mac sidebar's subpage rows agree); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
@@ -307,21 +316,30 @@
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical
 > rows (`pinnedShelfIsEnabled`). A card's swipe actions are its context menu and VoiceOver
-> actions. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
+> actions — and so are a row's: `SwipeRevealRow` attaches that same menu on every platform
+> (right-click on the Mac, long-press on iPhone and iPad), so the rows below the shelf are not
+> the only place an action takes two gestures to find. **Shared and Search rows carry that
+> same menu too** — Pin/Unpin, Move and Delete from `documentRowSwipeActions`, so a document
+> offers the same verbs wherever it is listed — and the Shared tab's Mac-sidebar subpages get
+> it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
+> `move` and `destroy` are the abilities that decide those two, and a reader holds neither. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
 > placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
-> (`MacSidebarSources`) take the same fill when chosen.
+> (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
 > 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
 > (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
 > in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
-> (the count stays in the VoiceOver label). The selected row is `brandFillSoft` (1.22:1 on
-> `surfaceSunken`) with the fill wrapping the disclosure slot, and a row under the pointer takes
-> `surfaceMuted` (`macHover`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
+> (the count stays in the VoiceOver label). The selected row is `sidebarSelection` with the fill
+> wrapping the disclosure slot, and a row under the pointer takes `surfaceMuted` (`macHover`).
+> `sidebarSelection` is a token of its own because `brandFillSoft` — and `brandFillSubtle`, which the
+> source rows used — is exactly `surfaceSunken` on Mist and Paper, so the selection was invisible
+> there; each theme's value keeps a ≥1.2:1 step off the sidebar and stays distinct from the hover
+> fill (`MacSidebarRowTests`). A 1pt `borderDefault` hairline runs down the sidebar's trailing
 > edge.
 > On the Mac, a Documents or Shared row with subpages gets a chevron before it, and expanding it
 > lists its subpages beneath it to any depth (`SidebarDisclosure`, `SidebarSubpages`): the same
@@ -485,20 +503,30 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
-> separate glass surfaces. On the Mac the title bar's icons are neutral
-> (`textSecondary`, brand only for the selected Done state), the open document's
-> title and sync state sit at its leading edge, and the pages-tree button appears only
-> while the sidebar is collapsed. Swipe actions also use circles when their captions are
+> separate glass surfaces. The regular-width split view's document toolbar leads with a
+> history pair — Back and Forward, each a `ToolbarIcon` the size of the bar's own actions,
+> Forward being the Back chevron mirrored because the bundled glyph subset has no
+> `arrow_forward` — shown once the trail holds a page and disabled at its ends. On the Mac
+> the title bar's icons are neutral (`textSecondary`, brand only for the selected Done
+> state), the open document's title and sync state sit at its leading edge, and the
+> pages-tree button appears only while the sidebar is collapsed. Swipe actions also use circles when their captions are
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
-> editor. [`standards/design-system.md`](standards/design-system.md) lists its buttons.
+> editor. At a compact width that is a full-width strip that scrolls, and an end with more
+> behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown button reads as more to
+> scroll; at a regular width the bar fits its buttons and sits centred, so the page does not
+> end in a band of empty glass, and it falls back to the scrolling strip when large text stops
+> the buttons fitting (`formattingBarFitsItsButtons`, `ViewThatFits`).
+> [`standards/design-system.md`](standards/design-system.md) lists its buttons.
 > On the Mac, while editing, the same buttons sit in a 44pt strip under the title bar
 > (opaque page fill, a hairline below, groups split by separators) instead of the
-> floating glass bar at the bottom; the slash menu and inline pickers stay at the bottom.
+> floating glass bar at the bottom, each with a tooltip and the title bar's hover fill; the
+> slash menu opens at the caret there instead (it stays docked on iPhone and iPad, where a
+> thumb expects it), and the inline pickers stay at the bottom.
 > The Sketch component library
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
@@ -623,6 +651,17 @@
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
+>
+> **Move and Delete are offered only where the document's server-supplied `abilities` allow
+> them** — `move` for Move, `destroy` for Delete, two separate answers the server gives
+> independently of `update`: an editor may edit a page it may not move, so nothing here reads
+> `update` — on any surface that draws this strip, its context menu, the Options sheet or the
+> Mac "…" menu. A locally-created document keeps both: its dictionary claims only what the
+> server would allow for an id it has never seen, while re-parenting the record here is the
+> move and dropping it is the deletion — which is why every surface asks
+> `isLocalDocument` **for that row**, never a constant. A row with **no** abilities to ask (a
+> screen opened without a list entry) offers neither: one missing source row fails closed
+> everywhere, Add a subpage and the Share sheet's invite included.
 >
 > Two notes for whoever touches it next. The strip is now **at its width
 > budget**, in the sense that matters: `swipeActionButtonWidth` is
@@ -874,7 +913,7 @@
 >   the page, matching Home's sections. The grouped `ListSection` card it used
 >   to sit in is gone.
 > - **The four feedback registers now exist as the handoff defines them.**
->   *Alert* for destructive confirms (delete document, disconnect, keep-server)
+>   *Alert* for destructive confirms (delete document, sign out, keep-server)
 >   — these moved off `.confirmationDialog`, which is for choosing among
 >   options, not for confirming one destructive verb. *Toast* for transient
 >   confirmations ("Link copied", ~2s, glass, no button — a message you must
@@ -952,7 +991,10 @@
 >
 > **Deviation:** the drawer sits below the navigation bar rather than covering
 > the full height as the mock does, so the toolbar (and its back button) stays
-> reachable while the tree is open. **Still deferred:** breadcrumbs, for the
+> reachable while the tree is open. The panel and its scrim are both inset by the
+> top safe area (`PagesDrawerInsets`); pinned to the overlay's top edge the panel
+> drew up *behind* the bar and cut through the Share button, so the inset is the
+> requirement, not a preference. **Still deferred:** breadcrumbs, for the
 > reason recorded in the previous amendment — the API exposes no ancestors
 > route, and the tree drawer does not change that.
 
@@ -1135,6 +1177,7 @@ and the **accent palette is identical** in dark — every accent is dark enough 
 | brandFillHover | `4844AD` | `8F8DF2` |
 | brandFillSoft | `DDE2F5` | `2C2C50` |
 | brandFillSubtle | `EEF1FA` | `1E1E33` |
+| sidebarSelection | `DDE2F5` | `2C2C50` |
 | textBrand | `3E3B98` | `A9ADF9` |
 | textBrandSecondary | `534FC2` | `9195FC` |
 | brandLogo | `5F5BE0` | `7B79E8` |
@@ -1183,7 +1226,9 @@ lighten while their soft backgrounds darken; the neutral badge foreground
   unit-tested (they are checked in the `#Preview` catalogs and Sketch); this file
   pins the relationships that can regress: ink-on-fill contrast in light and dark,
   dark differing from light for neutral surfaces and text, the dark elevation
-  ladder, and the mode-independent accent palette.
+  ladder, the mode-independent accent palette, and — for the Mac sidebar's
+  `sidebarSelection`, which no single theme's raw values define — title ink readable
+  on it and a visible step off the sidebar on all six theme/appearance pairs.
 - Resolver tests (`BadgeStyleResolverTests`, `ButtonStyleResolverTests`,
   `IconButtonStyleResolverTests`, `TextFieldStyleResolverTests`,
   `LinkReachPillTests`) — assert invariants (readable ink on its fill in both
@@ -1317,12 +1362,14 @@ Final Profile structure (matches the screenshot exactly):
      Language sheet.
    - **Work offline** (`icloud.slash`) → `Switch` (`schrift.workOffline`).
 3. **SERVER** (footer: web-session explainer) —
-   - Server row: `server.rack` + host + `Connected`/`Offline` `Badge` + chevron →
-     disconnect confirmation.
+   - Server row: `dns` + host + `Connected`/`Offline` `Badge`. **Plain information** —
+     no chevron and nothing to tap: it used to raise the sign-out alert, which
+     reads as a screen to open and then asks to sign you out.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
 4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the same disconnect confirmation as the server row.
+5. **Sign out** — destructive row → the sign-out confirmation: it signs out of Schrift and of
+   the server's web session (**Sign out in both places**).
 
 **Deletions (confirmed with user):**
 - The tappable **account banner** (avatar + name + email) → replaced by the static
@@ -1483,7 +1530,7 @@ Target:
 - **Share sheet keeps its primary action reachable.** The invite field stays
   pinned at the top; the **members list scrolls in a bounded region**
   (`maxHeight` ≈ 208pt like the handoff, via an inner scroll / `.frame(maxHeight:)`),
-  so "Link parameters" and the **Copy link** pill remain visible without
+  so the link access row and the **Copy link** pill remain visible without
   scrolling the whole sheet. This is the concrete scroll fix.
 - Sheet bodies respect the **bottom safe area** (home indicator) so no control
   sits under the indicator.
@@ -1980,3 +2027,53 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > spacing (`EditorBlockMetrics.leading`), so they draw the same line pitch and
 > inter-block gaps. `ReadingRhythmTests` pins the tokens, projection attributes,
 > surface agreement and caret/selection hit-testing.
+
+> **Revised: 2026-12-20 (find marks its match, the drawer clears the toolbar,
+> Undo/Redo on iPhone and iPad, Table in the slash menu, the Mac's slash menu at
+> the caret).**
+>
+> - **Find marks the word it steps to.** The "In this document" sheet's find already
+>   scrolled to a match; it now also tints it (`NativeFindHighlightView`, over the
+>   text, under the collaborators' carets). The tint is a **temporary** highlight:
+>   it clears when find closes and when the text it marks is edited, and every
+>   change of the query and every step re-tints — including a match inside a folded
+>   toggle, which the jump unfolds before the tint lands. A match beside an inline
+>   chip is mapped onto the characters the surface shows, where the chip is one
+>   character and find reads it spelled out. It is painted, never an attribute on
+>   the text, so no style, patch or composition can leave it behind and nothing
+>   reaches the document. On the Mac, Return in the find field steps to the next
+>   match (the field keeps focus, so a second Return steps again) and the Edit menu
+>   carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
+>   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
+> - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
+>   the navigation bar intact above it instead of running up behind it, which had
+>   cut the Share button in half. Only the top safe area is measured through
+>   (`PagesDrawerInsets.ignoredSafeAreaEdges`); every other edge keeps its inset, so
+>   the footer stays above the home indicator, landscape content clear of the notch
+>   and the rows above the keyboard. The shade still reaches the sides and the
+>   bottom.
+> - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
+>   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
+>   buttons now sit at the end of the floating bar, enabled from the editor's own
+>   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
+>   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
+>   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
+>   in the bundled subset, so it is the undo arrow mirrored — the same licence the
+>   bar already takes with the turned-over `expand_more` chevron. The Mac keeps its
+>   Edit menu and adds nothing.
+> - **Table is a slash item.** The web's Table entry inserts a small table — three
+>   columns, two rows, the first a header row — that the existing table editor opens
+>   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)
+>   or follows it, with an empty paragraph below when nothing else takes text, so the
+>   caret lands below the table. It writes through the engine's journal like every
+>   other edit: it syncs and undoes as one step. The bundled icon subset has no grid
+>   glyph, so the row borrows the two-pane `content_copy` the Columns items use — the
+>   label carries the meaning until the font is re-subsetted.
+> - **On the Mac the slash menu opens at the caret.** Docked above the keyboard it sat
+>   at the far bottom of the window, unrelated to the line being typed; there it is now
+>   a 280pt popover beside the caret (`NativeSlashMenuAnchor`: below the line when it
+>   fits, above it otherwise, clamped inside the canvas). The caret is read in the
+>   canvas's visible coordinates — `caretRect(for:)` answers in the text view's content
+>   space — and again on every layout pass while the menu is open, so scrolling moves it
+>   with the caret. With no caret rect to anchor to it falls back to the docked position.
+>   iPhone and iPad are unchanged.

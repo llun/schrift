@@ -86,6 +86,36 @@ final class DocumentDecodingTests: XCTestCase {
         }
     }
 
+    /// **`move` is its own ability, not `update`.** The server grants it to an owner or an
+    /// administrator, so an editor holds `update` without it and the Move affordance must read
+    /// this key or it offers a verb the server refuses.
+    func testDecodesTheMoveAbilitySeparatelyFromUpdate() throws {
+        let original = String(decoding: fixture, as: UTF8.self)
+        let json = original.replacingOccurrences(
+            of: "\"children_create\": true,",
+            with: "\"children_create\": true,\n                \"move\": true,")
+        let document = try JSONDecoder.docsAPI.decode(Document.self, from: Data(json.utf8))
+
+        XCTAssertTrue(document.abilities.move)
+        XCTAssertTrue(document.abilities.update)
+
+        let roundTripped = try JSONDecoder().decode(Document.self, from: try JSONEncoder().encode(document))
+        XCTAssertTrue(roundTripped.abilities.move, "the ability survives a round trip, as the caches store it")
+    }
+
+    /// A row cached before `move` was read has no such key: `accesses_manage`, which the server
+    /// grants to the same owners and admins, answers for it — so an upgrade does not hide Move
+    /// from owners until the next fetch, and a reader's cached row still gets no Move.
+    func testAnAbsentMoveAbilityFollowsAccessesManage() throws {
+        let owner = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+        XCTAssertTrue(owner.abilities.move)
+
+        let readerJSON = String(decoding: fixture, as: UTF8.self)
+            .replacingOccurrences(of: "\"accesses_manage\": true", with: "\"accesses_manage\": false")
+        let reader = try JSONDecoder.docsAPI.decode(Document.self, from: Data(readerJSON.utf8))
+        XCTAssertFalse(reader.abilities.move)
+    }
+
     func testDecodesDatesWithAndWithoutFractionalSeconds() throws {
         let document = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
 

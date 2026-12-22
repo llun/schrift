@@ -88,6 +88,38 @@ func buildOutline(blocks: [EditorBlock], matchingBlockIDs: [UUID] = []) -> [Outl
     return items
 }
 
+/// A find match to tint in the text: the block, and where the query sits inside it.
+struct FindMatch: Equatable, Sendable {
+    let blockID: UUID
+    /// The query's range in the block's displayed text, in UTF-16 offsets.
+    let range: Range<Int>
+}
+
+/// Where `query` sits inside `text` (a block's displayed text): the first occurrence, in UTF-16
+/// offsets, matched the way the block match is — case- and diacritic-insensitive, trimmed.
+func findMatchRange(in text: String, query: String) -> Range<Int>? {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !needle.isEmpty,
+        let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]),
+        let lower = found.lowerBound.samePosition(in: text.utf16),
+        let upper = found.upperBound.samePosition(in: text.utf16)
+    else { return nil }
+    return text.utf16.distance(
+        from: text.utf16.startIndex, to: lower)..<text.utf16.distance(from: text.utf16.startIndex, to: upper)
+}
+
+/// What the canvas tints while find is up: the query inside the block the stepper is on, or, while
+/// that block no longer matches (an edit changed it, or the step has not happened yet), the first
+/// block that does. Nil when nothing matches or the query is blank — nothing is highlighted.
+func findHighlight(in blocks: [EditorBlock], query: String, matching blockID: UUID?) -> FindMatch? {
+    let matches = findMatchingBlockIDs(in: blocks, query: query)
+    guard let current = blockID.flatMap({ matches.contains($0) ? $0 : nil }) ?? matches.first,
+        let block = blocks.first(where: { $0.id == current }),
+        let range = findMatchRange(in: outlinePlainText(of: block), query: query)
+    else { return nil }
+    return FindMatch(blockID: current, range: range)
+}
+
 /// The index to land on after stepping `step` (+1 next, -1 previous) through `count` matches,
 /// wrapping at both ends. With no current match yet, next lands on the first and previous on the
 /// last. Nil when there is nothing to step through.

@@ -466,7 +466,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
                     Button(action.label) { action.handler() }
                 }
             }
-            .swipeActionsContextMenuOnMac(actions, perform: perform)
+            .swipeActionsContextMenu(actions, perform: perform)
     }
 
     private var swipeGesture: SwipeRevealGesture {
@@ -637,25 +637,21 @@ private struct SwipeRevealRowPreview: View {
 }
 
 extension View {
-    /// Swipe isn't how a Mac reaches these: right-click offers the same actions, like a pinned
-    /// card's menu.
-    /// iPhone and iPad keep swipe and long-press as they are. Always attached, so a row whose
-    /// actions come and go keeps its identity; an empty menu shows nothing.
-    @ViewBuilder func swipeActionsContextMenuOnMac(
+    /// A row's actions as a menu: right-click on the Mac, long-press on iPhone and iPad — the
+    /// same menu a pinned card offers, so the rows below the shelf are not the only place an
+    /// action is hard to reach. Always attached, so a row whose actions come and go keeps its
+    /// identity; an empty menu shows nothing.
+    @ViewBuilder func swipeActionsContextMenu(
         _ actions: [SwipeRevealAction], perform: @escaping (SwipeRevealAction) -> Void
     ) -> some View {
-        #if targetEnvironment(macCatalyst)
-            contextMenu {
-                ForEach(actions) { action in
-                    Button(role: action.role == .destructive ? .destructive : nil) {
-                        perform(action)
-                    } label: {
-                        Text(action.label)
-                    }
+        contextMenu {
+            ForEach(actions) { action in
+                Button(role: action.role == .destructive ? .destructive : nil) {
+                    perform(action)
+                } label: {
+                    Text(action.label)
                 }
             }
-        #else
-            self
-        #endif
+        }
     }
 }

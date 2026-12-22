@@ -161,12 +161,14 @@ struct DocRow: View {
     /// highlighted, and an excerpt whose match is out of sight starts near it. nil (every other
     /// list) draws plain text. The VoiceOver label never carries the highlight.
     var highlightQuery: String? = nil
-    /// The document open beside the list (Mac sidebar): a soft brand fill marks the row.
+    /// The document open beside the list (the iPad and Mac sidebar): a soft brand fill marks the
+    /// row.
     var selected: Bool = false
     var onOpen: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.docsCanvasRole) private var canvasRole
 
     private var isStacked: Bool { rowUsesStackedLayout(dynamicTypeSize) }
     private var excerptText: String? { docRowExcerptText(excerpt) }
@@ -254,7 +256,10 @@ struct DocRow: View {
                 .font(DocsFont.body)
                 .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
                 .strikethrough(pendingDelete)
-                .lineLimit(docRowTitleLineLimit(hasDetailLine: hasDetailLine, isStacked: isStacked))
+                .lineLimit(
+                    docRowTitleLineLimit(
+                        hasDetailLine: hasDetailLine, isStacked: isStacked, inSidebar: canvasRole == .sidebar)
+                )
                 .fixedSize(horizontal: false, vertical: true)
 
             if let indicatorIcon = docRowReachIndicatorIcon(reach: reach) {
@@ -356,7 +361,7 @@ struct MacSidebarRow<Content: View>: View {
     }
 
     private var fill: Color {
-        if selected { return theme.colors.brandFillSoft }
+        if selected { return theme.colors.sidebarSelection }
         return isHovered ? theme.colors.surfaceMuted : .clear
     }
 }

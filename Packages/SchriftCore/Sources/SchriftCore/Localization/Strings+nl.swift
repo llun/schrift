@@ -50,13 +50,13 @@ enum Strings_nl {
         .common_loading: "Laden",
         .common_load_more_failed: "Kan niet meer laden",
         .common_try_again: "Opnieuw proberen",
-        .create_needs_online: "Ga online om een pagina te maken.",
+        .create_needs_online: "Ga online om een document te maken.",
         .search_results_one: "%d resultaat",
         .search_results_other: "%d resultaten",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Alle documenten opgeslagen op dit apparaat",
+        .offline_note: "Geopende documenten zijn offline beschikbaar",
 
         // Home
         .home_title: "Schrift",
@@ -70,7 +70,10 @@ enum Strings_nl {
         .home_newdoc: "Nieuw document",
         .home_dismiss_error: "Foutmelding sluiten",
         .home_select_document: "Selecteer een document",
+        .history_back: "Terug",
+        .history_forward: "Vooruit",
         .home_error_load: "Kan documenten niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_home_error_load: "Kan documenten niet laden.",
         .home_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .home_error_create: "Kan geen document maken. Probeer het opnieuw.",
 
@@ -85,7 +88,6 @@ enum Strings_nl {
         .search_empty_title: "Geen documenten gevonden",
         .search_empty_body:
             "Niets komt overeen met \u{201C}%@\u{201D}. Probeer een andere titel of een ander trefwoord.",
-        .search_offline_explanation: "Zoeken is beschikbaar wanneer je online bent.",
         .search_offline_local_only: "Alleen resultaten van dit apparaat",
         .search_on_this_device: "Op dit apparaat",
         .versions_offline_explanation: "Versiegeschiedenis is beschikbaar wanneer je online bent.",
@@ -104,7 +106,7 @@ enum Strings_nl {
         .shared_empty_title: "Nog niets met je gedeeld",
         .shared_error_load: "Kan gedeelde documenten niet laden. Controleer je verbinding en probeer het opnieuw.",
         .reach_restricted: "Beperkt",
-        .reach_connected: "Verbonden",
+        .reach_connected: "Organisatie",
         .reach_public: "Openbaar",
 
         // DocRow (design-system component)
@@ -185,9 +187,10 @@ enum Strings_nl {
         .share_members_one: "Gedeeld met %d persoon",
         .share_members_other: "Gedeeld met %d personen",
         .share_add_people: "Personen toevoegen",
+        .share_invite_role_title: "%@ uitnodigen",
         .share_no_people_found: "Geen personen gevonden",
-        .share_link_parameters: "Linkparameters",
-        .share_change_link_access: "Linktoegang wijzigen",
+        .share_link_parameters: "Linktoegang",
+        .share_change_link_access: "Linktoegang",
         .share_copy_link: "Link kopiëren",
         .share_change_role: "Rol wijzigen",
         .share_remove: "Verwijderen",
@@ -201,6 +204,7 @@ enum Strings_nl {
         .share_role_owner: "Eigenaar",
         .share_role_pending: "%@ (In behandeling)",
         .share_error_load: "Kan leden niet laden. Trek omlaag om het opnieuw te proberen.",
+        .mac_share_error_load: "Kan leden niet laden.",
         .share_error_search: "Zoeken mislukt. Probeer het opnieuw.",
         .share_error_invite: "Kan lid niet toevoegen. Probeer het opnieuw.",
         .share_error_update_role: "Kan rol niet bijwerken. Probeer het opnieuw.",
@@ -287,6 +291,7 @@ enum Strings_nl {
         .editor_slash_toggle_heading: "Uitklapbare kop",
         .editor_slash_two_columns: "Twee kolommen",
         .editor_slash_three_columns: "Drie kolommen",
+        .editor_slash_table: "Tabel",
         .editor_slash_divider: "Scheidingslijn",
         .editor_slash_photo: "Foto",
 
@@ -297,6 +302,8 @@ enum Strings_nl {
         .editor_format_attach: "Bijvoegen",
         .editor_format_indent: "Inspringen",
         .editor_format_outdent: "Uitspringen",
+        .editor_format_undo: "Ongedaan maken",
+        .editor_format_redo: "Opnieuw",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link toevoegen",
@@ -332,6 +339,7 @@ enum Strings_nl {
         .editor_video_external: "Externe video · Tik om te laden",
         .editor_video_external_a11y: "Externe video van %@. Tik om te laden.",
         .editor_attachment_downloading: "Downloaden…",
+        .editor_attachment_download_failed: "Downloaden mislukt",
         .editor_attachment_failed_retry: "Downloaden mislukt · Tik om opnieuw te proberen",
         .editor_attachment_offline: "Beschikbaar zodra je online bent",
         .editor_attachment_a11y: "Bijlage: %@. %@",
@@ -364,6 +372,7 @@ enum Strings_nl {
         .profile_title: "Profiel",
         .settings_title: "Instellingen",
         .mac_sidebar_documents: "Documenten",
+        .mac_reload: "Opnieuw laden",
         .profile_user: "Gebruiker",
         .profile_prefs: "Voorkeuren",
         .profile_prefs_footer:
@@ -486,8 +495,8 @@ enum Strings_nl {
         .attachments_empty_body: "Bestanden uit documenten die je op dit apparaat hebt geopend, verschijnen hier.",
         .profile_version: "Versie",
         .profile_sign_out: "Afmelden",
-        .profile_disconnect_title: "Verbinding met %@ verbreken?",
-        .profile_disconnect: "Verbreken",
+        .profile_disconnect_title: "Afmelden bij Schrift en %@?",
+        .profile_disconnect: "Op beide plekken afmelden",
         .profile_disconnect_body: "U moet opnieuw inloggen om weer verbinding te maken.",
 
         // Appearance picker

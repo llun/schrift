@@ -289,8 +289,14 @@ func nativeOpenListsChildren(route: NativeEditorOpen.Route) -> Bool {
 /// "Add a subpage" and the Pages drawer's "New page". A page the server says is gone has no
 /// parent to file under, and a conflict 404 or a landed deletion keeps the `.native` route
 /// while `isUnavailable` is set, so the route alone is not enough.
-func nativeOffersAddChild(route: NativeEditorOpen.Route, isUnavailable: Bool) -> Bool {
-    nativeOpenListsChildren(route: route) && !isUnavailable
+///
+/// `canCreateChild` is the server's `childrenCreate` for the open page, so someone who can only
+/// read it is not offered a page they cannot create. It reads **false** where there is no server
+/// answer (the editor was opened without a row) — the same fail-closed rule Move and Delete
+/// follow — and **true** for a locally-created page, whose record claims nothing the server would
+/// allow for an id it has never seen while minting a local sub-page works perfectly well.
+func nativeOffersAddChild(route: NativeEditorOpen.Route, isUnavailable: Bool, canCreateChild: Bool) -> Bool {
+    nativeOpenListsChildren(route: route) && !isUnavailable && canCreateChild
 }
 
 /// Presents the route NativeEditorOpen selects at each open or reopen.

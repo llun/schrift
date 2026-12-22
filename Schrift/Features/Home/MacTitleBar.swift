@@ -31,6 +31,12 @@ func macSidebarNavigationTitle(_ title: String, isMac: Bool) -> String {
     isMac ? "" : title
 }
 
+/// The Mac window's smallest size: the sidebar at its narrowest beside a document as wide as the
+/// editor's reading column, and as tall as the Settings sheet's own minimum. Narrower and the open
+/// document is squeezed below a readable measure; shorter and its header and a screenful don't fit.
+let macWindowMinimumSize = CGSize(
+    width: MacSidebarWidth.minimum + DocsSpacing.readingColumnWidth, height: 520)
+
 /// The title bar's words for the page's own editing status, so the two never disagree. Nil leaves
 /// the sync caption. "Save" is the page's button; the title bar only says what it means.
 func macTitleBarStatus(_ status: SaveStatusDisplay) -> L10nKey? {
@@ -88,16 +94,19 @@ extension View {
     private struct MacTitleBar: ViewModifier {
         func body(content: Content) -> some View {
             content
-                .onAppear { configureTitleBars(hidden: true) }
-                .onDisappear { configureTitleBars(hidden: false) }
+                .onAppear { configureWindow(hidingTitle: true) }
+                .onDisappear { configureWindow(hidingTitle: false) }
         }
 
         /// The window title stays hidden: the document's title is a toolbar item of its own, and
         /// with no document open the title bar shows nothing. No toolbar is set, so the system
         /// carries the sidebar's and the open document's navigation items into the title bar row.
-        private func configureTitleBars(hidden: Bool) {
+        /// The scene's own size restrictions are what stop the window being dragged narrower than
+        /// the sidebar and a document.
+        private func configureWindow(hidingTitle: Bool) {
             for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-                scene.titlebar?.titleVisibility = hidden ? .hidden : .visible
+                scene.titlebar?.titleVisibility = hidingTitle ? .hidden : .visible
+                scene.sizeRestrictions?.minimumSize = macWindowMinimumSize
             }
         }
     }

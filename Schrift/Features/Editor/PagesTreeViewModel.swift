@@ -304,6 +304,13 @@ final class PagesTreeViewModel {
         return merged
     }
 
+    /// Whether this row is a page created on this device. Its record says `destroy`/`move` are
+    /// false — what the server would allow for an id it has never seen — while both work here,
+    /// so the row's actions ask this instead.
+    func isLocalDocument(_ document: Document) -> Bool {
+        actions.isLocalDocument(document.id)
+    }
+
     /// Whether this document's deletion is queued and unsent, so its row draws struck through
     /// and its tap offers the undo instead of opening it.
     ///

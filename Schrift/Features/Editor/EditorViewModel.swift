@@ -348,6 +348,14 @@ final class EditorViewModel {
         saveCoordinator.isPendingCreate(documentID: documentID)
     }
 
+    /// Whether a **listed row** is a document created on this device. The Subpages section
+    /// needs it per row: a sub-page minted here carries a record whose `destroy` is false
+    /// (what the server would allow for an id it has never seen), yet dropping the record is
+    /// exactly what its Delete does.
+    func isLocalDocument(_ document: Document) -> Bool {
+        saveCoordinator.isPendingCreate(documentID: document.id)
+    }
+
     /// The user has asked for this document to be deleted and the server has not been told
     /// yet. Reachable even though every list strikes such a row through and offers an undo
     /// instead of opening it: an in-document link names an id directly, a pushed
@@ -598,6 +606,7 @@ final class EditorViewModel {
                 syncedAt: Date(),
                 serverUpdatedAt: formatted.updatedAt
             ), during: loadedSession)
+        saveCoordinator.noteContentCached()
     }
 
     /// The server confirmed this document is gone: purge every local copy so a retained
@@ -1355,6 +1364,7 @@ final class EditorViewModel {
                 syncedAt: now,
                 serverUpdatedAt: formatted.updatedAt
             ), during: loadedSession)
+        saveCoordinator.noteContentCached()
         hasLocalCopy = true
         lastSyncedAt = now
         markAvailableAgain()

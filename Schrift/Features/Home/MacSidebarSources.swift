@@ -40,7 +40,7 @@ struct MacSidebarSources: View {
             .padding(.horizontal, DocsSpacing.spaceXS)
             .frame(minHeight: DocsSpacing.controlHeight)
             .background(
-                isSelected ? theme.colors.brandFillSubtle : .clear,
+                isSelected ? theme.colors.sidebarSelection : .clear,
                 in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
             )
             .contentShape(Rectangle())
@@ -50,11 +50,19 @@ struct MacSidebarSources: View {
     }
 }
 
+/// The Mac sidebar's width band. Its narrowest end also sets the window's own minimum width.
+enum MacSidebarWidth {
+    static let minimum: CGFloat = 260
+    static let ideal: CGFloat = 320
+    static let maximum: CGFloat = 420
+}
+
 extension View {
     /// The Mac sidebar's width; the iPad keeps the system's.
     @ViewBuilder func macSidebarWidth() -> some View {
         if DocsPlatform.isMac {
-            navigationSplitViewColumnWidth(min: 260, ideal: 320, max: 420)
+            navigationSplitViewColumnWidth(
+                min: MacSidebarWidth.minimum, ideal: MacSidebarWidth.ideal, max: MacSidebarWidth.maximum)
         } else {
             self
         }

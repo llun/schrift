@@ -50,13 +50,13 @@ enum Strings_de {
         .common_loading: "Wird geladen",
         .common_load_more_failed: "Weitere konnten nicht geladen werden",
         .common_try_again: "Erneut versuchen",
-        .create_needs_online: "Gehe online, um eine Seite zu erstellen.",
+        .create_needs_online: "Gehe online, um ein Dokument zu erstellen.",
         .search_results_one: "%d Ergebnis",
         .search_results_other: "%d Ergebnisse",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Alle Dokumente auf diesem Gerät gespeichert",
+        .offline_note: "Geöffnete Dokumente sind offline verfügbar",
 
         // Home
         .home_title: "Schrift",
@@ -70,7 +70,10 @@ enum Strings_de {
         .home_newdoc: "Neues Dokument",
         .home_dismiss_error: "Fehler ausblenden",
         .home_select_document: "Dokument auswählen",
+        .history_back: "Zurück",
+        .history_forward: "Vorwärts",
         .home_error_load: "Dokumente konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
+        .mac_home_error_load: "Dokumente konnten nicht geladen werden.",
         .home_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
         .home_error_create: "Dokument konnte nicht erstellt werden. Bitte versuche es erneut.",
 
@@ -85,7 +88,6 @@ enum Strings_de {
         .search_empty_title: "Keine Dokumente gefunden",
         .search_empty_body:
             "Nichts entspricht \u{201C}%@\u{201D}. Versuche einen anderen Titel oder ein anderes Stichwort.",
-        .search_offline_explanation: "Die Suche ist online verfügbar.",
         .search_offline_local_only: "Nur Ergebnisse von diesem Gerät",
         .search_on_this_device: "Auf diesem Gerät",
         .versions_offline_explanation: "Der Versionsverlauf ist online verfügbar.",
@@ -105,7 +107,7 @@ enum Strings_de {
         .shared_error_load:
             "Geteilte Dokumente konnten nicht geladen werden. Überprüfe deine Verbindung und versuche es erneut.",
         .reach_restricted: "Eingeschränkt",
-        .reach_connected: "Verbunden",
+        .reach_connected: "Organisation",
         .reach_public: "Öffentlich",
 
         // DocRow (design-system component)
@@ -187,9 +189,10 @@ enum Strings_de {
         .share_members_one: "Mit %d Person geteilt",
         .share_members_other: "Mit %d Personen geteilt",
         .share_add_people: "Personen hinzufügen",
+        .share_invite_role_title: "%@ einladen",
         .share_no_people_found: "Keine Personen gefunden",
-        .share_link_parameters: "Linkparameter",
-        .share_change_link_access: "Link-Zugriff ändern",
+        .share_link_parameters: "Link-Zugriff",
+        .share_change_link_access: "Link-Zugriff",
         .share_copy_link: "Link kopieren",
         .share_change_role: "Rolle ändern",
         .share_remove: "Entfernen",
@@ -203,6 +206,7 @@ enum Strings_de {
         .share_role_owner: "Eigentümer",
         .share_role_pending: "%@ (Ausstehend)",
         .share_error_load: "Mitglieder konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
+        .mac_share_error_load: "Mitglieder konnten nicht geladen werden.",
         .share_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",
         .share_error_invite: "Mitglied konnte nicht hinzugefügt werden. Bitte versuche es erneut.",
         .share_error_update_role: "Rolle konnte nicht aktualisiert werden. Bitte versuche es erneut.",
@@ -289,6 +293,7 @@ enum Strings_de {
         .editor_slash_toggle_heading: "Aufklappbare Überschrift",
         .editor_slash_two_columns: "Zwei Spalten",
         .editor_slash_three_columns: "Drei Spalten",
+        .editor_slash_table: "Tabelle",
         .editor_slash_divider: "Trennlinie",
         .editor_slash_photo: "Foto",
 
@@ -299,6 +304,8 @@ enum Strings_de {
         .editor_format_attach: "Anhängen",
         .editor_format_indent: "Einrücken",
         .editor_format_outdent: "Ausrücken",
+        .editor_format_undo: "Rückgängig",
+        .editor_format_redo: "Wiederholen",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",
@@ -334,6 +341,7 @@ enum Strings_de {
         .editor_video_external: "Externes Video · Zum Laden tippen",
         .editor_video_external_a11y: "Externes Video von %@. Zum Laden tippen.",
         .editor_attachment_downloading: "Wird geladen…",
+        .editor_attachment_download_failed: "Download fehlgeschlagen",
         .editor_attachment_failed_retry: "Download fehlgeschlagen · Zum Wiederholen tippen",
         .editor_attachment_offline: "Verfügbar, sobald online",
         .editor_attachment_a11y: "Anhang: %@. %@",
@@ -366,6 +374,7 @@ enum Strings_de {
         .profile_title: "Profil",
         .settings_title: "Einstellungen",
         .mac_sidebar_documents: "Dokumente",
+        .mac_reload: "Neu laden",
         .profile_user: "Benutzer",
         .profile_prefs: "Einstellungen",
         .profile_prefs_footer:
@@ -490,8 +499,8 @@ enum Strings_de {
         .attachments_empty_body: "Hier erscheinen Dateien aus Dokumenten, die du auf diesem Gerät geöffnet hast.",
         .profile_version: "Version",
         .profile_sign_out: "Abmelden",
-        .profile_disconnect_title: "Verbindung zu %@ trennen?",
-        .profile_disconnect: "Trennen",
+        .profile_disconnect_title: "Von Schrift und %@ abmelden?",
+        .profile_disconnect: "An beiden Stellen abmelden",
         .profile_disconnect_body: "Sie müssen sich erneut anmelden, um die Verbindung wiederherzustellen.",
 
         // Appearance picker

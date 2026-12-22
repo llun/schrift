@@ -715,6 +715,20 @@ final class PagesTreeViewModelTests: XCTestCase {
             viewModel.rows.map(\.document.id), [childID], "the row goes with the record")
     }
 
+    /// **A page created on this device is the one row whose own dictionary says no to Move and
+    /// Delete** — it claims only what the server would allow for an id it has never seen — while
+    /// both work here. The rows therefore ask this, not their abilities.
+    func testALocalPageIsReportedAsSuchAndAServerPageIsNot() async {
+        let env = makeLocalRootViewModel()
+        let localChild = env.coordinator.createLocalDocument(
+            title: "Local child", parentID: env.root.id,
+            ownerUserID: env.coordinator.pendingCreateForTesting(localID: env.root.id)!.ownerUserID!)
+        XCTAssertTrue(env.viewModel.isLocalDocument(localChild))
+        XCTAssertFalse(
+            env.viewModel.isLocalDocument(document(childID, title: "From the server")),
+            "a page the server serves is not local, however few abilities its row carries")
+    }
+
     /// The drawer annotates too, so a page deleted from its own screen stops looking alive
     /// here — and taps into the undo instead of opening.
     func testAPageIsAnnotatedOnceItsDeletionIsQueued() async {

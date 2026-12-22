@@ -55,13 +55,26 @@ final class EditorToolbarActionsTests: XCTestCase {
     /// unavailable, so the route alone would leave an inert "Add a subpage" (and drawer "New
     /// page") on screen. Every other route keeps it, as before.
     func testAddChildIsOfferedOnlyWhileThePageIsAvailable() {
-        XCTAssertFalse(nativeOffersAddChild(route: .unavailable(.noLongerAvailable), isUnavailable: true))
         XCTAssertFalse(
-            nativeOffersAddChild(route: .loading, isUnavailable: true),
+            nativeOffersAddChild(
+                route: .unavailable(.noLongerAvailable), isUnavailable: true, canCreateChild: true))
+        XCTAssertFalse(
+            nativeOffersAddChild(route: .loading, isUnavailable: true, canCreateChild: true),
             "a gone page whose route stays `.native` offers nothing")
-        XCTAssertTrue(nativeOffersAddChild(route: .loading, isUnavailable: false))
-        XCTAssertTrue(nativeOffersAddChild(route: .unavailable(.openFailed), isUnavailable: false))
-        XCTAssertTrue(nativeOffersAddChild(route: .readOnly(.offlineCached), isUnavailable: false))
+        XCTAssertTrue(nativeOffersAddChild(route: .loading, isUnavailable: false, canCreateChild: true))
+        XCTAssertTrue(
+            nativeOffersAddChild(route: .unavailable(.openFailed), isUnavailable: false, canCreateChild: true))
+        XCTAssertTrue(
+            nativeOffersAddChild(route: .readOnly(.offlineCached), isUnavailable: false, canCreateChild: true))
+    }
+
+    /// **Someone who can only read the page is not offered a sub-page.** The server's
+    /// `childrenCreate` is the gate, so the Subpages section and the drawer's "New page" both go
+    /// away — the request would be refused.
+    func testAddChildIsWithheldWhereTheServerSaysThePageTakesNoChildren() {
+        XCTAssertFalse(
+            nativeOffersAddChild(route: .readOnly(.offlineCached), isUnavailable: false, canCreateChild: false),
+            "a reader sees no Add a subpage and no New page")
     }
 }
 

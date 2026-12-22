@@ -49,13 +49,13 @@ enum Strings_it {
         .common_loading: "Caricamento",
         .common_load_more_failed: "Impossibile caricarne altri",
         .common_try_again: "Riprova",
-        .create_needs_online: "Vai online per creare una pagina.",
+        .create_needs_online: "Vai online per creare un documento.",
         .search_results_one: "%d risultato",
         .search_results_other: "%d risultati",
 
         // Offline banner (common chrome)
         .offline_status: "Offline",
-        .offline_note: "Tutti i documenti salvati su questo dispositivo",
+        .offline_note: "I documenti aperti sono disponibili offline",
 
         // Home
         .home_title: "Schrift",
@@ -69,7 +69,10 @@ enum Strings_it {
         .home_newdoc: "Nuovo documento",
         .home_dismiss_error: "Ignora errore",
         .home_select_document: "Seleziona un documento",
+        .history_back: "Indietro",
+        .history_forward: "Avanti",
         .home_error_load: "Impossibile caricare i documenti. Trascina per aggiornare e riprova.",
+        .mac_home_error_load: "Impossibile caricare i documenti.",
         .home_error_search: "Ricerca non riuscita. Riprova.",
         .home_error_create: "Impossibile creare il documento. Riprova.",
 
@@ -83,7 +86,6 @@ enum Strings_it {
         .search_quick_empty: "I documenti bloccati appariranno qui.",
         .search_empty_title: "Nessun documento trovato",
         .search_empty_body: "Nessun risultato per \u{201C}%@\u{201D}. Prova un altro titolo o parola chiave.",
-        .search_offline_explanation: "La ricerca è disponibile online.",
         .search_offline_local_only: "Solo risultati da questo dispositivo",
         .search_on_this_device: "Su questo dispositivo",
         .versions_offline_explanation: "La cronologia delle versioni è disponibile online.",
@@ -102,7 +104,7 @@ enum Strings_it {
         .shared_empty_title: "Nessun documento condiviso con te",
         .shared_error_load: "Impossibile caricare i documenti condivisi. Controlla la connessione e riprova.",
         .reach_restricted: "Limitato",
-        .reach_connected: "Connesso",
+        .reach_connected: "Organizzazione",
         .reach_public: "Pubblico",
 
         // DocRow (design-system component)
@@ -183,9 +185,10 @@ enum Strings_it {
         .share_members_one: "Condiviso con %d persona",
         .share_members_other: "Condiviso con %d persone",
         .share_add_people: "Aggiungi persone",
+        .share_invite_role_title: "Invita %@",
         .share_no_people_found: "Nessuna persona trovata",
-        .share_link_parameters: "Parametri del link",
-        .share_change_link_access: "Cambia accesso al link",
+        .share_link_parameters: "Accesso al link",
+        .share_change_link_access: "Accesso al link",
         .share_copy_link: "Copia link",
         .share_change_role: "Cambia ruolo",
         .share_remove: "Rimuovi",
@@ -199,6 +202,7 @@ enum Strings_it {
         .share_role_owner: "Proprietario",
         .share_role_pending: "%@ (In attesa)",
         .share_error_load: "Impossibile caricare i membri. Trascina per aggiornare e riprova.",
+        .mac_share_error_load: "Impossibile caricare i membri.",
         .share_error_search: "Ricerca non riuscita. Riprova.",
         .share_error_invite: "Impossibile aggiungere il membro. Riprova.",
         .share_error_update_role: "Impossibile aggiornare il ruolo. Riprova.",
@@ -285,6 +289,7 @@ enum Strings_it {
         .editor_slash_toggle_heading: "Intestazione espandibile",
         .editor_slash_two_columns: "Due colonne",
         .editor_slash_three_columns: "Tre colonne",
+        .editor_slash_table: "Tabella",
         .editor_slash_divider: "Divisore",
         .editor_slash_photo: "Foto",
 
@@ -295,6 +300,8 @@ enum Strings_it {
         .editor_format_attach: "Allega",
         .editor_format_indent: "Aumenta rientro",
         .editor_format_outdent: "Riduci rientro",
+        .editor_format_undo: "Annulla",
+        .editor_format_redo: "Ripeti",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Aggiungi link",
@@ -330,6 +337,7 @@ enum Strings_it {
         .editor_video_external: "Video esterno · Tocca per caricare",
         .editor_video_external_a11y: "Video esterno da %@. Tocca per caricare.",
         .editor_attachment_downloading: "Download in corso…",
+        .editor_attachment_download_failed: "Download non riuscito",
         .editor_attachment_failed_retry: "Download non riuscito · Tocca per riprovare",
         .editor_attachment_offline: "Disponibile quando sei online",
         .editor_attachment_a11y: "Allegato: %@. %@",
@@ -362,6 +370,7 @@ enum Strings_it {
         .profile_title: "Profilo",
         .settings_title: "Impostazioni",
         .mac_sidebar_documents: "Documenti",
+        .mac_reload: "Ricarica",
         .profile_user: "Utente",
         .profile_prefs: "Preferenze",
         .profile_prefs_footer:
@@ -485,8 +494,8 @@ enum Strings_it {
         .attachments_empty_body: "Qui compaiono i file allegati ai documenti aperti su questo dispositivo.",
         .profile_version: "Versione",
         .profile_sign_out: "Disconnetti",
-        .profile_disconnect_title: "Disconnettersi da %@?",
-        .profile_disconnect: "Disconnetti",
+        .profile_disconnect_title: "Disconnettersi da Schrift e da %@?",
+        .profile_disconnect: "Disconnetti da entrambi",
         .profile_disconnect_body: "Dovrai accedere di nuovo per riconnetterti.",
 
         // Appearance picker

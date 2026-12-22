@@ -98,6 +98,10 @@ public struct NativeEditCommand: Equatable, Sendable {
         /// divider block plus an optional trailing paragraph (`ids` holds the
         /// divider's id and the trailing paragraph's id).
         case insertDivider(ids: [String], removing: Range<Int>)
+        /// The slash menu's Table item: removes `removing` and replaces the emptied paragraph with
+        /// an empty table (its id kept) or inserts one after it, plus an optional trailing
+        /// paragraph (`ids` holds the table block's id and the trailing paragraph's id).
+        case insertTable(ids: [String], removing: Range<Int>)
         /// A media block's props (PR13a): BlockNote's `updateBlock`.
         /// `expecting` is the slot an upload started from: a block whose kind
         /// or url changed since refuses the commit.
@@ -151,7 +155,7 @@ public struct NativeEditCommand: Equatable, Sendable {
         case .split, .join, .marks, .markShortcut, .props, .blockType, .indent, .outdent, .moveUp, .moveDown,
             .moveBlock, .duplicate,
             .deleteBlock, .insertBlock, .insertSubtrees, .lineBreak, .table, .columns, .insertColumns, .insertMedia,
-            .insertMediaBatch, .insertSourceBlock, .insertDivider, .mediaProps, .insertInlineObject,
+            .insertMediaBatch, .insertSourceBlock, .insertDivider, .insertTable, .mediaProps, .insertInlineObject,
             .insertInlineMath, .pasteInline, .seedEmptyParagraph, .undo, .redo:
             return ""
         }

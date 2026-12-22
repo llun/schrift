@@ -73,7 +73,8 @@ struct PagesTreeDrawer: View {
                 // `.contentShape` is what makes a clear-looking view tappable.
                 theme.colors.surfaceScrim
                     .opacity(pagesDrawerScrimOpacity(progress: progress))
-                    .ignoresSafeArea()
+                    // Below the toolbar only: the panel it shades starts there too (B5).
+                    .ignoresSafeArea(.container, edges: PagesDrawerInsets.scrimSafeAreaEdges)
                     .contentShape(Rectangle())
                     .onTapGesture { onClose() }
                     .gesture(closeGesture)
@@ -220,9 +221,10 @@ struct PagesTreeDrawer: View {
                 // succeed with nothing here to show for it.
                 actions: documentRowSwipeActions(
                     isPendingDelete: isDeletePending(row),
-                    isLocalDocument: false,
+                    isLocalDocument: viewModel.isLocalDocument(row.document),
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
+                    abilities: row.document.abilities,
                     keepLabel: loc[.pending_delete_undo],
                     pinLabel: loc[.options_pin],
                     unpinLabel: loc[.options_unpin],

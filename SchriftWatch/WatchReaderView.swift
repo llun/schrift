@@ -151,9 +151,10 @@ struct WatchReaderView: View {
         .padding(.leading, CGFloat(line.indent) * 8)
     }
 
-    /// A checklist line: a button when the iPhone holds a replica it can write,
-    /// so a tap flips the shown state at once and queues the tick; a pending tick
-    /// shows a small schedule glyph and says so to VoiceOver.
+    /// A checklist line: tappable across the whole row when the iPhone holds a
+    /// replica it can write, so a tap flips the shown state at once and queues the
+    /// tick; a pending tick shows a small schedule glyph and says so to VoiceOver.
+    /// A done item is struck through.
     @ViewBuilder
     private func checklistLine(
         _ line: WatchReaderLine, checked: Bool, ordinal: Int?, itemCount: Int
@@ -174,23 +175,26 @@ struct WatchReaderView: View {
             Text(inline(line.text))
                 .font(.body)
                 .foregroundStyle(WatchPalette.title)
+                .strikethrough(shown)
             if pending != nil {
                 WatchGlyph(codepoint: WatchGlyph.schedule, size: 12, scales: true)
                     .foregroundStyle(WatchPalette.age)
             }
         }
+        // The whole row is the target, not just the box and the words.
+        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         if document?.canTick == true, let ordinal, let owner = store.snapshot?.ownerUserID {
-            Button {
-                store.addTick(
-                    WatchTick(
-                        id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal,
-                        text: text, itemCount: itemCount, checked: !shown, madeAt: Date()))
-            } label: {
-                row
-            }
-            .buttonStyle(.plain)
+            WatchChecklistRow(
+                action: {
+                    store.addTick(
+                        WatchTick(
+                            id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal,
+                            text: text, itemCount: itemCount, checked: !shown, madeAt: Date()))
+                },
+                content: { row })
         } else {
             row
         }
@@ -211,5 +215,30 @@ struct WatchReaderView: View {
             markdown: text,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(text)
+    }
+}
+
+/// One tappable checklist row. The selection haptic triggers on this row's own
+/// taps, never on what the row shows: a newer snapshot from the iPhone flips a
+/// tick without one.
+private struct WatchChecklistRow<Content: View>: View {
+    let action: () -> Void
+    let content: Content
+    @State private var taps = 0
+
+    init(action: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.action = action
+        self.content = content()
+    }
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            content
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: taps)
     }
 }

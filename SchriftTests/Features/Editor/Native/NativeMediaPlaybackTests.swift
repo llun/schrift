@@ -405,6 +405,14 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         XCTAssertEqual(resolved, .notice(NativeEditorLabels().mediaFailed), "a served playlist never plays")
     }
 
+    func testOnlyAFailedDownloadOffersRetry() {
+        let labels = NativeEditorLabels()
+        let failed = NativeMediaPresenter.noticeAlert(labels.mediaFailed, labels: labels, retry: {})
+        XCTAssertEqual(failed.actions.map(\.title), [labels.mediaDismiss, labels.mediaRetry])
+        let offline = NativeMediaPresenter.noticeAlert(labels.mediaOffline, labels: labels, retry: {})
+        XCTAssertEqual(offline.actions.map(\.title), [labels.mediaDismiss])
+    }
+
     func testAPlayerClosedBeforeItsFileArrivesNeverPlays() throws {
         let file = try XCTUnwrap(NativeMediaPresenter.stage(Data([0, 0, 0, 0x18]), fileExtension: "mp4"))
         let player = AVPlayerViewController()

@@ -417,4 +417,28 @@ final class PagesDrawerPanTests: XCTestCase {
         XCTAssertFalse(pagesDrawerMayBeginDrag(isTracking: false, isSettling: true))
         XCTAssertFalse(pagesDrawerMayBeginDrag(isTracking: true, isSettling: false))
     }
+
+    // MARK: - Where the drawer starts (B5)
+
+    /// The drawer and its scrim begin below the navigation bar, so neither covers it: pinned to the
+    /// overlay's top edge the panel drew up behind the toolbar and cut through Share.
+    func testTheDrawerStartsBelowTheToolbar() {
+        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 0), 0, "no bar: nothing to clear")
+        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 44), 44, "a phone in landscape")
+        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: 108), 108, "status bar plus a navigation bar")
+        XCTAssertEqual(PagesDrawerInsets.top(safeAreaTop: -20), 0, "never a negative inset")
+    }
+
+    func testTheScrimNeverReachesPastTheTopEdge() {
+        XCTAssertTrue(PagesDrawerInsets.scrimSafeAreaEdges.contains(.bottom))
+        XCTAssertTrue(PagesDrawerInsets.scrimSafeAreaEdges.contains(.horizontal))
+        XCTAssertFalse(PagesDrawerInsets.scrimSafeAreaEdges.contains(.top), "the toolbar stays legible")
+    }
+
+    /// Only the top is measured through, so every other edge keeps its inset: the footer above the
+    /// home indicator, landscape content clear of the notch, the rows above the keyboard (which is
+    /// no part of `.container` either).
+    func testEveryOtherSafeAreaIsKept() {
+        XCTAssertEqual(PagesDrawerInsets.ignoredSafeAreaEdges, .top)
+    }
 }

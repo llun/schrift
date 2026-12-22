@@ -91,9 +91,18 @@ struct ShareMemberRow: View {
         }
     }
 
+    /// Whether this row offers anything beyond the role itself. A member the server lets this
+    /// account neither re-role nor remove gets no control at all, so the role reads as plain text
+    /// rather than a pull-down that opens an empty menu.
+    private var offersRoleControl: Bool {
+        onTapRole != nil || !roleChoices.isEmpty || removeTitle != nil
+    }
+
     @ViewBuilder
     private var roleControl: some View {
-        if DocsPlatform.isMac, !roleChoices.isEmpty || removeTitle != nil {
+        if !offersRoleControl {
+            roleText
+        } else if DocsPlatform.isMac, !roleChoices.isEmpty || removeTitle != nil {
             Menu {
                 ForEach(roleChoices) { choice in
                     Button(choice.title) { onSelectRole?(choice.role) }
@@ -121,21 +130,28 @@ struct ShareMemberRow: View {
 
     private var roleLabel: some View {
         HStack(spacing: DocsSpacing.space4xs) {
-            Text(role)
-                .docsScaledFont(size: 14, weight: .medium, relativeTo: .subheadline)
-                .foregroundStyle(theme.colors.textSecondary)
+            roleText
             MaterialSymbol(.expand_more, size: 18)
                 .foregroundStyle(theme.colors.textSecondary)
         }
         .frame(minHeight: DocsSpacing.rowMinHeight)
         .contentShape(Rectangle())
     }
+
+    private var roleText: some View {
+        Text(role)
+            .docsScaledFont(size: 14, weight: .medium, relativeTo: .subheadline)
+            .foregroundStyle(theme.colors.textSecondary)
+    }
 }
 
 #Preview {
     VStack(spacing: 0) {
-        ShareMemberRow(name: "Camille Moreau", email: "camille.moreau@beta.gouv.fr", role: "Admin", isCurrentUser: true)
-        ShareMemberRow(name: "Alfredo Levin", email: "alfredo.levin@test.gouv.fr", role: "Editor")
+        ShareMemberRow(
+            name: "Camille Moreau", email: "camille.moreau@beta.gouv.fr", role: "Admin", isCurrentUser: true,
+            onTapRole: {})
+        ShareMemberRow(name: "Alfredo Levin", email: "alfredo.levin@test.gouv.fr", role: "Editor", onTapRole: {})
+        // The row someone who may not manage the document's accesses sees: no control at all.
         ShareMemberRow(name: "Desirae Dokidis", email: "desirae.dokidis@gmail.com", role: "Reader")
     }
     .environment(LocalizationStore())
