@@ -1038,7 +1038,7 @@ final class NativeTextView: UITextView {
         blockControls?.layoutControls()
         blockDragController?.textViewDidLayout()
         // Under the collaborators' cursors: the find tint, then the carets over it (B4).
-        if let blockControls { findHighlightView.tint = blockControls.color(\.brandFillSoft) }
+        if let blockControls { findHighlightView.tint = blockControls.color(\.brandFill) }
         findHighlightView.layout(range: findHighlight, in: self)
         // After the viewport settled: collaborators' cursors on screen (PR10).
         cursorOverlay.layout(in: self)

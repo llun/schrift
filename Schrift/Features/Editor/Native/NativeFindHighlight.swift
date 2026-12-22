@@ -11,7 +11,7 @@ import UIKit
 final class NativeFindHighlightView: UIView {
     /// The tints drawn now, one per visible line of the match (tests read them).
     private(set) var tints: [UIView] = []
-    /// The wash, set from the theme by the text view. A clear one paints nothing visible.
+    /// The wash's colour, set from the theme by the text view.
     var tint: UIColor = .clear
 
     override init(frame: CGRect) {
@@ -44,7 +44,8 @@ final class NativeFindHighlightView: UIView {
         }
         while tints.count > rects.count { tints.removeLast().removeFromSuperview() }
         for (view, rect) in zip(tints, rects) {
-            view.backgroundColor = tint
+            // Translucent, as a collaborator's selection is: it lies over the word it marks.
+            view.backgroundColor = tint.withAlphaComponent(0.25)
             view.frame = rect.offsetBy(dx: -textView.bounds.minX, dy: -textView.bounds.minY)
         }
     }
