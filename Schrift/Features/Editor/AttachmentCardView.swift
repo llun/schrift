@@ -62,14 +62,14 @@ enum AttachmentCardFontStyle: Equatable {
     case interface
 }
 
-func attachmentCardTitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize = .large) -> Font {
+func attachmentCardTitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
     switch style {
     case .document: DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: dynamicTypeSize)
     case .interface: DocsFont.body
     }
 }
 
-func attachmentCardSubtitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize = .large) -> Font {
+func attachmentCardSubtitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
     switch style {
     case .document: DocsDocumentFont.font(DocsTypographySpec.footnote, dynamicTypeSize: dynamicTypeSize)
     case .interface: DocsFont.footnote

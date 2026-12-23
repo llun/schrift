@@ -55,8 +55,9 @@ struct ShareLinkReachChoice: Equatable {
 }
 
 /// The link-access choices in the order the dialog and the Mac pull-down list them.
-/// Preserves the current link role when switching between reaches that carry one (so a link set
-/// to editor on the web is not silently downgraded); defaults to `.reader` when there is none.
+/// Moving between the two open reaches keeps the link's role, so a link set to editor on the web
+/// is not silently downgraded. Opening a restricted document always starts at `.reader`: this
+/// sheet does not show the role, so it must not hand out editing unasked.
 func shareLinkReachChoices(currentReach: LinkReach, currentRole: LinkRole?) -> [ShareLinkReachChoice] {
     let carriedRole: LinkRole = currentReach == .restricted ? .reader : (currentRole ?? .reader)
     return [
@@ -66,8 +67,8 @@ func shareLinkReachChoices(currentReach: LinkReach, currentRole: LinkRole?) -> [
     ]
 }
 
-/// Whether this account may change link access — follows `accessesManage`: unknown (no document
-/// detail yet) defaults to false.
+/// Whether this account may change link access. Unknown (no document detail yet) reads as no, as
+/// the role controls do.
 func shareCanConfigureLink(abilities: DocumentAbilities?) -> Bool {
     abilities?.linkConfiguration == true
 }

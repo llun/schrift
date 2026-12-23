@@ -80,8 +80,9 @@
 > the panel's background reaches that far past its leading edge and under the top and bottom safe
 > areas, so no gap shows). On release `pagesDrawerSettle` adds the flick's momentum
 > (`swipeFlickProjection`, the same fast deceleration the swipe rows use) to the position and opens
-> at or past half; the panel then springs (`PagesDrawerMotion.settle`, `.spring(duration: 0.4,
-> bounce: 0.15)`). A drag cannot take hold of the panel while it springs
+> at or past half; the panel then springs (`PagesDrawerMotion.settle`, 0.4s with a 0.15 bounce),
+> starting at the finger's release speed (`DocsMotion.normalizedSpringVelocity`, as the swipe rows
+> do). A drag cannot take hold of the panel while it springs
 > (`pagesDrawerMayBeginDrag`): its model position is then the spring's target, so the panel would
 > jump before following the finger. Dragging the open drawer left — on the scrim or the header's
 > title area — closes it by the same maths; a tap on the scrim still closes it. The list rows are

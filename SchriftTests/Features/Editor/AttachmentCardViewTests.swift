@@ -100,15 +100,17 @@ final class AttachmentCardViewTests: XCTestCase {
     // MARK: - Typography
 
     func testInterfaceFontStyleUsesAppChromeFontsWhileDocumentKeepsSerif() {
-        XCTAssertEqual(attachmentCardTitleFont(.interface), DocsFont.body)
-        XCTAssertEqual(attachmentCardSubtitleFont(.interface), DocsFont.footnote)
+        XCTAssertEqual(attachmentCardTitleFont(.interface, dynamicTypeSize: .large), DocsFont.body)
+        XCTAssertEqual(attachmentCardSubtitleFont(.interface, dynamicTypeSize: .large), DocsFont.footnote)
         XCTAssertEqual(
             attachmentCardTitleFont(.document, dynamicTypeSize: .large),
             DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: .large))
         XCTAssertEqual(
             attachmentCardSubtitleFont(.document, dynamicTypeSize: .large),
             DocsDocumentFont.font(DocsTypographySpec.footnote, dynamicTypeSize: .large))
-        XCTAssertNotEqual(attachmentCardTitleFont(.document), attachmentCardTitleFont(.interface))
+        XCTAssertNotEqual(
+            attachmentCardTitleFont(.document, dynamicTypeSize: .large),
+            attachmentCardTitleFont(.interface, dynamicTypeSize: .large))
     }
 }
 
