@@ -19,7 +19,12 @@ struct NativeNavigationEntry: Equatable, Sendable {
     init(_ block: BlockSnapshot, handle: NativeBlockHandle?) {
         self.handle = handle
         blockID = block.id
-        text = block.clippedVisibleText()
+        let own = block.clippedVisibleText()
+        // A card's words are its own: a table's cells, a media or file block's name and caption.
+        // shortcut: a one-shot reader finds only a table's previewed cells; the engine's own list
+        // (`navigationEntries`) reads them all. Carry the full text in the preview if that reader
+        // ever shows long tables.
+        text = own.isEmpty ? block.preview?.navigationText ?? own : own
         runs =
             block.hasInlineObjects
             // Every chip stays a chip — a page link, a mention, inline math — so find can map its
@@ -209,12 +214,24 @@ final class NativeDocumentNavigation {
     private func applyHighlight() {
         findHighlight = requestedHighlight.flatMap { match -> NSRange? in
             guard let surface, let entry = entries[match.blockID], !surface.isHidden(blockID: entry.blockID),
+                // A card is one attachment character: a match in its text scrolls to the card and
+                // marks nothing, as a match inside a column does.
+                !isCard(entry.blockID),
                 let textRange = entry.displayedRange(
                     of: match.range, titleForDocument: documentTitle ?? { _ in nil })
             else { return nil }
             return surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: textRange)
         }
         textView?.findHighlight = findHighlight
+    }
+
+    /// `blockID` is drawn as one attachment character (a table, media, math or an unknown node),
+    /// so it has no characters a tint could mark.
+    private func isCard(_ blockID: String) -> Bool {
+        guard let surface, let position = surface.rangeIndex.position(for: blockID),
+            surface.blocks.indices.contains(position)
+        else { return false }
+        return AttributedDocumentProjection.isPlaceholder(surface.blocks[position])
     }
 
     /// The classic rules read markdown: a heading's literal text is escaped so
@@ -453,5 +470,24 @@ extension NativeTextView {
         let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
         guard start != NSNotFound, end != NSNotFound, end >= start else { return nil }
         return NSRange(location: start, length: end - start)
+    }
+}
+
+extension NativeBlockPreview {
+    /// What find reads for a card, bounded as the preview itself is (`Limits`): a table's cells,
+    /// a media or file block's name and caption, an image's alt (its caption, else its name).
+    fileprivate var navigationText: String {
+        switch self {
+        case .table(let cells, _, _):
+            return cells.flatMap { $0 }.joined(separator: "\n")
+        case .image(_, let alt, _, _):
+            return alt
+        case .video(_, let label, let caption, _):
+            return caption.isEmpty || caption == label ? label : "\(label)\n\(caption)"
+        case .file(_, let name, _, let caption):
+            return caption.isEmpty || caption == name ? name : "\(name)\n\(caption)"
+        default:
+            return ""
+        }
     }
 }

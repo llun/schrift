@@ -210,9 +210,11 @@ struct MacMenuCommands: Commands {
             documentPresentsOverPage: documentPresentsOverPage)
     }
 
-    /// The marks run only in the editor's text view, on a document it can still format.
+    /// The marks run only in the editor's text view, on a document it can still format, and never
+    /// under one of the page's own presentations (its Share sheet, the Pages drawer, a delete alert).
     private var canFormat: Bool {
         macMenuCommandEnabled(published: canFormatDocument == true, sheetCoversWindow: covered)
+            && documentPresentsOverPage != true
     }
 
     private func enabled(_ kind: OptionsAction.Kind) -> Bool {

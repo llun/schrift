@@ -493,6 +493,15 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         asOneKeyboardChange { selection.place(range) }
     }
 
+    /// Back from the link editor while this surface
+    /// still types: the caret and the keyboard come back where the sheet found them. Called from
+    /// the sheet's own `onDismiss`, never from a SwiftUI update (taking focus there freezes the
+    /// app on iPad).
+    func restoreFocus() {
+        guard canFormat, let view, !view.isFirstResponder else { return }
+        _ = view.becomeFirstResponder()
+    }
+
     /// A block this surface moved or joined away left it (across a column's
     /// edge, PR12c): its id, the selection's offset and length in it, and
     /// the keys held meanwhile, which belong where the block went.

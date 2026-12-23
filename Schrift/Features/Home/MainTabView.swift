@@ -252,6 +252,10 @@ struct MainTabView: View {
                     Task { await viewModel.loadIfStale() }
                 }
             }
+            .background {
+                NewDocumentShortcut(
+                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
+            }
         }
     }
 

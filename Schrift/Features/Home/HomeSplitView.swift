@@ -201,6 +201,14 @@ struct HomeSplitView: View {
         // The Mac's menu bar carries the same pair; the iPad's buttons carry their own keys.
         .focusedSceneValue(\.historyBack, historyBackCommand)
         .focusedSceneValue(\.historyForward, historyForwardCommand)
+        .background {
+            // Not on the sidebar's button, which a hidden sidebar takes the key with. The iPad's
+            // Shared tab creates nothing.
+            if source == .documents {
+                NewDocumentShortcut(
+                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
+            }
+        }
     }
 
     /// Back and Forward are an iPad and Mac control; a large iPhone turned to landscape also gets
@@ -419,16 +427,29 @@ struct HomeSplitView: View {
     }
 }
 
-extension View {
-    /// ⌘N on the New document button, for the same reason as below.
-    @ViewBuilder func newDocumentShortcut() -> some View {
+/// ⌘N for the whole Documents tab, whether or not a New document button is on screen (a hidden
+/// sidebar and a pushed page both cover it). A zero-size control carries the key, as
+/// `DocumentFindShortcut` does. The Mac has its File menu's ⌘N.
+struct NewDocumentShortcut: View {
+    let title: String
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
         #if targetEnvironment(macCatalyst)
-            self
+            EmptyView()
         #else
-            keyboardShortcut("n", modifiers: .command)
+            Button(title, action: action)
+                .keyboardShortcut("n", modifiers: .command)
+                .disabled(!isEnabled)
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .accessibilityHidden(true)
         #endif
     }
+}
 
+extension View {
     /// ⌘[ and ⌘] on the iPad's history buttons. The Mac's menu bar carries the same pair
     /// (`MacMenuCommands`), and a toolbar shortcut beside it would fire twice.
     @ViewBuilder func documentHistoryShortcut(forward: Bool) -> some View {

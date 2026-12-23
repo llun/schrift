@@ -386,6 +386,14 @@ extension ColumnEditorModel.ColumnAction {
     }
 }
 
+/// The caret rect `NativeInputCoordinator.slashMenuCaretRect` answers, in the text view's visible
+/// space, as it is on screen: through the text view's superview, which shares that space, so the
+/// scroll offset it already took off is not taken off again.
+@MainActor
+func slashMenuAnchorOnScreen(_ caret: CGRect, of textView: UIView) -> CGRect {
+    textView.superview?.convert(caret, to: nil) ?? caret
+}
+
 /// The column editor's SwiftUI screen: the column picker, the shown column's
 /// text, and the document's formatting bar, slash menu and link editor over
 /// the shown column's input.
@@ -488,7 +496,8 @@ struct ColumnEditorScreen: View {
                 {
                     SlashMenuAtCaret(input: input, slash: slash) { proxy in
                         let frame = proxy.frame(in: .global)
-                        return session.textView.convert(anchor, to: nil).offsetBy(dx: -frame.minX, dy: -frame.minY)
+                        return slashMenuAnchorOnScreen(anchor, of: session.textView)
+                            .offsetBy(dx: -frame.minX, dy: -frame.minY)
                     }
                 }
             }
@@ -1062,6 +1071,8 @@ extension ColumnTextContainer: UIScrollViewDelegate {
     /// changing height) moves the caret out of the user's way: the pin goes,
     /// so the next layout does not pull the caret back.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        // The Mac's menu sits at the caret on screen: a column scrolled under it moves that caret.
+        shown?.inputCoordinator?.textViewDidLayout()
         guard !placing, !revealing else { return }
         pinnedCaret = nil
     }
