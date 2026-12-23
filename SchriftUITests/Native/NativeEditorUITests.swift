@@ -896,7 +896,7 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertTrue(editor.waitForStableFrame())
         let triangle = app.buttons["nativeEditor.toggle.fixture-toggle"]
         XCTAssertTrue(triangle.waitForExistence(timeout: 5))
-        XCTAssertEqual(triangle.label, "Expand or collapse")
+        XCTAssertEqual(triangle.label, "Expand or collapse, Toggle title")
         XCTAssertEqual(triangle.value as? String, "Collapsed", "a toggle opens collapsed, as in BlockNote")
         XCTAssertFalse(text(of: editor).contains("Folded child"))
         triangle.tap()
