@@ -1222,7 +1222,7 @@ classic-editor fallback.
   the sheet to refresh (reopen) before it jumps; the outline is at most 500 ms behind typing;
   find reads a preview's own words too — every cell of a table (`tableText(in:)`, a line each), a media or file block's name and caption, an image's alt — so a match there scrolls
   to the card and paints **no** character range, a card being one attachment character (a match
-  inside a column behaves the same); PR12c reads inside familiar column groups; restore needs one
+  inside a column behaves the same); the reader opens familiar column groups; restore needs one
   round trip to the replica after open; the overlay's elements still sit in the text view's
   element order (grouped, not removed). Tests: `NativeNavigationTests` (literal headings and
   find, a heading jump that changes no content, journal or selection, a find jump into a fold,

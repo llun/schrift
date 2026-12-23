@@ -153,8 +153,9 @@
   re-park — and `.none` falls through to the reading sync caption instead of
   collapsing, so the slot is never empty. The Mac title bar shows the same
   status (`macTitleBarStatus`), with "Edited just now" for `.save`. The status **scrolls with the
-  document** rather than staying pinned. Nothing becomes unreachable — the
-  toolbar keeps **Done**, which flushes the native session.
+  document** rather than staying pinned, and nothing becomes unreachable: the
+  toolbar keeps **Done**, which flushes the native session. The one exception is a
+  **failed** save on iPhone and iPad, which is pinned above the page instead (below).
 - **Presence is drawn once, in the shared header.** `presentedPeerCount` stays as
   the freshness rule (peer state is only as fresh as the last socket message, so
   offline suppresses it) and gates the header's bar. Don't re-add a second
