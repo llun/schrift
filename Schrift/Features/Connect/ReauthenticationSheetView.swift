@@ -30,7 +30,9 @@ struct ReauthenticationSheetView: View {
         WebLoginSheet(
             title: .reauth_title,
             isConfirming: viewModel.isConfirming,
+            isLoadingPage: viewModel.isLoadingLoginPage,
             errorKey: viewModel.errorKey,
+            onRetry: retryLoginPage,
             onCancel: onCancel
         ) {
             WebLoginView(
@@ -43,9 +45,17 @@ struct ReauthenticationSheetView: View {
                             onAuthenticated()
                         }
                     }
-                }
+                },
+                onProgress: { viewModel.loginDidProgress($0) }
             )
+            .id(viewModel.loadAttempt)
         }
+    }
+
+    /// "Try again" stands beside an error, a page's or a confirmation's.
+    @MainActor private var retryLoginPage: (() -> Void)? {
+        guard viewModel.canRetryLoginPage else { return nil }
+        return { viewModel.retryLoginPage() }
     }
 }
 

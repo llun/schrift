@@ -142,7 +142,8 @@
     first-line alignment.
   - `EditorDocumentHeader` — the title plus the reach/status/presence row. An
     untitled document shows an "Untitled" placeholder. **A new page is created with no
-    title at all** (`createDocument(title: "")`), and the editor is handed the raw title, so
+    title at all** (`createDocument(title: "")`, and the same empty title through
+    `createChild(documentID:title:)` for a subpage), and the editor is handed the raw title, so
     the placeholder stays a placeholder: an English "Untitled document" written at create
     time — or passed in where the title is nil — is stored on the server and shown in every
     language. Lists render a blank title through `documentTitle(_:)`.
@@ -1612,7 +1613,7 @@ markdown write endpoint**. Understand this before touching the save path:
   retryable failure, and errors with `home_error_create` only on a rejection the server
   actually made (or when no account id is known). With no saved server setup it shows `create.needs_online` offline and keeps `home_error_create` on an
   online failure. The three create buttons (Home `+`,
-  Add subpage, Pages "New page") are disabled while their create is in flight
+  Add a subpage, the Pages drawer's footer of the same name) are disabled while their create is in flight
   (`isCreatingDocument` / `isAddingSubpage` / `isAddingPage`; a second call returns nil
   without a request, or repeated taps on a hanging POST mint duplicates), and Home and
   the editor mint locally with no request whenever `availability.isOffline` (path down or

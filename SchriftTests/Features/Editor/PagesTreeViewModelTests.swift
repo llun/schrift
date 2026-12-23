@@ -353,8 +353,27 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertNil(cache.children(for: rootID), "and nothing is written to the shared cache")
     }
 
+    /// A page the drawer creates has no title either: the lists read a blank one as the
+    /// localized "Untitled", as Home's new document does.
+    func testCreatingAPageSendsNoTitle() async throws {
+        let (viewModel, _) = makeViewModel()
+        MockURLProtocol.stubHandler = { [createdID] _ in
+            .init(
+                statusCode: 201, headers: [:], body: Data(Self.documentFixture(id: createdID, title: "").utf8),
+                error: nil)
+        }
+
+        _ = await viewModel.addPage(under: rootID)
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try XCTUnwrap(bodyData(from: request))) as? [String: Any])
+        XCTAssertEqual(json["title"] as? String, "")
+    }
+
     /// A page the server says is gone has no parent to file a child under. The footer hides
-    /// "New page" there; this guard refuses a stray call before it can, offline, mint a local
+    /// the create there; this guard refuses a stray call before it can, offline, mint a local
     /// child naming the dead parent that the probe later re-roots as a stray root page.
     func testAddingAPageUnderAnUnavailableParentIsRefusedWithoutARequest() async {
         let log = RequestRecorder()

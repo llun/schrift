@@ -104,6 +104,7 @@ struct ConflictSheetView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .alert(loc[.editor_conflict_keep_server], isPresented: $isConfirmingKeepServer) {
             Button(loc[.common_cancel], role: .cancel) {}
             Button(loc[.editor_conflict_keep_server], role: .destructive) {

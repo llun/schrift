@@ -246,7 +246,7 @@ struct OutlineHeldNavigation<Destination> {
 enum EditorNavigation {
     /// An existing document: a page chip, a Subpages row or a drawer row.
     case open(Document)
-    /// A page just created here: "Add a page" or the drawer's New page.
+    /// A page just created here: "Add a subpage" or the drawer's footer of the same name.
     case created(Document)
 }
 
@@ -286,7 +286,7 @@ func nativeOpenListsChildren(route: NativeEditorOpen.Route) -> Bool {
 }
 
 /// Whether the screen offers to file a new child under the open page — the Subpages section's
-/// "Add a subpage" and the Pages drawer's "New page". A page the server says is gone has no
+/// "Add a subpage" and the Pages drawer's footer of the same name. A page the server says is gone has no
 /// parent to file under, and a conflict 404 or a landed deletion keeps the `.native` route
 /// while `isUnavailable` is set, so the route alone is not enough.
 ///

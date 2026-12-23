@@ -171,6 +171,26 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(childrenCache.children(for: documentID)?.map(\.title), ["Existing child", "Untitled subpage"])
     }
 
+    /// A subpage is created with no title, as Home's new document is: every list and the
+    /// editor's header show the localized "Untitled" for a blank one, where an English title
+    /// sent here would be whatever language the build shipped in.
+    func testAddSubpageSendsNoTitle() async throws {
+        let viewModel = makeViewModel()
+        MockURLProtocol.stubHandler = { _ in
+            .init(
+                statusCode: 201, headers: [:],
+                body: Self.childFixture(id: "66666666-6666-4666-8666-666666666666", title: ""), error: nil)
+        }
+
+        _ = await viewModel.addSubpage()
+
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try XCTUnwrap(bodyData(from: request))) as? [String: Any])
+        XCTAssertEqual(json["title"] as? String, "")
+    }
+
     func testAddSubpageWithUnknownChildrenDoesNotFabricateCacheEntry() async {
         // subpages == nil (never fetched, never cached): persisting
         // [newChild] would durably hide the document's real children.

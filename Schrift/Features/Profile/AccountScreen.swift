@@ -48,6 +48,9 @@ struct AccountScreen: View {
     let serverHost: String
     /// The server's own origin — where "manage on the web" goes.
     let serverURL: URL?
+    /// Repeats the account load, for the unavailable state: this screen is pushed and holds no
+    /// fetch of its own.
+    var onRetry: (() -> Void)? = nil
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.openURL) private var openURL
@@ -84,6 +87,10 @@ struct AccountScreen: View {
                     }
                 } description: {
                     Text(loc[.account_unavailable_body])
+                } actions: {
+                    if let onRetry {
+                        DocsButton(title: loc[.common_try_again], variant: .secondary, action: onRetry)
+                    }
                 }
                 .padding(.top, DocsSpacing.spaceLG)
             }

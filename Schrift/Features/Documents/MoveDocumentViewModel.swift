@@ -93,7 +93,7 @@ final class MoveDocumentViewModel {
     /// `errorKey` too: a failed load already says so, and drawing "no destinations" underneath
     /// it would state a second, contradictory reason.
     var isEmpty: Bool {
-        hasLoaded && errorKey == nil && !offersHome && destinations.isEmpty && localDestinations.isEmpty
+        hasLoaded && !isLoading && errorKey == nil && !offersHome && destinations.isEmpty && localDestinations.isEmpty
     }
 
     /// The depth learned from the destinations fetch, for a caller that had no row to read it

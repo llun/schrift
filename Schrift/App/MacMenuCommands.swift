@@ -105,7 +105,7 @@ struct MacMenuCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(loc[.home_newdoc]) { newDocument?() }
                 .keyboardShortcut("n")
-                .disabled(newDocument == nil || covered)
+                .disabled(newDocument == nil || documentCovered)
         }
         // The same verbs, in the same order and under the same rules as the Mac "…" menu, which
         // comes from `optionsActions` too; the delete they open is its confirmation alert.
@@ -134,27 +134,27 @@ struct MacMenuCommands: Commands {
                 .disabled(findPreviousInDocument == nil || covered)
             Button(loc[.home_search_documents]) { searchDocuments?() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(searchDocuments == nil || covered)
+                .disabled(searchDocuments == nil || documentCovered)
         }
         // Replaces whatever sidebar group the system offers, so ⌃⌘S has exactly one owner.
         CommandGroup(replacing: .sidebar) {
             Button(loc[.mac_sidebar_toggle]) { toggleSidebar?() }
                 .keyboardShortcut("s", modifiers: [.control, .command])
-                .disabled(toggleSidebar == nil || covered)
+                .disabled(toggleSidebar == nil || documentCovered)
         }
         // The View menu: Reload, since a Mac has no pull, and the split view's trail on the keys
         // a Mac browser uses.
         CommandGroup(after: .sidebar) {
             Button(loc[.mac_reload]) { reloadScreen?() }
                 .keyboardShortcut("r")
-                .disabled(reloadScreen == nil || covered)
+                .disabled(reloadScreen == nil || documentCovered)
             Divider()
             Button(loc[.history_back]) { historyBack?() }
                 .keyboardShortcut("[")
-                .disabled(historyBack == nil || covered)
+                .disabled(historyBack == nil || documentCovered)
             Button(loc[.history_forward]) { historyForward?() }
                 .keyboardShortcut("]")
-                .disabled(historyForward == nil || covered)
+                .disabled(historyForward == nil || documentCovered)
         }
         CommandMenu(loc[.native_editor_table_format]) {
             Button(loc[.editor_format_bold]) {
@@ -189,6 +189,10 @@ struct MacMenuCommands: Commands {
 
     private var covered: Bool { sheetCoversWindow == true }
 
+    /// A table, column, math or diagram editor (or the outline) is over the document. The
+    /// commands that swap, search or reload the page behind it would act underneath it.
+    private var documentCovered: Bool { covered || editorCoversDocument == true }
+
     /// The marks run only in the editor's text view, on a document it can still format.
     private var canFormat: Bool {
         macMenuCommandEnabled(published: canFormatDocument == true, sheetCoversWindow: covered)
@@ -197,7 +201,7 @@ struct MacMenuCommands: Commands {
     private func enabled(_ kind: OptionsAction.Kind) -> Bool {
         macMenuCommandEnabled(
             published: macOffersDocumentAction(kind, of: documentActions),
-            sheetCoversWindow: covered || editorCoversDocument == true)
+            sheetCoversWindow: documentCovered)
     }
 
     private func send(_ action: Selector) {

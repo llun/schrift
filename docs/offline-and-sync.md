@@ -496,7 +496,7 @@ stays classic and syncs through the classic replay.
 > multipart attachment — (**superseded** for photos: a photo now queues offline
 > — see "A photo queued on this device". Only File, behind the bar's Attach
 > button and `.insertAttachment` in the slash menu, is still withheld.) Offline **creation** was out of scope in *this* change — the "Add a subpage"
-> and Pages-drawer "New page" buttons stayed gated here — and is **superseded**: it
+> buttons (the Subpages row and the Pages-drawer footer of that name) stayed gated here — and is **superseded**: it
 > landed 2026-08-02, and those buttons now fall back to a local document rather than
 > gating on `isOffline` (with no saved server setup they create nothing:
 > "Add a subpage" offline, or any create under an unsent parent, shows `create.needs_online`, and a failed
@@ -573,8 +573,8 @@ amendment above; when this was written, editing offline was still blocked.)
 - ~~**Offline *creation***~~ — **withdrawn 2026-08-02.** The premise (a document with
   no server id has nothing for the draft pipeline to PATCH) was answered by giving such
   a document a client-minted id, a record, and a replay that POSTs it and migrates the
-  draft onto the real id. Home's `+`, "Add a subpage" and the drawer's "New page" all
-  create locally when the network cannot take the POST (with no saved server setup they create nothing: Home's `+` and "Add a subpage"
+  draft onto the real id. Home's `+` and "Add a subpage" (the Subpages row and the drawer's
+  footer) all create locally when the network cannot take the POST (with no saved server setup they create nothing: Home's `+` and "Add a subpage"
   offline, or any create under an unsent parent, show `create.needs_online`, and a failed POST keeps
   its own error). The last gate — the *parent*
   being unsynced — went on **2026-08-06**: the replay now orders two dependent creates,
@@ -956,7 +956,7 @@ being available: it is hidden, and `addSubpage` refuses, while the page is unava
 no longer available (a conflict 404 or a landed deletion keeps the `.native` route, so the
 route alone is not enough). Otherwise it mints locally when the POST cannot be taken, and
 shows `create.needs_online` when there is no saved server setup to mint against. The
-drawer's "New page" follows the same gate.
+drawer's footer, which says the same, follows the same gate.
 
 ### 3. Cache stays consistent on save
 
@@ -1562,7 +1562,7 @@ subpages, whether created below the document or from the Pages drawer.
 
 Offline *creation* has landed — the non-goal above is withdrawn — and its **storage, its safety gates
 and its replay have landed, and the create UI with them** — Home's `+`, the editor's
-"Add a subpage" and the drawer's "New page" all mint records. They landed first and
+"Add a subpage" and the drawer's footer of the same name all mint records. They landed first and
 separately because without them the existing pipeline does not merely fail to
 create a local document, it **destroys** one.
 

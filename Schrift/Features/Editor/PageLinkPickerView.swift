@@ -76,7 +76,10 @@ struct PageLinkPickerView: View {
                 MaterialSymbol(.description, size: 18)
                     .foregroundStyle(theme.colors.textBrand)
                     .frame(width: iconTileSize, height: iconTileSize)
-                    .background(theme.colors.brandFillSubtle, in: RoundedRectangle(cornerRadius: DocsRadius.md))
+                    // The row's own highlight is the same tile fill, and the tile vanished in it.
+                    .background(
+                        isHighlighted ? theme.colors.surfacePage : theme.colors.brandFillSubtle,
+                        in: RoundedRectangle(cornerRadius: DocsRadius.md))
                 Text(highlightedTitle(title))
                     .font(DocsFont.body)
                     .foregroundStyle(theme.colors.textPrimary)

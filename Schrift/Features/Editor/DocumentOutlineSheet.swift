@@ -104,6 +104,7 @@ struct DocumentOutlineSheet: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .onChange(of: query) { _, _ in
             // A new query starts at its first match, and the canvas behind follows so "1 of 5" is
             // true of what is on screen.
