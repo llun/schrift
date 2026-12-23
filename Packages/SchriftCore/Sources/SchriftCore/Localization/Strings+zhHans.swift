@@ -146,7 +146,7 @@ enum Strings_zhHans {
         .connect_error_login_page_failed: "无法加载登录页面。请检查服务器地址并重试。",
 
         // Reauthentication
-        .reauth_title: "会话已过期",
+        .reauth_title: "请重新登录",
         .reauth_error_sign_in_failed: "无法确认登录。请重试。",
 
         // Options sheet
@@ -180,12 +180,17 @@ enum Strings_zhHans {
 
         // Share sheet
         .share_title: "分享",
-        .share_invite_placeholder: "按姓名邀请",
+        .share_invite_placeholder: "按姓名或电子邮件邀请",
         .share_members_one: "已与 %d 人共享",
         .share_members_other: "已与 %d 人共享",
         .share_add_people: "添加成员",
         .share_invite_role_title: "邀请 %@",
         .share_no_people_found: "未找到成员",
+        .share_invite_email_hint: "对方会收到一封包含此文档链接的电子邮件",
+        .share_link_role: "拥有链接的人可以",
+        .share_link_role_read: "阅读",
+        .share_link_role_comment: "评论",
+        .share_link_role_edit: "编辑",
         .share_link_parameters: "链接访问权限",
         .share_change_link_access: "链接访问权限",
         .share_copy_link: "复制链接",
@@ -421,9 +426,9 @@ enum Strings_zhHans {
         .native_editor_column_move_right: "列右移",
         .native_editor_math: "公式",
         .native_editor_diagram: "图表",
-        .native_editor_math_source: "公式源码",
-        .native_editor_diagram_source: "图表源码",
-        .native_editor_source_empty: "空源码",
+        .native_editor_math_source: "公式文本",
+        .native_editor_diagram_source: "图表文本",
+        .native_editor_source_empty: "这里还没有内容",
         .native_editor_open_math_source: "打开公式源码",
         .native_editor_source_gone: "该源码已不在文档中。",
         .native_editor_chip_page: "页面",
@@ -502,7 +507,7 @@ enum Strings_zhHans {
         .account_section_profile: "个人资料",
         .account_full_name: "全名",
         .account_section_signin: "登录",
-        .account_signin_footer: "您已使用网页会话登录。Schrift 通过您浏览器的 Cookie 连接，且绝不会存储您的密码。",
+        .account_signin_footer: "您已通过服务器的登录页面登录。Schrift 绝不会看到或存储您的密码。",
         .account_email: "电子邮件",
         .account_manage_on_web: "在网页上管理账号",
         .account_unavailable_title: "账号不可用",

@@ -76,6 +76,17 @@ struct DocsPalette: Equatable, Sendable {
         }
     }
 
+    /// A soft tint of the accent, behind search matches and the formatting bar's active buttons.
+    /// `brandFillSubtle` is nearly the page's own colour on Mist and Paper, so a mark drawn in it
+    /// can't be seen there. `textBrand` stays readable on it.
+    var accentTint: UInt32 {
+        switch theme {
+        case .white: return brandFillSubtle
+        case .mist: return isDark ? 0x383B4F : 0xDFDFF4
+        case .paper: return isDark ? 0x423D45 : 0xE4DDEC
+        }
+    }
+
     /// The Mac sidebar's selected row. Not `brandFillSubtle` — that is the sidebar's own
     /// `surfaceSunken` on Mist and Paper, so a selection in it is invisible there; these are the
     /// softest brand tints that still read on each theme's sidebar, and none repeat `surfaceMuted`,
@@ -370,6 +381,12 @@ struct DocsColors {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).sidebarSelection,
             darkHex: DocsPalette(theme: theme, isDark: true).sidebarSelection)
+    }
+
+    var accentTint: Color {
+        Color(
+            lightHex: DocsPalette(theme: theme, isDark: false).accentTint,
+            darkHex: DocsPalette(theme: theme, isDark: true).accentTint)
     }
 
     var brandFillSubtle: Color {

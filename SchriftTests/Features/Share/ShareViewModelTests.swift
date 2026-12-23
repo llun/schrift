@@ -102,7 +102,7 @@ final class ShareViewModelTests: XCTestCase {
             id: UUID(uuidString: "66666666-6666-4666-8666-666666666666")!, email: "new@example.com", fullName: "New",
             shortName: "New")
 
-        await viewModel.invite(user: user, role: .reader)
+        await viewModel.invite(.user(user), role: .reader)
 
         XCTAssertTrue(log.methods.contains("POST"))
         XCTAssertTrue(log.methods.contains("GET"))
@@ -131,7 +131,7 @@ final class ShareViewModelTests: XCTestCase {
             id: UUID(uuidString: "66666666-6666-4666-8666-666666666666")!, email: "new@example.com", fullName: "New",
             shortName: "New")
 
-        await viewModel.invite(user: user, role: .administrator)
+        await viewModel.invite(.user(user), role: .administrator)
 
         XCTAssertEqual(posted.role, "administrator")
         XCTAssertEqual(posted.userID, "66666666-6666-4666-8666-666666666666")
@@ -320,6 +320,58 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .share_error_update_role)
     }
 
+    func testATypedAddressNobodyMatchesIsInvitedByEmailWithTheChosenRole() async throws {
+        let viewModel = makeViewModel()
+        let posted = PostedAccessBody()
+        let log = RequestRecorder()
+        let accesses = Self.accessesFixture
+        let invitations = Self.invitationsFixture
+        MockURLProtocol.stubHandler = { request in
+            let path = request.url?.path ?? ""
+            if request.httpMethod == "POST" {
+                posted.record(request)
+                log.record(request)
+                let body = """
+                    {"id": "77777777-7777-4777-8777-777777777777", "abilities": {}, "created_at": "2026-01-15T10:30:00Z", "email": "nora@example.org", "document": "11111111-1111-4111-8111-111111111111", "role": "editor", "issuer": "33333333-3333-4333-8333-333333333333", "is_expired": false}
+                    """.data(using: .utf8)!
+                return .init(statusCode: 201, headers: [:], body: body, error: nil)
+            }
+            if path.contains("invitations") {
+                return .init(statusCode: 200, headers: [:], body: invitations, error: nil)
+            }
+            if path.contains("accesses") {
+                return .init(statusCode: 200, headers: [:], body: accesses, error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: Data("[]".utf8), error: nil)
+        }
+        await viewModel.load()
+        viewModel.searchQuery = " nora@example.org "
+        XCTAssertNil(viewModel.emailToInvite, "not before the search has answered")
+        await viewModel.search()
+        let email = try XCTUnwrap(viewModel.emailToInvite)
+        XCTAssertEqual(email, "nora@example.org")
+
+        await viewModel.invite(.email(email), role: .editor)
+
+        XCTAssertEqual(posted.role, "editor")
+        XCTAssertTrue(log.paths.contains { $0.hasSuffix("/invitations/") })
+        XCTAssertEqual(viewModel.searchQuery, "")
+        XCTAssertNil(viewModel.errorKey)
+
+        viewModel.searchQuery = "Pending@example.com"
+        await viewModel.search()
+        XCTAssertNil(viewModel.emailToInvite, "already invited")
+    }
+
+    func testOnlySomethingShapedLikeAnAddressIsOfferedAsAnInvitation() {
+        XCTAssertEqual(shareInviteEmail(" nora@mail.example.org "), "nora@mail.example.org")
+        for text in [
+            "nora", "nora@", "nora@example", "@example.org", "no ra@example.org", "a@b@example.org", "a@b..org",
+        ] {
+            XCTAssertNil(shareInviteEmail(text), text)
+        }
+    }
+
     func testRemovingAnInvitationDeletesItViaTheInvitationsPathThenReloads() async {
         let viewModel = makeViewModel()
         let log = RequestRecorder()
@@ -355,7 +407,7 @@ final class ShareViewModelTests: XCTestCase {
         viewModel.searchQuery = "new"
         viewModel.searchResults = [user]
 
-        await viewModel.invite(user: user, role: .reader)
+        await viewModel.invite(.user(user), role: .reader)
 
         XCTAssertEqual(viewModel.errorKey, .share_error_invite)
         XCTAssertEqual(viewModel.searchQuery, "new")
@@ -374,7 +426,7 @@ final class ShareViewModelTests: XCTestCase {
         viewModel.searchQuery = "new"
         viewModel.searchResults = [user]
 
-        await viewModel.invite(user: user, role: .reader)
+        await viewModel.invite(.user(user), role: .reader)
 
         XCTAssertEqual(viewModel.searchQuery, "")
         XCTAssertTrue(viewModel.searchResults.isEmpty)

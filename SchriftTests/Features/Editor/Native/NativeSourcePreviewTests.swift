@@ -141,7 +141,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         let window = try host(harness.view, height: 1_600)
         defer { window.isHidden = true }
 
-        // Empty source blocks: lines = [], lineCount = 0, explicit "Empty source" placeholder.
+        // Empty source blocks: lines = [], lineCount = 0, explicit "Nothing here yet" placeholder.
         XCTAssertEqual(
             try attachment(harness.session, "m-empty").content.preview,
             .source(node: "mathBlock", lines: [], lineCount: 0))
@@ -161,28 +161,28 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
                 node: "diagram", lines: ["not valid mermaid @@@", "  line 2", "  line 3", "  line 4"], lineCount: 5))
 
         let emptyMathView = try XCTUnwrap(realized(harness.session, "m-empty"))
-        XCTAssertEqual(emptyMathView.accessibilityLabel, "Math source")
-        XCTAssertEqual(emptyMathView.accessibilityValue, "Empty source")
-        XCTAssertEqual(labelTexts(in: emptyMathView), ["Math source", "Empty source"])
+        XCTAssertEqual(emptyMathView.accessibilityLabel, "Math text")
+        XCTAssertEqual(emptyMathView.accessibilityValue, "Nothing here yet")
+        XCTAssertEqual(labelTexts(in: emptyMathView), ["Math text", "Nothing here yet"])
 
         let indentMathView = try XCTUnwrap(realized(harness.session, "m-indent"))
-        XCTAssertEqual(indentMathView.accessibilityLabel, "Math source")
+        XCTAssertEqual(indentMathView.accessibilityLabel, "Math text")
         XCTAssertEqual(indentMathView.accessibilityValue, "  \\frac{1}{\n\n    x + 1\n")
-        XCTAssertEqual(labelTexts(in: indentMathView), ["Math source", "  \\frac{1}{", " ", "    x + 1", " "])
+        XCTAssertEqual(labelTexts(in: indentMathView), ["Math text", "  \\frac{1}{", " ", "    x + 1", " "])
 
         let emptyDiagramView = try XCTUnwrap(realized(harness.session, "d-empty"))
-        XCTAssertEqual(emptyDiagramView.accessibilityLabel, "Diagram source")
-        XCTAssertEqual(emptyDiagramView.accessibilityValue, "Empty source")
-        XCTAssertEqual(labelTexts(in: emptyDiagramView), ["Diagram source", "Empty source"])
+        XCTAssertEqual(emptyDiagramView.accessibilityLabel, "Diagram text")
+        XCTAssertEqual(emptyDiagramView.accessibilityValue, "Nothing here yet")
+        XCTAssertEqual(labelTexts(in: emptyDiagramView), ["Diagram text", "Nothing here yet"])
 
         let invalidDiagramView = try XCTUnwrap(realized(harness.session, "d-invalid"))
-        XCTAssertEqual(invalidDiagramView.accessibilityLabel, "Diagram source")
+        XCTAssertEqual(invalidDiagramView.accessibilityLabel, "Diagram text")
         XCTAssertEqual(
             invalidDiagramView.accessibilityValue,
             "not valid mermaid @@@\n  line 2\n  line 3\n  line 4\n… more")
         let diagramTexts = labelTexts(in: invalidDiagramView)
         XCTAssertEqual(
-            diagramTexts, ["Diagram source", "not valid mermaid @@@", "  line 2", "  line 3", "  line 4", "… more"])
+            diagramTexts, ["Diagram text", "not valid mermaid @@@", "  line 2", "  line 3", "  line 4", "… more"])
         for chromeText in [diagramTexts.first, diagramTexts.last, invalidDiagramView.accessibilityLabel].compactMap({
             $0
         }) {
@@ -284,14 +284,14 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         XCTAssertEqual(chips.count, 5)
         XCTAssertEqual(chips[0].1.content.kind, .math)
         XCTAssertEqual(chips[0].1.content.displayLabel, "a^2 + b^2 = c^2")
-        XCTAssertEqual(chips[0].1.content.accessibilityLabel, "Math source: a^2 + b^2 = c^2")
+        XCTAssertEqual(chips[0].1.content.accessibilityLabel, "Math text: a^2 + b^2 = c^2")
         XCTAssertFalse(chips[0].1.content.isPlaceholder)
 
-        // Empty and whitespace-only math chips show explicit "Math source" label.
+        // Empty and whitespace-only math chips show explicit "Math text" label.
         for emptyChip in [chips[1].1, chips[2].1] {
             XCTAssertTrue(emptyChip.content.isPlaceholder)
-            XCTAssertEqual(emptyChip.content.displayLabel, "Math source")
-            XCTAssertEqual(emptyChip.content.accessibilityLabel, "Math source")
+            XCTAssertEqual(emptyChip.content.displayLabel, "Math text")
+            XCTAssertEqual(emptyChip.content.accessibilityLabel, "Math text")
         }
 
         // Line height stays strictly inside DocumentLinkChipIconBand.
@@ -315,7 +315,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         XCTAssertFalse(axValue.contains("\u{FFFC}"))
         XCTAssertEqual(
             axValue,
-            "Plain\nLet Math source: a^2 + b^2 = c^2 Math source Math sourceMath source: xMath source: x\n")
+            "Plain\nLet Math text: a^2 + b^2 = c^2 Math text Math textMath text: xMath text: x\n")
 
         // Dynamic Type scaling & width clamping without writing Yjs.
         let beforeVector = await harness.session.replicaDoc { YStateEncoder.encodeStateVector($0) }

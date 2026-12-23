@@ -1183,7 +1183,7 @@ struct NativeFormattingBar: View {
             .font(.system(size: formattingBarLetterSize(scaled: letterSize), weight: .semibold))
             .frame(width: DocsSpacing.controlHeight, height: DocsSpacing.controlHeight)
             .foregroundStyle(isOn ? theme.colors.textBrand : theme.colors.textPrimary)
-            .background(isOn ? theme.colors.brandFillSubtle : isHovered ? theme.colors.surfaceMuted : .clear)
+            .background(isOn ? theme.colors.accentTint : isHovered ? theme.colors.surfaceMuted : .clear)
             .clipShape(Circle())
             .contentShape(Circle())
     }

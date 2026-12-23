@@ -145,7 +145,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case server_unsupported = "server.unsupported"  // "This server needs Docs 6 or later"
 
     // Reauthentication
-    case reauth_title = "reauth.title"  // "Session expired"
+    case reauth_title = "reauth.title"  // "Sign in again"
     case reauth_error_sign_in_failed = "reauth.error.sign_in_failed"
     // "Sign-in couldn't be confirmed. Please try again."
 
@@ -193,7 +193,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // Share sheet
     case share_title = "share.title"  // "Share"
-    case share_invite_placeholder = "share.invite_placeholder"  // "Invite by name"
+    case share_invite_placeholder = "share.invite_placeholder"  // "Invite by name or email"
     case share_members_one = "share.members.one"  // "Shared with %d person"
     case share_members_other = "share.members.other"  // "Shared with %d people"
     // Slovene dual/few forms (see PluralRule); only the Slovene table defines these.
@@ -202,6 +202,11 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_add_people = "share.add_people"  // "Add people"
     case share_invite_role_title = "share.invite_role_title"  // "Invite %@" — pick the role they get
     case share_no_people_found = "share.no_people_found"  // "No people found"
+    case share_invite_email_hint = "share.invite_email_hint"  // Under "Invite nora@example.org"
+    case share_link_role = "share.link_role"  // "People with the link can" — then Read, Comment or Edit
+    case share_link_role_read = "share.link_role.read"  // "Read"
+    case share_link_role_comment = "share.link_role.comment"  // "Comment"
+    case share_link_role_edit = "share.link_role.edit"  // "Edit"
     case share_link_parameters = "share.link_parameters"  // "Link access"
     case share_change_link_access = "share.change_link_access"  // "Link access"
     case share_copy_link = "share.copy_link"  // "Copy link"
@@ -485,9 +490,9 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case native_editor_column_move_right = "native.editor.column_move_right"
     case native_editor_math = "native.editor.math"
     case native_editor_diagram = "native.editor.diagram"
-    case native_editor_math_source = "native.editor.math_source"  // "Math source"
-    case native_editor_diagram_source = "native.editor.diagram_source"  // "Diagram source"
-    case native_editor_source_empty = "native.editor.source_empty"  // "Empty source"
+    case native_editor_math_source = "native.editor.math_source"  // "Math text"
+    case native_editor_diagram_source = "native.editor.diagram_source"  // "Diagram text"
+    case native_editor_source_empty = "native.editor.source_empty"  // "Nothing here yet"
     case native_editor_open_math_source = "native.editor.open_math_source"  // "Open math source"
     case native_editor_source_gone = "native.editor.source_gone"  // "This source is no longer in the document."
     case native_editor_chip_page = "native.editor.chip_page"  // "Page"

@@ -2219,7 +2219,7 @@ classic-editor fallback.
   the scoped surface, auto-dismiss `NativeSourceEditorViewController`, and orphan active IME
   composition into `provisional.json`.
   **Previews, Input & Focused UI:** `NativeSourcePreview` formats exact source previews (preserving
-  indentation, blank lines, and empty-source labels) with explicit `"Math source"` / `"Diagram source"`
+  indentation, blank lines, and empty-source labels) with explicit `"Math text"` / `"Diagram text"`
   headers and Dynamic Type scaling without claiming syntax validation. `NativeSourceEditorViewController`
   / `NativeSourceEditorScreen` (presented from `NativeEditorView`, `ColumnEditorModel`/`ColumnEditorScreen`,
   and `TableEditorViewController`) edits live with Done / `Escape` / `⌘Return`, Return = newline in

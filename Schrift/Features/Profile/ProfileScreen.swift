@@ -38,6 +38,8 @@ struct ProfileScreen: View {
     /// larger sizes with no way to reach it.
     @ScaledMetric(relativeTo: .body) private var appearanceSheetHeight: CGFloat = 280
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var columnTitleScrolledAway = false
     @Environment(LocalizationStore.self) private var loc
     @Environment(AppearanceStore.self) private var appearance
     @Environment(ThemeStore.self) private var themeStore
@@ -50,6 +52,7 @@ struct ProfileScreen: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: DocsSpacing.spaceLG) {
+                    if titlesColumn { columnTitle }
                     userSection
                     filesSection
                     preferencesSection
@@ -63,6 +66,11 @@ struct ProfileScreen: View {
                 .frame(maxWidth: DocsSpacing.settingsColumnMaxWidth)
                 .frame(maxWidth: .infinity)
             }
+            .onScrollGeometryChange(for: Bool.self) {
+                $0.contentOffset.y + $0.contentInsets.top > DocsSpacing.rowMinHeight
+            } action: { _, passed in
+                columnTitleScrolledAway = passed
+            }
         }
         // Claim the full width the removed NavBar used to define, or the
         // screen sizes to its widest child and starves the title.
@@ -70,6 +78,7 @@ struct ProfileScreen: View {
         .background(theme.colors.surfacePage)
         // On the Mac this screen is the Settings sheet (⌘,).
         .navigationTitle(loc[DocsPlatform.isMac ? .settings_title : .profile_title])
+        .modifier(ProfileColumnTitleBar(isActive: titlesColumn, showsTitle: columnTitleScrolledAway))
         // Keyed on the session, not just on appearing. On iPhone and iPad the re-login sheet is
         // presented *over* this screen, so a plain `.task` never re-runs after it is answered — and
         // the view model is `@State` in `MainTabView`, which survives the sheet too. Left
@@ -106,6 +115,18 @@ struct ProfileScreen: View {
         } message: {
             Text(loc[.profile_disconnect_body])
         }
+    }
+
+    /// On a wide iPad the cards are a centred column, and the bar's large title would sit far to
+    /// their left: the title heads the column instead.
+    private var titlesColumn: Bool { profileTitlesColumn(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass) }
+
+    private var columnTitle: some View {
+        Text(loc[.profile_title])
+            .font(.largeTitle.bold())
+            .foregroundStyle(theme.colors.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - 1) User
@@ -377,6 +398,37 @@ func profileServerRow(host: String, isOffline: Bool) -> ProfileServerRowModel {
     ProfileServerRowModel(
         host: host, statusKey: isOffline ? .profile_offline : .profile_connected,
         tone: isOffline ? .neutral : .success)
+}
+
+/// Whether Profile's title heads its column instead of the navigation bar: regular-width iPad only.
+/// The Mac shows this screen as the Settings sheet, narrower than the column.
+func profileTitlesColumn(isMac: Bool, sizeClass: UserInterfaceSizeClass?) -> Bool {
+    !isMac && sizeClass == .regular
+}
+
+/// The bar over a column that carries its own title: empty at the top, then the title once the
+/// column's own has scrolled under it.
+private struct ProfileColumnTitleBar: ViewModifier {
+    let isActive: Bool
+    let showsTitle: Bool
+    @Environment(LocalizationStore.self) private var loc
+
+    func body(content: Content) -> some View {
+        if isActive {
+            content
+                .toolbarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(loc[.profile_title])
+                            .font(DocsFont.headline)
+                            .opacity(showsTitle ? 1 : 0)
+                            .accessibilityHidden(true)
+                    }
+                }
+        } else {
+            content
+        }
+    }
 }
 
 #Preview {

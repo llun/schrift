@@ -6,7 +6,11 @@
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
 > `shareLinkReachChoices`); the link access is one bordered `surfaceSunken` row holding the reach,
 > its hint and the chevron (`ShareLinkAccessRow`) — iPhone and iPad wear the same row, where it
-> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; under a link that is not
+> restricted, a second bordered row says what people with the link can do (`shareLinkRoleChoices`:
+> Read or Edit, with Comment only while it is the link's own role) and opens the same way; a typed
+> address nobody matches is offered as "Invite …", which asks for the role and sends an email
+> invitation (`ShareViewModel.emailToInvite`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
@@ -266,7 +270,9 @@
 > as `Skeleton` already does; results already on screen stay while a refined query loads
 > (`searchShowsSkeleton`). Result rows take `DocRow(highlightQuery:)` (nil by default, so Home
 > and every other list are unchanged): the matched words in the title and excerpt are drawn on
-> `brandFillSubtle` in `textPrimary` and semibold. Matching is `searchHighlightRanges(in:query:locale:)`
+> `accentTint` in `textPrimary` and semibold. `accentTint` is a soft tint of the theme's accent
+> (White keeps `brandFillSubtle`, which is the page's own colour in all but name on Mist and
+> Paper), and the formatting bar's active buttons wear it too. Matching is `searchHighlightRanges(in:query:locale:)`
 > — whitespace-tokenised (at most 8 distinct terms), case- and diacritic-insensitive with the
 > app locale, substring based so CJK works, overlapping or touching ranges merged. When the first
 > match starts beyond ~12 characters (per excerpt line; independent of Dynamic Type and script

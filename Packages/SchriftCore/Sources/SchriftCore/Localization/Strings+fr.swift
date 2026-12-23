@@ -153,7 +153,7 @@ enum Strings_fr {
             "Impossible de charger la page de connexion. Vérifiez l’adresse du serveur et réessayez.",
 
         // Reauthentication
-        .reauth_title: "Session expirée",
+        .reauth_title: "Reconnectez-vous",
         .reauth_error_sign_in_failed: "La connexion n’a pas pu être confirmée. Veuillez réessayer.",
 
         // Options sheet
@@ -187,12 +187,17 @@ enum Strings_fr {
 
         // Share sheet
         .share_title: "Partager",
-        .share_invite_placeholder: "Inviter par nom",
+        .share_invite_placeholder: "Inviter par nom ou e-mail",
         .share_members_one: "Partagé avec %d personne",
         .share_members_other: "Partagé avec %d personnes",
         .share_add_people: "Ajouter des personnes",
         .share_invite_role_title: "Inviter %@",
         .share_no_people_found: "Aucune personne trouvée",
+        .share_invite_email_hint: "Cette personne recevra un e-mail avec un lien vers ce document",
+        .share_link_role: "Les personnes ayant le lien peuvent",
+        .share_link_role_read: "Lire",
+        .share_link_role_comment: "Commenter",
+        .share_link_role_edit: "Modifier",
         .share_link_parameters: "Accès au lien",
         .share_change_link_access: "Accès au lien",
         .share_copy_link: "Copier le lien",
@@ -431,9 +436,9 @@ enum Strings_fr {
         .native_editor_column_move_right: "Déplacer la colonne à droite",
         .native_editor_math: "Formule",
         .native_editor_diagram: "Diagramme",
-        .native_editor_math_source: "Source de formule",
-        .native_editor_diagram_source: "Source de diagramme",
-        .native_editor_source_empty: "Source vide",
+        .native_editor_math_source: "Texte de la formule",
+        .native_editor_diagram_source: "Texte du diagramme",
+        .native_editor_source_empty: "Rien ici pour l’instant",
         .native_editor_open_math_source: "Ouvrir la source de formule",
         .native_editor_source_gone: "Cette source n'est plus dans le document.",
         .native_editor_chip_page: "Page",
@@ -519,7 +524,7 @@ enum Strings_fr {
         .account_full_name: "Nom complet",
         .account_section_signin: "Connexion",
         .account_signin_footer:
-            "Vous êtes connecté avec votre session Web. Schrift se connecte à l’aide du cookie de votre navigateur et ne stocke jamais votre mot de passe.",
+            "Vous êtes connecté via la page de connexion de votre serveur. Schrift ne voit ni ne stocke jamais votre mot de passe.",
         .account_email: "E-mail",
         .account_manage_on_web: "Gérer le compte sur le web",
         .account_unavailable_title: "Compte indisponible",

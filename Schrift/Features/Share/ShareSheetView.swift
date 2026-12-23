@@ -56,8 +56,8 @@ struct ShareLinkReachChoice: Equatable {
 
 /// The link-access choices in the order the dialog and the Mac pull-down list them.
 /// Moving between the two open reaches keeps the link's role, so a link set to editor on the web
-/// is not silently downgraded. Opening a restricted document always starts at `.reader`: this
-/// sheet does not show the role, so it must not hand out editing unasked.
+/// is not silently downgraded. Opening a restricted document always starts at `.reader`; the row
+/// below then offers editing.
 func shareLinkReachChoices(currentReach: LinkReach, currentRole: LinkRole?) -> [ShareLinkReachChoice] {
     let carriedRole: LinkRole = currentReach == .restricted ? .reader : (currentRole ?? .reader)
     return [
@@ -65,6 +65,32 @@ func shareLinkReachChoices(currentReach: LinkReach, currentRole: LinkRole?) -> [
         ShareLinkReachChoice(reach: .authenticated, role: carriedRole, titleKey: .share_reach_authenticated),
         ShareLinkReachChoice(reach: .public, role: carriedRole, titleKey: .share_reach_public),
     ]
+}
+
+/// One choice for what people with the link can do.
+struct ShareLinkRoleChoice: Equatable {
+    let role: LinkRole
+    let titleKey: L10nKey
+}
+
+/// What the link lets people do, as the second link row offers it. Commenting is listed only while
+/// it is the link's own role (set on the web), so that the row can name it.
+func shareLinkRoleChoices(currentRole: LinkRole?) -> [ShareLinkRoleChoice] {
+    let roles: [LinkRole] = currentRole == .commenter ? [.reader, .commenter, .editor] : [.reader, .editor]
+    return roles.map { ShareLinkRoleChoice(role: $0, titleKey: shareLinkRoleTitleKey($0)) }
+}
+
+func shareLinkRoleTitleKey(_ role: LinkRole) -> L10nKey {
+    switch role {
+    case .reader: return .share_link_role_read
+    case .commenter: return .share_link_role_comment
+    case .editor: return .share_link_role_edit
+    }
+}
+
+/// Whether the sheet asks what people with the link can do: only of a link that opens for someone.
+func shareShowsLinkRole(reach: LinkReach, canConfigureLink: Bool) -> Bool {
+    canConfigureLink && reach != .restricted
 }
 
 /// Whether this account may change link access. Unknown (no document detail yet) reads as no, as
@@ -167,8 +193,9 @@ struct ShareSheetView: View {
     @State private var memberPendingRemoval: ShareMember?
     /// The person a role is being chosen for. Tapping a search result asks which role, instead
     /// of inviting them as a Reader and changing it afterwards.
-    @State private var userPendingInvite: UserSearchResult?
+    @State private var pendingInvitee: ShareInvitee?
     @State private var isChoosingLinkReach = false
+    @State private var isChoosingLinkRole = false
     @ScaledMetric(relativeTo: .body) private var membersMaxHeight: CGFloat = ShareSheetLayout.membersMaxHeight
 
     private var chrome: ShareSheetChrome { shareSheetChrome(isMac: DocsPlatform.isMac) }
@@ -241,17 +268,17 @@ struct ShareSheetView: View {
         // Not a Mac menu: the person being invited is a row, not a pull-down, so the role is a
         // dialog on every platform — the same question the member row's control asks.
         .confirmationDialog(
-            userPendingInvite.map { loc.format(.share_invite_role_title, $0.fullName) }
+            pendingInvitee.map { loc.format(.share_invite_role_title, $0.name) }
                 ?? loc[.share_invite_role_title],
             isPresented: Binding(
-                get: { userPendingInvite != nil },
-                set: { if !$0 { userPendingInvite = nil } }
+                get: { pendingInvitee != nil },
+                set: { if !$0 { pendingInvitee = nil } }
             ),
-            presenting: userPendingInvite
-        ) { user in
+            presenting: pendingInvitee
+        ) { invitee in
             ForEach(inviteRoleChoices(canGrantOwner: canGrantOwner), id: \.self) { role in
                 Button(loc[roleTitleKey(role)]) {
-                    Task { await viewModel.invite(user: user, role: role) }
+                    Task { await viewModel.invite(invitee, role: role) }
                 }
             }
         }
@@ -314,6 +341,9 @@ struct ShareSheetView: View {
                     }
                 }
             }
+            .confirmationDialog(loc[.share_link_role], isPresented: $isChoosingLinkRole, titleVisibility: .visible) {
+                linkRoleButtons
+            }
         #endif
     }
 
@@ -339,8 +369,18 @@ struct ShareSheetView: View {
                 ForEach(viewModel.searchResults, id: \.id) { user in
                     ListRow(
                         title: user.fullName, subtitle: user.email,
-                        action: { userPendingInvite = user })
+                        action: { pendingInvitee = .user(user) })
                 }
+            }
+            .padding(.top, DocsSpacing.space3xs)
+        } else if let email = viewModel.emailToInvite {
+            VStack(alignment: .leading, spacing: 0) {
+                sectionLabel(loc[.share_add_people])
+                    .padding(.horizontal, DocsSpacing.gutter)
+                    .padding(.bottom, DocsSpacing.spaceXS)
+                ListRow(
+                    title: loc.format(.share_invite_role_title, email), subtitle: loc[.share_invite_email_hint],
+                    icon: .mail, action: { pendingInvitee = .email(email) })
             }
             .padding(.top, DocsSpacing.space3xs)
         } else if viewModel.showsNoSearchResults {
@@ -377,7 +417,48 @@ struct ShareSheetView: View {
             case .button:
                 linkReachButton
             }
+            if shareShowsLinkRole(reach: viewModel.linkReach, canConfigureLink: canConfigureLink) {
+                linkRoleControl
+            }
         }
+    }
+
+    private var linkRoleButtons: some View {
+        ForEach(shareLinkRoleChoices(currentRole: viewModel.linkRole), id: \.role) { choice in
+            Button(loc[choice.titleKey]) {
+                Task { await viewModel.updateLinkConfiguration(reach: viewModel.linkReach, role: choice.role) }
+            }
+        }
+    }
+
+    /// What people with the link can do: the same control as the reach row above it, a pull-down on
+    /// the Mac and a dialog elsewhere.
+    @ViewBuilder private var linkRoleControl: some View {
+        let label = loc[.share_link_role]
+        let value = loc[shareLinkRoleTitleKey(viewModel.linkRole ?? .reader)]
+        let row = ShareLinkRoleRow(label: label, value: value)
+        Group {
+            if DocsPlatform.isMac {
+                Menu {
+                    linkRoleButtons
+                } label: {
+                    row
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            } else {
+                Button {
+                    isChoosingLinkRole = true
+                } label: {
+                    row
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
+        .accessibilityInputLabels([value, label])
     }
 
     private var visibleLinkReachLabel: String {
@@ -512,6 +593,43 @@ struct ShareLinkAccessRow: View {
                     .foregroundStyle(theme.colors.textTertiary)
             }
             Spacer(minLength: DocsSpacing.spaceXS)
+            MaterialSymbol(.unfold_more, size: 22)
+                .foregroundStyle(theme.colors.gray300)
+        }
+        .padding(.horizontal, DocsSpacing.spaceSM)
+        .padding(.vertical, DocsSpacing.spaceXS)
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .background(theme.colors.surfaceSunken)
+        .overlay(
+            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
+        .contentShape(Rectangle())
+    }
+}
+
+/// What people with the link can do, on the same bordered ground as `ShareLinkAccessRow`.
+private struct ShareLinkRoleRow: View {
+    @Environment(\.docsTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let label: String
+    let value: String
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: DocsSpacing.spaceXS))
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            layout {
+                Text(label)
+                    .foregroundStyle(theme.colors.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(value)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(theme.colors.textBrand)
+            }
+            .font(DocsFont.subhead)
             MaterialSymbol(.unfold_more, size: 22)
                 .foregroundStyle(theme.colors.gray300)
         }

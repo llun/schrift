@@ -84,7 +84,7 @@ extension DocsAPIClient {
         try await get("documents/\(documentID.uuidString.lowercased())/invitations/")
     }
 
-    func createInvitation(documentID: UUID, email: String, role: DocumentRole) async throws -> Invitation {
+    public func createInvitation(documentID: UUID, email: String, role: DocumentRole) async throws -> Invitation {
         let body = try JSONEncoder().encode(InvitationCreateRequest(email: email, role: role.rawValue))
         return try await send(
             path: "documents/\(documentID.uuidString.lowercased())/invitations/", method: "POST", body: body)

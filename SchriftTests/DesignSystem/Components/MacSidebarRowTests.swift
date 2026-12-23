@@ -54,6 +54,27 @@ final class MacSidebarRowTests: XCTestCase {
         }
     }
 
+    /// Search matches and the formatting bar's active buttons: seen on the page, and still readable.
+    func testTheAccentTintIsVisibleAndReadableOnMistAndPaper() {
+        for theme in [AppTheme.mist, .paper] {
+            for isDark in [false, true] {
+                let palette = DocsPalette(theme: theme, isDark: isDark)
+                let name = "\(theme) \(isDark ? "dark" : "light")"
+                XCTAssertGreaterThanOrEqual(contrastRatio(palette.accentTint, palette.surfacePage), 1.17, name)
+                XCTAssertGreaterThanOrEqual(contrastRatio(palette.textBrand, palette.accentTint), 4.5, name)
+                XCTAssertGreaterThanOrEqual(contrastRatio(palette.textPrimary, palette.accentTint), 7, name)
+                XCTAssertGreaterThanOrEqual(contrastRatio(palette.textSecondary, palette.accentTint), 4, name)
+            }
+        }
+    }
+
+    /// Profile's title heads its column only where the column is narrower than the screen.
+    func testProfileTitlesItsColumnOnAWideIPadOnly() {
+        XCTAssertTrue(profileTitlesColumn(isMac: false, sizeClass: .regular))
+        XCTAssertFalse(profileTitlesColumn(isMac: false, sizeClass: .compact))
+        XCTAssertFalse(profileTitlesColumn(isMac: true, sizeClass: .regular))
+    }
+
     /// The hairline that separates the sidebar from the page.
     func testTheSidebarHairlineIsVisibleAgainstThePage() {
         XCTAssertGreaterThanOrEqual(contrastRatio(DocsColorHex.borderDefault, DocsColorHex.surfacePage), 1.2)

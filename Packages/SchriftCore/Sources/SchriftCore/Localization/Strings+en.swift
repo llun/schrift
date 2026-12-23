@@ -150,7 +150,7 @@ public enum Strings_en {
         .server_unsupported: "This server needs Docs 6 or later",
 
         // Reauthentication
-        .reauth_title: "Session expired",
+        .reauth_title: "Sign in again",
         .reauth_error_sign_in_failed: "Sign-in couldn't be confirmed. Please try again.",
 
         // Options sheet
@@ -184,12 +184,17 @@ public enum Strings_en {
 
         // Share sheet
         .share_title: "Share",
-        .share_invite_placeholder: "Invite by name",
+        .share_invite_placeholder: "Invite by name or email",
         .share_members_one: "Shared with %d person",
         .share_members_other: "Shared with %d people",
         .share_add_people: "Add people",
         .share_invite_role_title: "Invite %@",
         .share_no_people_found: "No people found",
+        .share_invite_email_hint: "They get an email with a link to this document",
+        .share_link_role: "People with the link can",
+        .share_link_role_read: "Read",
+        .share_link_role_comment: "Comment",
+        .share_link_role_edit: "Edit",
         .share_link_parameters: "Link access",
         .share_change_link_access: "Link access",
         .share_copy_link: "Copy link",
@@ -440,9 +445,9 @@ public enum Strings_en {
         .native_editor_column_move_right: "Move column right",
         .native_editor_math: "Math",
         .native_editor_diagram: "Diagram",
-        .native_editor_math_source: "Math source",
-        .native_editor_diagram_source: "Diagram source",
-        .native_editor_source_empty: "Empty source",
+        .native_editor_math_source: "Math text",
+        .native_editor_diagram_source: "Diagram text",
+        .native_editor_source_empty: "Nothing here yet",
         .native_editor_open_math_source: "Open math source",
         .native_editor_source_gone: "This source is no longer in the document.",
         .native_editor_chip_page: "Page",
@@ -529,7 +534,7 @@ public enum Strings_en {
         .account_full_name: "Full name",
         .account_section_signin: "Sign-in",
         .account_signin_footer:
-            "You're signed in with your web session. Schrift connects using your browser cookie and never stores your password.",
+            "You're signed in through your server's sign-in page. Schrift never sees or stores your password.",
         .account_email: "Email",
         .account_manage_on_web: "Manage account on the web",
         .account_unavailable_title: "Account unavailable",
