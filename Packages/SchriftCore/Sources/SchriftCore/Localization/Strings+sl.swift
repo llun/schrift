@@ -320,6 +320,12 @@ enum Strings_sl {
         .editor_format_undo: "Razveljavi",
         .editor_format_redo: "Uveljavi",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Slog besedila",
+        .editor_format_turn_into: "Pretvori v",
+        .editor_format_insert: "Vstavi",
+        .editor_format_more: "Več",
+
         // Editor - link editor sheet
         .editor_link_add_title: "Dodaj povezavo",
         .editor_link_edit_title: "Uredi povezavo",

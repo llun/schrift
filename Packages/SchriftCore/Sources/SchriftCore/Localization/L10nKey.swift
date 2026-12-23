@@ -344,8 +344,14 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_format_attach = "editor.format.attach"  // "Attach"
     case editor_format_indent = "editor.format.indent"  // "Indent"
     case editor_format_outdent = "editor.format.outdent"  // "Outdent"
-    case editor_format_undo = "editor.format.undo"  // "Undo" — where the bar offers one (iPhone/iPad)
+    case editor_format_undo = "editor.format.undo"  // "Undo" — the bar's, or the iPad's toolbar's
     case editor_format_redo = "editor.format.redo"  // "Redo"
+    // The bar's "Aa" menu: the slash menu's types and inserts over one list (see
+    // `NativeTextStyleMenu`), and the same submenus in the Mac's Format menu.
+    case editor_format_style = "editor.format.style"  // "Text style"
+    case editor_format_turn_into = "editor.format.turn_into"  // "Turn into"
+    case editor_format_insert = "editor.format.insert"  // "Insert"
+    case editor_format_more = "editor.format.more"  // "More"
 
     // Editor - link editor sheet
     case editor_link_add_title = "editor.link.add_title"  // "Add link"

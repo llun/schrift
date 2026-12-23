@@ -719,12 +719,13 @@ final class DocumentEngine {
             }
             caret = { start(command.blockID) }
         case .blockType(let type, let props, let removing):
-            // The slash menu and a markdown typing shortcut: a paragraph becomes
-            // one of its block types, the "/query" or markdown prefix removed in
-            // the same transaction (BlockNote clears the query, then
-            // `updateBlock`s the now-empty block). `props` are the new type's
-            // own overrides (a heading's level, a code block's language).
-            guard node == "paragraph", Self.slashTypes.contains(type),
+            // A prose block becomes one of the slash menu's types, the "/query" or markdown
+            // prefix removed in the same transaction (BlockNote clears the query, then
+            // `updateBlock`s the now-empty block). Both the slash menu and the formatting
+            // bar's style menu reach it; a markdown shortcut only ever starts at a paragraph.
+            // `props` are the new type's own overrides (a heading's level, a code block's
+            // language).
+            guard Self.slashTypes.contains(node), Self.slashTypes.contains(type),
                 props.allSatisfy({ Self.isPropEdit($0, on: type) }),
                 Self.isBoundary(removing.lowerBound, in: units), Self.isBoundary(removing.upperBound, in: units),
                 let item = builder.index.entries[command.blockID]?.containerItem

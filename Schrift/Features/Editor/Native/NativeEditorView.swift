@@ -455,6 +455,8 @@ struct NativeEditorView: View {
             // text, as does one of an open column editor's own: the marks would reach a selection
             // nobody is looking at. A table's text view and a column's do take them (B14).
             .focusedSceneValue(\.canFormatDocument, canFormatDocument)
+            // The Mac's Format menu marks the caret block's own type, where the bar's "Aa" menu can.
+            .focusedSceneValue(\.documentStyleItemID, canFormatDocument ? session.input?.caretStyleItemID : nil)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: isEditing, initial: false) { _, editing in
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
@@ -879,6 +881,43 @@ func formattingBarLetterSize(scaled: CGFloat, circle: CGFloat = DocsSpacing.cont
     min(scaled, circle - DocsSpacing.spaceBase)
 }
 
+/// Where Undo and Redo sit: in the bar's row, except on a regular-width iPad, where they move up
+/// beside Done (the bar is a thumb's reach away there, and the navigation bar has room). The Mac
+/// keeps the Edit menu's ⌘Z and neither surface.
+func nativeHistorySurfaces(isMac: Bool, sizeClass: UserInterfaceSizeClass?) -> (bar: Bool, toolbar: Bool) {
+    guard !isMac else { return (bar: false, toolbar: false) }
+    return sizeClass == .regular ? (bar: false, toolbar: true) : (bar: true, toolbar: false)
+}
+
+/// Undo and Redo as the navigation bar's pair: the bar's own two buttons, kept in step with the
+/// same history flags, for where the bar is out of reach.
+struct NativeHistoryToolbarPair: View {
+    let input: NativeInputCoordinator
+    let loc: LocalizationStore
+
+    var body: some View {
+        HStack(spacing: DocsSpacing.spaceXS) {
+            button("undo", .editor_format_undo, icon: .undo, enabled: input.canUndo) { _ = input.undo() }
+            // No redo glyph in the bundled icon subset: the undo arrow turned round.
+            button("redo", .editor_format_redo, icon: .undo, flipped: true, enabled: input.canRedo) {
+                _ = input.redo()
+            }
+        }
+    }
+
+    private func button(
+        _ id: String, _ label: L10nKey, icon: MaterialIcon, flipped: Bool = false, enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) { ToolbarIcon(icon, flipped: flipped) }
+            .buttonBorderShape(.circle)
+            .disabled(!enabled)
+            .accessibilityLabel(loc[label])
+            .accessibilityInputLabels([loc[label]])
+            .accessibilityIdentifier("nativeEditor.format.\(id)")
+    }
+}
+
 /// The native editor's formatting bar: the shared tokens and labels over the
 /// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
@@ -994,7 +1033,8 @@ struct NativeFormattingBar: View {
 
     private var items: some View {
         HStack(spacing: DocsSpacing.space4xs) {
-            // The block menu and Attach first: they act on the block, the rest on text.
+            style
+            // The block menu and Attach after it: they act on the block, the rest on text.
             button(id: "block", label: loc[.native_editor_block_actions], isOn: false) {
                 showsBlockMenu = true
             } glyph: {
@@ -1035,11 +1075,37 @@ struct NativeFormattingBar: View {
                 MaterialSymbol(.format_indent_increase, size: 20, scales: false)
             }
             // iPhone and iPad have no menu bar or ⌘Z: a block, a table row or a whole selection
-            // deleted in one command would otherwise have no way back but the shake gesture.
-            if !DocsPlatform.isMac {
+            // deleted in one command would otherwise have no way back but the shake gesture. A
+            // regular-width iPad has the room to move them up beside Done instead.
+            if nativeHistorySurfaces(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass).bar {
                 history
             }
         }
+    }
+
+    /// The style menu: the slash menu's types and inserts over one native menu, so a block can be
+    /// converted from anywhere in it rather than from an empty paragraph typed "/".
+    private var style: some View {
+        MacHoverControl(label: loc[.editor_format_style]) { isHovered in
+            Menu {
+                NativeTextStyleMenuContent(input: input)
+                    .environment(loc)
+            } label: {
+                circle(isOn: false, isHovered: isHovered) { Text(verbatim: "Aa") }
+            }
+            .modifier(MacPlainMenu())
+        }
+        .accessibilityValue(currentStyleTitle)
+        .accessibilityIdentifier("nativeEditor.format.style")
+        // No selection: no command converts several blocks at once.
+        .disabled(!input.canApplyStyle)
+    }
+
+    /// The current type's own name, for VoiceOver; empty where the block is not one of the menu's.
+    private var currentStyleTitle: String {
+        NativeInputCoordinator.slashItems
+            .first { $0.id == input.caretStyleItemID }
+            .map { loc[$0.titleKey] } ?? ""
     }
 
     /// Undo and Redo, enabled from the editor's history — the same state UIKit's own undo route

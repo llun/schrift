@@ -315,6 +315,12 @@ enum Strings_de {
         .editor_format_undo: "Rückgängig",
         .editor_format_redo: "Wiederholen",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Textstil",
+        .editor_format_turn_into: "Umwandeln in",
+        .editor_format_insert: "Einfügen",
+        .editor_format_more: "Mehr",
+
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",
         .editor_link_edit_title: "Link bearbeiten",

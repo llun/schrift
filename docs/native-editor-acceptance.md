@@ -172,6 +172,13 @@ iPhone/iPad) using a Release/TestFlight build before a release:
      ten images and videos, each its own block at the caret; File, Audio and PDF insert after the
      paragraph or in place of an empty one and open the inspector), and `[[` / `@` pickers;
      verify hardware keyboard undo/redo.
+   - Tap the `Aa` style circle in the bar: **Turn into** marks the caret block's current type,
+     converting a heading into Text (and back into a list) keeps its text and caret as one undo
+     step, and **Insert** puts a divider, table or media block after a paragraph with text and in
+     place of an empty one; the same entries are under the Mac's Format menu. Nothing happens
+     from a table cell, in Reading mode, mid-composition or with a selection. On a regular-width
+     iPad the bar has no Undo/Redo and the pair sits beside Done (and in the column editor's bar);
+     on iPhone they are in the bar.
    - Type a markdown prefix at a paragraph's start (`# `, `## `, `### `, `- `, `* `, `+ `, `1. `,
      `1) `, `[] `, `[ ] `, `[x] `, `> `) and verify the block converts with the prefix removed and
      the caret at the start; `#### ` and a prefix typed mid-line stay literal. Type a

@@ -313,6 +313,12 @@ enum Strings_nl {
         .editor_format_undo: "Ongedaan maken",
         .editor_format_redo: "Opnieuw",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Tekststijl",
+        .editor_format_turn_into: "Omzetten in",
+        .editor_format_insert: "Invoegen",
+        .editor_format_more: "Meer",
+
         // Editor - link editor sheet
         .editor_link_add_title: "Link toevoegen",
         .editor_link_edit_title: "Link bewerken",

@@ -417,6 +417,7 @@ struct ColumnEditorScreen: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(ImageLoader.self) private var images: ImageLoader?
     @Environment(VideoPosterLoader.self) private var posters: VideoPosterLoader?
     @Environment(AttachmentLoader.self) private var attachments: AttachmentLoader?
@@ -428,6 +429,16 @@ struct ColumnEditorScreen: View {
                 .navigationTitle(String(format: loc[.native_editor_columns], model.columns.count))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    // The pair a regular-width iPad moves out of the formatting bar (see
+                    // `nativeHistorySurfaces`); the column editor is always editing.
+                    if nativeHistorySurfaces(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass).toolbar,
+                        let input = model.activeSession?.input
+                    {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            NativeHistoryToolbarPair(input: input, loc: loc)
+                        }
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(loc[.editor_action_done]) { model.close() }
                             .accessibilityIdentifier("nativeEditor.columns.done")
