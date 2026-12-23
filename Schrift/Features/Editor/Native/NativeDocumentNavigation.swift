@@ -234,12 +234,15 @@ final class NativeDocumentNavigation {
     /// (a tap, Next or Previous), once until it closes; following a query
     /// as it is typed only scrolls to the group's card (PR12c review).
     @discardableResult
-    func jump(to target: EditorScrollTarget, deliberate: Bool = true) async -> Bool {
+    func jump(
+        to target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+    ) async -> Bool {
+        let movesVoiceOver = deliberate && movesVoiceOver && voiceOverEnabled()
         guard let textView, let surface else { return false }
         switch target {
         case .header:
             textView.setContentOffset(CGPoint(x: 0, y: -textView.adjustedContentInset.top), animated: false)
-            if deliberate, voiceOverEnabled() {
+            if movesVoiceOver {
                 if let first = surface.blocks.first(where: { !surface.isHidden(blockID: $0.id) }) {
                     moveVoiceOverPosition(toBlock: first.id, in: textView, surface: surface)
                 } else {
@@ -250,7 +253,7 @@ final class NativeDocumentNavigation {
         case .trailer:
             guard let last = surface.blocks.last else { return false }
             let scrolled = textView.scroll(toBlock: last.id, surface: surface)
-            if scrolled, deliberate, voiceOverEnabled() {
+            if scrolled, movesVoiceOver {
                 moveVoiceOverPosition(toBlock: last.id, in: textView, surface: surface)
             }
             return scrolled
@@ -272,7 +275,7 @@ final class NativeDocumentNavigation {
             // placed only now.
             applyHighlight()
             let scrolled = textView.scroll(toBlock: blockID, surface: surface)
-            if scrolled, deliberate, voiceOverEnabled() {
+            if scrolled, movesVoiceOver {
                 moveVoiceOverPosition(toBlock: blockID, in: textView, surface: surface)
             }
             return scrolled

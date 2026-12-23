@@ -456,7 +456,7 @@ struct NativeEditorView: View {
                 closesOutline: outlineClosesOutline,
                 onFindShortcut: { presentOutline(focusingFind: true) },
                 // A find step keeps VoiceOver on the sheet's buttons, which say which match it is.
-                onScroll: { target in jump(target, deliberate: target == .header) },
+                onScroll: { target in jump(target, movesVoiceOver: target == .header) },
                 onAppear: {
                     session.navigation.isOutlinePresented = true
                     onOutlineAppear?()
@@ -717,9 +717,13 @@ extension NativeEditorView {
     }
 
     /// A heading, a find match or the title: the reader chose where to be.
-    fileprivate func jump(_ target: EditorScrollTarget, deliberate: Bool = true) {
+    fileprivate func jump(
+        _ target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+    ) {
         session.navigation.noteDeliberateJump()
-        Task { await session.navigation.jump(to: target, deliberate: deliberate) }
+        Task {
+            await session.navigation.jump(to: target, deliberate: deliberate, movesVoiceOver: movesVoiceOver)
+        }
     }
 
     /// The "Back to top" offer after a restore, over the native text.
