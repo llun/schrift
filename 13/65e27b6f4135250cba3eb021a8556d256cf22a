@@ -1,0 +1,63 @@
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_f32a492b61c895 1469
+  s_7eb763542eb580::t_6c495d519f1424 30-32,239,1379,1430-1432,1440-1441,1445-1447,1463-1468,1470-1471,1474-1483,1491,1498-1504,1533-1536,1557-1559,1572,1578-1579,1590-1592,1605,1611-1612,1619-1634,1654-1658,1661-1667,1673-1674,1681-1687,1697-1698
+SchriftTests/Features/Editor/Native/NativeInlineObjectTests.swift
+  s_7eb763542eb580::t_9e11bb383b2012 1936-1997
+  s_7eb763542eb580::t_75f6f893a957e8 1911-1935,1998-2002
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchReaderModel.swift
+  s_7eb763542eb580::t_7ad675d80f5422 104-196
+Schrift/Features/Editor/DocumentChildrenCacheStore.swift
+  s_7eb763542eb580::t_6332bf9b0055ba 2,34-36,130-131,158-159
+Schrift/Features/Editor/EditorView.swift
+  s_7eb763542eb580::t_6c0c4b3fe7bdbe 578-587,589-594,596,598-624,626-628,633-634,636-643,665-669
+Schrift/Features/Editor/EditorViewModel.swift
+  s_7eb763542eb580::t_a9d024a918dadc 55-56,1070-1096,1104-1107
+Schrift/Features/Editor/ImageCacheStore.swift
+  s_7eb763542eb580::t_438bf0d2dbf4a7 4,50,52-56,58,72,77-79,86-90,93-99,102-105,108-109,112-128,139-145,148-154,162-165,168-183
+Schrift/Features/Editor/ImageLoader.swift
+  s_7eb763542eb580::t_95bb9d71f6b794 218-230
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_7eb763542eb580::t_69d52e717447d5 24,323-324,327-338,342-343
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_e56da2cae8a8e0 582,594
+Schrift/Features/Editor/Native/NativeTextSurface.swift
+  s_7eb763542eb580::t_f846a1c298d42a 738-740,744,748,751
+Schrift/Features/Editor/VideoPosterLoader.swift
+  s_7eb763542eb580::t_da4e7a9ace5e05 190,201,310-329,428-434,441-452
+Schrift/Features/Home/DocumentCacheStore.swift
+  s_7eb763542eb580::t_5de2f4e9b79f54 2-22,48-55,67,254-261,265-267,296-297
+SchriftTests/Core/Watch/WatchReaderTests.swift
+  s_7eb763542eb580::t_8b0d0452b147a1 86-109
+SchriftTests/Features/Editor/EditorLoadingPlaceholderTests.swift
+  s_7eb763542eb580::t_684e434f8ff654 54-71
+SchriftTests/Features/Editor/ImageCacheStoreTests.swift
+  s_7eb763542eb580::t_c38d58ef4b3525 69-94
+SchriftTests/Features/Editor/ImageLoaderTests.swift
+  s_7eb763542eb580::t_df368957db9ccb 504-516
+SchriftTests/Features/Editor/Native/NativeEmptyPageHintTests.swift
+  s_7eb763542eb580::t_97e2a021707964 2,225-309
+SchriftTests/Features/Editor/Native/VideoPosterTests.swift
+  s_7eb763542eb580::t_41ee4982c9c435 908-936
+SchriftTests/Features/Home/DocumentCacheStoreTests.swift
+  s_7eb763542eb580::t_cf1eadc20219e0 368-408
+SchriftWatch/WatchReaderView.swift
+  s_7eb763542eb580::t_6a47dd423524fc 12,21-24,85-86,90,95,103,108,114,149-151,164
+docs/standards/persistence.md
+  s_7eb763542eb580::t_a84f2eadc7d4ea 37-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1365e27b6f4135250cba3eb021a8556d256cf22a",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
