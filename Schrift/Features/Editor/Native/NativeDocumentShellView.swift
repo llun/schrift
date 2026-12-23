@@ -511,8 +511,7 @@ struct NativeDocumentShellView: View {
             .onChange(of: linkRole) { _, linkRole in shareViewModel.linkRole = linkRole }
             .onChange(of: nativeOpen.serverLink) { _, link in
                 guard let link else { return }
-                shareViewModel.linkReach = link.reach
-                shareViewModel.linkRole = link.role
+                shareViewModel.adoptServerLink(reach: link.reach, role: link.role)
             }
             // The lists beside the page draw its link access too.
             .onChange(of: shareViewModel.linkReach) { _, linkReach in

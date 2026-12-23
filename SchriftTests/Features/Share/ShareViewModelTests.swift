@@ -172,6 +172,20 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorKey)
     }
 
+    func testTheServersLinkAccessIsAdoptedUntilItIsChangedHere() async {
+        let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
+        viewModel.adoptServerLink(reach: .public, role: .editor)
+        XCTAssertEqual(viewModel.linkReach, .public)
+        XCTAssertEqual(viewModel.linkRole, .editor)
+
+        let responseBody = #"{"link_reach": "authenticated", "link_role": "reader"}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: responseBody, error: nil) }
+        await viewModel.updateLinkConfiguration(reach: .authenticated, role: .reader)
+        viewModel.adoptServerLink(reach: .public, role: .editor)
+        XCTAssertEqual(viewModel.linkReach, .authenticated, "a late answer does not undo the change")
+        XCTAssertEqual(viewModel.linkRole, .reader)
+    }
+
     func testCancelledLoadDoesNotClaimTheMembersFailedToLoad() async {
         let viewModel = makeViewModel()
         MockURLProtocol.stubHandler = { _ in

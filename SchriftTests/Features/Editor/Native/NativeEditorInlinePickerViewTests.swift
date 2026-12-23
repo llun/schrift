@@ -218,6 +218,13 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         XCTAssertNotNil(open.serverLink, "Share starts from the server's link access, not the row's")
         open.close()
         XCTAssertFalse(open.canMention, "close() resets canMention")
+        XCTAssertNil(open.serverLink, "close() forgets the answer")
+
+        // The page now has a copy here, which opens first and asks the server after.
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true, canMention: false)
+        for _ in 0..<200 where open.serverLink == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(open.serverLink, .init(reach: .restricted, role: .reader))
+        open.close()
 
         // 2. Server answers abilities.mention = false (overrides true pinRow).
         let env2 = makeEnv(userID: owner)

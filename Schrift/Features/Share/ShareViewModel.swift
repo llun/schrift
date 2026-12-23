@@ -44,6 +44,7 @@ final class ShareViewModel {
             && errorKey != .share_error_search
     }
     private var hasLoadedMembers = false
+    private var hasChangedLink = false
     /// The trimmed query whose search last completed successfully; reset whenever a new search
     /// starts, clears or fails so a newer text never inherits an older query's empty state.
     private var completedSearchQuery: String?
@@ -154,8 +155,17 @@ final class ShareViewModel {
         return .removedSelf(pageIsStillReadable: linkReach != .restricted)
     }
 
+    /// The server's link access, read when the page opened. An answer asked for before a change
+    /// made here can land after it, so once the link was changed here the change stands.
+    func adoptServerLink(reach: LinkReach, role: LinkRole?) {
+        guard !hasChangedLink else { return }
+        linkReach = reach
+        linkRole = role
+    }
+
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
         isSaving = true
+        hasChangedLink = true
         defer { isSaving = false }
         if errorKey == .share_error_update_link { errorKey = nil }
         do {

@@ -1141,6 +1141,7 @@ final class NativeEditorOpen {
             let askAbility = canUpdate || (session.input == nil && rowCanUpdate)
             let ability = askAbility ? await Self.serverAbility(viewModel) : nil
             guard isCurrent() else { return }
+            if let link = ability?.link { serverLink = link }
             if ability?.writer == false {
                 // The row was stale: every surface of the scope stops writing
                 // (a key typed meanwhile becomes a recovery entry) and no socket opens.
@@ -1655,6 +1656,7 @@ final class NativeEditorOpen {
     func close() {
         activeViewModel = nil
         isOpen = false
+        serverLink = nil
         canUpdate = false
         rowCanUpdate = false
         canMention = false
