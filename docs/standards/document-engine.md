@@ -1171,7 +1171,9 @@ classic-editor fallback.
   replica) does not jump until the next refresh; it then `reveal`s the toggles above its
   target (view state) and scrolls with `NativeTextView.scroll(toBlock:surface:)`, which
   relocates TextKit's viewport rather than laying out the document. A jump never writes the
-  replica or moves the selection. Closing the sheet with a caret in an early paragraph does not
+  replica; it leaves the selection alone unless VoiceOver is running on a deliberate jump (a tapped
+  heading or title, not a find step), when it moves the selection to the target block's start and posts a layout-changed notification to
+  the text view without raising the keyboard. Closing the sheet with a caret in an early paragraph does not
   scroll the jump back to the caret (UIKit hands focus back without a selection change);
   `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks what it stepped to (B4).** A step — and every change of the query, not only one that moves to another block — also
   tints the matched word: `findMatchRange` is its UTF-16 range in the block's displayed text (the

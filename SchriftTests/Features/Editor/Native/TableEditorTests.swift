@@ -219,6 +219,23 @@ final class TableEditorTests: NativeEditingTestCase {
         XCTAssertNil(editor.cellSession)
     }
 
+    /// A cell that starts with "/" has no slash menu to show, so its keys stay the table's.
+    func testASlashInACellKeepsTheTablesKeys() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let input = try XCTUnwrap(table.input)
+        editor.activate(TableGrid.CellRef(row: 0, index: 0), caret: .start)
+        for ch in ["/", "h"] { table.textView.insertText(ch) }
+        await table.settle()
+        XCTAssertEqual(input.slashMenuQuery, "h", "the caret is after a slash query")
+        XCTAssertNil(input.slashMenu)
+        for key: NativeInlinePickerKey in [.up, .down, .escape] { XCTAssertFalse(input.claimsInlinePickerKey(key)) }
+        XCTAssertTrue(input.insertNewline())
+        XCTAssertEqual(editor.active, TableGrid.CellRef(row: 1, index: 0), "Return moves to the cell below")
+    }
+
     func testTheGridLaysOutSpansWidthsAndTheActiveCell() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
         addTeardownBlock { await harness.close() }
@@ -1487,6 +1504,79 @@ extension TableEditorTests {
             guard let expected = expectedCellColour(mist, ref) else { continue }
             assertColour(cellView.backgroundColor, is: expected, "cell \(ref.row), \(ref.index) is Mist's")
         }
+    }
+
+    func testActivatePostsLayoutChangedWithLabelledTextViewAndHeaderTrait() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+
+        var layoutTargets: [ObjectIdentifier?] = []
+        editor.postAccessibilityLayoutChange = { target in
+            layoutTargets.append(target.map { ObjectIdentifier($0 as AnyObject) })
+        }
+
+        // Row 0 in the styled fixture is a header row.
+        XCTAssertTrue(editor.activate(TableGrid.CellRef(row: 0, index: 1)))
+        XCTAssertEqual(layoutTargets, [ObjectIdentifier(table.textView)])
+        XCTAssertEqual(table.textView.accessibilityLabel, "Row 1, column 2")
+        XCTAssertTrue(table.textView.accessibilityTraits.contains(.header))
+        XCTAssertEqual(table.textView.accessibilityRowRange(), NSRange(location: 0, length: 1))
+        XCTAssertEqual(table.textView.accessibilityColumnRange(), NSRange(location: 1, length: 1))
+
+        // Row 1 is a body row: header trait is removed and label updates.
+        XCTAssertTrue(editor.activate(TableGrid.CellRef(row: 1, index: 0)))
+        XCTAssertEqual(layoutTargets, [ObjectIdentifier(table.textView), ObjectIdentifier(table.textView)])
+        XCTAssertEqual(table.textView.accessibilityLabel, "Row 2, column 1")
+        XCTAssertFalse(table.textView.accessibilityTraits.contains(.header))
+        XCTAssertEqual(table.textView.accessibilityRowRange(), NSRange(location: 1, length: 1))
+        XCTAssertEqual(table.textView.accessibilityColumnRange(), NSRange(location: 0, length: 1))
+    }
+
+    func testColorMenusMarkActiveColorAndExposeAccessibilityValue() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+
+        // In "styled", cell (1, 0) has backgroundColor="green" and textColor="default".
+        editor.activate(TableGrid.CellRef(row: 1, index: 0))
+        let cell0Menus = editor.menuElements("cell").compactMap { $0 as? UIMenu }
+        let cell0Text = try XCTUnwrap(
+            cell0Menus.first { $0.title == Strings_en.table[.native_editor_format_text_color] })
+        let cell0Bg = try XCTUnwrap(
+            cell0Menus.first { $0.title == Strings_en.table[.native_editor_format_background_color] })
+        XCTAssertEqual(cell0Text.accessibilityValue, Strings_en.table[.native_editor_color_default])
+        XCTAssertEqual(cell0Text.subtitle, Strings_en.table[.native_editor_color_default])
+        XCTAssertEqual(
+            cell0Text.children.compactMap { $0 as? UIAction }.filter { $0.state == .on }.map(\.title),
+            [Strings_en.table[.native_editor_color_default]!])
+        XCTAssertEqual(cell0Bg.accessibilityValue, Strings_en.table[.native_editor_color_green])
+        XCTAssertEqual(cell0Bg.subtitle, Strings_en.table[.native_editor_color_green])
+        XCTAssertEqual(
+            cell0Bg.children.compactMap { $0 as? UIAction }.filter { $0.state == .on }.map(\.title),
+            [Strings_en.table[.native_editor_color_green]!])
+
+        // Row 1 has mixed backgrounds (green, default, default): no item checked, accessibilityValue nil.
+        let row1Bg = try XCTUnwrap(
+            editor.menuElements("row").compactMap { $0 as? UIMenu }.first {
+                $0.title == Strings_en.table[.native_editor_format_background_color]
+            })
+        XCTAssertNil(row1Bg.accessibilityValue)
+        XCTAssertNil(row1Bg.subtitle)
+        XCTAssertTrue(row1Bg.children.compactMap { $0 as? UIAction }.allSatisfy { $0.state == .off })
+
+        // Cell (1, 1) has textColor="red" and backgroundColor="default".
+        editor.activate(TableGrid.CellRef(row: 1, index: 1))
+        let cell1Text = try XCTUnwrap(
+            editor.menuElements("cell").compactMap { $0 as? UIMenu }.first {
+                $0.title == Strings_en.table[.native_editor_format_text_color]
+            })
+        XCTAssertEqual(cell1Text.accessibilityValue, Strings_en.table[.native_editor_color_red])
+        XCTAssertEqual(cell1Text.subtitle, Strings_en.table[.native_editor_color_red])
+        XCTAssertEqual(
+            cell1Text.children.compactMap { $0 as? UIAction }.filter { $0.state == .on }.map(\.title),
+            [Strings_en.table[.native_editor_color_red]!])
     }
 }
 

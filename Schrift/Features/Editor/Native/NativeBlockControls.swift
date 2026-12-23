@@ -602,9 +602,10 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             if attributes[.nativeToggle] as? Bool == true {
                 visibleToggles.insert(id)
                 let midY = fragment.firstLineMetrics?.midY ?? frame.height / 2
-                let size = DocsSpacing.rowMinHeight
+                let size = Self.toggleButtonSize(traits: traits)
                 let button = toggleButtons[id] ?? makeToggle(id)
-                configure(toggle: button, expanded: surface?.isExpanded(id) == true)
+                configure(
+                    toggle: button, expanded: surface?.isExpanded(id) == true, summary: blockTextSummary(for: id))
                 let inset = CGFloat(attributes[.nativeDepth] as? Int ?? 0) * gutter(textView)
                 button.frame = CGRect(
                     x: lead + inset + (indent - inset) / 2 - size / 2, y: frame.minY + midY - size / 2, width: size,
@@ -613,10 +614,10 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             if enabled, let type = fragment.blockType, MediaBlock.isMediaLike(type), let card = attachmentView(id) {
                 visibleMedia.insert(id)
                 let button = mediaOptionButtons[id] ?? makeMediaOptions(id)
-                button.accessibilityLabel = labels.mediaOptions
+                configure(mediaOptions: button, summary: card.content.label)
                 // The card's top trailing corner, over the card.
                 let cardFrame = card.convert(card.bounds, to: textView)
-                let size = DocsSpacing.rowMinHeight
+                let size = Self.mediaOptionsButtonSize(traits: traits)
                 button.frame = CGRect(x: cardFrame.maxX - size, y: cardFrame.minY, width: size, height: size)
                 textView.bringSubviewToFront(button)
             }
@@ -624,10 +625,11 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             case "checkListItem":
                 visibleChecks.insert(id)
                 let midY = fragment.firstLineMetrics?.midY ?? frame.height / 2
-                let size = DocsSpacing.rowMinHeight
+                let size = Self.checkboxButtonSize(traits: traits)
                 let button = checkboxes[id] ?? makeCheckbox(id)
                 configure(
-                    checkbox: button, checked: attributes[.nativeChecked] as? Bool == true, enabled: checkboxEnabled)
+                    checkbox: button, checked: attributes[.nativeChecked] as? Bool == true, enabled: checkboxEnabled,
+                    summary: blockTextSummary(for: id))
                 // The gutter after the depth's indent (PR06a).
                 let inset = CGFloat(attributes[.nativeDepth] as? Int ?? 0) * gutter(textView)
                 button.frame = CGRect(
@@ -637,7 +639,9 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
                 visibleCode.insert(id)
                 let language = attributes[.nativeCodeLanguage] as? String ?? "text"
                 let button = languageButtons[id] ?? makeLanguageButton(id)
-                configure(language: button, blockID: id, language: language, enabled: enabled)
+                configure(
+                    language: button, blockID: id, language: language, enabled: enabled,
+                    summary: blockTextSummary(for: id))
                 let header = (attributes[.paragraphStyle] as? NSParagraphStyle)?.paragraphSpacingBefore ?? 0
                 let top = frame.minY + (fragment.firstLineMetrics?.minY ?? header) - header
                 let width = (layout.textContainer?.size.width ?? frame.width) - indent
@@ -683,22 +687,49 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         }
     }
 
+    /// Combines a control's plain action name with a short summary of its block
+    /// so VoiceOver can distinguish repeated buttons across a list.
+    static func controlAccessibilityLabel(action: String, summary: String?) -> String {
+        guard let summary, !summary.isEmpty, summary != action else { return action }
+        return "\(action), \(summary)"
+    }
+
+    /// Checkbox button size: grows with the Dynamic Type checkbox glyph, never under 44 pt.
+    static func checkboxButtonSize(traits: UITraitCollection) -> CGFloat {
+        let glyphSize = UIFontMetrics(forTextStyle: .body).scaledValue(
+            for: EditorBlockMetrics.checkboxSize, compatibleWith: traits)
+        return max(DocsSpacing.rowMinHeight, ceil(glyphSize))
+    }
+
+    /// Toggle button size: grows with the Dynamic Type disclosure glyph, never under 44 pt.
+    static func toggleButtonSize(traits: UITraitCollection) -> CGFloat {
+        let glyphSize = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 24, compatibleWith: traits)
+        return max(DocsSpacing.rowMinHeight, ceil(glyphSize))
+    }
+
+    /// Media-options button size: grows with the glyph so both the button and its dark
+    /// capsule disc (inset by `space2xs`) stay wider than the glyph, never under 44 pt.
+    static func mediaOptionsButtonSize(traits: UITraitCollection) -> CGFloat {
+        let glyphSize = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 20, compatibleWith: traits)
+        let discSize = ceil(glyphSize) + 2 * DocsSpacing.space2xs
+        return max(DocsSpacing.rowMinHeight, discSize + 2 * DocsSpacing.space2xs)
+    }
+
+    private func blockTextSummary(for blockID: String) -> String? {
+        guard let surface, let position = surface.rangeIndex.position(for: blockID),
+            surface.blocks.indices.contains(position)
+        else { return nil }
+        return NativeBlockDragAnnouncement.textSummary(of: surface.blocks[position], labels: labels)
+    }
+
     private func attachmentView(_ blockID: String) -> NativeAttachmentView? {
         attachmentViews.allObjects.first { $0.content.blockID == blockID && $0.window != nil && $0.superview != nil }
     }
 
     /// A media card's Options button: "⋯" on a dark disc, legible over a photo,
-    /// with a 44 pt target. A tap opens the block's inspector.
+    /// at least a 44 pt target. A tap opens the block's inspector.
     private func makeMediaOptions(_ blockID: String) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = glyph(.more_horiz, size: 20, relativeTo: .footnote)
-        configuration.baseForegroundColor = .white
-        configuration.background.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-        configuration.background.backgroundInsets = NSDirectionalEdgeInsets(
-            top: DocsSpacing.space2xs, leading: DocsSpacing.space2xs, bottom: DocsSpacing.space2xs,
-            trailing: DocsSpacing.space2xs)
-        configuration.cornerStyle = .capsule
-        let button = UIButton(configuration: configuration)
+        let button = UIButton(configuration: .plain())
         button.isAccessibilityElement = true
         button.accessibilityTraits = .button
         button.accessibilityIdentifier = "nativeEditor.mediaOptions.\(blockID)"
@@ -707,6 +738,26 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         textView?.addSubview(button)
         mediaOptionButtons[blockID] = button
         return button
+    }
+
+    private func configure(mediaOptions button: UIButton, summary: String?) {
+        let action = labels.mediaOptions
+        button.accessibilityLabel = Self.controlAccessibilityLabel(action: action, summary: summary)
+        button.accessibilityUserInputLabels = [action]
+        let glyphSize = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 20, compatibleWith: traits)
+        if let existing = button.configuration?.image?.size.width, abs(existing - glyphSize) < 0.5 {
+            return
+        }
+        var configuration = UIButton.Configuration.plain()
+        configuration.image = glyph(.more_horiz, size: 20, relativeTo: .footnote)
+        configuration.contentInsets = .zero
+        configuration.baseForegroundColor = .white
+        configuration.background.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        configuration.background.backgroundInsets = NSDirectionalEdgeInsets(
+            top: DocsSpacing.space2xs, leading: DocsSpacing.space2xs, bottom: DocsSpacing.space2xs,
+            trailing: DocsSpacing.space2xs)
+        configuration.cornerStyle = .capsule
+        button.configuration = configuration
     }
 
     private func gutter(_ textView: UITextView) -> CGFloat {
@@ -730,13 +781,15 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         return button
     }
 
-    private func configure(toggle button: UIButton, expanded: Bool) {
+    private func configure(toggle button: UIButton, expanded: Bool, summary: String?) {
         var configuration = UIButton.Configuration.plain()
         configuration.image = glyph(expanded ? .expand_more : .chevron_right, size: 24, relativeTo: .footnote)
+        configuration.contentInsets = .zero
         configuration.baseForegroundColor = color(\.textSecondary)
         button.configuration = configuration
-        // BlockNote's fixed name, with the state as the value (`aria-expanded`).
-        button.accessibilityLabel = labels.toggle
+        // BlockNote's fixed name + block summary for VoiceOver, plain action name for Voice Control.
+        button.accessibilityLabel = Self.controlAccessibilityLabel(action: labels.toggle, summary: summary)
+        button.accessibilityUserInputLabels = [labels.toggle]
         button.accessibilityValue = expanded ? labels.expanded : labels.collapsed
         button.accessibilityExpandedStatus = expanded ? .expanded : .collapsed
         button.accessibilityTraits = .button
@@ -765,16 +818,19 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         return button
     }
 
-    private func configure(checkbox button: UIButton, checked: Bool, enabled: Bool) {
+    private func configure(checkbox button: UIButton, checked: Bool, enabled: Bool, summary: String?) {
         var configuration = UIButton.Configuration.plain()
         configuration.image = glyph(
             checked ? .check_box : .check_box_outline_blank, size: EditorBlockMetrics.checkboxSize, fill: checked,
             relativeTo: .body)
+        configuration.contentInsets = .zero
         configuration.baseForegroundColor = checked ? color(\.brandFill) : color(\.textTertiary)
         button.configuration = configuration
         button.isEnabled = enabled
-        // The checkbox's words: the action as the label, the state as the value.
-        button.accessibilityLabel = checked ? labels.markNotDone : labels.markDone
+        // The checkbox's words: action + block summary for VoiceOver, plain action for Voice Control.
+        let action = checked ? labels.markNotDone : labels.markDone
+        button.accessibilityLabel = Self.controlAccessibilityLabel(action: action, summary: summary)
+        button.accessibilityUserInputLabels = [action]
         button.accessibilityValue = checked ? labels.done : labels.notDone
         button.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
     }
@@ -789,10 +845,16 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         return button
     }
 
-    private func configure(language button: UIButton, blockID: String, language: String, enabled: Bool) {
+    private func configure(
+        language button: UIButton, blockID: String, language: String, enabled: Bool, summary: String?
+    ) {
         button.isEnabled = enabled
-        button.accessibilityLabel = labels.codeLanguage
+        button.accessibilityLabel = Self.controlAccessibilityLabel(action: labels.codeLanguage, summary: summary)
         button.accessibilityValue = language
+        button.accessibilityUserInputLabels =
+            language.isEmpty || language == labels.codeLanguage
+            ? [labels.codeLanguage]
+            : [labels.codeLanguage, language]
         // Rebuilt only when the language changes, not on every scroll.
         guard button.configuration?.title != language || button.menu == nil else { return }
         var configuration = UIButton.Configuration.plain()
