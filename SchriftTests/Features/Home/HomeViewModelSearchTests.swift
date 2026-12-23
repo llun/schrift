@@ -129,6 +129,43 @@ final class HomeViewModelSearchTests: HomeViewModelTestCase {
             "the server's order first, then what only the device has")
     }
 
+    /// The re-login sheet keeps this screen and its query, and can be answered by another account.
+    func testAnotherAccountSigningInIsNotShownTheLastOnesResults() async {
+        let cache = makeCache()
+        cache.saveRecentDocuments([document(1, title: "Roadmap local")], fetchedFor: owner)
+        let signedIn = makeSignedInUser(userID: owner)
+        let viewModel = makeViewModel(cache: cache, signedInUser: signedIn)
+        let body = Self.paginatedFixture(
+            id: "22222222-2222-4222-8222-222222222222", title: "Roadmap server", isFavorite: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        viewModel.searchQuery = "road"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.count, 2)
+
+        signedIn.clear()
+        signedIn.remember(UUID(uuidString: "99999999-9999-4999-8999-999999999999")!)
+
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+    }
+
+    /// A failed search leaves the last answer's rows held, but they answer another question.
+    func testAFailedSearchDoesNotShowTheLastQuerysRows() async {
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(userID: owner))
+        let body = Self.paginatedFixture(
+            id: "22222222-2222-4222-8222-222222222222", title: "Roadmap", isFavorite: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        viewModel.searchQuery = "road"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.count, 1)
+
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        viewModel.searchQuery = "budget"
+        await viewModel.search()
+
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+        XCTAssertEqual(viewModel.errorKey, .home_error_search)
+    }
+
     /// A document created here and still waiting to sync is on no server search, so this is the
     /// only way the field can offer it.
     func testADocumentWaitingToSyncIsFoundWhileOnline() async throws {

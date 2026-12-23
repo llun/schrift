@@ -23,10 +23,21 @@ final class HomeViewModel {
             saveCoordinator.pins.applyingFlags(
                 // The server's rows in its order, then the ones only this device found — a document
                 // waiting to sync is on no server search.
-                mergeSearchResults(server: rawSearchResults, local: deviceSearchResults).all,
+                mergeSearchResults(
+                    server: showsServerSearchRows ? rawSearchResults : [],
+                    local: deviceSearchOwner == signedInUser.userID ? deviceSearchResults : []
+                ).all,
                 ownerUserID: signedInUser.userID, fetchedAt: searchPinRevision)
         }
         set { rawSearchResults = newValue }
+    }
+
+    /// The server's rows answer only the query they were fetched for, or one that refines it, and
+    /// only the account that asked — as on the Search screen (`SearchViewModel.showsServerRows`).
+    private var showsServerSearchRows: Bool {
+        guard let searchResultsQuery else { return true }
+        return searchResultsSession.ownsList(now: signedInUser.session)
+            && searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(searchResultsQuery)
     }
 
     private var pinResolvedLists: FavoriteOverlay {
@@ -96,6 +107,9 @@ final class HomeViewModel {
     /// The matches among the documents on this device, kept apart from the server's so the two can
     /// be merged: they are on screen from the first keystroke, online as well as offline.
     private var deviceSearchResults: [Document] = []
+    /// Whose documents those are: the re-login sheet can be answered by another account, and these
+    /// rows carry cached body text.
+    private var deviceSearchOwner: UUID?
     /// The next page of Recent past the rows loaded (`loadMoreRecent`). Pinned is one page.
     private(set) var recentCursor = PageCursor()
     /// The next page of the inline search results (`loadMoreSearchResults`).
@@ -804,7 +818,8 @@ final class HomeViewModel {
     /// the main actor, and installs the rows unless a newer search began meanwhile. Offline these
     /// are the whole answer, so the server's rows and pages go with them.
     private func searchOnDevice(_ trimmed: String, generation: Int) async {
-        let entries = await onDeviceEntries(for: signedInUser.userID)
+        let owner = signedInUser.userID
+        let entries = await onDeviceEntries(for: owner)
         guard generation == searchGeneration, !Task.isCancelled else { return }
         let scan = Task.detached(priority: .userInitiated) {
             localSearchResults(query: trimmed, entries: entries)
@@ -813,6 +828,7 @@ final class HomeViewModel {
         guard generation == searchGeneration, !Task.isCancelled else { return }
         searchPinRevision = saveCoordinator.pins.revision
         deviceSearchResults = found.filter { !deletedSinceLoad.contains($0.id) }
+        deviceSearchOwner = owner
         guard availability.isOffline else { return }
         // These rows have no server pages behind them: no Load more, and a server row still in
         // flight from before going offline is dropped rather than kept beside them.
