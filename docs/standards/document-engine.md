@@ -607,7 +607,7 @@ classic-editor fallback.
   The preview data is `Yjs/NativeBlockPreview`, read by `NativeBlockProjection.projectBlock`
   into `NativeBlockSnapshot.preview` / `BlockSnapshot.preview` (a duplicate-id rewrite gets a
   `.preserved` one), so it travels in every snapshot, reset and `.replaceBlock` and a peer's
-  table edit reaches the card. It is bounded (`Limits`: 6 × 4 cells, 4 columns × 3 lines, 4
+  table edit reaches the card. It is bounded (`Limits`: 6 × 4 cells, 4 columns × 3 lines then "… more", 4
   source lines, 80 UTF-16 units per string) and never a write-back source. Families: `.image`
   (showPreview not false: url, caption or name as alt, the caption on its own, `previewWidth`),
   `.file` (video, audio, file, pdf, hidden-preview image: name, url and caption), `.video` with
@@ -627,7 +627,8 @@ classic-editor fallback.
   aspect ratio (else the 160 pt placeholder; 44–640 pt), and the paragraph's
   minimum = maximum line height is `content.lineHeight` (the card plus the separator font's
   descent, since the attachment sits on the baseline). **A picture's card is the picture's own
-  width** — `previewWidth`, capped at the usable width — not the column's, so the block's
+  width** — `previewWidth`, capped at the usable width and never under two options buttons (160 pt
+  while no picture shows, so the reason fits) — not the column's, so the block's
   `textAlignment` places the card, the "..." options button that sits on it and its whole tap
   area; an image whose caption is set is that one footnote line taller, under the picture
   (`lineGap` + the footnote line), and a video's caption is its pill over the picture, costing
