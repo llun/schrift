@@ -307,6 +307,12 @@ enum Strings_zhHant {
         .editor_format_undo: "復原",
         .editor_format_redo: "重做",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "文字樣式",
+        .editor_format_turn_into: "轉換為",
+        .editor_format_insert: "插入",
+        .editor_format_more: "更多",
+
         // Editor - link editor sheet
         .editor_link_add_title: "新增連結",
         .editor_link_edit_title: "編輯連結",

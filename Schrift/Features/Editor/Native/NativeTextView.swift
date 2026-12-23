@@ -301,6 +301,13 @@ final class NativeTextView: UITextView {
         inputCoordinator.onRequestLinkEdit?(target)
     }
 
+    /// The Mac's Format menu item for one of the style menu's entries, sent with the item as its
+    /// sender: the same command the bar's "Aa" menu runs.
+    @objc func nativeApplyStyle(_ sender: Any?) {
+        guard markedTextRange == nil, let inputCoordinator, let item = sender as? SlashMenuItem else { return }
+        inputCoordinator.applyStyleItem(item)
+    }
+
     @objc override func toggleBoldface(_ sender: Any?) { nativeBold() }
     @objc override func toggleItalics(_ sender: Any?) { nativeItalic() }
     @objc override func toggleUnderline(_ sender: Any?) { nativeUnderline() }
@@ -484,6 +491,8 @@ final class NativeTextView: UITextView {
             return markedTextRange == nil
                 && inputCoordinator?.onRequestLinkEdit != nil
                 && inputCoordinator?.linkTarget() != nil
+        case "nativeApplyStyle:":
+            return markedTextRange == nil && (inputCoordinator?.canApplyStyle ?? false)
         case "paste:":
             return inputCoordinator?.canPasteFromPasteboard() ?? false
         case "pasteAndMatchStyle:":

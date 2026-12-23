@@ -309,6 +309,12 @@ enum Strings_th {
         .editor_format_undo: "เลิกทำ",
         .editor_format_redo: "ทำซ้ำ",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "สไตล์ข้อความ",
+        .editor_format_turn_into: "แปลงเป็น",
+        .editor_format_insert: "แทรก",
+        .editor_format_more: "เพิ่มเติม",
+
         // Editor - link editor sheet
         .editor_link_add_title: "เพิ่มลิงก์",
         .editor_link_edit_title: "แก้ไขลิงก์",

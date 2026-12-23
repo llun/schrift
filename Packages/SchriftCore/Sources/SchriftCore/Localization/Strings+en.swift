@@ -313,6 +313,12 @@ public enum Strings_en {
         .editor_format_undo: "Undo",
         .editor_format_redo: "Redo",
 
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Text style",
+        .editor_format_turn_into: "Turn into",
+        .editor_format_insert: "Insert",
+        .editor_format_more: "More",
+
         // Editor - link editor sheet
         .editor_link_add_title: "Add link",
         .editor_link_edit_title: "Edit link",

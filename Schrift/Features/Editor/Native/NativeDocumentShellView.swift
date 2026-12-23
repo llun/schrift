@@ -282,6 +282,7 @@ struct EditorSubpagesSection: View {
 struct NativeDocumentShellView: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let route: NativeEditorOpen.Route
     let nativeOpen: NativeEditorOpen
@@ -1064,6 +1065,13 @@ struct NativeDocumentShellView: View {
             }
             .macTitleBarItem()
         #else
+            // Just before Done: the pair a regular-width iPad moves up out of the formatting bar.
+            if historyInToolbar, case .native(let session) = route, let input = session.input {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NativeHistoryToolbarPair(input: input, loc: loc)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
             ToolbarItem(placement: .topBarTrailing) { editButton }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             if offersShare {
@@ -1084,6 +1092,13 @@ struct NativeDocumentShellView: View {
                 .toolbarIconTint()
             }
         #endif
+    }
+
+    /// Undo and Redo sit in the navigation bar on a regular-width iPad, and in the bar elsewhere
+    /// (see `nativeHistorySurfaces`); only while the document is being edited.
+    private var historyInToolbar: Bool {
+        effectiveNativeEditing
+            && nativeHistorySurfaces(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass).toolbar
     }
 
     private var offersShare: Bool {

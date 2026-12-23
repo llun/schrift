@@ -534,9 +534,11 @@
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac; the
-> U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field has
-> focus (Return there moves the caret to the body), each
-> acting on a single tap with no long-press variants; it scrolls horizontally wherever
+> `Aa`, U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field
+> has focus (Return there moves the caret to the body), each
+> acting on a single tap with no long-press variants; the first is the `Aa` style circle, whose menu
+> turns the caret block into another type or inserts a block after it from the same list the `/` menu
+> offers (`NativeTextStyleMenu`), and it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. At a compact width that is a full-width strip that scrolls, and an end with more
 > behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown button reads as more to
@@ -2079,15 +2081,18 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   the footer stays above the home indicator, landscape content clear of the notch
 >   and the rows above the keyboard. The panel's colour and the shade still reach the
 >   sides and the bottom (`pagesDrawerBleedEdges`).
-> - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
+> - **Undo and Redo are on the format bar, or the iPad's navigation bar.** Those screens have
 >   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
->   buttons now sit at the end of the floating bar, enabled from the editor's own
+>   buttons sit at the end of the floating bar, enabled from the editor's own
 >   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
 >   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
 >   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
 >   in the bundled subset, so it is the undo arrow mirrored — the same licence the
->   bar already takes with the turned-over `expand_more` chevron. The Mac keeps its
->   Edit menu and adds nothing.
+>   bar already takes with the turned-over `expand_more` chevron. On a regular-width
+>   iPad the pair moves up beside Done in the navigation bar, where the page has room
+>   and the bar is a reach away, and the column editor's own navigation bar carries it
+>   too; iPhone and a compact-width iPad keep them in the bar. The Mac keeps its Edit
+>   menu and adds nothing (`nativeHistorySurfaces`).
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
 >   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)

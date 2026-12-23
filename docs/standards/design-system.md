@@ -266,20 +266,30 @@
   `textPrimary` shade (`macHover`); a sidebar document row takes `surfaceMuted`; a disabled control takes none. Native system controls keep
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
-  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) — block
-  menu, attach, bold, italic, underline, strike, code, link, text colour, background
-  colour, outdent, indent — so it scrolls inside the editor's offered width and keeps
-  every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
-  marks a mark that is on. Attach is a `Menu` of the media blocks the slash menu
-  offers; the block menu opens `NativeBlockMenu` in a popover. Off the Mac it ends with
-  **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
+  Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) —
+  style, block menu, attach, bold, italic, underline, strike, code, link, text colour,
+  background colour, outdent, indent — so it scrolls inside the editor's offered width and
+  keeps every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
+  marks a mark that is on. **Style** is the `Aa` circle that opens the style menu
+  (`NativeTextStyleMenuContent`): the text `Aa` in the U/S/A letter style, `editor.format.style`
+  labelled with the caret block's own type as its value, offering **Turn into** (Text, Heading
+  1–3, the two toggles, bulleted/numbered/checklist, quote, code block — the current type
+  checkmarked) and **Insert** (the slash menu's divider, table, columns, media and source
+  items, their tail under **More**), drawn from `NativeInputCoordinator.slashItems` so the two
+  menus cannot drift. Attach is a `Menu` of the media blocks the slash menu
+  offers; the block menu opens `NativeBlockMenu` in a popover. Off the Mac, at a compact width,
+  the bar ends with **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
   `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
   dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
-  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead. The table editor's
+  subset has no `redo` glyph. On a regular-width iPad the pair moves up to the navigation bar
+  instead, just before Done, in the same circle-look toolbar buttons with the toolbar's own
+  disabled look; the bar keeps it on iPhone and at compact widths, and the Mac strip keeps its
+  Edit menu (`nativeHistorySurfaces` decides from the platform and size class alone). The table editor's
   navigation bar carries the same pair on its leading side, from the cell input's history, since
   a deleted row or column would otherwise have no way back. A column's editor is the document's
   layout: off the Mac the bar and the slash menu dock above the keyboard, and on the Mac the strip
-  sits in a top safe area inset with the slash menu at the caret (`NativeSlashMenuAnchor`).
+  sits in a top safe area inset with the slash menu at the caret (`NativeSlashMenuAnchor`); its own
+  navigation bar offers the same Undo/Redo pair beside Done on a regular-width iPad.
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest
