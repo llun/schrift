@@ -420,6 +420,15 @@ struct HomeSplitView: View {
 }
 
 extension View {
+    /// ⌘N on the New document button, for the same reason as below.
+    @ViewBuilder func newDocumentShortcut() -> some View {
+        #if targetEnvironment(macCatalyst)
+            self
+        #else
+            keyboardShortcut("n", modifiers: .command)
+        #endif
+    }
+
     /// ⌘[ and ⌘] on the iPad's history buttons. The Mac's menu bar carries the same pair
     /// (`MacMenuCommands`), and a toolbar shortcut beside it would fire twice.
     @ViewBuilder func documentHistoryShortcut(forward: Bool) -> some View {

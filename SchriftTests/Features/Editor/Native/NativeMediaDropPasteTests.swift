@@ -583,6 +583,26 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
         XCTAssertFalse(dropController.isShowingDropIndicator)
     }
 
+    /// The page's last block is far below the screen and not laid out: its estimated frame must not
+    /// make a drop near the top count as below everything.
+    func testADropNearTheTopOfALongPageLandsThere() async throws {
+        let harness = try await makeHarness(
+            (0..<400).map { paragraph("p\($0)", String(repeating: "Line of a long page. ", count: 1 + $0 % 7)) })
+        addTeardownBlock { await harness.close() }
+        _ = try hostInWindow(harness.view)
+        harness.view.layoutIfNeeded()
+        let dropController = try XCTUnwrap(harness.view.mediaDropController)
+        for y in stride(from: CGFloat(60), to: 600, by: 90) {
+            let hit = try XCTUnwrap(dropController.hitTestDrop(at: CGPoint(x: 100, y: y)))
+            switch hit.target {
+            case .before(let id, let indicatorY), .after(let id, let indicatorY):
+                XCTAssertLessThan(try XCTUnwrap(Int(id.dropFirst())), 40, "at \(y)")
+                XCTAssertEqual(indicatorY, y, accuracy: 120)
+            case .replace(let id): XCTFail("no empty block here, got \(id)")
+            }
+        }
+    }
+
     // MARK: - 6. End-to-End Drop + EXIF GPS Stripping + PR13b Queue
 
     func testPerformDropEndToEndEXIFGPSStrippingAndPR13bQueue() async throws {

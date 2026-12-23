@@ -492,9 +492,13 @@ final class NativeAttachmentView: UIView {
                     font: NativeAttachmentLayout.detailFont(traits)))
             let (bodyText, isEmpty) = NativeSourcePreview.displayBody(lines: lines, labels: labels)
             let bodyFont = NativeSourcePreview.sourceCardBodyFont(isEmpty: isEmpty, traits: traits)
-            let source = label(bodyText, primary: !isEmpty, font: bodyFont)
-            source.numberOfLines = isEmpty ? 1 : NativeBlockPreview.Limits.maxSourceLines
-            source.lineBreakMode = .byTruncatingTail
+            // One label a line, each cut at its end: the card's height counts source lines, so a
+            // wrapped one would push the rest out of it.
+            let source = UIStackView()
+            source.axis = .vertical
+            for line in bodyText.components(separatedBy: "\n") {
+                source.addArrangedSubview(label(line.isEmpty ? " " : line, primary: !isEmpty, font: bodyFont))
+            }
             stack.addArrangedSubview(source)
             if lineCount > lines.count {
                 stack.addArrangedSubview(
@@ -879,6 +883,7 @@ extension NativeEditorLabels {
         case "mathBlock": math
         case "diagram": diagram
         case "": unknownBlock
+        case NativeBlockPreview.ColumnLine.more.node: tableMore
         default: node
         }
     }

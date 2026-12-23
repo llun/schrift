@@ -373,6 +373,37 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         }
     }
 
+    /// Nothing is cut off without saying so: a column with more blocks than the card shows ends in
+    /// "… more", and a long source line is cut at its end instead of wrapping out of the card.
+    func testCardsSayWhenTheyShowOnlyPart() async throws {
+        let long = String(repeating: "a_{i} + ", count: 30)
+        let harness = try await makeHarness(
+            state: try state(
+                [paragraph("intro", "Intro"), block("mathBlock", "math", text: "\(long)\n\n\(long)")],
+                inserting: [
+                    (after: "intro", node: columns("cols", [["One", "Two", "Three", "Four", "Five"], ["Only"]]))
+                ]))
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        func labels(in view: UIView) -> [UILabel] {
+            view.subviews.flatMap { ($0 as? UILabel).map { [$0] } ?? labels(in: $0) }
+        }
+        let more = harness.session.surface.labels.tableMore
+        let columnsCard = try XCTUnwrap(realized(harness.session, "cols"))
+        XCTAssertEqual(labels(in: columnsCard).compactMap(\.text), ["One", "Two", "Three", more, "Only"])
+        XCTAssertTrue(try XCTUnwrap(columnsCard.accessibilityValue).contains(more))
+
+        let math = try XCTUnwrap(realized(harness.session, "math"))
+        math.layoutIfNeeded()
+        let lines = labels(in: math)
+        XCTAssertEqual(lines.count, 4, "the heading and three source lines, the blank one included")
+        for line in lines {
+            XCTAssertEqual(line.numberOfLines, 1)
+            XCTAssertTrue(math.bounds.insetBy(dx: 0, dy: -0.5).contains(line.convert(line.bounds, to: math)))
+        }
+    }
+
     /// An image download refreshes its card's height immediately to the decoded
     /// aspect ratio (S2-consistent), shifts blocks below without moving
     /// `contentOffset`, writes zero Yjs/journal entries, never enters a reload

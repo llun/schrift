@@ -20,7 +20,8 @@ public enum NativeBlockPreview: Equatable, Sendable {
     /// The first `maxRows` × `maxColumns` cells and the full table size.
     case table(cells: [[String]], rowCount: Int, columnCount: Int)
     /// Each of the first `maxColumns` columns: its first `maxColumnLines`
-    /// blocks, each one line of text (or its node name when it has none).
+    /// blocks, each one line of text (or its node name when it has none),
+    /// then `ColumnLine.more` when it has others.
     case columns([[ColumnLine]], columnCount: Int)
     /// A math block or a diagram: its first `maxSourceLines` source lines.
     /// No renderer (owner decision); the source is the preview.
@@ -31,6 +32,9 @@ public enum NativeBlockPreview: Equatable, Sendable {
     public struct ColumnLine: Equatable, Sendable {
         public var node: String
         public var text: String
+
+        /// Stands after a column's last shown line when it has more blocks.
+        public static let more = ColumnLine(node: "…", text: "")
     }
 
     public enum Limits {
@@ -134,13 +138,15 @@ public enum NativeBlockPreview: Equatable, Sendable {
     private static func columns(_ list: YType) -> NativeBlockPreview {
         let columns = elements(of: list)
         let lines = columns.prefix(Limits.maxColumns).map { column in
-            elements(of: column).prefix(Limits.maxColumnLines).map { container -> ColumnLine in
+            let blocks = elements(of: column)
+            let shown = blocks.prefix(Limits.maxColumnLines).map { container -> ColumnLine in
                 let content = elements(of: container).first
                 let node: String
                 if case .xmlElement(let name)? = content?.typeRef { node = name } else { node = "" }
                 let line = content.map { text(of: $0, limit: Limits.maxText) } ?? ""
                 return ColumnLine(node: node, text: clipped(line.replacingOccurrences(of: "\n", with: " ")))
             }
+            return blocks.count > shown.count ? shown + [.more] : shown
         }
         return .columns(lines, columnCount: columns.count)
     }

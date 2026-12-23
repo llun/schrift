@@ -452,6 +452,10 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         let mentionRange = try XCTUnwrap(
             inlineAttachments(in: harness.view.textStorage).first { $0.1.content.kind == .mention }?.0)
 
+        // Reading has no caret for the custom action below: VoiceOver reaches the chip itself.
+        _ = try await ensureInlineChipFrame(in: harness.view, utf16Offset: mathRange.location)
+        XCTAssertEqual(harness.view.visibleTappableChips().map(\.identifier), ["nativeEditor.chip.math"])
+
         for editable in [false, true] {
             harness.view.isEditable = editable
             let frame = try await ensureInlineChipFrame(in: harness.view, utf16Offset: mathRange.location)

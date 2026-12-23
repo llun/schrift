@@ -30,6 +30,12 @@ final class NativeSlashMenuAnchorTests: XCTestCase {
             CGPoint(x: 220, y: 520 - gutter - height), "above the line, not off the bottom edge")
     }
 
+    func testAShortMenuOpenedAboveSitsOnTheLine() {
+        let caret = CGRect(x: 220, y: 560, width: 2, height: 22)
+        XCTAssertEqual(
+            NativeSlashMenuAnchor.origin(caret: caret, container: container, height: 44).y, 560 - gutter - 44)
+    }
+
     func testItNeverLeavesTheCanvasSideways() {
         // A caret past the trailing edge (a wide line): the menu slides in, never out.
         XCTAssertEqual(

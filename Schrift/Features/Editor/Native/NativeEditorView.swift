@@ -153,7 +153,6 @@ struct NativeEditorView: View {
     /// Apart from `body`: one chain is more than the type checker takes.
     private var canvasWithBars: some View {
         let _ = session.presentationRevision
-        let checklistSummary = session.surface.checklistSummary
         return Group {
             if showsEmptyState {
                 if headerContent != nil || footerContent != nil {
@@ -200,7 +199,7 @@ struct NativeEditorView: View {
                 } else {
                     emptyDocumentView
                 }
-            } else if !isEditing && checklistSummary.allBlocksHidden {
+            } else if !isEditing && session.surface.checklistSummary.allBlocksHidden {
                 ScrollView {
                     VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                         if let effectiveHeader = effectiveHeaderContent {
@@ -265,20 +264,7 @@ struct NativeEditorView: View {
                     if DocsPlatform.isMac, isEditing, let input = session.input,
                         let slash = input.slashMenu, let caret = slashMenuAnchor
                     {
-                        GeometryReader { proxy in
-                            let origin = NativeSlashMenuAnchor.origin(
-                                caret: caret, container: CGRect(origin: .zero, size: proxy.size))
-                            SlashMenuView(
-                                query: slash.query, available: input.slashItems,
-                                highlightedIndex: slash.highlightedIndex
-                            ) { item in
-                                input.applySlashItem(item)
-                            }
-                            .frame(width: NativeSlashMenuAnchor.width)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .offset(x: origin.x, y: origin.y)
-                        }
-                        .accessibilityIdentifier("nativeEditor.slashMenu.atCaret")
+                        SlashMenuAtCaret(input: input, slash: slash) { _ in caret }
                     }
                 }
                 .id(ObjectIdentifier(session))
@@ -1646,8 +1632,10 @@ final class NativeCanvasViewController: UIViewController {
                 textView.addSubview(host.view)
                 host.didMove(toParent: self)
                 headerHost = host
+                needsHeaderMeasure = true
             }
-            needsHeaderMeasure = true
+            // Every keystroke comes through here; while typing, a change of height reports itself.
+            if !textView.isFirstResponder { needsHeaderMeasure = true }
         } else if let headerHost {
             headerHost.willMove(toParent: nil)
             headerHost.view.removeFromSuperview()
@@ -1679,8 +1667,9 @@ final class NativeCanvasViewController: UIViewController {
                 textView.addSubview(host.view)
                 host.didMove(toParent: self)
                 footerHost = host
+                needsFooterMeasure = true
             }
-            needsFooterMeasure = true
+            if !textView.isFirstResponder { needsFooterMeasure = true }
         } else if let footerHost {
             footerHost.willMove(toParent: nil)
             footerHost.view.removeFromSuperview()
