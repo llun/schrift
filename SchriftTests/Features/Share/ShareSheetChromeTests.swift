@@ -81,11 +81,51 @@ final class ShareSheetChromeTests: XCTestCase {
     }
 
     func testLinkReachChoicesMatchTheDialog() {
-        XCTAssertEqual(shareLinkReachChoices.map(\.reach), [.restricted, .authenticated, .public])
-        XCTAssertEqual(shareLinkReachChoices.map(\.role), [nil, .reader, .reader])
+        let choices = shareLinkReachChoices(currentReach: .restricted, currentRole: nil)
+        XCTAssertEqual(choices.map(\.reach), [.restricted, .authenticated, .public])
+        XCTAssertEqual(choices.map(\.role), [nil, .reader, .reader])
         XCTAssertEqual(
-            shareLinkReachChoices.map(\.titleKey),
+            choices.map(\.titleKey),
             [.reach_restricted, .share_reach_authenticated, .share_reach_public])
+    }
+
+    func testLinkReachChoicesPreserveCurrentRoleBetweenReachesThatCarryOne() {
+        let fromAuthenticatedEditor = shareLinkReachChoices(currentReach: .authenticated, currentRole: .editor)
+        XCTAssertEqual(fromAuthenticatedEditor.map(\.role), [nil, .editor, .editor])
+
+        let fromPublicCommenter = shareLinkReachChoices(currentReach: .public, currentRole: .commenter)
+        XCTAssertEqual(fromPublicCommenter.map(\.role), [nil, .commenter, .commenter])
+
+        // Leaving restricted (which carries no link role) defaults to reader even if a stale role lingers.
+        let fromRestricted = shareLinkReachChoices(currentReach: .restricted, currentRole: .editor)
+        XCTAssertEqual(fromRestricted.map(\.role), [nil, .reader, .reader])
+
+        // Missing role defaults to reader.
+        let withoutRole = shareLinkReachChoices(currentReach: .public, currentRole: nil)
+        XCTAssertEqual(withoutRole.map(\.role), [nil, .reader, .reader])
+    }
+
+    func testLinkConfigurationPermissionDefaultsToReadOnlyWhenUnknownOrDenied() {
+        XCTAssertFalse(shareCanConfigureLink(abilities: nil))
+        XCTAssertFalse(shareCanConfigureLink(abilities: DocumentAbilities()))
+
+        var allowed = DocumentAbilities()
+        allowed.linkConfiguration = true
+        XCTAssertTrue(shareCanConfigureLink(abilities: allowed))
+
+        XCTAssertEqual(shareLinkAccessControl(canConfigureLink: false, isMac: false), .readOnly)
+        XCTAssertEqual(shareLinkAccessControl(canConfigureLink: false, isMac: true), .readOnly)
+        XCTAssertEqual(shareLinkAccessControl(canConfigureLink: true, isMac: false), .button)
+        XCTAssertEqual(shareLinkAccessControl(canConfigureLink: true, isMac: true), .menu)
+    }
+
+    func testLinkAccessInputLabelsStartWithTheVisibleReachText() {
+        XCTAssertEqual(
+            shareLinkAccessInputLabels(visibleReach: "Restricted", controlLabel: "Link access"),
+            ["Restricted", "Link access"])
+        XCTAssertEqual(
+            shareLinkAccessInputLabels(visibleReach: "Link access", controlLabel: "Link access"),
+            ["Link access"])
     }
 
     func testTheOutlineIsAPopoverOnlyOnTheMac() {
