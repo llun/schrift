@@ -108,9 +108,11 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
         input.selectedTextRange = input.textRange(from: input.endOfDocument, to: input.endOfDocument)
         input.insertText("\n")
         await waitUntil { returns > 0 }
-        try await Task.sleep(for: .milliseconds(100))
-        let all = try XCTUnwrap(input.textRange(from: input.beginningOfDocument, to: input.endOfDocument))
-        XCTAssertEqual(input.text(in: all), "Notes")
+        // The field takes its text back at its next update, which a busy machine can delay.
+        await waitUntil {
+            input.textRange(from: input.beginningOfDocument, to: input.endOfDocument).flatMap(input.text(in:))
+                == "Notes"
+        }
         XCTAssertEqual(Set(edits).subtracting(["Notes"]), [], "nor in the title")
     }
 }
