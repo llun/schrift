@@ -448,7 +448,7 @@
 > iPad sidebar. Profile and Account use open `ListSection` composition: sentence-case
 > labels, 32pt section spacing and ordinary rows, with no enclosing fill, stroke or
 > rounded clip, in a centred column no wider than
-> `DocsSpacing.settingsColumnMaxWidth` (640pt) — Attachments and Connect take the same column
+> `DocsSpacing.settingsColumnMaxWidth` (640pt) — Attachments takes the same column
 > (`chromeColumn`). Purposeful shapes remain for
 > inputs, selected controls, attachment objects and native floating chrome. The
 > editor keeps the available pane width and its normal 16pt body inset; no

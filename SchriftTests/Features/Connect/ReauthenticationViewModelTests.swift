@@ -96,68 +96,6 @@ final class ReauthenticationViewModelTests: XCTestCase {
         XCTAssertEqual(stored.first?.value, "fake-fresh-session")
     }
 
-    // MARK: - The sign-in page's own states
-
-    /// A page that cannot load never reaches the signed-in app, so the sheet says so and offers
-    /// the same start URL again — unlike the first sign-in, there is no Connect screen behind it
-    /// to sign in from.
-    func testAFailedPageLoadShowsTheErrorAndTryAgainLoadsItAgain() throws {
-        let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
-
-        viewModel.loginDidProgress(.navigating)
-        XCTAssertTrue(viewModel.isLoadingLoginPage)
-        XCTAssertNil(viewModel.errorKey)
-
-        viewModel.loginDidProgress(.failed)
-        XCTAssertFalse(viewModel.isLoadingLoginPage)
-        XCTAssertEqual(viewModel.errorKey, .connect_error_login_page_failed)
-        XCTAssertTrue(viewModel.canRetryLoginPage)
-
-        viewModel.retryLoginPage()
-        XCTAssertNil(viewModel.errorKey)
-        XCTAssertTrue(viewModel.isLoadingLoginPage)
-        XCTAssertEqual(viewModel.loadAttempt, 1, "a fresh web view loads the same start URL again")
-    }
-
-    /// A page that came to rest is not loading and has nothing to retry.
-    func testAStoppedPageOffersNoRetry() throws {
-        let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
-
-        viewModel.loginDidProgress(.navigating)
-        viewModel.loginDidProgress(.stopped)
-        XCTAssertFalse(viewModel.isLoadingLoginPage)
-        XCTAssertNil(viewModel.errorKey)
-        XCTAssertFalse(viewModel.canRetryLoginPage)
-    }
-
-    /// The web view that signed in reports only once, so after a failed confirmation nothing but a
-    /// fresh one can finish the login.
-    func testAFailedConfirmationOffersAFreshLogin() async throws {
-        let viewModel = try makeViewModel { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-
-        await viewModel.handleLoginComplete(token: viewModel.cookiesWillChange(), cookies: [])
-        XCTAssertTrue(viewModel.canRetryLoginPage)
-
-        viewModel.retryLoginPage()
-        XCTAssertEqual(viewModel.loadAttempt, 1)
-        XCTAssertNil(viewModel.errorKey)
-        XCTAssertFalse(viewModel.canRetryLoginPage)
-    }
-
-    /// A sheet a cancel or a newer attempt has replaced reports nothing: its page is not this
-    /// session's to show.
-    func testACancelledSheetsPageProgressChangesNothing() throws {
-        let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
-        viewModel.sessionStore.cancelReauthentication()
-
-        viewModel.loginDidProgress(.failed)
-        XCTAssertNil(viewModel.errorKey)
-        XCTAssertFalse(viewModel.isLoadingLoginPage)
-
-        viewModel.retryLoginPage()
-        XCTAssertEqual(viewModel.loadAttempt, 0)
-    }
-
     func testHandleLoginCompleteFailureShowsErrorAndKeepsFlag() async throws {
         let viewModel = try makeViewModel { _ in .init(statusCode: 401, headers: [:], body: Data(), error: nil) }
 

@@ -51,8 +51,6 @@ struct WebLoginView: UIViewRepresentable {
     /// cookies or site data into the store behind it, nor leave its switch holding the clock.
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.stopLoading()
-        // A callback still on its way must not report on the page that replaced this one.
-        uiView.navigationDelegate = nil
         coordinator.abandonCookieCapture()
     }
 
@@ -115,7 +113,6 @@ struct WebLoginView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-            (webView as? LoginWebView)?.drawsPageBackground = true
             handleNavigation(to: webView.url)
         }
 
@@ -221,7 +218,6 @@ struct WebLoginView: UIViewRepresentable {
 @MainActor
 func makeLoginWebView() -> WKWebView {
     let webView = LoginWebView()
-    webView.drawsPageBackground = false
     #if DEBUG
         webView.isInspectable = true
     #endif
@@ -231,19 +227,7 @@ func makeLoginWebView() -> WKWebView {
 /// On the Mac, UIKit's keyboard focus system takes Tab (and Shift-Tab) before WebKit sees it,
 /// so Tab never moved between the login form's fields. Key commands that outrank the system
 /// behaviour hand Tab back to the page, which moves focus in its own tab order.
-///
-/// It is see-through until its first page commits, so the sheet's own surface shows instead of a
-/// white slab in dark mode and on Paper and Mist. From then on it is opaque again: a page that sets
-/// no background must not be dark text on a dark sheet.
 final class LoginWebView: WKWebView {
-    var drawsPageBackground = true {
-        didSet {
-            guard drawsPageBackground != oldValue else { return }
-            isOpaque = drawsPageBackground
-            backgroundColor = drawsPageBackground ? .white : .clear
-        }
-    }
-
     #if targetEnvironment(macCatalyst)
         override var keyCommands: [UIKeyCommand]? {
             let next = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(focusNextField))

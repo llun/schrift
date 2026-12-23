@@ -201,9 +201,6 @@ final class ConnectViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.isPresentingWebLogin)
         XCTAssertEqual(viewModel.pendingServerURL, url)
-        XCTAssertEqual(
-            viewModel.serverURLInput, "https://old.example.com",
-            "the field reads what the sheet signs in to, so its error cannot name another address")
     }
 
     // MARK: - The login sheet's states

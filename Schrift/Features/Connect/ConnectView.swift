@@ -69,7 +69,6 @@ struct ConnectView: View {
                     .padding(.bottom, DocsSpacing.spaceXS)
                 }
                 .padding(.horizontal, DocsSpacing.spaceMD)
-                .chromeColumn()
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollDismissesKeyboard(.interactively)

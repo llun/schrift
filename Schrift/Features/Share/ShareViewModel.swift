@@ -7,8 +7,8 @@ final class ShareViewModel {
     enum MemberRemovalOutcome: Equatable {
         /// Anyone's row but this account's: the members were reloaded, nothing else to do.
         case removed
-        /// This account removed **itself**. The sheet closes either way; the page is kept only
-        /// while it is still readable by link, since the access row was its own way in.
+        /// This account removed **itself**. The sheet and the page close either way; the page's
+        /// copy is kept only while a link still opens it, since the access row was its own way in.
         case removedSelf(pageIsStillReadable: Bool)
         case failed
     }
@@ -147,7 +147,7 @@ final class ShareViewModel {
         // would reload next is refused — an error over a sheet for a page that is already gone.
         // The sheet closes instead, and the presenter leaves the page the way a deletion does
         // when there is nothing left to read. A page still readable by link (organisation or
-        // public reach) keeps working for this account, so only the sheet closes.
+        // public reach) closes too, since the open screen holds the old rights, but keeps its copy.
         guard shareMemberIsCurrentUser(member, currentUserID: currentUserID) else {
             await load()
             return .removed
