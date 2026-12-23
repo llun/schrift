@@ -38,14 +38,34 @@ final class SearchViewModelLocalTests: XCTestCase {
         try await super.tearDown()
     }
 
-    private func makeViewModel() -> SearchViewModel {
+    private func makeViewModel(saveCoordinator: DocumentSaveCoordinator? = nil) -> SearchViewModel {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
         let viewModel = SearchViewModel(
-            client: client, store: RecentSearchesStore(userDefaults: defaults), signedInUser: signedIn,
+            client: client, store: RecentSearchesStore(userDefaults: defaults),
+            saveCoordinator: saveCoordinator, signedInUser: signedIn,
             availability: availability, listCache: listCache, childrenCache: childrenCache,
             contentCache: contentCache)
         viewModel.locale = Locale(identifier: "en_US")
         return viewModel
+    }
+
+    /// A coordinator whose stores are this suite's, so a page created here leaves nothing behind
+    /// in another test's UserDefaults.
+    private func makeCoordinator() -> DocumentSaveCoordinator {
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        return DocumentSaveCoordinator(
+            client: client,
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: ReplicaStore(
+                directory: directory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contentCache,
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            attachmentStore: PendingAttachmentStore(
+                userDefaults: defaults, directory: directory.appendingPathComponent("attachments")),
+            listCache: listCache, childrenCache: childrenCache,
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
     }
 
     private func document(_ id: Int, title: String, excerpt: String? = nil) -> Document {
@@ -266,6 +286,25 @@ final class SearchViewModelLocalTests: XCTestCase {
         XCTAssertTrue(viewModel.results.isEmpty)
         XCTAssertNil(viewModel.errorKey)
         XCTAssertFalse(viewModel.isSearching)
+    }
+
+    /// A page created here and not yet synced is in no cached list, and no server search can
+    /// return it — Home merges those in at read time, so the on-device search has to as well.
+    func testAPageCreatedHereThatHasNotSyncedIsFoundOnThisDevice() async {
+        let coordinator = makeCoordinator()
+        let local = coordinator.createLocalDocument(title: "Untitled document", parentID: nil, ownerUserID: me)
+        coordinator.enqueue(documentID: local.id, title: "Hotel notes", markdown: "# Written offline")
+        // Work Offline: the page exists nowhere but this device, so nothing else can find it.
+        workOffline(true)
+        let viewModel = makeViewModel(saveCoordinator: coordinator)
+        viewModel.query = "hotel"
+
+        await viewModel.search()
+
+        XCTAssertEqual(
+            viewModel.resultSet.localOnly.map(\.id), [local.id],
+            "a page that has never been to the server is still a document this device holds")
+        XCTAssertNil(MockURLProtocol.lastRequest, "and finding it needed no network")
     }
 
     func testReconnectingAddsTheServersRows() async {

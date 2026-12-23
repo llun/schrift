@@ -337,7 +337,8 @@
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > iPad sidebar's Shared source with `sidebarSelection` too, and its subtitle — which carries the
-> row's date — takes `sidebarSelectionDateInk` on that row; the sidebar's Documents and Shared
+> row's date at its **end** — takes `sidebarSelectionDateInk` on that row and wraps to two lines
+> everywhere, since one line cut the date off first; the sidebar's Documents and Shared
 > source rows (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
@@ -660,7 +661,10 @@
 > document until a root has been fetched to file it beside) over the
 > top-level documents it can be filed under, under the shared `SheetHeader`, with
 > a `ListRow` per destination and no card or divider, like every other
-> list-bearing sheet here. **No confirmation alert**, deliberately: choosing a
+> list-bearing sheet here. A destination is a page the server lets this account
+> file a child under (`childrenCreate`, the ability Add a subpage and the drawer's
+> New page read); one that says no is not offered, and one whose response never
+> named the ability is kept, since `false` there means "not said". **No confirmation alert**, deliberately: choosing a
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
@@ -1590,7 +1594,9 @@ opened from a **"Version history"** row in the Options sheet — the current app
   each row shows the timestamp (`DocsFont.body`), the newest is labeled **"Current
   version"** (`success`), older rows carry a **"Restore"** pill
   (`brandFillSoft` bg / `textBrand`, pill radius). Fully localized + dark-adaptive
-  like everything else.
+  like everything else. Each row is **one** VoiceOver stop — the timestamp, its
+  relative date and the "Current" marker are one fact about one version — with the
+  newest marked selected.
 
 ### 9.2 Data — versions list (the guaranteed deliverable)
 

@@ -74,9 +74,9 @@ final class MoveDocumentViewModelTests: XCTestCase {
             createdAt: Date(), updatedAt: Date(), userRole: .owner, creator: nil)
     }
 
-    private nonisolated static func entry(id: UUID, title: String, depth: Int) -> String {
+    private nonisolated static func entry(id: UUID, title: String, depth: Int, abilities: String = "{}") -> String {
         """
-        {"id": "\(id.uuidString.lowercased())", "title": "\(title)", "abilities": {}, \
+        {"id": "\(id.uuidString.lowercased())", "title": "\(title)", "abilities": \(abilities), \
         "link_reach": "restricted", "link_role": "reader", "is_favorite": false, "depth": \(depth), \
         "numchild": 0, "path": "\(String(repeating: "0", count: 4 * depth))", \
         "created_at": "2026-08-01T10:00:00Z", "updated_at": "2026-08-01T10:00:00Z"}
@@ -129,6 +129,24 @@ final class MoveDocumentViewModelTests: XCTestCase {
         await viewModel.loadDestinations()
 
         XCTAssertEqual(viewModel.destinations.map(\.id), [rootID], "the picker offers one level")
+    }
+
+    /// Filing a page under another is `childrenCreate` on the **target** — the ability Add a
+    /// subpage and the drawer's New page read — so a page the server says cannot take a child is
+    /// not a destination. A response that never names the ability keeps its page: silence there
+    /// is not a refusal (the `{}` fixtures above pin that half).
+    func testAPageThatCannotTakeAChildIsNotOfferedAsADestination() async {
+        stubList([
+            Self.entry(id: rootID, title: "Root", depth: 1, abilities: #"{"children_create": false}"#),
+            Self.entry(id: otherRootID, title: "Other root", depth: 1, abilities: #"{"children_create": true}"#),
+        ])
+        let viewModel = makeViewModel(makeEnvironment())
+
+        await viewModel.loadDestinations()
+
+        XCTAssertEqual(
+            viewModel.destinations.map(\.id), [otherRootID],
+            "a page the server will not let this account file a child under cannot take the move")
     }
 
     /// The server holds more documents than one page: a root on page 2 is a destination the

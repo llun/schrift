@@ -227,8 +227,8 @@ final class HomeViewModel {
     /// True while a passive `loadIfStale()` is awaiting `load()`; a concurrent passive call coalesces into it.
     @ObservationIgnored private var isPassiveLoadInFlight = false
     @ObservationIgnored private let now: () -> Date
-    /// The debounced silent reload after a replayed offline push lands (see
-    /// `onReplayedPushLanded`); a newer landing cancels the pending one.
+    /// The debounced silent reload after a save lands that the list missed (see
+    /// `observeListsOutdatedByLandedSave`); a newer landing cancels the pending one.
     @ObservationIgnored private var replayReloadTask: Task<Void, Never>?
     private var searchGeneration = 0
     /// The on-device index the inline field scans: this account's cached lists, the cached
@@ -307,10 +307,11 @@ final class HomeViewModel {
         // coordinator, not the optional parameter.
         self.actions = DocumentActions(
             client: client, saveCoordinator: self.saveCoordinator, signedInUser: signedInUser)
-        // A replayed offline edit landing means the list `load()` fetched on reconnect (which
-        // races the replay) is stale. Debounced so several drafts landing together cost one
-        // silent refetch; ordinary autosaves never fire this.
-        self.saveCoordinator.onReplayedPushLanded = { [weak self] in
+        // A landed save the list cannot see for itself — a replayed offline edit, a rename that
+        // reached the server after this list was fetched, a page closed before its save landed —
+        // means the list `load()` last fetched is stale. Debounced so several landings cost one
+        // silent refetch; an ordinary autosave of an open page never fires it.
+        self.saveCoordinator.observeListsOutdatedByLandedSave(self) { [weak self] in
             guard let self else { return }
             self.replayReloadTask?.cancel()
             self.replayReloadTask = Task { [weak self] in

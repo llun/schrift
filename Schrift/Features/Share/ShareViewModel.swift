@@ -3,6 +3,16 @@ import Foundation
 @MainActor
 @Observable
 final class ShareViewModel {
+    /// How a member removal ended, for the two cases the sheet has to act on itself.
+    enum MemberRemovalOutcome: Equatable {
+        /// Anyone's row but this account's: the members were reloaded, nothing else to do.
+        case removed
+        /// This account removed **itself**. The sheet closes either way; the page is kept only
+        /// while it is still readable by link, since the access row was its own way in.
+        case removedSelf(pageIsStillReadable: Bool)
+        case failed
+    }
+
     var members: [ShareMember] = []
     var linkReach: LinkReach
     var linkRole: LinkRole?
@@ -118,7 +128,7 @@ final class ShareViewModel {
         }
     }
 
-    func removeMember(_ member: ShareMember) async {
+    func removeMember(_ member: ShareMember, currentUserID: UUID?) async -> MemberRemovalOutcome {
         isSaving = true
         defer { isSaving = false }
         do {
@@ -128,10 +138,20 @@ final class ShareViewModel {
             case .invitation(let invitation):
                 try await client.deleteInvitation(documentID: documentID, invitationID: invitation.id)
             }
-            await load()
         } catch {
             errorKey = .share_error_remove_member
+            return .failed
         }
+        // **Removing this account's own access takes the page with it**, so the member list it
+        // would reload next is refused — an error over a sheet for a page that is already gone.
+        // The sheet closes instead, and the presenter leaves the page the way a deletion does
+        // when there is nothing left to read. A page still readable by link (organisation or
+        // public reach) keeps working for this account, so only the sheet closes.
+        guard shareMemberIsCurrentUser(member, currentUserID: currentUserID) else {
+            await load()
+            return .removed
+        }
+        return .removedSelf(pageIsStillReadable: linkReach != .restricted)
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {

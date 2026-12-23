@@ -209,7 +209,14 @@
   its own `.accessibilityLabel` **and** the same words as
   `.accessibilityInputLabels` — Voice Control matches what it hears, which an
   accessibility label and a pointer `.help` tooltip alone do not give it — and
-  decorative icons rely on adjacent text. **An SF Symbol is a gap, not a choice:**
+  decorative icons rely on adjacent text. **A row named by a composed sentence**
+  (`DocRow`, `PinnedCard`, `SharedRow`, and the `SwipeRevealRow` call sites that
+  collapse one) gives its **title** as an input label too: "tap Q2 roadmap" never
+  matches "Q2 roadmap, pinned, shared with the organisation, 2 days ago, 4 pages".
+  **Error text drawn in red** that appears without taking focus
+  (`OptionsSheetView`, `VersionHistorySheetView`, the Share sheet, the list banners)
+  also carries `.announcedToVoiceOver`, so the failure is spoken and not only drawn.
+  **An SF Symbol is a gap, not a choice:**
   today only the system's own window controls, the Mac sidebar toggle (the subset has
   only a directional `left_panel_close`) and the six glyphs the subset does not carry
   (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`, `videocam`,

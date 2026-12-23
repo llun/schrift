@@ -147,6 +147,9 @@ struct ShareSheetView: View {
     /// Called when the link reached the pasteboard — the presenter confirms it,
     /// since this sheet dismisses itself.
     var onLinkCopied: (() -> Void)? = nil
+    /// Called when this account removed **its own** access and the page is no longer readable at
+    /// all: the presenter leaves the page the way a deletion does, so the lists forget it too.
+    var onAccessLost: (() -> Void)? = nil
     /// The document's `accessesManage`. Someone who may only read the page can open this sheet
     /// to see who it is shared with, but is offered no invite and no role — the server would
     /// refuse both, and offering them was the bug.
@@ -261,7 +264,15 @@ struct ShareSheetView: View {
             presenting: memberPendingRemoval
         ) { member in
             Button(loc[.share_remove], role: .destructive) {
-                Task { await viewModel.removeMember(member) }
+                Task {
+                    switch await viewModel.removeMember(member, currentUserID: currentUserID) {
+                    case .removed, .failed:
+                        break
+                    case .removedSelf(let pageIsStillReadable):
+                        dismiss()
+                        if !pageIsStillReadable { onAccessLost?() }
+                    }
+                }
             }
             Button(loc[.common_cancel], role: .cancel) {}
         } message: { member in

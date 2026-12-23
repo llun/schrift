@@ -186,10 +186,16 @@ final class MoveDocumentViewModel {
     }
 
     /// What a page offers as a destination: roots only, since the picker offers one level, minus
-    /// this document and anything on its way to being deleted.
+    /// this document, anything on its way to being deleted, and any page the server says cannot
+    /// take a child — filing a page under one is what a move *is*, and `childrenCreate` is the
+    /// ability every other "put a page here" affordance reads (`addSubpageAction`, the drawer's
+    /// New page, the editor's Subpages section). A response that never named the ability is kept:
+    /// `childrenCreate` decodes to false there too, and reading silence as a refusal would empty
+    /// the picker for a server that simply does not send it.
     private func offeredDestinations(from results: [Document]) -> [Document] {
         results.filter { candidate in
             candidate.depth == 1 && candidate.id != documentID
+                && (!candidate.abilities.statesChildrenCreate || candidate.abilities.childrenCreate)
                 && !(saveCoordinator?.isListablePendingDelete(
                     documentID: candidate.id, currentUserID: signedInUser.userID) ?? false)
         }

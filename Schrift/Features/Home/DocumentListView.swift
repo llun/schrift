@@ -667,6 +667,9 @@ struct DocumentListView: View {
             }
             // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
             .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
+            // …and its input label with the rest of the subtree: Voice Control opens the row by
+            // its name, which the composed label above never spells out on its own.
+            .accessibilityInputLabels([row.title])
         }
     }
 }

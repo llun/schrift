@@ -59,6 +59,7 @@ struct VersionHistorySheetView: View {
                     Text(loc[errorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[errorKey])
                     Spacer(minLength: 0)
                     // The same load, since nothing else on this sheet repeats it.
                     DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
@@ -145,6 +146,19 @@ struct VersionHistorySheetView: View {
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
+        // One stop, not three: the timestamp, its relative date and the "Current" marker are one
+        // fact about one version, and the newest keeps its state as the selected trait.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenVersionLabel(version))
+        .accessibilityAddTraits(version.isCurrent ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// What one version is, in one sentence: when it was saved, how long ago, and whether it is
+    /// the current one — the three Texts the row draws.
+    private func spokenVersionLabel(_ version: DocumentVersion) -> String {
+        var parts = [versionRowTitle(version, locale: loc.locale), versionRowDate(version, locale: loc.locale)]
+        if version.isCurrent { parts.append(loc[.versions_current]) }
+        return parts.joined(separator: ", ")
     }
 }
 

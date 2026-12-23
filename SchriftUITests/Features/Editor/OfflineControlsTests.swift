@@ -252,7 +252,11 @@ final class OfflineControlsTests: XCTestCase {
         XCTAssertTrue(version.isEnabled)
         XCTAssertTrue(app.buttons["Share"].exists)
         version.tap()
-        XCTAssertTrue(app.staticTexts["Current version"].waitForExistence(timeout: 5))
+        // A version row is one element (timestamp, relative date and, for the newest, "Current
+        // version"), so the marker is read off the row rather than as a Text of its own.
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Current version")).firstMatch
+                .waitForExistence(timeout: 5))
         capture(app, "versions-reconnected")
         app.terminate()
     }

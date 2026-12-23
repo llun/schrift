@@ -63,14 +63,60 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
         await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
     }
 
-    func testAnOrdinarySaveDoesNotReloadTheList() async {
+    /// A rename's save lands after the list was fetched — the editor's path shrank first — and
+    /// nothing else would ever tell the list, so the landing reloads it.
+    func testARenamesLandingReloadsTheList() async {
         let log = RequestRecorder()
         let viewModel = makeViewModel(signedInUser: makeSignedInUser())
         stubServer(log: log, savesSucceed: true)
+        let coordinator = viewModel.saveCoordinator
+        // The page is open beside the list (the iPad and Mac split view) and the list knows the
+        // title it was drawn with.
+        coordinator.noteServerTitle(documentID: documentID, title: "Old title")
+        coordinator.retainOpenEditor(documentID: documentID)
+        defer { coordinator.releaseOpenEditor(documentID: documentID) }
 
-        viewModel.saveCoordinator.enqueue(documentID: documentID, title: "Typed", markdown: "typed")
+        coordinator.enqueue(documentID: documentID, title: "New title", markdown: "old body")
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
 
+        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+    }
+
+    /// A save that lands once no editor holds the page: the list is the only thing that could
+    /// show what changed, and nothing on screen would notice on its own.
+    func testALandedSaveForAPageWithNoEditorReloadsTheList() async {
+        let log = RequestRecorder()
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+        stubServer(log: log, savesSucceed: true)
+        let coordinator = viewModel.saveCoordinator
+        coordinator.noteServerTitle(documentID: documentID, title: "Typed")
+
+        coordinator.enqueue(documentID: documentID, title: "Typed", markdown: "typed")
+        await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
+
+        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+    }
+
+    /// An autosave out of the open editor, keeping the title the server already had: no row in
+    /// the list changes, so pausing in typing costs no list reload.
+    func testAnOrdinarySaveOfAnOpenPageDoesNotReloadTheList() async {
+        let log = RequestRecorder()
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser())
+        stubServer(log: log, savesSucceed: true)
+        let coordinator = viewModel.saveCoordinator
+        coordinator.noteServerTitle(documentID: documentID, title: "Typed")
+        coordinator.retainOpenEditor(documentID: documentID)
+        defer { coordinator.releaseOpenEditor(documentID: documentID) }
+
+        coordinator.enqueue(documentID: documentID, title: "Typed", markdown: "typed")
+        await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
+        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+
         await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+    }
+
+    private func isSaved(_ state: DocumentSaveCoordinator.DocSaveState) -> Bool {
+        if case .saved = state { return true }
+        return false
     }
 }

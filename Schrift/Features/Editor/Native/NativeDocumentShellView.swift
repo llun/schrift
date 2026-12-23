@@ -251,6 +251,8 @@ struct EditorSubpagesSection: View {
         ) {
             SubpageRow(document: child, pendingDelete: isPendingDelete, onOpen: open)
         }
+        // The wrapper collapses the row, so Voice Control's name for it comes from here.
+        .accessibilityInputLabels([childTitle])
     }
 }
 
@@ -1251,6 +1253,10 @@ struct NativeDocumentShellView: View {
             shareURL: documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID),
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
+            // This account removed its own access, so the page is as good as deleted: the same
+            // exit a deletion from the Options sheet takes, which pops the page and reloads the
+            // lists that were showing it.
+            onAccessLost: { handleOptionsDeleted(false) },
             // The server's answer decides what this account may do here: roles and invites need
             // `accessesManage`, link reach needs `linkConfiguration`, and Owner may only be
             // granted by an owner.

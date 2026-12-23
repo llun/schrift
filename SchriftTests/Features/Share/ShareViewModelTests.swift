@@ -155,7 +155,7 @@ final class ShareViewModelTests: XCTestCase {
         let access = DocumentAccess(
             id: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!, user: nil, team: nil, role: .editor)
 
-        await viewModel.removeMember(.access(access))
+        _ = await viewModel.removeMember(.access(access), currentUserID: nil)
 
         XCTAssertTrue(log.methods.contains("DELETE"))
     }
@@ -315,7 +315,7 @@ final class ShareViewModelTests: XCTestCase {
             id: UUID(uuidString: "44444444-4444-4444-8444-444444444444")!, email: "pending@example.com",
             role: .reader, isExpired: false)
 
-        await viewModel.removeMember(.invitation(invitation))
+        _ = await viewModel.removeMember(.invitation(invitation), currentUserID: nil)
 
         let invitationPath = "/invitations/44444444-4444-4444-8444-444444444444/"
         XCTAssertEqual(log.count(ofMethod: "DELETE", urlContaining: invitationPath), 1)
@@ -329,7 +329,7 @@ final class ShareViewModelTests: XCTestCase {
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
         let access = DocumentAccess(id: UUID(), user: nil, team: nil, role: .editor)
 
-        await viewModel.removeMember(.access(access))
+        _ = await viewModel.removeMember(.access(access), currentUserID: nil)
 
         XCTAssertEqual(viewModel.errorKey, .share_error_remove_member)
     }
@@ -518,4 +518,96 @@ final class PostedAccessBody: @unchecked Sendable {
 
     var role: String? { last?["role"] }
     var userID: String? { last?["user_id"] }
+}
+
+/// Removing this account's own row in Share: the member list it would reload next is refused, so
+/// the sheet must not ask for it — and whether the page survives depends on the link it leaves.
+@MainActor
+final class ShareViewModelSelfRemovalTests: XCTestCase {
+    private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!
+    private let documentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+    private let selfID = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+    private let accessID = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+
+    override func tearDown() {
+        MockURLProtocol.reset()
+        super.tearDown()
+    }
+
+    private func makeViewModel(linkReach: LinkReach) -> ShareViewModel {
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        return ShareViewModel(client: client, documentID: documentID, linkReach: linkReach, linkRole: nil)
+    }
+
+    /// The signed-in account's own access row.
+    private var ownAccess: DocumentAccess {
+        DocumentAccess(
+            id: accessID,
+            user: ShareUser(id: selfID, email: "me@example.com", fullName: "Me", shortName: "Me"),
+            team: nil, role: .owner)
+    }
+
+    private func stubDeletes(log: RequestRecorder) {
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            if request.httpMethod == "DELETE" {
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
+            }
+            // What the sheet would get if it reloaded: access is gone, so the list is refused.
+            return .init(statusCode: 403, headers: [:], body: Data(), error: nil)
+        }
+    }
+
+    /// Restricted page: the account's only way in was the access row it just removed, so the page
+    /// is as good as deleted. Reloading members here would only draw "couldn't load members" over
+    /// a page that no longer exists.
+    func testRemovingYourOwnAccessDoesNotReloadAndSaysThePageWentWithIt() async {
+        let viewModel = makeViewModel(linkReach: .restricted)
+        let log = RequestRecorder()
+        stubDeletes(log: log)
+
+        let outcome = await viewModel.removeMember(.access(ownAccess), currentUserID: selfID)
+
+        XCTAssertEqual(outcome, .removedSelf(pageIsStillReadable: false))
+        XCTAssertEqual(log.count(ofMethod: "GET"), 0, "the members fetch would be refused")
+        XCTAssertNil(viewModel.errorKey, "nothing failed — there is just no page left")
+        XCTAssertFalse(viewModel.isSaving)
+    }
+
+    /// Public (or organisation) reach still reads: only the sheet closes, and the page stays.
+    func testRemovingYourOwnAccessOnALinkReadablePageKeepsThePage() async {
+        let viewModel = makeViewModel(linkReach: .public)
+        let log = RequestRecorder()
+        stubDeletes(log: log)
+
+        let outcome = await viewModel.removeMember(.access(ownAccess), currentUserID: selfID)
+
+        XCTAssertEqual(outcome, .removedSelf(pageIsStillReadable: true))
+        XCTAssertEqual(log.count(ofMethod: "GET"), 0, "no reload either way")
+        XCTAssertNil(viewModel.errorKey)
+    }
+
+    /// Anyone else's row is an ordinary removal: the list is reloaded and the sheet stays.
+    func testRemovingSomeoneElsesAccessStillReloadsTheMembers() async {
+        let viewModel = makeViewModel(linkReach: .restricted)
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            if request.httpMethod == "DELETE" {
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
+            }
+            if request.url?.path.contains("invitations") == true {
+                return .init(
+                    statusCode: 200, headers: [:],
+                    body: #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!,
+                    error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: Data("[]".utf8), error: nil)
+        }
+
+        let outcome = await viewModel.removeMember(.access(ownAccess), currentUserID: UUID())
+
+        XCTAssertEqual(outcome, .removed)
+        XCTAssertEqual(log.count(ofMethod: "GET"), 2, "accesses and invitations, as after any removal")
+    }
 }

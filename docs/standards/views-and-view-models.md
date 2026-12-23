@@ -81,11 +81,14 @@
     with no debounce, off the main actor and cancelled with the task; the server is
     asked after the debounce and `mergeSearchResults` shows its rows in its order, then
     the on-device matches it did not return under an "On this device" label (deduped by
-    id). The index is only `DocumentCacheStore.documents(fetchedFor: <signed-in user>)`
+    id). The index is `DocumentCacheStore.documents(fetchedFor: <signed-in user>)` only
     (lists stamped for another account or unstamped never appear; nothing without a
-    known account) plus `DocumentChildrenCacheStore.children(ofParents:)` of exactly
-    those documents, with `DocumentContentCacheStore` body text attached only to
-    documents so listed. Matching is `searchQueryTerms`/`searchTextContains` from
+    known account), the pages created here that have not synced yet
+    (`saveCoordinator.pendingLocalDocuments` — Home merges them in at read time, and no
+    server search can return them), and `DocumentChildrenCacheStore.children(ofParents:)`
+    of those documents, with `DocumentContentCacheStore` body text attached only to
+    documents so listed; entries are deduped by id. Matching is
+    `searchQueryTerms`/`searchTextContains` from
     `DocHighlight.swift` (every term must appear in the title, excerpt or body), ranked
     title matches first, then recency. Offline the server's retained rows are ignored,
     no request is made, and the banner says results are from this device only; results

@@ -133,6 +133,16 @@ final class SharedViewModel {
         saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
             self?.dropDeletedDocument(documentID)
         }
+        // A save landed that this list cannot see for itself — a replayed push, a rename that
+        // reached the server after the list was fetched, a page closed before its save did — so
+        // the rows are stale. Re-read them straight away when they are on screen (the Mac
+        // sidebar keeps this list beside the editor); otherwise the mark alone is enough, since
+        // the next appearance fetches regardless of the freshness window.
+        saveCoordinator?.observeListsOutdatedByLandedSave(self) { [weak self] in
+            guard let self else { return }
+            self.markListStale()
+            if self.hasLoaded { Task { await self.load() } }
+        }
 
         if let withMe = self.cache.loadSharedWithMeDocuments() {
             // Not `reseededSession(for:)`, which reads observed state: this initializer runs in a

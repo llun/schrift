@@ -45,6 +45,10 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     var duplicate: Bool = false
     /// May file a sub-page under this document.
     public var childrenCreate: Bool = false
+    /// Whether the response actually named `childrenCreate`. A document detail, or a row from a
+    /// server that leaves the ability out, decodes the flag above to `false` too — so a caller
+    /// that must tell "the server said no" from "the server did not say" reads this first.
+    public private(set) var statesChildrenCreate = false
     public var mention: Bool = false
     /// May move this document elsewhere in the tree — its own right on the server, granted to an
     /// owner or an administrator and **not** implied by `update`: an editor may edit a page it
@@ -68,6 +72,7 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         favorite = try container.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
         duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
         childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
+        statesChildrenCreate = container.contains(.childrenCreate)
         mention = try container.decodeIfPresent(Bool.self, forKey: .mention) ?? false
         // A row cached before `move` was read lacks the key; the server grants both to the same
         // owners and admins, so it answers for it until the next fetch.
