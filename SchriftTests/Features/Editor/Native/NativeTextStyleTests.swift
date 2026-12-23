@@ -101,7 +101,8 @@ final class NativeTextStyleTests: NativeEditingTestCase {
             "the caret stays where it was in the block")
         try await assertConsistent(harness, localCommands: 1)
 
-        XCTAssertTrue(await harness.run { harness.input.undo() }, "one undo step, the whole conversion")
+        let undone = await harness.run { harness.input.undo() }
+        XCTAssertTrue(undone, "one undo step, the whole conversion")
         XCTAssertEqual(try block(session, "p").node, "paragraph")
         XCTAssertEqual(texts(session), ["Some text"])
         try await assertConsistent(harness, localCommands: 2)
@@ -118,9 +119,9 @@ final class NativeTextStyleTests: NativeEditingTestCase {
         addTeardownBlock { await harness.close() }
         let session = harness.session
         try caret(harness, "h", 2)
-        let text = try item("paragraph")
+        let plain = try item("paragraph")
         XCTAssertEqual(harness.input.caretStyleItemID, "heading2", "the menu marks the heading")
-        let applied = await harness.run { harness.input.applyStyleItem(text) }
+        let applied = await harness.run { harness.input.applyStyleItem(plain) }
         XCTAssertTrue(applied)
         let converted = try block(session, "h")
         XCTAssertEqual(converted.node, "paragraph", "a heading converts too, not only a paragraph")
@@ -137,7 +138,8 @@ final class NativeTextStyleTests: NativeEditingTestCase {
         let withText = try await makeHarness([paragraph("p", "Above")])
         addTeardownBlock { await withText.close() }
         try caret(withText, "p", 2)
-        XCTAssertTrue(await withText.run { withText.input.applyStyleItem(divider) })
+        let withTextApplied = await withText.run { withText.input.applyStyleItem(divider) }
+        XCTAssertTrue(withTextApplied)
         XCTAssertEqual(withText.session.surface.blocks.map(\.node), ["paragraph", "divider", "paragraph"])
         XCTAssertEqual(texts(withText.session).first, "Above", "the block keeps its text")
         try await assertConsistent(withText, localCommands: 1)
@@ -145,10 +147,59 @@ final class NativeTextStyleTests: NativeEditingTestCase {
         let empty = try await makeHarness([paragraph("p", "Above"), paragraph("s", "")])
         addTeardownBlock { await empty.close() }
         try caret(empty, "s", 0)
-        XCTAssertTrue(await empty.run { empty.input.applyStyleItem(divider) })
+        let emptyApplied = await empty.run { empty.input.applyStyleItem(divider) }
+        XCTAssertTrue(emptyApplied)
         XCTAssertEqual(empty.session.surface.blocks.map(\.node), ["paragraph", "divider", "paragraph"])
         XCTAssertEqual(empty.session.surface.blocks[1].id, "s", "the empty paragraph's place is the divider's")
         try await assertConsistent(empty, localCommands: 1)
+    }
+
+    /// The caret may be in any prose block: a heading keeps its text, or its empty line, and the
+    /// new block comes after it.
+    func testEveryInsertLandsAfterAHeadingWhichStaysAsItIs() async throws {
+        for text in ["Title", ""] {
+            for id in ["divider", "table", "twoColumns", "mediaImage", "diagram"] {
+                guard let insert = NativeInputCoordinator.slashItems.first(where: { $0.id == id }) else {
+                    XCTFail("no item \(id)")
+                    continue
+                }
+                let harness = try await makeHarness([
+                    BlockNoteBlock(
+                        node: "heading",
+                        props: Self.paragraphProps + [("level", .int(2)), ("isToggleable", .bool(false))],
+                        runs: text.isEmpty ? [] : [InlineRun(text, marks: [])], id: "h"),
+                    paragraph("p", "After"),
+                ])
+                try caret(harness, "h", 0)
+                XCTAssertTrue(harness.input.canApplyStyleItem(insert), id)
+                let applied = await harness.run { harness.input.applyStyleItem(insert) }
+                XCTAssertTrue(applied, id)
+                let nodes = harness.session.surface.blocks.map(\.node)
+                XCTAssertEqual(nodes.first, "heading", "\(id) after \(text)")
+                XCTAssertEqual(nodes.last, "paragraph", id)
+                XCTAssertGreaterThan(nodes.count, 2, id)
+                try await assertConsistent(harness, localCommands: 1)
+                await harness.close()
+            }
+        }
+    }
+
+    func testTheMarkedTypeFollowsTheCaretAndCodeOffersNothing() async throws {
+        let harness = try await makeHarness([
+            paragraph("p", "Text"),
+            BlockNoteBlock(node: "quote", props: [], runs: [InlineRun("Said", marks: [])], id: "q"),
+            BlockNoteBlock(
+                node: "codeBlock", props: [("language", .string("swift"))], runs: [InlineRun("let a", marks: [])],
+                id: "c"),
+        ])
+        addTeardownBlock { await harness.close() }
+        try caret(harness, "p", 1)
+        XCTAssertEqual(harness.input.caretStyle?.itemID, "paragraph")
+        try caret(harness, "q", 1)
+        XCTAssertEqual(harness.input.caretStyle?.itemID, "quote")
+        XCTAssertTrue(harness.input.canApplyStyle)
+        try caret(harness, "c", 1)
+        XCTAssertFalse(harness.input.canApplyStyle, "the engine converts no code block")
     }
 
     // MARK: - Refusals

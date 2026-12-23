@@ -410,8 +410,9 @@ final class PagesTreeViewModel {
         createErrorKey = nil
         // This level first, and cache-first inside `load`: the drawer never waits on the tree to
         // show the page it is about, so moving from page to page through it cannot flash empty.
+        async let tree: Void = loadTree()
         await load(parentID: rootID)
-        await loadTree()
+        await tree
     }
 
     /// Fetches the whole tree and installs the levels on the path to the open page, so the drawer

@@ -190,6 +190,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// What the formatting bar shows: the marks every selected character
     /// carries, or at a caret the marks typing there would carry.
     private(set) var activeMarks: [TextMark] = []
+    private(set) var caretStyle: CaretStyle?
     /// The slash command at the caret (the text after "/" in a paragraph that
     /// is only that command), which `NativeEditorView` shows the menu for.
     private(set) var slashMenuQuery: String?
@@ -2335,6 +2336,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         inlinePickerHighlight = nil
         pendingTypingMarks = nil
         activeMarks = []
+        caretStyle = nil
         typingCaret = nil
         pendingSeed = false
         isEditingBlurred = false
@@ -2435,6 +2437,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 pendingTypingMarks ?? NativeMarkSelection.typing(surface.blocks[caret.position].runs, at: caret.offset)
         }
         if marks != activeMarks { activeMarks = marks }
+        let style = styleAtCaret()
+        if style != caretStyle { caretStyle = style }
         if let dismissed = dismissedSlashBlockID {
             let dismissedBlock = surface.blocks.first {
                 $0.id == dismissed && !AttributedDocumentProjection.isPlaceholder($0)
@@ -2681,21 +2685,52 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// The caret comes along, since nothing is deleted behind it.
     @discardableResult
     func applyStyleItem(_ item: SlashMenuItem) -> Bool {
-        guard canApplyStyle, let view, let entry = caretEntry else { return false }
+        guard canApplyStyleItem(item), let view, let entry = caretEntry else { return false }
         return apply(item, styledAt: view.selectedRange.location - entry.textRange.location)
     }
 
-    /// Whether the style menu can act now: a caret in a block, in an editor that can write, outside
-    /// a table cell — and no selection, since no command converts several blocks at once.
-    var canApplyStyle: Bool { canFormat && tableMove == nil && caretEntry != nil }
+    /// What the style menu needs to know about the caret's block. Published with `activeMarks`, so
+    /// the bar and the Mac's Format menu follow the caret from block to block.
+    struct CaretStyle: Equatable {
+        /// The block's own type as the menu's item id, for the checkmark; nil when it is none of them.
+        let itemID: String?
+        /// A prose block, which can change type and stand before an insert. Code cannot.
+        let isProse: Bool
+        /// A top-level block with nothing nested in it, the only kind a table or a media block follows.
+        let isPlainRoot: Bool
+        let isRoot: Bool
+    }
 
-    /// The type the caret block already is, as the style menu's item id, for its checkmark.
-    var caretStyleItemID: String? {
+    /// Whether the style menu can act now: a caret in a prose block, in an editor that can write,
+    /// outside a table cell — and no selection, since no command converts several blocks at once.
+    var canApplyStyle: Bool { caretStyle?.isProse == true && canFormat && tableMove == nil && caretEntry != nil }
+
+    /// Whether this item can act at the caret, so the menu dims what the engine would refuse.
+    func canApplyStyleItem(_ item: SlashMenuItem) -> Bool {
+        guard canApplyStyle, let caretStyle else { return false }
+        switch item.action {
+        case .table, .media: return caretStyle.isPlainRoot
+        case .columns: return caretStyle.isRoot
+        default: return true
+        }
+    }
+
+    /// The type the caret block already is, as the style menu's item id.
+    var caretStyleItemID: String? { caretStyle?.itemID }
+
+    private func styleAtCaret() -> CaretStyle? {
         guard let entry = caretEntry, let position = surface.rangeIndex.position(for: entry.blockID) else {
             return nil
         }
-        let block = surface.blocks[position]
-        return nativeTextStyleCurrentID(node: block.node, props: block.props, items: Self.slashItems)
+        let blocks = surface.blocks
+        let block = blocks[position]
+        let isRoot = block.depth == 0
+        let hasNested = position + 1 < blocks.count && blocks[position + 1].depth > block.depth
+        return CaretStyle(
+            itemID: nativeTextStyleCurrentID(node: block.node, props: block.props, items: Self.slashItems),
+            isProse: block.node != "codeBlock" && DocumentEngine.slashTypes.contains(block.node)
+                && !block.isOpaque && !block.isLocked,
+            isPlainRoot: isRoot && !hasNested, isRoot: isRoot)
     }
 
     /// The caret's block. The range index gives an offset of `length` no owner, so the caret at the
@@ -2739,7 +2774,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 let position = surface.rangeIndex.position(for: entry.blockID)
             else { return false }
             let newID = UUID().uuidString
-            let replaces = text(of: surface.blocks[position]).utf16.count == token.count
+            let block = surface.blocks[position]
+            let replaces = block.node == "paragraph" && text(of: block).utf16.count == token.count
             let insertedID = replaces ? entry.blockID : newID
             return applyStructural(
                 entry.blockID, .insertSourceBlock(node: node, newID: newID, removing: token),
@@ -2762,7 +2798,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 let position = surface.rangeIndex.position(for: entry.blockID)
             else { return false }
             let ids = [UUID().uuidString, UUID().uuidString]
-            let replaces = text(of: surface.blocks[position]).utf16.count == token.count
+            let block = surface.blocks[position]
+            let replaces = block.node == "paragraph" && text(of: block).utf16.count == token.count
             let posted = applyStructural(
                 entry.blockID, .insertMedia(node: node, ids: ids, removing: token),
                 refusal: .native_editor_input_unavailable,

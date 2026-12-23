@@ -354,7 +354,7 @@ final class ShareViewModelTests: XCTestCase {
         await viewModel.invite(.email(email), role: .editor)
 
         XCTAssertEqual(posted.role, "editor")
-        XCTAssertTrue(log.paths.contains { $0.hasSuffix("/invitations/") })
+        XCTAssertEqual(log.count(ofMethod: "POST", urlContaining: "/invitations/"), 1)
         XCTAssertEqual(viewModel.searchQuery, "")
         XCTAssertNil(viewModel.errorKey)
 

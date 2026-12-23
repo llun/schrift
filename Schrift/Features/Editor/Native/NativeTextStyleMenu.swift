@@ -86,6 +86,7 @@ struct NativeTextStyleMenuContent: View {
         } label: {
             label(item)
         }
+        .disabled(!input.canApplyStyleItem(item))
     }
 
     private func label(_ item: SlashMenuItem) -> some View {

@@ -1191,7 +1191,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         await viewModel.loadRoot()
 
         XCTAssertTrue(viewModel.showsWholeTree)
-        XCTAssertEqual(viewModel.ancestors.map(\.document.title), ["Team handbook", "Onboarding"])
+        XCTAssertEqual(viewModel.ancestors.map(\.title), ["Team handbook", "Onboarding"])
         XCTAssertEqual(
             viewModel.rows.map(\.document.title),
             ["Team handbook", "Onboarding", "Day one", "First steps", "Release notes"])

@@ -1438,7 +1438,8 @@ final class DocumentEngine {
     {
         let index = builder.index
         let (node, units) = try structuralTarget(command.blockID, allowLossy: .styled)
-        guard node == "paragraph", let entry = index.entries[command.blockID], (2...3).contains(count),
+        guard Self.isInsertAnchor(node, units: units, removing: removing), let entry = index.entries[command.blockID],
+            (2...3).contains(count),
             Self.isBoundary(removing.lowerBound, in: units), Self.isBoundary(removing.upperBound, in: units),
             Set(ids).count == ids.count, ids.allSatisfy({ [used = usedIDs()] in isUnused($0, in: used) })
         else { throw DocumentEngineError.unsupportedNativeInput }
@@ -1459,7 +1460,7 @@ final class DocumentEngine {
             // A group below the root has no shadow: root blocks only.
             guard entry.depth == 0 else { throw DocumentEngineError.unsupportedNativeInput }
             anchor = (entry.containerItem, entry.group)
-            replacing = units.count == removing.count && entry.nestedGroup == nil
+            replacing = node == "paragraph" && units.count == removing.count && entry.nestedGroup == nil
         }
         // One id spare: the group's, unused when it takes the paragraph's.
         guard ids.count == 2 * count + 1 else { throw DocumentEngineError.unsupportedNativeInput }
@@ -1490,13 +1491,14 @@ final class DocumentEngine {
         throws -> PreparedCommand
     {
         let index = builder.index
-        let (paragraph, units) = try structuralTarget(command.blockID, allowLossy: .styled)
-        guard paragraph == "paragraph", MediaBlock.nodes.contains(node), let entry = index.entries[command.blockID],
+        let (anchorNode, units) = try structuralTarget(command.blockID, allowLossy: .styled)
+        guard Self.isInsertAnchor(anchorNode, units: units, removing: removing), MediaBlock.nodes.contains(node),
+            let entry = index.entries[command.blockID],
             entry.depth == 0, entry.nestedGroup == nil, ids.count == 2, ids[0] != ids[1],
             Self.isBoundary(removing.lowerBound, in: units), Self.isBoundary(removing.upperBound, in: units),
             ids.allSatisfy({ [used = usedIDs()] in isUnused($0, in: used) })
         else { throw DocumentEngineError.unsupportedNativeInput }
-        let replacing = units.count == removing.count
+        let replacing = anchorNode == "paragraph" && units.count == removing.count
         let item = entry.containerItem
         let group = entry.group
         let trailing = writer.needsTrailingParagraph(after: item, in: group)
@@ -1625,8 +1627,8 @@ final class DocumentEngine {
         _ command: NativeEditCommand, node: String, newID: String, removing: Range<Int>
     ) throws -> PreparedCommand {
         let index = builder.index
-        let (paragraph, units) = try structuralTarget(command.blockID, allowLossy: .styled)
-        guard paragraph == "paragraph", SourceBlock.isSource(node),
+        let (anchorNode, units) = try structuralTarget(command.blockID, allowLossy: .styled)
+        guard Self.isInsertAnchor(anchorNode, units: units, removing: removing), SourceBlock.isSource(node),
             !newID.isEmpty, !newID.unicodeScalars.contains("\u{1}"), !newID.unicodeScalars.contains("\u{2}"),
             let entry = index.entries[command.blockID],
             removing.lowerBound <= removing.upperBound,
@@ -1634,7 +1636,7 @@ final class DocumentEngine {
             Self.isBoundary(removing.upperBound, in: units),
             isUnused(newID, in: usedIDs())
         else { throw DocumentEngineError.unsupportedNativeInput }
-        let replacing = units.count == removing.count
+        let replacing = anchorNode == "paragraph" && units.count == removing.count
         let item = entry.containerItem
         let group = entry.group
         let insertedID = replacing ? command.blockID : newID
@@ -1657,15 +1659,16 @@ final class DocumentEngine {
         _ command: NativeEditCommand, ids: [String], removing: Range<Int>
     ) throws -> PreparedCommand {
         let index = builder.index
-        let (paragraph, units) = try structuralTarget(command.blockID, allowLossy: .styled)
-        guard paragraph == "paragraph", let entry = index.entries[command.blockID],
+        let (anchorNode, units) = try structuralTarget(command.blockID, allowLossy: .styled)
+        guard Self.isInsertAnchor(anchorNode, units: units, removing: removing),
+            let entry = index.entries[command.blockID],
             ids.count == 2, ids[0] != ids[1],
             removing.lowerBound <= removing.upperBound,
             Self.isBoundary(removing.lowerBound, in: units),
             Self.isBoundary(removing.upperBound, in: units),
             ids.allSatisfy({ [used = usedIDs()] in isUnused($0, in: used) })
         else { throw DocumentEngineError.unsupportedNativeInput }
-        let replacing = units.count == removing.count
+        let replacing = anchorNode == "paragraph" && units.count == removing.count
         let item = entry.containerItem
         let group = entry.group
         let trailing = writer.needsTrailingParagraph(after: item, in: group)
@@ -1716,15 +1719,16 @@ final class DocumentEngine {
         throws -> PreparedCommand
     {
         let index = builder.index
-        let (paragraph, units) = try structuralTarget(command.blockID, allowLossy: .styled)
-        guard paragraph == "paragraph", let entry = index.entries[command.blockID], ids.count == 2,
+        let (anchorNode, units) = try structuralTarget(command.blockID, allowLossy: .styled)
+        guard Self.isInsertAnchor(anchorNode, units: units, removing: removing),
+            let entry = index.entries[command.blockID], ids.count == 2,
             ids[0] != ids[1], entry.depth == 0, entry.nestedGroup == nil,
             removing.lowerBound <= removing.upperBound,
             Self.isBoundary(removing.lowerBound, in: units),
             Self.isBoundary(removing.upperBound, in: units),
             ids.allSatisfy({ [used = usedIDs()] in isUnused($0, in: used) })
         else { throw DocumentEngineError.unsupportedNativeInput }
-        let replacing = units.count == removing.count
+        let replacing = anchorNode == "paragraph" && units.count == removing.count
         let item = entry.containerItem
         let group = entry.group
         let trailing = writer.needsTrailingParagraph(after: item, in: group)
@@ -2520,6 +2524,13 @@ final class DocumentEngine {
         guard offset >= 0, offset <= units.count else { return false }
         return offset == 0 || offset == units.count
             || !(0xd800...0xdbff).contains(units[offset - 1]) || !(0xdc00...0xdfff).contains(units[offset])
+    }
+
+    /// Whether an insert may take this block as its anchor. The slash menu's always has its "/query"
+    /// paragraph; the style menu's caret can be in any prose block, which then keeps its place and
+    /// text: only an emptied paragraph is ever replaced.
+    private static func isInsertAnchor(_ node: String, units: [UInt16], removing: Range<Int>) -> Bool {
+        node == "paragraph" || (removing.isEmpty && slashTypes.contains(node))
     }
 
     /// A block a structural command may address: a writable simple text, or an

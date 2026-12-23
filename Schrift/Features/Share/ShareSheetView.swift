@@ -379,8 +379,8 @@ struct ShareSheetView: View {
                     .padding(.horizontal, DocsSpacing.gutter)
                     .padding(.bottom, DocsSpacing.spaceXS)
                 ListRow(
-                    title: loc.format(.share_invite_role_title, email), subtitle: loc[.share_invite_email_hint],
-                    icon: .mail, action: { pendingInvitee = .email(email) })
+                    icon: .mail, title: loc.format(.share_invite_role_title, email),
+                    subtitle: loc[.share_invite_email_hint], action: { pendingInvitee = .email(email) })
             }
             .padding(.top, DocsSpacing.space3xs)
         } else if viewModel.showsNoSearchResults {

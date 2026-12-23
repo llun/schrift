@@ -164,8 +164,9 @@ struct PagesTreeDrawer: View {
                     if phase == .interacting { swipe = swipeRevealAfterScrollInteraction(swipe) }
                 }
                 // The open page sits wherever its ancestors put it, which can be several levels
-                // down: opening the drawer shows it rather than the top of the tree.
-                .onChange(of: rows.map(\.id), initial: true) { _, _ in
+                // down: opening the drawer shows it rather than the top of the tree. Not on every
+                // change of the rows: expanding a branch must not pull the list from under a finger.
+                .onChange(of: viewModel.showsWholeTree, initial: true) { _, _ in
                     guard let open = rows.first(where: { $0.document.id == viewModel.rootID }) else {
                         return
                     }
@@ -238,7 +239,7 @@ struct PagesTreeDrawer: View {
         .padding(.horizontal, DocsSpacing.spaceSM)
         .padding(.vertical, DocsSpacing.spaceXS)
         .frame(minHeight: DocsSpacing.rowMinHeight)
-        .background(theme.colors.brandFillSubtle, in: RoundedRectangle(cornerRadius: DocsRadius.md))
+        .background(theme.colors.accentTint, in: RoundedRectangle(cornerRadius: DocsRadius.md))
         .padding(.bottom, DocsSpacing.space3xs)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isSelected)
@@ -345,7 +346,7 @@ struct PagesTreeDrawer: View {
         // The open page's row takes the same soft accent fill the sidebar's selected row takes,
         // with the accent title: one token for "this is the page you are reading", not a new one.
         .background(
-            isOpenPage ? theme.colors.brandFillSubtle : Color.clear,
+            isOpenPage ? theme.colors.accentTint : Color.clear,
             in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
         )
         .padding(.horizontal, DocsSpacing.space3xs)
