@@ -222,18 +222,32 @@ struct SharedScreen: View {
                             Task { await viewModel.loadMore() }
                         }
                     }
-                    // Rows glide when a revalidation changes the list rather than snapping.
+                    // Rows glide when a revalidation changes the list rather than snapping, and
+                    // each batch of accesses answers crossfades its avatars in the same way.
                     .animation(reduceMotion ? nil : .snappy, value: viewModel.documents.map(\.id))
+                    .animation(reduceMotion ? nil : .snappy, value: viewModel.enrichment)
                     // Matches Home's section rhythm before the footer.
                     .padding(.bottom, DocsSpacing.spaceSM)
                     .padding(.horizontal, DocsSpacing.gutter)
+                    // ↑/↓ through the sidebar on the Mac, as Home's list does.
+                    .sidebarArrowKeys(enabled: canvasRole == .sidebar) { step in
+                        guard
+                            let next = adjacentDocument(
+                                in: navigableListRows(viewModel.documents, tree: tree),
+                                from: selectedDocumentID, step: step,
+                                skipping: viewModel.isDeletePending)
+                        else { return false }
+                        onOpenDocument(next)
+                        return true
+                    }
                 }
 
                 if !viewModel.showsEmptyState {
                     Text(loc[.shared_footer_with])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.textTertiary)
-                        .padding(.horizontal, DocsSpacing.gutterGrouped)
+                        // The same left edge as the count eyebrow above the rows, on Home's margins.
+                        .padding(.horizontal, DocsSpacing.gutter + DocsSpacing.spaceXS)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

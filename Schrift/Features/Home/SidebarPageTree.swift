@@ -46,7 +46,10 @@ struct SidebarDisclosure: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(loc[isExpanded ? .pages_collapse : .pages_expand])
+            // Which page it expands: with several rows the bare verb named nothing.
+            .accessibilityLabel(
+                "\(loc[isExpanded ? .pages_collapse : .pages_expand]), \(docRowTitleParts(document.title, loc: loc).title)"
+            )
         } else {
             Color.clear.frame(width: SidebarPageTreeLayout.disclosureWidth, height: 1)
         }

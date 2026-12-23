@@ -161,8 +161,8 @@ struct DocRow: View {
     /// highlighted, and an excerpt whose match is out of sight starts near it. nil (every other
     /// list) draws plain text. The VoiceOver label never carries the highlight.
     var highlightQuery: String? = nil
-    /// The document open beside the list (the iPad and Mac sidebar): a soft brand fill marks the
-    /// row.
+    /// The document open beside the list (the iPad and Mac sidebar): a fill marks the row — the
+    /// sidebar's own selection token there, `brandFillSubtle` on a page canvas.
     var selected: Bool = false
     var onOpen: (() -> Void)? = nil
 
@@ -178,6 +178,13 @@ struct DocRow: View {
     private var pageCountText: String? { docRowPageCountLabel(pageCount, loc: loc) }
     /// A second line exists (excerpt and/or page count), so the title may wrap to two lines.
     private var hasDetailLine: Bool { excerptText != nil || pageCountText != nil }
+    /// The sidebar draws the open document on its own `surfaceSunken`, where `brandFillSubtle` is
+    /// that same colour on Mist and Paper — so there it takes the sidebar's selection token, and a
+    /// page canvas keeps the brand subtle fill.
+    private var selectedFill: Color {
+        guard selected else { return .clear }
+        return canvasRole == .sidebar ? theme.colors.sidebarSelection : theme.colors.brandFillSubtle
+    }
 
     var body: some View {
         HStack(alignment: isStacked ? .top : .center, spacing: DocsSpacing.spaceSM) {
@@ -225,7 +232,7 @@ struct DocRow: View {
         .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
         .background(
-            selected ? theme.colors.brandFillSubtle : .clear,
+            selectedFill,
             in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
         )
         .contentShape(Rectangle())
@@ -328,7 +335,7 @@ struct DocRow: View {
         if !date.isEmpty {
             Text(date)
                 .font(DocsFont.footnote)
-                .foregroundStyle(theme.colors.textTertiary)
+                .foregroundStyle(selected ? theme.colors.sidebarSelectionDateInk : theme.colors.textTertiary)
                 .lineLimit(1)
                 .layoutPriority(isStacked ? 0 : 1)
         }
@@ -429,7 +436,7 @@ struct MacSidebarDocRow: View {
         if !date.isEmpty {
             Text(date)
                 .font(DocsFont.caption)
-                .foregroundStyle(theme.colors.textTertiary)
+                .foregroundStyle(selected ? theme.colors.sidebarSelectionDateInk : theme.colors.textTertiary)
                 .lineLimit(1)
                 .layoutPriority(1)
         }
@@ -468,6 +475,8 @@ struct MacSidebarDocRow: View {
     .padding(.horizontal, DocsSpacing.gutter)
     .background(DocsColor.surfaceSunken)
     .environment(LocalizationStore())
+    // The sidebar canvas is what gives the selected row its own selection token.
+    .environment(\.docsCanvasRole, .sidebar)
 }
 
 #Preview("Selected (Mac sidebar, dark)") {
@@ -478,6 +487,7 @@ struct MacSidebarDocRow: View {
     .padding(.horizontal, DocsSpacing.gutter)
     .background(DocsColor.surfaceSunken)
     .environment(LocalizationStore())
+    .environment(\.docsCanvasRole, .sidebar)
     .preferredColorScheme(.dark)
 }
 

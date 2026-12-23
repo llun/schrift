@@ -1,5 +1,9 @@
 import Foundation
 
+/// How many accesses answers are written to `enrichment` at once. Every write re-renders the list,
+/// so one per document rewraps the titles row by row; a few rows of lag is the price of one update.
+let sharedEnrichmentBatchSize = 4
+
 @MainActor
 @Observable
 final class SharedViewModel {
@@ -454,6 +458,10 @@ final class SharedViewModel {
     /// creator name. Best-effort: a per-document failure leaves that row
     /// un-enriched and never surfaces an error or "offline". Generation-guarded
     /// so a superseded load's late results are dropped.
+    ///
+    /// The answers are written back in batches: each write to `enrichment` re-renders the list, and
+    /// one per document rewraps the titles one by one. A slow request holds back at most the last
+    /// batch.
     private func enrich(documents: [Document], generation: Int, availabilityToken: OnlineAvailability.Token) async {
         guard availability.permitsResponse(for: availabilityToken) else { return }
         await withTaskGroup(of: (UUID, SharedRowEnrichment?).self) { group in
@@ -475,15 +483,25 @@ final class SharedViewModel {
                     }
                 }
             }
+            var batch: [UUID: SharedRowEnrichment] = [:]
             for await (id, result) in group {
                 guard generation == loadGeneration, availability.permitsResponse(for: availabilityToken) else {
                     continue
                 }
-                // Not for a document deleted while this was in flight — the observer nil'd
-                // its entry, and writing the result back would re-populate it one await later.
-                if let result, !deletedSinceLoad.contains(id) { enrichment[id] = result }
+                if let result { batch[id] = result }
+                guard batch.count >= sharedEnrichmentBatchSize else { continue }
+                applyEnrichment(batch)
+                batch.removeAll()
             }
+            guard generation == loadGeneration, availability.permitsResponse(for: availabilityToken) else { return }
+            applyEnrichment(batch)
         }
+    }
+
+    /// One list update for a batch of answers, skipping any document deleted since they were
+    /// gathered: its entry was nil'd by the observer, and writing a result back would revive it.
+    private func applyEnrichment(_ results: [UUID: SharedRowEnrichment]) {
+        for (id, result) in results where !deletedSinceLoad.contains(id) { enrichment[id] = result }
     }
 
     /// Explicit pull-to-refresh: surfaces failures instead of swallowing them

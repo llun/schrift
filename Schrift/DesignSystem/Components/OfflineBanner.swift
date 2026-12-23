@@ -12,23 +12,29 @@ struct OfflineBanner: View {
     var note: String
 
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: DocsSpacing.space2xs) {
-            MaterialSymbol(.cloud_done, size: 17, fill: true)
-                .foregroundStyle(theme.colors.gray450)
-            Text(loc[.offline_status])
-                .font(DocsFont.caption.weight(.semibold))
-                .docsTracking(DocsTypographySpec.caption, DocsTracking.wide)
-                .foregroundStyle(theme.colors.textSecondary)
-            Circle()
-                .fill(theme.colors.gray300)
-                .frame(width: 3, height: 3)
-            Text(note)
-                .font(DocsFont.footnote)
-                .foregroundStyle(theme.colors.textTertiary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
+        // At accessibility sizes the note no longer fits beside the status, so it takes a line of
+        // its own and may wrap instead of truncating (`rowUsesStackedLayout`).
+        let stacked = rowUsesStackedLayout(dynamicTypeSize)
+        VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
+            HStack(spacing: DocsSpacing.space2xs) {
+                MaterialSymbol(.cloud_done, size: 17, fill: true)
+                    .foregroundStyle(theme.colors.gray450)
+                Text(loc[.offline_status])
+                    .font(DocsFont.caption.weight(.semibold))
+                    .docsTracking(DocsTypographySpec.caption, DocsTracking.wide)
+                    .foregroundStyle(theme.colors.textSecondary)
+                if !stacked {
+                    Circle()
+                        .fill(theme.colors.gray300)
+                        .frame(width: 3, height: 3)
+                    noteLabel(stacked: false)
+                }
+                Spacer(minLength: 0)
+            }
+            if stacked { noteLabel(stacked: true) }
         }
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.vertical, DocsSpacing.spaceXS)
@@ -48,6 +54,13 @@ struct OfflineBanner: View {
         .accessibilityLabel("\(loc[.offline_status]). \(note)")
         .announcedToVoiceOver("\(loc[.offline_status]). \(note)")
     }
+
+    private func noteLabel(stacked: Bool) -> some View {
+        Text(note)
+            .font(DocsFont.footnote)
+            .foregroundStyle(theme.colors.textTertiary)
+            .lineLimit(stacked ? nil : 1)
+    }
 }
 
 #Preview {
@@ -57,4 +70,14 @@ struct OfflineBanner: View {
         Spacer()
     }
     .environment(LocalizationStore())
+}
+
+/// The stacked layout, where the note gets its own line instead of truncating.
+#Preview("Accessibility size") {
+    VStack(spacing: 0) {
+        OfflineBanner(note: "Opened documents are available offline")
+        Spacer()
+    }
+    .environment(LocalizationStore())
+    .dynamicTypeSize(.accessibility3)
 }

@@ -61,6 +61,7 @@ class HomeViewModelTestCase: XCTestCase {
         diagnostics: APIDiagnosticsLog? = nil,
         availability: OnlineAvailability? = nil,
         docs6Config: Bool = false,
+        draftStore: PendingDraftStore? = nil,
         now: @escaping () -> Date = { Date() }
     ) -> HomeViewModel {
         // The client records into the same log the view model reads, exactly as RootView
@@ -87,9 +88,11 @@ class HomeViewModelTestCase: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         // One account, as in the app, where both read `UserDefaults.standard`.
         SignedInUserStore(userDefaults: defaults).remember(signedInUser?.userID)
-        let draftStore = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let coordinator = DocumentSaveCoordinator(
-            client: client, draftStore: draftStore,
+            client: client,
+            // A test that wants a draft it can write passes its own store on this suite.
+            draftStore: draftStore
+                ?? PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
             // Its own directory too, never the real Application Support one: since this PR a
             // delete routes through `purgeLocalTraces`, which removes cached document bodies.
             replicaStore: ReplicaStore(

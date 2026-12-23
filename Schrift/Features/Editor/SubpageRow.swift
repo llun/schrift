@@ -11,6 +11,8 @@ struct SubpageRow: View {
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The icon's slot scales with the glyph it holds, or the tile is cropped once the text grows.
+    @ScaledMetric(relativeTo: .body) private var iconSlot: CGFloat = 24
 
     private var displayTitle: String {
         let trimmed = document.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -37,7 +39,7 @@ struct SubpageRow: View {
         // label was already explicit, so VoiceOver is unchanged.
         HStack(spacing: DocsSpacing.spaceSM) {
             DocIcon(size: 22)
-                .frame(width: 24)
+                .frame(width: iconSlot)
 
             VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
                 Text(displayTitle)
@@ -93,7 +95,8 @@ struct SubpageRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             subpageRowAccessibilityLabel(
-                title: displayTitle, summary: summary, childCount: document.numchild,
+                title: displayTitle, summary: summary,
+                pageCountLabel: docRowPageCountLabel(document.numchild, loc: loc) ?? "",
                 pendingDelete: pendingDelete, pendingDeleteLabel: loc[.docrow_pending_delete])
         )
         .accessibilityAddTraits(.isButton)
@@ -108,7 +111,7 @@ struct SubpageRow: View {
 func subpageRowAccessibilityLabel(
     title: String,
     summary: String?,
-    childCount: Int,
+    pageCountLabel: String = "",
     pendingDelete: Bool = false,
     pendingDeleteLabel: String = ""
 ) -> String {
@@ -119,8 +122,9 @@ func subpageRowAccessibilityLabel(
     if let summary, !summary.isEmpty {
         parts.append(summary)
     }
-    if childCount > 0 {
-        parts.append("\(childCount)")
+    // The row's own count, spoken as words: a bare number at the end of the label named nothing.
+    if !pageCountLabel.isEmpty {
+        parts.append(pageCountLabel)
     }
     return parts.joined(separator: ", ")
 }

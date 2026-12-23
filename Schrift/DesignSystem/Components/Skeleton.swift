@@ -124,8 +124,9 @@ private struct ShimmerSweep: GeometryEffect {
 /// tinted tile, a title line with the trailing date, and an excerpt line, with heights and padding
 /// following the real row (tile 38pt, title and excerpt lines at body/footnote leading) so
 /// loading → content does not shift the list. `Shape.shared` keeps the compact two-line shape of
-/// Shared's `SharedRow` (same tile box, no trailing date, no inner horizontal inset because the
-/// screen supplies the gutter). Bar and line heights scale with Dynamic Type like the tile.
+/// Shared's `SharedRow` (same tile box, no trailing date, the same horizontal inset as that row's
+/// own, so its tile starts where the loaded row's does). Bar and line heights scale with Dynamic
+/// Type like the tile.
 struct SkeletonRow: View {
     enum Shape {
         case ledger
@@ -201,6 +202,7 @@ struct SkeletonRow: View {
                 }
             }
         }
+        .padding(.horizontal, DocsSpacing.spaceSM)
         .padding(.vertical, DocsSpacing.spaceXS)
         .frame(minHeight: DocsSpacing.rowMinHeight)
         .accessibilityHidden(true)

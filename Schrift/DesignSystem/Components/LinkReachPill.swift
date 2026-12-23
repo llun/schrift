@@ -52,9 +52,9 @@ struct LinkReachPill: View {
                 Text(loc[style.labelKey])
                     .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
                 if showsHint {
+                    // No reduced opacity: at 12pt the dimmed ink fell to 3.2–4.1:1 on the pill.
                     Text(loc[style.hintKey])
                         .font(DocsFont.caption)
-                        .opacity(0.8)
                 }
             }
         }

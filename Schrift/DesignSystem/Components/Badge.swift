@@ -29,9 +29,11 @@ enum BadgeStyleResolver {
                 foregroundLightHex: light.textBrandSecondary,
                 foregroundDarkHex: dark.textBrandSecondary)
         case .neutral:
+            // `gray600` on this fill is 4.1:1 on Mist and Paper light, so the chip takes the next
+            // darker neutral ink its themes have.
             return BadgeStyleHex(
                 backgroundLightHex: light.gray100, backgroundDarkHex: dark.gray100,
-                foregroundLightHex: light.gray600, foregroundDarkHex: dark.gray600)
+                foregroundLightHex: light.textPrimary, foregroundDarkHex: dark.textPrimary)
         case .danger:
             return BadgeStyleHex(
                 backgroundLightHex: light.dangerSoft, backgroundDarkHex: dark.dangerSoft,
