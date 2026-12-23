@@ -262,7 +262,7 @@ final class SearchViewModel {
     }
 
     /// Whether the document opens with no connection, as Home's rows ask. Each answer is read from
-    /// disk once per screen: Search is left to open a page, so none can go stale while it shows.
+    /// disk once, and asked again on the next search or visit.
     func opensOffline(_ documentID: UUID) -> Bool {
         if let known = offlineAnswers[documentID] { return known }
         let answer =
@@ -306,6 +306,7 @@ final class SearchViewModel {
 
     /// `signInGeneration` is the session the screen loads for (nil keeps the last one reported).
     func loadQuickAccess(signInGeneration: Int? = nil) async {
+        offlineAnswers = [:]
         if let signInGeneration { self.signInGeneration = signInGeneration }
         let session = self.signInGeneration
         quickAccessGeneration += 1
@@ -355,6 +356,7 @@ final class SearchViewModel {
     /// another account signed in. The server's answer is the session's (`signInGeneration`, nil
     /// keeps the last one reported), so it is kept when the session's id is learned meanwhile.
     func search(signInGeneration: Int? = nil) async {
+        offlineAnswers = [:]
         if let signInGeneration { self.signInGeneration = signInGeneration }
         let session = self.signInGeneration
         searchGeneration += 1
