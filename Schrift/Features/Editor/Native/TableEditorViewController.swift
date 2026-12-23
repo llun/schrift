@@ -53,6 +53,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             cellSession?.textView.blockControls.labels = labels
             cellSession?.surface.updatePresentation(traits: traitCollection, labels: labels)
             refreshLabels()
+            updateTitle()
+            labelHistoryItems()
             layoutGrid()
         }
     }
@@ -100,15 +102,22 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     }
     private var lastResolvedInterlinkTitles: [UUID: String] = [:]
     private(set) var documentTitleRefreshCount = 0
+    /// How many realised cells the last deliveries re-projected (tests: a keystroke re-projects one).
+    private(set) var labelRefreshCount = 0
     private(set) var inlinePickerOverlayUpdateCount = 0
     private lazy var fallbackLocalizationStore = LocalizationStore()
     private var recordedDocumentTitles: [UUID: String] = [:]
-    private var pickerHostController: UIHostingController<TableInlinePickerOverlay>?
+    private var pickerHostController: UIHostingController<TableBottomOverlay>?
+    /// The picker's card and the table input's notice (tests).
     var inlinePickerHostView: UIView? { pickerHostController?.view }
     /// A tap (or VoiceOver action) on an inline page link chip navigates to that document.
     var onOpenDocument: ((UUID, String) -> Void)?
     /// A tap (or VoiceOver action) on an inline `.math` chip opens the focused source editor.
     var onOpenSource: ((NativeSourceRequest) -> Void)?
+    /// The link sheet, opened from the Format menu or ⌘K in a cell.
+    var onRequestLinkEdit: ((NativeLinkTarget) -> Void)?
+    /// Undo and Redo in the navigation bar, while the table surface types.
+    private(set) var historyItems: [UIBarButtonItem] = []
     /// The navigation controller presenting `NativeSourceEditorViewController` over the table.
     private var presentedSourceController: UINavigationController?
     /// The Row, Column, Cell and Format menus (PR11b), shown while editing.
@@ -237,6 +246,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             session.textView.blockControls.onOpenSource = { [weak self] request in
                 self?.handleOpenSource(request)
             }
+            session.input?.onRequestLinkEdit = { [weak self] target in self?.onRequestLinkEdit?(target) }
             let origin =
                 serverOrigin.flatMap { $0.isEmpty ? nil : $0 }
                 ?? (document.input?.serverOrigin).flatMap { $0.isEmpty ? nil : $0 }
@@ -251,8 +261,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         } else {
             grid = await document.tableGrid(tableID, full: true)
         }
-        title = grid.map { String(format: labels.table, $0.rows.count, $0.columnCount) }
-        if cellSession?.input != nil { buildControls() }
+        updateTitle()
+        if cellSession?.input != nil {
+            buildControls()
+            buildHistoryItems()
+        }
         rebuild()
         observePeers()
         if let first = start ?? order.first { activate(first) }
@@ -291,6 +304,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         editor.theme = theme
         editor.doneTitle = doneTitle
         editor.goneTitle = text(.native_editor_source_gone)
+        editor.text = text
         editor.onClose = { [weak self, weak cellSession] in
             guard let self else { return }
             let controller = self.presentedSourceController
@@ -317,6 +331,51 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         cellSession?.close()
         cellSession = nil
         onClose?()
+    }
+
+    // MARK: - Title and history
+
+    /// The bar's title: the grid's size, read again whenever the grid is.
+    private func updateTitle() {
+        title = grid.map { String(format: labels.table, $0.rows.count, $0.columnCount) }
+    }
+
+    /// Undo and Redo, the formatting bar's pair: a deleted row or column would otherwise have no
+    /// way back. Only while the table surface types.
+    private func buildHistoryItems() {
+        let undo = UIBarButtonItem(
+            image: MaterialIcon.undo.uiImage(pointSize: 20, square: true), style: .plain, target: self,
+            action: #selector(undoTable))
+        undo.accessibilityIdentifier = "nativeEditor.table.undo"
+        // No redo glyph in the bundled icon subset: the undo arrow turned round.
+        let redo = UIBarButtonItem(
+            image: MaterialIcon.undo.uiImage(pointSize: 20, square: true)?.withHorizontallyFlippedOrientation(),
+            style: .plain, target: self, action: #selector(redoTable))
+        redo.accessibilityIdentifier = "nativeEditor.table.redo"
+        historyItems = [undo, redo]
+        navigationItem.leftBarButtonItems = historyItems
+        labelHistoryItems()
+        observeHistory()
+    }
+
+    @objc private func undoTable() { cellSession?.input?.undo() }
+
+    @objc private func redoTable() { cellSession?.input?.redo() }
+
+    private func labelHistoryItems() {
+        historyItems.first?.accessibilityLabel = text(.editor_format_undo)
+        historyItems.last?.accessibilityLabel = text(.editor_format_redo)
+    }
+
+    /// The input's history is `@Observable`: the buttons follow it as it changes.
+    private func observeHistory() {
+        guard let input = cellSession?.input, !isClosed else { return }
+        withObservationTracking {
+            historyItems.first?.isEnabled = input.canUndo
+            historyItems.last?.isEnabled = input.canRedo
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeHistory() }
+        }
     }
 
     // MARK: - Cells
@@ -597,7 +656,9 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             return
         }
         clearSelection()
-        activate(ref)
+        // A caret at the end, not the cell's text selected: a tap is where the user means to type,
+        // and selecting would make the next key replace the cell.
+        activate(ref, caret: .end)
     }
 
     /// A long press then drag (touch) or a pointer drag selects the cells it
@@ -988,13 +1049,24 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             ("underline", .native_editor_format_underline), ("strike", .native_editor_format_strike),
             ("code", .native_editor_format_code),
         ]
-        return marks.map { key, title in
+        var items = marks.map { key, title in
             let action = UIAction(
                 title: text(title), state: input.activeMarks.contains { $0.key == key } ? .on : .off
             ) { [weak input] _ in input?.toggleMark(key) }
             action.accessibilityIdentifier = "nativeEditor.table.format.\(key)"
             return action
         }
+        // As the document's bar has it: the sheet opens on the selection's link, or at the caret.
+        let link = UIAction(
+            title: text(.editor_format_link),
+            state: input.activeMarks.contains { $0.key == NativeMark.link } ? .on : .off
+        ) { [weak self, weak input] _ in
+            guard let target = input?.linkTarget() else { return }
+            self?.onRequestLinkEdit?(target)
+        }
+        link.accessibilityIdentifier = "nativeEditor.table.format.link"
+        items.append(link)
+        return items
     }
 
     /// BlockNote's `columnResizing` floor and the menu's step.
@@ -1019,9 +1091,26 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         if structural {
             refreshGrid()
         } else {
-            refreshLabels()
+            refreshLabels(changed: Self.changedBlocks(delivery))
             layoutGrid()
         }
+    }
+
+    /// The blocks a delivery changed: a keystroke names one paragraph, not the whole grid.
+    private static func changedBlocks(_ delivery: ReplicaDelivery) -> Set<String> {
+        var ids: Set<String> = []
+        for event in delivery.events {
+            guard case .patch(let patch, _) = event else { continue }
+            for change in patch.changes {
+                switch change {
+                case .text(let id, _), .props(let id, _), .replaceBlock(let id, _): ids.insert(id)
+                case .insert(_, let blocks): ids.formUnion(blocks.map(\.id))
+                case .remove(let removed): ids.formUnion(removed)
+                case .reset: return []
+                }
+            }
+        }
+        return ids
     }
 
     private func refreshGrid() {
@@ -1033,6 +1122,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             // went): nothing may lay it out before it is chosen again below.
             self.active = nil
             self.grid = grid
+            self.updateTitle()
             self.updateControls()
             self.cellSession?.grid = grid
             self.rebuild()
@@ -1092,12 +1182,19 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         layoutGrid()
     }
 
-    /// The live text of the table surface's paragraphs, else the grid's.
-    private func refreshLabels() {
+    /// The live text of the table surface's paragraphs, else the grid's: a non-structural delivery
+    /// re-projects only the cells of the blocks it `changed`, unless the interlink titles it
+    /// resolves differ from the last ones (then their chips move in every cell).
+    private func refreshLabels(changed: Set<String>? = nil) {
         liveBlocks = Dictionary(
             (cellSession?.surface.blocks ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        lastResolvedInterlinkTitles = currentResolvedInterlinkTitles()
-        for (ref, view) in cellViews { configureText(view, ref) }
+        let titles = currentResolvedInterlinkTitles()
+        let all = titles != lastResolvedInterlinkTitles
+        lastResolvedInterlinkTitles = titles
+        let refs: Set<TableGrid.CellRef> =
+            all || changed == nil ? Set(cellViews.keys) : Set(changed!.compactMap { cellOfParagraph[$0] })
+        labelRefreshCount += refs.count
+        for ref in refs { if let view = cellViews[ref] { configureText(view, ref) } }
     }
 
     private func paragraphs(_ ref: TableGrid.CellRef) -> [BlockSnapshot] {
@@ -1532,8 +1629,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
 
     private func installInlinePickerHost(for input: NativeInputCoordinator) {
         guard isViewLoaded else { return }
-        let overlay = TableInlinePickerOverlay(
-            input: input, theme: theme, localizationStore: resolvedLocalizationStore)
+        let overlay = TableBottomOverlay(
+            input: input, theme: theme, localizationStore: resolvedLocalizationStore, text: text)
         if let existing = pickerHostController {
             existing.rootView = overlay
         } else {
@@ -1542,7 +1639,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             host.view.backgroundColor = .clear
             host.view.isOpaque = false
             host.view.translatesAutoresizingMaskIntoConstraints = false
-            host.view.isHidden = !input.hasActiveInlinePicker
+            host.view.isHidden = !showsBottomOverlay(input)
             addChild(host)
             view.addSubview(host.view)
             host.didMove(toParent: self)
@@ -1562,8 +1659,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     private func refreshInlinePickerOverlay() {
         guard let host = pickerHostController, let input = cellSession?.input else { return }
         inlinePickerOverlayUpdateCount += 1
-        host.rootView = TableInlinePickerOverlay(
-            input: input, theme: theme, localizationStore: resolvedLocalizationStore)
+        host.rootView = TableBottomOverlay(
+            input: input, theme: theme, localizationStore: resolvedLocalizationStore, text: text)
     }
 
     private func teardownInlinePickerHost() {
@@ -1582,6 +1679,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         }
         withObservationTracking {
             _ = input.inlinePicker
+            _ = input.noticeKey
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.observeInlinePicker()
@@ -1590,9 +1688,14 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         updateInlinePickerVisibility()
     }
 
+    /// A picker or a refusal of the table surface's own input.
+    private func showsBottomOverlay(_ input: NativeInputCoordinator) -> Bool {
+        input.hasActiveInlinePicker || input.noticeKey != nil
+    }
+
     private func updateInlinePickerVisibility() {
-        guard let host = pickerHostController else { return }
-        let isVisible = cellSession?.input?.hasActiveInlinePicker == true
+        guard let host = pickerHostController, let input = cellSession?.input else { return }
+        let isVisible = showsBottomOverlay(input)
         host.view.isHidden = !isVisible
         if isVisible {
             view.bringSubviewToFront(host.view)
@@ -1601,15 +1704,22 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     }
 }
 
-private struct TableInlinePickerOverlay: View {
+private struct TableBottomOverlay: View {
     let input: NativeInputCoordinator
     let theme: AppTheme
     let localizationStore: LocalizationStore
+    let text: (L10nKey) -> String
 
     var body: some View {
-        GlassEffectContainer(spacing: DocsSpacing.space2xs) {
-            if let presentation = input.inlinePicker {
-                NativeInlinePickerCard(presentation: presentation, input: input)
+        VStack(spacing: 0) {
+            if let key = input.noticeKey {
+                NativeEditorNotice(text: text(key))
+                    .accessibilityIdentifier("nativeEditor.inputNotice")
+            }
+            GlassEffectContainer(spacing: DocsSpacing.space2xs) {
+                if let presentation = input.inlinePicker {
+                    NativeInlinePickerCard(presentation: presentation, input: input)
+                }
             }
         }
         .environment(\.docsTheme, theme)
@@ -1647,6 +1757,7 @@ struct TableEditorScreen: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
     @State private var host = TableEditorHostBox()
+    @State private var linkTarget: NativeLinkTarget?
 
     var body: some View {
         TableEditorRepresentable(
@@ -1662,11 +1773,13 @@ struct TableEditorScreen: View {
             inlinePickerSource: inlinePickerSource,
             onOpenDocument: onOpenDocument,
             onOpenSource: onOpenSource,
+            onRequestLinkEdit: { linkTarget = $0 },
             onClose: onClose,
             loc: loc,
             theme: theme,
             host: host
         )
+        .nativeLinkEditing($linkTarget, input: host.controller?.cellSession?.input, loc: loc)
         .onChange(of: isOffline) { _, _ in
             host.controller?.cellSession?.input?.refreshInlinePicker()
         }
@@ -1686,6 +1799,7 @@ private struct TableEditorRepresentable: UIViewControllerRepresentable {
     let inlinePickerSource: NativeInlinePickerSource?
     let onOpenDocument: ((UUID, String) -> Void)?
     let onOpenSource: ((NativeSourceRequest) -> Void)?
+    let onRequestLinkEdit: (NativeLinkTarget) -> Void
     let onClose: () -> Void
     let loc: LocalizationStore
     let theme: AppTheme
@@ -1713,6 +1827,7 @@ private struct TableEditorRepresentable: UIViewControllerRepresentable {
         context.coordinator.installedInlinePickerSource = inlinePickerSource != nil
         editor.onOpenDocument = onOpenDocument
         editor.onOpenSource = onOpenSource
+        editor.onRequestLinkEdit = onRequestLinkEdit
         editor.onClose = onClose
         return UINavigationController(rootViewController: editor)
     }

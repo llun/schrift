@@ -1282,13 +1282,23 @@ classic-editor fallback.
   Keys (`tableMove`): Tab / Shift-Tab next / previous cell (nothing at either end, no new row),
   Return the cell below (nothing on the last row), Backspace at a paragraph start nothing, Escape
   (`UIKeyCommand.inputEscape`) and Done close the editor and put the caret at the start of the block
-  after the table. A structure change re-reads the grid (`.tableGrid` message) and keeps the
-  active cell by item, else the first. An unfamiliar table, a reader (`inspect` keeps its
-  `TableGrid.tables`) or a read-only document gets the same grid with no text view.
+  after the table. A structure change re-reads the grid (`.tableGrid` message), keeps the
+  active cell by item, else the first, and titles the bar from the grid it read ("Table, 3 by 3").
+  Tab, Shift-Tab, Return and the first cell a table opens on select the cell's text; a tap on a
+  cell leaves a caret at its end, so the next key is typed there and never replaces the cell.
+  The bar's Undo and Redo (the formatting bar's pair, from `cellSession.input.canUndo`/`canRedo`,
+  only while the surface types) step the table's own history, so a deleted row has a way back, and
+  its Format menu offers Link beside the marks — a cell's ⌘K, the Format menu and the Mac's
+  Format > Link all open the document's link sheet over the cell (`onRequestLinkEdit`, the same
+  `.nativeLinkEditing`). A refusal of the cell input shows the document's notice above the
+  keyboard (`TableBottomOverlay`, with the inline picker's card). A non-structural delivery
+  re-projects only the cells of the blocks it changed, and every realised cell only when the
+  interlink titles it resolves differ from the last. An unfamiliar table, a reader (`inspect` keeps
+  its `TableGrid.tables`) or a read-only document gets the same grid with no text view.
   **Review fixes (PR #278).** The slots a table's spans claim are bounded (at most `maxCells`)
   before any is allocated (`large table`), so a crafted span layout cannot exhaust memory on
   open. A structure change re-shows the active cell in place (`activate(_:selecting: false)`)
-  and keeps the caret; only a move between cells selects the cell's text. **A table stays a
+  and keeps the caret. **A table stays a
   childless root block and a merged cell unstyled**, because only those keep the shadow (the
   open-time `canType` is not re-checked after edits): Tab under a table or of a table, a move
   that would put a table in a sibling's children, and a paste that lands a table below the root
@@ -1569,8 +1579,12 @@ classic-editor fallback.
   keyboard stays up. It does so one main-queue turn after the SwiftUI update that asked, never
   inside it: taking focus there re-enters SwiftUI's focus graph and freezes the app on iPad; no focus set is needed (Return would have to keep
   growing one). The document's formatting bar, slash menu and link sheet
-  (`nativeLinkEditing`) act on the shown column's input; a table card in a column opens the table
-  editor over that column's surface. Escape (`NativeInputCoordinator.onExit`) and Done close every
+  (`nativeLinkEditing`) act on the shown column's input, and so does a column's own ⌘K or the Mac's
+  Format > Link (`onRequestLinkEdit` sets the model's `linkTarget`, activating that column); a
+  table card in a column opens the table editor over that column's surface, its own link sheet
+  and notice with it. On the Mac the strip sits in a top safe area inset and the slash menu opens
+  at the caret (`NativeSlashMenuAnchor`), as they do over the document; the picker card and the
+  notices stay above the keyboard's place. Escape (`NativeInputCoordinator.onExit`) and Done close every
   column surface and put the document's caret after the group. A reader (`inspect` keeps
   `ColumnGroup.groups`) gets read-only columns without input; an unfamiliar group does not open.
   **Known limits:** the web's boundary moves (Backspace at a column's first block moves it into the
@@ -2187,9 +2201,11 @@ classic-editor fallback.
   and `TableEditorViewController`) edits live with Done / `Escape` / `⌘Return`, Return = newline in
   `mathBlock`/`diagram` and exit-after-chip in `.inlineMath`, slash/formatting/link/indent gating in
   `NativeInputCoordinator` (including plain-text paste fallback inside source buffers and newline
-  rejection in `.inlineMath`), and IME `provisional.json` recovery. The sheet's text view starts
-  below the navigation bar with the code block's header row inside it (a `mathBlock`/`diagram`
-  source is a code block, whose header row is drawn above the first line), and a source surface
+  rejection in `.inlineMath`), IME `provisional.json` recovery, and the document's notice for a
+  refusal of the source's own input, above the keyboard (cleared by the next edit, as
+  everywhere). The sheet's text view starts below the navigation bar with the code block's header
+  row inside it (a `mathBlock`/`diagram` source is a code block, whose header row is drawn above
+  the first line), and a source surface
   shows no code-language control: `mathBlock`/`diagram` are their own block types with no
   language prop (the web's `@blocknote/diagram-block` fixes mermaid), so there is nothing to
   pick. `sourceSlashItems` adds

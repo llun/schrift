@@ -22,6 +22,8 @@ final class NativeSourceEditorViewController: UIViewController {
         }
     }
     var onClose: (() -> Void)?
+    /// The notice's title (the app's localized strings; English in tests).
+    var text: (L10nKey) -> String = { Strings_en.table[$0] ?? "" }
 
     private(set) var sourceSession: NativeEditorSession?
     private(set) var isLoaded = false
@@ -31,6 +33,9 @@ final class NativeSourceEditorViewController: UIViewController {
     private var appliedPresentation: NativeTextPresentation?
 
     private let goneLabel = UILabel()
+    /// A refusal of the source's own input, above the keyboard.
+    private var noticeHost: UIHostingController<SourceNotice>?
+    var noticeHostView: UIView? { noticeHost?.view }
 
     init(document: NativeEditorSession, request: NativeSourceRequest) {
         self.document = document
@@ -85,7 +90,50 @@ final class NativeSourceEditorViewController: UIViewController {
             goneLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
 
+        let notice = UIHostingController(rootView: SourceNotice(text: "", theme: theme))
+        notice.sizingOptions = .intrinsicContentSize
+        notice.view.backgroundColor = .clear
+        notice.view.isOpaque = false
+        notice.view.translatesAutoresizingMaskIntoConstraints = false
+        notice.view.isHidden = true
+        addChild(notice)
+        view.addSubview(notice.view)
+        notice.didMove(toParent: self)
+        NSLayoutConstraint.activate([
+            notice.view.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            notice.view.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            // shortcut: the notice covers the last line of source while it shows; give it its own
+            // inset when the source view grows a bottom bar to sit above.
+            notice.view.bottomAnchor.constraint(
+                equalTo: view.keyboardLayoutGuide.topAnchor, constant: -DocsSpacing.spaceXS),
+        ])
+        noticeHost = notice
+
         Task { await load() }
+    }
+
+    /// The source input's refusals, as the document and a column show theirs.
+    private func observeNotice() {
+        guard let input = sourceSession?.input, !isClosed else {
+            showNotice(nil)
+            return
+        }
+        withObservationTracking {
+            showNotice(input.noticeKey)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeNotice() }
+        }
+    }
+
+    private func showNotice(_ key: L10nKey?) {
+        guard let noticeHost else { return }
+        guard let key else {
+            noticeHost.view.isHidden = true
+            return
+        }
+        noticeHost.rootView = SourceNotice(text: text(key), theme: theme)
+        noticeHost.view.isHidden = false
+        noticeHost.view.invalidateIntrinsicContentSize()
     }
 
     func load() async {
@@ -122,6 +170,7 @@ final class NativeSourceEditorViewController: UIViewController {
             textView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         updatePresentation()
+        observeNotice()
 
         if textView.isEditable {
             let end = session.surface.rangeIndex.entries.first.map { NSMaxRange($0.textRange) } ?? 0
@@ -142,6 +191,8 @@ final class NativeSourceEditorViewController: UIViewController {
         view.backgroundColor = themeColor(\.surfacePage)
         goneLabel.textColor = themeColor(\.textSecondary)
         sourceSession?.textView.blockControls.theme = theme
+        // The notice draws on the page's theme too.
+        showNotice(sourceSession?.input?.noticeKey)
     }
 
     /// A token's colour for this view, resolved for its current interface style.
@@ -228,6 +279,17 @@ final class NativeSourceEditorViewController: UIViewController {
     }
 }
 
+/// The source editor's notice, drawn on the page's theme.
+private struct SourceNotice: View {
+    let text: String
+    let theme: AppTheme
+
+    var body: some View {
+        NativeEditorNotice(text: text)
+            .environment(\.docsTheme, theme)
+    }
+}
+
 /// SwiftUI wrapper presenting `NativeSourceEditorViewController` in a navigation controller.
 struct NativeSourceEditorScreen: UIViewControllerRepresentable {
     let document: NativeEditorSession
@@ -236,6 +298,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
     let doneTitle: String
     let goneTitle: String
     var contentSize: UIContentSizeCategory = .large
+    let text: (L10nKey) -> String
     let onClose: () -> Void
     @Environment(\.docsTheme) private var theme
 
@@ -246,6 +309,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize
+        editor.text = text
         editor.onClose = onClose
         return UINavigationController(rootViewController: editor)
     }
@@ -257,6 +321,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize
+        editor.text = text
         editor.onClose = onClose
         editor.updatePresentation()
     }
