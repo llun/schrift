@@ -918,15 +918,17 @@ final class VideoPosterTests: NativeEditingTestCase {
         XCTAssertNotNil(warmImage)
         XCTAssertEqual(warmTransport.urls.count, 1)
 
-        // Fresh loader sharing the populated disk cache: synchronous accessors stay memory-only.
+        // Fresh loader sharing the populated disk cache: the picture is never read synchronously.
         let coldTransport = StubTransport { _ in
             XCTFail("cold disk poster hit must not hit network")
             return (Data(), nil)
         }
         let (coldLoader, _, _) = makeLoader(scope: sharedScope, cacheDir: cacheDir, transport: coldTransport)
-        XCTAssertNil(coldLoader.poster(for: videoURL), "poster(for:) must not read disk synchronously")
-        XCTAssertNil(
-            coldLoader.posterAspectRatio(for: videoURL), "posterAspectRatio(for:) must not read disk synchronously")
+        XCTAssertNil(coldLoader.poster(for: videoURL), "poster(for:) must not read the picture synchronously")
+        XCTAssertEqual(
+            try XCTUnwrap(coldLoader.posterAspectRatio(for: videoURL)), 1.5, accuracy: 0.02,
+            "layout knows the block's height before the poster is decoded")
+        XCTAssertNil(coldLoader.poster(for: videoURL), "and the picture itself is still not read")
 
         let loaded = await coldLoader.loadIfNeeded(videoURL, allowsNetwork: false)
         XCTAssertNotNil(loaded)
