@@ -1,0 +1,35 @@
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 36-37,146-149,365,403-404,481-510,523-538,540,543-544,549-553,602,627,651-652,676-679
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 409
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 56-57,105-106,110-111,117-120,249,264-268,307,336-380,659-661,1052,1059-1069,1094,1099-1115,1125,1185-1188,1191-1197,1632-1633,1642,1662-1663,1682,1691-1695,1697-1698,1707,1711,1714-1722,1760,1776,1782,1802,1830
+SchriftTests/Features/Editor/Native/ColumnEditorTests.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 426-446
+docs/standards/design-system.md
+  s_7eb763542eb580::t_29b6394e67a8bd 271-275
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_29b6394e67a8bd 1285-1297,1301,1582-1587,2204-2208
+SchriftTests/Features/Editor/Native/NativeSourceEditorTests.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 1929-1954
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 9-14,1587-1748
+Schrift/Features/Editor/Native/NativeSourceEditor.swift
+  s_7eb763542eb580::t_29b6394e67a8bd 25-26,36-38,93-111,115-138,173,194-195,282-292,301,312,324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ead2e8938249d4092c61e050ce20c02cd5c2f585",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
