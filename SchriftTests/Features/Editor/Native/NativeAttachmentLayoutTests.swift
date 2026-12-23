@@ -1515,6 +1515,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         ]
         let harness = try await makeHarness(state: try state(blocks))
         addTeardownBlock { await harness.close() }
+        harness.view.blockControls.serverOrigin = Self.origin
         let session = harness.session
         let window = try host(harness.view)
         defer { window.isHidden = true }
