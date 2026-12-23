@@ -1,0 +1,53 @@
+SchriftTests/DesignSystem/Components/ControlGeometryTests.swift
+  s_7eb763542eb580::t_9d2c19d172c346 164-172
+SchriftTests/Features/Documents/MoveDocumentViewModelTests.swift
+  s_7eb763542eb580::t_c77a021d6289db 104-120,134-200
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_7eb763542eb580::t_482ed8ffb92ce9 1-2,133-150
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_21f8b8098c71df 25-32,51-53,106,204-211
+Schrift/DesignSystem/Components/ChromeColumn.swift
+  s_7eb763542eb580::t_88ec21a0b4cb43 1-11
+Schrift/DesignSystem/Tokens/DocsSpacing.swift
+  s_7eb763542eb580::t_263c5bc7661041 32-34
+Schrift/Features/Connect/ConnectView.swift
+  s_7eb763542eb580::t_4f28e2a7e49bbb 72
+Schrift/Features/Documents/MoveDocumentSheetView.swift
+  s_7eb763542eb580::t_50ceb03cf35473 103-108
+Schrift/Features/Documents/MoveDocumentViewModel.swift
+  s_7eb763542eb580::t_e3e8dd38045f9d 7,10-11,30-33,99-100,102-108,152-153,164-197
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_bf9e0347699831 486-488
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_49994dfec62516 302-311
+Schrift/Features/Profile/AttachmentsScreen.swift
+  s_7eb763542eb580::t_8b1662cdbeb892 55-56
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_40cb5be8d27ac4 239-240,243,246,353-364
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_b869134dbe742b 370-371,374-381,397,458-494
+SchriftTests/App/MacMenuCommandsTests.swift
+  s_7eb763542eb580::t_787e7c591aa76e 71-91
+SchriftTests/Features/Search/SearchSkeletonTests.swift
+  s_7eb763542eb580::t_a85e3c4c017328 19-34
+docs/architecture.md
+  s_7eb763542eb580::t_5d04aa9e5950e3 111
+docs/design-system.md
+  s_7eb763542eb580::t_c720e589607d9a 5,7-9,446-447
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "edf998642b7cef7b1580d47577e38c58739303d4",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
