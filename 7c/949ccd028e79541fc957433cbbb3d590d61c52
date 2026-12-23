@@ -1,0 +1,52 @@
+SchriftTests/Features/Editor/Native/NativeMediaDropPasteTests.swift
+  s_7eb763542eb580::t_6430d822a7db5d 586-605
+SchriftTests/Features/Editor/Native/NativeSlashMenuAnchorTests.swift
+  s_7eb763542eb580::t_6430d822a7db5d 33-38
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 51-52,63-64,476-478,480-486
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 423-431
+Schrift/DesignSystem/Components/MaterialSymbol.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 30-31,33-43
+Schrift/Features/Editor/Native/NativeBlockAttachment.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 495-501
+  s_7eb763542eb580::t_9baf7097cdb581 886
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 202,267,1635,1637-1638,1670,1672
+Schrift/Features/Editor/Native/NativeBlockControls.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 789,828
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeBlockPreview.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 23-24,35-37,141-142,149
+SchriftTests/DesignSystem/MaterialIconTests.swift
+  s_7eb763542eb580::t_6f063d6f60a194 39
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 742
+SchriftTests/Features/Editor/Native/NativeAttachmentLayoutTests.swift
+  s_7eb763542eb580::t_6430d822a7db5d 376-406
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_de97ff5c828ee8 1202,1206-1211,1213-1214,1216-1228,1235,1335,1343
+SchriftTests/Features/Editor/Native/NativeEmptyPageHintTests.swift
+  s_7eb763542eb580::t_6430d822a7db5d 278-294
+SchriftTests/Features/Editor/Native/NativeSourcePreviewTests.swift
+  s_7eb763542eb580::t_6f063d6f60a194 455-458
+Schrift/Features/Editor/Native/NativeSlashMenuAnchor.swift
+  s_7eb763542eb580::t_e83025193865ca 36
+  s_7eb763542eb580::t_de97ff5c828ee8 1,13,21,23,25-26,31-35,37-59
+  s_7eb763542eb580::t_ce43e8259ae46c 60-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c949ccd028e79541fc957433cbbb3d590d61c52",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
