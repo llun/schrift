@@ -1,0 +1,41 @@
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_770a3d59b500a1 242,349
+  s_7eb763542eb580::t_f3b97e762e08c7 167-169
+SchriftTests/Features/Editor/Native/NativeTextStyleTests.swift
+  s_7eb763542eb580::t_ccefd891e41e94 104-105,122,124,141-142,150-151,157-160,162-203
+  s_7eb763542eb580::t_d1ca28d5981ac6 161
+  s_7eb763542eb580::t_01233a158b7114 204
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_d1ca28d5981ac6 1194
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_6e1362ad3bb4c6 382-383
+Schrift/Features/Editor/Native/NativeTextStyleMenu.swift
+  s_7eb763542eb580::t_6e1362ad3bb4c6 89
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_f3b97e762e08c7 413,415
+docs/design-system.md
+  s_7eb763542eb580::t_f3b97e762e08c7 327
+Schrift/Features/Editor/Engine/DocumentEngine.swift
+  s_7eb763542eb580::t_6e1362ad3bb4c6 1441-1442,1463,1494-1496,1501,1630-1631,1639,1662-1664,1671,1722-1724,1731,2529-2533
+  s_7eb763542eb580::t_ad5c4c208b09a2 2534-2535
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_7eb763542eb580::t_6e1362ad3bb4c6 193,2339,2440-2441,2688,2692-2716,2718-2721,2725-2733,2777-2778,2801-2802
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_7eb763542eb580::t_d1ca28d5981ac6 357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98c193bfeff0f7d4bda909f316c7f8f30942f4ed",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
