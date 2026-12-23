@@ -173,7 +173,7 @@ struct SearchScreen: View {
             VStack(alignment: .leading, spacing: 18) {
                 if !resultSet.server.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
-                        sectionLabel(resultsCountLabel(resultSet.server.count), icon: nil)
+                        sectionLabel(searchResultsCountLabel(resultSet.server.count, loc: loc), icon: nil)
                         documentList(resultSet.server, highlightQuery: trimmedQuery)
                         // The server's next page; "On this device" below is not paged.
                         LoadMoreFooter(state: viewModel.loadMoreState) {
@@ -199,12 +199,6 @@ struct SearchScreen: View {
                 }
             }
         }
-    }
-
-    private func resultsCountLabel(_ count: Int) -> String {
-        loc.plural(
-            count, one: .search_results_one, other: .search_results_other,
-            two: .search_results_two, few: .search_results_few)
     }
 
     /// A failed request isn't "no matches" — surface the error instead.
@@ -322,6 +316,14 @@ struct SearchScreen: View {
 /// show yet. With results on screen (a refined query) they stay, so the list does not flash.
 func searchShowsSkeleton(isSearching: Bool, hasResults: Bool) -> Bool {
     isSearching && !hasResults
+}
+
+/// The count header over the results, shared by Search and the sidebar's inline field.
+@MainActor
+func searchResultsCountLabel(_ count: Int, loc: LocalizationStore) -> String {
+    loc.plural(
+        count, one: .search_results_one, other: .search_results_other,
+        two: .search_results_two, few: .search_results_few)
 }
 
 private struct SearchSessionID: Hashable {

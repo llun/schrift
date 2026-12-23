@@ -244,7 +244,7 @@ struct EditorSubpagesSection: View {
             accessibilityLabel: subpageRowAccessibilityLabel(
                 title: childTitle,
                 summary: child.excerpt,
-                childCount: child.numchild,
+                pageCountLabel: docRowPageCountLabel(child.numchild, loc: loc) ?? "",
                 pendingDelete: isPendingDelete,
                 pendingDeleteLabel: loc[.docrow_pending_delete]),
             onActivate: open
