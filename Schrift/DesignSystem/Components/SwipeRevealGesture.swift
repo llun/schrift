@@ -238,8 +238,8 @@ struct SwipeRevealGesture: UIGestureRecognizerRepresentable {
     /// Live x-axis translation, in points.
     var onChanged: (CGFloat) -> Void
     /// The **flick-projected** x-axis translation on release — where the drag is heading, not
-    /// where the finger stopped.
-    var onEnded: (CGFloat) -> Void
+    /// where the finger stopped — and the release x-axis velocity in points per second.
+    var onEnded: (_ predictedTranslation: CGFloat, _ velocity: CGFloat) -> Void
     /// The system took the drag away (or the axis gate refused it late). The row settles from
     /// where it currently sits, as a release with no velocity would.
     var onCancelled: () -> Void
@@ -292,10 +292,12 @@ struct SwipeRevealGesture: UIGestureRecognizerRepresentable {
         case .changed:
             onChanged(recognizer.translation(in: nil).x)
         case .ended:
+            let velocity = recognizer.velocity(in: nil).x
             onEnded(
                 swipeGestureEndTranslation(
                     translation: recognizer.translation(in: nil).x,
-                    velocity: recognizer.velocity(in: nil).x))
+                    velocity: velocity),
+                velocity)
         case .cancelled:
             onCancelled()
         case nil:

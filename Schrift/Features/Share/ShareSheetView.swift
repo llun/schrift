@@ -55,11 +55,41 @@ struct ShareLinkReachChoice: Equatable {
 }
 
 /// The link-access choices in the order the dialog and the Mac pull-down list them.
-let shareLinkReachChoices: [ShareLinkReachChoice] = [
-    ShareLinkReachChoice(reach: .restricted, role: nil, titleKey: .reach_restricted),
-    ShareLinkReachChoice(reach: .authenticated, role: .reader, titleKey: .share_reach_authenticated),
-    ShareLinkReachChoice(reach: .public, role: .reader, titleKey: .share_reach_public),
-]
+/// Moving between the two open reaches keeps the link's role, so a link set to editor on the web
+/// is not silently downgraded. Opening a restricted document always starts at `.reader`: this
+/// sheet does not show the role, so it must not hand out editing unasked.
+func shareLinkReachChoices(currentReach: LinkReach, currentRole: LinkRole?) -> [ShareLinkReachChoice] {
+    let carriedRole: LinkRole = currentReach == .restricted ? .reader : (currentRole ?? .reader)
+    return [
+        ShareLinkReachChoice(reach: .restricted, role: nil, titleKey: .reach_restricted),
+        ShareLinkReachChoice(reach: .authenticated, role: carriedRole, titleKey: .share_reach_authenticated),
+        ShareLinkReachChoice(reach: .public, role: carriedRole, titleKey: .share_reach_public),
+    ]
+}
+
+/// Whether this account may change link access. Unknown (no document detail yet) reads as no, as
+/// the role controls do.
+func shareCanConfigureLink(abilities: DocumentAbilities?) -> Bool {
+    abilities?.linkConfiguration == true
+}
+
+/// How the Share sheet renders the link-access control across platforms and permissions.
+enum ShareLinkAccessControl: Equatable {
+    case readOnly
+    case button
+    case menu
+}
+
+func shareLinkAccessControl(canConfigureLink: Bool, isMac: Bool) -> ShareLinkAccessControl {
+    guard canConfigureLink else { return .readOnly }
+    return shareSheetChrome(isMac: isMac).usesMenus ? .menu : .button
+}
+
+/// Voice Control input labels for the link-access control: starts with the visible reach text so
+/// saying "Tap Restricted" (or the current reach) matches, while keeping "Link access" reachable.
+func shareLinkAccessInputLabels(visibleReach: String, controlLabel: String) -> [String] {
+    visibleReach == controlLabel ? [visibleReach] : [visibleReach, controlLabel]
+}
 
 /// The Share sheet's chrome: the Mac uses pull-down menus, a compact Copy link and a
 /// fixed 440×600 form sheet with no grabber; iPhone and iPad keep the sheet as it was.
@@ -121,10 +151,14 @@ struct ShareSheetView: View {
     /// to see who it is shared with, but is offered no invite and no role — the server would
     /// refuse both, and offering them was the bug.
     var canManageAccesses: Bool = false
+    /// The document's `linkConfiguration`. Someone without it sees the current reach as plain,
+    /// non-interactive text rather than a control whose choices fail with an error.
+    var canConfigureLink: Bool = false
     /// Whether the invite picker offers Owner: only an owner may grant it.
     var canGrantOwner: Bool = false
     @Environment(\.dismiss) private var dismiss
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var memberPendingRoleChange: ShareMember?
     /// The person a role is being chosen for. Tapping a search result asks which role, instead
@@ -236,7 +270,10 @@ struct ShareSheetView: View {
                 }
             }
             .confirmationDialog(loc[.share_link_access], isPresented: $isChoosingLinkReach) {
-                ForEach(shareLinkReachChoices, id: \.reach) { choice in
+                ForEach(
+                    shareLinkReachChoices(currentReach: viewModel.linkReach, currentRole: viewModel.linkRole),
+                    id: \.reach
+                ) { choice in
                     Button(loc[choice.titleKey]) {
                         Task { await viewModel.updateLinkConfiguration(reach: choice.reach, role: choice.role) }
                     }
@@ -255,13 +292,7 @@ struct ShareSheetView: View {
 
     @ViewBuilder
     private var searchResultsSection: some View {
-        if viewModel.searchResults.isEmpty {
-            Text(loc[.share_no_people_found])
-                .font(DocsFont.subhead)
-                .foregroundStyle(theme.colors.textTertiary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, DocsSpacing.spaceLG)
-        } else {
+        if !viewModel.searchResults.isEmpty {
             // A flat, boxless list (like the Options sheet): the eyebrow label,
             // then `ListRow`s drawn directly on the page surface — no card, no
             // inter-row dividers. `ListRow` supplies its own gutter, so only the
@@ -277,6 +308,12 @@ struct ShareSheetView: View {
                 }
             }
             .padding(.top, DocsSpacing.space3xs)
+        } else if viewModel.showsNoSearchResults {
+            Text(loc[.share_no_people_found])
+                .font(DocsFont.subhead)
+                .foregroundStyle(theme.colors.textTertiary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DocsSpacing.spaceLG)
         }
     }
 
@@ -297,16 +334,42 @@ struct ShareSheetView: View {
     private var linkSection: some View {
         VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
             sectionLabel(loc[.share_link_parameters])
-            if chrome.usesMenus {
+            switch shareLinkAccessControl(canConfigureLink: canConfigureLink, isMac: DocsPlatform.isMac) {
+            case .readOnly:
+                linkReachReadOnly
+            case .menu:
                 linkReachMenu
-            } else {
+            case .button:
                 linkReachButton
             }
         }
     }
 
+    private var visibleLinkReachLabel: String {
+        loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey]
+    }
+
+    private var linkReachReadOnly: some View {
+        let style = LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme)
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            MaterialSymbol(style.icon, size: 18)
+                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(loc[style.labelKey])
+                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(loc[style.hintKey])
+                    .font(DocsFont.caption)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
+        }
+        .padding(.vertical, DocsSpacing.space2xs)
+        .accessibilityElement(children: .combine)
+    }
+
     private var linkReachButton: some View {
-        HStack {
+        let visibleReach = visibleLinkReachLabel
+        return HStack {
             LinkReachPill(reach: viewModel.linkReach, showsHint: true)
             Spacer()
             MaterialSymbol(.unfold_more, size: 22)
@@ -318,15 +381,19 @@ struct ShareSheetView: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(loc[.share_change_link_access])
-        .accessibilityValue(
-            loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
+        .accessibilityValue(visibleReach)
+        .accessibilityInputLabels(
+            shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
     }
 
     /// The Mac's link access is one pull-down control: the reach, its hint and the chevron in a
     /// single bordered row, with the same choices and actions as the dialog.
     private var linkReachMenu: some View {
-        Menu {
-            ForEach(shareLinkReachChoices, id: \.reach) { choice in
+        let visibleReach = visibleLinkReachLabel
+        return Menu {
+            ForEach(
+                shareLinkReachChoices(currentReach: viewModel.linkReach, currentRole: viewModel.linkRole), id: \.reach
+            ) { choice in
                 Button(loc[choice.titleKey]) {
                     Task { await viewModel.updateLinkConfiguration(reach: choice.reach, role: choice.role) }
                 }
@@ -338,8 +405,9 @@ struct ShareSheetView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel(loc[.share_change_link_access])
-        .accessibilityValue(
-            loc[LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme).labelKey])
+        .accessibilityValue(visibleReach)
+        .accessibilityInputLabels(
+            shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
     }
 
     private var linkReachMenuLabel: some View {
@@ -372,46 +440,95 @@ struct ShareSheetView: View {
 
     private var membersSection: some View {
         VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
-            if viewModel.showsMemberCount {
-                sectionLabel(
-                    loc.plural(
-                        viewModel.members.count, one: .share_members_one, other: .share_members_other,
-                        two: .share_members_two, few: .share_members_few)
-                )
-            }
-            // Bounded so a long members list scrolls on its own — the invite
-            // field stays pinned above, and the link section + Copy link
-            // button (outside this inner scroll) stay reachable below it.
-            ScrollView {
-                ForEach(viewModel.members) { member in
-                    // Each row offers what the server says about *that* access: the roles it may
-                    // be set to and whether it may be removed. Neither, and the role is plain
-                    // text — which is also what a reader sees on every row.
-                    let choices = shareRoleChoices(for: member)
-                    let canRemove = shareMemberOffersRemove(member, canManageAccesses: canManageAccesses)
-                    let offersControl = !choices.isEmpty || canRemove
-                    ShareMemberRow(
-                        name: member.displayName,
-                        // A pending invite has no name, so displayName == email; drop
-                        // the subtitle to avoid printing the email twice.
-                        email: member.displayName == member.email ? "" : member.email,
-                        role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
-                        isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
-                        onTapRole: offersControl ? { memberPendingRoleChange = member } : nil,
-                        roleChoices: choices.map {
-                            ShareRoleChoice(role: $0, title: loc[roleTitleKey($0)])
-                        },
-                        onSelectRole: { role in
-                            guard case .access(let access) = member else { return }
-                            Task { await viewModel.updateRole(accessID: access.id, role: role) }
-                        },
-                        removeTitle: canRemove ? loc[.share_remove] : nil,
-                        onRemove: { Task { await viewModel.removeMember(member) } }
+            if viewModel.showsLoadingPlaceholder {
+                ShareMembersSkeleton()
+            } else {
+                if viewModel.showsMemberCount {
+                    sectionLabel(
+                        loc.plural(
+                            viewModel.members.count, one: .share_members_one, other: .share_members_other,
+                            two: .share_members_two, few: .share_members_few)
                     )
                 }
+                // Bounded so a long members list scrolls on its own — the invite
+                // field stays pinned above, and the link section + Copy link
+                // button (outside this inner scroll) stay reachable below it.
+                ScrollView {
+                    ForEach(viewModel.members) { member in
+                        // Each row offers what the server says about *that* access: the roles it may
+                        // be set to and whether it may be removed. Neither, and the role is plain
+                        // text — which is also what a reader sees on every row.
+                        let choices = shareRoleChoices(for: member)
+                        let canRemove = shareMemberOffersRemove(member, canManageAccesses: canManageAccesses)
+                        let offersControl = !choices.isEmpty || canRemove
+                        ShareMemberRow(
+                            name: member.displayName,
+                            // A pending invite has no name, so displayName == email; drop
+                            // the subtitle to avoid printing the email twice.
+                            email: member.displayName == member.email ? "" : member.email,
+                            role: shareRoleDisplayTitle(member.role, isPending: member.isPending, loc: loc),
+                            isCurrentUser: shareMemberIsCurrentUser(member, currentUserID: currentUserID),
+                            onTapRole: offersControl ? { memberPendingRoleChange = member } : nil,
+                            roleChoices: choices.map {
+                                ShareRoleChoice(role: $0, title: loc[roleTitleKey($0)])
+                            },
+                            onSelectRole: { role in
+                                guard case .access(let access) = member else { return }
+                                Task { await viewModel.updateRole(accessID: access.id, role: role) }
+                            },
+                            removeTitle: canRemove ? loc[.share_remove] : nil,
+                            onRemove: { Task { await viewModel.removeMember(member) } }
+                        )
+                    }
+                }
+                .frame(maxHeight: membersMaxHeight)
             }
-            .frame(maxHeight: membersMaxHeight)
         }
+        .animation(DocsMotion.animation(.snappy, reduceMotion: reduceMotion), value: viewModel.showsLoadingPlaceholder)
+    }
+}
+
+/// Placeholder rows sized like `ShareMemberRow` while the first member fetch runs, so "Link access"
+/// and "Copy link" hold their place instead of jumping down under a finger when members arrive.
+private struct ShareMembersSkeleton: View {
+    @Environment(LocalizationStore.self) private var loc
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+    @ScaledMetric(relativeTo: .body) private var nameBarHeight: CGFloat = 14
+    @ScaledMetric(relativeTo: .footnote) private var emailBarHeight: CGFloat = 11
+
+    private static let nameFractions: [CGFloat] = [0.58, 0.44, 0.64]
+
+    private var avatarSize: CGFloat { 40 * scale }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
+            Skeleton(width: 116, height: emailBarHeight)
+            VStack(spacing: 0) {
+                ForEach(Array(Self.nameFractions.enumerated()), id: \.offset) { _, fraction in
+                    HStack(spacing: DocsSpacing.spaceSM) {
+                        Skeleton(width: avatarSize, height: avatarSize, cornerRadius: avatarSize / 2)
+                        VStack(alignment: .leading, spacing: DocsSpacing.space3xs) {
+                            GeometryReader { proxy in
+                                Skeleton(width: proxy.size.width * fraction, height: nameBarHeight)
+                            }
+                            .frame(height: nameBarHeight)
+                            GeometryReader { proxy in
+                                Skeleton(
+                                    width: proxy.size.width * min(fraction + 0.18, 0.88), height: emailBarHeight)
+                            }
+                            .frame(height: emailBarHeight)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Skeleton(width: 56, height: nameBarHeight)
+                    }
+                    .padding(.horizontal, DocsSpacing.space3xs)
+                    .padding(.vertical, DocsSpacing.spaceXS)
+                    .frame(minHeight: DocsSpacing.rowMinHeight)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(loc[.common_loading])
     }
 }
 
@@ -424,6 +541,7 @@ struct ShareSheetView: View {
             linkRole: nil
         ),
         canManageAccesses: true,
+        canConfigureLink: true,
         canGrantOwner: true
     )
     .environment(LocalizationStore())

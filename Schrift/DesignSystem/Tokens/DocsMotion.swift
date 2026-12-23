@@ -29,4 +29,18 @@ enum DocsMotion {
     static func toastAnimation(reduceMotion: Bool) -> Animation {
         reduceMotion ? crossfade : .snappy
     }
+
+    /// Converts a release velocity (points per second) into SwiftUI's `initialVelocity` (units of
+    /// total animation distance per second), clamped so a fast flick released a few points from
+    /// home cannot launch the spring. Both inputs share one sign convention: matching signs yield
+    /// a positive velocity toward the target; opposing signs yield negative (coasting before
+    /// reversing).
+    static func normalizedSpringVelocity(
+        velocity: CGFloat, remainingDistance: CGFloat, limit: Double = 15
+    ) -> Double {
+        guard velocity.isFinite, remainingDistance.isFinite, remainingDistance != 0, limit > 0 else { return 0 }
+        let raw = Double(velocity / remainingDistance)
+        guard raw.isFinite else { return 0 }
+        return min(max(raw, -limit), limit)
+    }
 }

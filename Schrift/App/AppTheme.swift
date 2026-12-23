@@ -88,6 +88,16 @@ struct DocsPalette: Equatable, Sendable {
         }
     }
 
+    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection` on White
+    /// and in light mode, and on Mist and Paper light `textSecondary` is the same ink, so those two take
+    /// `textPrimary` rather than a date nobody can read.
+    var sidebarSelectionDateInk: UInt32 {
+        switch theme {
+        case .white: return textSecondary
+        case .mist, .paper: return isDark ? textSecondary : textPrimary
+        }
+    }
+
     var textBrand: UInt32 {
         switch theme {
         case .white: return isDark ? DocsColorHexDark.textBrand : DocsColorHex.textBrand
@@ -381,6 +391,12 @@ struct DocsColors {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).textPrimary,
             darkHex: DocsPalette(theme: theme, isDark: true).textPrimary)
+    }
+
+    var sidebarSelectionDateInk: Color {
+        Color(
+            lightHex: DocsPalette(theme: theme, isDark: false).sidebarSelectionDateInk,
+            darkHex: DocsPalette(theme: theme, isDark: true).sidebarSelectionDateInk)
     }
 
     var textSecondary: Color {

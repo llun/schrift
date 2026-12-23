@@ -154,6 +154,9 @@
     example: its date holds `layoutPriority(1)` so the date never truncates,
     which meant the *title* collapsed to `"A…"`. `rowUsesStackedLayout(_:)` is
     the shared predicate — stack the metadata under the title instead.
+    `SharedRow` is the other: at those sizes its trailing people and the
+    subtitle move under the title, and the subtitle may use two lines. The
+    `OfflineBanner` uses it too, to put its note on a line of its own there.
     `ShareMemberRow` is the other case: a name, an email and a 44pt role control
     on one line clip or overlap, so at those sizes the role moves under them and
     the email may wrap.

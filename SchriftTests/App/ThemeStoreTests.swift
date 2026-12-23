@@ -113,7 +113,7 @@ final class DocsThemePaletteTests: XCTestCase {
             let light = DocsPalette(theme: theme, isDark: false)
             let dark = DocsPalette(theme: theme, isDark: true)
             let badge = BadgeStyleResolver.style(tone: .neutral, theme: theme)
-            XCTAssertEqual(badge.foregroundLightHex, light.gray600)
+            XCTAssertEqual(badge.foregroundLightHex, light.textPrimary)
             XCTAssertEqual(badge.backgroundDarkHex, dark.gray100)
             let button = ButtonStyleResolver.style(variant: .outline, color: .brand, theme: theme)
             XCTAssertEqual(button.backgroundLightHex, light.surfaceRaised)

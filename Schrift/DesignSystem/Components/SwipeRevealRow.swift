@@ -496,14 +496,16 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
                 isPastThreshold = crossing.isPast
                 if crossing.crossed { thresholdCrossings += 1 }
             },
-            onEnded: { predictedTranslation in
+            onEnded: { predictedTranslation, velocity in
                 guard isDragging else { return }
                 isPastThreshold = false
                 let predicted = swipeRevealOffset(
                     translation: predictedTranslation * directionSign,
                     startingOffset: dragStartOffset,
                     stripWidth: stripWidth)
-                settle(swipeRevealSettle(predictedEndOffset: predicted, stripWidth: stripWidth))
+                settle(
+                    swipeRevealSettle(predictedEndOffset: predicted, stripWidth: stripWidth),
+                    velocity: velocity * directionSign)
             },
             onCancelled: {
                 // A cancelled drag settles from where it actually sits — the same decision a
@@ -550,10 +552,14 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
         settle(.closed)
     }
 
-    private func settle(_ outcome: SwipeRevealSettle) {
+    private func settle(_ outcome: SwipeRevealSettle, velocity: CGFloat = 0) {
         state = swipeRevealSettling(state, rowID: id, settle: outcome)
-        withAnimation(DocsMotion.animation(.snappy(duration: 0.25), reduceMotion: reduceMotion)) {
-            offset = outcome == .open ? -stripWidth : 0
+        let target: CGFloat = outcome == .open ? -stripWidth : 0
+        let initialVelocity = DocsMotion.normalizedSpringVelocity(
+            velocity: velocity, remainingDistance: target - offset)
+        let spring = Animation.interpolatingSpring(.snappy(duration: 0.25), initialVelocity: initialVelocity)
+        withAnimation(DocsMotion.animation(spring, reduceMotion: reduceMotion)) {
+            offset = target
         }
     }
 }

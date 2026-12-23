@@ -244,7 +244,7 @@ struct EditorSubpagesSection: View {
             accessibilityLabel: subpageRowAccessibilityLabel(
                 title: childTitle,
                 summary: child.excerpt,
-                childCount: child.numchild,
+                pageCountLabel: docRowPageCountLabel(child.numchild, loc: loc) ?? "",
                 pendingDelete: isPendingDelete,
                 pendingDeleteLabel: loc[.docrow_pending_delete]),
             onActivate: open
@@ -480,6 +480,7 @@ struct NativeDocumentShellView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
             .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
+            .onChange(of: linkRole) { _, linkRole in shareViewModel.linkRole = linkRole }
             // Nil under this screen's own sheets, where a second presentation would be refused.
             .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)
             .onAppear {
@@ -1243,8 +1244,10 @@ struct NativeDocumentShellView: View {
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
             // The server's answer decides what this account may do here: roles and invites need
-            // `accessesManage`, and Owner may only be granted by an owner.
+            // `accessesManage`, link reach needs `linkConfiguration`, and Owner may only be
+            // granted by an owner.
             canManageAccesses: pinRow?.abilities.accessesManage == true,
+            canConfigureLink: shareCanConfigureLink(abilities: pinRow?.abilities),
             canGrantOwner: pinRow?.userRole == .owner
         )
         .modifier(ShareSheetPresentation())

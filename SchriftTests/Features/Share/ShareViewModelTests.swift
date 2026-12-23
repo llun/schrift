@@ -209,6 +209,39 @@ final class ShareViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.errorKey, .share_error_load)
         XCTAssertFalse(viewModel.showsMemberCount)
+        XCTAssertFalse(viewModel.showsLoadingPlaceholder)
+    }
+
+    func testLoadingPlaceholderShowsOnlyDuringTheFirstLoadAndNeverOnReload() async {
+        let viewModel = makeViewModel()
+        let firstGate = MockURLProtocol.ResponseGate()
+        let accesses = Self.accessesFixture
+        let invitations = Self.invitationsFixture
+        MockURLProtocol.stubHandler = { request in
+            let body = request.url?.path.contains("invitations") == true ? invitations : accesses
+            return .init(statusCode: 200, headers: [:], body: body, error: nil, releasedBy: firstGate)
+        }
+
+        let firstLoad = Task { await viewModel.load() }
+        await waitUntil { viewModel.isLoading }
+        XCTAssertTrue(viewModel.showsLoadingPlaceholder)
+
+        firstGate.open()
+        await firstLoad.value
+        XCTAssertFalse(viewModel.showsLoadingPlaceholder)
+
+        // A reload keeps existing members visible instead of replacing them with placeholders.
+        let reloadGate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = { request in
+            let body = request.url?.path.contains("invitations") == true ? invitations : accesses
+            return .init(statusCode: 200, headers: [:], body: body, error: nil, releasedBy: reloadGate)
+        }
+        let reload = Task { await viewModel.load() }
+        await waitUntil { viewModel.isLoading }
+        XCTAssertFalse(viewModel.showsLoadingPlaceholder)
+
+        reloadGate.open()
+        await reload.value
     }
 
     // MARK: - Mutations: success reloads, failure surfaces a friendly key
@@ -351,6 +384,52 @@ final class ShareViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.errorKey, .share_error_search)
         XCTAssertTrue(viewModel.searchResults.isEmpty)
+        XCTAssertFalse(viewModel.showsNoSearchResults)
+    }
+
+    func testNoPeopleFoundOnlyShowsAfterAFinishedEmptySearchForTheCurrentQuery() async {
+        let viewModel = makeViewModel()
+        let gate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: Data("[]".utf8), error: nil, releasedBy: gate)
+        }
+
+        viewModel.searchQuery = "nobody"
+        // Typing the first text must not flash "No people found" before the search finishes.
+        XCTAssertFalse(viewModel.showsNoSearchResults)
+
+        let search = Task { await viewModel.search() }
+        // Still hidden while debouncing and while the request is in flight.
+        XCTAssertFalse(viewModel.showsNoSearchResults)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        XCTAssertFalse(viewModel.showsNoSearchResults)
+
+        gate.open()
+        await search.value
+        XCTAssertTrue(viewModel.showsNoSearchResults)
+
+        // Changing the text must not reuse the previous query's empty result as its own.
+        viewModel.searchQuery = "nob"
+        XCTAssertFalse(viewModel.showsNoSearchResults)
+    }
+
+    func testASearchFailureClearsPreviousResultsSoOnlyTheErrorShows() async {
+        let viewModel = makeViewModel()
+        let body = """
+            [{"id": "66666666-6666-4666-8666-666666666666", "email": "cam@example.com", "full_name": "Cam", "short_name": "Cam"}]
+            """.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        viewModel.searchQuery = "cam"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.count, 1)
+
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        viewModel.searchQuery = "camx"
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.errorKey, .share_error_search)
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+        XCTAssertFalse(viewModel.showsNoSearchResults)
     }
 
     /// An old failure must not outlive the search that replaced it.

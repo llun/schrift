@@ -680,6 +680,9 @@ final class ColumnTextContainer: UIScrollView {
     private var selections: [ObjectIdentifier: NSRange] = [:]
     private var placing = false
     private var revealing = false
+    /// This view is giving a column the focus late (`show`): the model may have moved to another
+    /// column since (a drop on it), and this must not move it back.
+    private var takingFocus = false
     /// A column whose caret moved or which scrolled itself: shown after the next layout.
     private var pendingReveal: NativeTextView?
     /// The first responder whose caret was revealed: a later layout that moves
@@ -753,10 +756,19 @@ final class ColumnTextContainer: UIScrollView {
         // The caret that was pinned belongs to the column being left.
         pinnedCaret = nil
         // First responder moves with the column: the keyboard stays.
-        if previous?.isFirstResponder == true || (previous == nil && takesFocusOnOpen), target.isEditable,
-            !target.isFirstResponder
-        {
-            _ = target.becomeFirstResponder()
+        // After this update, not in it: taking focus makes SwiftUI read its responders back, and on iPad
+        // doing that inside the update that asked for it never returns.
+        if previous?.isFirstResponder == true || (previous == nil && takesFocusOnOpen) {
+            DispatchQueue.main.async { [weak self, weak target, weak previous] in
+                // A column tapped meanwhile keeps the focus it took.
+                guard let self, let target, self.shown === target, target.isEditable,
+                    !self.frames.contains(where: { $0.textView.isFirstResponder && $0.textView !== previous })
+                else { return }
+                self.takingFocus = true
+                let took = target.becomeFirstResponder()
+                self.takingFocus = false
+                if took { self.reveal(target) }
+            }
         }
         layoutIfNeeded()
         reveal(target)
@@ -776,9 +788,9 @@ final class ColumnTextContainer: UIScrollView {
             self.textViewLaidOut(view)
         }
         view.onFocus = { [weak self, weak view] in
-            guard let self, let view, let index = self.frames.firstIndex(where: { $0.textView === view }) else {
-                return
-            }
+            guard let self, !self.takingFocus, let view,
+                let index = self.frames.firstIndex(where: { $0.textView === view })
+            else { return }
             self.onActivate?(index)
         }
         addSubview(frame)

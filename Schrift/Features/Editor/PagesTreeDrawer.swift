@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// VoiceOver label for a page's disclosure chevron: includes the page title so swiping past
+/// sibling chevrons names which branch each button expands or collapses.
+func pagesDisclosureAccessibilityLabel(
+    isExpanded: Bool, title: String, expandLabel: String, collapseLabel: String
+) -> String {
+    let action = isExpanded ? collapseLabel : expandLabel
+    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? action : "\(action), \(trimmed)"
+}
+
 enum PagesTreeLayout {
     /// Panel width from the handoff. Capped against the screen on a narrow
     /// device so the drawer can never cover everything behind it — the scrim
@@ -71,21 +81,25 @@ struct PagesTreeDrawer: View {
                 // is the gesture people reach for before the close button. It is a
                 // layer under the panel rather than the space beside it, so it stays
                 // tappable where a half-open panel has not reached yet.
-                // `.contentShape` is what makes a clear-looking view tappable.
+                // `.contentShape` and the gestures sit before `.ignoresSafeArea` so
+                // the hit area covers the safe-area strips the scrim paints too
+                // (never above the toolbar, since `pagesDrawerBleedEdges` omits top).
+                // Hidden from accessibility so VoiceOver meets only the header close
+                // button instead of two controls with the same name.
                 theme.colors.surfaceScrim
                     .opacity(pagesDrawerScrimOpacity(progress: progress))
-                    // Below the toolbar only: the panel it shades starts there too (B5).
-                    .ignoresSafeArea(edges: pagesDrawerBleedEdges)
                     .contentShape(Rectangle())
                     .onTapGesture { onClose() }
                     .gesture(closeGesture)
-                    .accessibilityElement()
-                    .accessibilityLabel(loc[.pages_close])
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { onClose() }
+                    // Below the toolbar only: the panel it shades starts there too (B5).
+                    .ignoresSafeArea(edges: pagesDrawerBleedEdges)
+                    .accessibilityHidden(true)
 
                 panel(width: width)
-                    .offset(x: pagesDrawerPanelOffset(progress: progress, panelWidth: width) * directionSign)
+                    .offset(
+                        x: pagesDrawerPanelOffset(
+                            progress: progress, panelWidth: width, leadingSafeArea: proxy.safeAreaInsets.leading)
+                            * directionSign)
             }
         }
     }
@@ -163,6 +177,7 @@ struct PagesTreeDrawer: View {
                 Text(loc[.pages_title])
                     .font(DocsFont.headline)
                     .foregroundStyle(theme.colors.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
             }
             .padding(.leading, DocsSpacing.spaceBase)
@@ -172,6 +187,8 @@ struct PagesTreeDrawer: View {
             .gesture(closeGesture)
 
             IconButton(icon: .left_panel_close, label: loc[.pages_close], action: onClose)
+                // Escape (a hardware keyboard, the Mac) closes the drawer like this button.
+                .keyboardShortcut(.cancelAction)
                 .padding(.trailing, DocsSpacing.space2xs)
                 .padding(.vertical, DocsSpacing.space2xs)
         }
@@ -297,6 +314,10 @@ struct PagesTreeDrawer: View {
     @ViewBuilder
     private func disclosure(_ row: PagesTreeRow) -> some View {
         if row.hasChildren {
+            let actionLabel = loc[row.isExpanded ? .pages_collapse : .pages_expand]
+            let disclosureLabel = pagesDisclosureAccessibilityLabel(
+                isExpanded: row.isExpanded, title: title(of: row.document),
+                expandLabel: loc[.pages_expand], collapseLabel: loc[.pages_collapse])
             Button {
                 Task { await viewModel.toggle(row.document) }
             } label: {
@@ -318,7 +339,9 @@ struct PagesTreeDrawer: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(loc[row.isExpanded ? .pages_collapse : .pages_expand])
+            .accessibilityLabel(disclosureLabel)
+            .accessibilityInputLabels(
+                disclosureLabel == actionLabel ? [actionLabel] : [actionLabel, disclosureLabel])
         } else {
             // Keeps titles on one vertical line whether or not a node has
             // children.
