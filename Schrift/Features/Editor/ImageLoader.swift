@@ -215,7 +215,19 @@ enum ImageLoadState: Equatable, Sendable {
                 return nil
             }
             guard scope == key.scope else { return nil }
-            guard let file = cache.store(data, for: key.url, scope: key.scope) else {
+            let cache = self.cache
+            let cacheGeneration = cache.generation
+            let file = await Task.detached {
+                cache.store(
+                    data, for: key.url, scope: key.scope, verifiedDecoded: true, ifGeneration: cacheGeneration)
+            }.value
+            guard scope == key.scope else {
+                if file != nil {
+                    await Task.detached { cache.remove(key.url, scope: key.scope) }.value
+                }
+                return nil
+            }
+            guard let file else {
                 states[key] = .failed
                 return nil
             }

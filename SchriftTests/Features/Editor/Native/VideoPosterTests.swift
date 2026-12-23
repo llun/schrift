@@ -905,6 +905,37 @@ final class VideoPosterTests: NativeEditingTestCase {
         XCTAssertNotNil(poster, "cached .3gp video must produce a poster frame")
         XCTAssertTrue(transport.urls.isEmpty)
     }
+
+    func testPosterAccessorIsMemoryOnlyAndColdLoadReadsDiskOffMain() async throws {
+        let mp4 = try await Self.makeTestVideoData(width: 240, height: 160)
+        let cacheDir = tempDir("memory-only-poster-cache")
+        let sharedScope = scope()
+        let videoURL = URL(string: "\(Self.origin)/media/cold.mp4")!
+
+        let warmTransport = StubTransport { _ in (mp4, "video/mp4") }
+        let (warmLoader, _, _) = makeLoader(scope: sharedScope, cacheDir: cacheDir, transport: warmTransport)
+        let warmImage = await warmLoader.loadIfNeeded(videoURL)
+        XCTAssertNotNil(warmImage)
+        XCTAssertEqual(warmTransport.urls.count, 1)
+
+        // Fresh loader sharing the populated disk cache: the picture is never read synchronously.
+        let coldTransport = StubTransport { _ in
+            XCTFail("cold disk poster hit must not hit network")
+            return (Data(), nil)
+        }
+        let (coldLoader, _, _) = makeLoader(scope: sharedScope, cacheDir: cacheDir, transport: coldTransport)
+        XCTAssertNil(coldLoader.poster(for: videoURL), "poster(for:) must not read the picture synchronously")
+        XCTAssertEqual(
+            try XCTUnwrap(coldLoader.posterAspectRatio(for: videoURL)), 1.5, accuracy: 0.02,
+            "layout knows the block's height before the poster is decoded")
+        XCTAssertNil(coldLoader.poster(for: videoURL), "and the picture itself is still not read")
+
+        let loaded = await coldLoader.loadIfNeeded(videoURL, allowsNetwork: false)
+        XCTAssertNotNil(loaded)
+        XCTAssertTrue(coldTransport.urls.isEmpty)
+        XCTAssertNotNil(coldLoader.poster(for: videoURL), "loadIfNeeded populates memory from disk")
+        XCTAssertNotNil(coldLoader.posterAspectRatio(for: videoURL))
+    }
 }
 
 /// The scope closure is sendable and read while the test switches accounts.
