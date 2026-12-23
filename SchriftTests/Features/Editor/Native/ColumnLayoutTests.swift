@@ -709,7 +709,7 @@ final class ColumnLayoutTests: NativeEditingTestCase {
     /// converting from there adds the column's place on screen once. Converting from the text
     /// view's own (bounds) space would take its scroll offset off a second time.
     func testTheSlashCaretOnScreenIsConvertedOnce() throws {
-        let hostView = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let hostView = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let column = UIView(frame: CGRect(x: 0, y: 60, width: 300, height: 300))
         hostView.addSubview(column)
         let textView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))

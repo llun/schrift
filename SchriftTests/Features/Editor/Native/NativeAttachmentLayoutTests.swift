@@ -549,7 +549,11 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertNotNil(refreshed.imageView?.image)
         XCTAssertNil(refreshed.loadButton)
         XCTAssertTrue(harness.view.blockControls.isExternalMediaApproved(url))
-        let expectedHeight = ceil(harness.session.surface.attachmentGeometry.usableWidth / 2)
+        // The picture, and its caption's line under it.
+        let traits = harness.view.traitCollection
+        let expectedHeight =
+            ceil(harness.session.surface.attachmentGeometry.usableWidth / 2) + NativeAttachmentLayout.lineGap
+            + NativeAttachmentLayout.line(NativeAttachmentLayout.detailFont(traits))
         XCTAssertNotEqual(size.height, expectedHeight)
         XCTAssertEqual(refreshed.intrinsicContentSize.height, expectedHeight)
         XCTAssertEqual(try attachment(harness.session, "ext").content.size.height, expectedHeight)
@@ -1569,7 +1573,11 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(size(narrowImage).width, 200)
         XCTAssertEqual(size(narrowImage).height, NativeAttachmentLayout.placeholderImageHeight, "160 pt until it loads")
         XCTAssertEqual(
-            size(.video(url: "https://example.test/a.mp4", label: "", caption: "", previewWidth: 120)).width, 120)
+            size(.video(url: "https://example.test/a.mp4", label: "", caption: "", previewWidth: 120)).width, 160,
+            "wide enough to say why no picture shows")
+        XCTAssertEqual(
+            NativeAttachmentLayout.imageWidth(previewWidth: 20, width: 360, traits: traits, isLoaded: true), 88,
+            "the options button never covers a loaded picture's card")
         XCTAssertEqual(
             size(.image(url: "https://example.test/b.png", alt: "", caption: "", previewWidth: nil)).width, 360,
             "an unresized picture fills the column")

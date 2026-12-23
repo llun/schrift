@@ -296,7 +296,7 @@ final class DocumentSaveCoordinator {
     /// Test seam: that the pruning really prunes.
     var listsOutdatedObserverCountForTesting: Int { listsOutdatedObservers.count }
 
-    private func announceListsOutdatedByLandedSave() {
+    func announceListsOutdatedByLandedSave() {
         listsOutdatedObservers = listsOutdatedObservers.filter { $0.value.owner != nil }
         // A snapshot: a handler may re-enter this coordinator, and one that registered or dropped
         // an observer would otherwise mutate the collection being walked.
@@ -5991,15 +5991,15 @@ final class DocumentSaveCoordinator {
         inFlightContent[documentID, owner: owner] = nil
         let wasReplayedPush = replayedPushes.remove(documentID) != nil
         // What the server was known to hold, read before the success path records the title this
-        // save just wrote — so "changed a title" means changed from something we knew.
+        // save just wrote. Nil (the first save since launch) counts as changed: once per page.
         let titleBeforeSave = knownServerTitles[documentID, in: session]
         // A landing the lists cannot see for themselves: a replayed push, a confirmed save that
-        // changed a title we knew, or any landing on a page with no editor open. An ordinary
+        // changed the title, or any landing on a page with no editor open. An ordinary
         // autosave of an open page that keeps its title changes nothing a list shows.
         let listsAreOutdated =
             contentLanded
             && (wasReplayedPush
-                || (error == nil && titleBeforeSave.map { $0 != save.title } == true)
+                || (error == nil && titleBeforeSave != save.title)
                 || !hasOpenEditor(documentID: documentID))
         // Fired from every exit below (the early returns included) once the content is known to
         // be on the server; `defer` keeps it last, after state has settled.

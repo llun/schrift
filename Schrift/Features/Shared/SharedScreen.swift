@@ -293,8 +293,14 @@ struct SharedScreen: View {
         }
         .navigationTitle(macSidebarNavigationTitle(loc[.shared_title], isMac: DocsPlatform.isMac))
         .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
-        .onAppear { isOnScreen = true }
-        .onDisappear { isOnScreen = false }
+        .onAppear {
+            isOnScreen = true
+            viewModel.isOnScreen = true
+        }
+        .onDisappear {
+            isOnScreen = false
+            viewModel.isOnScreen = false
+        }
         .focusedSceneValue(
             \.reloadScreen,
             reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {

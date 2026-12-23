@@ -877,6 +877,7 @@ final class HomeViewModel {
         let documents =
             cache.documents(fetchedFor: owner)
             + saveCoordinator.pendingLocalDocuments(parentID: nil, currentUserID: owner)
+            + saveCoordinator.pendingLocalDocumentsByParent(currentUserID: owner).values.flatMap { $0 }
         let children = saveCoordinator.childrenCache.children(ofParents: Set(documents.map(\.id)))
         // Reading every cached body is file work: off the main actor, as the Search screen does.
         let readContents = saveCoordinator.contentCache.allContentsReader()

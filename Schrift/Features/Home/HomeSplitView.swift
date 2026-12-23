@@ -435,13 +435,24 @@ struct NewDocumentShortcut: View {
     let isEnabled: Bool
     let action: () -> Void
 
+    /// Creating a page swaps the one on screen, so not from under anything that covers it.
+    @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
+    @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
+    @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
+
+    private var isCovered: Bool {
+        macDocumentCovered(
+            sheetCoversWindow: sheetCoversWindow == true, editorCoversDocument: editorCoversDocument,
+            documentPresentsOverPage: documentPresentsOverPage)
+    }
+
     var body: some View {
         #if targetEnvironment(macCatalyst)
             EmptyView()
         #else
             Button(title, action: action)
                 .keyboardShortcut("n", modifiers: .command)
-                .disabled(!isEnabled)
+                .disabled(!isEnabled || isCovered)
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)

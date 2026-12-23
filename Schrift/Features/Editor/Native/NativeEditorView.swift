@@ -433,7 +433,10 @@ struct NativeEditorView: View {
                 guard let mediaQueue else { return }
                 uploads = session.makeMediaUploads(uploadsToServer: uploadDocumentID != nil, queue: mediaQueue)
             }
-            .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil, loc: loc)
+            .nativeLinkEditing(
+                $linkTarget, input: isEditing && linkCoordinator.pendingDocument == nil ? session.input : nil, loc: loc,
+                onDismiss: { flushPendingLinkedDocument() }
+            )
             .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in
                 cancelAllSettleTasks()
                 checklistSettling.removeAll()
@@ -449,7 +452,7 @@ struct NativeEditorView: View {
             // text, as does one of an open column editor's own: the marks would reach a selection
             // nobody is looking at. A table's text view and a column's do take them (B14).
             .focusedSceneValue(\.canFormatDocument, canFormatDocument)
-            .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover() || linkTarget != nil)
+            .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: isEditing, initial: false) { _, editing in
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
@@ -705,7 +708,8 @@ extension NativeEditorView {
     }
 
     private func hasPresentedNavigationCover() -> Bool {
-        openTable != nil || openColumns != nil || openMedia != nil || openSource != nil || isOutlinePresented
+        openTable != nil || openColumns != nil || openMedia != nil || openSource != nil || linkTarget != nil
+            || isOutlinePresented
     }
 
     private func dismissNavigationCovers() {
@@ -715,6 +719,7 @@ extension NativeEditorView {
         openMedia = nil
         lastSource = nil
         openSource = nil
+        linkTarget = nil
         outlinePresentedBinding.wrappedValue = false
         if let columns = openColumns {
             columns.close()
@@ -1809,9 +1814,16 @@ final class NativeCanvasViewController: UIViewController {
 /// The link editor over a native input: the document's and a column's (PR12a).
 extension View {
     func nativeLinkEditing(
-        _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore
+        _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore,
+        onDismiss: @escaping () -> Void = {}
     ) -> some View {
-        sheet(item: target, onDismiss: { input?.restoreFocus() }) { link in
+        sheet(
+            item: target,
+            onDismiss: {
+                input?.restoreFocus()
+                onDismiss()
+            }
+        ) { link in
             LinkEditorSheet(
                 request: EditorViewModel.LinkEditorRequest(
                     blockID: UUID(),

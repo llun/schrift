@@ -324,6 +324,23 @@ extension DocumentSaveCoordinatorRenameTests {
         XCTAssertEqual(counter.count, 1, "the server holds a title no list was fetched with")
     }
 
+    /// No title is known right after launch, so the first save cannot be told from a rename: it
+    /// announces once, and the title it recorded keeps the next one quiet.
+    func testTheFirstSaveOfAPageWithNoKnownTitleAnnouncesOnce() async {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, _, _) = makeCoordinator()
+        let counter = ListsOutdatedCounter()
+        coordinator.retainOpenEditor(documentID: documentID)
+        coordinator.observeListsOutdatedByLandedSave(counter) { counter.count += 1 }
+
+        for body in ["# One", "# Two"] {
+            coordinator.enqueue(documentID: documentID, title: "Renamed", markdown: body)
+            await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+        }
+
+        XCTAssertEqual(counter.count, 1)
+    }
+
     /// The no-churn half: an editor autosave that keeps the title the server already had changes
     /// nothing a list shows, so pausing in typing reloads nothing.
     func testAnAutosaveThatKeepsTheServerTitleAnnouncesNothing() async {

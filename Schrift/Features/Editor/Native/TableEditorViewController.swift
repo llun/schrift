@@ -1215,7 +1215,6 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             geometry: cellGeometry(for: blocks, width: contentWidth(for: cell)))
         guard view.label.attributedText != text else { return }
         view.label.attributedText = text
-        cellHeights[ref] = nil
     }
 
     private func cellGeometry(for paragraphs: [BlockSnapshot], width: CGFloat = 0) -> NativeAttachmentGeometry {
@@ -1338,12 +1337,15 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     private func height(_ ref: TableGrid.CellRef, width: CGFloat) -> CGFloat {
         guard let grid else { return Self.minimumRowHeight }
         // A realised cell's label already holds its text (`configureText`).
-        let cellBlocks = paragraphs(ref)
-        let text =
-            cellViews[ref]?.label.attributedText
-            ?? Self.text(
+        let text: NSAttributedString
+        if let shown = cellViews[ref]?.label.attributedText {
+            text = shown
+        } else {
+            let cellBlocks = paragraphs(ref)
+            text = Self.text(
                 cellBlocks, cell: grid.cell(ref), traits: traitCollection, labels: labels,
                 geometry: cellGeometry(for: cellBlocks, width: max(1, width - Self.padding * 2)))
+        }
         let isActive = ref == active
         if let cached = cellHeights[ref], cached.text == text, cached.width == width, cached.active == isActive {
             return cached.height

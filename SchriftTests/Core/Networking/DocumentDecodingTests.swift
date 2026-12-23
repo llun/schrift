@@ -231,4 +231,18 @@ final class DocumentDecodingTests: XCTestCase {
 
         XCTAssertEqual(roundTripped, original)
     }
+
+    /// A cached row keeps whether the server named `childrenCreate`: silence must not turn into a
+    /// refusal, nor a refusal into silence.
+    func testCachedAbilitiesKeepWhetherChildrenCreateWasStated() throws {
+        for (json, states) in [
+            ("{}", false), ("{\"childrenCreate\":false}", true), ("{\"childrenCreate\":true}", true),
+        ] {
+            let abilities = try JSONDecoder().decode(DocumentAbilities.self, from: Data(json.utf8))
+            let cached = try JSONDecoder().decode(
+                DocumentAbilities.self, from: JSONEncoder().encode(abilities))
+            XCTAssertEqual(cached, abilities, json)
+            XCTAssertEqual(cached.statesChildrenCreate, states, json)
+        }
+    }
 }

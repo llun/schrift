@@ -89,7 +89,7 @@ final class MoveDocumentViewModel {
     /// strand a sub-page opened straight from a link with no way back to the top level.
     var offersHome: Bool {
         if isLocalDocument { return saveCoordinator?.pendingCreateParentID(forLocalID: documentID) != nil }
-        guard hasLoaded, !destinations.isEmpty else { return false }
+        guard hasLoaded, siblingRootID != nil else { return false }
         guard let depth = row?.depth ?? resolvedDepth else { return true }
         return depth > 1
     }
@@ -111,6 +111,10 @@ final class MoveDocumentViewModel {
     /// The depth learned from the destinations fetch, for a caller that had no row to read it
     /// from: a document listed among the roots is a root.
     private var resolvedDepth: Int?
+
+    /// A root to file this document beside, which is what a move to Home is. Not one of
+    /// `destinations`: being filed beside a page asks nothing of its `childrenCreate`.
+    private var siblingRootID: UUID?
 
     /// Latest-wins, because this has **two** callers: the view's `.task` and the stale-local-
     /// destination refusal below. Without it a superseded load resumes after the newer one and
@@ -149,6 +153,7 @@ final class MoveDocumentViewModel {
             if let mine = response.results.first(where: { $0.id == documentID }) {
                 resolvedDepth = mine.depth
             }
+            siblingRootID = otherRoots(in: response.results).first?.id
             destinations = offeredDestinations(from: response.results)
             cursor.reset(hasMore: response.next != nil)
         } catch {
@@ -182,6 +187,7 @@ final class MoveDocumentViewModel {
         guard generation == loadGeneration,
             cursor.land(generation: cursorGeneration, hasMore: response.next != nil)
         else { return }
+        siblingRootID = siblingRootID ?? otherRoots(in: response.results).first?.id
         destinations = appendingPage(offeredDestinations(from: response.results), to: destinations)
     }
 
@@ -193,9 +199,14 @@ final class MoveDocumentViewModel {
     /// `childrenCreate` decodes to false there too, and reading silence as a refusal would empty
     /// the picker for a server that simply does not send it.
     private func offeredDestinations(from results: [Document]) -> [Document] {
+        otherRoots(in: results).filter {
+            !$0.abilities.statesChildrenCreate || $0.abilities.childrenCreate
+        }
+    }
+
+    private func otherRoots(in results: [Document]) -> [Document] {
         results.filter { candidate in
             candidate.depth == 1 && candidate.id != documentID
-                && (!candidate.abilities.statesChildrenCreate || candidate.abilities.childrenCreate)
                 && !(saveCoordinator?.isListablePendingDelete(
                     documentID: candidate.id, currentUserID: signedInUser.userID) ?? false)
         }
@@ -207,7 +218,7 @@ final class MoveDocumentViewModel {
         // root: `offersHome` withholds the affordance when there is none to name, and the
         // ladder refuses a nil target for a server document with the same `move_error` — so
         // there is deliberately no third check here saying the same thing a third time.
-        await perform(.root(siblingRootID: isLocalDocument ? nil : destinations.first?.id))
+        await perform(.root(siblingRootID: isLocalDocument ? nil : siblingRootID))
     }
 
     func move(under parent: Document) async {

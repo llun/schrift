@@ -414,6 +414,7 @@ struct MacSidebarDocRow: View {
         .onTapGesture { onOpen?() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityInputLabels([title])
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onOpen?() }
     }

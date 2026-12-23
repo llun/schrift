@@ -1254,9 +1254,16 @@ struct NativeDocumentShellView: View {
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
             // This account removed its own access, so the page is as good as deleted: the same
-            // exit a deletion from the Options sheet takes, which pops the page and reloads the
-            // lists that were showing it.
-            onAccessLost: { handleOptionsDeleted(false) },
+            // exit a deletion from the Options sheet takes. One a link still opens keeps what is
+            // cached, but this screen's rights are the old ones, so it closes all the same.
+            onAccessLost: { pageIsStillReadable in
+                if pageIsStillReadable {
+                    viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
+                } else {
+                    viewModel.saveCoordinator.completeImmediateDelete(documentID: viewModel.documentID)
+                }
+                handleOptionsDeleted(false)
+            },
             // The server's answer decides what this account may do here: roles and invites need
             // `accessesManage`, link reach needs `linkConfiguration`, and Owner may only be
             // granted by an owner.

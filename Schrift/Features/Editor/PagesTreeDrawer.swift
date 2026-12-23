@@ -301,10 +301,10 @@ struct PagesTreeDrawer: View {
             // collapses this subtree with `children: .ignore` — still on the **title**, not
             // the row, so the disclosure chevron beside it keeps its own element and its own
             // label rather than being renamed or swallowed.
+            // The same collapse takes the title's own input label with it, so Voice Control's name
+            // for this row is restored here.
+            .accessibilityInputLabels([title(of: row.document)])
         }
-        // The same collapse takes the title's own input label with it, so Voice Control's name
-        // for this row is restored here.
-        .accessibilityInputLabels([title(of: row.document)])
         .padding(.leading, CGFloat(row.depth) * PagesTreeLayout.indentPerLevel)
         .padding(.horizontal, DocsSpacing.space3xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)

@@ -498,7 +498,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// the sheet's own `onDismiss`, never from a SwiftUI update (taking focus there freezes the
     /// app on iPad).
     func restoreFocus() {
-        guard canFormat, let view, !view.isFirstResponder else { return }
+        guard canFormat, let view, view.window != nil, !view.isFirstResponder else { return }
         _ = view.becomeFirstResponder()
     }
 

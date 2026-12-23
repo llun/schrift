@@ -147,10 +147,9 @@ struct VersionHistorySheetView: View {
         .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
         // One stop, not three: the timestamp, its relative date and the "Current" marker are one
-        // fact about one version, and the newest keeps its state as the selected trait.
+        // fact about one version. Not a button: a row does nothing.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenVersionLabel(version))
-        .accessibilityAddTraits(version.isCurrent ? [.isButton, .isSelected] : .isButton)
     }
 
     /// What one version is, in one sentence: when it was saved, how long ago, and whether it is

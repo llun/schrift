@@ -122,10 +122,15 @@ enum NativeAttachmentLayout {
     static func line(_ font: UIFont) -> CGFloat { ceil(font.lineHeight) }
 
     /// The image box's width: BlockNote's `previewWidth`, never wider than the column.
-    static func imageWidth(previewWidth: Double?, width: CGFloat) -> CGFloat {
+    /// Never so narrow that the options button covers the card, or that a card with no picture
+    /// yet (consent, offline, failed) cannot say why.
+    static func imageWidth(
+        previewWidth: Double?, width: CGFloat, traits: UITraitCollection, isLoaded: Bool
+    ) -> CGFloat {
         guard let previewWidth, previewWidth >= 1 else { return width }
-        // The card is this wide, so it is never narrower than a finger.
-        return min(width, max(DocsSpacing.rowMinHeight, ceil(CGFloat(previewWidth))))
+        let floor = max(
+            2 * NativeBlockControls.mediaOptionsButtonSize(traits: traits), isLoaded ? 0 : placeholderImageHeight)
+        return min(width, max(floor, ceil(CGFloat(previewWidth))))
     }
 
     static func size(
@@ -144,12 +149,14 @@ enum NativeAttachmentLayout {
         let height: CGFloat
         switch preview {
         case .image(_, _, let caption, let previewWidth):
-            cardWidth = imageWidth(previewWidth: previewWidth, width: width)
+            cardWidth = imageWidth(
+                previewWidth: previewWidth, width: width, traits: traits, isLoaded: aspectRatio != nil)
             let picture = pictureHeight(cardWidth)
             // The caption is one footnote line under the picture, inside the card.
             height = caption.isEmpty ? picture : picture + lineGap + detail
         case .video(_, _, _, let previewWidth):
-            cardWidth = imageWidth(previewWidth: previewWidth, width: width)
+            cardWidth = imageWidth(
+                previewWidth: previewWidth, width: width, traits: traits, isLoaded: aspectRatio != nil)
             // A video's caption is a pill over its picture, so it costs no height.
             height = pictureHeight(cardWidth)
         case .file:

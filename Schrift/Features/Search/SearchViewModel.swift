@@ -570,6 +570,7 @@ final class SearchViewModel {
         let lists = listCache.documents(fetchedFor: owner)
         let documents =
             lists + (saveCoordinator?.pendingLocalDocuments(parentID: nil, currentUserID: owner) ?? [])
+            + (saveCoordinator?.pendingLocalDocumentsByParent(currentUserID: owner).values.flatMap { $0 } ?? [])
         return documents + childrenCache.children(ofParents: Set(documents.map(\.id)))
     }
 

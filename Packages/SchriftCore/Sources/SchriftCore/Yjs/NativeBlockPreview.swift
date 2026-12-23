@@ -81,7 +81,7 @@ public enum NativeBlockPreview: Equatable, Sendable {
             // Another client's upload in progress (PR13a): shown, never acted on.
             return .file(
                 node: block.node, name: clipped(prop("blockUploadName") ?? ""), url: "",
-                caption: clipped(prop("caption") ?? ""))
+                caption: clipped(prop("blockUploadCaption") ?? ""))
         case "image" where block.props.first(where: { $0.key == "showPreview" })?.value != .bool(false):
             let caption = prop("caption") ?? ""
             return .image(
