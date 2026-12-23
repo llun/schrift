@@ -88,8 +88,8 @@ struct DocsPalette: Equatable, Sendable {
         }
     }
 
-    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection` on every
-    /// theme, and on Mist and Paper light `textSecondary` is the same ink, so those two take
+    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection` on White
+    /// and in light mode, and on Mist and Paper light `textSecondary` is the same ink, so those two take
     /// `textPrimary` rather than a date nobody can read.
     var sidebarSelectionDateInk: UInt32 {
         switch theme {

@@ -313,7 +313,7 @@
 > marks the document open beside the iPad sidebar with `sidebarSelection` at `DocsRadius.md` and
 > the selected trait, like the pages drawer's root row — the row is drawn on the sidebar's own
 > `surfaceSunken`, where `brandFillSubtle` is that same colour on Mist and Paper. Its date takes
-> `sidebarSelectionDateInk` instead of `textTertiary`, which is under 4.5:1 on that fill. **Pinned** is a
+> `sidebarSelectionDateInk` instead of `textTertiary`, which is under 4.5:1 on that fill on White and in light mode. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical

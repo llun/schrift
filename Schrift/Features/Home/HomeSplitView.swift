@@ -247,7 +247,8 @@ struct HomeSplitView: View {
             onRetryCreate: createDocument,
             selectedDocumentID: selectedRoute?.document.id,
             onOpenCreated: { open(DocumentEditorRoute(createdDocument: $0)) },
-            tree: tree
+            tree: tree,
+            signInGeneration: signInGeneration
         )
     }
 

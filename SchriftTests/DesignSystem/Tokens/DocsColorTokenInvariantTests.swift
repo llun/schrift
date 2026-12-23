@@ -150,8 +150,8 @@ final class DocsColorTokenInvariantTests: XCTestCase {
         }
     }
 
-    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection`, so the
-    /// ink steps up — and it is a token of its own because on Mist and Paper light `textSecondary`
+    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection` on White
+    /// and in light mode, so the ink steps up — and it is a token of its own because on Mist and Paper light `textSecondary`
     /// is `textTertiary`'s own ink and steps nothing.
     func testTheSidebarSelectionsDateIsReadableOnItInEveryTheme() {
         for theme in AppTheme.allCases {

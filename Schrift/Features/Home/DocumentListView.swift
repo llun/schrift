@@ -22,6 +22,8 @@ struct DocumentListView: View {
     var onOpenCreated: ((Document) -> Void)? = nil
     /// The Mac sidebar's subpages (disclosure arrows, nested rows, right-click menu); nil elsewhere.
     var tree: PagesTreeViewModel? = nil
+    /// See `EditorView.signInGeneration`: a re-login asks the inline field's question again.
+    var signInGeneration: Int = 0
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -218,7 +220,11 @@ struct DocumentListView: View {
         }
         // A superseded keystroke's search is cancelled with its task, as the pushed Search screen's
         // is, so only the text on screen is ever answered.
-        .task(id: SidebarSearchRequest(query: viewModel.searchQuery, availability: viewModel.availability.token)) {
+        .task(
+            id: SidebarSearchRequest(
+                query: viewModel.searchQuery, availability: viewModel.availability.token,
+                signInGeneration: signInGeneration, signedInUserID: viewModel.signedInUserID)
+        ) {
             await viewModel.search()
         }
         .onAppear { isOnScreen = true }
@@ -739,9 +745,11 @@ struct NewDocumentToolbarButton: View {
     .environment(LocalizationStore())
 }
 
-/// What the sidebar's inline field searches for: the text on screen, and the availability it is
-/// matched under (a reconnect re-reads this device's documents).
+/// What the sidebar's inline field searches for: the text on screen, the availability it is matched
+/// under (a reconnect re-reads this device's documents), and whose documents they are.
 private struct SidebarSearchRequest: Hashable {
     let query: String
     let availability: OnlineAvailability.Token
+    let signInGeneration: Int
+    let signedInUserID: UUID?
 }

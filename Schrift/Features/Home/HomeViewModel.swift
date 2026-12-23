@@ -40,6 +40,13 @@ final class HomeViewModel {
             && searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(searchResultsQuery)
     }
 
+    /// The signed-in account's id, for the inline field to search again once a re-login learns it;
+    /// `pins.revision` makes it observable (`SearchViewModel.signedInUserID`).
+    var signedInUserID: UUID? {
+        _ = saveCoordinator.pins.revision
+        return signedInUser.userID
+    }
+
     private var pinResolvedLists: FavoriteOverlay {
         saveCoordinator.pins.resolve(
             pinned: rawPinnedDocuments, recent: rawRecentDocuments,
