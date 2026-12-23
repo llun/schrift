@@ -583,11 +583,15 @@ final class PagesTreeViewModelTests: XCTestCase {
 
         async let first: Void = viewModel.loadRoot()
         await waitUntil { viewModel.loading.contains(self.rootID) }
-        await viewModel.loadRoot()
+        async let second: Void = viewModel.loadRoot()
+        // The second call has got past the level by the time it asks for the tree.
+        await waitUntil { log.count(ofMethod: "GET", urlContaining: "/tree/") == 1 }
         firstFetch.open()
         await first
+        await second
 
-        XCTAssertEqual(log.methods.count, 1, "the in-flight guard collapses the second call")
+        XCTAssertEqual(
+            log.count(ofMethod: "GET", urlContaining: "/children/"), 1, "the in-flight guard collapses the second call")
     }
 
     // MARK: - Pages under a document created on this device
@@ -1166,11 +1170,15 @@ final class PagesTreeViewModelTests: XCTestCase {
     nonisolated private static func stubTree(
         _ tree: String,
         children: Data = Data(#"{"count": 0, "next": null, "previous": null, "results": []}"#.utf8),
-        releasedBy gate: MockURLProtocol.ResponseGate? = nil, log: RequestRecorder? = nil
+        releasedBy gate: MockURLProtocol.ResponseGate? = nil, thenTree: String? = nil,
+        log: RequestRecorder = RequestRecorder()
     ) -> @Sendable (URLRequest) -> MockURLProtocol.Stub {
         { request in
-            log?.record(request)
-            if request.url?.path.hasSuffix("/tree/") == true {
+            log.record(request)
+            if request.url?.absoluteString.hasSuffix("/tree/") == true {
+                if let thenTree, log.count(ofMethod: "GET", urlContaining: "/tree/") > 1 {
+                    return .init(statusCode: 200, headers: [:], body: Data(thenTree.utf8), error: nil)
+                }
                 return .init(
                     statusCode: 200, headers: [:], body: Data(tree.utf8), error: nil, releasedBy: gate)
             }
@@ -1235,7 +1243,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         let siblingLevel = Self.listFixture([(Self.grandchildID, "Changelog")])
         let emptyLevel = Self.listFixture([])
         MockURLProtocol.stubHandler = { request in
-            if request.url?.path.hasSuffix("/tree/") == true {
+            if request.url?.absoluteString.hasSuffix("/tree/") == true {
                 return .init(statusCode: 200, headers: [:], body: Data(tree.utf8), error: nil)
             }
             let level = request.url?.path.contains(siblingPath) == true ? siblingLevel : emptyLevel
@@ -1258,7 +1266,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         let (viewModel, _) = makeViewModel()
         let level = Self.listFixture([(UUID(), "Under the open page")])
         MockURLProtocol.stubHandler = { request in
-            request.url?.path.hasSuffix("/tree/") == true
+            request.url?.absoluteString.hasSuffix("/tree/") == true
                 ? .init(statusCode: 404, headers: [:], body: Data(), error: nil)
                 : .init(statusCode: 200, headers: [:], body: level, error: nil)
         }
@@ -1281,26 +1289,26 @@ final class PagesTreeViewModelTests: XCTestCase {
         let gate = MockURLProtocol.ResponseGate()
         let tree = Self.wholeTreeFixture(
             openPageID: rootID, belowOpenPage: [Self.treeNode(id: doomed, title: "Doomed")])
-        MockURLProtocol.stubHandler = Self.stubTree(tree, releasedBy: gate)
+        MockURLProtocol.stubHandler = Self.stubTree(
+            tree, releasedBy: gate, thenTree: Self.wholeTreeFixture(openPageID: rootID))
 
         let loading = Task { await env.viewModel.loadRoot() }
         await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
         env.coordinator.announceDocumentDeletedForTesting(doomed)
         gate.open()
-        await loading
+        await loading.value
 
-        XCTAssertTrue(
-            env.viewModel.ancestors.isEmpty,
-            "the snapshot predates the deletion, so it is not installed")
-        XCTAssertFalse(env.viewModel.showsWholeTree)
-        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [], "and the row is nowhere")
+        XCTAssertTrue(env.viewModel.showsWholeTree, "asked again once the first answer was out of date")
+        XCTAssertFalse(env.viewModel.rows.contains { $0.document.id == doomed }, "and the row is nowhere")
         XCTAssertNil(env.cache.children(for: doomed), "nor in the shared cache")
     }
 
     func testAMoveThatLandsDuringTheTreeFetchWins() async {
         let env = makeServerRootViewModel()
         let gate = MockURLProtocol.ResponseGate()
-        MockURLProtocol.stubHandler = Self.stubTree(Self.wholeTreeFixture(openPageID: rootID), releasedBy: gate)
+        let moved = Self.treeNode(id: rootID, title: "Day one")
+        MockURLProtocol.stubHandler = Self.stubTree(
+            Self.wholeTreeFixture(openPageID: rootID), releasedBy: gate, thenTree: moved)
 
         let loading = Task { await env.viewModel.loadRoot() }
         await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
@@ -1308,10 +1316,10 @@ final class PagesTreeViewModelTests: XCTestCase {
             DocumentMoveEvent(
                 documentID: Self.ancestorID, row: nil, newParentID: UUID()))
         gate.open()
-        await loading
+        await loading.value
 
         XCTAssertTrue(env.viewModel.ancestors.isEmpty, "the chain it described is not the one now")
-        XCTAssertFalse(env.viewModel.showsWholeTree)
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [rootID], "the one asked for again is")
     }
 
     /// An ancestor the user has collapsed is their choice: a later answer opens the path once, not

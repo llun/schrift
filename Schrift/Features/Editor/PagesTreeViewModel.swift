@@ -286,7 +286,8 @@ final class PagesTreeViewModel {
         }
         let top = ancestors.first ?? openPage
         return [topRow(top)]
-            + pagesTreeRows(parentID: top.id, children: mergedChildren, expanded: expanded)
+            + (expanded.contains(top.id)
+                ? pagesTreeRows(parentID: top.id, children: mergedChildren, expanded: expanded, depth: 1) : [])
     }
 
     /// Whether the drawer draws the whole tree, the open page being one of its rows, rather than
@@ -410,9 +411,8 @@ final class PagesTreeViewModel {
         createErrorKey = nil
         // This level first, and cache-first inside `load`: the drawer never waits on the tree to
         // show the page it is about, so moving from page to page through it cannot flash empty.
-        async let tree: Void = loadTree()
         await load(parentID: rootID)
-        await tree
+        await loadTree()
     }
 
     /// Fetches the whole tree and installs the levels on the path to the open page, so the drawer
@@ -431,13 +431,18 @@ final class PagesTreeViewModel {
         isLoadingTree = true
         defer { isLoadingTree = false }
 
-        let stamps = mutations
-        let edits = treeEdits
-        guard let tree = try? await client.documentTree(documentID: rootID) else { return }
-        // A delete or a move landed while this was in flight: the answer describes a hierarchy that
-        // no longer exists, and installing it would put back the row that left (invariant 0b).
-        guard edits == treeEdits else { return }
-        install(tree, stamps: stamps)
+        // A delete or a move that lands while an answer is in flight makes it describe a hierarchy
+        // that no longer exists, and installing it would put back the row that left (invariant 0b).
+        // Asked again instead, since that edit's own refetch was turned away by the guard above;
+        // bounded, so a busy document cannot keep the drawer asking.
+        for _ in 0..<3 {
+            let stamps = mutations
+            let edits = treeEdits
+            guard let tree = try? await client.documentTree(documentID: rootID) else { return }
+            guard edits == treeEdits else { continue }
+            install(tree, stamps: stamps)
+            return
+        }
     }
 
     /// Installs a tree answer: the levels on the path to the open page, then the rows that mark it.

@@ -45,8 +45,8 @@ extension FocusedValues {
     @Entry var historyForward: (() -> Void)?
     /// The open document is being edited, so the Format marks apply.
     @Entry var canFormatDocument: Bool?
-    /// The caret block's type, as a style menu item id, for the Format menu's checkmark.
-    @Entry var documentStyleItemID: String?
+    /// The caret block's type, for the Format menu's checkmark and for what it offers there.
+    @Entry var documentCaretStyle: NativeInputCoordinator.CaretStyle?
     @Entry var documentActions: MacDocumentMenuActions?
     /// A table, column, media or source editor, or the outline, is over the document.
     @Entry var editorCoversDocument: Bool?
@@ -103,7 +103,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.historyBack) private var historyBack
     @FocusedValue(\.historyForward) private var historyForward
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
-    @FocusedValue(\.documentStyleItemID) private var documentStyleItemID
+    @FocusedValue(\.documentCaretStyle) private var documentCaretStyle
     @FocusedValue(\.documentActions) private var documentActions
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
     @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
@@ -213,12 +213,12 @@ struct MacMenuCommands: Commands {
             ForEach(menu.turnInto) { item in
                 Toggle(
                     isOn: Binding(
-                        get: { item.id == documentStyleItemID },
+                        get: { item.id == documentCaretStyle?.itemID },
                         set: { _ in apply(item) })
                 ) {
                     Text(loc[item.titleKey])
                 }
-                .disabled(!canFormat)
+                .disabled(!offers(item))
             }
         }
         .disabled(!canFormat)
@@ -235,7 +235,11 @@ struct MacMenuCommands: Commands {
 
     private func styleItem(_ item: SlashMenuItem) -> some View {
         Button(loc[item.titleKey]) { apply(item) }
-            .disabled(!canFormat)
+            .disabled(!offers(item))
+    }
+
+    private func offers(_ item: SlashMenuItem) -> Bool {
+        canFormat && documentCaretStyle?.offers(item) == true
     }
 
     private var covered: Bool { sheetCoversWindow == true }

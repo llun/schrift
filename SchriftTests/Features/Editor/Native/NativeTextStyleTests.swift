@@ -202,6 +202,19 @@ final class NativeTextStyleTests: NativeEditingTestCase {
         XCTAssertFalse(harness.input.canApplyStyle, "the engine converts no code block")
     }
 
+    /// A code block holds plain text only: turning a line with a mention into one would drop the name.
+    func testALineWithAChipIsNotOfferedCode() throws {
+        let code = try XCTUnwrap(
+            NativeInputCoordinator.slashItems.first { NativeInputCoordinator.slashType($0.action)?.node == "codeBlock" }
+        )
+        func style(hasChips: Bool) -> NativeInputCoordinator.CaretStyle {
+            .init(itemID: "paragraph", isProse: true, isPlainRoot: true, isRoot: true, hasChips: hasChips)
+        }
+        XCTAssertFalse(style(hasChips: true).offers(code))
+        XCTAssertTrue(style(hasChips: true).offers(try item("quote")), "the other types keep it")
+        XCTAssertTrue(style(hasChips: false).offers(code))
+    }
+
     // MARK: - Refusals
 
     func testTheMenuIsRefusedWithASelectionInATableCellReadOnlyAndWhileComposing() async throws {

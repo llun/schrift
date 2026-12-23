@@ -2699,20 +2699,27 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         /// A top-level block with nothing nested in it, the only kind a table or a media block follows.
         let isPlainRoot: Bool
         let isRoot: Bool
+        /// Mentions, page links or inline math, which a code block cannot hold.
+        let hasChips: Bool
+
+        /// Whether this item can act on such a block, so the menus dim what the engine would refuse.
+        func offers(_ item: SlashMenuItem) -> Bool {
+            guard isProse else { return false }
+            switch item.action {
+            case .table, .media: return isPlainRoot
+            case .columns: return isRoot
+            case .convert(.codeBlock): return !hasChips
+            default: return true
+            }
+        }
     }
 
     /// Whether the style menu can act now: a caret in a prose block, in an editor that can write,
     /// outside a table cell — and no selection, since no command converts several blocks at once.
     var canApplyStyle: Bool { caretStyle?.isProse == true && canFormat && tableMove == nil && caretEntry != nil }
 
-    /// Whether this item can act at the caret, so the menu dims what the engine would refuse.
     func canApplyStyleItem(_ item: SlashMenuItem) -> Bool {
-        guard canApplyStyle, let caretStyle else { return false }
-        switch item.action {
-        case .table, .media: return caretStyle.isPlainRoot
-        case .columns: return caretStyle.isRoot
-        default: return true
-        }
+        canApplyStyle && caretStyle?.offers(item) == true
     }
 
     /// The type the caret block already is, as the style menu's item id.
@@ -2728,9 +2735,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         let hasNested = position + 1 < blocks.count && blocks[position + 1].depth > block.depth
         return CaretStyle(
             itemID: nativeTextStyleCurrentID(node: block.node, props: block.props, items: Self.slashItems),
-            isProse: block.node != "codeBlock" && DocumentEngine.slashTypes.contains(block.node)
+            isProse: block.node != "codeBlock"
+                && Self.slashItems.contains { Self.slashType($0.action)?.node == block.node }
                 && !block.isOpaque && !block.isLocked,
-            isPlainRoot: isRoot && !hasNested, isRoot: isRoot)
+            isPlainRoot: isRoot && !hasNested, isRoot: isRoot, hasChips: block.hasInlineObjects)
     }
 
     /// The caret's block. The range index gives an offset of `length` no owner, so the caret at the

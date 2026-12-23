@@ -161,6 +161,14 @@ struct NativeEditorView: View {
         return openColumns.linkTarget == nil && openColumns.openMedia == nil && openColumns.openSource == nil
     }
 
+    /// The caret block's type for the Format menu, from whichever text the menu would reach: the
+    /// page's, or an open column editor's. A table's cells take marks but no style.
+    private var documentCaretStyle: NativeInputCoordinator.CaretStyle? {
+        guard canFormatDocument, openTable == nil else { return nil }
+        let input = openColumns.map { $0.activeSession?.input } ?? session.input
+        return input?.canApplyStyle == true ? input?.caretStyle : nil
+    }
+
     /// Apart from `body`: one chain is more than the type checker takes.
     private var canvasWithBars: some View {
         let _ = session.presentationRevision
@@ -456,7 +464,7 @@ struct NativeEditorView: View {
             // nobody is looking at. A table's text view and a column's do take them (B14).
             .focusedSceneValue(\.canFormatDocument, canFormatDocument)
             // The Mac's Format menu marks the caret block's own type, where the bar's "Aa" menu can.
-            .focusedSceneValue(\.documentStyleItemID, canFormatDocument ? session.input?.caretStyleItemID : nil)
+            .focusedSceneValue(\.documentCaretStyle, documentCaretStyle)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: isEditing, initial: false) { _, editing in
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
