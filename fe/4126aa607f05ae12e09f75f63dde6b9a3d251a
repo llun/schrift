@@ -1,0 +1,120 @@
+Schrift/Features/Home/HomeViewModel.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 24-30,35-49,114-119,221-226,228,341-342,344,737-740,751,760-764,767-770,824-826,828-829,837-842,848-852,856-859,862-864,871
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 25-26,57-58,60,221-228,296-300,306-307,649-650,674-684,688,747-754
+  s_7eb763542eb580::t_1b4d45c35338d8 755
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 178,344-349
+  s_7eb763542eb580::t_c1201af52c967d 350-351
+docs/architecture.md
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 2429
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 18-30,116-118,136-137,143-144
+Schrift/DesignSystem/Components/DocRow.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 164-165,181-187,235,338,439,478-479,490
+Schrift/Features/Shared/SharedViewModel.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 3-6,461-464,486,491-494,496-497,501-504
+  s_7eb763542eb580::t_9e9487aeb192a9 505-506
+Schrift/Features/Editor/PagesDrawerPan.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 89-100,470,490-492,494,527,532,534-536,542,546,551,583,585-588,610-612,615-617
+SchriftTests/Features/Editor/PagesTreeDrawerTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 169-183
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 84-86,88,92-129
+  s_7eb763542eb580::t_91cf8a173deb61 130
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 212-244,387-432
+SchriftTests/DesignSystem/Components/ShareMemberRowTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 30-48
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 1563-1565,1671-1672
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 39-40
+Schrift/DesignSystem/Components/Skeleton.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 127-129,205
+SchriftTests/App/ThemeStoreTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 116
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 58-92,154-156,161,273-276,295,311-316,337-340,342,348-369,371-372,384-386,392-396,408-410,443-450,453-527,530-531,544
+Schrift/Features/Profile/AttachmentsScreen.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 46
+SchriftTests/Features/Editor/Native/ColumnEditorTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 336-338,342-344
+Schrift/DesignSystem/Tokens/DocsMotion.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 32-45
+SchriftTests/Features/Home/HomeViewModelTestCase.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 64,92-95
+Schrift/Features/Home/SidebarPageTree.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 49-52
+Schrift/DesignSystem/Components/OfflineBanner.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 15,18-37,57-63,74-82
+  s_7eb763542eb580::t_6febc85371550c 83
+SchriftTests/Features/Shared/SharedViewModelTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 182-225
+Schrift/DesignSystem/Components/LinkReachPill.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 55
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 247,483,1247-1248,1250
+Schrift/Features/Share/ShareViewModel.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 19-32,34-36,70,84,86-88,98
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 58-78,93,98,215,220,378-379
+  s_7eb763542eb580::t_be94e4b27c4c10 380
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 683-685,759-771,791-793
+Schrift/Features/Shared/SharedScreen.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 225-226,228,232-242,249-250
+docs/standards/design-system.md
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 157-159
+SchriftTests/DesignSystem/Tokens/DocsColorTokenInvariantTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 153-166
+SchriftTests/Features/Home/HomeViewModelSearchTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 73,86-199
+  s_7eb763542eb580::t_6f6abd765cf46f 200
+SchriftTests/Features/Editor/SubpageRowTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 7,9,11,15,18-19,24,31,36-43
+SchriftTests/Features/Home/SidebarArrowKeysTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 6,40-95
+Schrift/Features/Editor/SubpageRow.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 14-15,42,98-99,114,125-127
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 3-12,84-88,94-96,99-102,180,190-191,317-320,342-344
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 250-251
+docs/design-system.md
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 8,83-85,314-317,330-331,334-336,341,1236-1237
+Schrift/DesignSystem/Components/Badge.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 32-33,36
+SchriftTests/Features/Editor/AttachmentCardViewTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 99-114
+SchriftTests/DesignSystem/Tokens/DocsMotionTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 25-44
+Schrift/DesignSystem/Components/SwipeRevealGesture.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 241-242,295,299-300
+Schrift/App/AppTheme.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 91-100,396-400
+  s_7eb763542eb580::t_7047a642b98307 401
+Schrift/DesignSystem/Components/SwipeRevealRow.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 499,506-508,555,557-562
+SchriftTests/Features/Editor/PagesDrawerPanTests.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 122-138
+Schrift/Features/Shared/SharedRow.swift
+  s_7eb763542eb580::t_e1eff2ebfb0ba9 20-21,29-37,43-46,48-61,64,69,85-125,136-139
+  s_7eb763542eb580::t_73be559f3ab200 140-141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe4126aa607f05ae12e09f75f63dde6b9a3d251a",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
