@@ -20,9 +20,24 @@ enum HomeRoute: Hashable {
 /// The page a regular width shows for a compact stack, and the stack a selection made there
 /// leaves behind: one path serves both widths, so resizing an iPad window or turning a large
 /// iPhone keeps the open page.
-func openDocument(in path: [HomeRoute]) -> DocumentEditorRoute? {
-    guard case .document(let route) = path.last else { return nil }
-    return route
+///
+/// Properties, so the split view gets `$path.openPage`: SwiftUI can tell that binding has not
+/// changed, where one made of closures is new on every pass and can keep the shell redrawing.
+extension [HomeRoute] {
+    var openPage: DocumentEditorRoute? {
+        get {
+            guard case .document(let route) = last else { return nil }
+            return route
+        }
+        set { self = newValue.map { [.document($0)] } ?? [] }
+    }
+}
+
+extension [DocumentEditorRoute] {
+    var openPage: DocumentEditorRoute? {
+        get { last }
+        set { self = newValue.map { [$0] } ?? [] }
+    }
 }
 
 /// A native system tab shell with independent navigation state per primary destination.
@@ -117,7 +132,7 @@ struct MainTabView: View {
         HomeSplitView(
             viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
             signInGeneration: signInGeneration, sharedViewModel: sharedViewModel,
-            selectedRoute: docsSelection
+            selectedRoute: $docsPath.openPage
         )
         .macTitleBar()
         .sheet(
@@ -192,12 +207,6 @@ struct MainTabView: View {
 
     // MARK: - Tabs
 
-    private var docsSelection: Binding<DocumentEditorRoute?> {
-        Binding(
-            get: { openDocument(in: docsPath) },
-            set: { docsPath = $0.map { [.document($0)] } ?? [] })
-    }
-
     /// On a regular width this is the split view (list beside editor); on a
     /// compact one the list pushes the editor. Both are inside the docs tab, so
     /// iPad now reaches every other tab too — it previously had no tab bar at all.
@@ -209,7 +218,7 @@ struct MainTabView: View {
             HomeSplitView(
                 viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
                 signInGeneration: signInGeneration,
-                selectedRoute: docsSelection)
+                selectedRoute: $docsPath.openPage)
         } else {
             NavigationStack(path: $docsPath) {
                 DocumentListView(
@@ -255,7 +264,7 @@ struct MainTabView: View {
             HomeSplitView(
                 viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
                 signInGeneration: signInGeneration, sharedViewModel: sharedViewModel, initialSource: .shared,
-                selectedRoute: Binding(get: { sharedPath.last }, set: { sharedPath = $0.map { [$0] } ?? [] }))
+                selectedRoute: $sharedPath.openPage)
         } else {
             NavigationStack(path: $sharedPath) {
                 SharedScreen(
