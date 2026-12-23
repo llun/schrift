@@ -392,7 +392,7 @@ struct NativeEditorView: View {
                 NativeSourceEditorScreen(
                     document: session, request: request, labels: .document(loc),
                     doneTitle: loc[.editor_action_done], goneTitle: loc[.native_editor_source_gone],
-                    contentSize: uiContentSizeCategory(for: dynamicTypeSize),
+                    contentSize: uiContentSizeCategory(for: dynamicTypeSize), text: { loc[$0] },
                     onClose: {
                         lastSource = request
                         openSource = nil

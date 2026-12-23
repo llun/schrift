@@ -423,6 +423,27 @@ final class ColumnEditorTests: NativeEditingTestCase {
         XCTAssertEqual(cells[0][0], "AZ")
     }
 
+    /// A column's own input asks for the link sheet the column screen binds, activating that
+    /// column: its ⌘K and the Mac's Format > Link open it there, as they do over the document.
+    func testCommandKInAColumnReachesTheLinkSheet() async throws {
+        let harness = try await makeHarness(state: try fixture("two"))
+        addTeardownBlock { await harness.close() }
+        let model = ColumnEditorModel(document: harness.session, groupID: "cl")
+        addTeardownBlock { model.close() }
+        await model.load()
+        await waitUntil(timeout: columnLoadTimeout) { model.isLoaded }
+        XCTAssertEqual(model.columns.count, 2)
+        let column = try self.column(0, of: model)
+        let first = try XCTUnwrap(column.surface.blocks.first)
+        setSelection(column, NSRange(location: try location(column, first.id, 0), length: 0))
+
+        XCTAssertTrue(
+            column.textView.canPerformAction(#selector(NativeTextView.nativeLink), withSender: nil),
+            "a column's ⌘K has a link target")
+        column.textView.perform(#selector(NativeTextView.nativeLink))
+        XCTAssertEqual(model.linkTarget?.range.location, 0, "the sheet opens over the column")
+    }
+
     func testAReaderShowsColumnsReadOnly() async throws {
         let reader = try await NativeEditorSession.inspect(state: try fixture("two"))
         let column = try unwrapped(await reader.openColumn(group: "cl", column: "c2"))

@@ -268,7 +268,11 @@
   **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
   `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
   dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
-  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead.
+  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead. The table editor's
+  navigation bar carries the same pair on its leading side, from the cell input's history, since
+  a deleted row or column would otherwise have no way back. A column's editor is the document's
+  layout: off the Mac the bar and the slash menu dock above the keyboard, and on the Mac the strip
+  sits in a top safe area inset with the slash menu at the caret (`NativeSlashMenuAnchor`).
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest

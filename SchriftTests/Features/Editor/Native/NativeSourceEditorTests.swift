@@ -1926,6 +1926,32 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         XCTAssertNotNil(codeHarness.view.blockControls.languageButtons["code"], "a code block keeps its language")
     }
 
+    /// A refusal of the source's own input is shown above the keyboard, as the document's is, and
+    /// the next edit clears it.
+    func testASourceRefusalShowsTheNoticeAboveTheKeyboard() async throws {
+        let harness = try await makeHarness([
+            BlockNoteBlock(node: SourceBlock.mathBlock, props: [], runs: [InlineRun("x")], id: "m1")
+        ])
+        addTeardownBlock { await harness.close() }
+        let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "m1"))
+        let window = try hostController(UINavigationController(rootViewController: editor))
+        defer { window.isHidden = true }
+        await waitForSourceLoaded(editor)
+        let source = try XCTUnwrap(editor.sourceSession)
+        let input = try XCTUnwrap(source.input)
+        let notice = try XCTUnwrap(editor.noticeHostView)
+        XCTAssertTrue(notice.isHidden)
+
+        input.refuse(.native_editor_paste_too_large)
+        await waitUntil { !notice.isHidden }
+        XCTAssertFalse(notice.isHidden, "the refusal shows above the keyboard")
+
+        source.textView.insertText("y")
+        await source.settle()
+        await waitUntil { notice.isHidden }
+        XCTAssertTrue(notice.isHidden, "the next edit clears it")
+    }
+
     /// The source editor's page and its own text are the theme's, not the system's white/black:
     /// Paper and Mist only look right if the math/diagram sheet reads `docsTheme` like the rest.
     func testTheSourceEditorReadsTheThemeRatherThanTheSystemColours() async throws {

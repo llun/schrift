@@ -6,6 +6,12 @@ import XCTest
 @testable import Schrift
 @testable import SchriftCore
 
+/// A tap whose point the test sets, to drive the editor's tap handler.
+private final class FakeTap: UITapGestureRecognizer {
+    var point: CGPoint = .zero
+    override func location(in view: UIView?) -> CGPoint { point }
+}
+
 /// A long press whose state and location the test sets, to drive the editor's drag handler.
 private final class FakePress: UILongPressGestureRecognizer {
     var fakeState: UIGestureRecognizer.State = .possible
@@ -1577,6 +1583,168 @@ extension TableEditorTests {
         XCTAssertEqual(
             cell1Text.children.compactMap { $0 as? UIAction }.filter { $0.state == .on }.map(\.title),
             [Strings_en.table[.native_editor_color_red]!])
+    }
+
+    // MARK: - The editor's own bar and its input
+
+    /// Undo and Redo on the leading side: a deleted row has a way back. Enabled from the input's
+    /// history, which is `@Observable`.
+    func testTheBarUndoesAndRedoesFromTheTablesHistory() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let items = editor.navigationItem.leftBarButtonItems ?? []
+        XCTAssertEqual(items.map(\.accessibilityIdentifier), ["nativeEditor.table.undo", "nativeEditor.table.redo"])
+        XCTAssertEqual(
+            items.map(\.accessibilityLabel),
+            [Strings_en.table[.editor_format_undo], Strings_en.table[.editor_format_redo]])
+        XCTAssertFalse(items[0].isEnabled, "nothing to undo yet")
+        XCTAssertFalse(items[1].isEnabled)
+
+        editor.activate(TableGrid.CellRef(row: 2, index: 0), caret: .end)
+        table.textView.insertText("s")
+        await table.settle()
+        await waitUntil { items[0].isEnabled }
+        XCTAssertTrue(items[0].isEnabled, "a typed key is one step")
+
+        tap(items[0])
+        await table.settle()
+        let undone = await cellText(harness, 2, 0)
+        XCTAssertEqual(undone, "Grace", "Undo took the key back")
+        await waitUntil { items[1].isEnabled }
+        XCTAssertTrue(items[1].isEnabled, "and Redo holds it")
+
+        tap(items[1])
+        await table.settle()
+        let redone = await cellText(harness, 2, 0)
+        XCTAssertEqual(redone, "Graces")
+    }
+
+    /// The Format menu offers Link over a cell, and ⌘K in it opens the same sheet the document's
+    /// input does.
+    func testTheFormatMenuAndCommandKOpenTheLinkSheetForACell() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        var requested: [NativeLinkTarget] = []
+        editor.onRequestLinkEdit = { requested.append($0) }
+        editor.activate(TableGrid.CellRef(row: 0, index: 0), caret: .end)
+
+        let format = editor.menuElements("format").compactMap { $0 as? UIAction }
+        XCTAssertEqual(
+            format.map(\.title),
+            [
+                Strings_en.table[.editor_format_bold], Strings_en.table[.editor_format_italic],
+                Strings_en.table[.native_editor_format_underline], Strings_en.table[.native_editor_format_strike],
+                Strings_en.table[.native_editor_format_code], Strings_en.table[.editor_format_link],
+            ])
+
+        XCTAssertTrue(
+            table.textView.canPerformAction(#selector(NativeTextView.nativeLink), withSender: nil),
+            "the cell's ⌘K reaches the editor")
+        table.textView.perform(#selector(NativeTextView.nativeLink))
+        XCTAssertEqual(requested.count, 1)
+        XCTAssertNil(requested.first?.href, "a new link at the caret")
+        XCTAssertNotNil(requested.first?.caretBlock)
+    }
+
+    /// A tap puts a caret at the cell's end, so the next key is typed and not over the text; the
+    /// keys that move (Tab here) still select the cell's text.
+    func testATapOnACellLeavesACaretAtItsEnd() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        XCTAssertEqual(editor.active, TableGrid.CellRef(row: 0, index: 0))
+        XCTAssertGreaterThan(table.textView.selectedRange.length, 0, "the first cell opens selected")
+
+        let target = TableGrid.CellRef(row: 1, index: 1)
+        let frame = try XCTUnwrap(editor.frame(of: target))
+        let tap = FakeTap(target: nil, action: nil)
+        tap.point = CGPoint(x: frame.midX, y: frame.midY)
+        editor.perform(NSSelectorFromString("tapped:"), with: tap)
+        XCTAssertEqual(editor.active, target)
+        XCTAssertEqual(table.textView.selectedRange.length, 0, "a caret, not the cell's text selected")
+
+        table.textView.insertText("!")
+        await table.settle()
+        let text = await cellText(harness, 1, 1)
+        XCTAssertEqual(text, "Engineer!", "the key was typed after the text")
+
+        XCTAssertTrue(editor.activate(TableGrid.CellRef(row: 0, index: 0)))
+        XCTAssertGreaterThan(table.textView.selectedRange.length, 0, "a move still selects the cell's text")
+    }
+
+    /// A refusal of the cell input is shown above the keyboard, as the document and a column show
+    /// theirs, and the next edit clears it.
+    func testACellRefusalShowsTheNoticeAboveTheKeyboard() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let input = try XCTUnwrap(table.input)
+        let host = try XCTUnwrap(editor.inlinePickerHostView)
+        XCTAssertTrue(host.isHidden)
+
+        input.refuse(.native_editor_paste_too_large)
+        await waitUntil { !host.isHidden }
+        XCTAssertFalse(host.isHidden, "the refusal shows above the keyboard")
+
+        editor.activate(TableGrid.CellRef(row: 2, index: 1), caret: .end)
+        table.textView.insertText("x")
+        await table.settle()
+        await waitUntil { host.isHidden }
+        XCTAssertTrue(host.isHidden, "the next edit clears it")
+    }
+
+    /// The bar's title follows the grid it shows: a row added or removed changes it.
+    func testTheTitleFollowsTheGrid() async throws {
+        let harness = try await makeHarness(state: try seed("plain"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let rows = try XCTUnwrap(editor.grid?.rows.count)
+        XCTAssertEqual(editor.title, "Table, \(rows) by 3")
+
+        let added = await table.run { editor.perform(.addRow(row: 0, after: true)) }
+        XCTAssertTrue(added)
+        await waitUntil { editor.grid?.rows.count == rows + 1 }
+        XCTAssertEqual(editor.title, "Table, \(rows + 1) by 3", "a new row is titled at once")
+
+        let removed = await table.run { editor.perform(.deleteRow(row: 0)) }
+        XCTAssertTrue(removed)
+        await waitUntil { editor.grid?.rows.count == rows }
+        XCTAssertEqual(editor.title, "Table, \(rows) by 3")
+    }
+
+    /// A keystroke re-projects the cell it changed, not every visible cell: the text of the others
+    /// cannot have moved.
+    func testATypedKeyReprojectsOnlyItsCell() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let realised = editor.cellViews.count
+        XCTAssertGreaterThan(realised, 3, "several cells are realised")
+        let before = editor.labelRefreshCount
+
+        editor.activate(TableGrid.CellRef(row: 2, index: 1), caret: .end)
+        table.textView.insertText("x")
+        await table.settle()
+
+        let refreshed = editor.labelRefreshCount - before
+        XCTAssertGreaterThan(refreshed, 0, "the cell's own text is re-projected")
+        XCTAssertLessThan(refreshed, realised, "and only that cell's")
+    }
+
+    /// Presses a bar button the way UIKit does.
+    private func tap(_ item: UIBarButtonItem) {
+        guard let target = item.target as? NSObject, let action = item.action else {
+            return XCTFail("the button has an action")
+        }
+        _ = target.perform(action, with: item)
     }
 }
 
