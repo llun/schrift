@@ -1,0 +1,75 @@
+Schrift/DesignSystem/Components/DocRow.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 258-259
+Schrift/Features/Documents/MoveDocumentViewModel.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 189-194,198
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_b3831f8c6b5bab 1935
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 670-672
+Schrift/Features/Home/HomeViewModel.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 230-231,310-314
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 563-567,571-573
+Schrift/Features/Share/ShareViewModel.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 6-15,131,143-152,154
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 48-51,75
+docs/design-system.md
+  s_7eb763542eb580::t_b3831f8c6b5bab 340-341,664-667,1597-1599
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 254-255,1256-1259
+Schrift/Features/Shared/SharedViewModel.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 136-145
+docs/standards/design-system.md
+  s_7eb763542eb580::t_b3831f8c6b5bab 212-219
+SchriftTests/Features/Documents/MoveDocumentViewModelTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 77,79,134-149
+  s_7eb763542eb580::t_ca02375acca860 150-151
+SchriftTests/Features/Search/SearchViewModelLocalTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 41,44-45,52-70,291-308
+  s_7eb763542eb580::t_0600e61f842ae6 309
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 158,318,332,522-612
+  s_7eb763542eb580::t_0c86f5556dff51 613
+SchriftUITests/Features/Editor/OfflineControlsTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 255-259
+Schrift/DesignSystem/Components/PinnedCard.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 62-63
+docs/architecture.md
+  s_7eb763542eb580::t_b3831f8c6b5bab 2436
+docs/standards/views-and-view-models.md
+  s_7eb763542eb580::t_b3831f8c6b5bab 84,86-91
+Schrift/Features/Shared/SharedRow.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 84-85,109-112,117
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 150-152,267-275
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 305-307
+Schrift/Features/Options/OptionsSheetView.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 63
+SchriftTests/Features/Editor/DocumentSaveCoordinatorRenameTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 300-357
+SchriftTests/Features/Home/HomeViewModelReplayReloadTests.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 66-68,72-77,79,82-114,117-121
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 264-265,267,269-305,5993-6003,6007,6256-6260
+  s_7eb763542eb580::t_86417d1e8372a9 6261-6262
+Schrift/Features/Editor/VersionHistorySheetView.swift
+  s_7eb763542eb580::t_b3831f8c6b5bab 62,149-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e90b063fa9190bb4623bd455a4a06a9a1d2b8155",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
