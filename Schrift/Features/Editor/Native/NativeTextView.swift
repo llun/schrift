@@ -355,6 +355,15 @@ final class NativeTextView: UITextView {
 
     /// The cell this text view edits, as VoiceOver's data table reads it (PR11c).
     var tableCellRanges: (row: NSRange, column: NSRange)?
+    /// That cell is a header.
+    var isTableHeaderCell = false
+
+    /// Added when read: a stored set would freeze the traits UITextView keeps for itself, and
+    /// VoiceOver would never hear that the cell is being edited.
+    override var accessibilityTraits: UIAccessibilityTraits {
+        get { isTableHeaderCell ? super.accessibilityTraits.union(.header) : super.accessibilityTraits }
+        set { super.accessibilityTraits = newValue }
+    }
 
     /// The presses `pressesBegan` took: their end is not the text view's either.
     private var handledPresses: Set<ObjectIdentifier> = []

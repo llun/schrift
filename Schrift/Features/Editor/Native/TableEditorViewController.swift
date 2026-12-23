@@ -438,13 +438,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             NSRange(location: cell.column, length: cell.colspan)
         )
         textView.accessibilityLabel = cellLabel(cell.row + 1, cell.column + 1)
-        var traits = textView.accessibilityTraits
-        if cell.isHeader {
-            traits.insert(.header)
-        } else {
-            traits.remove(.header)
-        }
-        textView.accessibilityTraits = traits
+        textView.isTableHeaderCell = cell.isHeader
     }
 
     /// Brings `ref` on screen.

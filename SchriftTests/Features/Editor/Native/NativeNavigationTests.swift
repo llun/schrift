@@ -123,6 +123,12 @@ final class NativeNavigationTests: NativeEditingTestCase {
         XCTAssertEqual(harness.view.selectedRange, initialSelection)
         XCTAssertTrue(layoutTargets.isEmpty)
 
+        // A find step is deliberate, but VoiceOver stays on the sheet's buttons.
+        let step = await navigation.jump(to: .block(try id(navigation, "h45")), movesVoiceOver: false)
+        XCTAssertTrue(step)
+        XCTAssertEqual(harness.view.selectedRange, initialSelection)
+        XCTAssertTrue(layoutTargets.isEmpty)
+
         // Deliberate jump moves selection to target start and posts layoutChanged to the text view.
         let deliberate = await navigation.jump(to: .block(try id(navigation, "h45")), deliberate: true)
         XCTAssertTrue(deliberate)
