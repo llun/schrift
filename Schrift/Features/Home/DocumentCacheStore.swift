@@ -9,15 +9,23 @@ import Synchronization
 final class DocumentListCacheObserver {
     static let shared = DocumentListCacheObserver()
     private(set) var revision: UInt64 = 0
+    @ObservationIgnored private var writes: UInt64 = 0
 
     private init() {}
 
     nonisolated static func noteWrite() {
         if Thread.isMainThread {
-            MainActor.assumeIsolated { shared.revision &+= 1 }
+            MainActor.assumeIsolated { shared.bump() }
         } else {
-            Task { @MainActor in shared.revision &+= 1 }
+            Task { @MainActor in shared.bump() }
         }
+    }
+
+    /// Never reads `revision`: a view whose making writes a list would observe it from then on, and
+    /// be made again by every later write.
+    private func bump() {
+        writes &+= 1
+        revision = writes
     }
 }
 

@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 
 @testable import Schrift
@@ -405,5 +406,22 @@ final class DocumentCacheStoreTests: XCTestCase {
 
         first.saveRecentDocuments([doc], fetchedFor: accountA)
         XCTAssertEqual(second.loadRecentDocuments(), [doc])
+    }
+
+    /// A view whose making writes a list must not observe the write counter: every later write would
+    /// make it again.
+    @MainActor
+    func testNotingAWriteObservesNothing() {
+        let remade = expectation(description: "observed the counter")
+        remade.isInverted = true
+        withObservationTracking {
+            DocumentListCacheObserver.noteWrite()
+        } onChange: {
+            remade.fulfill()
+        }
+        let before = DocumentListCacheObserver.shared.revision
+        DocumentListCacheObserver.noteWrite()
+        XCTAssertGreaterThan(DocumentListCacheObserver.shared.revision, before)
+        wait(for: [remade], timeout: 0.1)
     }
 }
