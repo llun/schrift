@@ -47,16 +47,9 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
     }
 
     private func labelTexts(in view: UIView) -> [String] {
-        var result: [String] = []
-        var queue = view.subviews
-        var index = 0
-        while index < queue.count {
-            let next = queue[index]
-            index += 1
-            if let label = next as? UILabel, let text = label.text { result.append(text) }
-            queue += next.subviews
+        view.subviews.flatMap { subview in
+            ((subview as? UILabel)?.text).map { [$0] } ?? labelTexts(in: subview)
         }
-        return result
     }
 
     private func inlineAttachments(in attributed: NSAttributedString) -> [(NSRange, NativeInlineChipAttachment)] {
@@ -175,7 +168,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
         let indentMathView = try XCTUnwrap(realized(harness.session, "m-indent"))
         XCTAssertEqual(indentMathView.accessibilityLabel, "Math source")
         XCTAssertEqual(indentMathView.accessibilityValue, "  \\frac{1}{\n\n    x + 1\n")
-        XCTAssertEqual(labelTexts(in: indentMathView), ["Math source", "  \\frac{1}{\n\n    x + 1\n"])
+        XCTAssertEqual(labelTexts(in: indentMathView), ["Math source", "  \\frac{1}{", " ", "    x + 1", " "])
 
         let emptyDiagramView = try XCTUnwrap(realized(harness.session, "d-empty"))
         XCTAssertEqual(emptyDiagramView.accessibilityLabel, "Diagram source")
@@ -189,7 +182,7 @@ final class NativeSourcePreviewTests: NativeEditingTestCase {
             "not valid mermaid @@@\n  line 2\n  line 3\n  line 4\n… more")
         let diagramTexts = labelTexts(in: invalidDiagramView)
         XCTAssertEqual(
-            diagramTexts, ["Diagram source", "not valid mermaid @@@\n  line 2\n  line 3\n  line 4", "… more"])
+            diagramTexts, ["Diagram source", "not valid mermaid @@@", "  line 2", "  line 3", "  line 4", "… more"])
         for chromeText in [diagramTexts.first, diagramTexts.last, invalidDiagramView.accessibilityLabel].compactMap({
             $0
         }) {

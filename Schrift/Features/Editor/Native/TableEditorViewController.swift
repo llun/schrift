@@ -1096,8 +1096,8 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         }
     }
 
-    /// The blocks a delivery changed: a keystroke names one paragraph, not the whole grid.
-    private static func changedBlocks(_ delivery: ReplicaDelivery) -> Set<String> {
+    /// The blocks a delivery changed: a keystroke names one paragraph, not the whole grid. Nil for all.
+    private static func changedBlocks(_ delivery: ReplicaDelivery) -> Set<String>? {
         var ids: Set<String> = []
         for event in delivery.events {
             guard case .patch(let patch, _) = event else { continue }
@@ -1106,7 +1106,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
                 case .text(let id, _), .props(let id, _), .replaceBlock(let id, _): ids.insert(id)
                 case .insert(_, let blocks): ids.formUnion(blocks.map(\.id))
                 case .remove(let removed): ids.formUnion(removed)
-                case .reset: return []
+                case .reset: return nil
                 }
             }
         }
