@@ -100,6 +100,12 @@ struct MoveDocumentSheetView: View {
                         destinationRow(destination)
                     }
 
+                    // There are more documents than this page: the roots among them are
+                    // destinations too, so the list asks for the next page as its end scrolls in.
+                    LoadMoreFooter(state: viewModel.loadMoreState) {
+                        Task { await viewModel.loadMoreDestinations() }
+                    }
+
                     if viewModel.isEmpty {
                         Text(loc[.move_empty])
                             .font(DocsFont.footnote)

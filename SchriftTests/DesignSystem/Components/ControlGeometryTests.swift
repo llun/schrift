@@ -161,6 +161,15 @@ final class ControlGeometryTests: XCTestCase {
         XCTAssertGreaterThan(field.height, 44)
     }
 
+    /// A chrome screen's column stops at `settingsColumnMaxWidth` however wide the window is, and
+    /// never pads a phone's screen: Attachments and Connect take it so a value does not sit a
+    /// thousand points from its label on a wide Mac window or an iPad detail column.
+    func testAChromeScreenColumnStopsAtTheSettingsWidth() {
+        let content = Color.clear.frame(height: 10).chromeColumn()
+        XCTAssertEqual(measured(content, width: 1200).width, DocsSpacing.settingsColumnMaxWidth)
+        XCTAssertEqual(measured(content, width: 320).width, 320, "a narrow screen keeps its width")
+    }
+
     func testTheMacCentresA720ptReadingColumnAndOtherPlatformsKeepTheirInset() {
         // The text runs between `spaceBase + margin` on each side, so its width is the column.
         let margin = DocsSpacing.readingColumnMargin(width: 1020, mac: true)
