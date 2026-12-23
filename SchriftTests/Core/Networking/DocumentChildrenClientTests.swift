@@ -8,6 +8,7 @@ final class DocumentChildrenClientTests: XCTestCase {
     // Alphabetic hex on purpose: the backend requires the lowercase form.
     private let parentID = UUID(uuidString: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEFFFF0000")!
     private let parentPath = "documents/aaaaaaaa-bbbb-4ccc-8ddd-eeeeffff0000/children/"
+    private let treePath = "documents/aaaaaaaa-bbbb-4ccc-8ddd-eeeeffff0000/tree/"
 
     override func tearDown() {
         MockURLProtocol.reset()
@@ -65,6 +66,52 @@ final class DocumentChildrenClientTests: XCTestCase {
         let page = try await makeClient().listChildren(documentID: parentID)
 
         XCTAssertTrue(page.results.isEmpty)
+    }
+
+    /// A tree node is a list row plus its level, so the fixture is the row with `children` folded in.
+    private static func treeNode(id: String, title: String, children: [String] = []) -> String {
+        let row = documentJSON(id: id, title: title).trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(row.dropLast()) + ",\"children\": [\(children.joined(separator: ","))]}"
+    }
+
+    func testDocumentTreeGetsTheLowercasedTreePathAndDecodesTheNodesBeneath() async throws {
+        let body = Self.treeNode(
+            id: "11111111-1111-4111-8111-111111111111", title: "Team handbook",
+            children: [
+                Self.treeNode(
+                    id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeffff0000", title: "Onboarding",
+                    children: [Self.treeNode(id: "33333333-3333-4333-8333-333333333333", title: "Day one")]),
+                Self.treeNode(id: "22222222-2222-4222-8222-222222222222", title: "Release notes"),
+            ]
+        ).data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let tree = try await makeClient().documentTree(documentID: parentID)
+
+        XCTAssertEqual(MockURLProtocol.lastRequest?.httpMethod, "GET")
+        XCTAssertEqual(MockURLProtocol.lastRequest?.url?.absoluteString, baseURL.absoluteString + treePath)
+        XCTAssertEqual(tree.document.title, "Team handbook")
+        XCTAssertEqual(tree.children.map(\.document.title), ["Onboarding", "Release notes"])
+        XCTAssertEqual(
+            tree.children.first?.children.map(\.document.title), ["Day one"],
+            "the level beneath the page that was asked about")
+        XCTAssertEqual(
+            tree.children.last?.children.count, 0,
+            "a sibling off the path carries an empty level, which is not the same as having none")
+    }
+
+    /// An older server has no such route at all; the drawer reads every failure as "no tree".
+    func testDocumentTreeMapsAMissingRoute() async {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 404, headers: [:], body: Data(), error: nil) }
+
+        do {
+            _ = try await makeClient().documentTree(documentID: parentID)
+            XCTFail("expected a thrown error")
+        } catch let error as DocsAPIError {
+            XCTAssertEqual(error, .notFound)
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
     }
 
     func testCreateChildPostsOnlyTheTitleAndDecodesTheNewDocument() async throws {
