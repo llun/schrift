@@ -114,7 +114,15 @@ final class NativeEditorOpen {
         let mention: Bool?
         let title: String?
         let updatedAt: Date?
+        var link: ServerLink?
     }
+    struct ServerLink: Equatable, Sendable {
+        let reach: LinkReach
+        let role: LinkRole
+    }
+    /// The page's link access as the server gave it at the open. The row the page was opened from
+    /// can be older: Back returns to the row it left, and a subpage is in no list.
+    private(set) var serverLink: ServerLink?
     private struct FirstOpenStepTimings: Sendable {
         var serverConfigMs: Double?
         var documentStateMs: Double?
@@ -551,6 +559,7 @@ final class NativeEditorOpen {
         let denied = scope.map { viewModel.saveCoordinator.isNativeReader($0) } ?? false
         let verified = canUpdate && ability?.writer != false && !denied
         self.canUpdate = verified
+        if let link = ability?.link { serverLink = link }
         guard let account, let scope, mayType(viewModel) else {
             // Only a read-only landing shows an inspected surface: a writable one seeds a
             // replica below, and that replica's own surface is the one text view it builds.
@@ -1218,7 +1227,8 @@ final class NativeEditorOpen {
                 writer: writer,
                 mention: writer ? document.abilities.mention : false,
                 title: matchesDocument ? document.title : nil,
-                updatedAt: matchesDocument ? document.updatedAt : nil)
+                updatedAt: matchesDocument ? document.updatedAt : nil,
+                link: matchesDocument ? ServerLink(reach: document.linkReach, role: document.linkRole) : nil)
         } catch {
             let reader = DocumentAbilityAnswer.classify(error) == .reader
             return ServerAbilityAnswer(

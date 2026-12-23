@@ -215,6 +215,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let open = NativeEditorOpen()
         await open.open(viewModel: env.model, isOffline: false, canUpdate: true, canMention: false)
         XCTAssertTrue(open.canMention)
+        XCTAssertNotNil(open.serverLink, "Share starts from the server's link access, not the row's")
         open.close()
         XCTAssertFalse(open.canMention, "close() resets canMention")
 
