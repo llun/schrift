@@ -507,15 +507,19 @@ struct NativeDocumentShellView: View {
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
-            .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
-            .onChange(of: linkRole) { _, linkRole in shareViewModel.linkRole = linkRole }
+            .onChange(of: reach) { _, reach in
+                shareViewModel.adoptServerLink(reach: reach, role: shareViewModel.linkRole)
+            }
+            .onChange(of: linkRole) { _, linkRole in
+                shareViewModel.adoptServerLink(reach: shareViewModel.linkReach, role: linkRole)
+            }
             .onChange(of: nativeOpen.serverLink) { _, link in
                 guard let link else { return }
                 shareViewModel.adoptServerLink(reach: link.reach, role: link.role)
             }
             // The lists beside the page draw its link access too.
-            .onChange(of: shareViewModel.linkReach) { _, linkReach in
-                if linkReach != reach { viewModel.saveCoordinator.announceListsOutdatedByLandedSave() }
+            .onChange(of: shareViewModel.linkReach) { _, _ in
+                viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
             }
             // Nil under this screen's own sheets, where a second presentation would be refused.
             .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)

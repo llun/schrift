@@ -155,7 +155,7 @@ final class ShareViewModel {
         return .removedSelf(pageIsStillReadable: linkReach != .restricted)
     }
 
-    /// The server's link access, read when the page opened. An answer asked for before a change
+    /// The link access of the page's list row, or the server's, read when the page opened. An answer asked for before a change
     /// made here can land after it, so once the link was changed here the change stands.
     func adoptServerLink(reach: LinkReach, role: LinkRole?) {
         guard !hasChangedLink else { return }

@@ -68,7 +68,7 @@ enum Strings_de {
         .home_empty_title: "Noch keine Dokumente",
         .home_empty_body: "Dokumente, die du erstellst oder die mit dir geteilt werden, werden hier angezeigt.",
         .watch_empty_body: "Öffne Schrift auf deinem iPhone, um Dokumente zu synchronisieren.",
-        .watch_reader_synced: "%@ vom iPhone synchronisiert",
+        .watch_reader_synced: "Synchronisiert %@ vom iPhone",
         .watch_reader_not_synced: "Dieses Dokument wurde noch nicht mit deiner Uhr synchronisiert.",
         .watch_reader_attachment: "Anhang",
         .watch_reader_pending: "Ausstehend",
