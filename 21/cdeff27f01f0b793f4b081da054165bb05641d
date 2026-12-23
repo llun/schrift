@@ -1,0 +1,19 @@
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_cee447e5d91b68 265,309,359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21cdeff27f01f0b793f4b081da054165bb05641d",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
