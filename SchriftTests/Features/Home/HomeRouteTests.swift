@@ -11,13 +11,18 @@ final class HomeRouteTests: XCTestCase {
     func testTheTopPageOfTheStackIsTheOpenPage() throws {
         let first = DocumentEditorRoute(document: try document("1"))
         let second = DocumentEditorRoute(createdDocument: try document("2"))
-        XCTAssertNil(openDocument(in: []))
-        XCTAssertNil(openDocument(in: [.search]))
-        XCTAssertEqual(openDocument(in: [.search, .document(first)]), first)
-        XCTAssertEqual(openDocument(in: [.document(first), .document(second)]), second)
+        XCTAssertNil(([] as [HomeRoute]).openPage)
+        XCTAssertNil(([.search] as [HomeRoute]).openPage)
+        XCTAssertEqual(([.search, .document(first)] as [HomeRoute]).openPage, first)
+        XCTAssertEqual(([.document(first), .document(second)] as [HomeRoute]).openPage, second)
         XCTAssertEqual(
-            openDocument(in: [.document(second)])?.entryIntent, second.entryIntent,
+            ([.document(second)] as [HomeRoute]).openPage?.entryIntent, second.entryIntent,
             "a page just created keeps its place in typing")
+        var path: [HomeRoute] = [.search, .document(first)]
+        path.openPage = second
+        XCTAssertEqual(path, [.document(second)])
+        path.openPage = nil
+        XCTAssertEqual(path, [])
     }
 
     func testIncreaseContrastDrawsTheFaintRolesInATextInk() {
