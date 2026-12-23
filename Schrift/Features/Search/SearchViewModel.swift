@@ -261,6 +261,18 @@ final class SearchViewModel {
         actions.isLocalDocument(document.id)
     }
 
+    /// Whether the document opens with no connection, as Home's rows ask. Each answer is read from
+    /// disk once per screen: Search is left to open a page, so none can go stale while it shows.
+    func opensOffline(_ documentID: UUID) -> Bool {
+        if let known = offlineAnswers[documentID] { return known }
+        let answer =
+            contentCache.hasContent(for: documentID)
+            || saveCoordinator?.hasLocalReplica(documentID: documentID) == true
+        offlineAnswers[documentID] = answer
+        return answer
+    }
+    @ObservationIgnored private var offlineAnswers: [UUID: Bool] = [:]
+
     /// Whether deleting this row also throws away sub-pages that exist nowhere else, so the
     /// confirmation can say so.
     func hasLocalSubpages(_ document: Document) -> Bool {

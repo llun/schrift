@@ -249,6 +249,7 @@ struct DocRow: View {
                 pageCountLabel: pageCountText ?? "", pinned: pinned,
                 pendingSync: pendingSync, pendingSyncLabel: loc[.docrow_on_this_device],
                 pendingDelete: pendingDelete, pendingDeleteLabel: loc[.docrow_pending_delete],
+                availableOfflineLabel: offlineAvailable ? loc[.docrow_available_offline] : "",
                 pinnedLabel: loc[.docrow_pinned],
                 sharedWithOrganizationLabel: loc[.docrow_shared_with_organization],
                 publicLabel: loc[.docrow_public]

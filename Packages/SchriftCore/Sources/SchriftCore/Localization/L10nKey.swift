@@ -9,6 +9,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case common_retry = "common.retry"
     case common_close = "common.close"  // "Close" — sheet close-button accessibility label
     case common_untitled = "common.untitled_document"
+    case editor_title_field_a11y = "editor.title_field_a11y"  // "Title": the page title field's name
     case common_profile = "common.profile"  // "Profile"
     case common_clear_search = "common.clear_search"  // "Clear search"
     case common_you = "common.you"  // "(you)" — suffix after the current user's name

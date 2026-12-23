@@ -374,6 +374,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @ObservationIgnored var onExit: (() -> Void)?
     /// Focused source editor (PR14): ⌘Return closes.
     @ObservationIgnored var onDone: (() -> Void)?
+    /// The text just became read-only over a composition: the screen leaves Editing with it, so a
+    /// tap edits again.
+    @ObservationIgnored var onRefusedComposition: (() -> Void)?
     /// Opens the link sheet for `⌘K` / Edit menu link action.
     @ObservationIgnored var onRequestLinkEdit: ((NativeLinkTarget) -> Void)?
     /// When editing a scoped source surface (PR14), identifies `mathBlock`,
@@ -4466,5 +4469,6 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         if !isFrozen { noticeKey = .native_editor_marked_unavailable }
         view?.isEditable = false
         view?.resignFirstResponder()
+        onRefusedComposition?()
     }
 }

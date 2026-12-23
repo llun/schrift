@@ -1537,7 +1537,9 @@ markdown write endpoint**. Understand this before touching the save path:
   the hold). It shows a passive "Saved on this device" (`cloud_off`) rather than
   "Saving…"/"Saved" — which would claim a sync that is not happening — and offers no
   `.failed` "tap to retry", which would only re-park. The conflict pill (rendered during
-  editing too) stays the sole affordance. `nativeSaveStatusDisplay` adds the native
+  editing too) stays the sole affordance. On iPhone and iPad a **failed** save also pins its
+  "Couldn't save · Retry" above the page (`EditorBannerStack`), because the header scrolls away;
+  the Mac's title bar never does. `nativeSaveStatusDisplay` adds the native
   route's own unsent-edits case: journaled edits the debounce has not handed over yet
   offer the tap that sends them now while online, and read as saved on this device
   offline.

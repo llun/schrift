@@ -45,6 +45,7 @@ enum Strings_sl {
         .common_retry: "Poskusi znova",
         .common_close: "Zapri",
         .common_untitled: "Neimenovan dokument",
+        .editor_title_field_a11y: "Naslov",
         .common_profile: "Profil",
         .common_clear_search: "Počisti iskanje",
         .common_you: "(vi)",

@@ -73,6 +73,8 @@ struct NativeEditorView: View {
     @State private var linkTarget: NativeLinkTarget?
     /// The table whose editor is open (PR11a).
     @State private var openTable: NativeTableRequest?
+    /// Page links tapped in the open table that could not be opened.
+    @State private var failedTableLinks = 0
     @State private var lastTable: String?
     /// The column group whose editor is open (PR12a).
     @State private var openColumns: ColumnEditorModel?
@@ -353,7 +355,7 @@ struct NativeEditorView: View {
                     documentTitle: documentTitle,
                     serverOrigin: serverOrigin,
                     isOffline: isOffline,
-                    inlinePickerSource: inlinePickerSource,
+                    inlinePickerSource: inlinePickerSource, failedLinks: failedTableLinks,
                     onOpenDocument: { id, _ in openInlineDocument(id) },
                     onClose: {
                         lastTable = request.id
@@ -442,6 +444,7 @@ struct NativeEditorView: View {
                 checklistSettling.removeAll()
                 session.input?.onRequestLinkEdit = { linkTarget = $0 }
                 session.input?.onDone = { onExitEditing?() }
+                session.input?.onRefusedComposition = { onExitEditing?() }
                 session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
                 session.input?.slashTitle = { loc[$0] }
                 // On the Mac, Escape also finishes editing once no picker, table or column claims it.
@@ -568,7 +571,12 @@ extension NativeEditorView {
             resolve: resolveLinkedDocument,
             hasPresentedCover: hasPresentedNavigationCover,
             dismissCovers: dismissNavigationCovers,
-            push: { document in onOpenDocument?(document) }
+            push: { document in onOpenDocument?(document) },
+            // The page's own banner says so, but behind an open table or column editor.
+            onFailed: {
+                openColumns?.activeSession?.input?.refuse(.editor_error_open_link)
+                if openTable != nil { failedTableLinks += 1 }
+            }
         )
     }
 
@@ -1864,7 +1872,8 @@ final class NativeDocumentLinkCoordinator {
         resolve: (@MainActor (UUID) async -> Document?)?,
         hasPresentedCover: @escaping @MainActor () -> Bool,
         dismissCovers: @escaping @MainActor () -> Void,
-        push: @escaping @MainActor (Document) -> Void
+        push: @escaping @MainActor (Document) -> Void,
+        onFailed: @escaping @MainActor () -> Void = {}
     ) {
         guard
             case .openInApp(let targetID) = documentLinkAction(
@@ -1875,7 +1884,8 @@ final class NativeDocumentLinkCoordinator {
         pendingDocument = nil
         resolveTask = Task { @MainActor [weak self] in
             let document = await resolve(targetID)
-            guard let self, !Task.isCancelled, let document else { return }
+            guard let self, !Task.isCancelled else { return }
+            guard let document else { return onFailed() }
             if hasPresentedCover() {
                 pendingDocument = document
                 dismissCovers()

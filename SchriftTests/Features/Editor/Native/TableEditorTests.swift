@@ -1573,6 +1573,21 @@ extension TableEditorTests {
         }
     }
 
+    /// A new text size re-reads and re-measures every cell, not only the one being edited.
+    func testANewTextSizeGrowsEveryCell() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        editor.view.layoutIfNeeded()
+        let last = TableGrid.CellRef(row: 1, index: 0)
+        let before = try XCTUnwrap(editor.frame(of: last)).height
+
+        editor.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        editor.view.layoutIfNeeded()
+
+        XCTAssertGreaterThan(try XCTUnwrap(editor.frame(of: last)).height, before)
+    }
+
     func testActivatePostsLayoutChangedWithLabelledTextViewAndHeaderTrait() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
         addTeardownBlock { await harness.close() }

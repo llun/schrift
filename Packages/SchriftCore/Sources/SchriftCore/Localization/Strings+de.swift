@@ -44,6 +44,7 @@ enum Strings_de {
         .common_retry: "Erneut versuchen",
         .common_close: "Schließen",
         .common_untitled: "Unbenanntes Dokument",
+        .editor_title_field_a11y: "Titel",
         .common_profile: "Profil",
         .common_clear_search: "Suche löschen",
         .common_you: "(du)",

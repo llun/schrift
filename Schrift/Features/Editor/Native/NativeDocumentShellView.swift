@@ -11,6 +11,11 @@ struct EditorBannerStack: View {
     let hasLocalCopy: Bool
     var limitedNativeOfflineRead: Bool = false
     let hasConflict: Bool
+    /// The header says it too, but scrolls away with the page. The Mac's title bar never does.
+    var saveFailed = false
+    var saveFailureDetail: String? = nil
+    var saveFailureOffersRetry = true
+    var onRetrySave: () -> Void = {}
     let isDocumentPendingDelete: Bool
     /// Undo only where it can act; the banner itself shows whenever the gate holds.
     let canUndoPendingDelete: Bool
@@ -40,6 +45,20 @@ struct EditorBannerStack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(loc[.editor_conflict_pill_a11y])
                 .announcedToVoiceOver(loc[.editor_conflict_pill_a11y])
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            if saveFailed {
+                SaveStatusIndicator(
+                    display: .retry, failureDetail: saveFailureDetail, failureOffersRetry: saveFailureOffersRetry,
+                    onTap: onRetrySave
+                )
+                .padding(.horizontal, DocsSpacing.spaceSM)
+                .background(Capsule().fill(theme.colors.gray050))
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.top, DocsSpacing.spaceXS)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .announcedToVoiceOver(loc[.editor_save_failed_a11y])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -78,6 +97,7 @@ struct EditorBannerStack: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: showsOfflineBanner)
         .animation(reduceMotion ? nil : .snappy, value: hasConflict)
+        .animation(reduceMotion ? nil : .snappy, value: saveFailed)
         .animation(reduceMotion ? nil : .snappy, value: errorKey)
     }
 }
@@ -464,7 +484,13 @@ struct NativeDocumentShellView: View {
                 for: heldForOutline($drawerPendingDeleteConfirmation),
                 hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
             ) { document in
-                Task { await pagesTreeViewModel.deletePage(document) }
+                Task {
+                    await pagesTreeViewModel.deletePage(document)
+                    // The drawer, which draws this error, has already closed.
+                    if pagesTreeViewModel.errorKey == .options_error_delete {
+                        toastMessage = ToastMessage(loc[.options_error_delete])
+                    }
+                }
             }
             .sheet(item: heldForOutline($documentPendingMove)) { document in
                 MoveDocumentSheet(
@@ -562,6 +588,11 @@ struct NativeDocumentShellView: View {
             .modifier(macOptionsPresentations)
     }
 
+    private var nativeSaveFailed: Bool {
+        guard !DocsPlatform.isMac, case .native(let session) = route, session.input != nil else { return false }
+        return nativeSaveStatus(session) == .retry
+    }
+
     private var mainContent: some View {
         VStack(spacing: 0) {
             EditorBannerStack(
@@ -569,6 +600,10 @@ struct NativeDocumentShellView: View {
                 hasLocalCopy: viewModel.hasLocalCopy,
                 limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
+                saveFailed: nativeSaveFailed,
+                saveFailureDetail: viewModel.saveFailureDetail,
+                saveFailureOffersRetry: viewModel.saveFailureOffersRetry,
+                onRetrySave: { nativeOpen.saveNow(viewModel: viewModel) },
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,
                 canUndoPendingDelete: viewModel.canUndoPendingDeleteForThisDocument,
                 errorKey: viewModel.errorKey,

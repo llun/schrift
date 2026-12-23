@@ -42,6 +42,7 @@ public enum Strings_en {
         .common_retry: "Retry",
         .common_close: "Close",
         .common_untitled: "Untitled document",
+        .editor_title_field_a11y: "Title",
         .common_profile: "Profile",
         .common_clear_search: "Clear search",
         .common_you: "(you)",

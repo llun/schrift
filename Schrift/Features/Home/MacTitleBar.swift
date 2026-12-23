@@ -140,7 +140,7 @@ extension View {
                     now: context.date,
                     locale: loc.locale)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title)
+                    Text(loc.documentTitle(title))
                         .font(DocsFont.headline)
                         .foregroundStyle(theme.colors.textPrimary)
                         .lineLimit(1)

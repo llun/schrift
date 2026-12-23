@@ -136,6 +136,7 @@ struct SharedScreen: View {
                     Text(loc[treeErrorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[treeErrorKey])
                         .padding(.horizontal, DocsSpacing.gutter)
                 }
 

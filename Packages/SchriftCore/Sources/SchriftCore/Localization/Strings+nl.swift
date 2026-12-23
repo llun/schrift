@@ -44,6 +44,7 @@ enum Strings_nl {
         .common_retry: "Opnieuw proberen",
         .common_close: "Sluiten",
         .common_untitled: "Naamloos document",
+        .editor_title_field_a11y: "Titel",
         .common_profile: "Profiel",
         .common_clear_search: "Zoekopdracht wissen",
         .common_you: "(jij)",

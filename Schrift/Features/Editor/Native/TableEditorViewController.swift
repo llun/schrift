@@ -181,6 +181,13 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: TableEditorViewController, _) in
             controller.applyTheme()
         }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            (controller: TableEditorViewController, _) in
+            controller.cellSession?.surface.updatePresentation(
+                traits: controller.traitCollection, labels: controller.labels)
+            controller.refreshLabels()
+            controller.layoutGrid()
+        }
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             title: doneTitle, primaryAction: UIAction { [weak self] _ in self?.close() })
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "nativeEditor.table.done"
@@ -239,6 +246,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             session.input?.tableKey = { [weak self] in self?.key($0) ?? false }
             session.textView.isScrollEnabled = false
             session.textView.blockControls.labels = labels
+            session.textView.blockControls.theme = theme
             session.surface.updatePresentation(traits: traitCollection, labels: labels)
             session.textView.blockControls.documentTitle = { [weak self] id in
                 self?.resolvedDocumentTitle(for: id)
@@ -1214,6 +1222,9 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             blocks, cell: cell, traits: traitCollection, labels: labels,
             geometry: cellGeometry(for: blocks, width: contentWidth(for: cell)))
         guard view.label.attributedText != text else { return }
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            (value as? NativeInlineChipAttachment)?.draw(theme: theme, traits: traitCollection)
+        }
         view.label.attributedText = text
     }
 
@@ -1295,7 +1306,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         guard let grid else { return }
         for (ref, cellView) in cellViews {
             cellView.backgroundColor = cellBackground(grid.cell(ref))
+            // A label draws its chips from an image of one appearance, which equal text would keep.
+            cellView.label.attributedText = nil
         }
+        cellSession?.textView.blockControls.theme = theme
+        refreshLabels()
         view.setNeedsLayout()
     }
 
@@ -1754,6 +1769,7 @@ struct TableEditorScreen: View {
     var serverOrigin: String? = nil
     var isOffline = false
     var inlinePickerSource: NativeInlinePickerSource? = nil
+    var failedLinks = 0
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var onOpenSource: ((NativeSourceRequest) -> Void)? = nil
     let onClose: () -> Void
@@ -1785,6 +1801,9 @@ struct TableEditorScreen: View {
         .nativeLinkEditing($linkTarget, input: host.controller?.cellSession?.input, loc: loc)
         .onChange(of: isOffline) { _, _ in
             host.controller?.cellSession?.input?.refreshInlinePicker()
+        }
+        .onChange(of: failedLinks) { _, _ in
+            host.controller?.cellSession?.input?.refuse(.editor_error_open_link)
         }
     }
 }

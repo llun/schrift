@@ -41,6 +41,7 @@ enum Strings_th {
         .common_retry: "ลองอีกครั้ง",
         .common_close: "ปิด",
         .common_untitled: "เอกสารไม่มีชื่อ",
+        .editor_title_field_a11y: "ชื่อเรื่อง",
         .common_profile: "โปรไฟล์",
         .common_clear_search: "ล้างการค้นหา",
         .common_you: "(คุณ)",

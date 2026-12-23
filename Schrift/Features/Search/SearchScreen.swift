@@ -297,6 +297,8 @@ struct SearchScreen: View {
                     pinned: document.isFavorite,
                     reach: document.linkReach,
                     date: documentRowDate(document, locale: loc.locale),
+                    offlineAvailable: viewModel.availability.isOffline && viewModel.opensOffline(document.id),
+                    pendingSync: viewModel.isLocalDocument(document),
                     pendingDelete: viewModel.isDeletePending(document),
                     excerpt: document.excerpt,
                     pageCount: document.numchild,

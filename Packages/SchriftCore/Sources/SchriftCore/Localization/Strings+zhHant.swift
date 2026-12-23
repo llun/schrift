@@ -39,6 +39,7 @@ enum Strings_zhHant {
         .common_retry: "重試",
         .common_close: "關閉",
         .common_untitled: "未命名文件",
+        .editor_title_field_a11y: "標題",
         .common_profile: "個人檔案",
         .common_clear_search: "清除搜尋",
         .common_you: "(你)",

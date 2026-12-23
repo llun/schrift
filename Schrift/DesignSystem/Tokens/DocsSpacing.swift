@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 
 enum DocsSpacing {
     // Design scale (4px base unit)
@@ -52,4 +53,7 @@ enum DocsPlatform {
     #else
         static let isMac = false
     #endif
+
+    /// A keyboard is usual here and Return has nothing to uncover: the Mac and the iPad.
+    @MainActor static var returnActs: Bool { isMac || UIDevice.current.userInterfaceIdiom == .pad }
 }

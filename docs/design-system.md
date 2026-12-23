@@ -2061,8 +2061,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   chip is mapped onto the characters the surface shows, where the chip is one
 >   character and find reads it spelled out. It is painted, never an attribute on
 >   the text, so no style, patch or composition can leave it behind and nothing
->   reaches the document. On the Mac, Return in the find field steps to the next
->   match (the field keeps focus, so a second Return steps again) and the Edit menu
+>   reaches the document. On the Mac and the iPad, Return in the find field steps to the next
+>   match (the field keeps focus, so a second Return steps again); on the Mac the Edit menu
 >   carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
 >   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
 > - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps

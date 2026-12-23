@@ -39,6 +39,7 @@ enum Strings_zhHans {
         .common_retry: "重试",
         .common_close: "关闭",
         .common_untitled: "无标题文档",
+        .editor_title_field_a11y: "标题",
         .common_profile: "个人资料",
         .common_clear_search: "清除搜索",
         .common_you: "(你)",

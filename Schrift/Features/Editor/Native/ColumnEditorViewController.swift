@@ -91,6 +91,10 @@ final class ColumnEditorModel: Identifiable {
         }
         self.group = group
         columns = sessions
+        for session in sessions {
+            // A refused composition leaves the column read-only, and there is no Edit button here.
+            session.textView.onRequestEdit = { [weak session] in session?.setEditing(true) }
+        }
         relabel()
         if let target, let index = group.columns.firstIndex(where: { $0.id == target.column }) {
             active = index

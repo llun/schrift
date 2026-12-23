@@ -45,6 +45,14 @@ final class NativeInlineChipAttachment: NSTextAttachment {
 
     required init?(coder: NSCoder) { nil }
 
+    /// For a label, which draws `image` as it is: the text view asks for its own (below).
+    @MainActor
+    func draw(theme: AppTheme, traits: UITraitCollection) {
+        image = NativeInlineChipImageCache.image(
+            content: content, font: font, theme: theme, isDark: traits.userInterfaceStyle == .dark,
+            scale: NativeInlineChipImageCache.resolvedScale(for: traits))
+    }
+
     override func isEqual(_ object: Any?) -> Bool {
         (object as? NativeInlineChipAttachment)?.content == content
     }

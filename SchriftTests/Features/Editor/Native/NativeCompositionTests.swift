@@ -586,6 +586,8 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         let end = try caret(session, Self.secondID, 5)
         session.textView.selectedRange = NSRange(location: start, length: end - start)
         let original = session.textView.textStorage.string
+        var leftEditing = 0
+        session.input?.onRefusedComposition = { leftEditing += 1 }
 
         session.textView.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0))
         await harness.settle()
@@ -593,6 +595,7 @@ final class NativeCompositionTests: DocumentEngineTestCase {
         XCTAssertEqual(session.input?.noticeKey, .native_editor_marked_unavailable)
         XCTAssertNil(session.textView.markedTextRange)
         XCTAssertFalse(session.textView.isEditable)
+        XCTAssertGreaterThan(leftEditing, 0, "the screen leaves Editing, so a tap edits again")
         XCTAssertEqual(session.textView.textStorage.string, original)
         XCTAssertEqual(harness.log.commands.count, 0)
     }

@@ -223,8 +223,6 @@ struct EditorDocumentHeader<Status: View>: View {
 
     @ViewBuilder private var titleView: some View {
         if let onEditTitle {
-            // The placeholder doubles as the field's accessibility label, which
-            // is why this needs none of its own.
             TextField(
                 loc[.common_untitled],
                 text: Binding(
@@ -239,6 +237,8 @@ struct EditorDocumentHeader<Status: View>: View {
                     }),
                 selection: $titleSelection, axis: .vertical
             )
+            // Otherwise the placeholder names the field, and a titled page's is "Untitled document".
+            .accessibilityLabel(loc[.editor_title_field_a11y])
             .accessibilityIdentifier("editor.header.title")
             .foregroundStyle(theme.colors.textPrimary)
             .focused($isTitleFocused)

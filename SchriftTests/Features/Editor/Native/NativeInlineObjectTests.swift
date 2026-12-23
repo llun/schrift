@@ -1510,6 +1510,20 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertEqual(harness.log.commands, [])
     }
 
+    /// A page that cannot be opened keeps the covering editor up and tells it so.
+    func testPageLinkThatCannotOpenReportsItAndKeepsTheCover() async throws {
+        let coordinator = NativeDocumentLinkCoordinator()
+        var failures = 0
+        var dismissals = 0
+        coordinator.open(
+            documentID: UUID(), currentDocumentID: UUID(), resolve: { _ in nil }, hasPresentedCover: { true },
+            dismissCovers: { dismissals += 1 }, push: { _ in XCTFail("nothing to open") },
+            onFailed: { failures += 1 })
+        for _ in 0..<20 where failures == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(failures, 1)
+        XCTAssertEqual(dismissals, 0)
+    }
+
     func testPageLinkCoordinatorIgnoresSelfLinkAndDismissesCoversBeforePush() async throws {
         let currentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
         let otherID = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!

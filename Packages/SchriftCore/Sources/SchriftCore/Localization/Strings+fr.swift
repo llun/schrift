@@ -43,6 +43,7 @@ enum Strings_fr {
         .common_retry: "Réessayer",
         .common_close: "Fermer",
         .common_untitled: "Document sans titre",
+        .editor_title_field_a11y: "Titre",
         .common_profile: "Profil",
         .common_clear_search: "Effacer la recherche",
         .common_you: "(vous)",

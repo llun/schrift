@@ -222,6 +222,7 @@ struct NativeMediaInspector: View {
                 }
                 if linkRefused {
                     Text(loc[.native_media_link_error]).font(.footnote).foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[.native_media_link_error])
                 }
             }
         }

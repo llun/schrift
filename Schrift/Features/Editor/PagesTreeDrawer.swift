@@ -128,6 +128,7 @@ struct PagesTreeDrawer: View {
                         Text(loc[errorKey])
                             .font(DocsFont.footnote)
                             .foregroundStyle(theme.colors.danger)
+                            .announcedToVoiceOver(loc[errorKey])
                             .padding(.horizontal, DocsSpacing.spaceSM)
                             .padding(.top, DocsSpacing.spaceXS)
                     } else if rows.isEmpty && !viewModel.loading.contains(viewModel.rootID) {
