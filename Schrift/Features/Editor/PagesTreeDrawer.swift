@@ -340,7 +340,7 @@ struct PagesTreeDrawer: View {
             .buttonStyle(.plain)
             .accessibilityLabel(disclosureLabel)
             .accessibilityInputLabels(
-                disclosureLabel == actionLabel ? [actionLabel] : [disclosureLabel, actionLabel])
+                disclosureLabel == actionLabel ? [actionLabel] : [actionLabel, disclosureLabel])
         } else {
             // Keeps titles on one vertical line whether or not a node has
             // children.

@@ -5,7 +5,7 @@
 > access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
 > `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
-> `shareLinkReachChoices`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> `shareLinkReachChoices`); someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over

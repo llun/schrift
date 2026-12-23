@@ -375,6 +375,9 @@ private struct AttachmentCardCatalog: View {
             if let markup = Self.display(ext: "html", label: "export.html", file: Self.markupFileUUID) {
                 AttachmentCardView(display: markup)
                     .environment(Self.seededLoader)
+                // Profile's list, in the interface font.
+                AttachmentCardView(display: markup, fontStyle: .interface)
+                    .environment(Self.seededLoader)
             }
         }
         .padding()
