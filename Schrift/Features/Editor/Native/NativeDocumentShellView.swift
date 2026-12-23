@@ -483,6 +483,9 @@ struct NativeDocumentShellView: View {
             .onChange(of: linkRole) { _, linkRole in shareViewModel.linkRole = linkRole }
             // Nil under this screen's own sheets, where a second presentation would be refused.
             .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)
+            // The menu bar's other commands keep running off screen: a sheet, the Pages drawer or
+            // a delete alert over a document must hold them as a window-level sheet does.
+            .focusedSceneValue(\.documentPresentsOverPage, hasPendingPresentation)
             .onAppear {
                 viewModel.noteEditorAppeared()
             }

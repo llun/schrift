@@ -4,10 +4,11 @@ import Foundation
 ///
 /// The destinations offered are **top-level documents only**, plus "Home" when the document is
 /// not already there. That is a deliberate v1 shape rather than a limitation of the endpoint:
-/// a one-level list needs one fetch and no expand/collapse state, and it makes the one
+/// a one-level list needs no expand/collapse state, and it makes the one
 /// genuinely dangerous move — filing a document inside its own subtree — nearly unreachable,
 /// since a root can only be a descendant of another root in the rare case the server settles
-/// with a 400 anyway.
+/// with a 400 anyway. The list is paged like every other: the roots among the pages past the
+/// first are destinations too.
 @MainActor
 @Observable
 final class MoveDocumentViewModel {
@@ -26,6 +27,10 @@ final class MoveDocumentViewModel {
     var errorKey: L10nKey?
     /// Set once the move has landed, so the view can dismiss and tell its presenter.
     private(set) var didMove = false
+    /// The next page of destinations past the first, which the sheet's end row loads
+    /// (`loadMoreDestinations`): there are more documents than the picker's first page, and the
+    /// roots among the later ones are just as valid a destination.
+    private(set) var cursor = PageCursor()
 
     private let documentID: UUID
     /// The document as the presenting surface is drawing it, when there is one. A row surface
@@ -91,9 +96,16 @@ final class MoveDocumentViewModel {
 
     /// True once a load has finished and found nowhere to put the document. Gated on
     /// `errorKey` too: a failed load already says so, and drawing "no destinations" underneath
-    /// it would state a second, contradictory reason.
+    /// it would state a second, contradictory reason — and on `cursor`, since a first page of
+    /// nothing but sub-pages is not the end of the list.
     var isEmpty: Bool {
-        hasLoaded && !isLoading && errorKey == nil && !offersHome && destinations.isEmpty && localDestinations.isEmpty
+        hasLoaded && !isLoading && errorKey == nil && !offersHome && destinations.isEmpty
+            && localDestinations.isEmpty && !cursor.hasMore
+    }
+
+    /// The sheet's end row: another page past the first, or nothing (`LoadMoreState`).
+    var loadMoreState: LoadMoreState {
+        cursor.state(isOffline: userDefaults.bool(forKey: "schrift.workOffline"))
     }
 
     /// The depth learned from the destinations fetch, for a caller that had no row to read it
@@ -137,14 +149,8 @@ final class MoveDocumentViewModel {
             if let mine = response.results.first(where: { $0.id == documentID }) {
                 resolvedDepth = mine.depth
             }
-            destinations = response.results.filter { candidate in
-                // Roots only: the picker offers one level, so anything deeper is not a
-                // destination it can name.
-                candidate.depth == 1 && candidate.id != documentID
-                    // A document on its way to being deleted is no place to file work.
-                    && !(saveCoordinator?.isListablePendingDelete(
-                        documentID: candidate.id, currentUserID: signedInUser.userID) ?? false)
-            }
+            destinations = offeredDestinations(from: response.results)
+            cursor.reset(hasMore: response.next != nil)
         } catch {
             guard generation == loadGeneration else { return }
             // Silent when there is still something to choose from — the cached-data silence
@@ -153,6 +159,40 @@ final class MoveDocumentViewModel {
         }
         isLoading = false
         hasLoaded = true
+    }
+
+    /// The next page of destinations, when the sheet's end row scrolls into view or its Try
+    /// again is tapped. Nothing offline (Work Offline included), past the last page, or while a
+    /// load or a move is in flight; a page that lands after the list started again from its
+    /// first page is dropped, and a failure marks the end row rather than the sheet's error.
+    func loadMoreDestinations() async {
+        guard !isLoading, !isMoving, !userDefaults.bool(forKey: "schrift.workOffline"),
+            let cursorGeneration = cursor.begin()
+        else { return }
+        let page = cursor.nextPage
+        let generation = loadGeneration
+        let response: PaginatedResponse<Document>
+        do {
+            response = try await client.listDocuments(ordering: "-updated_at", page: page)
+        } catch {
+            cursor.fail(generation: cursorGeneration)
+            return
+        }
+        // The list started again (another load) while this page was in flight.
+        guard generation == loadGeneration,
+            cursor.land(generation: cursorGeneration, hasMore: response.next != nil)
+        else { return }
+        destinations = appendingPage(offeredDestinations(from: response.results), to: destinations)
+    }
+
+    /// What a page offers as a destination: roots only, since the picker offers one level, minus
+    /// this document and anything on its way to being deleted.
+    private func offeredDestinations(from results: [Document]) -> [Document] {
+        results.filter { candidate in
+            candidate.depth == 1 && candidate.id != documentID
+                && !(saveCoordinator?.isListablePendingDelete(
+                    documentID: candidate.id, currentUserID: signedInUser.userID) ?? false)
+        }
     }
 
     func moveToHome() async {

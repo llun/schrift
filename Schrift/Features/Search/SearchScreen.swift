@@ -236,13 +236,14 @@ struct SearchScreen: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: DocsSpacing.space2xs) {
+        let wording = searchEmptyWording(query: trimmedQuery, loc: loc)
+        return VStack(spacing: DocsSpacing.space2xs) {
             MaterialSymbol(.search_off, size: 44)
                 .foregroundStyle(theme.colors.gray300)
-            Text(loc[.search_empty_title])
+            Text(wording.title)
                 .font(DocsFont.headline)
                 .foregroundStyle(theme.colors.textPrimary)
-            Text(loc.format(.search_empty_body, trimmedQuery))
+            Text(wording.body)
                 .font(DocsFont.subhead)
                 .foregroundStyle(theme.colors.textTertiary)
                 .multilineTextAlignment(.center)
@@ -347,6 +348,18 @@ func searchResultsCountLabel(_ count: Int, loc: LocalizationStore) -> String {
     loc.plural(
         count, one: .search_results_one, other: .search_results_other,
         two: .search_results_two, few: .search_results_few)
+}
+
+/// What a search with no matches says, shared by Search and the sidebar's inline field: the same
+/// outcome worded the same way, rather than the sidebar falling back on the empty list's wording.
+struct SearchEmptyWording: Equatable {
+    let title: String
+    let body: String
+}
+
+@MainActor
+func searchEmptyWording(query: String, loc: LocalizationStore) -> SearchEmptyWording {
+    SearchEmptyWording(title: loc[.search_empty_title], body: loc.format(.search_empty_body, query))
 }
 
 private struct SearchSessionID: Hashable {

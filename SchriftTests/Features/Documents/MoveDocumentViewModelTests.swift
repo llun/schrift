@@ -101,6 +101,23 @@ final class MoveDocumentViewModelTests: XCTestCase {
 
     // MARK: - What is offered
 
+    /// A paged list stub: page 1 is what a request naming no page asks for.
+    private func stubPages(_ pages: [Int: (entries: [String], hasMore: Bool)], log: RequestRecorder? = nil) {
+        MockURLProtocol.stubHandler = { request in
+            log?.record(request)
+            let page =
+                request.url
+                .flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.first { $0.name == "page" }?.value.flatMap(Int.init) ?? 1
+            let entries = pages[page]?.entries ?? []
+            let next = pages[page]?.hasMore == true ? "\"next\": \"\"" : "\"next\": null"
+            let body = """
+                {"count": 40, \(next), "previous": null, "results": [\(entries.joined(separator: ","))]}
+                """.data(using: .utf8)!
+            return .init(statusCode: 200, headers: [:], body: body, error: nil)
+        }
+    }
+
     func testOnlyTopLevelDocumentsAreOfferedAsDestinations() async {
         stubList([
             Self.entry(id: rootID, title: "Root", depth: 1),
@@ -112,6 +129,73 @@ final class MoveDocumentViewModelTests: XCTestCase {
         await viewModel.loadDestinations()
 
         XCTAssertEqual(viewModel.destinations.map(\.id), [rootID], "the picker offers one level")
+    }
+
+    /// The server holds more documents than one page: a root on page 2 is a destination the
+    /// picker used to drop on the floor, so the end row asks for the next page.
+    func testTheRootsOnTheNextPageAreOfferedAsTheListScrolls() async {
+        let log = RequestRecorder()
+        stubPages(
+            [
+                1: ([Self.entry(id: subpageID, title: "Sub-page", depth: 2)], true),
+                2: ([Self.entry(id: otherRootID, title: "Other root", depth: 1)], false),
+            ], log: log)
+        let env = makeEnvironment()
+        let viewModel = makeViewModel(env, row: document(id: documentID, title: "Moving", depth: 2))
+
+        await viewModel.loadDestinations()
+
+        XCTAssertTrue(viewModel.destinations.isEmpty, "page one holds no roots at all")
+        XCTAssertEqual(viewModel.loadMoreState, .idle, "there is a next page to ask for")
+        XCTAssertFalse(viewModel.isEmpty, "\"no destinations\" would be a lie while a page is unread")
+
+        await viewModel.loadMoreDestinations()
+
+        XCTAssertEqual(viewModel.destinations.map(\.id), [otherRootID])
+        XCTAssertEqual(viewModel.loadMoreState, .hidden, "the last page ends the list")
+
+        // Past the last page there is nothing to request.
+        await viewModel.loadMoreDestinations()
+
+        XCTAssertEqual(log.count(ofMethod: "GET"), 2)
+    }
+
+    /// A page that fails leaves the rows and offers the same page again.
+    func testAFailedPageCanBeTriedAgain() async {
+        let first = Self.entry(id: rootID, title: "Root", depth: 1)
+        stubPages([1: ([first], true)])
+        let viewModel = makeViewModel(makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2))
+        await viewModel.loadDestinations()
+
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.loadMoreDestinations()
+        XCTAssertEqual(viewModel.loadMoreState, .failed)
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+        XCTAssertNil(viewModel.errorKey, "the end row says it, not the sheet")
+
+        stubPages([2: ([Self.entry(id: otherRootID, title: "Other root", depth: 1)], false)])
+        await viewModel.loadMoreDestinations()
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID, otherRootID])
+    }
+
+    /// A page that lands after the list started again from its first page belongs to the list it
+    /// replaced, so it is dropped rather than appended to the fresh rows.
+    func testAPageInFlightWhenTheListStartsAgainIsDropped() async {
+        let log = RequestRecorder()
+        stubPages(
+            [
+                1: ([Self.entry(id: rootID, title: "Root", depth: 1)], true),
+                2: ([Self.entry(id: otherRootID, title: "Other root", depth: 1)], false),
+            ], log: log)
+        let env = makeEnvironment()
+        let viewModel = makeViewModel(env, row: document(id: documentID, title: "Moving", depth: 2))
+        await viewModel.loadDestinations()
+
+        let page = Task { await viewModel.loadMoreDestinations() }
+        await viewModel.loadDestinations()
+        await page.value
+
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID], "the stale page is not appended")
     }
 
     func testTheDocumentBeingMovedIsNeverOfferedAsItsOwnDestination() async {

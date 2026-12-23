@@ -2,10 +2,11 @@
 
 > **Revised: 2026-12-11 — the Mac's Share sheet and outline are Mac controls.** On the Mac
 > (Catalyst) only, the Share sheet drops its iOS sheet mechanics: a member's role and the link
-> access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
-> `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
+> access are SwiftUI `Menu` pull-downs on their own control instead of `.confirmationDialog`
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
-> `shareLinkReachChoices`); someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> `shareLinkReachChoices`); the link access is one bordered `surfaceSunken` row holding the reach,
+> its hint and the chevron (`ShareLinkAccessRow`) — iPhone and iPad wear the same row, where it
+> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
@@ -442,7 +443,8 @@
 > iPad sidebar. Profile and Account use open `ListSection` composition: sentence-case
 > labels, 32pt section spacing and ordinary rows, with no enclosing fill, stroke or
 > rounded clip, in a centred column no wider than
-> `DocsSpacing.settingsColumnMaxWidth` (640pt). Purposeful shapes remain for
+> `DocsSpacing.settingsColumnMaxWidth` (640pt) — Attachments and Connect take the same column
+> (`chromeColumn`). Purposeful shapes remain for
 > inputs, selected controls, attachment objects and native floating chrome. The
 > editor keeps the available pane width and its normal 16pt body inset; no
 > centered paper card or outer decorative gutter. On the Mac the text, title and

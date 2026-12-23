@@ -68,6 +68,27 @@ final class MacMenuCommandsTests: XCTestCase {
         XCTAssertFalse(macMenuCommandEnabled(published: true, sheetCoversWindow: true))
         XCTAssertFalse(macMenuCommandEnabled(published: false, sheetCoversWindow: false))
     }
+
+    /// The document's own Share, Move, Version history or delete alert and the Pages drawer hold
+    /// New document, Search documents, Reload, Back/Forward and the sidebar toggle, exactly as a
+    /// window-level sheet does: each of those would act on the page behind them.
+    func testADocumentsOwnPresentationHoldsThePageCommands() {
+        XCTAssertFalse(
+            macDocumentCovered(sheetCoversWindow: false, editorCoversDocument: nil, documentPresentsOverPage: nil),
+            "no document shell on screen is not a cover")
+        XCTAssertFalse(
+            macDocumentCovered(
+                sheetCoversWindow: false, editorCoversDocument: false, documentPresentsOverPage: false))
+        XCTAssertTrue(
+            macDocumentCovered(
+                sheetCoversWindow: false, editorCoversDocument: false, documentPresentsOverPage: true))
+        XCTAssertTrue(
+            macDocumentCovered(sheetCoversWindow: true, editorCoversDocument: nil, documentPresentsOverPage: nil))
+        XCTAssertTrue(
+            macDocumentCovered(
+                sheetCoversWindow: false, editorCoversDocument: true, documentPresentsOverPage: false),
+            "the table, column, media, source or outline cover stays")
+    }
 }
 
 extension DocumentAbilities {

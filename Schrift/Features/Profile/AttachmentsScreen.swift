@@ -52,6 +52,8 @@ struct AttachmentsScreen: View {
                     .padding(.horizontal, DocsSpacing.gutter)
                     .padding(.top, DocsSpacing.space3xs)
                     .padding(.bottom, DocsSpacing.spaceMD)
+                    .chromeColumn()
+                    .frame(maxWidth: .infinity)
                 }
             }
         }

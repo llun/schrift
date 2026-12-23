@@ -367,23 +367,18 @@ struct ShareSheetView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The same bordered row the Mac's pull-down wears: the dialog iPhone and iPad open is the
+    /// only difference, so the control looks the same on every platform.
     private var linkReachButton: some View {
         let visibleReach = visibleLinkReachLabel
-        return HStack {
-            LinkReachPill(reach: viewModel.linkReach, showsHint: true)
-            Spacer()
-            MaterialSymbol(.unfold_more, size: 22)
-                .foregroundStyle(theme.colors.gray300)
-        }
-        .frame(minHeight: DocsSpacing.rowMinHeight)
-        .contentShape(Rectangle())
-        .onTapGesture { isChoosingLinkReach = true }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(loc[.share_change_link_access])
-        .accessibilityValue(visibleReach)
-        .accessibilityInputLabels(
-            shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
+        return ShareLinkAccessRow(reach: viewModel.linkReach)
+            .onTapGesture { isChoosingLinkReach = true }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(loc[.share_change_link_access])
+            .accessibilityValue(visibleReach)
+            .accessibilityInputLabels(
+                shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
     }
 
     /// The Mac's link access is one pull-down control: the reach, its hint and the chevron in a
@@ -399,7 +394,7 @@ struct ShareSheetView: View {
                 }
             }
         } label: {
-            linkReachMenuLabel
+            ShareLinkAccessRow(reach: viewModel.linkReach)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -408,34 +403,6 @@ struct ShareSheetView: View {
         .accessibilityValue(visibleReach)
         .accessibilityInputLabels(
             shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
-    }
-
-    private var linkReachMenuLabel: some View {
-        let style = LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme)
-        return HStack(spacing: DocsSpacing.spaceXS) {
-            MaterialSymbol(style.icon, size: 18)
-                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(loc[style.labelKey])
-                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
-                    .foregroundStyle(theme.colors.textPrimary)
-                Text(loc[style.hintKey])
-                    .font(DocsFont.caption)
-                    .foregroundStyle(theme.colors.textTertiary)
-            }
-            Spacer(minLength: DocsSpacing.spaceXS)
-            MaterialSymbol(.unfold_more, size: 22)
-                .foregroundStyle(theme.colors.gray300)
-        }
-        .padding(.horizontal, DocsSpacing.spaceSM)
-        .padding(.vertical, DocsSpacing.spaceXS)
-        .frame(minHeight: DocsSpacing.rowMinHeight)
-        .background(theme.colors.surfaceSunken)
-        .overlay(
-            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
-        .contentShape(Rectangle())
     }
 
     private var membersSection: some View {
@@ -485,6 +452,43 @@ struct ShareSheetView: View {
             }
         }
         .animation(DocsMotion.animation(.snappy, reduceMotion: reduceMotion), value: viewModel.showsLoadingPlaceholder)
+    }
+}
+
+/// The link access as one row — the reach, its hint and the chevron in a single bordered control,
+/// `rowMinHeight` tall. The Mac makes it a pull-down `Menu`'s label and iPhone and iPad the
+/// control that opens the dialog, so both platforms draw the same thing.
+struct ShareLinkAccessRow: View {
+    @Environment(\.docsTheme) private var theme
+    @Environment(LocalizationStore.self) private var loc
+    let reach: LinkReach
+
+    var body: some View {
+        let style = LinkReachPillStyleResolver.style(reach: reach, theme: theme)
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            MaterialSymbol(style.icon, size: 18)
+                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(loc[style.labelKey])
+                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(loc[style.hintKey])
+                    .font(DocsFont.caption)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
+            Spacer(minLength: DocsSpacing.spaceXS)
+            MaterialSymbol(.unfold_more, size: 22)
+                .foregroundStyle(theme.colors.gray300)
+        }
+        .padding(.horizontal, DocsSpacing.spaceSM)
+        .padding(.vertical, DocsSpacing.spaceXS)
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .background(theme.colors.surfaceSunken)
+        .overlay(
+            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
+        .contentShape(Rectangle())
     }
 }
 

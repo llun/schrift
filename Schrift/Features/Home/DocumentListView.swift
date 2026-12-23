@@ -299,7 +299,16 @@ struct DocumentListView: View {
                 SkeletonList()
             } else if viewModel.searchResults.isEmpty {
                 if viewModel.errorKey == nil, !viewModel.isSearching {
-                    ContentUnavailableView.search(text: viewModel.searchQuery)
+                    let wording = searchEmptyWording(query: viewModel.searchQuery, loc: loc)
+                    ContentUnavailableView {
+                        Label {
+                            Text(wording.title)
+                        } icon: {
+                            MaterialSymbol(.search_off, size: 52)
+                        }
+                    } description: {
+                        Text(wording.body)
+                    }
                 }
             } else {
                 documentSection(
