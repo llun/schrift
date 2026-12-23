@@ -43,7 +43,7 @@ struct AttachmentsScreen: View {
                                     .padding(.bottom, DocsSpacing.space2xs)
                                     .accessibilityAddTraits(.isHeader)
                             case .file(_, let display):
-                                AttachmentCardView(display: display, isOffline: isOffline)
+                                AttachmentCardView(display: display, isOffline: isOffline, fontStyle: .interface)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.vertical, DocsSpacing.space3xs)
                             }

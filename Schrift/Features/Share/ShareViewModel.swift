@@ -16,7 +16,24 @@ final class ShareViewModel {
     var showsMemberCount: Bool {
         hasLoadedMembers || !members.isEmpty
     }
+    /// Placeholder member rows while the first load runs with nothing loaded yet; reloads keep
+    /// the members already on screen, and a failed load shows only the error.
+    var showsLoadingPlaceholder: Bool {
+        isLoading && !hasLoadedMembers && members.isEmpty
+    }
+    /// Whether "No people found" may show: only when a finished search for the current trimmed
+    /// text found nobody without failing.
+    var showsNoSearchResults: Bool {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty
+            && completedSearchQuery == trimmed
+            && searchResults.isEmpty
+            && errorKey != .share_error_search
+    }
     private var hasLoadedMembers = false
+    /// The trimmed query whose search last completed successfully; reset whenever a new search
+    /// starts, clears or fails so a newer text never inherits an older query's empty state.
+    private var completedSearchQuery: String?
 
     private let client: DocsAPIClient
     private let documentID: UUID
@@ -50,6 +67,7 @@ final class ShareViewModel {
         // A new question: the previous search's failure is not its answer. Another action's error
         // stays: the sheet shares one message, and this runs on every keystroke.
         if errorKey == .share_error_search { errorKey = nil }
+        completedSearchQuery = nil
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchResults = []
@@ -63,8 +81,11 @@ final class ShareViewModel {
             let results = try await client.searchUsers(query: trimmed, excludingDocumentID: documentID)
             if Task.isCancelled || trimmed != searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) { return }
             searchResults = results
+            completedSearchQuery = trimmed
         } catch {
-            if Task.isCancelled { return }
+            if Task.isCancelled || trimmed != searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) { return }
+            searchResults = []
+            completedSearchQuery = nil
             errorKey = .share_error_search
         }
     }
@@ -74,6 +95,7 @@ final class ShareViewModel {
             _ = try await client.createAccess(documentID: documentID, userID: user.id, role: role)
             searchQuery = ""
             searchResults = []
+            completedSearchQuery = nil
             await load()
         } catch {
             errorKey = .share_error_invite

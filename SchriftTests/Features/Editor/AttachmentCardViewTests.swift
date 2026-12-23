@@ -96,6 +96,20 @@ final class AttachmentCardViewTests: XCTestCase {
         XCTAssertEqual(attachmentDisplayTitle(unnamed), "22222222-2222-4222-8222-222222222222.pdf")
         XCTAssertEqual(attachmentDisplayTitle(named), "Q3 report.pdf")
     }
+
+    // MARK: - Typography
+
+    func testInterfaceFontStyleUsesAppChromeFontsWhileDocumentKeepsSerif() {
+        XCTAssertEqual(attachmentCardTitleFont(.interface), DocsFont.body)
+        XCTAssertEqual(attachmentCardSubtitleFont(.interface), DocsFont.footnote)
+        XCTAssertEqual(
+            attachmentCardTitleFont(.document, dynamicTypeSize: .large),
+            DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: .large))
+        XCTAssertEqual(
+            attachmentCardSubtitleFont(.document, dynamicTypeSize: .large),
+            DocsDocumentFont.font(DocsTypographySpec.footnote, dynamicTypeSize: .large))
+        XCTAssertNotEqual(attachmentCardTitleFont(.document), attachmentCardTitleFont(.interface))
+    }
 }
 
 // MARK: - Preview hand-off

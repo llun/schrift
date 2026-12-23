@@ -15,6 +15,19 @@ func shareMemberIsCurrentUser(_ member: ShareMember, currentUserID: UUID?) -> Bo
     return access.user?.id == currentUserID
 }
 
+/// VoiceOver label for a member's role control: includes the person's name so swiping across
+/// role buttons still identifies whose role each button changes.
+func shareMemberRoleAccessibilityLabel(name: String, roleLabel: String) -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? roleLabel : "\(trimmed), \(roleLabel)"
+}
+
+/// Voice Control input labels for a member's role control: starts with the visible role text so
+/// "Tap Administrator" works, followed by the full VoiceOver label.
+func shareMemberRoleInputLabels(visibleRole: String, accessibilityLabel: String) -> [String] {
+    visibleRole == accessibilityLabel ? [visibleRole] : [visibleRole, accessibilityLabel]
+}
+
 /// A role the Mac pull-down offers, with its localized title.
 struct ShareRoleChoice: Identifiable {
     let role: DocumentRole
@@ -100,6 +113,9 @@ struct ShareMemberRow: View {
 
     @ViewBuilder
     private var roleControl: some View {
+        let roleA11yLabel = shareMemberRoleAccessibilityLabel(
+            name: name, roleLabel: loc.format(.sharemember_role_a11y, role))
+        let roleInputLabels = shareMemberRoleInputLabels(visibleRole: role, accessibilityLabel: roleA11yLabel)
         if !offersRoleControl {
             roleText
         } else if DocsPlatform.isMac, !roleChoices.isEmpty || removeTitle != nil {
@@ -117,13 +133,15 @@ struct ShareMemberRow: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .accessibilityLabel(loc.format(.sharemember_role_a11y, role))
+            .accessibilityLabel(roleA11yLabel)
+            .accessibilityInputLabels(roleInputLabels)
             .accessibilityHint(loc[.sharemember_role_hint])
         } else {
             Button(action: { onTapRole?() }) {
                 roleLabel
             }
-            .accessibilityLabel(loc.format(.sharemember_role_a11y, role))
+            .accessibilityLabel(roleA11yLabel)
+            .accessibilityInputLabels(roleInputLabels)
             .accessibilityHint(loc[.sharemember_role_hint])
         }
     }

@@ -36,7 +36,8 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     public var update: Bool = false
     var partialUpdate: Bool = false
     public var destroy: Bool = false
-    var linkConfiguration: Bool = false
+    /// May change this document's link access and link role.
+    public var linkConfiguration: Bool = false
     /// May manage this document's accesses — what the Share sheet's role pickers and invite
     /// are offered behind.
     public var accessesManage: Bool = false
