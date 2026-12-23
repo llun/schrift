@@ -486,23 +486,10 @@ struct ColumnEditorScreen: View {
                 if DocsPlatform.isMac, let session = model.activeSession, let input = session.input,
                     let slash = input.slashMenu, let anchor = slashMenuAnchor
                 {
-                    GeometryReader { proxy in
+                    SlashMenuAtCaret(input: input, slash: slash) { proxy in
                         let frame = proxy.frame(in: .global)
-                        let caret = session.textView.convert(anchor, to: nil)
-                            .offsetBy(dx: -frame.minX, dy: -frame.minY)
-                        let origin = NativeSlashMenuAnchor.origin(
-                            caret: caret, container: CGRect(origin: .zero, size: proxy.size))
-                        SlashMenuView(
-                            query: slash.query, available: input.slashItems,
-                            highlightedIndex: slash.highlightedIndex
-                        ) { item in
-                            input.applySlashItem(item)
-                        }
-                        .frame(width: NativeSlashMenuAnchor.width)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .offset(x: origin.x, y: origin.y)
+                        return session.textView.convert(anchor, to: nil).offsetBy(dx: -frame.minX, dy: -frame.minY)
                     }
-                    .accessibilityIdentifier("nativeEditor.slashMenu.atCaret")
                 }
             }
             .onChange(of: model.activeSession?.input?.slashMenuQuery) { _, query in
