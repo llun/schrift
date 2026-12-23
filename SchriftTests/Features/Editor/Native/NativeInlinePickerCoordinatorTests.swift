@@ -655,4 +655,88 @@ final class NativeInlinePickerCoordinatorTests: NativeEditingTestCase {
         XCTAssertEqual(try block(mentionHarness.session, "m").runs, [InlineRun("Hi @ada")])
         XCTAssertNil(mentionHarness.input.inlinePicker, "Undoing a mention pick must not reopen the picker")
     }
+
+    // MARK: - Slash menu hardware keyboard navigation
+
+    func testSlashMenuHardwareKeyboardNavigatesCommitsDismissesAndFallsBackWhenEmpty() async throws {
+        let harness = try await makeHarness([paragraph("p", "")])
+        addTeardownBlock { await harness.close() }
+
+        var exitCount = 0
+        harness.input.onExit = { exitCount += 1 }
+
+        try caret(harness, "p", 0)
+        type(harness, "/head")
+        await harness.settle()
+
+        let initial = try XCTUnwrap(harness.input.slashMenu)
+        XCTAssertEqual(initial.matches.map(\.id), ["heading1", "heading2", "heading3", "toggleHeading"])
+        XCTAssertEqual(initial.highlightedIndex, 0)
+
+        let upCommand = try XCTUnwrap(keyCommand(harness.view, input: UIKeyCommand.inputUpArrow))
+        let downCommand = try XCTUnwrap(keyCommand(harness.view, input: UIKeyCommand.inputDownArrow))
+        let returnCommand = try XCTUnwrap(keyCommand(harness.view, input: "\r"))
+        let escapeCommand = try XCTUnwrap(keyCommand(harness.view, input: UIKeyCommand.inputEscape))
+
+        // Down advances, Up wraps back to the end.
+        harness.view.perform(downCommand.action)
+        XCTAssertEqual(harness.input.slashMenu?.highlighted?.id, "heading2")
+        harness.view.perform(upCommand.action)
+        XCTAssertEqual(harness.input.slashMenu?.highlighted?.id, "heading1")
+        harness.view.perform(upCommand.action)
+        XCTAssertEqual(harness.input.slashMenu?.highlighted?.id, "toggleHeading")
+
+        // Typing changes query and resets highlight to 0; localized titles match too.
+        harness.input.slashTitle = { Strings_fr.table[$0] ?? "" }
+        let len = harness.view.textStorage.length
+        XCTAssertTrue(harness.input.replace(range: NSRange(location: 0, length: len), with: "/titre"))
+        await harness.settle()
+        let localized = try XCTUnwrap(harness.input.slashMenu)
+        XCTAssertEqual(localized.matches.map(\.id), ["heading1", "heading2", "heading3", "toggleHeading"])
+        XCTAssertEqual(localized.highlightedIndex, 0)
+
+        // Down -> Heading 2, Return commits Heading 2 instead of splitting the paragraph.
+        harness.view.perform(downCommand.action)
+        XCTAssertEqual(harness.input.slashMenu?.highlighted?.id, "heading2")
+        harness.view.perform(returnCommand.action)
+        await harness.settle()
+        XCTAssertEqual(harness.session.surface.blocks.count, 1, "Return picked the row rather than splitting")
+        XCTAssertEqual(try block(harness.session, "p").node, "heading")
+        XCTAssertTrue(try block(harness.session, "p").props.contains(ProjectedProp(key: "level", value: .int(2))))
+        XCTAssertNil(harness.input.slashMenu)
+
+        // New paragraph with Escape dismissal: first Escape closes menu, second calls onExit, Return splits.
+        yes(await harness.run { harness.input.insertNewline() })
+        XCTAssertEqual(harness.session.surface.blocks.count, 2)
+        type(harness, "/head")
+        await harness.settle()
+        XCTAssertNotNil(harness.input.slashMenu)
+
+        harness.view.perform(escapeCommand.action)
+        XCTAssertNil(harness.input.slashMenuQuery)
+        XCTAssertNil(harness.input.slashMenu)
+        XCTAssertEqual(exitCount, 0)
+
+        // Typing more in the dismissed opener keeps it dismissed; Escape now exits.
+        type(harness, "1")
+        await harness.settle()
+        XCTAssertNil(harness.input.slashMenu)
+        harness.view.perform(escapeCommand.action)
+        XCTAssertEqual(exitCount, 1)
+
+        // Return while dismissed splits the paragraph.
+        yes(await harness.run { harness.input.insertNewline() })
+        XCTAssertEqual(harness.session.surface.blocks.count, 3)
+
+        // No-match query claims no arrows or Return, so Return splits the paragraph.
+        type(harness, "/zzzz")
+        await harness.settle()
+        XCTAssertEqual(harness.input.slashMenu?.matches.isEmpty, true)
+        XCTAssertNil(keyCommand(harness.view, input: UIKeyCommand.inputUpArrow))
+        XCTAssertNil(keyCommand(harness.view, input: UIKeyCommand.inputDownArrow))
+        XCTAssertNil(keyCommand(harness.view, input: "\r"))
+        XCTAssertFalse(harness.input.claimsInlinePickerKey(.escape))
+        yes(await harness.run { harness.input.insertNewline() })
+        XCTAssertEqual(harness.session.surface.blocks.count, 4)
+    }
 }

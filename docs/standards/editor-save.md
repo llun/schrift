@@ -1896,7 +1896,9 @@ markdown write endpoint**. Understand this before touching the save path:
   slash menu opens on a *paragraph that starts with* `/` with the caret right after a
   whitespace-free "/query" (`slashQuery(text:kind:caret:)`, the native editor's rule;
   `slashMenuQuery` is recomputed from the caret on every selection change, so it closes
-  when the caret moves out and never opens on its own); a choice
+  when the caret moves out and never opens on its own; it filters on English titles, keywords
+  and localized titles, and shares the inline pickers' hardware keyboard navigation — Up, Down,
+  Return and Escape — through `NativeInputCoordinator` and `NativeTextView`); a choice
   (`applySlashItem`) removes only that token and keeps the text after it, inline
   markdown included, with the caret at its start (a Divider goes above kept text, Photo
   and File insert after it). The page picker opens wherever the caret sits right after

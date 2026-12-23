@@ -168,6 +168,7 @@ final class NativeTextView: UITextView {
         var registeredEscape = false
         if inputCoordinator?.claimsInlinePickerKey(.escape) == true
             || inputCoordinator?.inlinePickerSource != nil
+            || inputCoordinator?.sourceKind == nil
         {
             commands.append(
                 UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(nativeEscape)))

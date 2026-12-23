@@ -196,7 +196,10 @@ final class NativeMediaPlaybackTests: NativeEditingTestCase {
         var inspected: [String] = []
         harness.view.blockControls.onOpenMedia = { inspected.append($0) }
         let button = try XCTUnwrap(harness.view.blockControls.mediaOptionButtons["clip"], "editing shows Options")
-        XCTAssertEqual(button.accessibilityLabel, NativeEditorLabels().mediaOptions)
+        let clipCard = try card(harness.view, "clip")
+        XCTAssertEqual(
+            button.accessibilityLabel, "\(NativeEditorLabels().mediaOptions), \(clipCard.content.label)")
+        XCTAssertEqual(button.accessibilityUserInputLabels, [NativeEditorLabels().mediaOptions])
         XCTAssertGreaterThanOrEqual(button.bounds.width, DocsSpacing.rowMinHeight, "a 44 pt target")
         XCTAssertGreaterThanOrEqual(button.bounds.height, DocsSpacing.rowMinHeight)
         let cardFrame = try card(harness.view, "clip").convert(try card(harness.view, "clip").bounds, to: harness.view)

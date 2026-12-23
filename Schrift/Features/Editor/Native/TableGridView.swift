@@ -58,10 +58,7 @@ final class TableGridView: UIView, UIAccessibilityContainerDataTable {
             grid.rows[ref.row].indices.contains(ref.index)
         else { return nil }
         if ref == editor.active, let text = editor.cellSession?.textView, editor.cellSession?.input != nil {
-            let cell = grid.cell(ref)
-            text.tableCellRanges = (
-                NSRange(location: cell.row, length: cell.rowspan), NSRange(location: cell.column, length: cell.colspan)
-            )
+            editor.describeActiveTextView(text, for: grid.cell(ref))
             return text
         }
         if let element = elements[ref] {

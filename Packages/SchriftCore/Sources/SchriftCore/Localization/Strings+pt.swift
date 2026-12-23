@@ -276,6 +276,7 @@ enum Strings_pt {
         // Editor - slash menu (display labels; matching/filtering uses the
         // stable English `SlashMenuItem.title`, never these keys)
         .editor_slash_menu_a11y: "Menu de tipo de bloco",
+        .editor_slash_menu_empty: "Nenhum tipo de bloco correspondente",
         .editor_slash_text: "Texto",
         .editor_slash_heading1: "Título 1",
         .editor_slash_heading2: "Título 2",

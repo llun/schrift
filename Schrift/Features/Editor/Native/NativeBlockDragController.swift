@@ -346,30 +346,48 @@ enum NativeBlockDragAnnouncement {
         }
     }
 
+    /// Bounded plain-text summary of `block` (at most `maxSummaryScalars` scalars,
+    /// `nil` when the block has no visible text). Scans only the leading prefix so
+    /// calling it during scroll stays O(1) even on large code blocks.
+    static func textSummary(of block: BlockSnapshot, labels: NativeEditorLabels) -> String? {
+        if AttributedDocumentProjection.isPlaceholder(block) {
+            let label = AttributedDocumentProjection.attachmentLabel(for: block, labels: labels)
+            return label.isEmpty ? nil : label
+        }
+        var result = ""
+        var count = 0
+        var truncated = false
+        var trailingSpaces = 0
+        for run in block.runs {
+            let text = run.inlineObject.map { $0.accessibilityLabel(labels: labels) } ?? run.text
+            for scalar in text.unicodeScalars {
+                if scalar.value == 0xFFFC { continue }
+                let normalized: UnicodeScalar =
+                    (scalar == "\n" || scalar == "\r" || scalar == "\u{2028}") ? " " : scalar
+                let isSpace = CharacterSet.whitespacesAndNewlines.contains(normalized)
+                if count == 0 && isSpace { continue }
+                if count >= maxSummaryScalars {
+                    if !isSpace {
+                        truncated = true
+                        break
+                    }
+                    trailingSpaces += 1
+                    if trailingSpaces > maxSummaryScalars { break }
+                    continue
+                }
+                result.unicodeScalars.append(normalized)
+                count += 1
+            }
+            if truncated { break }
+        }
+        let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return truncated ? trimmed + "…" : trimmed
+    }
+
     static func blockSummary(_ id: String, in blocks: [BlockSnapshot], labels: NativeEditorLabels) -> String {
         guard let block = blocks.first(where: { $0.id == id }) else { return labels.paragraph }
-        if AttributedDocumentProjection.isPlaceholder(block) {
-            return AttributedDocumentProjection.attachmentLabel(for: block, labels: labels)
-        }
-        let raw = block.runs
-            .map { run -> String in
-                if let inline = run.inlineObject {
-                    return inline.accessibilityLabel(labels: labels)
-                }
-                return run.text
-            }
-            .joined()
-            .replacingOccurrences(of: "\u{FFFC}", with: "")
-            .replacingOccurrences(of: "\n", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if !raw.isEmpty {
-            let scalars = raw.unicodeScalars
-            if scalars.count > maxSummaryScalars {
-                return String(scalars.prefix(maxSummaryScalars)).trimmingCharacters(in: .whitespaces) + "…"
-            }
-            return raw
-        }
-        return kindLabel(for: block.node, labels: labels)
+        return textSummary(of: block, labels: labels) ?? kindLabel(for: block.node, labels: labels)
     }
 
     private static func kindLabel(for node: String, labels: NativeEditorLabels) -> String {

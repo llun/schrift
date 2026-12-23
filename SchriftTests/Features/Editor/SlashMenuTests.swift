@@ -136,4 +136,37 @@ final class SlashMenuTests: XCTestCase {
                 "\(query) should surface the Link a page item")
         }
     }
+
+    func testFilteringMatchesLocalizedTitlesIgnoringCaseAndDiacritics() {
+        let french = filteredSlashItems(query: "liste a puces") { Strings_fr.table[$0] }
+        XCTAssertEqual(french.map(\.id), ["bullet"])
+
+        let frenchHeadings = filteredSlashItems(query: "TITRE") { Strings_fr.table[$0] }
+        XCTAssertEqual(frenchHeadings.map(\.id), ["heading1", "heading2", "heading3"])
+
+        let germanHeadings = filteredSlashItems(query: "uberschrift") { Strings_de.table[$0] }
+        XCTAssertEqual(germanHeadings.map(\.id), ["heading1", "heading2", "heading3"])
+
+        // English titles and keywords continue to match even when a localized table is supplied.
+        let englishKeyword = filteredSlashItems(query: "h1") { Strings_fr.table[$0] }
+        XCTAssertEqual(englishKeyword.map(\.id), ["heading1"])
+    }
+
+    @MainActor
+    func testSlashMenuVoiceOverAnnouncementOnOpenAndEmptyFilter() {
+        XCTAssertEqual(
+            SlashMenuView.announcement(
+                title: "Block type menu", empty: "No matching block types", isEmpty: false, opening: true),
+            "Block type menu")
+        XCTAssertEqual(
+            SlashMenuView.announcement(
+                title: "Block type menu", empty: "No matching block types", isEmpty: true, opening: false),
+            "No matching block types")
+        XCTAssertNil(
+            SlashMenuView.announcement(
+                title: "Block type menu", empty: "No matching block types", isEmpty: true, opening: true))
+        XCTAssertNil(
+            SlashMenuView.announcement(
+                title: "Block type menu", empty: "No matching block types", isEmpty: false, opening: false))
+    }
 }

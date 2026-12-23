@@ -464,6 +464,7 @@ struct ColumnEditorScreen: View {
             }
             ColumnTextHost(
                 model: model, contentSize: uiContentSizeCategory(for: dynamicTypeSize), labels: .document(loc),
+                slashTitle: { loc[$0] },
                 theme: theme, images: images, posters: posters, attachments: attachments, serverOrigin: serverOrigin,
                 isOffline: isOffline, uploads: uploads,
                 uploadingBlocks: uploads?.uploadingBlocks ?? [], waitingUploads: uploads?.waitingBlocks ?? [],
@@ -484,12 +485,15 @@ struct ColumnEditorScreen: View {
                     }
                     GlassEffectContainer(spacing: DocsSpacing.space2xs) {
                         VStack(spacing: 0) {
-                            if let query = input.slashMenuQuery {
-                                SlashMenuView(query: query, available: input.slashItems) { item in
+                            if let slash = input.slashMenu {
+                                SlashMenuView(
+                                    query: slash.query, available: input.slashItems,
+                                    highlightedIndex: slash.highlightedIndex
+                                ) { item in
                                     input.applySlashItem(item)
                                 }
                                 .padding(.horizontal, DocsSpacing.gutter)
-                                .padding(.bottom, DocsSpacing.space2xs)
+                                .padding(.bottom, slash.matches.isEmpty ? 0 : DocsSpacing.space2xs)
                             } else {
                                 NativeInlinePickerHost(input: input)
                             }
@@ -582,6 +586,7 @@ private struct ColumnTextHost: UIViewRepresentable {
     let model: ColumnEditorModel
     let contentSize: UIContentSizeCategory
     let labels: NativeEditorLabels
+    let slashTitle: @MainActor (L10nKey) -> String
     let theme: AppTheme
     let images: ImageLoader?
     let posters: VideoPosterLoader?
@@ -617,6 +622,7 @@ private struct ColumnTextHost: UIViewRepresentable {
             session.textView.blockControls.serverOrigin = serverOrigin
             session.input?.serverOrigin = serverOrigin
             session.input?.mediaUploads = uploads
+            session.input?.slashTitle = slashTitle
             session.textView.blockControls.observedUploads = uploads
             session.textView.blockControls.isOffline = isOffline
             session.textView.blockControls.uploadingBlocks = uploadingBlocks
