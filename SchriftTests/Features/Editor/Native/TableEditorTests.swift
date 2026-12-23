@@ -219,6 +219,23 @@ final class TableEditorTests: NativeEditingTestCase {
         XCTAssertNil(editor.cellSession)
     }
 
+    /// A cell that starts with "/" has no slash menu to show, so its keys stay the table's.
+    func testASlashInACellKeepsTheTablesKeys() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let table = try XCTUnwrap(editor.cellSession)
+        let input = try XCTUnwrap(table.input)
+        editor.activate(TableGrid.CellRef(row: 0, index: 0), caret: .start)
+        for ch in ["/", "h"] { table.textView.insertText(ch) }
+        await table.settle()
+        XCTAssertEqual(input.slashMenuQuery, "h", "the caret is after a slash query")
+        XCTAssertNil(input.slashMenu)
+        for key: NativeInlinePickerKey in [.up, .down, .escape] { XCTAssertFalse(input.claimsInlinePickerKey(key)) }
+        XCTAssertTrue(input.insertNewline())
+        XCTAssertEqual(editor.active, TableGrid.CellRef(row: 1, index: 0), "Return moves to the cell below")
+    }
+
     func testTheGridLaysOutSpansWidthsAndTheActiveCell() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
         addTeardownBlock { await harness.close() }

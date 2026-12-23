@@ -2862,11 +2862,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     /// Active slash menu state for the current caret, or `nil` when closed,
-    /// dismissed, or suppressed by IME composition.
+    /// dismissed, or suppressed by IME composition. A table cell has none: it shows no menu and holds
+    /// no other block, so its Return, arrows and Escape stay the table's.
     var slashMenu: SlashMenuState? {
-        guard canEdit, !compositionOwnsView, let query = slashMenuQuery, let blockID = slashBlockID else {
-            return nil
-        }
+        guard canEdit, !compositionOwnsView, tableMove == nil, let query = slashMenuQuery, let blockID = slashBlockID
+        else { return nil }
         let matches = filteredSlashItems(query: query, items: slashItems, titleForKey: { slashTitle?($0) })
         let index =
             slashMenuHighlight.flatMap { $0.blockID == blockID && $0.query == query ? $0.index : nil } ?? 0
