@@ -753,10 +753,17 @@ final class ColumnTextContainer: UIScrollView {
         // The caret that was pinned belongs to the column being left.
         pinnedCaret = nil
         // First responder moves with the column: the keyboard stays.
-        if previous?.isFirstResponder == true || (previous == nil && takesFocusOnOpen), target.isEditable,
-            !target.isFirstResponder
-        {
-            _ = target.becomeFirstResponder()
+        // After this update, not in it: taking focus makes SwiftUI read its responders back, and on iPad
+        // doing that inside the update that asked for it never returns.
+        if previous?.isFirstResponder == true || (previous == nil && takesFocusOnOpen) {
+            DispatchQueue.main.async { [weak self, weak target, weak previous] in
+                // A column tapped meanwhile keeps the focus it took.
+                guard let self, let target, self.shown === target, target.isEditable,
+                    !self.frames.contains(where: { $0.textView.isFirstResponder && $0.textView !== previous }),
+                    target.becomeFirstResponder()
+                else { return }
+                self.reveal(target)
+            }
         }
         layoutIfNeeded()
         reveal(target)
