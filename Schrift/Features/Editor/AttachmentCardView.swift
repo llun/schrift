@@ -55,6 +55,27 @@ extension EnvironmentValues {
     }
 }
 
+/// Which font family an `AttachmentCardView` draws in: the serif document font inside a document,
+/// or the app's interface font (`DocsFont`) in app chrome like Profile's Attachments list.
+enum AttachmentCardFontStyle: Equatable {
+    case document
+    case interface
+}
+
+func attachmentCardTitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
+    switch style {
+    case .document: DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: dynamicTypeSize)
+    case .interface: DocsFont.body
+    }
+}
+
+func attachmentCardSubtitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
+    switch style {
+    case .document: DocsDocumentFont.font(DocsTypographySpec.footnote, dynamicTypeSize: dynamicTypeSize)
+    case .interface: DocsFont.footnote
+    }
+}
+
 /// An uploaded file (PDF, docx, …) rendered inline in a document, with a
 /// thumbnail when the system can make one and a full-screen QuickLook preview on
 /// tap.
@@ -69,10 +90,12 @@ struct AttachmentCardView: View {
     /// attachment opens. Defaulted because a card renders correctly without it;
     /// `serverOrigin`, which gates a request, is not defaulted anywhere.
     var isOffline: Bool = false
+    var fontStyle: AttachmentCardFontStyle = .document
 
     @Environment(AttachmentLoader.self) private var loader
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.attachmentPreview) private var attachmentPreview
 
     /// Both are keyed to `display.urlString` by the `.task(id:)` below and reset
@@ -189,12 +212,12 @@ struct AttachmentCardView: View {
                 // a long file name, so it truncates in the middle where the
                 // extension stays readable.
                 Text(title)
-                    .documentFont(DocsTypographySpec.body)
+                    .font(attachmentCardTitleFont(fontStyle, dynamicTypeSize: dynamicTypeSize))
                     .foregroundStyle(theme.colors.textPrimary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text(subtitle)
-                    .documentFont(DocsTypographySpec.footnote)
+                    .font(attachmentCardSubtitleFont(fontStyle, dynamicTypeSize: dynamicTypeSize))
                     // `danger`, matching SaveStatusIndicator's `.retry` — the
                     // app's established register for "this didn't work, tap to
                     // try again". The brand colour reads as an ordinary link.
@@ -351,6 +374,9 @@ private struct AttachmentCardCatalog: View {
             }
             if let markup = Self.display(ext: "html", label: "export.html", file: Self.markupFileUUID) {
                 AttachmentCardView(display: markup)
+                    .environment(Self.seededLoader)
+                // Profile's list, in the interface font.
+                AttachmentCardView(display: markup, fontStyle: .interface)
                     .environment(Self.seededLoader)
             }
         }

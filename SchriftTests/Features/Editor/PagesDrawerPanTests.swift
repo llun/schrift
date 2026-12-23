@@ -119,6 +119,23 @@ final class PagesDrawerPanTests: XCTestCase {
         XCTAssertEqual(pagesDrawerPanelOffset(progress: -1, panelWidth: width), -width)
     }
 
+    func testPanelClearsTheLeadingSafeAreaWhenClosedAndStillTracksOneToOne() {
+        let inset: CGFloat = 59
+        let travel = pagesDrawerTravelWidth(panelWidth: width, leadingSafeArea: inset)
+        XCTAssertEqual(travel, width + inset)
+
+        // At progress 0 the panel's trailing edge clears the leading safe area in both LTR and RTL.
+        let closedLTR = pagesDrawerPanelOffset(progress: 0, panelWidth: width, leadingSafeArea: inset)
+        XCTAssertEqual(closedLTR, -(width + inset))
+        XCTAssertEqual(closedLTR * -1, width + inset, "RTL mirrors by -1 so the panel clears the right safe area")
+        XCTAssertEqual(pagesDrawerPanelOffset(progress: 1, panelWidth: width, leadingSafeArea: inset), 0)
+
+        // Dragging by 100pt moves the panel by exactly 100pt.
+        let dragged = pagesDrawerProgress(translation: 100, startProgress: 0, panelWidth: travel)
+        let movedOffset = pagesDrawerPanelOffset(progress: dragged, panelWidth: width, leadingSafeArea: inset)
+        XCTAssertEqual(movedOffset - closedLTR, 100, accuracy: 0.0001)
+    }
+
     // MARK: - Settling
 
     func testASlowReleaseSettlesByWhichSideOfHalfwayItStoppedOn() {

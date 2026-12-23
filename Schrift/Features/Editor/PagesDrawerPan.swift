@@ -86,10 +86,18 @@ func pagesDrawerSettle(
     return predicted >= openThreshold ? .open : .closed
 }
 
-/// The panel's x-offset from its resting place against the leading edge: fully left of the screen
-/// at 0, home at 1, a little right of home while it stretches.
-func pagesDrawerPanelOffset(progress: CGFloat, panelWidth: CGFloat) -> CGFloat {
-    -(1 - max(progress, 0)) * panelWidth
+/// How far the panel travels between closed (fully off the leading screen edge) and open: its own
+/// width plus the leading safe-area strip it sits inside in landscape on a notched device. Sharing
+/// this distance between `pagesDrawerProgress` and `pagesDrawerPanelOffset` keeps the finger
+/// tracking 1:1 while still clearing the screen at progress 0.
+func pagesDrawerTravelWidth(panelWidth: CGFloat, leadingSafeArea: CGFloat = 0) -> CGFloat {
+    panelWidth + max(leadingSafeArea, 0)
+}
+
+/// The panel's x-offset from its resting place against the leading edge: fully off screen
+/// (clearing the leading safe area too) at 0, home at 1, a little right of home while it stretches.
+func pagesDrawerPanelOffset(progress: CGFloat, panelWidth: CGFloat, leadingSafeArea: CGFloat = 0) -> CGFloat {
+    -(1 - max(progress, 0)) * pagesDrawerTravelWidth(panelWidth: panelWidth, leadingSafeArea: leadingSafeArea)
 }
 
 /// Whether the system can pop this screen with its back swipe right now.
@@ -459,7 +467,7 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
     @State private var dragStartProgress: CGFloat = 0
     /// The drawer has just been mounted closed and should spring open once it has drawn once.
     @State private var pendingEntrance = false
-    @State private var panelWidth = PagesTreeLayout.panelWidth
+    @State private var travelWidth = PagesTreeLayout.panelWidth
 
     init(
         isPresented: Binding<Bool>, isGestureEnabled: Bool, onPresentedByDrag: @escaping () -> Void,
@@ -479,9 +487,11 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
                     handlers: handlers)
             )
             .onGeometryChange(for: CGFloat.self) {
-                PagesTreeLayout.width(availableWidth: $0.size.width)
+                pagesDrawerTravelWidth(
+                    panelWidth: PagesTreeLayout.width(availableWidth: $0.size.width),
+                    leadingSafeArea: $0.safeAreaInsets.leading)
             } action: {
-                panelWidth = $0
+                travelWidth = $0
             }
             .overlay {
                 if isMounted {
@@ -514,29 +524,31 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
             changed: { translation in
                 guard isTracking else { return }
                 progress = pagesDrawerProgress(
-                    translation: translation, startProgress: dragStartProgress, panelWidth: panelWidth)
+                    translation: translation, startProgress: dragStartProgress, panelWidth: travelWidth)
             },
             ended: { translation, velocity in
                 guard isTracking else { return }
                 let released = pagesDrawerProgress(
-                    translation: translation, startProgress: dragStartProgress, panelWidth: panelWidth)
+                    translation: translation, startProgress: dragStartProgress, panelWidth: travelWidth)
                 progress = released
-                finish(pagesDrawerSettle(progress: released, velocity: velocity, panelWidth: panelWidth))
+                finish(
+                    pagesDrawerSettle(progress: released, velocity: velocity, panelWidth: travelWidth),
+                    velocity: velocity)
             },
             cancelled: {
                 // The system took the drag: settle from where the panel sits, as a release with no
                 // velocity would.
                 guard isTracking else { return }
-                finish(pagesDrawerSettle(progress: progress, velocity: 0, panelWidth: panelWidth))
+                finish(pagesDrawerSettle(progress: progress, velocity: 0, panelWidth: travelWidth))
             })
     }
 
-    private func finish(_ settle: PagesDrawerSettle) {
+    private func finish(_ settle: PagesDrawerSettle, velocity: CGFloat = 0) {
         isTracking = false
         let outcome = pagesDrawerFinish(settle: settle, wasPresented: isPresented)
         if let presented = outcome.presented { isPresented = presented }
         if outcome.announces { onPresentedByDrag() }
-        animate(to: outcome.target)
+        animate(to: outcome.target, velocity: velocity)
     }
 
     // MARK: Button and other presenters
@@ -568,9 +580,12 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
         animate(to: isPresented ? 1 : 0)
     }
 
-    private func animate(to target: CGFloat) {
+    private func animate(to target: CGFloat, velocity: CGFloat = 0) {
         settleGeneration += 1
-        guard let animation = DocsMotion.animation(PagesDrawerMotion.settle, reduceMotion: reduceMotion) else {
+        let remaining = (target - progress) * travelWidth
+        let initialVelocity = DocsMotion.normalizedSpringVelocity(velocity: velocity, remainingDistance: remaining)
+        let settle = PagesDrawerMotion.settle(initialVelocity: initialVelocity)
+        guard let animation = DocsMotion.animation(settle, reduceMotion: reduceMotion) else {
             isSettling = false
             progress = target
             if target == 0 { isMounted = false }
@@ -592,7 +607,12 @@ struct PagesDrawerPresentation<Drawer: View>: ViewModifier {
 }
 
 enum PagesDrawerMotion {
+    static let settleDuration: TimeInterval = 0.4
+    static let settleBounce: Double = 0.15
+
     /// A touch of overshoot on release. Reduce Motion replaces it with no animation at all
     /// (`DocsMotion.animation`), while the panel still follows the finger.
-    static let settle: Animation = .spring(duration: 0.4, bounce: 0.15)
+    static func settle(initialVelocity: Double = 0) -> Animation {
+        .interpolatingSpring(duration: settleDuration, bounce: settleBounce, initialVelocity: initialVelocity)
+    }
 }

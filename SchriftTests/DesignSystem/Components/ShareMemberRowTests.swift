@@ -27,4 +27,23 @@ final class ShareMemberRowTests: XCTestCase {
         XCTAssertFalse(shareMemberIsCurrentUser(invitation, currentUserID: me))
         XCTAssertFalse(shareMemberIsCurrentUser(mine, currentUserID: nil))
     }
+
+    func testRoleAccessibilityLabelIncludesThePersonsName() {
+        XCTAssertEqual(
+            shareMemberRoleAccessibilityLabel(name: "Camille Moreau", roleLabel: "Role: Administrator"),
+            "Camille Moreau, Role: Administrator")
+        XCTAssertEqual(
+            shareMemberRoleAccessibilityLabel(name: "   ", roleLabel: "Role: Administrator"),
+            "Role: Administrator")
+    }
+
+    func testRoleInputLabelsStartWithTheVisibleRoleText() {
+        XCTAssertEqual(
+            shareMemberRoleInputLabels(
+                visibleRole: "Administrator", accessibilityLabel: "Camille Moreau, Role: Administrator"),
+            ["Administrator", "Camille Moreau, Role: Administrator"])
+        XCTAssertEqual(
+            shareMemberRoleInputLabels(visibleRole: "Reader", accessibilityLabel: "Reader"),
+            ["Reader"])
+    }
 }

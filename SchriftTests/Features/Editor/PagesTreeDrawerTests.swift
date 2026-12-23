@@ -166,4 +166,19 @@ final class PagesTreeDrawerTests: XCTestCase {
             measured.label.height, DocsSpacing.rowMinHeight,
             "the measurement tracks the row, not the label — the tests above prove nothing")
     }
+
+    func testDisclosureAccessibilityLabelIncludesThePageTitle() {
+        XCTAssertEqual(
+            pagesDisclosureAccessibilityLabel(
+                isExpanded: false, title: "Onboarding guide", expandLabel: "Expand", collapseLabel: "Collapse"),
+            "Expand, Onboarding guide")
+        XCTAssertEqual(
+            pagesDisclosureAccessibilityLabel(
+                isExpanded: true, title: "Onboarding guide", expandLabel: "Expand", collapseLabel: "Collapse"),
+            "Collapse, Onboarding guide")
+        XCTAssertEqual(
+            pagesDisclosureAccessibilityLabel(
+                isExpanded: false, title: "   ", expandLabel: "Expand", collapseLabel: "Collapse"),
+            "Expand")
+    }
 }

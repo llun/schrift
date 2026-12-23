@@ -5,7 +5,7 @@
 > access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
 > `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
-> `shareLinkReachChoices`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> `shareLinkReachChoices`); someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
@@ -80,8 +80,9 @@
 > the panel's background reaches that far past its leading edge and under the top and bottom safe
 > areas, so no gap shows). On release `pagesDrawerSettle` adds the flick's momentum
 > (`swipeFlickProjection`, the same fast deceleration the swipe rows use) to the position and opens
-> at or past half; the panel then springs (`PagesDrawerMotion.settle`, `.spring(duration: 0.4,
-> bounce: 0.15)`). A drag cannot take hold of the panel while it springs
+> at or past half; the panel then springs (`PagesDrawerMotion.settle`, 0.4s with a 0.15 bounce),
+> starting at the finger's release speed (`DocsMotion.normalizedSpringVelocity`, as the swipe rows
+> do). A drag cannot take hold of the panel while it springs
 > (`pagesDrawerMayBeginDrag`): its model position is then the spring's target, so the panel would
 > jump before following the finger. Dragging the open drawer left — on the scrim or the header's
 > title area — closes it by the same maths; a tap on the scrim still closes it. The list rows are
