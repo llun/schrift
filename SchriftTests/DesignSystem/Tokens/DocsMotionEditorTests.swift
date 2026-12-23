@@ -31,11 +31,6 @@ final class DocsMotionEditorTests: XCTestCase {
         XCTAssertLessThanOrEqual(full, .milliseconds(400))
     }
 
-    func testTheCollapseCrossfadesUnderReduceMotion() {
-        XCTAssertEqual(DocsMotion.checklistCollapseAnimation(reduceMotion: true), DocsMotion.crossfade)
-        XCTAssertNotEqual(DocsMotion.checklistCollapseAnimation(reduceMotion: false), DocsMotion.crossfade)
-    }
-
     // MARK: Save status
 
     func testSavingOnlyBlursIntoSavedWithoutReduceMotion() {

@@ -899,8 +899,8 @@ final class NativeEditorSession {
     var hasPendingBodyFocus: Bool { pendingBodyFocus }
 
     /// Arms a one-shot focus request for `textView` once it is editable and in
-    /// a window (used when tapping an empty body). Does nothing if editing has
-    /// not actually begun.
+    /// a window (a tap on an empty body, Return in the title). Does nothing if
+    /// editing has not actually begun.
     func requestBodyFocusWhenReady() {
         guard textView.isEditable else {
             pendingBodyFocus = false
@@ -956,10 +956,18 @@ final class NativeEditorSession {
     }
 
     /// Updates local Reading-mode checklist hiding without writing Yjs state.
+    ///
+    /// `keepsReadingPlace`: rows arriving above the reader (entering editing, which shows every
+    /// block again) do not shift the text under them.
     @discardableResult
-    func setChecklistPresentation(hidesCompleted: Bool, settlingIDs: Set<String>) -> Bool {
+    func setChecklistPresentation(
+        hidesCompleted: Bool, settlingIDs: Set<String>, keepsReadingPlace: Bool = false
+    ) -> Bool {
+        let place = keepsReadingPlace ? textView.readingPlace() : nil
         // `surface.onFoldChange` advances `presentationRevision` when `changed` is true.
-        surface.setChecklistPresentation(hidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
+        let changed = surface.setChecklistPresentation(hidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
+        if changed, let place { textView.restore(place, surface: surface) }
+        return changed
     }
 
     /// A capture that cannot be prepared leaves durable journal bytes nothing

@@ -448,4 +448,98 @@ final class NativeNavigationTests: NativeEditingTestCase {
         view.scrollRectToVisible(CGRect(x: 0, y: 400, width: 402, height: 500), animated: false)
         XCTAssertEqual(view.contentOffset.y, caretShown, accuracy: 0.5, "the paragraph already fills the view")
     }
+
+    // MARK: - The reading place across a reflow
+
+    /// A rotation or a resize re-wraps every line: the same offset then points at different
+    /// words, so the block at the top of the screen is put back there.
+    func testANewWidthKeepsTheReadersBlockAtTheTop() async throws {
+        let harness = try await makeHarness(long())
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        XCTAssertTrue(harness.view.scroll(toBlock: "h45", surface: harness.session.surface))
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "h45")
+
+        let place = try XCTUnwrap(harness.view.readingPlace())
+        window.frame = CGRect(x: 0, y: 0, width: 820, height: 500)
+        harness.view.frame = window.bounds
+        harness.view.layoutIfNeeded()
+        harness.view.restore(place, surface: harness.session.surface)
+
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "h45", "the reader keeps their block across a resize")
+        await harness.close()
+    }
+
+    /// A text-size change rebuilds every line's height for the same reason.
+    func testATextSizeChangeKeepsTheReadersBlockAtTheTop() async throws {
+        let harness = try await makeHarness(long())
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        XCTAssertTrue(harness.view.scroll(toBlock: "h45", surface: harness.session.surface))
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "h45")
+
+        let place = try XCTUnwrap(harness.view.readingPlace())
+        harness.session.surface.updatePresentation(
+            traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge),
+            labels: harness.session.surface.labels)
+        harness.view.layoutIfNeeded()
+        harness.view.restore(place, surface: harness.session.surface)
+
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "h45", "the reader keeps their block across a text size")
+        await harness.close()
+    }
+
+    /// While typing there is no reading place to keep — the caret is what must stay on screen,
+    /// whatever the new text size did to the lines around it.
+    func testATextSizeChangeWhileTypingKeepsTheCaretShown() async throws {
+        let harness = try await makeHarness(long())
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        harness.session.setEditing(true)
+        XCTAssertTrue(harness.view.becomeFirstResponder())
+        let caret = try location(harness.session, "p30", 4)
+        setSelection(harness, NSRange(location: caret, length: 0))
+        harness.view.layoutIfNeeded()
+
+        let place = try XCTUnwrap(harness.view.readingPlace())
+        harness.session.surface.updatePresentation(
+            traits: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge),
+            labels: harness.session.surface.labels)
+        harness.view.layoutIfNeeded()
+        harness.view.restore(place, surface: harness.session.surface)
+
+        let caretPosition = try XCTUnwrap(
+            harness.view.position(from: harness.view.beginningOfDocument, offset: caret))
+        let caretRect = harness.view.caretRect(for: caretPosition)
+        XCTAssertTrue(harness.view.bounds.contains(caretRect), "the caret is on screen after the text grew")
+        await harness.close()
+    }
+
+    /// Halfway through a long paragraph stays halfway through it, and the top of the page is left alone.
+    func testTheReadingPlaceKeepsHowFarIntoABlockTheReaderIs() async throws {
+        let text = String(repeating: "Words that wrap over many lines. ", count: 120)
+        let blocks = ["a", "b", "c"].map {
+            BlockNoteBlock(
+                node: "paragraph", props: Self.paragraphProps, runs: [InlineRun(text)], id: $0)
+        }
+        let harness = try await makeHarness(blocks)
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        harness.view.contentInset.top = 200
+        harness.view.contentOffset.y = -200
+        XCTAssertNil(harness.view.readingPlace(), "the header is in view")
+
+        XCTAssertTrue(harness.view.scroll(toBlock: "b", surface: harness.session.surface))
+        harness.view.contentOffset.y += 700
+        harness.view.layoutIfNeeded()
+        guard case .block("b", let before)? = harness.view.readingPlace() else { return XCTFail("in the paragraph") }
+        XCTAssertGreaterThan(before, 0.1)
+
+        window.frame = CGRect(x: 0, y: 0, width: 820, height: 500)
+        harness.view.frame = window.bounds
+        harness.view.restore(.block("b", fraction: before), surface: harness.session.surface)
+        guard case .block("b", let after)? = harness.view.readingPlace() else { return XCTFail("still in it") }
+        XCTAssertEqual(after, before, accuracy: 0.02)
+        await harness.close()
+    }
 }

@@ -442,6 +442,36 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
         XCTAssertTrue(session.surface.isHidden(blockID: "chk-b"))
     }
 
+    /// Entering Editing with "Hide completed" on brings every block back. The rows arriving
+    /// above the reader belong there, but they must not push the words being read down the
+    /// screen: the block at the top of the reading view stays at the top.
+    func testEnteringEditingKeepsTheReadersBlockAtTheTop() async throws {
+        let blocks = (0..<120).map { index in
+            BlockNoteBlock(
+                node: "checkListItem",
+                props: Self.paragraphProps + [("checked", .bool(index % 2 == 0))],
+                runs: [InlineRun("Task \(index)")], id: "c\(index)")
+        }
+        let harness = try await makeHarness(blocks)
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        harness.view.frame = window.bounds
+        window.addSubview(harness.view)
+        window.isHidden = false
+        harness.view.layoutIfNeeded()
+        defer { window.isHidden = true }
+
+        XCTAssertTrue(harness.session.setChecklistPresentation(hidesCompleted: true, settlingIDs: []))
+        harness.view.layoutIfNeeded()
+        XCTAssertTrue(harness.view.scroll(toBlock: "c31", surface: harness.session.surface))
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "c31")
+
+        harness.session.setEditing(true)
+        XCTAssertTrue(
+            harness.session.setChecklistPresentation(hidesCompleted: false, settlingIDs: [], keepsReadingPlace: true))
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "c31", "showing the hidden rows moved the text")
+        await harness.close()
+    }
+
     // MARK: - 7. 10-Cycle Memory Reclamation & Clean-Replica Sign-Out
 
     func testTenCycleMemoryReclamationAndCleanReplicaSignOut() async throws {

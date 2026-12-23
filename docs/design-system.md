@@ -54,9 +54,8 @@
 > and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
-> Motion) it slides out to the leading edge while fading and the rows below close the gap
-> (`withAnimation` around that second phase only, so a remote edit or the Hide completed switch
-> still cuts). Unticking during the beat keeps the row; a peer removing or unticking it, the
+> Motion) it leaves with a cut, as with a remote edit or the Hide completed switch: the row leaves
+> the text storage, and the words at the top of the screen stay there. Unticking during the beat keeps the row; a peer removing or unticking it, the
 > switch, or leaving the screen ends the beat. **Save status:** "Saving…", "Saved" and the other states crossfade with a
 > slight blur inside a `ZStack` in the slot the indicator already reserves (every state keeps its
 > `rowMinHeight` floor, so nothing around it moves); the "Saved" check is a stroked shape that
@@ -96,7 +95,8 @@
 > motion), but the release settles with no animation (`DocsMotion.animation`), so there is no
 > overshoot. **VoiceOver:** the toolbar button is unchanged and remains the only path a screen
 > reader needs; a drag that opens the drawer posts the same screen-changed announcement the button
-> does. **System swipes at the edge:** the editor is pushed in a `NavigationStack` on iPhone, where
+> does; the panel is modal (`isModal`), so VoiceOver stays inside it while it covers the page, and
+> its escape gesture closes it as Escape and the close button do. **System swipes at the edge:** the editor is pushed in a `NavigationStack` on iPhone, where
 > the left edge already means "back", and on iPad a split view with its sidebar hidden shows the
 > sidebar with a swipe from the same edge. The drawer's recognizer
 > (`PagesDrawerPanGestureRecognizer`) therefore only starts a touch in a 36pt strip that is inset
@@ -222,7 +222,7 @@
 > visible and scrollable above the sheet on iPhone (regular-width iPad ignores detents and
 > shows a centered form sheet, so there the match can be covered). Stepping and a new query
 > announce "N of M" to VoiceOver; while reading with completed checklist items hidden, find
-> covers only the blocks drawn; in editing, tapping a heading moves focus to it. Matching is case- and
+> covers only the blocks drawn; in editing, tapping a heading leaves the caret where it was. Matching is case- and
 > diacritic-insensitive over the text a reader sees (inline markdown stripped), counted
 > per block. No new colour or icon; no animation, so nothing to gate on Reduce Motion.
 > Matches are not highlighted inside the text. Implementation:
@@ -518,7 +518,9 @@
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
-> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
+> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac; the
+> U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field has
+> focus (Return there moves the caret to the body), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. At a compact width that is a full-width strip that scrolls, and an end with more

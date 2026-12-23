@@ -179,7 +179,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             showsStandaloneChrome: false, footerContent: { AnyView(Color.clear.frame(height: 120)) },
             externalIsEditing: false, onRequestEdit: {})
         let host = UIHostingController(rootView: editor.environment(LocalizationStore(userDefaults: defaults)))
-        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 110, height: 700))
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }

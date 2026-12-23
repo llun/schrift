@@ -100,7 +100,9 @@ enum NativeBlockDragMetrics {
     /// Peak auto-scroll speed (points per second) right at the viewport edge.
     static let autoScrollMaxSpeed: CGFloat = 680
     /// Drag handle visual width sitting in the leading margin (no permanent
-    /// gutter), staying clear of the default depth-0 text leading edge (`21 pt`).
+    /// gutter). The margin is `EditorBlockMetrics.gutter` wide and the text
+    /// starts at its inner edge, so where that leaves less than this the frame
+    /// is clamped to what is left (`updateHandle`).
     static let handleWidth: CGFloat = 20
     /// Drag handle touch-target height (44 pt minimum tap target).
     static let handleHeight: CGFloat = DocsSpacing.rowMinHeight

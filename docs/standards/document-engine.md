@@ -384,6 +384,9 @@ classic-editor fallback.
   code block's "\n" is displayed as U+2028 (same UTF-16 length, one TextKit paragraph, one
   panel); copy uses the model's "\n". No syntax highlighting. Theme/labels/light-dark only
   invalidate layout; Dynamic Type restyles storage; neither writes Yjs.
+- A new width or text size, and the rows that return on entering Editing under "Hide completed",
+  keep the reader's place (`NativeTextView.readingPlace` / `restore`): the caret while typing, else
+  the block at the top of the screen and how far into it the reader was.
   **Controls** are real `UIButton`s placed over the viewport's fragments in `layoutSubviews`
   (after `layoutViewport()`, re-placed on every storage edit): the checkbox (44pt, label
   "Mark as done"/"Mark as not done", value "Done"/"Not done", disabled without an input

@@ -71,4 +71,46 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
         XCTAssertEqual(stored, "🚀 Release ")
         XCTAssertEqual(EditorHeaderTitle(stored).field, "Release ")
     }
+
+    func testReturnInTheTitleLeavesItAndAPastedLineBreakIsASpace() {
+        XCTAssertNil(titleFieldText(typed: "Notes\n", over: "Notes"))
+        XCTAssertNil(titleFieldText(typed: "No\ntes", over: "Notes"))
+        XCTAssertNil(titleFieldText(typed: "\n", over: "Untitled"), "Return over a selected title keeps it")
+        XCTAssertNil(titleFieldText(typed: "\n", over: ""))
+        XCTAssertNil(titleFieldText(typed: "One\nTwo\n", over: "One\nTwo"), "a title with a line break of its own")
+        XCTAssertEqual(titleFieldText(typed: "One\n", over: "One\nTwo"), "One\n", "deleting a word is not Return")
+        XCTAssertEqual(titleFieldText(typed: "One\nTwo", over: ""), "One Two")
+        XCTAssertEqual(titleFieldText(typed: "Notes 2", over: "Notes"), "Notes 2")
+    }
+
+    /// The on-screen keyboard's Return reaches the field itself: no line break may stay behind in it.
+    @MainActor
+    func testReturnLeavesNoLineBreakInTheField() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        var edits: [String] = []
+        var returns = 0
+        let header = EditorDocumentHeader(
+            title: "Notes", onEditTitle: { edits.append($0) }, reach: .restricted, peers: [],
+            onTitleReturn: { returns += 1 }
+        ) { EmptyView() }
+        let host = UIHostingController(rootView: header.environment(LocalizationStore(userDefaults: defaults)))
+        let window = try makeTestWindow()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        func field(in view: UIView) -> (UIView & UITextInput)? {
+            if let text = view as? UIView & UITextInput { return text }
+            return view.subviews.lazy.compactMap(field(in:)).first
+        }
+        let input = try XCTUnwrap(field(in: host.view))
+        XCTAssertTrue(input.becomeFirstResponder())
+        input.selectedTextRange = input.textRange(from: input.endOfDocument, to: input.endOfDocument)
+        input.insertText("\n")
+        await waitUntil { returns > 0 }
+        try await Task.sleep(for: .milliseconds(100))
+        let all = try XCTUnwrap(input.textRange(from: input.beginningOfDocument, to: input.endOfDocument))
+        XCTAssertEqual(input.text(in: all), "Notes")
+        XCTAssertEqual(Set(edits).subtracting(["Notes"]), [], "nor in the title")
+    }
 }

@@ -1013,7 +1013,7 @@ final class NativeTextView: UITextView {
 
     /// The smallest scroll that shows `rect` between the safe areas (or keeps
     /// the view inside it when it is taller), clamped to the content; nil when none.
-    private static func revealOffset(for rect: CGRect, in view: UIScrollView) -> CGFloat? {
+    static func revealOffset(for rect: CGRect, in view: UIScrollView) -> CGFloat? {
         let safeTop = view.adjustedContentInset.top - view.contentInset.top
         let safeBottom = view.adjustedContentInset.bottom - view.contentInset.bottom
         let current = view.contentOffset.y
@@ -1255,6 +1255,10 @@ final class NativeTextView: UITextView {
         textContainerInset = UIEdgeInsets(
             top: DocsSpacing.spaceBase, left: DocsSpacing.spaceBase,
             bottom: DocsSpacing.spaceLG, right: DocsSpacing.spaceBase)
+        // The container inset is the page's gutter, the same one the header's title and the
+        // footer start at: UITextView's own 5pt of line fragment padding would put the body
+        // text 5pt further in than the title above it.
+        textContainer.lineFragmentPadding = 0
         accessibilityIdentifier = "nativeEditor.text"
         emptyHintLabel.isUserInteractionEnabled = false
         emptyHintLabel.isAccessibilityElement = false

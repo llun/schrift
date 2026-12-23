@@ -392,6 +392,57 @@ extension NativeTextView {
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
     }
 
+    /// What the person is looking at, to hold still while a rotation, a resize, a text size or rows
+    /// that appear re-lay the text: the caret while typing, else the words at the top of the screen.
+    enum ReadingPlace: Equatable {
+        case caret
+        /// A block, and how far into it (0...1) the top edge of the screen falls: a long paragraph
+        /// must not jump back to its first line.
+        case block(String, fraction: CGFloat)
+    }
+
+    /// Nil while the page's header is still in view: the top of the page is its own place.
+    func readingPlace() -> ReadingPlace? {
+        if isFirstResponder { return .caret }
+        let y = contentOffset.y + visibleTopInset - textContainerInset.top
+        guard y >= 0, bounds.width > 0,
+            let fragment = textLayoutManager?.textLayoutFragment(for: CGPoint(x: 0, y: y + 1)) as? NativeBlockFragment,
+            let blockID = fragment.blockID
+        else { return nil }
+        let frame = fragment.layoutFragmentFrame
+        guard frame.height > 0 else { return .block(blockID, fraction: 0) }
+        return .block(blockID, fraction: min(max((y - frame.minY) / frame.height, 0), 1))
+    }
+
+    func restore(_ place: ReadingPlace, surface: NativeTextSurface) {
+        layoutIfNeeded()
+        switch place {
+        case .caret:
+            // Heights above the caret are estimates until the viewport reaches it: show, then re-show.
+            for _ in 0..<3 {
+                guard let end = selectedTextRange?.end else { return }
+                let caret = caretRect(for: end).insetBy(dx: 0, dy: -DocsSpacing.spaceBase)
+                guard let y = Self.revealOffset(for: caret, in: self), abs(contentOffset.y - y) >= 0.5 else { return }
+                setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: false)
+                layoutIfNeeded()
+            }
+        case .block(let blockID, let fraction):
+            guard scroll(toBlock: blockID, surface: surface), let layout = textLayoutManager,
+                let content = layout.textContentManager, let entry = surface.rangeIndex.entry(for: blockID),
+                let location = content.location(content.documentRange.location, offsetBy: entry.range.location),
+                let frame = layout.textLayoutFragment(for: location)?.layoutFragmentFrame
+            else { return }
+            let top = -adjustedContentInset.top
+            let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
+            let y = frame.minY + fraction * frame.height + textContainerInset.top - visibleTopInset
+            setContentOffset(CGPoint(x: contentOffset.x, y: min(max(y, top), bottom)), animated: false)
+            layoutIfNeeded()
+        }
+    }
+
+    /// The bars over the text. `contentInset` is the page header's room, which scrolls away.
+    private var visibleTopInset: CGFloat { adjustedContentInset.top - contentInset.top }
+
     /// The text offsets TextKit holds in its viewport: everything an overlay may place, and all a
     /// layout pass needs to ask about. Nil before the first layout.
     var visibleTextRange: NSRange? {

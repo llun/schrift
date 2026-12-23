@@ -780,3 +780,20 @@ final class ScrollEdgeFadeTests: XCTestCase {
         XCTAssertTrue(!fits.leading && !fits.trailing)
     }
 }
+
+/// The format bar's U / S / A are text where its other controls are glyphs: they ride Dynamic
+/// Type, but inside a circle whose size never changes, so they stop growing once they would
+/// outgrow it. The bar's glyphs (`scales: false`) do not grow at all.
+final class FormattingBarLetterSizeTests: XCTestCase {
+    func testALetterThatFitsKeepsItsOwnSize() {
+        XCTAssertEqual(formattingBarLetterSize(scaled: 17, circle: 44), 17)
+    }
+
+    func testALetterStopsGrowingAtTheCircle() {
+        for circle in [DocsSpacing.controlHeight, DocsSpacing.controlHeight(mac: true)] {
+            let capped = formattingBarLetterSize(scaled: 400, circle: circle)
+            XCTAssertLessThan(capped, circle, "a letter never fills its circle edge to edge")
+            XCTAssertGreaterThanOrEqual(capped, DocsTypographySpec.macChromeSize(.body), "nor shrinks below today's")
+        }
+    }
+}

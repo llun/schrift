@@ -169,6 +169,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @ObservationIgnored weak var session: NativeEditorSession?
     /// Durable PR13b media upload coordinator for dropped/pasted media.
     @ObservationIgnored var mediaUploads: NativeMediaUploads?
+    /// VoiceOver's confirmation that a block moved, said only once the engine took the move.
+    /// The same route the drag's drop announcements take; tests collect instead.
+    @ObservationIgnored var postAnnouncement: (String) -> Void = { message in
+        UIAccessibility.post(notification: .announcement, argument: message)
+    }
 
     /// An edit of the user's reached the journal: the session saves, and "Couldn't upload" goes, as
     /// this editor's own notice goes with the next edit (in a column too: it shares the uploads).
@@ -3992,10 +3997,22 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             return applyStructural(id, kind, refusal: nil, keeping: range, retry: retry, readsSelection: true)
         }
         let keeps = [.moveUp, .moveDown, .duplicate].contains(action)
+        // A move is silent on screen: VoiceOver says the move's own name once it applied, and
+        // says nothing when the engine refused it.
+        let announced: String? = action == .moveUp || action == .moveDown ? blockActionLabel(action) : nil
         return applyStructural(
             id, kind, refusal: nil,
             remapping: keeps ? (id, range.location - entry.textRange.location, range.length) : nil, retry: retry,
-            readsSelection: true)
+            readsSelection: true,
+            onSettled: { [weak self] applied in
+                guard applied, let announced else { return }
+                self?.postAnnouncement(announced)
+            })
+    }
+
+    private func blockActionLabel(_ action: NativeBlockAction) -> String {
+        let labels = view?.blockControls.labels ?? NativeEditorLabels()
+        return labels.blockActions[action] ?? action.rawValue
     }
 
     private func blockKind(_ action: NativeBlockAction, _ id: String) -> NativeEditCommand.Kind? {

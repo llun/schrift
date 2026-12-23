@@ -166,6 +166,11 @@ struct PagesTreeDrawer: View {
         .overlay(alignment: .trailing) {
             Rectangle().fill(theme.colors.borderDefault).frame(width: 0.5)
         }
+        // The scrim covers the editor and the panel covers what is left: VoiceOver's escape
+        // gesture closes the drawer, as Escape and the header's close button do, and until it
+        // closes VoiceOver stays inside the panel instead of reading the page behind it.
+        .accessibilityAction(.escape) { onClose() }
+        .accessibilityAddTraits(.isModal)
     }
 
     private var header: some View {

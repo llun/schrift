@@ -49,12 +49,6 @@ extension DocsMotion {
         reduceMotion ? .milliseconds(150) : .milliseconds(300)
     }
 
-    /// The animation a settled tick's row leaves under while "Hide completed" is on: the row
-    /// leaving and the rows below closing the gap. A plain crossfade under Reduce Motion.
-    static func checklistCollapseAnimation(reduceMotion: Bool) -> Animation {
-        reduceMotion ? crossfade : .snappy(duration: 0.28)
-    }
-
     // MARK: Save status
 
     /// Whether "Saving…" blurs into "Saved". Blur is not movement, but it is a flourish, so

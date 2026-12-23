@@ -44,9 +44,8 @@ struct DocumentOutlineSheet: View {
     var focusesFind = false
     /// Scrolls the editor's visible canvas to a target.
     let onScroll: (EditorScrollTarget) -> Void
-    /// Jumps to a tapped heading. Separate from `onScroll` so the editing canvas can move focus
-    /// there: otherwise UIKit gives the caret back to the old block when the sheet closes and the
-    /// canvas scrolls back to it. Falls back to a plain scroll.
+    /// Jumps to a tapped heading. Separate from `onScroll` because it is a deliberate jump, which
+    /// VoiceOver follows. Falls back to a plain scroll.
     var onSelectHeading: ((UUID) -> Void)?
     /// Follows the query's first match as it is typed; falls back to `onScroll`. The native
     /// editor only scrolls here: a match inside a column opens its editor on a deliberate step.

@@ -610,6 +610,9 @@ struct NativeDocumentShellView: View {
                     },
                     onScrollInteraction: { subpageSwipe = swipeRevealAfterScrollInteraction(subpageSwipe) },
                     externalIsEditing: effectiveNativeEditing,
+                    // The title field is focused: the bar's marks would land on a body selection
+                    // nobody is looking at.
+                    formatsBody: !viewModel.isTitleFocused,
                     onRequestEdit: enterNativeEditing,
                     onExitEditing: exitNativeEditing
                 )
@@ -882,7 +885,8 @@ struct NativeDocumentShellView: View {
                     viewModel.consumeNativeInitialTitleFocus(
                         isEditing: effectiveNativeEditing, canEdit: canEditNative)
                 },
-                onTitleFocusChange: { viewModel.isTitleFocused = $0 }
+                onTitleFocusChange: { viewModel.isTitleFocused = $0 },
+                onTitleReturn: { session.requestBodyFocusWhenReady() }
             ) {
                 nativeHeaderStatus(session: session)
             }
