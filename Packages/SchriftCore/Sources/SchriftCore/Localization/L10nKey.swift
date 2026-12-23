@@ -303,6 +303,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Editor - slash menu (display labels; matching/filtering uses the
     // stable English `SlashMenuItem.title`, never these keys — see SlashMenu.swift)
     case editor_slash_menu_a11y = "editor.slash.menu_a11y"  // "Block type menu"
+    case editor_slash_menu_empty = "editor.slash.menu_empty"  // "No matching block types"
     case editor_slash_text = "editor.slash.text"  // "Text"
     case editor_slash_heading1 = "editor.slash.heading1"  // "Heading 1"
     case editor_slash_heading2 = "editor.slash.heading2"  // "Heading 2"

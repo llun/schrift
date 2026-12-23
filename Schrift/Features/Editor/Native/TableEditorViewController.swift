@@ -327,6 +327,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         return grid.cell(ref).paragraphs.map { TableGrid.paragraphID(table: tableID, item: $0.itemID) }
     }
 
+    /// Posts `.layoutChanged` when the active cell changes; overridden in tests.
+    var postAccessibilityLayoutChange: (Any?) -> Void = {
+        UIAccessibility.post(notification: .layoutChanged, argument: $0)
+    }
+
     /// Makes `ref` the active cell: the text view moves over it and shows its
     /// text selected (a viewer only highlights it).
     /// `selecting` false re-shows the same cell after a structure change and
@@ -339,6 +344,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             return false
         }
         active = ref
+        let cell = grid.cell(ref)
         if let session = cellSession {
             let ids = paragraphIDs(ref)
             if let input = session.input, selecting {
@@ -350,13 +356,27 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             // first responder out of the window (the keyboard would drop).
             if session.textView.superview !== gridView { gridView.addSubview(session.textView) }
             gridView.bringSubviewToFront(session.textView)
+            describeActiveTextView(session.textView, for: cell)
             if !session.textView.isFirstResponder { _ = session.textView.becomeFirstResponder() }
         }
         refreshPeers()
         layoutGrid()
         scroll(to: ref)
-        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+        let focusTarget: Any? =
+            (cellSession?.input != nil ? cellSession?.textView : nil) ?? gridView.element(ref)
+        postAccessibilityLayoutChange(focusTarget)
         return true
+    }
+
+    /// Labels the active cell's text view with its row/column, spans and header
+    /// trait so VoiceOver keeps context when the text view replaces the cell element.
+    func describeActiveTextView(_ textView: NativeTextView, for cell: TableGrid.Cell) {
+        textView.tableCellRanges = (
+            NSRange(location: cell.row, length: cell.rowspan),
+            NSRange(location: cell.column, length: cell.colspan)
+        )
+        textView.accessibilityLabel = cellLabel(cell.row + 1, cell.column + 1)
+        textView.isTableHeaderCell = cell.isHeader
     }
 
     /// Brings `ref` on screen.
@@ -802,18 +822,41 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         return first.indices.contains { index in rows.allSatisfy { $0.indices.contains(index) && $0[index].isHeader } }
     }
 
+    private func commonColor(for key: String, in slots: [TableSlot]) -> String? {
+        guard let grid, !slots.isEmpty else { return nil }
+        var common: String?
+        for slot in slots where isValid(slot) {
+            let value = grid.cell(cell(at: slot)).string(key) ?? "default"
+            if let existing = common {
+                if existing != value { return nil }
+            } else {
+                common = value
+            }
+        }
+        return common
+    }
+
+    private func colorTitle(for name: String) -> String {
+        text(L10nKey(rawValue: "native.editor.color_\(name)") ?? .native_editor_color_default)
+    }
+
     private func colorMenu(_ key: String, title: L10nKey, identifier: String, slots: [TableSlot]) -> UIMenu {
         let names = ["default"] + NativeMark.colors
+        let active = commonColor(for: key, in: slots).flatMap { names.contains($0) ? $0 : nil }
         let actions = names.map { name -> UIAction in
             let action = UIAction(
-                title: text(L10nKey(rawValue: "native.editor.color_\(name)") ?? .native_editor_color_default)
+                title: colorTitle(for: name),
+                state: active == name ? .on : .off
             ) { [weak self] _ in
                 self?.perform(.setCellProp(key: key, value: name, slots: slots))
             }
             action.accessibilityIdentifier = "nativeEditor.table.\(identifier).\(name)"
             return action
         }
-        return UIMenu(title: text(title), children: actions)
+        let activeTitle = active.map(colorTitle(for:))
+        let menu = UIMenu(title: text(title), subtitle: activeTitle, children: actions)
+        menu.accessibilityValue = activeTitle
+        return menu
     }
 
     private func rowActions() -> [UIMenuElement] {

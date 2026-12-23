@@ -269,6 +269,7 @@ enum Strings_th {
         // Editor - slash menu (display labels; matching/filtering uses the
         // stable English `SlashMenuItem.title`, never these keys)
         .editor_slash_menu_a11y: "เมนูประเภทบล็อก",
+        .editor_slash_menu_empty: "ไม่พบประเภทบล็อกที่ตรงกัน",
         .editor_slash_text: "ข้อความ",
         .editor_slash_heading1: "หัวข้อ 1",
         .editor_slash_heading2: "หัวข้อ 2",

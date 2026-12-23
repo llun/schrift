@@ -267,6 +267,7 @@ enum Strings_zhHant {
         // Editor - slash menu (display labels; matching/filtering uses the
         // stable English `SlashMenuItem.title`, never these keys)
         .editor_slash_menu_a11y: "區塊類型選單",
+        .editor_slash_menu_empty: "沒有相符的區塊類型",
         .editor_slash_text: "文字",
         .editor_slash_heading1: "標題 1",
         .editor_slash_heading2: "標題 2",

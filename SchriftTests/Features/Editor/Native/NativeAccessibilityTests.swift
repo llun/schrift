@@ -44,7 +44,8 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         let button = try XCTUnwrap(harness.view.blockControls.checkboxes["task"])
         XCTAssertTrue(button.isAccessibilityElement)
         XCTAssertEqual(button.accessibilityIdentifier, "nativeEditor.checkbox.task")
-        XCTAssertEqual(button.accessibilityLabel, "Mark as done")
+        XCTAssertEqual(button.accessibilityLabel, "Mark as done, Buy milk")
+        XCTAssertEqual(button.accessibilityUserInputLabels, ["Mark as done"])
         XCTAssertEqual(button.accessibilityValue, "Not done")
         XCTAssertTrue(button.accessibilityTraits.contains(.button))
         XCTAssertFalse(button.accessibilityTraits.contains(.notEnabled))
@@ -58,7 +59,8 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             "the person's own tap pulses the box")
         await harness.settle()
         harness.view.layoutIfNeeded()
-        XCTAssertEqual(button.accessibilityLabel, "Mark as not done")
+        XCTAssertEqual(button.accessibilityLabel, "Mark as not done, Buy milk")
+        XCTAssertEqual(button.accessibilityUserInputLabels, ["Mark as not done"])
         XCTAssertEqual(button.accessibilityValue, "Done")
         try await assertConsistent(harness, localCommands: 1)
     }
@@ -90,10 +92,17 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             done: french[.editor_checklist_state_done_a11y]!, notDone: french[.editor_checklist_state_not_done_a11y]!)
         harness.view.layoutIfNeeded()
         XCTAssertEqual(
-            harness.view.blockControls.checkboxes["task"]?.accessibilityLabel, french[.editor_checklist_done_a11y])
+            harness.view.blockControls.checkboxes["task"]?.accessibilityLabel,
+            "\(french[.editor_checklist_done_a11y]!), Tâche")
         XCTAssertEqual(
-            harness.view.blockControls.languageButtons["code"]?.accessibilityLabel, french[.native_editor_code_language]
-        )
+            harness.view.blockControls.checkboxes["task"]?.accessibilityUserInputLabels,
+            [french[.editor_checklist_done_a11y]!])
+        XCTAssertEqual(
+            harness.view.blockControls.languageButtons["code"]?.accessibilityLabel,
+            "\(french[.native_editor_code_language]!), x")
+        XCTAssertEqual(
+            harness.view.blockControls.languageButtons["code"]?.accessibilityUserInputLabels,
+            [french[.native_editor_code_language]!, "swift"])
     }
 
     // MARK: - Code language
@@ -107,7 +116,8 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
         defer { window.isHidden = true }
         let button = try XCTUnwrap(harness.view.blockControls.languageButtons["code"])
         XCTAssertEqual(button.accessibilityIdentifier, "nativeEditor.codeLanguage.code")
-        XCTAssertEqual(button.accessibilityLabel, "Code language")
+        XCTAssertEqual(button.accessibilityLabel, "Code language, fn main() {}")
+        XCTAssertEqual(button.accessibilityUserInputLabels, ["Code language", "rust"])
         XCTAssertEqual(button.accessibilityValue, "rust")
         XCTAssertTrue(button.isEnabled)
         XCTAssertTrue(button.showsMenuAsPrimaryAction)
@@ -389,5 +399,88 @@ final class NativeAccessibilityTests: NativeEditingTestCase {
             button.point(inside: CGPoint(x: button.bounds.midX, y: bandTop + 0.5), with: nil),
             "the hit area reaches the top of a 44pt band")
         XCTAssertFalse(button.point(inside: CGPoint(x: button.bounds.midX, y: bandTop - 1), with: nil))
+    }
+
+    // MARK: - Dynamic Type scaling, block-summary labels & formatting bar colours
+
+    func testCheckboxAndMediaOptionsButtonsGrowWithDynamicTypeNeverUnder44Points() async throws {
+        let smallTraits = UITraitCollection(preferredContentSizeCategory: .small)
+        let defaultTraits = UITraitCollection(preferredContentSizeCategory: .large)
+        let ax5Traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+
+        XCTAssertEqual(NativeBlockControls.checkboxButtonSize(traits: smallTraits), DocsSpacing.rowMinHeight)
+        XCTAssertEqual(NativeBlockControls.checkboxButtonSize(traits: defaultTraits), DocsSpacing.rowMinHeight)
+        let ax5CheckboxGlyph = UIFontMetrics(forTextStyle: .body).scaledValue(
+            for: EditorBlockMetrics.checkboxSize, compatibleWith: ax5Traits)
+        XCTAssertGreaterThanOrEqual(NativeBlockControls.checkboxButtonSize(traits: ax5Traits), ax5CheckboxGlyph)
+
+        XCTAssertEqual(NativeBlockControls.mediaOptionsButtonSize(traits: smallTraits), DocsSpacing.rowMinHeight)
+        XCTAssertEqual(NativeBlockControls.mediaOptionsButtonSize(traits: defaultTraits), DocsSpacing.rowMinHeight)
+        let ax5MediaGlyph = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 20, compatibleWith: ax5Traits)
+        let ax5MediaButton = NativeBlockControls.mediaOptionsButtonSize(traits: ax5Traits)
+        let ax5MediaDisc = ax5MediaButton - 2 * DocsSpacing.space2xs
+        XCTAssertGreaterThan(ax5MediaDisc, ax5MediaGlyph, "the disc behind the media glyph stays wider than the glyph")
+
+        // Hosted at AX5: consecutive checkboxes grow with their glyph and never overlap past midpoint.
+        let harness = try await makeHarness([check("c1", "First item"), check("c2", "Second item")])
+        addTeardownBlock { await harness.close() }
+        harness.session.surface.updatePresentation(traits: ax5Traits, labels: harness.view.blockControls.labels)
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        harness.view.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        harness.view.setNeedsLayout()
+        harness.view.layoutIfNeeded()
+
+        let first = try XCTUnwrap(harness.view.blockControls.checkboxes["c1"])
+        let second = try XCTUnwrap(harness.view.blockControls.checkboxes["c2"])
+        XCTAssertGreaterThanOrEqual(first.frame.width, ax5CheckboxGlyph)
+        XCTAssertLessThanOrEqual(first.frame.maxY, second.frame.minY + 0.5, "neighbouring targets never overlap")
+        XCTAssertEqual(first.frame.midX, second.frame.midX, accuracy: 0.5, "checkboxes stay centred in their gutter")
+    }
+
+    func testControlLabelsDistinguishRepeatedBlocksAndHandleEmptyOrLongText() async throws {
+        let longText = String(repeating: "a", count: 60)
+        let harness = try await makeHarness([
+            check("c1", "Buy milk"),
+            check("c2", ""),
+            check("c3", longText),
+            code("codeEmpty", "", language: "swift"),
+        ])
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+
+        let c1 = try XCTUnwrap(harness.view.blockControls.checkboxes["c1"])
+        let c2 = try XCTUnwrap(harness.view.blockControls.checkboxes["c2"])
+        let c3 = try XCTUnwrap(harness.view.blockControls.checkboxes["c3"])
+        let emptyCode = try XCTUnwrap(harness.view.blockControls.languageButtons["codeEmpty"])
+
+        XCTAssertEqual(c1.accessibilityLabel, "Mark as done, Buy milk")
+        XCTAssertEqual(c1.accessibilityUserInputLabels, ["Mark as done"])
+        XCTAssertEqual(c2.accessibilityLabel, "Mark as done")
+        XCTAssertEqual(c2.accessibilityUserInputLabels, ["Mark as done"])
+        XCTAssertEqual(
+            c3.accessibilityLabel,
+            "Mark as done, " + String(repeating: "a", count: NativeBlockDragAnnouncement.maxSummaryScalars) + "…")
+        XCTAssertEqual(emptyCode.accessibilityLabel, "Code language")
+        XCTAssertEqual(emptyCode.accessibilityUserInputLabels, ["Code language", "swift"])
+    }
+
+    func testFormattingBarActiveColorResolutionAndLabels() {
+        XCTAssertNil(NativeFormattingBar.activeColorName(for: NativeMark.textColor, in: []))
+        XCTAssertEqual(NativeFormattingBar.colorLabelKey(for: nil), .native_editor_color_default)
+
+        let red = TextMark(key: NativeMark.textColor, valueJSON: NativeMark.colorValue("red"))
+        let yellow = TextMark(key: NativeMark.backgroundColor, valueJSON: NativeMark.colorValue("yellow"))
+        let defaultMark = TextMark(key: NativeMark.textColor, valueJSON: NativeMark.colorValue("default"))
+        let unknown = TextMark(key: NativeMark.backgroundColor, valueJSON: NativeMark.colorValue("chartreuse"))
+
+        XCTAssertEqual(NativeFormattingBar.activeColorName(for: NativeMark.textColor, in: [red, yellow]), "red")
+        XCTAssertEqual(NativeFormattingBar.colorLabelKey(for: "red"), .native_editor_color_red)
+        XCTAssertEqual(
+            NativeFormattingBar.activeColorName(for: NativeMark.backgroundColor, in: [red, yellow]), "yellow")
+        XCTAssertEqual(NativeFormattingBar.colorLabelKey(for: "yellow"), .native_editor_color_yellow)
+        XCTAssertNil(NativeFormattingBar.activeColorName(for: NativeMark.textColor, in: [defaultMark]))
+        XCTAssertNil(NativeFormattingBar.activeColorName(for: NativeMark.backgroundColor, in: [unknown]))
     }
 }

@@ -191,6 +191,16 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// The "/query" token the menu's choice removes: from the paragraph's
     /// start to the caret. Text after the caret is the user's and stays.
     @ObservationIgnored private var slashToken: Range<Int>?
+    @ObservationIgnored private var slashBlockID: String?
+    /// Localized title resolver for slash-menu filtering (wired by the host view).
+    @ObservationIgnored var slashTitle: (@MainActor (L10nKey) -> String)?
+    private struct SlashMenuHighlight: Equatable {
+        let blockID: String
+        let query: String
+        let index: Int
+    }
+    private var dismissedSlashBlockID: String?
+    private var slashMenuHighlight: SlashMenuHighlight?
     /// Shared page-link & mention candidate source across document, column, and
     /// table native editors (PR13c2).
     @ObservationIgnored var inlinePickerSource: NativeInlinePickerSource? {
@@ -1452,6 +1462,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         isEditingBlurred = true
         slashPageLinkSession = nil
         pendingSlashPageLink = nil
+        slashMenuHighlight = nil
         inlinePickerHighlight = nil
         activeInlineTrigger = nil
         guard composition.isActive else { return }
@@ -2298,6 +2309,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     func endEditingMode() {
         slashMenuQuery = nil
         slashToken = nil
+        slashBlockID = nil
+        dismissedSlashBlockID = nil
+        slashMenuHighlight = nil
         activeInlineTrigger = nil
         slashPageLinkSession = nil
         dismissedInlineTrigger = nil
@@ -2404,13 +2418,32 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 pendingTypingMarks ?? NativeMarkSelection.typing(surface.blocks[caret.position].runs, at: caret.offset)
         }
         if marks != activeMarks { activeMarks = marks }
-        slashToken =
+        if let dismissed = dismissedSlashBlockID {
+            let dismissedBlock = surface.blocks.first {
+                $0.id == dismissed && !AttributedDocumentProjection.isPlaceholder($0)
+            }
+            if dismissedBlock.map(Self.hasSlashOpener) != true {
+                dismissedSlashBlockID = nil
+            }
+        }
+        let previousSlashBlockID = slashBlockID
+        let rawSlashToken =
             sourceKind == nil
             ? block.flatMap { $0.isLocked ? nil : Self.slashToken(in: $0, caret: caretOffset) } : nil
+        if let block, let token = rawSlashToken, dismissedSlashBlockID != block.id {
+            slashToken = token
+            slashBlockID = block.id
+        } else {
+            slashToken = nil
+            slashBlockID = nil
+        }
         let query = block.flatMap { block in
             slashToken.map { String(decoding: Array(text(of: block).utf16)[1..<$0.upperBound], as: UTF16.self) }
         }
-        if query != slashMenuQuery { slashMenuQuery = query }
+        if query != slashMenuQuery || slashBlockID != previousSlashBlockID {
+            slashMenuQuery = query
+            slashMenuHighlight = nil
+        }
         refreshInlinePicker(block: block, caretOffset: caretOffset, marks: marks, selectionRange: range)
         guard range.length == 0, let block else { return }
         var typing = view.typingAttributes
@@ -2625,6 +2658,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// editor cannot author yet (photo, file) are not offered.
     @discardableResult
     func applySlashItem(_ item: SlashMenuItem) -> Bool {
+        slashMenuHighlight = nil
         if case .linkPage = item.action {
             guard inlinePickerSource?.canInsertPageLink() == true,
                 let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
@@ -2779,6 +2813,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return 0..<caret
     }
 
+    private static func hasSlashOpener(in block: BlockSnapshot) -> Bool {
+        guard block.node == "paragraph", !block.isLocked else { return false }
+        return block.runs.first(where: { !$0.text.isEmpty })?.text.utf16.first == 0x2F
+    }
+
     /// The caret's rect in the canvas's visible coordinates, for the Mac's caret-anchored slash
     /// menu (B14): nil for a selection, for a view with no caret placed, or one not in a window.
     ///
@@ -2820,6 +2859,20 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// `inlinePickerSource?.canInsertPageLink()` is enabled.
     var slashItems: [SlashMenuItem] {
         Self.slashItems + (inlinePickerSource?.canInsertPageLink() == true ? [linkPageSlashItem] : [])
+    }
+
+    /// Active slash menu state for the current caret, or `nil` when closed,
+    /// dismissed, or suppressed by IME composition. A table cell has none: it shows no menu and holds
+    /// no other block, so its Return, arrows and Escape stay the table's.
+    var slashMenu: SlashMenuState? {
+        guard canEdit, !compositionOwnsView, tableMove == nil, let query = slashMenuQuery, let blockID = slashBlockID
+        else { return nil }
+        let matches = filteredSlashItems(query: query, items: slashItems, titleForKey: { slashTitle?($0) })
+        let index =
+            slashMenuHighlight.flatMap { $0.blockID == blockID && $0.query == query ? $0.index : nil } ?? 0
+        return SlashMenuState(
+            query: query, matches: matches,
+            highlightedIndex: min(max(0, index), max(0, matches.count - 1)))
     }
 
     // MARK: - Inline pickers (PR13c2)
@@ -2868,16 +2921,42 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     }
 
     var hasActiveInlinePicker: Bool { inlinePicker != nil }
-    var hasHighlightedInlinePicker: Bool { inlinePicker?.hasHighlightedSelection == true }
+    var hasHighlightedInlinePicker: Bool {
+        inlinePicker?.hasHighlightedSelection == true || slashMenu?.highlighted != nil
+    }
 
     func claimsInlinePickerKey(_ key: NativeInlinePickerKey) -> Bool {
-        guard !compositionOwnsView, let picker = inlinePicker else { return false }
+        guard !compositionOwnsView else { return false }
+        if let slash = slashMenu {
+            // SlashMenuView hides when nothing matches, so Escape only claims while a card is shown.
+            guard !slash.matches.isEmpty else { return false }
+            return inlinePickerClaims(key, matchCount: slash.matches.count)
+        }
+        guard let picker = inlinePicker else { return false }
         return inlinePickerClaims(key, matchCount: picker.matchCount)
     }
 
     @discardableResult
     func handleInlinePickerKey(_ key: NativeInlinePickerKey) -> Bool {
-        guard !compositionOwnsView, let active = activeInlineTrigger, let picker = inlinePicker,
+        guard !compositionOwnsView else { return false }
+        if let slash = slashMenu, let blockID = slashBlockID, !slash.matches.isEmpty,
+            inlinePickerClaims(key, matchCount: slash.matches.count)
+        {
+            switch key {
+            case .escape:
+                dismissedSlashBlockID = blockID
+                slashToken = nil
+                slashBlockID = nil
+                slashMenuQuery = nil
+                slashMenuHighlight = nil
+                return true
+            case .up, .down:
+                let next = movedInlinePickerHighlight(slash.highlightedIndex, by: key, count: slash.matches.count)
+                slashMenuHighlight = SlashMenuHighlight(blockID: blockID, query: slash.query, index: next)
+                return true
+            }
+        }
+        guard let active = activeInlineTrigger, let picker = inlinePicker,
             inlinePickerClaims(key, matchCount: picker.matchCount)
         else { return false }
         switch key {
@@ -2905,7 +2984,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
 
     @discardableResult
     func commitHighlightedInlinePicker() -> Bool {
-        guard !compositionOwnsView, let picker = inlinePicker else { return false }
+        guard !compositionOwnsView else { return false }
+        if let item = slashMenu?.highlighted {
+            return applySlashItem(item)
+        }
+        guard let picker = inlinePicker else { return false }
         switch picker {
         case .pageLink(let state):
             guard let document = state.highlighted else { return false }

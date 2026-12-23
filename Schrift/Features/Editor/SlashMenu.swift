@@ -50,11 +50,9 @@ enum SlashMenuAction: Equatable, Sendable {
 
 struct SlashMenuItem: Equatable, Identifiable {
     let id: String
-    /// Stable English label used for search matching (`filteredSlashItems`) and
-    /// tests. Never localized/shown: translating it would silently break
-    /// `/head`-style filtering for non-English users, since the query the user
-    /// types stays in their own language while this string wouldn't track it.
-    /// `titleKey` is the localized label actually shown in the menu.
+    /// Stable English label used for tests and English matching in
+    /// `filteredSlashItems` (which also matches the localized `titleKey` when
+    /// supplied). `titleKey` is the localized label actually shown in the menu.
     let title: String
     let titleKey: L10nKey
     let icon: MaterialIcon
@@ -193,6 +191,19 @@ func slashQuery(text: String, kind: BlockKind, caret: Int? = nil) -> String? {
     }
 }
 
+/// What the slash menu shows: the matching rows for the current query and
+/// which one Return (or a hardware arrow key) acts on.
+struct SlashMenuState: Equatable {
+    let query: String
+    let matches: [SlashMenuItem]
+    /// Index into `matches`; 0 when there are none.
+    let highlightedIndex: Int
+
+    var highlighted: SlashMenuItem? {
+        matches.indices.contains(highlightedIndex) ? matches[highlightedIndex] : nil
+    }
+}
+
 /// Offline drops only what has nowhere to go. **File** still POSTs a multipart attachment
 /// with no queue behind it, so offered offline it would open the picker, read whatever the
 /// user chose, and only then fail — and on a document with no server id the POST would
@@ -204,14 +215,20 @@ func slashQuery(text: String, kind: BlockKind, caret: Int? = nil) -> String? {
 /// "does this upload" test — see it for what giving File the same treatment would take.
 func filteredSlashItems(
     query: String, isOffline: Bool = false, isLocalDocument: Bool = false,
-    items: [SlashMenuItem] = allSlashMenuItems
+    items: [SlashMenuItem] = allSlashMenuItems,
+    titleForKey: (L10nKey) -> String? = { _ in nil }
 ) -> [SlashMenuItem] {
     let available =
         isOffline || isLocalDocument ? items.filter { !$0.action.requiresImmediateUpload } : items
-    let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
-    guard !trimmed.isEmpty else { return available }
+    let folded = foldedForSlashMatch(query.trimmingCharacters(in: .whitespaces))
+    guard !folded.isEmpty else { return available }
     return available.filter { item in
-        item.title.lowercased().contains(trimmed)
-            || item.keywords.contains { $0.hasPrefix(trimmed) }
+        foldedForSlashMatch(item.title).contains(folded)
+            || item.keywords.contains { foldedForSlashMatch($0).hasPrefix(folded) }
+            || (titleForKey(item.titleKey).map { foldedForSlashMatch($0).contains(folded) } ?? false)
     }
+}
+
+private func foldedForSlashMatch(_ string: String) -> String {
+    string.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
 }

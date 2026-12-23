@@ -38,7 +38,8 @@ final class ChecklistHitTests: XCTestCase {
             for row in 0..<6 {
                 XCTAssertEqual(
                     buttons.element(boundBy: row).label,
-                    row <= index ? "Mark as not done" : "Mark as done", "tap \(index) changed the wrong row \(row)")
+                    (row <= index ? "Mark as not done" : "Mark as done") + ", Task \(row + 1)",
+                    "tap \(index) changed the wrong row \(row)")
             }
         }
         let attachment = XCTAttachment(screenshot: app.screenshot())

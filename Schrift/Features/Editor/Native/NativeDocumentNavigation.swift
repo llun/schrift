@@ -79,7 +79,8 @@ struct NativeNavigationEntry: Equatable, Sendable {
 /// block's `NativeBlockHandle`, checked on the replica session (`.locate`):
 /// a block replaced since the outline was read (a move, a rebuilt replica)
 /// does not jump. A jump unfolds the toggles above its target (view state)
-/// and scrolls; it never writes the replica or moves the selection.
+/// and scrolls; it never writes the replica, and moves the selection only on a
+/// deliberate VoiceOver jump.
 @MainActor @Observable
 final class NativeDocumentNavigation {
     /// The blocks the outline and find read: the document's, each familiar
@@ -107,6 +108,9 @@ final class NativeDocumentNavigation {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var restorePending = false
     @ObservationIgnored var voiceOverEnabled: () -> Bool = { UIAccessibility.isVoiceOverRunning }
+    @ObservationIgnored var postVoiceOverLayoutChange: (Any?) -> Void = {
+        UIAccessibility.post(notification: .layoutChanged, argument: $0)
+    }
     /// Cached title resolver for linked documents referenced by interlink chips.
     @ObservationIgnored var documentTitle: (@MainActor (UUID) -> String?)?
 
@@ -230,14 +234,29 @@ final class NativeDocumentNavigation {
     /// (a tap, Next or Previous), once until it closes; following a query
     /// as it is typed only scrolls to the group's card (PR12c review).
     @discardableResult
-    func jump(to target: EditorScrollTarget, deliberate: Bool = true) async -> Bool {
+    func jump(
+        to target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+    ) async -> Bool {
+        let movesVoiceOver = deliberate && movesVoiceOver && voiceOverEnabled()
         guard let textView, let surface else { return false }
         switch target {
         case .header:
             textView.setContentOffset(CGPoint(x: 0, y: -textView.adjustedContentInset.top), animated: false)
+            if movesVoiceOver {
+                if let first = surface.blocks.first(where: { !surface.isHidden(blockID: $0.id) }) {
+                    moveVoiceOverPosition(toBlock: first.id, in: textView, surface: surface)
+                } else {
+                    postVoiceOverLayoutChange(textView)
+                }
+            }
             return true
         case .trailer:
-            return surface.blocks.last.map { textView.scroll(toBlock: $0.id, surface: surface) } ?? false
+            guard let last = surface.blocks.last else { return false }
+            let scrolled = textView.scroll(toBlock: last.id, surface: surface)
+            if scrolled, movesVoiceOver {
+                moveVoiceOverPosition(toBlock: last.id, in: textView, surface: surface)
+            }
+            return scrolled
         case .block(let id):
             guard let entry = entries[id], let blockID = await locate(entry), self.surface === surface else {
                 return false
@@ -255,8 +274,26 @@ final class NativeDocumentNavigation {
             // The match find asked for may have been inside a fold this jump just opened: it can be
             // placed only now.
             applyHighlight()
-            return textView.scroll(toBlock: blockID, surface: surface)
+            let scrolled = textView.scroll(toBlock: blockID, surface: surface)
+            if scrolled, movesVoiceOver {
+                moveVoiceOverPosition(toBlock: blockID, in: textView, surface: surface)
+            }
+            return scrolled
         }
+    }
+
+    /// Moves VoiceOver's reading position to `blockID`'s start without making
+    /// `textView` first responder (so Reading mode never raises the keyboard)
+    /// and without writing to the replica.
+    private func moveVoiceOverPosition(toBlock blockID: String, in textView: NativeTextView, surface: NativeTextSurface)
+    {
+        guard textView.markedTextRange == nil else { return }
+        if let input = textView.inputCoordinator {
+            input.focus(at: blockID)
+        } else if let entry = surface.rangeIndex.entry(for: blockID) {
+            textView.selectedRange = NSRange(location: entry.textRange.location, length: 0)
+        }
+        postVoiceOverLayoutChange(textView)
     }
 
     private func locate(_ entry: NativeNavigationEntry) async -> String? {

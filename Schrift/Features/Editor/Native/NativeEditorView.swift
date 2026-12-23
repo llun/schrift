@@ -255,12 +255,15 @@ struct NativeEditorView: View {
                     // the canvas's frame, and `slashMenuCaretRect` answers in that same visible
                     // space, so the caret rect needs no conversion here.
                     if DocsPlatform.isMac, isEditing, let input = session.input,
-                        let query = input.slashMenuQuery, let caret = slashMenuAnchor
+                        let slash = input.slashMenu, let caret = slashMenuAnchor
                     {
                         GeometryReader { proxy in
                             let origin = NativeSlashMenuAnchor.origin(
                                 caret: caret, container: CGRect(origin: .zero, size: proxy.size))
-                            SlashMenuView(query: query, available: input.slashItems) { item in
+                            SlashMenuView(
+                                query: slash.query, available: input.slashItems,
+                                highlightedIndex: slash.highlightedIndex
+                            ) { item in
                                 input.applySlashItem(item)
                             }
                             .frame(width: NativeSlashMenuAnchor.width)
@@ -298,15 +301,18 @@ struct NativeEditorView: View {
                         VStack(spacing: 0) {
                             // The slash menu, offering only what this editor can apply;
                             // each choice is one durable type change.
-                            if let query = input.slashMenuQuery {
+                            if let slash = input.slashMenu {
                                 // On the Mac it opens at the caret instead (B14); with no caret to
                                 // anchor to, it stays here, docked above the keyboard's place.
                                 if !DocsPlatform.isMac || slashMenuAnchor == nil {
-                                    SlashMenuView(query: query, available: input.slashItems) { item in
+                                    SlashMenuView(
+                                        query: slash.query, available: input.slashItems,
+                                        highlightedIndex: slash.highlightedIndex
+                                    ) { item in
                                         input.applySlashItem(item)
                                     }
                                     .padding(.horizontal, DocsSpacing.gutter)
-                                    .padding(.bottom, DocsSpacing.space2xs)
+                                    .padding(.bottom, slash.matches.isEmpty ? 0 : DocsSpacing.space2xs)
                                 }
                             } else {
                                 NativeInlinePickerHost(input: input)
@@ -427,6 +433,7 @@ struct NativeEditorView: View {
             session.input?.onRequestLinkEdit = { linkTarget = $0 }
             session.input?.onDone = { onExitEditing?() }
             session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
+            session.input?.slashTitle = { loc[$0] }
             // On the Mac, Escape also finishes editing once no picker, table or column claims it.
             if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
             syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
@@ -448,7 +455,8 @@ struct NativeEditorView: View {
                     && openColumns == nil && openMedia == nil && openSource == nil && linkTarget == nil,
                 closesOutline: outlineClosesOutline,
                 onFindShortcut: { presentOutline(focusingFind: true) },
-                onScroll: { target in jump(target) },
+                // A find step keeps VoiceOver on the sheet's buttons, which say which match it is.
+                onScroll: { target in jump(target, movesVoiceOver: target == .header) },
                 onAppear: {
                     session.navigation.isOutlinePresented = true
                     onOutlineAppear?()
@@ -709,9 +717,13 @@ extension NativeEditorView {
     }
 
     /// A heading, a find match or the title: the reader chose where to be.
-    fileprivate func jump(_ target: EditorScrollTarget, deliberate: Bool = true) {
+    fileprivate func jump(
+        _ target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+    ) {
         session.navigation.noteDeliberateJump()
-        Task { await session.navigation.jump(to: target, deliberate: deliberate) }
+        Task {
+            await session.navigation.jump(to: target, deliberate: deliberate, movesVoiceOver: movesVoiceOver)
+        }
     }
 
     /// The "Back to top" offer after a restore, over the native text.
@@ -731,14 +743,13 @@ extension NativeEditorView {
 
     /// Uncommitted IME text is never inserted silently: the user chooses.
     fileprivate func recoveryBanner(_ recovery: ProvisionalRecovery, input: NativeInputCoordinator) -> some View {
-        VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
-            Text(
-                loc[
-                    recovery.state == .orphaned
-                        ? .native_editor_composition_orphaned : .native_editor_recovery_interrupted]
-            )
-            .font(.footnote)
-            .foregroundStyle(theme.colors.textSecondary)
+        let message = loc[
+            recovery.state == .orphaned
+                ? .native_editor_composition_orphaned : .native_editor_recovery_interrupted]
+        return VStack(alignment: .leading, spacing: DocsSpacing.spaceXS) {
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(theme.colors.textSecondary)
             Text(recovery.text)
                 .font(.body)
                 .lineLimit(3)
@@ -780,6 +791,7 @@ extension NativeEditorView {
         .background(theme.colors.surfacePage)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nativeEditor.recovery")
+        .announcedToVoiceOver(message)
     }
 }
 
@@ -1073,20 +1085,38 @@ struct NativeFormattingBar: View {
         button(id: key, label: loc[label], isOn: isOn(key), action: { input.toggleMark(key) }, glyph: glyph)
     }
 
+    static func activeColorName(for key: String, in marks: [TextMark]) -> String? {
+        guard let raw = marks.first(where: { $0.key == key }).flatMap({ NativeMark.colorName(from: $0.valueJSON) }),
+            raw != "default", NativeMark.colors.contains(raw)
+        else { return nil }
+        return raw
+    }
+
+    static func colorLabelKey(for name: String?) -> L10nKey {
+        name.flatMap { colorLabels[$0] } ?? .native_editor_color_default
+    }
+
     private func colors(_ key: String, label: L10nKey, @ViewBuilder glyph: @escaping () -> some View) -> some View {
-        MacHoverControl(label: loc[label]) { isHovered in
+        let active = Self.activeColorName(for: key, in: input.activeMarks)
+        let activeTitle = loc[Self.colorLabelKey(for: active)]
+        return MacHoverControl(label: loc[label]) { isHovered in
             Menu {
-                Button(loc[.native_editor_color_default]) { input.setColor(key, name: nil) }
+                Toggle(
+                    loc[.native_editor_color_default],
+                    isOn: Binding(get: { active == nil }, set: { _ in input.setColor(key, name: nil) })
+                )
                 ForEach(NativeMark.colors, id: \.self) { name in
-                    Button(loc[Self.colorLabels[name] ?? .native_editor_color_default]) {
-                        input.setColor(key, name: name)
-                    }
+                    Toggle(
+                        loc[Self.colorLabels[name] ?? .native_editor_color_default],
+                        isOn: Binding(get: { active == name }, set: { _ in input.setColor(key, name: name) })
+                    )
                 }
             } label: {
-                circle(isOn: isOn(key), isHovered: isHovered, glyph: glyph)
+                circle(isOn: active != nil, isHovered: isHovered, glyph: glyph)
             }
             .modifier(MacPlainMenu())
         }
+        .accessibilityValue(activeTitle)
         .accessibilityIdentifier("nativeEditor.format.\(key)")
     }
 
@@ -1134,6 +1164,7 @@ struct NativeEditorNotice: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isStaticText)
+            .announcedToVoiceOver(text)
     }
 }
 

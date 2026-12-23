@@ -95,6 +95,56 @@ final class NativeNavigationTests: NativeEditingTestCase {
         await harness.close()
     }
 
+    /// With VoiceOver running, a deliberate jump moves the selection to the
+    /// target block's start and posts `.layoutChanged` to the text view,
+    /// without raising the keyboard in reading mode or editing the document.
+    func testVoiceOverDeliberateJumpMovesSelectionWithoutRaisingKeyboardOrEditing() async throws {
+        let harness = try await makeHarness(long())
+        let window = try host(harness.view)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        harness.session.setEditing(false)
+
+        let navigation = harness.session.navigation
+        await navigation.refresh()
+        navigation.voiceOverEnabled = { true }
+        var layoutTargets: [ObjectIdentifier?] = []
+        navigation.postVoiceOverLayoutChange = { target in
+            layoutTargets.append(target.map { ObjectIdentifier($0 as AnyObject) })
+        }
+
+        let initialSelection = harness.view.selectedRange
+        let initialVector = try await unwrapped(
+            harness.session.replicaDoc { YStateEncoder.encodeStateVector($0).base64EncodedString() })
+
+        // Non-deliberate jump (live typing in Find) scrolls without moving VoiceOver or selection.
+        let nonDeliberate = await navigation.jump(to: .block(try id(navigation, "h45")), deliberate: false)
+        XCTAssertTrue(nonDeliberate)
+        XCTAssertEqual(harness.view.selectedRange, initialSelection)
+        XCTAssertTrue(layoutTargets.isEmpty)
+
+        // A find step is deliberate, but VoiceOver stays on the sheet's buttons.
+        let step = await navigation.jump(to: .block(try id(navigation, "h45")), movesVoiceOver: false)
+        XCTAssertTrue(step)
+        XCTAssertEqual(harness.view.selectedRange, initialSelection)
+        XCTAssertTrue(layoutTargets.isEmpty)
+
+        // Deliberate jump moves selection to target start and posts layoutChanged to the text view.
+        let deliberate = await navigation.jump(to: .block(try id(navigation, "h45")), deliberate: true)
+        XCTAssertTrue(deliberate)
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "h45")
+        XCTAssertEqual(
+            harness.view.selectedRange, NSRange(location: try location(harness.session, "h45", 0), length: 0))
+        XCTAssertEqual(layoutTargets, [ObjectIdentifier(harness.view)])
+        XCTAssertFalse(harness.view.isEditable)
+        XCTAssertFalse(harness.view.isFirstResponder, "reading-mode jump must not raise the keyboard")
+        XCTAssertEqual(harness.log.commands.count, 0, "jump never marks the document edited")
+        let afterVector = try await unwrapped(
+            harness.session.replicaDoc { YStateEncoder.encodeStateVector($0).base64EncodedString() })
+        XCTAssertEqual(afterVector, initialVector)
+        await harness.close()
+    }
+
     /// A find match inside a collapsed toggle unfolds it (view state only)
     /// and lands there.
     func testFindJumpIntoFoldedContentRevealsIt() async throws {
