@@ -1,0 +1,55 @@
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_a791e9d93e67fd::t_4d2900591d9bc5 39-40
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_a791e9d93e67fd::t_0d37d112d62a13 18-30,116-118,136-137,143-144
+Schrift/DesignSystem/Components/SwipeRevealGesture.swift
+  s_a791e9d93e67fd::t_2fd4302e8c2d78 241-242,295,299-300
+Schrift/DesignSystem/Components/SwipeRevealRow.swift
+  s_a791e9d93e67fd::t_5e0cd17f030829 499,506-508,555,557-562
+Schrift/DesignSystem/Tokens/DocsMotion.swift
+  s_a791e9d93e67fd::t_822eff1b8cfb09 32-45
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_a791e9d93e67fd::t_bcde2545e8af21 58-78,93,98,215,220
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_a791e9d93e67fd::t_c406b38e1de204 483,1247-1248,1250
+Schrift/Features/Editor/PagesDrawerPan.swift
+  s_a791e9d93e67fd::t_101de8736c368b 89-100,470,490-492,494,527,532,534-536,542,546,551,583,585-588,610-612,615-617
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_a791e9d93e67fd::t_280cccecf96a6e 3-12,83-87,93-95,98-101,179,189-190,316-319,341-343
+Schrift/Features/Profile/AttachmentsScreen.swift
+  s_a791e9d93e67fd::t_2fc11cb73d2a1e 46
+Schrift/Features/Share/ShareSheetView.swift
+  s_a791e9d93e67fd::t_485f4585b227a5 58-91,153-155,160,271-274,293,309-314,335-338,340,346-367,369-370,382-384,390-394,406-408,441-448,451-525,528-529,542
+Schrift/Features/Share/ShareViewModel.swift
+  s_a791e9d93e67fd::t_d29edaf1350cd3 19-32,34-36,70,84,86-88,98
+SchriftTests/DesignSystem/Components/ShareMemberRowTests.swift
+  s_a791e9d93e67fd::t_9a9151bfd5f262 30-48
+SchriftTests/DesignSystem/Tokens/DocsMotionTests.swift
+  s_a791e9d93e67fd::t_2cfa71f1882572 25-44
+SchriftTests/Features/Editor/AttachmentCardViewTests.swift
+  s_a791e9d93e67fd::t_d5a3978859bce2 99-112
+SchriftTests/Features/Editor/PagesDrawerPanTests.swift
+  s_a791e9d93e67fd::t_ce682327929004 122-138
+SchriftTests/Features/Editor/PagesTreeDrawerTests.swift
+  s_a791e9d93e67fd::t_86f3b9c644b61c 169-183
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_a791e9d93e67fd::t_da971318d61987 84-86,88,92-130
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_a791e9d93e67fd::t_56fe55c3589cf6 212-244,387-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "65e6473f49160b302f117f940e4c8220fb9e3166",
+  "prompts": {},
+  "sessions": {
+    "s_a791e9d93e67fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec88dfd8-efb9-42aa-972a-804469d44a65",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
