@@ -51,4 +51,22 @@ final class EditorLoadingPlaceholderTests: XCTestCase {
 
         XCTAssertLessThan(size.width, screen.width / 2)
     }
+
+    func testKnownTitlePlaceholderFillsPhoneAndWideProposals() {
+        let placeholder = EditorLoadingPlaceholder(title: "Q3 Planning", reach: .restricted)
+        XCTAssertEqual(placeholder.resolvedKnownTitle, "Q3 Planning")
+        XCTAssertNil(EditorLoadingPlaceholder(title: "   ", reach: .restricted).resolvedKnownTitle)
+        XCTAssertNil(EditorLoadingPlaceholder().resolvedKnownTitle)
+
+        let phoneSize = measuredSize(of: placeholder)
+        XCTAssertEqual(phoneSize.width, screen.width, accuracy: 1)
+        XCTAssertEqual(phoneSize.height, screen.height, accuracy: 1)
+
+        let wide = CGSize(width: 1200, height: 874)
+        let wideSize = UIHostingController(
+            rootView: placeholder.environment(LocalizationStore(userDefaults: defaults))
+        ).sizeThatFits(in: wide)
+        XCTAssertEqual(wideSize.width, wide.width, accuracy: 1)
+        XCTAssertEqual(wideSize.height, wide.height, accuracy: 1)
+    }
 }

@@ -21,6 +21,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
     /// The surface whose fold state decides which paragraphs are laid out.
     weak var surface: NativeTextSurface? {
         didSet {
+            guard surface !== oldValue else { return }
             connectAspectRatios()
             connectDocumentTitle()
         }
@@ -319,14 +320,27 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         layout.textViewportLayoutController.layoutViewport()
     }
 
+    private var documentTitleStorage: (@MainActor (UUID) -> String?)?
+
     /// Cached title resolver for linked document chips, wired from the editor view model.
     var documentTitle: (@MainActor (UUID) -> String?)? {
-        didSet { connectDocumentTitle() }
+        get { documentTitleStorage }
+        set { setDocumentTitle(newValue, refresh: true) }
+    }
+
+    /// Installs `provider` on the controls and surface, refreshing attachment geometry only when
+    /// `refresh` is true so keystroke-driven SwiftUI updates do not re-walk storage.
+    func setDocumentTitle(_ provider: (@MainActor (UUID) -> String?)?, refresh: Bool) {
+        documentTitleStorage = provider
+        surface?.documentTitle = provider
+        if refresh, provider != nil {
+            surface?.refreshAttachmentGeometry()
+        }
     }
 
     private func connectDocumentTitle() {
-        surface?.documentTitle = documentTitle
-        if documentTitle != nil {
+        surface?.documentTitle = documentTitleStorage
+        if documentTitleStorage != nil {
             surface?.refreshAttachmentGeometry()
         }
     }

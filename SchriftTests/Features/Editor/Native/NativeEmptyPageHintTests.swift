@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftUI
 import UIKit
 import XCTest
@@ -220,5 +221,90 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             view.emptyHintLabel.frame.maxX,
             view.bounds.width - view.textContainerInset.right - view.textContainer.lineFragmentPadding,
             accuracy: 0.5)
+    }
+
+    /// Scroll frames run `NativeTextView.layoutSubviews -> onGeometry -> layoutAccessoryViews`.
+    /// Header and footer must not be re-measured with `sizeThatFits` on scrolls, while footer
+    /// repositioning, width changes, content growth (including internal SwiftUI growth) and
+    /// Dynamic Type changes still relayout.
+    func testCanvasAccessoryLayoutSkipsSizeThatFitsOnScrollAndRemeasuresOnChanges() async throws {
+        let harness = try await makeHarness(state: Self.emptyUpdate)
+        addTeardownBlock { await harness.close() }
+        let textView = harness.view
+        let controller = NativeCanvasViewController(textView: textView)
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        let headerModel = GrowingHeaderModel(height: 60)
+        controller.updateAccessories(
+            header: AnyView(GrowingHeaderView(model: headerModel)),
+            footer: AnyView(Text("Subpages").frame(height: 80)),
+            onScrollInteraction: nil)
+        controller.view.layoutIfNeeded()
+
+        let headerAfterMount = controller.headerMeasureCount
+        let footerAfterMount = controller.footerMeasureCount
+        XCTAssertEqual(headerAfterMount, 1)
+        XCTAssertEqual(footerAfterMount, 1)
+
+        for step in 1...5 {
+            textView.contentOffset.y = CGFloat(step * 40)
+            textView.onGeometry?()
+        }
+        XCTAssertEqual(controller.headerMeasureCount, headerAfterMount, "scrolling must not re-measure header")
+        XCTAssertEqual(controller.footerMeasureCount, footerAfterMount, "scrolling must not re-measure footer")
+
+        textView.contentSize = CGSize(width: 390, height: 1200)
+        textView.onGeometry?()
+        let footer = try XCTUnwrap(textView.footerAccessoryView)
+        XCTAssertEqual(footer.frame.minY, 1200, accuracy: 0.5, "footer repositions as contentSize changes")
+        XCTAssertEqual(controller.headerMeasureCount, headerAfterMount)
+        XCTAssertEqual(controller.footerMeasureCount, footerAfterMount)
+
+        // Internal SwiftUI header growth (wrapped title, presence pill) relayouts without updateAccessories.
+        let topInsetBeforeGrow = textView.contentInset.top
+        headerModel.height = 140
+        await waitUntil(timeout: 5) {
+            controller.view.layoutIfNeeded()
+            return controller.headerMeasureCount > headerAfterMount
+                && textView.contentInset.top > topInsetBeforeGrow + 40
+        }
+
+        // Width change re-measures both header and footer.
+        let headerBeforeResize = controller.headerMeasureCount
+        let footerBeforeResize = controller.footerMeasureCount
+        window.frame = CGRect(x: 0, y: 0, width: 520, height: 800)
+        controller.view.frame = window.bounds
+        controller.view.layoutIfNeeded()
+        XCTAssertGreaterThan(controller.headerMeasureCount, headerBeforeResize)
+        XCTAssertGreaterThan(controller.footerMeasureCount, footerBeforeResize)
+
+        // Dynamic Type trait change re-measures both header and footer.
+        let headerBeforeTraits = controller.headerMeasureCount
+        let footerBeforeTraits = controller.footerMeasureCount
+        controller.traitOverrides.preferredContentSizeCategory = .accessibilityExtraLarge
+        controller.view.layoutIfNeeded()
+        await waitUntil(timeout: 5) {
+            controller.headerMeasureCount > headerBeforeTraits && controller.footerMeasureCount > footerBeforeTraits
+        }
+    }
+}
+
+@MainActor
+@Observable
+private final class GrowingHeaderModel {
+    var height: CGFloat
+    init(height: CGFloat) { self.height = height }
+}
+
+private struct GrowingHeaderView: View {
+    let model: GrowingHeaderModel
+    var body: some View {
+        Color.clear.frame(height: model.height)
     }
 }

@@ -52,6 +52,8 @@ final class EditorViewModel {
     /// Titles primed by native page-link picks, keyed by signed-in owner so one
     /// account's primed titles are never visible after switching accounts.
     @ObservationIgnored private var recordedNativeDocumentTitles: [UUID: [UUID: String]] = [:]
+    /// Bumped when `recordedNativeDocumentTitles` changes so open native editors refresh link chips.
+    private(set) var recordedNativeDocumentTitlesRevision = 0
 
     let client: DocsAPIClient
     let documentID: UUID
@@ -1065,6 +1067,33 @@ final class EditorViewModel {
         }
     }
 
+    /// Snapshot of every source `cachedDocumentTitle(for:)` reads, so the native
+    /// editor refreshes page-link chip titles only when one of them changes.
+    struct DocumentTitleVersion: Equatable {
+        struct SubpageTitle: Equatable {
+            let id: UUID
+            let title: String?
+        }
+
+        let documentTitle: String
+        let subpages: [SubpageTitle]?
+        let signedInUserID: UUID?
+        let recordedTitlesRevision: Int
+        let listCacheRevision: UInt64
+        let childrenCacheRevision: UInt64
+    }
+
+    var documentTitleVersion: DocumentTitleVersion {
+        _ = DocumentListCacheObserver.shared.revision
+        return DocumentTitleVersion(
+            documentTitle: title,
+            subpages: subpages?.map { DocumentTitleVersion.SubpageTitle(id: $0.id, title: $0.title) },
+            signedInUserID: signedInUserID,
+            recordedTitlesRevision: recordedNativeDocumentTitlesRevision,
+            listCacheRevision: DocumentCacheStore.changeRevision,
+            childrenCacheRevision: DocumentChildrenCacheStore.changeRevision)
+    }
+
     /// Primes an in-memory title for a page picked in the native `[[` or slash
     /// picker under the signed-in owner so its chip renders immediately without
     /// leaking across accounts.
@@ -1072,7 +1101,10 @@ final class EditorViewModel {
         guard let ownerUserID = signedInUser.userID,
             let safeTitle = NativeInlineObject.clippedNonEmptyDisplayText(title)
         else { return }
-        recordedNativeDocumentTitles[ownerUserID, default: [:]][targetID] = safeTitle
+        if recordedNativeDocumentTitles[ownerUserID]?[targetID] != safeTitle {
+            recordedNativeDocumentTitles[ownerUserID, default: [:]][targetID] = safeTitle
+            recordedNativeDocumentTitlesRevision &+= 1
+        }
     }
 
     /// Cached title for a linked document within this account's known scope

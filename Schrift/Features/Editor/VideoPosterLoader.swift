@@ -187,6 +187,7 @@ final class VideoPosterLoader {
         revision += 1
     }
 
+    /// Memory-only accessor: cold disk reads happen off the main actor inside `loadIfNeeded(_:allowsNetwork:)`.
     func poster(for url: URL) -> UIImage? {
         guard let scope = resolvedScope(), isFetchableImageURL(url) else { return nil }
         let key = Key(scope: scope, url: url)
@@ -197,12 +198,7 @@ final class VideoPosterLoader {
             }
             return image
         }
-        guard let fileURL = cache.cachedFileURL(forKey: Self.posterKey(for: url), scope: scope),
-            let data = try? Data(contentsOf: fileURL),
-            let image = displayedImage(from: data)
-        else { return nil }
-        storeInMemory(image, bytes: data.count, for: key)
-        return image
+        return nil
     }
 
     func posterAspectRatio(for url: URL) -> CGFloat? {
@@ -311,6 +307,26 @@ final class VideoPosterLoader {
         if Task.isCancelled || resolvedScope() != scope { return nil }
         if let cached = poster(for: url) { return cached }
 
+        // Priority 0: cold poster already on disk, read and decoded off the main actor.
+        let cache = self.cache
+        let posterKey = Self.posterKey(for: url)
+        let diskLoaded: (image: UIImage, bytes: Int)? = await Task.detached {
+            guard let fileURL = cache.cachedFileURL(forKey: posterKey, scope: scope) else { return nil }
+            guard let data = try? Data(contentsOf: fileURL),
+                imageDataIsWithinLimits(data),
+                let image = displayedImage(from: data)
+            else {
+                cache.remove(forKey: posterKey, scope: scope)
+                return nil
+            }
+            return (image, data.count)
+        }.value
+        if Task.isCancelled || resolvedScope() != scope { return nil }
+        if let diskLoaded {
+            storeInMemory(diskLoaded.image, bytes: diskLoaded.bytes, for: key)
+            return diskLoaded.image
+        }
+
         // Priority 1: local file already in AttachmentCacheStore (checks even if
         // oversizeSkipped/failedPosters was recorded earlier, so post-QuickLook >20 MB videos recover).
         if let display = parseAttachmentLink("[video](\(url.absoluteString))", serverOrigin: scope.serverOrigin),
@@ -409,17 +425,33 @@ final class VideoPosterLoader {
             await extractPoster(fileURL, mimeType)
         }
         guard !Task.isCancelled, resolvedScope() == scope else { return nil }
-        guard let jpegData, let image = displayedImage(from: jpegData) else {
+        guard let jpegData else {
             failedPosters.insert(key)
             return nil
         }
-        guard resolvedScope() == scope else { return nil }
+        let image = await Task.detached { displayedImage(from: jpegData) }.value
+        guard !Task.isCancelled, resolvedScope() == scope else { return nil }
+        guard let image else {
+            failedPosters.insert(key)
+            return nil
+        }
         if let payload = attachmentCachePayload {
             _ = attachmentCache.store(payload.data, for: payload.display, ifGeneration: payload.generation)
         }
+        let cache = self.cache
+        let posterKey = Self.posterKey(for: url)
+        let cacheGeneration = cache.generation
+        let storedFile = await Task.detached {
+            cache.store(jpegData, forKey: posterKey, scope: scope, verifiedDecoded: true, ifGeneration: cacheGeneration)
+        }.value
+        guard !Task.isCancelled, resolvedScope() == scope else {
+            if storedFile != nil {
+                await Task.detached { cache.remove(forKey: posterKey, scope: scope) }.value
+            }
+            return nil
+        }
         oversizeSkipped.remove(key)
         failedPosters.remove(key)
-        _ = cache.store(jpegData, forKey: Self.posterKey(for: url), scope: scope)
         storeInMemory(image, bytes: jpegData.count, for: key)
         return image
     }

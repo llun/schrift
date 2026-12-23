@@ -575,32 +575,72 @@ struct EditorLoadingPlaceholder: View {
     /// Fixed rhythm, like `SkeletonList`'s, so the placeholder doesn't reshuffle on redraw.
     static let bodyLineFractions: [CGFloat] = [1, 0.92, 0.97, 0.6]
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
-            VStack(alignment: .leading, spacing: EditorDocumentHeaderMetrics.titleToMetadataSpacing) {
-                SkeletonLine(fraction: 0.62, height: 28)
-                HStack(spacing: DocsSpacing.spaceXS) {
-                    Skeleton(width: 76, height: 20, cornerRadius: DocsRadius.pill)
-                    Skeleton(width: 92, height: 11)
-                }
-                .frame(
-                    minHeight: EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: DocsPlatform.isMac),
-                    alignment: .leading)
-            }
-            .padding(
-                .bottom,
-                EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
-                    - EditorBlockMetrics.blockSpacing)
+    /// Known document title when opened from a list. Non-empty titles render the real
+    /// `EditorDocumentHeader` so the title does not flash to a skeleton bar and back.
+    var title: String? = nil
+    var reach: LinkReach = .restricted
 
-            ForEach(Array(Self.bodyLineFractions.enumerated()), id: \.offset) { _, fraction in
-                SkeletonLine(fraction: fraction, height: 13)
+    var resolvedKnownTitle: String? {
+        guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return title
+    }
+
+    var body: some View {
+        let knownTitle = resolvedKnownTitle
+        let content = VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
+            if let knownTitle {
+                EditorDocumentHeader(
+                    title: knownTitle, onEditTitle: nil, reach: reach, peers: []
+                ) {
+                    Skeleton(width: 92, height: 11)
+                        .accessibilityHidden(true)
+                }
+                .padding(
+                    .bottom,
+                    EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                        - EditorBlockMetrics.blockSpacing)
+
+                VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
+                    ForEach(Array(Self.bodyLineFractions.enumerated()), id: \.offset) { _, fraction in
+                        SkeletonLine(fraction: fraction, height: 13)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(loc[.common_loading])
+            } else {
+                VStack(alignment: .leading, spacing: EditorDocumentHeaderMetrics.titleToMetadataSpacing) {
+                    SkeletonLine(fraction: 0.62, height: 28)
+                    HStack(spacing: DocsSpacing.spaceXS) {
+                        Skeleton(width: 76, height: 20, cornerRadius: DocsRadius.pill)
+                        Skeleton(width: 92, height: 11)
+                    }
+                    .frame(
+                        minHeight: EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: DocsPlatform.isMac),
+                        alignment: .leading)
+                }
+                .padding(
+                    .bottom,
+                    EditorDocumentHeaderMetrics.headerToBodySpacing(mac: DocsPlatform.isMac)
+                        - EditorBlockMetrics.blockSpacing)
+
+                ForEach(Array(Self.bodyLineFractions.enumerated()), id: \.offset) { _, fraction in
+                    SkeletonLine(fraction: fraction, height: 13)
+                }
             }
         }
         .padding(.horizontal, EditorBlockMetrics.gutter)
         .padding(.top, EditorDocumentHeaderMetrics.topPadding(mac: DocsPlatform.isMac))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .readingColumn()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(loc[.common_loading])
+
+        if knownTitle != nil {
+            content
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(loc[.common_loading])
+        }
     }
 }
 
@@ -619,6 +659,11 @@ private struct SkeletonLine: View {
 
 #Preview("Loading placeholder") {
     EditorLoadingPlaceholder()
+        .environment(LocalizationStore())
+}
+
+#Preview("Loading placeholder, known title") {
+    EditorLoadingPlaceholder(title: "Q3 Planning", reach: .restricted)
         .environment(LocalizationStore())
 }
 

@@ -1908,6 +1908,98 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         XCTAssertLessThanOrEqual(chipValue.utf16.count, 10_000 + 1)
         XCTAssertTrue(chipValue.hasSuffix("…"))
     }
+
+    /// Keystrokes bump `session.presentationRevision` and re-run `NativeTextCanvas.updateUIViewController`,
+    /// which passes a fresh closure to `blockControls`. That must not re-walk storage or call
+    /// `cachedDocumentTitle(for:)`, while renaming a linked document in the cached lists still updates
+    /// the page-link chip.
+    func testKeystrokesDoNotRefreshLinkedDocumentTitlesUntilTitleSourcesChange() async throws {
+        let ownerID = UUID(uuidString: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")!
+        let targetID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+        let (viewModel, _, listCache, _) = makeViewModel(title: "Current Page", userID: ownerID)
+        listCache.saveRecentDocuments([makeDocument(id: targetID, title: "Original Title")], fetchedFor: ownerID)
+
+        let state = try makeYDocState { tx, group in
+            var after: YItem?
+            try insertContainer(
+                tx, into: group, after: &after, id: "p1", node: "paragraph",
+                children: [
+                    .text("See "),
+                    .inline(
+                        .interlink(docID: targetID.uuidString, blockID: nil, title: nil, disabled: false, trigger: "/")),
+                    .text(" hello"),
+                ])
+        }
+        let harness = try await makeHarness(state: state)
+        addTeardownBlock { await harness.close() }
+
+        let probe = DocumentTitleProbe()
+        let host = UIHostingController(
+            rootView: LinkedTitleRefreshHost(session: harness.session, viewModel: viewModel, probe: probe)
+                .environment(LocalizationStore())
+        )
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return self.inlineAttachments(in: harness.view.textStorage).first?.1.content.displayLabel
+                == "Original Title"
+        }
+        // Seen only by a walk that no title source asked for. The outline looks titles up too, so
+        // counting lookups would not tell the two apart.
+        probe.unannouncedTitle = "Unannounced"
+
+        let end = max(0, harness.view.textStorage.length - 1)
+        harness.view.selectedRange = NSRange(location: end, length: 0)
+        let revisionBefore = harness.session.presentationRevision
+        harness.view.insertText("!")
+        await harness.settle()
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        XCTAssertGreaterThan(harness.session.presentationRevision, revisionBefore)
+        XCTAssertEqual(
+            inlineAttachments(in: harness.view.textStorage).first?.1.content.displayLabel, "Original Title",
+            "ordinary keystrokes must not re-resolve linked titles")
+
+        probe.unannouncedTitle = nil
+
+        listCache.saveRecentDocuments([makeDocument(id: targetID, title: "Renamed Title")], fetchedFor: ownerID)
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return self.inlineAttachments(in: harness.view.textStorage).first?.1.content.displayLabel
+                == "Renamed Title"
+        }
+    }
+}
+
+@MainActor
+private final class DocumentTitleProbe {
+    var unannouncedTitle: String?
+}
+
+private struct LinkedTitleRefreshHost: View {
+    let session: NativeEditorSession
+    let viewModel: EditorViewModel
+    let probe: DocumentTitleProbe
+
+    var body: some View {
+        NativeEditorView(
+            session: session,
+            title: viewModel.title,
+            serverOrigin: "https://docs.example",
+            documentTitle: { [viewModel, probe] id in
+                probe.unannouncedTitle ?? viewModel.cachedDocumentTitle(for: id)
+            },
+            documentTitleVersion: viewModel.documentTitleVersion,
+            showsStandaloneChrome: false
+        )
+    }
 }
 
 /// A keyboard that types its next key (`pending`) from `textDidChange`: the key arrives

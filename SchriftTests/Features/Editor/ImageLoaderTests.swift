@@ -501,4 +501,17 @@ import XCTest
         XCTAssertEqual(subject.state(for: url), .failed)
         XCTAssertEqual(log.methods.count, count + 1)
     }
+
+    func testOffMainStoreEnforcesByteLimitAndMarksFailed() async {
+        let log = RequestRecorder()
+        stub(log: log)
+        let tinyCache = ImageCacheStore(directory: directory, countLimit: 1, byteLimit: 16)
+        let subject = loader(cache: tinyCache)
+
+        let result = await subject.loadIfNeeded(url)
+
+        XCTAssertNil(result)
+        XCTAssertEqual(subject.state(for: url), .failed)
+        XCTAssertNil(tinyCache.cachedFileURL(for: url, scope: scope!))
+    }
 }

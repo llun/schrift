@@ -735,17 +735,20 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
     }
 
     /// Dynamic Type changes invalidate presentation only, never the replica.
-    func updatePresentation(traits: UITraitCollection, labels: NativeEditorLabels) {
+    /// Returns true when presentation changed (applied now or queued for composition end).
+    @discardableResult
+    func updatePresentation(traits: UITraitCollection, labels: NativeEditorLabels) -> Bool {
         let next = NativeTextPresentation(contentSize: traits.preferredContentSizeCategory, labels: labels)
         // Keep this ahead of every mutation, including replacing cached inputs:
         // selection-driven SwiftUI updates must leave TextKit interactions alone.
-        guard presentation != next else { return }
+        guard presentation != next else { return false }
         // A restyle is a programmatic storage edit and would cancel marked text.
         guard !holdsComposition else {
             pendingPresentation = (traits, labels)
-            return
+            return true
         }
         applyPresentation(traits, labels: labels)
+        return true
     }
 
     private func applyPresentation(_ traits: UITraitCollection, labels: NativeEditorLabels) {

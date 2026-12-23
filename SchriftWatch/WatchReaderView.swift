@@ -9,6 +9,7 @@ struct WatchReaderView: View {
     let documentID: UUID
     let store: WatchSnapshotStore
     let localization: LocalizationStore
+    @State private var parseCache = WatchReaderParseCache()
 
     var body: some View {
         ScrollView {
@@ -17,11 +18,10 @@ struct WatchReaderView: View {
                     .font(.headline)
                     .foregroundStyle(WatchPalette.title)
                 if let markdown = document?.markdown {
-                    let lines = watchReaderLines(parseEditorBlocks(markdown), labels: labels)
-                    let ordinals = checklistOrdinals(lines)
-                    let itemCount = ordinals.compactMap { $0 }.count
-                    ForEach(lines.indices, id: \.self) { index in
-                        lineView(lines[index], ordinal: ordinals[index], itemCount: itemCount)
+                    let parsed = parseCache.document(
+                        markdown: markdown, language: localization.language, labels: labels)
+                    ForEach(parsed.lines.indices, id: \.self) { index in
+                        lineView(parsed.lines[index], itemCount: parsed.checklistItemCount)
                     }
                     Text(syncedText)
                         .font(.caption2)
@@ -75,17 +75,6 @@ struct WatchReaderView: View {
         .padding(.top, 24)
     }
 
-    /// Each checklist line's index among the document's checklist items, the
-    /// ordinal a tick carries; nil for every other line.
-    private func checklistOrdinals(_ lines: [WatchReaderLine]) -> [Int?] {
-        var next = 0
-        return lines.map { line in
-            guard case .checklist = line.kind else { return nil }
-            defer { next += 1 }
-            return next
-        }
-    }
-
     private func pendingTick(ordinal: Int, text: String) -> WatchTick? {
         store.pendingTicks.first {
             $0.documentID == documentID && $0.ordinal == ordinal && $0.text == text
@@ -93,16 +82,17 @@ struct WatchReaderView: View {
     }
 
     @ViewBuilder
-    private func lineView(_ line: WatchReaderLine, ordinal: Int?, itemCount: Int) -> some View {
+    private func lineView(_ parsed: WatchParsedLine, itemCount: Int) -> some View {
+        let line = parsed.line
         Group {
             switch line.kind {
             case .heading(let level):
-                Text(inline(line.text))
+                Text(parsed.attributedText)
                     .font(headingFont(level))
                     .foregroundStyle(WatchPalette.title)
                     .accessibilityAddTraits(.isHeader)
             case .paragraph:
-                Text(inline(line.text))
+                Text(parsed.attributedText)
                     .font(.body)
                     .foregroundStyle(WatchPalette.title)
             case .bullet, .numbered:
@@ -110,18 +100,18 @@ struct WatchReaderView: View {
                     Text(line.prefix ?? "")
                         .font(.body)
                         .foregroundStyle(WatchPalette.title)
-                    Text(inline(line.text))
+                    Text(parsed.attributedText)
                         .font(.body)
                         .foregroundStyle(WatchPalette.title)
                 }
             case .checklist(let checked):
-                checklistLine(line, checked: checked, ordinal: ordinal, itemCount: itemCount)
+                checklistLine(parsed, checked: checked, itemCount: itemCount)
             case .quote:
                 HStack(alignment: .top, spacing: 6) {
                     RoundedRectangle(cornerRadius: 1, style: .continuous)
                         .fill(WatchPalette.glyph)
                         .frame(width: 2)
-                    Text(inline(line.text))
+                    Text(parsed.attributedText)
                         .font(.body)
                         .foregroundStyle(WatchPalette.age)
                 }
@@ -156,10 +146,9 @@ struct WatchReaderView: View {
     /// tick; a pending tick shows a small schedule glyph and says so to VoiceOver.
     /// A done item is struck through.
     @ViewBuilder
-    private func checklistLine(
-        _ line: WatchReaderLine, checked: Bool, ordinal: Int?, itemCount: Int
-    ) -> some View {
-        let text = spokenText(line.text)
+    private func checklistLine(_ parsed: WatchParsedLine, checked: Bool, itemCount: Int) -> some View {
+        let text = parsed.spokenText
+        let ordinal = parsed.checklistOrdinal
         let pending = ordinal.flatMap { pendingTick(ordinal: $0, text: text) }
         let shown = pending?.checked ?? checked
         let state = shown ? labels.checked : labels.unchecked
@@ -172,7 +161,7 @@ struct WatchReaderView: View {
                 size: 18, scales: true
             )
             .foregroundStyle(shown ? WatchPalette.glyph : WatchPalette.age)
-            Text(inline(line.text))
+            Text(parsed.attributedText)
                 .font(.body)
                 .foregroundStyle(WatchPalette.title)
                 .strikethrough(shown)
@@ -206,15 +195,6 @@ struct WatchReaderView: View {
         case 2: return .headline
         default: return .subheadline.weight(.bold)
         }
-    }
-
-    /// Inline markdown (bold, italic, code, links) with its syntax hidden; plain
-    /// text when the parser rejects it.
-    private func inline(_ text: String) -> AttributedString {
-        (try? AttributedString(
-            markdown: text,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
     }
 }
 

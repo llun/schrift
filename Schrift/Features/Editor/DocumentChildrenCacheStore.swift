@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// One document's cached children list (sub pages), keyed externally by the
 /// parent's UUID. `syncedAt` is the wall-clock of the fetch that produced it
@@ -30,6 +31,9 @@ final class DocumentChildrenCacheStore {
     /// build one over `.standard`): it memoizes the decode of whatever bytes were last read, so
     /// a write by any of them is seen by all — see `DecodedBlobMemo`.
     private static let memo = DecodedBlobMemo<[UUID: CachedChildrenEntry]>()
+    /// Monotonic counter bumped on every write or wipe so readers can detect children-list updates.
+    private static let writeRevision = Mutex<UInt64>(0)
+    static var changeRevision: UInt64 { writeRevision.withLock { $0 } }
 
     private let userDefaults: UserDefaults
     /// The server this store reads and writes for (`siteOrigin`, the same value as `client.serverOrigin`).
@@ -123,6 +127,8 @@ final class DocumentChildrenCacheStore {
     func removeAll() {
         guard !serverOrigin.isEmpty else { return }
         userDefaults.removeObject(forKey: key)
+        Self.writeRevision.withLock { $0 &+= 1 }
+        DocumentListCacheObserver.noteWrite()
     }
 
     private func loadEntries() -> [UUID: CachedChildrenEntry] {
@@ -149,5 +155,7 @@ final class DocumentChildrenCacheStore {
             }
         }
         userDefaults.set(data, forKey: key)
+        Self.writeRevision.withLock { $0 &+= 1 }
+        DocumentListCacheObserver.noteWrite()
     }
 }

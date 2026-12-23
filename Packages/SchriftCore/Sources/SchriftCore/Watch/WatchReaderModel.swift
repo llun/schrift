@@ -101,6 +101,99 @@ public func spokenText(_ markdown: String) -> String {
     return String(parsed.characters)
 }
 
+/// Inline markdown (bold, italic, code, links) with its syntax hidden; plain
+/// text when the parser rejects it.
+public func watchInlineAttributedText(_ text: String) -> AttributedString {
+    (try? AttributedString(
+        markdown: text,
+        options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+        ?? AttributedString(text)
+}
+
+/// A parsed watch reader line with its inline `AttributedString`, spoken text and
+/// checklist ordinal precomputed once per `(markdown, language)` so checklist ticks
+/// re-evaluate only tick state.
+public struct WatchParsedLine: Equatable, Sendable {
+    public let line: WatchReaderLine
+    public let attributedText: AttributedString
+    public let spokenText: String
+    /// Index among the document's checklist items; nil for every other line.
+    public let checklistOrdinal: Int?
+}
+
+/// The parsed representation of a watch reader document for one `(markdown, language)`.
+public struct WatchParsedDocument: Equatable, Sendable {
+    public let lines: [WatchParsedLine]
+    public let checklistItemCount: Int
+}
+
+/// Parses Markdown blocks, inline `AttributedString`s, spoken checklist text and
+/// checklist ordinals in one pass.
+public func watchParsedDocument(markdown: String, labels: WatchReaderLabels) -> WatchParsedDocument {
+    let readerLines = watchReaderLines(parseEditorBlocks(markdown), labels: labels)
+    var nextOrdinal = 0
+    let parsedLines = readerLines.map { line -> WatchParsedLine in
+        switch line.kind {
+        case .heading, .paragraph, .bullet, .numbered, .quote:
+            return WatchParsedLine(
+                line: line,
+                attributedText: watchInlineAttributedText(line.text),
+                spokenText: line.text,
+                checklistOrdinal: nil)
+        case .checklist:
+            let attributed = watchInlineAttributedText(line.text)
+            let ordinal = nextOrdinal
+            nextOrdinal += 1
+            return WatchParsedLine(
+                line: line,
+                attributedText: attributed,
+                spokenText: String(attributed.characters),
+                checklistOrdinal: ordinal)
+        case .code, .divider, .media, .unknown:
+            return WatchParsedLine(
+                line: line,
+                attributedText: AttributedString(line.text),
+                spokenText: line.text,
+                checklistOrdinal: nil)
+        }
+    }
+    return WatchParsedDocument(lines: parsedLines, checklistItemCount: nextOrdinal)
+}
+
+/// Memoizes `watchParsedDocument` by `(markdown, language)` so tapping a checklist item
+/// on the watch only re-evaluates tick state instead of re-parsing the entire document.
+public final class WatchReaderParseCache {
+    public struct Key: Equatable, Sendable {
+        public let markdown: String
+        public let language: AppLanguage
+
+        public init(markdown: String, language: AppLanguage) {
+            self.markdown = markdown
+            self.language = language
+        }
+    }
+
+    private var cachedKey: Key?
+    private var cachedDocument: WatchParsedDocument?
+    public private(set) var parseCount = 0
+
+    public init() {}
+
+    public func document(
+        markdown: String, language: AppLanguage, labels: WatchReaderLabels
+    ) -> WatchParsedDocument {
+        let key = Key(markdown: markdown, language: language)
+        if cachedKey == key, let cachedDocument {
+            return cachedDocument
+        }
+        let parsed = watchParsedDocument(markdown: markdown, labels: labels)
+        cachedKey = key
+        cachedDocument = parsed
+        parseCount += 1
+        return parsed
+    }
+}
+
 /// The reader's footer: how long ago the iPhone sent the snapshot, in the
 /// caller's localized `format` ("Synced %@ from iPhone").
 public func watchReaderSyncedText(syncedAt: Date, now: Date, locale: Locale, format: String) -> String {
