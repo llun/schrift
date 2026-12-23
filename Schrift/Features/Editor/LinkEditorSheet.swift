@@ -113,6 +113,7 @@ struct LinkEditorSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(theme.colors.surfacePage)
     }
 }
 

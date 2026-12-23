@@ -275,7 +275,8 @@ struct MainTabView: View {
                     serverHost: serverHost,
                     // The origin the app already derived for the image gate
                     // — no second source of truth for where the server is.
-                    serverURL: URL(string: serverOrigin)
+                    serverURL: URL(string: serverOrigin),
+                    onRetry: { Task { await profileViewModel.load() } }
                 )
             case .attachments:
                 AttachmentsScreen(

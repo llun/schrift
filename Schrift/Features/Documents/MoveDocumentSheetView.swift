@@ -54,21 +54,30 @@ struct MoveDocumentSheetView: View {
             SheetHeader(title: loc[.move_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 
             if let errorKey = viewModel.errorKey {
-                Text(loc[errorKey])
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, DocsSpacing.gutter)
-                    .padding(.bottom, DocsSpacing.spaceXS)
+                HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
+                    Text(loc[errorKey])
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.danger)
+                    Spacer(minLength: 0)
+                    // Only a failed load has a load to repeat: a refused move is retried by
+                    // picking another destination, which the list below still offers.
+                    if errorKey == .move_error_load {
+                        DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                            Task { await viewModel.loadDestinations() }
+                        }
+                    }
+                }
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.bottom, DocsSpacing.spaceXS)
             }
 
             ScrollView {
                 VStack(spacing: 0) {
-                    // A spinner while the first load is in flight or a move is being sent —
+                    // A spinner while a load is in flight or a move is being sent —
                     // the body renders before `.task` runs, so without it the empty state
                     // flashes on every open, and an in-flight move would otherwise read as a
                     // frozen sheet.
-                    if !viewModel.hasLoaded || viewModel.isMoving {
+                    if !viewModel.hasLoaded || viewModel.isLoading || viewModel.isMoving {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .padding(.top, DocsSpacing.spaceMD)
@@ -107,6 +116,7 @@ struct MoveDocumentSheetView: View {
             }
         }
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .task { await viewModel.loadDestinations() }
     }
 

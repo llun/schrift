@@ -245,6 +245,43 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.results.map(\.title), ["Roadmap"])
     }
 
+    /// Return after a failed search asks again — the failure left no rows to come back to —
+    /// and still records the term.
+    func testReturnAsksAgainAfterAFailedSearch() async {
+        let viewModel = makeViewModel()
+        viewModel.query = "Roadmap"
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        await viewModel.search()
+        XCTAssertEqual(viewModel.errorKey, .search_error_search)
+
+        let body = Self.paginatedFixture(
+            id: "11111111-1111-4111-8111-111111111111", title: "Roadmap", isFavorite: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        await viewModel.submitSearch()
+
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.results.map(\.title), ["Roadmap"])
+        XCTAssertEqual(viewModel.recentSearches, ["Roadmap"])
+    }
+
+    /// Return without a failure only records the term: the rows on screen are the query's own.
+    func testReturnWithoutAFailureSendsNothing() async {
+        let viewModel = makeViewModel()
+        viewModel.query = "Roadmap"
+
+        await viewModel.submitSearch()
+
+        XCTAssertNil(MockURLProtocol.lastRequest, "no request: there was no failure to repeat")
+
+        // A refused delete is not the search's failure: searching again would only hide it.
+        viewModel.errorKey = .options_error_delete
+        await viewModel.submitSearch()
+        XCTAssertNil(MockURLProtocol.lastRequest)
+        XCTAssertEqual(viewModel.errorKey, .options_error_delete)
+        XCTAssertEqual(viewModel.recentSearches, ["Roadmap"])
+    }
+
     func testBlankQueryDoesNotHitTheNetworkAndEmptiesExistingResults() async {
         let viewModel = makeViewModel()
         let body = Self.paginatedFixture(

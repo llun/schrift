@@ -82,6 +82,7 @@ struct OptionsSheetView: View {
             }
         }
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .modifier(
             OptionsPresentationsModifier(
                 presentations: presentations,

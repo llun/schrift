@@ -575,6 +575,14 @@ final class SearchViewModel {
         recentSearches = store.searches
     }
 
+    /// Return in the search field: the term is recorded, and a search that failed is asked again
+    /// — a failure leaves no rows to come back to.
+    func submitSearch(signInGeneration: Int? = nil) async {
+        recordSearch()
+        guard errorKey == .search_error_search else { return }
+        await search(signInGeneration: signInGeneration)
+    }
+
     func selectRecent(_ term: String) {
         query = term
     }
