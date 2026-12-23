@@ -455,7 +455,8 @@ struct NativeEditorView: View {
                     && openColumns == nil && openMedia == nil && openSource == nil && linkTarget == nil,
                 closesOutline: outlineClosesOutline,
                 onFindShortcut: { presentOutline(focusingFind: true) },
-                onScroll: { target in jump(target) },
+                // A find step keeps VoiceOver on the sheet's buttons, which say which match it is.
+                onScroll: { target in jump(target, deliberate: target == .header) },
                 onAppear: {
                     session.navigation.isOutlinePresented = true
                     onOutlineAppear?()
