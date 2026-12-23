@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SearchScreen: View {
+    @FocusState private var isSearchFocused: Bool
+    @State private var hasOfferedFocus = false
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: SearchViewModel
     let serverHost: String
@@ -80,6 +82,14 @@ struct SearchScreen: View {
             text: $viewModel.query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: loc[.search_placeholder]
         )
+        .searchFocused($isSearchFocused)
+        // Home's shortcut is drawn as a field, so tapping it means typing. A kept query is
+        // results to return to: the keyboard stays away, as it does coming back from a document.
+        .task {
+            guard !hasOfferedFocus else { return }
+            hasOfferedFocus = true
+            if viewModel.query.isEmpty { isSearchFocused = true }
+        }
         // On-device matching folds case and diacritics with the same locale the rows highlight with.
         .onChange(of: loc.locale, initial: true) {
             viewModel.locale = loc.locale

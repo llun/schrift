@@ -33,6 +33,8 @@ struct AttachmentsScreen: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        // Every body on the device is read first, which takes a moment.
+                        if !viewModel.hasLoaded, viewModel.rows.isEmpty { SkeletonList() }
                         ForEach(viewModel.rows) { row in
                             switch row {
                             case .header(_, let title, let isFirst):

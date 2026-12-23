@@ -61,6 +61,25 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.searchResults.isEmpty)
     }
 
+    /// The sheet's controls wait on `isSaving`, so it must hold for the whole change, reload
+    /// included, and always end.
+    func testAChangeIsSavingUntilItsAnswerIsOnScreen() async {
+        let viewModel = makeViewModel()
+        let answer = DispatchSemaphore(value: 0)
+        MockURLProtocol.stubHandler = { _ in
+            _ = answer.wait(timeout: .now() + 5)
+            return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+        XCTAssertFalse(viewModel.isSaving)
+        let change = Task { await viewModel.updateRole(accessID: UUID(), role: .reader) }
+        await waitUntil { viewModel.isSaving }
+        XCTAssertTrue(viewModel.isSaving)
+        answer.signal()
+        await change.value
+        XCTAssertFalse(viewModel.isSaving, "a refused change gives the controls back")
+        XCTAssertEqual(viewModel.errorKey, .share_error_update_role)
+    }
+
     func testInviteCallsCreateAccessThenReloads() async {
         let viewModel = makeViewModel()
         let log = RequestRecorder()

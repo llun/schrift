@@ -1252,6 +1252,19 @@ private struct NativeBlockMenu: View {
 
     var body: some View {
         let available = Set(input.availableBlockActions())
+        // Above the keyboard on a small phone, or at large text, the rows are taller than the space.
+        ViewThatFits(in: .vertical) {
+            rows(available)
+            ScrollView { rows(available) }
+        }
+        .presentationCompactAdaptation(.popover)
+        // After the popover is gone: a sheet asked for while it dismisses would not show.
+        .onDisappear {
+            if let mediaOptions { input.requestedMedia = mediaOptions }
+        }
+    }
+
+    private func rows(_ available: Set<NativeBlockAction>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // A media block's settings (its card's Options button).
             if let media = input.mediaOptionsTarget() {
@@ -1274,11 +1287,6 @@ private struct NativeBlockMenu: View {
         }
         .padding(.horizontal, DocsSpacing.spaceBase)
         .padding(.vertical, DocsSpacing.space2xs)
-        .presentationCompactAdaptation(.popover)
-        // After the popover is gone: a sheet asked for while it dismisses would not show.
-        .onDisappear {
-            if let mediaOptions { input.requestedMedia = mediaOptions }
-        }
     }
 
     private func row(_ action: NativeBlockAction, isAvailable: Bool) -> some View {

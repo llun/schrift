@@ -187,6 +187,8 @@ enum Strings_th {
         .share_copy_link: "คัดลอกลิงก์",
         .share_change_role: "เปลี่ยนบทบาท",
         .share_remove: "นำออก",
+        .share_remove_confirm_title: "นำ %@ ออกหรือไม่",
+        .share_remove_self_message: "คุณจะไม่สามารถเข้าถึงเอกสารนี้ได้อีก",
         .share_link_access: "การเข้าถึงลิงก์",
         .share_reach_authenticated: "ทุกคนในองค์กร",
         .share_reach_public: "ทุกคนที่มีลิงก์",

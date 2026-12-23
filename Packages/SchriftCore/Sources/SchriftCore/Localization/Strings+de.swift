@@ -195,6 +195,8 @@ enum Strings_de {
         .share_copy_link: "Link kopieren",
         .share_change_role: "Rolle ändern",
         .share_remove: "Entfernen",
+        .share_remove_confirm_title: "%@ entfernen?",
+        .share_remove_self_message: "Sie verlieren Ihren eigenen Zugriff auf dieses Dokument.",
         .share_link_access: "Link-Zugriff",
         .share_reach_authenticated: "Alle in der Organisation",
         .share_reach_public: "Alle mit dem Link",

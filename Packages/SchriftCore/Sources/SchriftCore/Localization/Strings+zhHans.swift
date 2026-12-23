@@ -185,6 +185,8 @@ enum Strings_zhHans {
         .share_copy_link: "复制链接",
         .share_change_role: "更改角色",
         .share_remove: "移除",
+        .share_remove_confirm_title: "移除“%@”？",
+        .share_remove_self_message: "你将失去对此文档的访问权限。",
         .share_link_access: "链接访问权限",
         .share_reach_authenticated: "组织内的任何人",
         .share_reach_public: "拥有链接的任何人",

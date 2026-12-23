@@ -353,6 +353,11 @@ public final class DocumentContentCacheStore {
         return try? decoder.decode(CachedDocumentContent.self, from: data)
     }
 
+    /// Whether `content(for:)` has a body to read, without reading it: a list asks for every row.
+    public func hasContent(for documentID: UUID) -> Bool {
+        fileURL(for: documentID).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
     /// `session` is the sign-in the body was fetched or saved under: a response that lands after
     /// another account (or no known account) took over is written nowhere, so it can never reach
     /// another account's folder; the same account signing in again keeps receiving its own.

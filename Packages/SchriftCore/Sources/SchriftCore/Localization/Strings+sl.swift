@@ -201,6 +201,8 @@ enum Strings_sl {
         .share_copy_link: "Kopiraj povezavo",
         .share_change_role: "Spremeni vlogo",
         .share_remove: "Odstrani",
+        .share_remove_confirm_title: "Odstranim osebo %@?",
+        .share_remove_self_message: "Izgubili boste lasten dostop do tega dokumenta.",
         .share_link_access: "Dostop do povezave",
         .share_reach_authenticated: "Vsakdo v organizaciji",
         .share_reach_public: "Vsakdo s povezavo",

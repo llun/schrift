@@ -161,6 +161,7 @@ struct ShareSheetView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var memberPendingRoleChange: ShareMember?
+    @State private var memberPendingRemoval: ShareMember?
     /// The person a role is being chosen for. Tapping a search result asks which role, instead
     /// of inviting them as a Reader and changing it afterwards.
     @State private var userPendingInvite: UserSearchResult?
@@ -176,6 +177,11 @@ struct ShareSheetView: View {
         // the Options sheet. Section-label eyebrows carry the structure instead.
         VStack(spacing: 0) {
             SheetHeader(title: loc[.share_title], closeLabel: loc[.common_close], onClose: { dismiss() })
+                .overlay {
+                    if viewModel.isSaving {
+                        ProgressView().accessibilityLabel(loc[.common_loading])
+                    }
+                }
 
             if canManageAccesses {
                 DocsTextField(
@@ -217,6 +223,7 @@ struct ShareSheetView: View {
                     .padding(.top, DocsSpacing.space3xs)
                 }
             }
+            .disabled(viewModel.isSaving)
             // Unstructured so SwiftUI cancelling the action's own task cannot cancel the fetch.
             .refreshable { await Task { await viewModel.load() }.value }
         }
@@ -245,6 +252,23 @@ struct ShareSheetView: View {
                 }
             }
         }
+        .alert(
+            memberPendingRemoval.map { loc.format(.share_remove_confirm_title, $0.displayName) } ?? "",
+            isPresented: Binding(
+                get: { memberPendingRemoval != nil },
+                set: { if !$0 { memberPendingRemoval = nil } }
+            ),
+            presenting: memberPendingRemoval
+        ) { member in
+            Button(loc[.share_remove], role: .destructive) {
+                Task { await viewModel.removeMember(member) }
+            }
+            Button(loc[.common_cancel], role: .cancel) {}
+        } message: { member in
+            if shareMemberIsCurrentUser(member, currentUserID: currentUserID) {
+                Text(loc[.share_remove_self_message])
+            }
+        }
         #if !targetEnvironment(macCatalyst)
             .confirmationDialog(
                 loc[.share_change_role],
@@ -265,7 +289,7 @@ struct ShareSheetView: View {
                 }
                 if shareMemberOffersRemove(member, canManageAccesses: canManageAccesses) {
                     Button(loc[.share_remove], role: .destructive) {
-                        Task { await viewModel.removeMember(member) }
+                        memberPendingRemoval = member
                     }
                 }
             }
@@ -444,7 +468,7 @@ struct ShareSheetView: View {
                                 Task { await viewModel.updateRole(accessID: access.id, role: role) }
                             },
                             removeTitle: canRemove ? loc[.share_remove] : nil,
-                            onRemove: { Task { await viewModel.removeMember(member) } }
+                            onRemove: { memberPendingRemoval = member }
                         )
                     }
                 }

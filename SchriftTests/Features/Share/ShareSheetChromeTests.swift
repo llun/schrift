@@ -149,8 +149,9 @@ final class ShareSheetChromeTests: XCTestCase {
     }
 
     func testTheOutlineIsAPopoverOnlyOnTheMac() {
-        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: true))
-        XCTAssertFalse(DocumentOutlineLayout.usesPopover(isMac: false))
+        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: true, isPad: false))
+        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: false, isPad: true), "a form sheet covers the match")
+        XCTAssertFalse(DocumentOutlineLayout.usesPopover(isMac: false, isPad: false))
         XCTAssertEqual(DocumentOutlineLayout.popoverWidth, 320)
         XCTAssertEqual(DocumentOutlineLayout.popoverHeight, 440)
     }

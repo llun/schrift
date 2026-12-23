@@ -185,6 +185,8 @@ enum Strings_zhHant {
         .share_copy_link: "複製連結",
         .share_change_role: "變更角色",
         .share_remove: "移除",
+        .share_remove_confirm_title: "要移除「%@」嗎？",
+        .share_remove_self_message: "你將失去此文件的存取權限。",
         .share_link_access: "連結存取權",
         .share_reach_authenticated: "機構內的任何人",
         .share_reach_public: "擁有連結的任何人",

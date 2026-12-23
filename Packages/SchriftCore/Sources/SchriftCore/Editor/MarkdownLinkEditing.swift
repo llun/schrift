@@ -13,7 +13,7 @@ private let allowedLinkSchemes: Set<String> = ["http", "https", "mailto", "tel"]
 /// * **`(` and `)`** — `matchLink` ends the destination at the *first* `)` and,
 ///   unlike `parseImageLine`, does not balance parentheses. It also never
 ///   unescapes the destination, so `\)` would be stored *with* its backslash.
-///   There is no spelling of a parenthesised URL that survives the round trip.
+///   So they are written `%28` and `%29`, the same address spelled safely.
 /// * **`\`** — `matchLink` honours escapes while hunting for the closing `)`,
 ///   so a trailing backslash would swallow it.
 /// * **whitespace** — ends the destination in CommonMark.
@@ -23,10 +23,9 @@ private let allowedLinkSchemes: Set<String> = ["http", "https", "mailto", "tel"]
 /// the backend matches the embedded destination byte for byte.
 public func sanitizedLinkURL(_ input: String) -> String? {
     let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        .replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
     guard !trimmed.isEmpty,
         !trimmed.contains(where: \.isWhitespace),
-        !trimmed.contains("("),
-        !trimmed.contains(")"),
         !trimmed.contains("\\")
     else { return nil }
 

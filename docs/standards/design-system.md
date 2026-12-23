@@ -61,6 +61,9 @@
   the contrasting solid-control ink; do not substitute `textOnBrand` in dark fills.
   Any Profile/Theme-picker preview also injects `ThemeStore`; ordinary palette
   component previews rely on the EnvironmentKey's isolated White default.
+- **Increase Contrast** darkens the faint roles in `DocsColors` (`borderDefault`,
+  `borderStrong`, `gray300`–`gray450`) to a text ink. A style resolver that hands out
+  raw hex pairs bypasses it, so draw lines and state glyphs from `theme.colors`.
 - **Every color is adaptive — there is no light-only token.** `DocsColor.*`
   pairs each `DocsColorHex.<name>` with its `DocsColorHexDark.<name>` via
   `Color(lightHex:darkHex:)` (`HexColor.swift`), backed by

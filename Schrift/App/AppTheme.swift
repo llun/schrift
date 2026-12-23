@@ -347,14 +347,17 @@ struct DocsPalette: Equatable, Sendable {
     }
 }
 
-/// Adaptive SwiftUI colors made from the same palette the pure resolvers consume.
+/// Adaptive SwiftUI colors made from the same palette the pure resolvers consume. The faint
+/// roles, lines and state glyphs, take a text ink while Increase Contrast is on.
 struct DocsColors {
     let theme: AppTheme
 
     var borderStrong: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).borderStrong,
-            darkHex: DocsPalette(theme: theme, isDark: true).borderStrong)
+            darkHex: DocsPalette(theme: theme, isDark: true).borderStrong,
+            highContrastLightHex: DocsPalette(theme: theme, isDark: false).textTertiary,
+            highContrastDarkHex: DocsPalette(theme: theme, isDark: true).textTertiary)
     }
 
     var brandFill: Color {
@@ -438,7 +441,9 @@ struct DocsColors {
     var borderDefault: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).borderDefault,
-            darkHex: DocsPalette(theme: theme, isDark: true).borderDefault)
+            darkHex: DocsPalette(theme: theme, isDark: true).borderDefault,
+            highContrastLightHex: DocsPalette(theme: theme, isDark: false).textTertiary,
+            highContrastDarkHex: DocsPalette(theme: theme, isDark: true).textTertiary)
     }
 
     var borderFocus: Color {
@@ -474,19 +479,25 @@ struct DocsColors {
     var gray300: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).gray300,
-            darkHex: DocsPalette(theme: theme, isDark: true).gray300)
+            darkHex: DocsPalette(theme: theme, isDark: true).gray300,
+            highContrastLightHex: DocsPalette(theme: theme, isDark: false).textSecondary,
+            highContrastDarkHex: DocsPalette(theme: theme, isDark: true).textSecondary)
     }
 
     var gray350: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).gray350,
-            darkHex: DocsPalette(theme: theme, isDark: true).gray350)
+            darkHex: DocsPalette(theme: theme, isDark: true).gray350,
+            highContrastLightHex: DocsPalette(theme: theme, isDark: false).textSecondary,
+            highContrastDarkHex: DocsPalette(theme: theme, isDark: true).textSecondary)
     }
 
     var gray450: Color {
         Color(
             lightHex: DocsPalette(theme: theme, isDark: false).gray450,
-            darkHex: DocsPalette(theme: theme, isDark: true).gray450)
+            darkHex: DocsPalette(theme: theme, isDark: true).gray450,
+            highContrastLightHex: DocsPalette(theme: theme, isDark: false).textSecondary,
+            highContrastDarkHex: DocsPalette(theme: theme, isDark: true).textSecondary)
     }
 
     var surfaceRaised: Color {

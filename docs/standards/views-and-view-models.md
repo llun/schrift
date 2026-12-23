@@ -63,11 +63,12 @@
   - Home's circular create action uses a Material Symbols template `Image`
     and `.buttonBorderShape(.circle)`. A `MaterialSymbol` text label is sized
     as a wider text action by the native toolbar, making its glass surface oval.
-  - **Independent navigation per primary tab.** Compact Home and Shared own
-    separate `NavigationPath`s; Profile owns its account stack. Regular-width
-    Home owns a `NavigationSplitView` with inline sidebar search.
-  - Home's compact search affordance pushes `HomeRoute.search` onto `docsPath`.
-    Search results push `DocumentEditorRoute` onto that same path: Back returns
+  - **Independent navigation per primary tab.** Home and Shared each own
+    one path in the shell; Profile owns its account stack. Regular width shows a
+    `NavigationSplitView` with inline sidebar search, whose selection is that path's last page, so
+    the open page survives a change of width.
+  - Home's compact search affordance pushes `HomeRoute.search` onto `docsPath`
+    with its field focused. Search results push onto that same path: Back returns
     to Search, then Home. Retain the shell-owned `SearchViewModel` so the query,
     results and recent terms survive navigation and tab switches.
   - Search uses `.searchable` with `.navigationBarDrawer(displayMode: .always)`;

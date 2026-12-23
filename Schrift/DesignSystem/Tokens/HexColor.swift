@@ -39,6 +39,13 @@ extension Color {
             })
     }
 
+    /// As above, with a stronger pair for Increase Contrast.
+    init(lightHex: UInt32, darkHex: UInt32, highContrastLightHex: UInt32, highContrastDarkHex: UInt32) {
+        let normal = UIColor(Color(lightHex: lightHex, darkHex: darkHex))
+        let strong = UIColor(Color(lightHex: highContrastLightHex, darkHex: highContrastDarkHex))
+        self.init(uiColor: UIColor { ($0.accessibilityContrast == .high ? strong : normal).resolvedColor(with: $0) })
+    }
+
     /// Adaptive color for a paired **optional** light/dark hex, or `nil` when
     /// the pair is absent (e.g. a button variant with no background/border).
     /// Callers that resolve a pair always set both halves together, so a nil

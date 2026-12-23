@@ -42,8 +42,9 @@ struct HomeSplitView: View {
     var sharedViewModel: SharedViewModel? = nil
     /// Which list the sidebar opens on: Documents, or the Shared tab's Shared.
     var initialSource: MacSidebarSource = .documents
+    /// The open page, held by the shell so it survives a change of width.
+    @Binding var selectedRoute: DocumentEditorRoute?
 
-    @State private var selectedRoute: DocumentEditorRoute?
     /// The documents opened here, and the Back/Forward controls over them.
     @State private var history = DocumentHistory()
     /// The source the user picked; nil keeps `initialSource`, so the Shared tab cannot be talked
@@ -88,7 +89,11 @@ struct HomeSplitView: View {
         }
         .macRemovesSystemSidebarToggle()
         .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
-        .onAppear { if tree == nil { makeTree() } }
+        .onAppear {
+            if tree == nil { makeTree() }
+            // A page carried over from the compact stack starts the trail.
+            if let selectedRoute, history.current == nil { history.open(selectedRoute.document) }
+        }
         // A re-login can switch accounts without rebuilding this view: start the tree over
         // so the previous account's expanded levels are not shown.
         .onChange(of: signInGeneration) {
@@ -399,6 +404,7 @@ struct HomeSplitView: View {
         .buttonBorderShape(.circle)
         .documentHistoryShortcut(forward: forward)
         .accessibilityLabel(loc[label])
+        .accessibilityInputLabels([loc[label]])
         .help(loc[label])
         .toolbarIconTint()
     }
@@ -429,7 +435,8 @@ extension View {
     HomeSplitView(
         viewModel: HomeViewModel(client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!)),
         serverHost: "docs.llun.dev",
-        serverOrigin: "https://docs.llun.dev"
+        serverOrigin: "https://docs.llun.dev",
+        selectedRoute: .constant(nil)
     )
     .environment(LocalizationStore())
     .environment(AttachmentLoader.inert())

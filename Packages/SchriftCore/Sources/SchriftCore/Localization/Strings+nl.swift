@@ -193,6 +193,8 @@ enum Strings_nl {
         .share_copy_link: "Link kopiëren",
         .share_change_role: "Rol wijzigen",
         .share_remove: "Verwijderen",
+        .share_remove_confirm_title: "%@ verwijderen?",
+        .share_remove_self_message: "Je verliest je eigen toegang tot dit document.",
         .share_link_access: "Linktoegang",
         .share_reach_authenticated: "Iedereen in de organisatie",
         .share_reach_public: "Iedereen met de link",

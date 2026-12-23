@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The day and time that tell two versions apart, and that find the same one on the web.
+func versionRowTitle(_ version: DocumentVersion, locale: Locale) -> String {
+    version.lastModified.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
+}
+
 /// Localized "last modified" caption for a version row, mirroring
 /// `documentRowDate` (`Home/MainTabView.swift`).
 func versionRowDate(_ version: DocumentVersion, locale: Locale) -> String {
@@ -67,9 +72,7 @@ struct VersionHistorySheetView: View {
             ScrollView {
                 Group {
                     if viewModel.isLoading {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, DocsSpacing.spaceLG)
+                        SkeletonList()
                     } else if viewModel.versions.isEmpty {
                         if viewModel.errorKey == nil, !viewModel.isHistoryOnWebOnly,
                             !viewModel.availability.isOffline
@@ -122,9 +125,14 @@ struct VersionHistorySheetView: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
 
-            Text(versionRowDate(version, locale: loc.locale))
-                .font(DocsFont.body)
-                .foregroundStyle(theme.colors.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(versionRowTitle(version, locale: loc.locale))
+                    .font(DocsFont.body)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(versionRowDate(version, locale: loc.locale))
+                    .font(DocsFont.footnote)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
 
             Spacer()
 

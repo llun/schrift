@@ -587,6 +587,33 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
         XCTAssertGreaterThanOrEqual(log.count(ofMethod: "PATCH", urlContaining: "/content/"), 1)
     }
 
+    /// "Available offline" is a promise about the page, not about the connection.
+    func testOnlyAPageWhoseTextIsOnThisDeviceOpensOffline() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let defaults = try XCTUnwrap(preferences)
+        let contents = DocumentContentCacheStore(directory: directory)
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let coordinator = DocumentSaveCoordinator(
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults),
+            replicaStore: ReplicaStore(
+                directory: directory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: contents, listCache: DocumentCacheStore(userDefaults: defaults),
+            backgroundTasks: .noop, sleep: neverSleep)
+        let viewModel = HomeViewModel(
+            client: client, cache: makeCache(), saveCoordinator: coordinator, userDefaults: preferences)
+        let read = UUID()
+        contents.save(CachedDocumentContent(documentID: read, title: "Read", markdown: "Text", syncedAt: Date()))
+
+        XCTAssertTrue(viewModel.opensOffline(read))
+        XCTAssertFalse(viewModel.opensOffline(UUID()), "a page never opened here must not say it is")
+
+        contents.remove(documentID: read)
+        await viewModel.load()
+        XCTAssertFalse(viewModel.opensOffline(read), "a load asks this device again")
+    }
+
     // MARK: - Error retention across silent reloads
 
     private func seedCachedRecents(_ cache: DocumentCacheStore) throws {

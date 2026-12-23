@@ -194,6 +194,8 @@ public enum Strings_en {
         .share_copy_link: "Copy link",
         .share_change_role: "Change role",
         .share_remove: "Remove",
+        .share_remove_confirm_title: "Remove %@?",
+        .share_remove_self_message: "You will lose your own access to this document.",
         .share_link_access: "Link access",
         .share_reach_authenticated: "Anyone in the organization",
         .share_reach_public: "Anyone with the link",

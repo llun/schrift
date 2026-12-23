@@ -47,6 +47,19 @@ final class HomeViewModel {
         return signedInUser.userID
     }
 
+    /// Whether the document opens with no connection: its text or its replica is on this device.
+    /// Asked by every row on every draw, and answered from disk, so each answer is kept until the
+    /// next `load()`, which every change of connection and every return from a page asks for.
+    func opensOffline(_ documentID: UUID) -> Bool {
+        if let known = offlineAnswers[documentID] { return known }
+        let answer =
+            saveCoordinator.contentCache.hasContent(for: documentID)
+            || saveCoordinator.hasLocalReplica(documentID: documentID)
+        offlineAnswers[documentID] = answer
+        return answer
+    }
+    @ObservationIgnored private var offlineAnswers: [UUID: Bool] = [:]
+
     private var pinResolvedLists: FavoriteOverlay {
         saveCoordinator.pins.resolve(
             pinned: rawPinnedDocuments, recent: rawRecentDocuments,
@@ -427,6 +440,7 @@ final class HomeViewModel {
         // screen goes offline, where reads are withheld), is replaced by a new error, or is
         // dismissed. A pull-to-refresh is the user asking again, so it starts clean.
         if userInitiated { clearError() }
+        offlineAnswers = [:]
         loadGeneration += 1
         let generation = loadGeneration
         let pinRevision = saveCoordinator.pins.revision

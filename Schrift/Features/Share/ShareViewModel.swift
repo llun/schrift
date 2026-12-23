@@ -10,6 +10,9 @@ final class ShareViewModel {
     var searchResults: [UserSearchResult] = []
     var isLoading = false
     var errorKey: L10nKey?
+    /// A change is on its way to the server: the sheet's controls wait, so a second tap cannot
+    /// race the first and the old value is not mistaken for a refusal.
+    private(set) var isSaving = false
 
     /// Whether the members section has a count to show: only once a load has read the list, so
     /// "Shared with 0 people" never stands for a list still loading or one that failed to load.
@@ -91,6 +94,8 @@ final class ShareViewModel {
     }
 
     func invite(user: UserSearchResult, role: DocumentRole) async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             _ = try await client.createAccess(documentID: documentID, userID: user.id, role: role)
             searchQuery = ""
@@ -103,6 +108,8 @@ final class ShareViewModel {
     }
 
     func updateRole(accessID: UUID, role: DocumentRole) async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             _ = try await client.updateAccess(documentID: documentID, accessID: accessID, role: role)
             await load()
@@ -112,6 +119,8 @@ final class ShareViewModel {
     }
 
     func removeMember(_ member: ShareMember) async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             switch member {
             case .access(let access):
@@ -126,6 +135,8 @@ final class ShareViewModel {
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
+        isSaving = true
+        defer { isSaving = false }
         if errorKey == .share_error_update_link { errorKey = nil }
         do {
             let result = try await client.setLinkConfiguration(documentID: documentID, linkReach: reach, linkRole: role)

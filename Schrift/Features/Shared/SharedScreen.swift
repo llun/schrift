@@ -116,6 +116,7 @@ struct SharedScreen: View {
                             Text(loc[error.textKey])
                                 .font(DocsFont.footnote)
                                 .foregroundStyle(theme.colors.danger)
+                                .announcedToVoiceOver(loc[error.textKey])
                             Spacer(minLength: 0)
                             if error.canRetry {
                                 // The Mac has no pull to refresh: the same load, as a button.

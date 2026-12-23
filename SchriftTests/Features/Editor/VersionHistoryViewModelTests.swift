@@ -18,6 +18,19 @@ final class VersionHistoryViewModelTests: XCTestCase {
         return VersionHistoryViewModel(client: client, documentID: documentID)
     }
 
+    /// Two versions an hour apart read alike as "2 mo. ago"; the time is what tells them apart.
+    func testARowNamesTheDayAndTimeOfItsVersion() throws {
+        func title(_ iso: String) throws -> String {
+            versionRowTitle(
+                DocumentVersion(id: iso, lastModified: try Date(iso, strategy: .iso8601), isCurrent: false),
+                locale: Locale(identifier: "en_US"))
+        }
+        let earlier = try title("2026-07-11T14:32:00Z")
+        XCTAssertTrue(earlier.contains("2026"))
+        XCTAssertTrue(earlier.contains(":32"))
+        XCTAssertNotEqual(earlier, try title("2026-07-11T15:32:00Z"))
+    }
+
     func testLoadSuccessPopulatesVersionsAndClearsError() async {
         let responseBody = #"""
             {"versions":[{"version_id":"v1","last_modified":"2026-07-11T15:04:00Z","is_current":true},{"version_id":"v2","last_modified":"2026-07-11T14:32:00Z"}]}

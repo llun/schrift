@@ -10,8 +10,12 @@
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
-> the page; Escape closes it. iPhone and iPad
-> keep the confirmation dialogs, the full-width Copy link and the sheet. Implementation:
+> the page; Escape closes it. The iPad opens the same popover, since a
+> sheet there is a centred form that covers the match being stepped to; a narrow iPad window turns it
+> into the half-height sheet. iPhone and iPad keep the confirmation dialogs and the full-width Copy
+> link, and the iPhone keeps the outline sheet. On every platform Remove asks first in an alert,
+> which warns when the row is the reader's own, and the controls wait with a spinner in the header
+> while a change is on its way. Implementation:
 > `ShareSheetView.swift` (`ShareSheetChrome`, `ShareSheetPresentation`), `ShareMemberRow.swift`,
 > `DocumentOutlineSheet.swift` (`DocumentOutlineLayout`, `OutlinePresentation`).
 
@@ -220,8 +224,8 @@
 > sub-headings included). Tapping a heading scrolls the canvas on screen — reading or
 > editing — to that block and closes the sheet; stepping through matches scrolls without
 > closing, and background interaction is enabled at the half-height detent so the text stays
-> visible and scrollable above the sheet on iPhone (regular-width iPad ignores detents and
-> shows a centered form sheet, so there the match can be covered). Stepping and a new query
+> visible and scrollable above the sheet on iPhone (the iPad and the Mac show a popover instead,
+> above). Stepping and a new query
 > announce "N of M" to VoiceOver; while reading with completed checklist items hidden, find
 > covers only the blocks drawn; in editing, tapping a heading leaves the caret where it was. Matching is case- and
 > diacritic-insensitive over the text a reader sees (inline markdown stripped), counted

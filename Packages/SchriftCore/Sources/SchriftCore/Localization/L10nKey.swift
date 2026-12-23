@@ -206,6 +206,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_copy_link = "share.copy_link"  // "Copy link"
     case share_change_role = "share.change_role"  // "Change role"
     case share_remove = "share.remove"  // "Remove"
+    case share_remove_confirm_title = "share.remove_confirm_title"  // "Remove %@?"
+    case share_remove_self_message = "share.remove_self_message"  // shown when removing yourself
     case share_link_access = "share.link_access"  // "Link access"
     case share_reach_authenticated = "share.reach.authenticated"  // "Anyone in the organization"
     case share_reach_public = "share.reach.public"  // "Anyone with the link"
