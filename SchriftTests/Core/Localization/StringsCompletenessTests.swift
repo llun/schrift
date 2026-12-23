@@ -7,10 +7,7 @@ import XCTest
 final class StringsCompletenessTests: XCTestCase {
     /// New UI copy lands in reviewed English first, per the localization convention: its key is
     /// listed here until a translation pass fills the other ten tables.
-    private static let englishOnlyKeys: Set<L10nKey> = [
-        .watch_empty_body, .watch_reader_synced, .watch_reader_not_synced, .watch_reader_attachment,
-        .watch_reader_pending, .mac_sidebar_toggle,
-    ]
+    private static let englishOnlyKeys: Set<L10nKey> = []
 
     /// Dual/few plural forms that only Slovene resolves (see PluralRule). Every
     /// other language never reaches these keys, so its table legitimately omits
