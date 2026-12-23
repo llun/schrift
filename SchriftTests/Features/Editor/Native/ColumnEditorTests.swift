@@ -339,6 +339,7 @@ final class ColumnEditorTests: NativeEditingTestCase {
         model.active = 1
         container.show(views, active: model.active)
         XCTAssertTrue(container.shown === views[1])
+        XCTAssertFalse(views[1].isFirstResponder, "nor when switching")
         await waitUntil { views[1].isFirstResponder }
         XCTAssertFalse(views[0].isFirstResponder, "first responder moved with the column")
         model.active = 5
