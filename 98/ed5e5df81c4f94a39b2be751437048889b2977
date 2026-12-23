@@ -1,0 +1,76 @@
+SchriftTests/Features/Editor/EditorDocumentHeaderMetricsTests.swift
+  s_7eb763542eb580::t_fbe6816183e94d 74-79,82-84
+  s_7eb763542eb580::t_a971de531626f7 80-81
+  s_7eb763542eb580::t_3cd8fbbc567e74 85-94,96-109,111-113,115
+  s_7eb763542eb580::t_4c7fb73ecbc519 95,110,114
+SchriftTests/Features/Editor/Native/NativeBlockDragControllerTests.swift
+  s_7eb763542eb580::t_a971de531626f7 1027-1028
+  s_7eb763542eb580::t_655214a6a23f2d 1000-1002,1014-1017,1020-1023,1545-1557,1561,1565
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_4c7fb73ecbc519 1016
+  s_7eb763542eb580::t_b69dc7ea4bd0fe 1258-1261
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_7eb763542eb580::t_fbe6816183e94d 521-524
+  s_7eb763542eb580::t_55ad94ea084ee5 458-459,463-520,525-544
+  s_7eb763542eb580::t_ed5182d4e498d2 451-457,460-462
+docs/design-system.md
+  s_7eb763542eb580::t_fbe6816183e94d 57-58,98-99,225,521-523
+SchriftTests/Features/Editor/Native/NativeEmptyPageHintTests.swift
+  s_7eb763542eb580::t_a971de531626f7 182
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_7eb763542eb580::t_55ad94ea084ee5 960-961,963-966,968-969
+  s_7eb763542eb580::t_b0df539480e2de 902-903,959,970
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_7eb763542eb580::t_fbe6816183e94d 47-48
+SchriftTests/Features/Editor/Native/NativeFormattingTests.swift
+  s_7eb763542eb580::t_a971de531626f7 796
+  s_7eb763542eb580::t_b5ef09cb4246f8 783-795,797-799
+Schrift/Features/Editor/Native/NativeDocumentNavigation.swift
+  s_7eb763542eb580::t_a971de531626f7 421-423,427-428
+  s_7eb763542eb580::t_4c7fb73ecbc519 424-426
+  s_7eb763542eb580::t_55ad94ea084ee5 395-420,429-445
+SchriftTests/Features/Editor/Native/NativeEditorAcceptanceTests.swift
+  s_7eb763542eb580::t_a971de531626f7 449
+  s_7eb763542eb580::t_55ad94ea084ee5 470
+  s_7eb763542eb580::t_4e00980aa41c92 445-448,450-469,471-474
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_1033ef4c451da1 153,342-351,353-369,371-376,378-384,386-403,405-453,455-489,491-505,507,510-517,519-521,523-542,544
+  s_7eb763542eb580::t_55ad94ea084ee5 622,1505,1508-1509,1559,1609-1612,1614-1617,1790-1792
+  s_7eb763542eb580::t_a971de531626f7 454,646-647,1613
+  s_7eb763542eb580::t_fdedaeea69f810 154
+  s_7eb763542eb580::t_fbe6816183e94d 1506-1507
+  s_7eb763542eb580::t_34069258247900 56-58,330,339,619-621,858-864,869-871,880-883,887,1163,1166,1793
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_fbe6816183e94d 387-389
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_7eb763542eb580::t_a971de531626f7 285-290
+  s_7eb763542eb580::t_3cd8fbbc567e74 292-293
+  s_7eb763542eb580::t_55ad94ea084ee5 119-120,233-238,282-284
+  s_7eb763542eb580::t_08bb28b0210e91 291,294-295
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_7eb763542eb580::t_feaeb50ec048a5 103-105
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_2bafd0f118e5c8 613-615,888-889
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_7eb763542eb580::t_cb3290f738bb90 172-176,4000-4002,4006-4015
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_60da763ac41f09 169-173
+SchriftTests/Features/Editor/Native/NativeBlockReorderTests.swift
+  s_7eb763542eb580::t_ac4ceeabe62021 347-368
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98ed5e5df81c4f94a39b2be751437048889b2977",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
