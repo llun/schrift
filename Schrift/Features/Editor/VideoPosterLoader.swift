@@ -106,6 +106,8 @@ final class VideoPosterLoader {
     private let memory = NSCache<NSString, UIImage>()
     private var activeScope: ImageCacheScope?
     private var aspectRatios: [Key: CGFloat] = [:]
+    /// Videos whose saved poster was already asked for its size (`posterAspectRatio`).
+    @ObservationIgnored private var readsHeader: Set<Key> = []
     private var transportFailures: [Key: Failure] = [:]
     private var oversizeSkipped: Set<Key> = []
     private var failedPosters: Set<Key> = []
@@ -173,6 +175,7 @@ final class VideoPosterLoader {
         // would refuse every attachment download started since (its generation moves).
         memory.removeAllObjects()
         aspectRatios.removeAll()
+        readsHeader.removeAll()
         transportFailures.removeAll()
         oversizeSkipped.removeAll()
         failedPosters.removeAll()
@@ -205,8 +208,19 @@ final class VideoPosterLoader {
         guard let scope = resolvedScope() else { return nil }
         let key = Key(scope: scope, url: url)
         if let cached = aspectRatios[key] { return cached }
-        guard let image = poster(for: url) else { return nil }
-        return aspectRatios[key] ?? imageAspectRatio(of: image.size)
+        if let image = poster(for: url) { return aspectRatios[key] ?? imageAspectRatio(of: image.size) }
+        // Asked by layout, before the poster is decoded. Only the saved file's header is read, once, so
+        // the block opens at its own height instead of growing when the poster lands.
+        guard readsHeader.insert(key).inserted,
+            let file = cache.cachedFileURL(forKey: Self.posterKey(for: url), scope: scope),
+            let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            let ratio = imageAspectRatio(of: CGSize(width: width, height: height))
+        else { return nil }
+        aspectRatios[key] = ratio
+        return ratio
     }
 
     func state(for url: URL) -> ImageLoadState {
@@ -312,8 +326,9 @@ final class VideoPosterLoader {
         let posterKey = Self.posterKey(for: url)
         let diskLoaded: (image: UIImage, bytes: Int)? = await Task.detached {
             guard let fileURL = cache.cachedFileURL(forKey: posterKey, scope: scope) else { return nil }
-            guard let data = try? Data(contentsOf: fileURL),
-                imageDataIsWithinLimits(data),
+            // A read that failed says nothing about the bytes; only bytes that do not decode are dropped.
+            guard let data = try? Data(contentsOf: fileURL) else { return nil }
+            guard imageDataIsWithinLimits(data),
                 let image = displayedImage(from: data)
             else {
                 cache.remove(forKey: posterKey, scope: scope)
