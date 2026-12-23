@@ -1,0 +1,92 @@
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 12
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 46
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 240-241
+Schrift/Features/Home/MacTitleBar.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 143
+SchriftTests/Features/Editor/Native/NativeInlineObjectTests.swift
+  s_7eb763542eb580::t_87479ea2cf9325 1513-1526
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 45
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 46
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 48
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 377-379,4472
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 42
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 42
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 79-81
+Schrift/Features/Editor/LinkEditorSheet.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 71,73,95-97
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_87479ea2cf9325 1540-1542
+docs/design-system.md
+  s_7eb763542eb580::t_87479ea2cf9325 2064-2065
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 76-77,358,447,574-579,1875-1876,1887-1888
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 46
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 14-18,51-64,100,487-493,591-595,603-606
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_18e73669b75e71 94-97
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_55bcbc49f81894 264-275
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 184-190,249,1225-1227,1309-1310,1312-1313,1772,1805-1807
+Schrift/DesignSystem/Tokens/DocsSpacing.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 56-58
+  s_7eb763542eb580::t_d5a8584ea01ee5 2
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 131
+Schrift/Features/Shared/SharedScreen.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 139
+SchriftUITests/Features/Editor/OfflineControlsTests.swift
+  s_7eb763542eb580::t_18e73669b75e71 193-198
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 45
+Schrift/Features/Editor/Native/NativeInlineChipAttachment.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 48-55
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 44
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 47
+Schrift/DesignSystem/Components/TextField.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 114
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 300-301
+SchriftTests/Features/Editor/Native/NativeCompositionTests.swift
+  s_7eb763542eb580::t_87479ea2cf9325 589-590,598
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_7eb763542eb580::t_87479ea2cf9325 1576-1590
+Schrift/Features/Editor/Native/NativeMediaInspector.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 225
+Schrift/DesignSystem/Components/DocRow.swift
+  s_7eb763542eb580::t_55bcbc49f81894 252
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_7eb763542eb580::t_f2db8b4163fcc0 47
+SchriftUITests/Features/Editor/ChecklistHitTests.swift
+  s_7eb763542eb580::t_eeb9fccbfbc73d 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fb3e6bb16eaa5c174716b5c212cca84dae7fa45e",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
