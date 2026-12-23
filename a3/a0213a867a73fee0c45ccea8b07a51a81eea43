@@ -1,0 +1,29 @@
+Schrift/App/AppTheme.swift
+  s_7eb763542eb580::t_9df9a2e3629c19 91-92
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_7f79b99a64da17 25-26,223-227,748-749,753-754
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_5097d9e887f7bf 250-251
+Schrift/Features/Home/HomeViewModel.swift
+  s_7eb763542eb580::t_35485fc81c99cc 43-49
+SchriftTests/DesignSystem/Tokens/DocsColorTokenInvariantTests.swift
+  s_7eb763542eb580::t_73351adde059a1 153-154
+docs/design-system.md
+  s_7eb763542eb580::t_2f48c5c1bf4a5a 316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a3a0213a867a73fee0c45ccea8b07a51a81eea43",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
