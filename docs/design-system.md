@@ -317,8 +317,10 @@
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with `sidebarSelection` at `DocsRadius.md` and
-> the selected trait, like the pages drawer's root row — the row is drawn on the sidebar's own
-> `surfaceSunken`, where `brandFillSubtle` is that same colour on Mist and Paper. Its date takes
+> the selected trait, as the pages drawer marks the open page's row — that one takes
+> `brandFillSubtle` with the accent title, since the drawer is drawn on `surfacePage`; the sidebar
+> row is drawn on the sidebar's own `surfaceSunken`, where `brandFillSubtle` is that same colour on
+> Mist and Paper. Its date takes
 > `sidebarSelectionDateInk` instead of `textTertiary`, which is under 4.5:1 on that fill on White and in light mode. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas

@@ -44,6 +44,7 @@ Schrift/
 │   └── Editor/          native editor, save coordinator, drafts, content cache,
 │                        file attachments (AttachmentLoader + AttachmentCardView),
 │                        Pages tree drawer (PagesTreeDrawer + PagesTreeViewModel,
+│                        the whole tree around the open page (documents/{id}/tree/),
 │                        lazy per-level children via the children cache; PagesDrawerPan:
 │                        the edge pull / drag-to-close, progress-driven, back-swipe aware),
 │                        the "In this document" outline + find sheet for the OPEN document

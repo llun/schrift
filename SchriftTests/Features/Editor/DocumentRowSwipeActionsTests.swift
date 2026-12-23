@@ -23,6 +23,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
         isLocalDocument: Bool = false,
         isFavorite: Bool = false,
         offersPin: Bool = true,
+        offersDelete: Bool = true,
         abilities: DocumentAbilities? = nil
     ) -> [SwipeRevealAction] {
         documentRowSwipeActions(
@@ -30,6 +31,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
             isLocalDocument: isLocalDocument,
             isFavorite: isFavorite,
             offersPin: offersPin,
+            offersDelete: offersDelete,
             abilities: abilities ?? self.abilities(),
             keepLabel: "Keep this document",
             pinLabel: "Pin",
@@ -41,6 +43,17 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
 
     func testAnOrdinaryHomeRowOffersPinThenMoveThenDelete() {
         XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+    }
+
+    /// The caller's own veto, narrower than `abilities`: the Pages drawer draws the open page and
+    /// its ancestors as rows, and a delete started from a gesture inside one of them would take
+    /// the presenter down mid-interaction. Move stays — it is the same verb the drawer offers
+    /// everywhere else.
+    func testTheCallersVetoDropsDeleteAndKeepsMove() {
+        XCTAssertEqual(actions(offersDelete: false).map(\.id), ["pin", "move"])
+        XCTAssertEqual(
+            actions(isLocalDocument: true, offersDelete: false).map(\.id), ["move"],
+            "and it holds for a locally-created row, whose abilities say yes to nothing")
     }
 
     /// **A row someone can only read offers neither verb**, so the swipe strip, the context menu

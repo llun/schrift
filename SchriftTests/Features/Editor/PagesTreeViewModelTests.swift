@@ -110,6 +110,15 @@ final class PagesTreeViewModelTests: XCTestCase {
         """
     }
 
+    /// One `documents/{id}/tree/` node: the row `documentFixture` emits, plus its level.
+    nonisolated private static func treeNode(
+        id: UUID, title: String, numchild: Int = 0, children: [String] = []
+    ) -> String {
+        let row = documentFixture(id: id, title: title, numchild: numchild)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(row.dropLast()) + ",\"children\": [\(children.joined(separator: ","))]}"
+    }
+
     nonisolated private static func listFixture(_ documents: [(UUID, String)]) -> Data {
         let results = documents.map { documentFixture(id: $0.0, title: $0.1) }.joined(separator: ",")
         return Data(
@@ -1126,6 +1135,219 @@ final class PagesTreeViewModelTests: XCTestCase {
             viewModel.children[parentID],
             "the fetch predates the move, so its answer is discarded rather than installed")
         XCTAssertNil(env.cache.children(for: parentID), "and it must not reach the shared cache")
+    }
+
+    // MARK: - The whole tree
+
+    private static let grandparentID = UUID(uuidString: "51515151-5151-4151-8151-515151515151")!
+    private static let ancestorID = UUID(uuidString: "52525252-5252-4252-8252-525252525252")!
+    private static let siblingID = UUID(uuidString: "53535353-5353-4353-8353-535353535353")!
+    private static let grandchildID = UUID(uuidString: "54545454-5454-4454-8454-545454545454")!
+
+    /// The tree, as the server nests it: the highest ancestor, the chain down to the open page, and
+    /// the siblings beside that chain. Every node on the path carries its whole level; a sibling
+    /// carries an empty one whatever its `numchild` says.
+    private static func wholeTreeFixture(openPageID: UUID, belowOpenPage: [String] = []) -> String {
+        treeNode(
+            id: grandparentID, title: "Team handbook", numchild: 2,
+            children: [
+                treeNode(
+                    id: ancestorID, title: "Onboarding", numchild: 1,
+                    children: [
+                        treeNode(
+                            id: openPageID, title: "Day one", numchild: belowOpenPage.count,
+                            children: belowOpenPage)
+                    ]),
+                treeNode(id: siblingID, title: "Release notes", numchild: 3),
+            ])
+    }
+
+    /// Serves the tree on `…/tree/` and `children` on any other level, the way the real pair splits.
+    nonisolated private static func stubTree(
+        _ tree: String,
+        children: Data = Data(#"{"count": 0, "next": null, "previous": null, "results": []}"#.utf8),
+        releasedBy gate: MockURLProtocol.ResponseGate? = nil, log: RequestRecorder? = nil
+    ) -> @Sendable (URLRequest) -> MockURLProtocol.Stub {
+        { request in
+            log?.record(request)
+            if request.url?.path.hasSuffix("/tree/") == true {
+                return .init(
+                    statusCode: 200, headers: [:], body: Data(tree.utf8), error: nil, releasedBy: gate)
+            }
+            return .init(statusCode: 200, headers: [:], body: children, error: nil)
+        }
+    }
+
+    /// The drawer draws *around* the open page: the highest readable ancestor at the top, the chain
+    /// down to the open page, and the siblings beside it — with every path level cached exactly as
+    /// a fetch caches one, and no level invented for a node the answer carried empty.
+    func testTheTreeInstallsTheAncestorsAndTheSiblings() async {
+        let (viewModel, cache) = makeViewModel()
+        let tree = Self.wholeTreeFixture(
+            openPageID: rootID,
+            belowOpenPage: [Self.treeNode(id: Self.grandchildID, title: "First steps")])
+        MockURLProtocol.stubHandler = Self.stubTree(tree)
+
+        await viewModel.loadRoot()
+
+        XCTAssertTrue(viewModel.showsWholeTree)
+        XCTAssertEqual(viewModel.ancestors.map(\.document.title), ["Team handbook", "Onboarding"])
+        XCTAssertEqual(
+            viewModel.rows.map(\.document.title),
+            ["Team handbook", "Onboarding", "Day one", "First steps", "Release notes"])
+        XCTAssertEqual(viewModel.rows.map(\.depth), [0, 1, 2, 3, 1])
+        XCTAssertEqual(
+            cache.children(for: Self.ancestorID)?.map(\.id), [rootID],
+            "a level on the path is cached as a fetch caches it")
+        XCTAssertEqual(
+            cache.children(for: Self.grandparentID)?.map(\.id), [Self.ancestorID, Self.siblingID])
+        XCTAssertNil(
+            cache.children(for: Self.siblingID),
+            "a node off the path arrives with an empty level, which means \"not loaded\"")
+    }
+
+    /// The open page is one row among them now, so it is what says which one it is: marked, on the
+    /// path (so no Delete), and marked exactly once however many levels are below it.
+    func testTheOpenPageIsMarkedAndOnThePath() async {
+        let (viewModel, _) = makeViewModel()
+        MockURLProtocol.stubHandler = Self.stubTree(Self.wholeTreeFixture(openPageID: rootID))
+
+        await viewModel.loadRoot()
+
+        let openRow = viewModel.rows.first { $0.document.id == rootID }
+        XCTAssertEqual(openRow?.document.title, "Day one")
+        XCTAssertEqual(openRow?.isExpanded, true, "and open, so its own subpages show beside it")
+        XCTAssertEqual(viewModel.rows.filter { $0.document.id == rootID }.count, 1)
+        XCTAssertTrue(viewModel.isOnPath(openRow!.document))
+        XCTAssertTrue(
+            viewModel.isOnPath(viewModel.ancestors[0]), "an ancestor is on the path too")
+        XCTAssertFalse(
+            viewModel.isOnPath(viewModel.rows.first { $0.document.id == Self.siblingID }!.document),
+            "a sibling is an ordinary row")
+    }
+
+    /// An empty level on a sibling is "not loaded", not "has none": its arrow comes from
+    /// `numchild`, and tapping it fetches that level like any other.
+    func testASiblingCarriedWithoutItsLevelIsStillExpandable() async {
+        let (viewModel, _) = makeViewModel()
+        let tree = Self.wholeTreeFixture(openPageID: rootID)
+        let siblingPath = Self.siblingID.uuidString.lowercased()
+        let siblingLevel = Self.listFixture([(Self.grandchildID, "Changelog")])
+        let emptyLevel = Self.listFixture([])
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.path.hasSuffix("/tree/") == true {
+                return .init(statusCode: 200, headers: [:], body: Data(tree.utf8), error: nil)
+            }
+            let level = request.url?.path.contains(siblingPath) == true ? siblingLevel : emptyLevel
+            return .init(statusCode: 200, headers: [:], body: level, error: nil)
+        }
+
+        await viewModel.loadRoot()
+        let siblingRow = viewModel.rows.first { $0.document.id == Self.siblingID }
+        XCTAssertEqual(siblingRow?.hasChildren, true, "`numchild: 3` says so without fetching it")
+        XCTAssertFalse(siblingRow?.isExpanded ?? true)
+
+        await viewModel.toggle(siblingRow!.document)
+
+        XCTAssertEqual(viewModel.rows.filter { $0.document.id == Self.grandchildID }.map(\.depth), [2])
+    }
+
+    /// No tree — an older server, a page the account cannot read, offline — is not an error and not
+    /// a change: the drawer is exactly the drawer it was, rooted at the open page.
+    func testAFailedTreeLeavesTheDrawerRootedAtTheOpenPage() async {
+        let (viewModel, _) = makeViewModel()
+        let level = Self.listFixture([(UUID(), "Under the open page")])
+        MockURLProtocol.stubHandler = { request in
+            request.url?.path.hasSuffix("/tree/") == true
+                ? .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+                : .init(statusCode: 200, headers: [:], body: level, error: nil)
+        }
+
+        await viewModel.loadRoot()
+
+        XCTAssertFalse(viewModel.showsWholeTree)
+        XCTAssertTrue(viewModel.ancestors.isEmpty)
+        XCTAssertEqual(viewModel.rows.map(\.document.title), ["Under the open page"])
+        XCTAssertEqual(viewModel.rows.map(\.depth), [0], "rooted at the open page, as before")
+        XCTAssertNil(viewModel.errorKey, "a tree that cannot answer says nothing")
+    }
+
+    /// A tree answer in flight describes a hierarchy that still holds the row: **invariant 0b**,
+    /// one level up from the `listChildren` case. Installing it would put the deleted page back —
+    /// and, since it also caches, durably.
+    func testADeleteThatLandsDuringTheTreeFetchWins() async {
+        let env = makeServerRootViewModel()
+        let doomed = Self.grandchildID
+        let gate = MockURLProtocol.ResponseGate()
+        let tree = Self.wholeTreeFixture(
+            openPageID: rootID, belowOpenPage: [Self.treeNode(id: doomed, title: "Doomed")])
+        MockURLProtocol.stubHandler = Self.stubTree(tree, releasedBy: gate)
+
+        let loading = Task { await env.viewModel.loadRoot() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        env.coordinator.announceDocumentDeletedForTesting(doomed)
+        gate.open()
+        await loading
+
+        XCTAssertTrue(
+            env.viewModel.ancestors.isEmpty,
+            "the snapshot predates the deletion, so it is not installed")
+        XCTAssertFalse(env.viewModel.showsWholeTree)
+        XCTAssertEqual(env.viewModel.rows.map(\.document.id), [], "and the row is nowhere")
+        XCTAssertNil(env.cache.children(for: doomed), "nor in the shared cache")
+    }
+
+    func testAMoveThatLandsDuringTheTreeFetchWins() async {
+        let env = makeServerRootViewModel()
+        let gate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = Self.stubTree(Self.wholeTreeFixture(openPageID: rootID), releasedBy: gate)
+
+        let loading = Task { await env.viewModel.loadRoot() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        env.coordinator.announceDocumentMovedForTesting(
+            DocumentMoveEvent(
+                documentID: Self.ancestorID, row: nil, newParentID: UUID()))
+        gate.open()
+        await loading
+
+        XCTAssertTrue(env.viewModel.ancestors.isEmpty, "the chain it described is not the one now")
+        XCTAssertFalse(env.viewModel.showsWholeTree)
+    }
+
+    /// An ancestor the user has collapsed is their choice: a later answer opens the path once, not
+    /// again under them.
+    func testACollapsedAncestorStaysCollapsedAfterAReload() async {
+        let (viewModel, _) = makeViewModel()
+        MockURLProtocol.stubHandler = Self.stubTree(Self.wholeTreeFixture(openPageID: rootID))
+
+        await viewModel.loadRoot()
+        let ancestor = viewModel.rows.first { $0.document.id == Self.ancestorID }!.document
+        XCTAssertTrue(viewModel.isExpanded(Self.ancestorID), "open on the first install")
+
+        await viewModel.toggle(ancestor)
+        XCTAssertFalse(viewModel.isExpanded(Self.ancestorID))
+
+        await viewModel.loadRoot()
+
+        XCTAssertFalse(
+            viewModel.isExpanded(Self.ancestorID), "the second answer does not re-open it")
+        XCTAssertTrue(viewModel.isExpanded(Self.grandparentID))
+    }
+
+    /// The rows on the path carry no Delete, and the model refuses one asked anyway: this drawer is
+    /// a gesture *inside* the open page, where a delete would take the presenter down.
+    func testTheOpenPageAndItsAncestorsCannotBeDeleted() async {
+        let log = RequestRecorder()
+        let (viewModel, _) = makeViewModel()
+        MockURLProtocol.stubHandler = Self.stubTree(Self.wholeTreeFixture(openPageID: rootID), log: log)
+
+        await viewModel.loadRoot()
+        let openRow = viewModel.rows.first { $0.document.id == rootID }!
+        await viewModel.deletePage(openRow.document)
+        await viewModel.deletePage(viewModel.ancestors[0])
+        await viewModel.deletePage(viewModel.ancestors[1])
+
+        XCTAssertEqual(log.count(ofMethod: "DELETE"), 0)
     }
 
     /// Production builds the drawer's subpage cache itself, bound to its client's server.
