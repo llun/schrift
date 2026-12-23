@@ -1,0 +1,35 @@
+Schrift/Features/Editor/Native/NativeInputCoordinator.swift
+  s_7eb763542eb580::t_d806eca83de5b7 2704-2710,2712-2714,2722
+  s_7eb763542eb580::t_8793e10e8f121a 2702-2703,2711,2741
+  s_7eb763542eb580::t_73cd85ede27f9c 2738-2739
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_8793e10e8f121a 586-588,591,593-594
+  s_7eb763542eb580::t_73cd85ede27f9c 1173-1174,1177-1181,1246,1269,1292-1293,1299,1301-1302,1309-1311,1319,1322
+docs/architecture.md
+  s_7eb763542eb580::t_281029c9795263 2435
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_d806eca83de5b7 164-171,467
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_d806eca83de5b7 48-49,106,216,221,238-242
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_8793e10e8f121a 289-290,434-443
+  s_7eb763542eb580::t_d806eca83de5b7 415,444-445
+SchriftTests/Features/Editor/Native/NativeTextStyleTests.swift
+  s_7eb763542eb580::t_52d855f1e32371 205-217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2cf2154cbd73b16f6e04901e132a78fc261980d6",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
