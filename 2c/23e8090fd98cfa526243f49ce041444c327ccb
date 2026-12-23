@@ -1,0 +1,27 @@
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_7eb763542eb580::t_9539389ecd7edd 65,72
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_9539389ecd7edd 58-60,70-71
+docs/design-system.md
+  s_7eb763542eb580::t_9539389ecd7edd 83-84
+  s_7eb763542eb580::t_d9db9e3d2872eb 85
+SchriftTests/Features/Editor/AttachmentCardViewTests.swift
+  s_7eb763542eb580::t_9539389ecd7edd 103-104,111
+  s_7eb763542eb580::t_1c63ac16ed9efc 112-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c23e8090fd98cfa526243f49ce041444c327ccb",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
