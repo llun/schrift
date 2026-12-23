@@ -1,0 +1,21 @@
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_07d23beea4b9ae 458-459
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_4c2794d3738cd7 1174-1175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "993d4a2d4859cb5199af7d5be58405dea0d7c599",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
