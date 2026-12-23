@@ -21,9 +21,30 @@ final class HomeViewModel {
     var searchResults: [Document] {
         get {
             saveCoordinator.pins.applyingFlags(
-                rawSearchResults, ownerUserID: signedInUser.userID, fetchedAt: searchPinRevision)
+                // The server's rows in its order, then the ones only this device found — a document
+                // waiting to sync is on no server search.
+                mergeSearchResults(
+                    server: showsServerSearchRows ? rawSearchResults : [],
+                    local: deviceSearchOwner == signedInUser.userID ? deviceSearchResults : []
+                ).all,
+                ownerUserID: signedInUser.userID, fetchedAt: searchPinRevision)
         }
         set { rawSearchResults = newValue }
+    }
+
+    /// The server's rows answer only the query they were fetched for, or one that refines it, and
+    /// only the account that asked — as on the Search screen (`SearchViewModel.showsServerRows`).
+    private var showsServerSearchRows: Bool {
+        guard let searchResultsQuery else { return true }
+        return searchResultsSession.ownsList(now: signedInUser.session)
+            && searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(searchResultsQuery)
+    }
+
+    /// The signed-in account's id, for the inline field to search again once a re-login learns it;
+    /// `pins.revision` makes it observable (`SearchViewModel.signedInUserID`).
+    var signedInUserID: UUID? {
+        _ = saveCoordinator.pins.revision
+        return signedInUser.userID
     }
 
     private var pinResolvedLists: FavoriteOverlay {
@@ -90,6 +111,12 @@ final class HomeViewModel {
     @ObservationIgnored
     private var mergedRecents: (version: Int, owner: UUID?, pinnedIDs: [UUID], fetched: [Document], merged: [Document])?
     private var rawSearchResults: [Document] = []
+    /// The matches among the documents on this device, kept apart from the server's so the two can
+    /// be merged: they are on screen from the first keystroke, online as well as offline.
+    private var deviceSearchResults: [Document] = []
+    /// Whose documents those are: the re-login sheet can be answered by another account, and these
+    /// rows carry cached body text.
+    private var deviceSearchOwner: UUID?
     /// The next page of Recent past the rows loaded (`loadMoreRecent`). Pinned is one page.
     private(set) var recentCursor = PageCursor()
     /// The next page of the inline search results (`loadMoreSearchResults`).
@@ -191,12 +218,14 @@ final class HomeViewModel {
     /// `onReplayedPushLanded`); a newer landing cancels the pending one.
     @ObservationIgnored private var replayReloadTask: Task<Void, Never>?
     private var searchGeneration = 0
-    /// The on-device index an offline inline search scans: this account's cached lists, the
-    /// cached sub-pages of those documents and their cached bodies. Kept for one search session —
-    /// a scan of memory per keystroke instead of a read of the caches — and dropped when the
-    /// query clears or availability changes, as `SearchViewModel`'s is.
+    /// The on-device index the inline field scans: this account's cached lists, the cached
+    /// sub-pages of those documents, their cached bodies and the documents it created here that
+    /// are still waiting to sync. Kept for one search session — a scan of memory per keystroke
+    /// instead of a read of the caches — and dropped when the query clears or availability
+    /// changes, as `SearchViewModel`'s is, or when a create is queued, since that is a document no
+    /// earlier build of the index knows.
     @ObservationIgnored private var onDeviceSearchIndex:
-        (owner: UUID?, token: OnlineAvailability.Token, entries: [LocalSearchEntry])?
+        (owner: UUID?, token: OnlineAvailability.Token, creates: Int, entries: [LocalSearchEntry])?
     /// Documents whose deletion landed while a fetch was in flight. That fetch was issued
     /// before the DELETE and still names them, so its results are filtered through this before
     /// being applied or cached — invariant 0b, without cancelling the fetch (which would throw
@@ -309,8 +338,10 @@ final class HomeViewModel {
             guard let self else { return }
             self.rawPinnedDocuments.removeAll { $0.id == documentID }
             self.rawRecentDocuments.removeAll { $0.id == documentID }
-            // The inline search field on this very screen is a third list of server documents.
+            // The inline search field on this very screen is a third list of server documents —
+            // and a fourth of the ones found on this device.
             self.rawSearchResults.removeAll { $0.id == documentID }
+            self.deviceSearchResults.removeAll { $0.id == documentID }
             // **A list fetch already in flight was issued before the DELETE landed**, so it
             // still names the document and would write it back — into the cache as well
             // (invariant 0b). Bumping `loadGeneration` here is the obvious move and the wrong
@@ -703,10 +734,10 @@ final class HomeViewModel {
         // no-op that returns before the migration happens.
     }
 
-    /// The inline field's search. Online it asks the server. Offline it matches the documents
-    /// cached on this device instead, which is the same search the pushed Search screen makes —
-    /// no request, no pages — so the field is not a dead control while the list beside it still
-    /// shows rows.
+    /// The inline field's search. The documents on this device are matched first, at once and
+    /// without a request — online as well as offline, so the list has rows before the server
+    /// answers and a document waiting to sync is found. Online the server is asked after the
+    /// debounce and its rows are merged in by `searchResults`.
     func search() async {
         searchGeneration += 1
         let generation = searchGeneration
@@ -717,6 +748,7 @@ final class HomeViewModel {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             rawSearchResults = []
+            deviceSearchResults = []
             searchResultsQuery = nil
             isSearching = false
             // The on-device index is a search session's, not the app's: a cleared query reads the
@@ -725,18 +757,17 @@ final class HomeViewModel {
             if errorKey == .home_error_search { clearError() }
             return
         }
-        if availability.isOffline {
-            // A server search's failure says nothing about the device's own results.
-            if errorKey == .home_error_search { clearError() }
-            isSearching = true
-            await searchOnDevice(trimmed, generation: generation)
-            if generation == searchGeneration { isSearching = false }
-            return
-        }
+        // A server search's failure says nothing about the device's own results.
+        if errorKey == .home_error_search { clearError() }
+        // An answer is coming — this device's at once, the server's after the debounce — so with
+        // nothing to show yet the screen draws placeholders from the first keystroke rather than a
+        // "No Results" flash. Offline too: reading the caches takes a moment.
         isSearching = true
         defer { if generation == searchGeneration { isSearching = false } }
-        // Debounce: `.onChange(of: searchQuery)` starts a task per keystroke, and a newer one
-        // supersedes this, so only the last keystroke's query is sent.
+        await searchOnDevice(trimmed, generation: generation)
+        guard !availability.isOffline else { return }
+        // Debounce: `.task(id:)` cancels this on every keystroke, and a newer one supersedes it, so
+        // only the last keystroke's query is sent.
         try? await Task.sleep(nanoseconds: 250_000_000)
         guard generation == searchGeneration, availability.permitsResponse(for: availabilityToken), !Task.isCancelled,
             searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
@@ -790,10 +821,12 @@ final class HomeViewModel {
         }
     }
 
-    /// The offline half of `search()`: matches `trimmed` against the documents on this device, off
-    /// the main actor, and installs the rows unless a newer search began meanwhile.
+    /// The device half of `search()`: matches `trimmed` against the documents on this device, off
+    /// the main actor, and installs the rows unless a newer search began meanwhile. Offline these
+    /// are the whole answer, so the server's rows and pages go with them.
     private func searchOnDevice(_ trimmed: String, generation: Int) async {
-        let entries = await onDeviceEntries(for: signedInUser.userID)
+        let owner = signedInUser.userID
+        let entries = await onDeviceEntries(for: owner)
         guard generation == searchGeneration, !Task.isCancelled else { return }
         let scan = Task.detached(priority: .userInitiated) {
             localSearchResults(query: trimmed, entries: entries)
@@ -801,31 +834,41 @@ final class HomeViewModel {
         let found = await scan.value
         guard generation == searchGeneration, !Task.isCancelled else { return }
         searchPinRevision = saveCoordinator.pins.revision
-        rawSearchResults = found.filter { !deletedSinceLoad.contains($0.id) }
-        // These rows have no server pages behind them: no Load more, and a server page still
-        // in flight from before going offline is dropped rather than appended here.
+        deviceSearchResults = found.filter { !deletedSinceLoad.contains($0.id) }
+        deviceSearchOwner = owner
+        guard availability.isOffline else { return }
+        // These rows have no server pages behind them: no Load more, and a server row still in
+        // flight from before going offline is dropped rather than kept beside them.
+        rawSearchResults = []
         searchResultsQuery = nil
         searchCursor.restart(afterPages: 1, hasMore: false)
     }
 
     /// The documents this device holds that `owner` is known to see — Home's cached lists for
-    /// that account, their cached sub-pages and their cached bodies — as the entries the
-    /// on-device matcher ranks. The same set the pushed Search screen searches; the cache is not
-    /// cleared on sign-out, so it is only ever read through the account-scoped accessors.
+    /// that account, their cached sub-pages, their cached bodies, and the documents it created
+    /// here that are still waiting to sync — as the entries the on-device matcher ranks. The same
+    /// set the pushed Search screen searches, plus those unsynced documents, which no server
+    /// search can return. The cache is not cleared on sign-out, so it is only ever read through the
+    /// account-scoped accessors.
     private func onDeviceEntries(for owner: UUID?) async -> [LocalSearchEntry] {
         guard let owner else { return [] }
         let token = availability.token
-        if let onDeviceSearchIndex, onDeviceSearchIndex.owner == owner, onDeviceSearchIndex.token == token {
+        let creates = saveCoordinator.pendingCreatesVersion
+        if let onDeviceSearchIndex, onDeviceSearchIndex.owner == owner, onDeviceSearchIndex.token == token,
+            onDeviceSearchIndex.creates == creates
+        {
             return onDeviceSearchIndex.entries
         }
-        let documents = cache.documents(fetchedFor: owner)
+        let documents =
+            cache.documents(fetchedFor: owner)
+            + saveCoordinator.pendingLocalDocuments(parentID: nil, currentUserID: owner)
         let children = saveCoordinator.childrenCache.children(ofParents: Set(documents.map(\.id)))
         // Reading every cached body is file work: off the main actor, as the Search screen does.
         let readContents = saveCoordinator.contentCache.allContentsReader()
         let entries = await Task.detached(priority: .userInitiated) {
             localSearchEntries(documents: documents + children, contents: readContents())
         }.value
-        onDeviceSearchIndex = (owner, token, entries)
+        onDeviceSearchIndex = (owner, token, creates, entries)
         return entries
     }
 

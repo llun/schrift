@@ -179,6 +179,50 @@ final class SharedViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.enrichment[id]?.memberNames, ["Amandine Salambo"])
     }
 
+    /// The answers are written to `enrichment` in batches, so two things have to hold: a batch
+    /// boundary drops nobody, and a slow answer holds back only the rows in its own batch.
+    func testABatchedEnrichmentEnrichesEveryRowWithoutWaitingForTheSlowest() async throws {
+        let viewModel = makeViewModel()
+        // More rows than a batch.
+        let ids = (1...6).map { String(format: "11111111-1111-4111-8111-%012d", $0) }
+        let rows = ids.map { id in
+            """
+            {"id":"\(id)","title":"Doc \(id.suffix(2))","excerpt":null,"abilities":{},
+             "computed_link_reach":"restricted","computed_link_role":null,
+             "created_at":"2026-01-15T10:30:00Z","creator":null,"depth":1,
+             "link_role":"reader","link_reach":"restricted","numchild":0,"path":"0001",
+             "updated_at":"2026-01-15T10:30:00Z","user_role":"owner","is_favorite":false}
+            """
+        }.joined(separator: ",")
+        let list = #"{"count":6,"next":null,"previous":null,"results":["# + rows + "]}"
+        // The last row's accesses are held open, so the batch before it has to land without it.
+        let gate = MockURLProtocol.ResponseGate()
+        let heldID = try XCTUnwrap(ids.last)
+        MockURLProtocol.stubHandler = { request in
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("/accesses/") {
+                return .init(
+                    statusCode: 200, headers: [:],
+                    body: Self.accessesFixture(
+                        userID: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", fullName: "Amandine Salambo"),
+                    error: nil, releasedBy: url.contains(heldID) ? gate : nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: list.data(using: .utf8)!, error: nil)
+        }
+
+        let load = Task { await viewModel.load() }
+        await waitUntil { viewModel.enrichment.count >= sharedEnrichmentBatchSize }
+        XCTAssertLessThan(viewModel.enrichment.count, ids.count, "the held answer is still in hand")
+
+        gate.open()
+        await load.value
+
+        XCTAssertEqual(viewModel.enrichment.count, ids.count)
+        XCTAssertTrue(
+            viewModel.enrichment.values.allSatisfy { $0.memberNames == ["Amandine Salambo"] },
+            "every row's people landed")
+    }
+
     func testEnrichmentFailureLeavesRowUnenrichedWithoutError() async {
         let viewModel = makeViewModel()
         let list = Self.paginatedFixture(id: "11111111-1111-4111-8111-111111111111", title: "With Me Doc")

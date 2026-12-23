@@ -22,6 +22,8 @@ struct DocumentListView: View {
     var onOpenCreated: ((Document) -> Void)? = nil
     /// The Mac sidebar's subpages (disclosure arrows, nested rows, right-click menu); nil elsewhere.
     var tree: PagesTreeViewModel? = nil
+    /// See `EditorView.signInGeneration`: a re-login asks the inline field's question again.
+    var signInGeneration: Int = 0
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -52,8 +54,10 @@ struct DocumentListView: View {
     /// Rows in the order they are shown, for ↑/↓; none while the skeleton stands in for them.
     private var navigableDocuments: [Document] {
         if viewModel.isLoading { return [] }
-        return isSearchShown
+        let rows =
+            isSearchShown
             ? viewModel.searchResults : viewModel.pinnedDocuments + viewModel.recentDocuments
+        return navigableListRows(rows, tree: tree)
     }
 
     /// The inline field searches inline offline too, over the documents on this device — the
@@ -213,10 +217,15 @@ struct DocumentListView: View {
         }
         .task(id: viewModel.availability.token) {
             await viewModel.loadIfStale()
-            await viewModel.search()
         }
-        .onChange(of: viewModel.searchQuery) {
-            Task { await viewModel.search() }
+        // A superseded keystroke's search is cancelled with its task, as the pushed Search screen's
+        // is, so only the text on screen is ever answered.
+        .task(
+            id: SidebarSearchRequest(
+                query: viewModel.searchQuery, availability: viewModel.availability.token,
+                signInGeneration: signInGeneration, signedInUserID: viewModel.signedInUserID)
+        ) {
+            await viewModel.search()
         }
         .onAppear { isOnScreen = true }
         .onDisappear { isOnScreen = false }
@@ -284,13 +293,18 @@ struct DocumentListView: View {
             // lists. No gutter here: the enclosing stack already applies it.
             SkeletonList()
         } else if isSearchShown {
-            if viewModel.searchResults.isEmpty {
+            if searchShowsSkeleton(isSearching: viewModel.isSearching, hasResults: !viewModel.searchResults.isEmpty) {
+                // Rows are on their way — this device's matches at once, then the server's. Placeholders
+                // only while there is nothing to show; the empty state waits for the answer.
+                SkeletonList()
+            } else if viewModel.searchResults.isEmpty {
                 if viewModel.errorKey == nil, !viewModel.isSearching {
                     ContentUnavailableView.search(text: viewModel.searchQuery)
                 }
             } else {
                 documentSection(
-                    title: loc[.home_results], documents: viewModel.searchResults,
+                    title: searchResultsCountLabel(viewModel.searchResults.count, loc: loc),
+                    documents: viewModel.searchResults,
                     loadMoreState: viewModel.searchLoadMoreState,
                     onLoadMore: { Task { await viewModel.loadMoreSearchResults() } })
             }
@@ -632,6 +646,8 @@ struct DocumentListView: View {
                     excerpt: row.excerpt,
                     pageCount: document.numchild,
                     tintSeed: document.id,
+                    // Search results highlight what matched, as the pushed Search screen's do.
+                    highlightQuery: isSearchShown ? viewModel.searchQuery : nil,
                     selected: document.id == selectedDocumentID,
                     onOpen: open
                 )
@@ -655,10 +671,21 @@ func adjacentDocument(
     return documents.indices.contains(index + step) ? documents[index + step] : nil
 }
 
+/// The rows ↑/↓ moves through: `documents` with each expanded one's visible subpages under it, in
+/// the order the sidebar draws them.
+@MainActor
+func navigableListRows(_ documents: [Document], tree: PagesTreeViewModel?) -> [Document] {
+    guard let tree else { return documents }
+    return documents.flatMap { document in
+        guard tree.isExpanded(document.id) else { return [document] }
+        return [document] + tree.rows(under: document.id).map(\.document)
+    }
+}
+
 extension View {
     /// ↑/↓ through the sidebar on the Mac; elsewhere this does nothing.
     @ViewBuilder
-    fileprivate func sidebarArrowKeys(enabled: Bool, move: @escaping (Int) -> Bool) -> some View {
+    func sidebarArrowKeys(enabled: Bool, move: @escaping (Int) -> Bool) -> some View {
         #if targetEnvironment(macCatalyst)
             if enabled { modifier(SidebarArrowKeys(move: move)) } else { self }
         #else
@@ -716,4 +743,13 @@ struct NewDocumentToolbarButton: View {
         )
     }
     .environment(LocalizationStore())
+}
+
+/// What the sidebar's inline field searches for: the text on screen, the availability it is matched
+/// under (a reconnect re-reads this device's documents), and whose documents they are.
+private struct SidebarSearchRequest: Hashable {
+    let query: String
+    let availability: OnlineAvailability.Token
+    let signInGeneration: Int
+    let signedInUserID: UUID?
 }

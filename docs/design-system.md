@@ -311,8 +311,10 @@
 > Search and the Mac sidebar's subpage rows agree); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
-> marks the document open beside the iPad sidebar with a `brandFillSubtle` fill at `DocsRadius.md`
-> and the selected trait, like the pages drawer's root row. **Pinned** is a
+> marks the document open beside the iPad sidebar with `sidebarSelection` at `DocsRadius.md` and
+> the selected trait, like the pages drawer's root row — the row is drawn on the sidebar's own
+> `surfaceSunken`, where `brandFillSubtle` is that same colour on Mist and Paper. Its date takes
+> `sidebarSelectionDateInk` instead of `textTertiary`, which is under 4.5:1 on that fill on White and in light mode. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
 > only; the iPad sidebar (`DocsCanvasRole.sidebar`) and accessibility text sizes keep vertical
@@ -325,16 +327,18 @@
 > it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
 > `move` and `destroy` are the abilities that decide those two, and a reader holds neither. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
 > excerpt line) and the same padding, so loading → content does not shift; Shared's
-> placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box). Skeleton
+> placeholder uses `SkeletonRow(shape: .shared)` (compact two-line, same tile box and the row's
+> own 12pt inset, so its tile starts where the loaded row's does). Skeleton
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
-> iPad sidebar's Shared source the same way, and the sidebar's Documents and Shared source rows
-> (`MacSidebarSources`) take `sidebarSelection` when chosen.
+> iPad sidebar's Shared source with `sidebarSelection` too, and its subtitle — which carries the
+> row's date — takes `sidebarSelectionDateInk` on that row; the sidebar's Documents and Shared
+> source rows (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
 > 32pt high, a 16pt disclosure slot, a 20pt icon with no tinted tile, the title in `subhead`
 > (15pt, medium when selected) on one line with tail truncation, and the relative date trailing
-> in `caption` `textTertiary`. The page-count pill, the second line and the pin badge are gone
+> in `caption` — `textTertiary`, or `sidebarSelectionDateInk` on the selected row. The page-count pill, the second line and the pin badge are gone
 > (the count stays in the VoiceOver label). The selected row is `sidebarSelection` with the fill
 > wrapping the disclosure slot, and a row under the pointer takes `surfaceMuted` (`macHover`).
 > `sidebarSelection` is a token of its own because `brandFillSoft` — and `brandFillSubtle`, which the
@@ -1229,7 +1233,8 @@ lighten while their soft backgrounds darken; the neutral badge foreground
   dark differing from light for neutral surfaces and text, the dark elevation
   ladder, the mode-independent accent palette, and — for the Mac sidebar's
   `sidebarSelection`, which no single theme's raw values define — title ink readable
-  on it and a visible step off the sidebar on all six theme/appearance pairs.
+  on it, the date's own ink (`sidebarSelectionDateInk`) readable there too, and a
+  visible step off the sidebar on all six theme/appearance pairs.
 - Resolver tests (`BadgeStyleResolverTests`, `ButtonStyleResolverTests`,
   `IconButtonStyleResolverTests`, `TextFieldStyleResolverTests`,
   `LinkReachPillTests`) — assert invariants (readable ink on its fill in both

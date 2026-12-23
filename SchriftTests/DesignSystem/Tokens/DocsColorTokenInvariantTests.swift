@@ -150,6 +150,20 @@ final class DocsColorTokenInvariantTests: XCTestCase {
         }
     }
 
+    /// The date on that selected row. `textTertiary` is under 4.5:1 on `sidebarSelection` on White
+    /// and in light mode, so the ink steps up — and it is a token of its own because on Mist and Paper light `textSecondary`
+    /// is `textTertiary`'s own ink and steps nothing.
+    func testTheSidebarSelectionsDateIsReadableOnItInEveryTheme() {
+        for theme in AppTheme.allCases {
+            for isDark in [false, true] {
+                let palette = DocsPalette(theme: theme, isDark: isDark)
+                XCTAssertGreaterThanOrEqual(
+                    contrastRatio(palette.sidebarSelectionDateInk, palette.sidebarSelection), readable,
+                    "\(theme) \(isDark ? "dark" : "light")")
+            }
+        }
+    }
+
     /// White media overlays keep their independent role, so `textOnBrand` is the same in both modes;
     /// `textOnFill` is the contrasting solid-control ink (`docs/standards/design-system.md`, "Personal themes" bullet).
     func testMediaOverlayInkIsModeIndependent() {
