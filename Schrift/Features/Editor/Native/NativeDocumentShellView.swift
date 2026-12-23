@@ -11,7 +11,7 @@ struct EditorBannerStack: View {
     let hasLocalCopy: Bool
     var limitedNativeOfflineRead: Bool = false
     let hasConflict: Bool
-    /// The header says it too, but scrolls away with the page. The Mac's title bar never does.
+    /// Here and not in the header, which scrolls away with the page. The Mac's title bar never does.
     var saveFailed = false
     var saveFailureDetail: String? = nil
     var saveFailureOffersRetry = true
@@ -994,7 +994,7 @@ struct NativeDocumentShellView: View {
                     lastSyncedAt: viewModel.lastSyncedAt,
                     passiveColor: passiveColor,
                     onRetry: { nativeOpen.saveNow(viewModel: viewModel) })
-            } else {
+            } else if !nativeSaveFailed {  // which is pinned above the page
                 SaveStatusIndicator(
                     display: display, failureDetail: viewModel.saveFailureDetail,
                     failureOffersRetry: viewModel.saveFailureOffersRetry,

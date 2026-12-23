@@ -499,9 +499,12 @@ struct NativeEditorView: View {
             }
             .task(id: ObjectIdentifier(session)) {
                 // A result in a column opens the column editor at it; the sheet goes first.
-                session.navigation.onOpenColumn = { [navigation = session.navigation] group, column, block in
+                session.navigation.onOpenColumn = { [weak navigation = session.navigation] group, column, block in
                     // One editor at a time: a reply arriving while one is up (a card tap) is dropped.
-                    guard openColumns == nil, pendingColumnJump == nil else { return navigation.columnEditorClosed() }
+                    guard openColumns == nil, pendingColumnJump == nil else {
+                        navigation?.columnEditorClosed()
+                        return
+                    }
                     let jump = ColumnJump(group: group, column: column, block: block)
                     if outlinePresentedBinding.wrappedValue {
                         pendingColumnJump = jump

@@ -1496,6 +1496,12 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
                 ("backgroundColor", .string("default")), ("caption", .string("Meeting notes")),
                 ("name", .string("notes.txt")), ("url", .string("\(Self.origin)/media/notes.txt")),
             ])
+        let foreignFile = block(
+            "file", "far",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("Meeting notes")),
+                ("name", .string("notes.txt")), ("url", .string("https://elsewhere.test/notes.txt")),
+            ])
         let captionedVideo = block(
             "video", "vcap",
             [
@@ -1505,7 +1511,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             ])
         let blocks = [
             image("img", url: "\(Self.origin)/media/photo.png", caption: "A red flower"), captionedFile,
-            captionedVideo,
+            foreignFile, captionedVideo,
         ]
         let harness = try await makeHarness(state: try state(blocks))
         addTeardownBlock { await harness.close() }
@@ -1533,6 +1539,9 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let file = try XCTUnwrap(realized(session, "cap"))
         XCTAssertTrue(texts(in: file).contains("Meeting notes"), "the caption is the card's subtitle")
         XCTAssertEqual(file.accessibilityLabel, "File: notes.txt")
+        XCTAssertTrue(
+            texts(in: try XCTUnwrap(realized(session, "far"))).contains("elsewhere.test"),
+            "a caption never hides where a tap goes")
 
         let video = try XCTUnwrap(realized(session, "vcap"))
         XCTAssertNotNil(video.videoCaptionPill)

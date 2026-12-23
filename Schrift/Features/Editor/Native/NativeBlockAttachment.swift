@@ -432,9 +432,8 @@ final class NativeAttachmentView: UIView {
                 baseAccessibilityValue = foreignHost
                 accessibilityValue = foreignHost
             }
-            // A caption is the card's subtitle when it has one; its kind, or another site's host,
-            // stands there otherwise.
-            let subtitle = caption.isEmpty ? detail : caption
+            // A caption takes the place of the kind, never of where a tap goes or what is missing.
+            let subtitle = caption.isEmpty || detail != kind ? detail : caption
             let detailLabel = label(subtitle, primary: false, font: NativeAttachmentLayout.detailFont(traits))
             stack.addArrangedSubview(detailLabel)
             self.detail = (detailLabel, subtitle)
