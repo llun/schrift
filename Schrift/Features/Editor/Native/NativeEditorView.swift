@@ -27,6 +27,9 @@ struct NativeEditorView: View {
     var mediaQueue: DocumentSaveCoordinator? = nil
     /// Cached title resolver for linked document chips (read-only display).
     var documentTitle: (@MainActor (UUID) -> String?)? = nil
+    /// Version token for `documentTitle`'s underlying caches; when unchanged across keystrokes,
+    /// page-link titles are not re-walked.
+    var documentTitleVersion: EditorViewModel.DocumentTitleVersion? = nil
     /// Resolves a linked document by ID before pushing onto navigation (PR13c1).
     var resolveLinkedDocument: (@MainActor (UUID) async -> Document?)? = nil
     /// Opens a resolved linked document onto the caller's navigation stack (PR13c1).
@@ -233,6 +236,7 @@ struct NativeEditorView: View {
                     uploadingBlocks: uploads?.uploadingBlocks ?? [], waitingUploads: uploads?.waitingBlocks ?? [],
                     failedUploads: uploads?.failedBlocks ?? [],
                     documentTitle: documentTitle,
+                    documentTitleVersion: documentTitleVersion,
                     onOpenDocument: { id, _ in openInlineDocument(id) },
                     inlinePickerSource: inlinePickerSource,
                     headerContent: effectiveHeaderContent,
@@ -1372,6 +1376,7 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
     var waitingUploads: Set<String> = []
     var failedUploads: Set<String> = []
     var documentTitle: (@MainActor (UUID) -> String?)? = nil
+    var documentTitleVersion: EditorViewModel.DocumentTitleVersion? = nil
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var inlinePickerSource: NativeInlinePickerSource? = nil
     var headerContent: (() -> AnyView)? = nil
@@ -1412,7 +1417,6 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
         session.textView.blockControls.uploadingBlocks = uploadingBlocks
         session.textView.blockControls.waitingUploads = waitingUploads
         session.textView.blockControls.failedUploads = failedUploads
-        session.textView.blockControls.documentTitle = documentTitle
         session.textView.blockControls.onToggleCheckbox = onToggleCheckbox
         session.textView.onRequestEdit = onRequestEdit
         session.navigation.documentTitle = documentTitle
@@ -1423,7 +1427,9 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
         coordinator.update(
             surface: session.surface, input: session.input, textView: session.textView,
             inlinePickerSource: inlinePickerSource,
-            presentation: NativeTextPresentation(contentSize: contentSize, labels: labels))
+            presentation: NativeTextPresentation(contentSize: contentSize, labels: labels),
+            documentTitle: documentTitle,
+            documentTitleVersion: documentTitleVersion)
     }
 
     @MainActor
@@ -1431,10 +1437,14 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
         private weak var surface: NativeTextSurface?
         private var presentation: NativeTextPresentation?
         private var installedInlinePickerSource = false
+        private var hadDocumentTitleProvider = false
+        private var documentTitleVersion: EditorViewModel.DocumentTitleVersion?
 
         func update(
             surface: NativeTextSurface, input: NativeInputCoordinator?, textView: NativeTextView,
-            inlinePickerSource: NativeInlinePickerSource?, presentation: NativeTextPresentation
+            inlinePickerSource: NativeInlinePickerSource?, presentation: NativeTextPresentation,
+            documentTitle: (@MainActor (UUID) -> String?)?,
+            documentTitleVersion: EditorViewModel.DocumentTitleVersion?
         ) {
             let surfaceChanged = self.surface !== surface
             if surfaceChanged {
@@ -1450,14 +1460,27 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
                     }
                 }
             }
+            let hasDocumentTitle = documentTitle != nil
+            let titleProviderFirstSet = hasDocumentTitle && (!hadDocumentTitleProvider || surfaceChanged)
+            let titleVersionChanged = hasDocumentTitle && documentTitleVersion != self.documentTitleVersion
+            hadDocumentTitleProvider = hasDocumentTitle
+            self.documentTitleVersion = documentTitleVersion
+            // Wire the latest closure without walking storage on every keystroke.
+            textView.blockControls.setDocumentTitle(documentTitle, refresh: false)
+
+            var didRefreshPresentation = false
             // UIViewControllerRepresentable may update while UIKit handles selection.
             // Unchanged inputs must never even request a storage reconciliation.
-            guard surfaceChanged || self.presentation != presentation else { return }
-            self.surface = surface
-            self.presentation = presentation
-            surface.updatePresentation(
-                traits: UITraitCollection(preferredContentSizeCategory: presentation.contentSize),
-                labels: presentation.labels)
+            if surfaceChanged || self.presentation != presentation {
+                self.surface = surface
+                self.presentation = presentation
+                didRefreshPresentation = surface.updatePresentation(
+                    traits: UITraitCollection(preferredContentSizeCategory: presentation.contentSize),
+                    labels: presentation.labels)
+            }
+            if !didRefreshPresentation && (titleProviderFirstSet || titleVersionChanged) {
+                surface.refreshAttachmentGeometry()
+            }
         }
     }
 }
@@ -1465,13 +1488,20 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
 /// Hosts `session.textView` as the single vertical scroll owner with optional header
 /// (`EditorDocumentHeader`) in `contentInset.top` and footer (`subpagesSection`) in `contentInset.bottom`.
 @MainActor
-private final class NativeCanvasViewController: UIViewController {
+final class NativeCanvasViewController: UIViewController {
     let textView: NativeTextView
     private var headerHost: UIHostingController<AnyView>?
     private var footerHost: UIHostingController<AnyView>?
     private var onScrollInteraction: (() -> Void)?
     private var didRegisterPanTarget = false
     private var didApplyInitialHeaderOffset = false
+    private var measuredWidth: CGFloat?
+    private var cachedHeaderHeight: CGFloat = 0
+    private var cachedFooterHeight: CGFloat = 0
+    private var needsHeaderMeasure = false
+    private var needsFooterMeasure = false
+    private(set) var headerMeasureCount = 0
+    private(set) var footerMeasureCount = 0
 
     init(textView: NativeTextView) {
         self.textView = textView
@@ -1500,6 +1530,10 @@ private final class NativeCanvasViewController: UIViewController {
         textView.onGeometry = { [weak self] in
             self?.layoutAccessoryViews()
         }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            (controller: NativeCanvasViewController, _) in
+            controller.invalidateAccessoryMeasurements()
+        }
         if !didRegisterPanTarget {
             didRegisterPanTarget = true
             textView.panGestureRecognizer.addTarget(self, action: #selector(handlePanGesture(_:)))
@@ -1520,8 +1554,9 @@ private final class NativeCanvasViewController: UIViewController {
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
-                    } action: { [weak self] _, _ in
-                        Task { @MainActor [weak self] in self?.layoutAccessoryViews() }
+                    } action: { [weak self] oldHeight, newHeight in
+                        guard oldHeight != newHeight else { return }
+                        Task { @MainActor [weak self] in self?.invalidateHeaderMeasurement() }
                     }
             )
             if let headerHost {
@@ -1534,11 +1569,14 @@ private final class NativeCanvasViewController: UIViewController {
                 host.didMove(toParent: self)
                 headerHost = host
             }
+            needsHeaderMeasure = true
         } else if let headerHost {
             headerHost.willMove(toParent: nil)
             headerHost.view.removeFromSuperview()
             headerHost.removeFromParent()
             self.headerHost = nil
+            cachedHeaderHeight = 0
+            needsHeaderMeasure = false
         }
         textView.headerAccessoryView = headerHost?.view
 
@@ -1549,8 +1587,9 @@ private final class NativeCanvasViewController: UIViewController {
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
-                    } action: { [weak self] _, _ in
-                        Task { @MainActor [weak self] in self?.layoutAccessoryViews() }
+                    } action: { [weak self] oldHeight, newHeight in
+                        guard oldHeight != newHeight else { return }
+                        Task { @MainActor [weak self] in self?.invalidateFooterMeasurement() }
                     }
             )
             if let footerHost {
@@ -1563,14 +1602,33 @@ private final class NativeCanvasViewController: UIViewController {
                 host.didMove(toParent: self)
                 footerHost = host
             }
+            needsFooterMeasure = true
         } else if let footerHost {
             footerHost.willMove(toParent: nil)
             footerHost.view.removeFromSuperview()
             footerHost.removeFromParent()
             self.footerHost = nil
+            cachedFooterHeight = 0
+            needsFooterMeasure = false
         }
         textView.footerAccessoryView = footerHost?.view
 
+        layoutAccessoryViews()
+    }
+
+    private func invalidateHeaderMeasurement() {
+        needsHeaderMeasure = true
+        layoutAccessoryViews()
+    }
+
+    private func invalidateFooterMeasurement() {
+        needsFooterMeasure = true
+        layoutAccessoryViews()
+    }
+
+    private func invalidateAccessoryMeasurements() {
+        if headerHost != nil { needsHeaderMeasure = true }
+        if footerHost != nil { needsFooterMeasure = true }
         layoutAccessoryViews()
     }
 
@@ -1593,23 +1651,40 @@ private final class NativeCanvasViewController: UIViewController {
             textView.textContainerInset = inset
         }
 
+        let widthChanged = measuredWidth != width
+        if widthChanged {
+            measuredWidth = width
+        }
+
         let headerHeight: CGFloat
         if let headerHost {
-            let fitted = headerHost.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-            headerHeight = max(0, ceil(fitted.height))
+            if widthChanged || needsHeaderMeasure {
+                needsHeaderMeasure = false
+                headerMeasureCount += 1
+                let fitted = headerHost.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+                cachedHeaderHeight = max(0, ceil(fitted.height))
+            }
+            headerHeight = cachedHeaderHeight
             let frame = CGRect(x: 0, y: -headerHeight, width: width, height: headerHeight)
             if headerHost.view.frame != frame {
                 headerHost.view.frame = frame
             }
         } else {
+            cachedHeaderHeight = 0
+            needsHeaderMeasure = false
             headerHeight = 0
         }
 
         let footerHeight: CGFloat
         var hintOverflow: CGFloat = 0
         if let footerHost {
-            let fitted = footerHost.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-            footerHeight = max(0, ceil(fitted.height))
+            if widthChanged || needsFooterMeasure {
+                needsFooterMeasure = false
+                footerMeasureCount += 1
+                let fitted = footerHost.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+                cachedFooterHeight = max(0, ceil(fitted.height))
+            }
+            footerHeight = cachedFooterHeight
             let contentHeight = max(textView.emptyHintBottom, textView.contentSize.height)
             // A wrapped hint can reach below the text: the inset must cover it
             // or the footer's last lines stay unreachable.
@@ -1619,6 +1694,8 @@ private final class NativeCanvasViewController: UIViewController {
                 footerHost.view.frame = frame
             }
         } else {
+            cachedFooterHeight = 0
+            needsFooterMeasure = false
             footerHeight = 0
         }
 

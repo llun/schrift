@@ -365,4 +365,45 @@ final class DocumentCacheStoreTests: XCTestCase {
         XCTAssertEqual(store.recentDocumentsOwner(), account)
         XCTAssertEqual(store.sharedWithMeDocumentsOwner(), account)
     }
+
+    // MARK: - Memoized decode
+
+    /// Home, Shared, the editor and the save coordinator each build a store over `.standard`;
+    /// the decode is memoized per list key, so writes through one instance, reads across suites
+    /// and raw corruption all invalidate immediately.
+    func testMemoizedDecodeTracksWritesAcrossInstancesSuitesAndCorruption() {
+        let first = makeStore()
+        let second = makeStore()
+        let doc = makeDocument(id: "12121212-1212-4212-8212-121212121212", title: "Alpha")
+        let renamed = makeDocument(id: "12121212-1212-4212-8212-121212121212", title: "Beta")
+        let rev0 = DocumentCacheStore.changeRevision
+
+        XCTAssertNil(second.loadRecentDocuments(), "primes the second instance's read")
+        first.saveRecentDocuments([doc], fetchedFor: accountA)
+        first.savePinnedDocuments([doc], fetchedFor: accountA)
+        first.saveSharedWithMeDocuments([doc], totalCount: 1, fetchedFor: accountA)
+        XCTAssertGreaterThan(DocumentCacheStore.changeRevision, rev0)
+
+        XCTAssertEqual(second.loadRecentDocuments(), [doc])
+        XCTAssertEqual(second.loadPinnedDocuments(), [doc])
+        XCTAssertEqual(second.loadSharedWithMeDocuments(), [doc])
+
+        let rev1 = DocumentCacheStore.changeRevision
+        second.saveRecentDocuments([renamed], fetchedFor: accountA)
+        XCTAssertGreaterThan(DocumentCacheStore.changeRevision, rev1)
+        XCTAssertEqual(first.loadRecentDocuments(), [renamed])
+
+        let otherSuite = "DocumentCacheStoreTests.\(UUID().uuidString)"
+        let otherDefaults = UserDefaults(suiteName: otherSuite)!
+        defer { otherDefaults.removePersistentDomain(forName: otherSuite) }
+        let other = DocumentCacheStore(userDefaults: otherDefaults)
+        XCTAssertNil(other.loadRecentDocuments(), "separate suite never reads another suite's memo")
+        XCTAssertEqual(first.loadRecentDocuments(), [renamed])
+
+        userDefaults.set(Data("not json".utf8), forKey: "dev.llun.Schrift.cachedRecentList")
+        XCTAssertNil(first.loadRecentDocuments(), "corrupt bytes invalidate the memo immediately")
+
+        first.saveRecentDocuments([doc], fetchedFor: accountA)
+        XCTAssertEqual(second.loadRecentDocuments(), [doc])
+    }
 }

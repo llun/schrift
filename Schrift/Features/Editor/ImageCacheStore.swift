@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import ImageIO
+import Synchronization
 import UIKit
 
 struct ImageCacheScope: Codable, Hashable, Sendable {
@@ -46,9 +47,15 @@ func imageThumbnail(at file: URL) -> UIImage? {
 /// Durable, backup-excluded image bytes. Names hash the complete URL, server and authenticated
 /// session scope, so query changes, document paths and accounts cannot alias each other's bytes.
 /// Unlike the file-attachment cache, even the newest image must fit the strict byte cap.
-final class ImageCacheStore {
+final class ImageCacheStore: @unchecked Sendable {
     static let maximumImageBytes = 12 * 1024 * 1024
+    /// Per canonical directory, bumped by every `removeAll` and shared across instances so a
+    /// background write that started before a sign-out clear cannot land afterwards, and concurrent
+    /// writes/evictions serialize cleanly.
+    private static let generations = Mutex<[String: Int]>([:])
+
     private let directory: URL
+    private let generationKey: String
     private let fileManager: FileManager
     private let countLimit: Int
     private let byteLimit: Int
@@ -62,9 +69,13 @@ final class ImageCacheStore {
             directory
             ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("dev.llun.Schrift/ImageCache", isDirectory: true)
+        self.generationKey = Self.canonicalPath(of: self.directory, fileManager: fileManager)
         self.countLimit = max(0, countLimit)
         self.byteLimit = max(0, byteLimit)
     }
+
+    /// Read before starting an off-main-actor store and passed back as `ifGeneration`.
+    var generation: Int { Self.generations.withLock { $0[generationKey, default: 0] } }
 
     func cachedFileURL(for url: URL, serverOrigin: String, scope: String) -> URL? {
         cachedFileURL(forKey: url.absoluteString, serverOrigin: serverOrigin, scope: scope)
@@ -72,32 +83,49 @@ final class ImageCacheStore {
 
     func cachedFileURL(forKey key: String, serverOrigin: String, scope: String) -> URL? {
         let file = fileURL(forKey: key, serverOrigin: serverOrigin, scope: scope)
-        guard fileManager.fileExists(atPath: file.path) else { return nil }
-        try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
-        return file
+        return Self.generations.withLock { _ in
+            guard fileManager.fileExists(atPath: file.path) else { return nil }
+            try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
+            return file
+        }
     }
 
-    func store(_ data: Data, for url: URL, serverOrigin: String, scope: String) -> URL? {
-        store(data, forKey: url.absoluteString, serverOrigin: serverOrigin, scope: scope)
+    func store(
+        _ data: Data, for url: URL, serverOrigin: String, scope: String,
+        verifiedDecoded: Bool = false, ifGeneration expectedGeneration: Int? = nil
+    ) -> URL? {
+        store(
+            data, forKey: url.absoluteString, serverOrigin: serverOrigin, scope: scope,
+            verifiedDecoded: verifiedDecoded, ifGeneration: expectedGeneration)
     }
 
-    func store(_ data: Data, forKey key: String, serverOrigin: String, scope: String) -> URL? {
+    func store(
+        _ data: Data, forKey key: String, serverOrigin: String, scope: String,
+        verifiedDecoded: Bool = false, ifGeneration expectedGeneration: Int? = nil
+    ) -> URL? {
         guard countLimit > 0, data.count <= byteLimit, imageDataIsWithinLimits(data) else { return nil }
         let file = fileURL(forKey: key, serverOrigin: serverOrigin, scope: scope)
-        do {
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            var folder = directory
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try folder.setResourceValues(values)
-            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            guard imageThumbnail(at: file) != nil else {
-                try? fileManager.removeItem(at: file)
+        return Self.generations.withLock { generations in
+            if let expectedGeneration, expectedGeneration != generations[generationKey, default: 0] {
                 return nil
             }
-            evict(protecting: file)
-            return fileManager.fileExists(atPath: file.path) ? file : nil
-        } catch { return nil }
+            do {
+                try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+                var folder = directory
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try folder.setResourceValues(values)
+                try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                if !verifiedDecoded {
+                    guard imageThumbnail(at: file) != nil else {
+                        try? fileManager.removeItem(at: file)
+                        return nil
+                    }
+                }
+                evict(protecting: file)
+                return fileManager.fileExists(atPath: file.path) ? file : nil
+            } catch { return nil }
+        }
     }
 
     func cachedFileURL(for url: URL, scope: ImageCacheScope) -> URL? {
@@ -108,12 +136,22 @@ final class ImageCacheStore {
         cachedFileURL(forKey: key, serverOrigin: scope.serverOrigin, scope: scope.sessionID)
     }
 
-    func store(_ data: Data, for url: URL, scope: ImageCacheScope) -> URL? {
-        store(data, forKey: url.absoluteString, scope: scope)
+    func store(
+        _ data: Data, for url: URL, scope: ImageCacheScope,
+        verifiedDecoded: Bool = false, ifGeneration expectedGeneration: Int? = nil
+    ) -> URL? {
+        store(
+            data, forKey: url.absoluteString, scope: scope,
+            verifiedDecoded: verifiedDecoded, ifGeneration: expectedGeneration)
     }
 
-    func store(_ data: Data, forKey key: String, scope: ImageCacheScope) -> URL? {
-        store(data, forKey: key, serverOrigin: scope.serverOrigin, scope: scope.sessionID)
+    func store(
+        _ data: Data, forKey key: String, scope: ImageCacheScope,
+        verifiedDecoded: Bool = false, ifGeneration expectedGeneration: Int? = nil
+    ) -> URL? {
+        store(
+            data, forKey: key, serverOrigin: scope.serverOrigin, scope: scope.sessionID,
+            verifiedDecoded: verifiedDecoded, ifGeneration: expectedGeneration)
     }
 
     func remove(_ url: URL, scope: ImageCacheScope) {
@@ -121,10 +159,28 @@ final class ImageCacheStore {
     }
 
     func remove(forKey key: String, scope: ImageCacheScope) {
-        try? fileManager.removeItem(at: fileURL(forKey: key, serverOrigin: scope.serverOrigin, scope: scope.sessionID))
+        let file = fileURL(forKey: key, serverOrigin: scope.serverOrigin, scope: scope.sessionID)
+        Self.generations.withLock { _ in
+            try? fileManager.removeItem(at: file)
+        }
     }
 
-    func removeAll() { try? fileManager.removeItem(at: directory) }
+    func removeAll() {
+        Self.generations.withLock { generations in
+            generations[generationKey, default: 0] += 1
+            try? fileManager.removeItem(at: directory)
+        }
+    }
+
+    private static func canonicalPath(of url: URL, fileManager: FileManager) -> String {
+        var existing = url.standardizedFileURL
+        var missing: [String] = []
+        while !fileManager.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+            missing.insert(existing.lastPathComponent, at: 0)
+            existing.deleteLastPathComponent()
+        }
+        return missing.reduce(existing.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.path
+    }
 
     private func fileURL(forKey cacheKey: String, serverOrigin: String, scope: String) -> URL {
         // Length framing prevents delimiter collisions in freely constructible inputs.

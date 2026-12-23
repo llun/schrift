@@ -580,7 +580,7 @@ struct NativeDocumentShellView: View {
 
             switch route {
             case .loading:
-                EditorLoadingPlaceholder()
+                EditorLoadingPlaceholder(title: viewModel.title, reach: shareViewModel.linkReach)
             case .native(let session):
                 NativeEditorView(
                     session: session, title: viewModel.title, serverOrigin: serverOrigin,
@@ -592,6 +592,7 @@ struct NativeDocumentShellView: View {
                     uploadDocumentID: viewModel.isLocalDocument ? nil : viewModel.documentID,
                     mediaQueue: viewModel.saveCoordinator,
                     documentTitle: { [viewModel] id in viewModel.cachedDocumentTitle(for: id) },
+                    documentTitleVersion: viewModel.documentTitleVersion,
                     resolveLinkedDocument: { [viewModel] id in await viewModel.openLinkedDocument(id) },
                     onOpenDocument: { navigate(.open($0)) },
                     inlinePickerSource: makeInlinePickerSource(),

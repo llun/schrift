@@ -66,4 +66,30 @@ final class ImageCacheStoreTests: XCTestCase {
         cache.removeAll()
         XCTAssertNil(cache.cachedFileURL(for: url, scope: scope))
     }
+
+    func testVerifiedDecodedStillEnforcesLimitsAndGenerationRejectsStaleWrite() throws {
+        let bytes = testPNGData(width: 10, height: 10)
+        let zeroCount = ImageCacheStore(directory: directory, countLimit: 0, byteLimit: bytes.count * 2)
+        XCTAssertNil(zeroCount.store(bytes, for: url, scope: scope, verifiedDecoded: true))
+
+        let smallByteLimit = ImageCacheStore(directory: directory, countLimit: 2, byteLimit: bytes.count - 1)
+        XCTAssertNil(smallByteLimit.store(bytes, for: url, scope: scope, verifiedDecoded: true))
+
+        let cache = ImageCacheStore(directory: directory)
+        XCTAssertNil(
+            cache.store(Data("not an image".utf8), for: url, scope: scope, verifiedDecoded: true),
+            "imageDataIsWithinLimits still guards verifiedDecoded writes")
+
+        let staleGeneration = cache.generation
+        cache.removeAll()
+        XCTAssertNil(
+            cache.store(bytes, for: url, scope: scope, verifiedDecoded: true, ifGeneration: staleGeneration),
+            "a write whose generation predates removeAll must not land")
+        XCTAssertNil(cache.cachedFileURL(for: url, scope: scope))
+
+        let currentGeneration = cache.generation
+        let stored = try XCTUnwrap(
+            cache.store(bytes, for: url, scope: scope, verifiedDecoded: true, ifGeneration: currentGeneration))
+        XCTAssertEqual(cache.cachedFileURL(for: url, scope: scope), stored)
+    }
 }

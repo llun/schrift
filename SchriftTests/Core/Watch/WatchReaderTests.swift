@@ -83,4 +83,28 @@ final class WatchReaderTests: XCTestCase {
         let lines = watchReaderLines(parseEditorBlocks("- [x] **Ship** the *release*"), labels: labels)
         XCTAssertEqual(lines.first?.accessibilityLabel, "Ship the release, \(labels.checked)")
     }
+
+    func testParseCacheParsesOncePerMarkdownAndLanguageAndPreservesChecklistMetadata() {
+        let cache = WatchReaderParseCache()
+        let markdown = "# Title\n\n- [ ] **First** item\n- [x] *Second* item"
+
+        let first = cache.document(markdown: markdown, language: .english, labels: labels)
+        let second = cache.document(markdown: markdown, language: .english, labels: labels)
+
+        XCTAssertEqual(cache.parseCount, 1, "repeated ticks with unchanged markdown and language reuse cached parse")
+        XCTAssertEqual(first, second)
+        XCTAssertEqual(first.checklistItemCount, 2)
+        XCTAssertEqual(first.lines.map(\.checklistOrdinal), [nil, 0, 1])
+        XCTAssertEqual(first.lines[1].spokenText, "First item")
+        XCTAssertEqual(first.lines[2].spokenText, "Second item")
+        XCTAssertEqual(String(first.lines[1].attributedText.characters), "First item")
+
+        let frenchLabels = WatchReaderLabels(
+            image: "Image", attachment: "Pièce jointe", checked: "Fait", unchecked: "À faire")
+        _ = cache.document(markdown: markdown, language: .french, labels: frenchLabels)
+        XCTAssertEqual(cache.parseCount, 2, "changing language re-parses with the new labels")
+
+        _ = cache.document(markdown: markdown + "\n- [ ] Third", language: .french, labels: frenchLabels)
+        XCTAssertEqual(cache.parseCount, 3, "changing markdown re-parses")
+    }
 }

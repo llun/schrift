@@ -1,4 +1,25 @@
 import Foundation
+import Observation
+import Synchronization
+
+/// Main-actor observable tick bumped whenever `DocumentCacheStore` or `DocumentChildrenCacheStore`
+/// writes, so an open editor refreshes linked page-chip titles when another surface updates a list.
+@MainActor
+@Observable
+final class DocumentListCacheObserver {
+    static let shared = DocumentListCacheObserver()
+    private(set) var revision: UInt64 = 0
+
+    private init() {}
+
+    nonisolated static func noteWrite() {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { shared.revision &+= 1 }
+        } else {
+            Task { @MainActor in shared.revision &+= 1 }
+        }
+    }
+}
 
 /// Cached document-list metadata (titles, dates, abilities — never content).
 /// The Optional loads return nil when a list was never cached, which is
@@ -24,6 +45,14 @@ final class DocumentCacheStore {
     private static let pinnedKey = "dev.llun.Schrift.cachedPinnedList"
     private static let recentKey = "dev.llun.Schrift.cachedRecentList"
     private static let sharedWithMeKey = "dev.llun.Schrift.cachedSharedWithMeList"
+    /// One shared memo per list key (Home, Shared, the editor and the save coordinator each build
+    /// a store over `.standard`), so reading all three lists never evicts one another — see `DecodedBlobMemo`.
+    private static let pinnedMemo = DecodedBlobMemo<CachedList>()
+    private static let recentMemo = DecodedBlobMemo<CachedList>()
+    private static let sharedWithMeMemo = DecodedBlobMemo<CachedList>()
+    /// Monotonic counter bumped on every write so readers can detect cached-list updates without decoding.
+    private static let writeRevision = Mutex<UInt64>(0)
+    static var changeRevision: UInt64 { writeRevision.withLock { $0 } }
     /// Where earlier builds kept each list as separate values (the rows under the bare key, the
     /// server under `.server`, the account under `.fetchedFor`, the shared total under
     /// `.totalCount`). Never read: they may not agree with each other, so they are dropped and
@@ -35,7 +64,7 @@ final class DocumentCacheStore {
         } + ["dev.llun.Schrift.cachedSharedWithMeDocuments.totalCount", "dev.llun.Schrift.cachedSharedByMeDocuments"]
 
     /// One cached list and everything that vouches for it, written and read whole.
-    private struct CachedList: Codable {
+    private struct CachedList: Codable, Sendable {
         /// The server (`siteOrigin`) the list was fetched from.
         var server: String
         /// The account the fetch behind it was made for; nil vouches for nobody.
@@ -222,10 +251,20 @@ final class DocumentCacheStore {
         write(pinned, forKey: Self.pinnedKey)
     }
 
+    private static func memo(forKey key: String) -> DecodedBlobMemo<CachedList> {
+        switch key {
+        case pinnedKey: return pinnedMemo
+        case recentKey: return recentMemo
+        default: return sharedWithMeMemo
+        }
+    }
+
     /// The list under `key` with its stamps, or nil when it was never cached for this server.
     private func list(forKey key: String) -> CachedList? {
         guard !serverOrigin.isEmpty, let data = userDefaults.data(forKey: key),
-            let list = try? decoder.decode(CachedList.self, from: data), list.server == serverOrigin
+            let list = Self.memo(forKey: key).value(
+                for: data, decode: { try? decoder.decode(CachedList.self, from: $0) }),
+            list.server == serverOrigin
         else {
             return nil
         }
@@ -254,5 +293,7 @@ final class DocumentCacheStore {
     private func write(_ list: CachedList, forKey key: String) {
         guard !serverOrigin.isEmpty, let data = try? encoder.encode(list) else { return }
         userDefaults.set(data, forKey: key)
+        Self.writeRevision.withLock { $0 &+= 1 }
+        DocumentListCacheObserver.noteWrite()
     }
 }
