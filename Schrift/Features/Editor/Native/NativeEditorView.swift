@@ -150,6 +150,15 @@ struct NativeEditorView: View {
         outlinePresentedBinding.wrappedValue
     }
 
+    /// The Format menu's marks apply to the page's text while it is being edited and nothing of its
+    /// own — or of an open column editor's — covers that text.
+    private var canFormatDocument: Bool {
+        guard isEditing, formatsBody, openSource == nil, openMedia == nil, linkTarget == nil, !isOutlinePresented
+        else { return false }
+        guard let openColumns else { return true }
+        return openColumns.linkTarget == nil && openColumns.openMedia == nil && openColumns.openSource == nil
+    }
+
     /// Apart from `body`: one chain is more than the type checker takes.
     private var canvasWithBars: some View {
         let _ = session.presentationRevision
@@ -436,8 +445,10 @@ struct NativeEditorView: View {
                 if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
                 syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
             }
-            // A source editor has its own text view, which takes no marks; a table's and a column's do.
-            .focusedSceneValue(\.canFormatDocument, isEditing && formatsBody && openSource == nil)
+            // A source editor, a media inspector, the link sheet and the outline cover the page's
+            // text, as does one of an open column editor's own: the marks would reach a selection
+            // nobody is looking at. A table's text view and a column's do take them (B14).
+            .focusedSceneValue(\.canFormatDocument, canFormatDocument)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover() || linkTarget != nil)
             .onChange(of: isEditing, initial: false) { _, editing in
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
@@ -1796,7 +1807,7 @@ extension View {
     func nativeLinkEditing(
         _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore
     ) -> some View {
-        sheet(item: target) { link in
+        sheet(item: target, onDismiss: { input?.restoreFocus() }) { link in
             LinkEditorSheet(
                 request: EditorViewModel.LinkEditorRequest(
                     blockID: UUID(),

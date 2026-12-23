@@ -2096,3 +2096,36 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   space — and again on every layout pass while the menu is open, so scrolling moves it
 >   with the caret. With no caret rect to anchor to it falls back to the docked position.
 >   iPhone and iPad are unchanged.
+
+> **Revised (media captions, card widths and alignment, a failed upload's tap, the Mac's
+> Format menu, ⌘N on iPad).**
+>
+> - **A caption is shown where the web shows it.** The media inspector's caption used to be
+>   stored and never drawn. An image now carries it as one line of `footnote` text
+>   (`textTertiary`, truncated) under the picture, inside the same card and counted in its
+>   height; a file, audio, PDF or hidden-preview card shows it as its subtitle in place of the
+>   kind's name, and a video shows it in the pill over its picture — **only when there is one**,
+>   so a video with no caption no longer wears its file name as if it were a caption. VoiceOver
+>   is unchanged: "Image: <caption or name>", "Video: <caption or name>", "File: <name>", each
+>   said once. A table card, a column card, a math or diagram source card and a preserved card
+>   are untouched.
+> - **A resized picture is its own width.** With `previewWidth` set, an image or video card was
+>   still drawn at the column's width, so the inspector's Alignment moved nothing. The card is
+>   now the picture's width (never past the column), which lets the block's alignment place it,
+>   and with it the "..." options button on its trailing corner and the card's whole tap area.
+>   An image's caption line and the video's pill follow the same width.
+> - **"Upload failed" opens the inspector.** Tapping a card whose upload failed used to open the
+>   local file the upload never landed. It now opens the block's inspector, where **Retry upload**
+>   and **Discard upload** are, in Reading as well as Editing; a card with no failure behaves as
+>   before (the player, QuickLook, or the inspector when there is nothing to show).
+> - **Closing the link sheet gives the keyboard back.** Over the document, a column or a
+>   table cell it returns focus to that text view's
+>   caret when it is still editable, from the sheet's own `onDismiss` — never inside a SwiftUI
+>   update, which freezes the app on iPad.
+> - **iPad's ⌘N no longer needs the New document button on screen.** It is carried by a hidden
+>   zero-size control (`NewDocumentShortcut`, the same pattern as the Find shortcut) on the
+>   Documents tab's split view and compact stack, and never on the Mac, whose File menu owns ⌘N.
+> - **The Mac's Format menu follows what is on screen.** It was enabled while a Share sheet, the
+>   Pages drawer or a delete alert covered the page, and while the page's own link sheet, media
+>   inspector, outline or source editor did. It now disables for both, and for those of an open
+>   column editor, while staying enabled in a column's or a table cell's text.

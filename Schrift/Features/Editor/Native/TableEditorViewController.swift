@@ -134,8 +134,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     private var columnOffsets: [CGFloat] = [0]
     private var rowHeights: [CGFloat] = []
     private var rowTops: [CGFloat] = [0]
-    /// Measured heights by cell, with what they were measured for.
-    private var cellHeights: [TableGrid.CellRef: (key: Int, height: CGFloat)] = [:]
+    /// Measured heights by cell, with what they were measured for: the attributed text itself, not
+    /// its characters, so a page link's title landing, a math chip growing or a mark moving the
+    /// glyphs is a different text and is measured again.
+    private var cellHeights:
+        [TableGrid.CellRef: (text: NSAttributedString, width: CGFloat, active: Bool, height: CGFloat)] = [:]
     /// Spanning cells by the row they end in (their extra height goes there).
     private var spansEnding: [Int: [TableGrid.CellRef]] = [:]
     private var cellOfParagraph: [String: TableGrid.CellRef] = [:]
@@ -1216,7 +1219,9 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         let text = Self.text(
             blocks, cell: cell, traits: traitCollection, labels: labels,
             geometry: cellGeometry(for: blocks, width: contentWidth(for: cell)))
-        if view.label.attributedText != text { view.label.attributedText = text }
+        guard view.label.attributedText != text else { return }
+        view.label.attributedText = text
+        cellHeights[ref] = nil
     }
 
     private func cellGeometry(for paragraphs: [BlockSnapshot], width: CGFloat = 0) -> NativeAttachmentGeometry {
@@ -1345,8 +1350,10 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             ?? Self.text(
                 cellBlocks, cell: grid.cell(ref), traits: traitCollection, labels: labels,
                 geometry: cellGeometry(for: cellBlocks, width: max(1, width - Self.padding * 2)))
-        let key = text.string.hashValue ^ Int(width * 2) ^ (ref == active ? 1 : 0)
-        if let cached = cellHeights[ref], cached.key == key { return cached.height }
+        let isActive = ref == active
+        if let cached = cellHeights[ref], cached.text == text, cached.width == width, cached.active == isActive {
+            return cached.height
+        }
         var insets = UIEdgeInsets(top: Self.padding, left: Self.padding, bottom: Self.padding, right: Self.padding)
         if ref == active, let view = cellSession?.textView {
             let padding = view.textContainer.lineFragmentPadding
@@ -1358,7 +1365,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             with: CGSize(width: max(1, width - insets.left - insets.right), height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         let height = max(Self.minimumRowHeight, ceil(size.height) + insets.top + insets.bottom)
-        cellHeights[ref] = (key, height)
+        cellHeights[ref] = (text, width, isActive, height)
         return height
     }
 

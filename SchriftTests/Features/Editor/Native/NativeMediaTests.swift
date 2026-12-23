@@ -180,7 +180,9 @@ final class NativeMediaTests: NativeEditingTestCase {
         let applied = await harness.run { harness.input.setMediaProps("mx", [caption]) }
         XCTAssertTrue(applied)
         let card = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "mx" })
-        guard case .image(_, let alt, _)? = card.preview else { return XCTFail("\(String(describing: card.preview))") }
+        guard case .image(_, let alt, _, _)? = card.preview else {
+            return XCTFail("\(String(describing: card.preview))")
+        }
         XCTAssertEqual(alt, "A harbour at dawn")
         let width = ProjectedProp(key: "previewWidth", value: .int(320))
         _ = await harness.run { harness.input.setMediaProps("mx", [width]) }
@@ -214,7 +216,9 @@ final class NativeMediaTests: NativeEditingTestCase {
         try await harness.session.integrateServerState(update)
         await harness.settle()
         let card = try XCTUnwrap(harness.session.surface.blocks.first { $0.id == "mx" })
-        guard case .image(_, let alt, _)? = card.preview else { return XCTFail("\(String(describing: card.preview))") }
+        guard case .image(_, let alt, _, _)? = card.preview else {
+            return XCTFail("\(String(describing: card.preview))")
+        }
         XCTAssertEqual(alt, "From a peer")
         try await assertConsistent(harness, localCommands: 0)
     }

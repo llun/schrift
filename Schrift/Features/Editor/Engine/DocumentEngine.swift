@@ -2710,8 +2710,15 @@ final class DocumentEngine {
         guard !isDetached else { return [] }
         let generation = builder.index.generation
         var entries: [NativeNavigationEntry] = []
+        func entry(_ snapshot: NativeBlockSnapshot) -> NativeNavigationEntry {
+            var entry = NativeNavigationEntry(BlockSnapshot(snapshot), handle: snapshot.handle)
+            if snapshot.block.node == "table", let container = builder.index.entries[snapshot.id]?.container {
+                entry.text = NativeBlockPreview.tableText(in: container)
+            }
+            return entry
+        }
         for snapshot in NativeBlockProjection.project(doc, generation: generation).blocks {
-            entries.append(NativeNavigationEntry(BlockSnapshot(snapshot), handle: snapshot.handle))
+            entries.append(entry(snapshot))
             // A familiar group's blocks follow its card (PR12c): find and the
             // outline reach into its columns, column after column.
             guard snapshot.block.node == "columnList", let list = builder.index.entries[snapshot.id]?.container,
@@ -2719,9 +2726,9 @@ final class DocumentEngine {
             else { continue }
             for column in ColumnGroup.columnTypes(of: list) {
                 for block in NativeBlockProjection.columnBlocks(column, generation: generation) {
-                    var entry = NativeNavigationEntry(BlockSnapshot(block), handle: block.handle)
-                    entry.group = snapshot.handle
-                    entries.append(entry)
+                    var child = entry(block)
+                    child.group = snapshot.handle
+                    entries.append(child)
                 }
             }
         }

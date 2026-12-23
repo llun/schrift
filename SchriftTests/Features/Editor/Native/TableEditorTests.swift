@@ -271,6 +271,67 @@ final class TableEditorTests: NativeEditingTestCase {
         XCTAssertEqual(fi.height, de.height + g.height, accuracy: 0.5, "rowspan 2")
     }
 
+    /// A cell's height is measured for its attributed text, not its characters: a page link's
+    /// title landing widens the chip, the cell wraps onto more lines, and its row grows.
+    func testAPageLinksLoadedTitleGrowsTheRowItSitsIn() async throws {
+        let linkID = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+        let harness = try await makeHarness(state: try titleLinkTable(linkID))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let ref = TableGrid.CellRef(row: 0, index: 0)
+        let view = try XCTUnwrap(editor.cellViews[ref])
+        let before = view.frame.height
+        let characters = "Before \(AttributedDocumentProjection.attachmentCharacter) after"
+        XCTAssertEqual(view.label.attributedText?.string, characters)
+        XCTAssertTrue(view.frame.height > 0)
+
+        // The resolver answers: the chip grows, the characters do not change.
+        editor.documentTitle = { _ in String(repeating: "A long page title ", count: 20) }
+        XCTAssertEqual(editor.documentTitleRefreshCount, 1)
+        let refreshed = try XCTUnwrap(editor.cellViews[ref])
+        XCTAssertEqual(refreshed.label.attributedText?.string, characters, "the same characters, measured again")
+        XCTAssertGreaterThan(refreshed.frame.height, before, "the row grows with the wrapped chip")
+    }
+
+    /// One table, one 600 pt cell whose paragraph is "Before ", a page link to `linkID`, " after":
+    /// the link is one atomic chip whose width follows the title the resolver answers with.
+    private func titleLinkTable(_ linkID: UUID) throws -> Data {
+        let doc = YDoc(clientID: 7, gc: true)
+        defer { doc.destroy() }
+        let root = doc.get(BlockNoteYjs.fragmentField)
+        let group = YType(typeRef: .xmlElement(nodeName: "blockGroup"))
+        try doc.transact { tx in
+            try YWrite.insertAfter(tx, into: root, after: nil, [.type(group)])
+            let container = YType(typeRef: .xmlElement(nodeName: "blockContainer"))
+            try YWrite.insertAfter(tx, into: group, after: nil, [.type(container)])
+            try YWrite.mapSet(tx, on: container, key: "id", .any([.string("tbl")]))
+            let table = YType(typeRef: .xmlElement(nodeName: "table"))
+            try YWrite.insertAfter(tx, into: container, after: nil, [.type(table)])
+            let row = YType(typeRef: .xmlElement(nodeName: "tableRow"))
+            try YWrite.insertAfter(tx, into: table, after: nil, [.type(row)])
+            let cell = YType(typeRef: .xmlElement(nodeName: "tableCell"))
+            try YWrite.insertAfter(tx, into: row, after: nil, [.type(cell)])
+            try YWrite.mapSet(tx, on: cell, key: "colspan", .any([.int(1)]))
+            try YWrite.mapSet(tx, on: cell, key: "rowspan", .any([.int(1)]))
+            try YWrite.mapSet(tx, on: cell, key: "colwidth", .any([.array([.int(600)])]))
+            let paragraph = YType(typeRef: .xmlElement(nodeName: "tableParagraph"))
+            try YWrite.insertAfter(tx, into: cell, after: nil, [.type(paragraph)])
+            let lead = YType(typeRef: .xmlText)
+            let leadItem = try YWrite.insertAfter(tx, into: paragraph, after: nil, [.type(lead)])
+            try lead.insert(0, "Before ", nil)
+            let link = YType(typeRef: .xmlElement(nodeName: "interlinkingLinkInline"))
+            let linkItem = try YWrite.insertAfter(tx, into: paragraph, after: leadItem, [.type(link)])
+            try YWrite.mapSet(tx, on: link, key: "docId", .any([.string(linkID.uuidString)]))
+            try YWrite.mapSet(tx, on: link, key: "blockId", .any([.string("")]))
+            try YWrite.mapSet(tx, on: link, key: "disabled", .any([.bool(false)]))
+            try YWrite.mapSet(tx, on: link, key: "trigger", .any([.string("/")]))
+            let tail = YType(typeRef: .xmlText)
+            try YWrite.insertAfter(tx, into: paragraph, after: linkItem, [.type(tail)])
+            try tail.insert(0, " after", nil)
+        }
+        return try YStateEncoder.encodeStateAsUpdate(doc)
+    }
+
     // MARK: - Undo, peers, relaunch
 
     func testUndoAndRedoOfCellText() async throws {

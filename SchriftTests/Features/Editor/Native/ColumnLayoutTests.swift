@@ -703,4 +703,25 @@ final class ColumnLayoutTests: NativeEditingTestCase {
         XCTAssertTrue(try XCTUnwrap(plain.columns.first).surface.isHidden(blockID: "c0inside"))
     }
 
+    // MARK: - The Mac's slash menu
+
+    /// `slashMenuCaretRect` answers in the text view's visible space, which its superview shares:
+    /// converting from there adds the column's place on screen once. Converting from the text
+    /// view's own (bounds) space would take its scroll offset off a second time.
+    func testTheSlashCaretOnScreenIsConvertedOnce() throws {
+        let hostView = UIView(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let column = UIView(frame: CGRect(x: 0, y: 60, width: 300, height: 300))
+        hostView.addSubview(column)
+        let textView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        column.addSubview(textView)
+        textView.contentSize = CGSize(width: 300, height: 2_000)
+        textView.contentOffset = CGPoint(x: 0, y: 700)
+
+        let visibleCaret = CGRect(x: 10, y: 50, width: 2, height: 20)
+        let onScreen = slashMenuAnchorOnScreen(visibleCaret, of: textView)
+        XCTAssertEqual(onScreen.minY, 110, accuracy: 0.5, "50 in the column, 60 above it")
+        XCTAssertEqual(
+            textView.convert(visibleCaret, to: nil).minY, -590, accuracy: 0.5,
+            "the bounds-space reading is the one 700 pt too high")
+    }
 }

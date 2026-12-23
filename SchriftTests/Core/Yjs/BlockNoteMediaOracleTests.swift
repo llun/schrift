@@ -441,7 +441,7 @@ final class BlockNoteMediaOracleTests: XCTestCase {
         XCTAssertFalse(
             engine.canApplyStructural(command(engine, "mx", .mediaProps([string("url", Self.mediaURL("image"))]))))
         let card = try XCTUnwrap(NativeBlockProjection.project(doc).blocks.first { $0.id == "mx" })
-        XCTAssertEqual(card.preview, .file(node: "uploadLoader", name: "x.png", url: ""))
+        XCTAssertEqual(card.preview, .file(node: "uploadLoader", name: "x.png", url: "", caption: ""))
         XCTAssertEqual(NativeBlockProjection.markdownShadow(doc), "Before\n\nAfter\n")
     }
 

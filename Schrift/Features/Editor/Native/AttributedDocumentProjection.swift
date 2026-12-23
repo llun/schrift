@@ -155,9 +155,9 @@ enum AttributedDocumentProjection {
             name.isEmpty ? kind : String(format: labels.named, kind, name)
         }
         switch preview(for: block) {
-        case .image(_, let alt, _): return named(labels.image, alt)
-        case .video(_, let label, _): return named(labels.kind("video"), label)
-        case .file(let node, let name, _): return named(labels.kind(node), name)
+        case .image(_, let alt, _, _): return named(labels.image, alt)
+        case .video(_, let label, _, _): return named(labels.kind("video"), label)
+        case .file(let node, let name, _, _): return named(labels.kind(node), name)
         case .table(_, let rows, let columns): return String(format: labels.table, rows, columns)
         case .columns(_, let count): return String(format: labels.columns, count)
         case .source(let node, _, _): return NativeSourcePreview.blockAccessibilityLabel(node: node, labels: labels)
@@ -382,8 +382,8 @@ enum AttributedDocumentProjection {
             geometry.usableWidth - scaledGutter(traits) * CGFloat(block.depth)
         var ratio: CGFloat?
         switch preview {
-        case .image(let url, _, _): ratio = geometry.aspectRatios[url]
-        case .video(let url, _, _): ratio = geometry.aspectRatios[VideoPosterLoader.posterKey(for: url)]
+        case .image(let url, _, _, _): ratio = geometry.aspectRatios[url]
+        case .video(let url, _, _, _): ratio = geometry.aspectRatios[VideoPosterLoader.posterKey(for: url)]
         default: break
         }
         let descent = ceil(-separator.descender)
