@@ -1560,8 +1560,9 @@ classic-editor fallback.
   (`NativeEditorSession.openColumn`: the document's journal, scheduler and pasteboard, its
   composition recovery forwarded to the document's, the document's awareness painted), and shows
   one at a time behind a segmented picker (`nativeEditor.columns.picker`; each text view
-  `nativeEditor.column.<index>`). Switching hands first responder to the next text view before the
-  shown one hides, so the keyboard stays up; no focus set is needed (Return would have to keep
+  `nativeEditor.column.<index>`). Switching hands first responder to the next text view, so the
+  keyboard stays up. It does so one main-queue turn after the SwiftUI update that asked, never
+  inside it: taking focus there re-enters SwiftUI's focus graph and freezes the app on iPad; no focus set is needed (Return would have to keep
   growing one). The document's formatting bar, slash menu and link sheet
   (`nativeLinkEditing`) act on the shown column's input; a table card in a column opens the table
   editor over that column's surface. Escape (`NativeInputCoordinator.onExit`) and Done close every
@@ -1667,7 +1668,8 @@ classic-editor fallback.
   regular and the narrowest column gets `minimumColumnWidth` (220 pt, scaled by the host's Dynamic
   Type `contentSizeCategory`), else stacked (a hairline above each column after the first). Every
   column is shown; `active` (the picker's selection, the Column menu's target) follows first
-  responder (`NativeTextView.onFocus` → `onActivate`), and a column made active by the picker takes
+  responder (`NativeTextView.onFocus` → `onActivate`, except that late handover, which must not
+  undo a newer choice), and a column made active by the picker takes
   first responder when the previous one had it and is scrolled to its caret. **Viewports, not
   full layout:** each column's text view sits in a `ColumnFrameView` framed to the part of its
   column on screen (`viewport`: the visible clip; off screen, at most a screen of it at the edge

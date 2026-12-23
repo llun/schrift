@@ -333,11 +333,15 @@ final class ColumnEditorTests: NativeEditingTestCase {
         container.show(views, active: 0)
         container.layoutIfNeeded()
         XCTAssertTrue(views.allSatisfy { !$0.isHidden && $0.window != nil }, "both columns show")
-        let focused = views[0].isFirstResponder
+        // Focus waits for the update that asked for it: taken inside one, it freezes the app on iPad.
+        XCTAssertFalse(views[0].isFirstResponder, "focus is not taken during the update")
+        await waitUntil { views[0].isFirstResponder }
         model.active = 1
         container.show(views, active: model.active)
         XCTAssertTrue(container.shown === views[1])
-        if focused { XCTAssertTrue(views[1].isFirstResponder, "first responder moved with the column") }
+        XCTAssertFalse(views[1].isFirstResponder, "nor when switching")
+        await waitUntil { views[1].isFirstResponder }
+        XCTAssertFalse(views[0].isFirstResponder, "first responder moved with the column")
         model.active = 5
         XCTAssertEqual(model.active, 1, "no column past the group's")
         // Escape closes the editor and every column surface.
