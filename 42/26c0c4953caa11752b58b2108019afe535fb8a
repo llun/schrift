@@ -1,0 +1,87 @@
+Schrift/Features/Connect/WebLoginView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 54-55,118,224,234-237,239-246
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 446
+Schrift/Features/Editor/VersionHistorySheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 53-64,112
+Schrift/Features/Search/SearchViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 578-585
+Schrift/Features/Connect/ReauthenticationViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 17-21,50-84
+  s_7eb763542eb580::t_9b34789465e6d3 85
+Schrift/Features/Share/ShareSheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 224
+Schrift/Features/Documents/MoveDocumentSheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 57-71,76,80,119
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_f02800b82f01a7 108,137,143,150,154,157,192-195,204
+docs/architecture.md
+  s_7eb763542eb580::t_f02800b82f01a7 24-25,111,1801,1901-1902
+Schrift/Features/Editor/EditorViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 933-934,936,950,954,986
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 59-61
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 33,35,48-49,51,54-58
+  s_7eb763542eb580::t_7bd82611c7869b 59
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 204-206
+docs/offline-and-sync.md
+  s_7eb763542eb580::t_f02800b82f01a7 499,576-577,959,1565
+docs/design-system.md
+  s_7eb763542eb580::t_f02800b82f01a7 91-92,956,969
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 174-193
+Schrift/Features/Editor/EditorView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 249,289
+Schrift/Features/Connect/WebLoginSheet.swift
+  s_7eb763542eb580::t_f02800b82f01a7 5,8-10,22-24,33,41,49-50,59-72
+Schrift/Features/Documents/MoveDocumentViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 96
+Schrift/Features/Editor/ConflictSheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 107
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 356-374,376
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 248-284
+Schrift/Features/Editor/LinkEditorSheet.swift
+  s_7eb763542eb580::t_f02800b82f01a7 116
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_f02800b82f01a7 61-64,369
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_7eb763542eb580::t_f02800b82f01a7 107
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_f02800b82f01a7 145-146,1616
+Schrift/Features/Home/MainTabView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 278-279
+Schrift/Features/Profile/AccountScreen.swift
+  s_7eb763542eb580::t_f02800b82f01a7 51-53,90-93
+Schrift/Features/Options/OptionsSheetView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 85
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 99-160
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_f02800b82f01a7 430,442,475,477,486,511
+SchriftTests/Features/Connect/WebLoginViewTests.swift
+  s_7eb763542eb580::t_f02800b82f01a7 22-37
+Schrift/Features/Editor/PageLinkPickerView.swift
+  s_7eb763542eb580::t_f02800b82f01a7 79-82
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_f02800b82f01a7 88,146-148,171,195-208,214-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4226c0c4953caa11752b58b2108019afe535fb8a",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
