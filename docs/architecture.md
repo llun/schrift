@@ -2402,7 +2402,8 @@ not the image block's prop list, which is longer and differently ordered.
 The formatting bar's **Attach** is a SwiftUI `Menu`: Photos & videos opens the
 photo library (`PhotosPicker`, up to ten) and `insertPickedMedia` adds a block per
 item; the `NativeAttachChoice` entries (file, audio, PDF) call `insertMediaBlock`
-at the caret. Each is disabled while `canInsertMediaBlock` is false, and Photos &
+after the block the caret is in (a table cell offers none). Each is disabled while
+`canInsertMediaBlock` is false, and Photos &
 videos also while `canAcceptMediaDrop` is (no uploads, such as a local-only
 document). The slash menu offers
 the same blocks. A file block's inspector (`NativeMediaInspector`) and paste/drop

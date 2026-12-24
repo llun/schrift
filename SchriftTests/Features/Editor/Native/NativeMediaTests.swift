@@ -124,38 +124,31 @@ final class NativeMediaTests: NativeEditingTestCase {
         try await assertConsistent(harness, localCommands: 1)
     }
 
-    /// A code block takes text and marks only: the Attach choice is refused
-    /// and nothing is written.
-    func testInsertMediaBlockIsRefusedInACodeBlock() async throws {
-        let code = BlockNoteBlock(
-            node: "codeBlock", props: paragraph("x", "").props, runs: [InlineRun("let x = 1")], id: "code")
-        let harness = try await makeHarness([paragraph("lead", "Notes"), code])
-        addTeardownBlock { await harness.close() }
-        setSelection(harness, NSRange(location: try location(harness.session, "code", 0), length: 0))
-        XCTAssertFalse(harness.input.canInsertMediaBlock)
-        let applied = await harness.run { harness.input.insertMediaBlock(node: "image") }
-        XCTAssertFalse(applied)
-        XCTAssertNil(harness.input.requestedMedia)
-        XCTAssertEqual(harness.input.noticeKey, .native_editor_input_unavailable, "a refused tap says why")
-        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["paragraph", "codeBlock"])
-        try await assertConsistent(harness, localCommands: 0)
-    }
-
-    /// A nested paragraph has no shadow for a media block: refused, as the
-    /// slash item is.
-    func testInsertMediaBlockIsRefusedInANestedParagraph() async throws {
-        let parent = BlockNoteBlock(
-            node: "bulletListItem", props: paragraph("x", "").props, runs: [InlineRun("Parent")], id: "parent",
+    /// Attach works wherever the caret is: beside a heading, a list item, a quote or code the block
+    /// goes after it, and from a nested block after the whole root block, as a paste does.
+    func testInsertMediaBlockGoesAfterTheRootBlockTheCaretIsIn() async throws {
+        let props = paragraph("x", "").props
+        let nested = BlockNoteBlock(
+            node: "bulletListItem", props: props, runs: [InlineRun("Parent")], id: "parent",
             children: [paragraph("q", "")])
-        let harness = try await makeHarness([parent, paragraph("tail", "After")])
-        addTeardownBlock { await harness.close() }
-        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
-        XCTAssertFalse(harness.input.canInsertMediaBlock)
-        let applied = await harness.run { harness.input.insertMediaBlock(node: "image") }
-        XCTAssertFalse(applied)
-        XCTAssertNil(harness.input.requestedMedia)
-        XCTAssertEqual(harness.session.surface.blocks.map(\.node), ["bulletListItem", "paragraph", "paragraph"])
-        try await assertConsistent(harness, localCommands: 0)
+        let others = ["heading", "checkListItem", "quote", "codeBlock"].map {
+            BlockNoteBlock(
+                node: $0, props: BlockNoteWriter.propSchemas[$0] ?? props, runs: [InlineRun("Text")], id: "q")
+        }
+        for block in others + [nested] {
+            let harness = try await makeHarness([block, paragraph("tail", "After")])
+            addTeardownBlock { await harness.close() }
+            setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 0))
+            XCTAssertTrue(harness.input.canInsertMediaBlock, block.node)
+            let before = harness.session.surface.blocks.map(\.node)
+            let applied = await harness.run { harness.input.insertMediaBlock(node: "image") }
+            XCTAssertTrue(applied, block.node)
+            let blocks = harness.session.surface.blocks
+            XCTAssertEqual(blocks.map(\.node), before.dropLast() + ["image", "paragraph"], block.node)
+            XCTAssertEqual(blocks.last?.id, "tail")
+            XCTAssertEqual(harness.input.requestedMedia, blocks[blocks.count - 2].id, block.node)
+            try await assertConsistent(harness, localCommands: 1)
+        }
     }
 
     /// A read-only surface offers no Attach choice and writes nothing.
@@ -396,6 +389,23 @@ final class NativeMediaTests: NativeEditingTestCase {
         XCTAssertEqual(uploads.record(blocks[1].id)?.native?.fileName, "photo.jpg")
         XCTAssertEqual(uploads.record(blocks[2].id)?.native?.fileName, "clipA.mov")
         XCTAssertEqual(uploads.record(blocks[3].id)?.native?.fileName, "clipB.mov")
+        try await assertConsistent(harness, localCommands: 1)
+    }
+
+    /// Photos picked with a list item's text selected go after it, and the text stays.
+    func testInsertPickedMediaWithASelectionInAListItemGoesAfterIt() async throws {
+        let item = BlockNoteBlock(
+            node: "bulletListItem", props: paragraph("x", "").props, runs: [InlineRun("Milk")], id: "q")
+        let harness = try await makeHarness([item, paragraph("tail", "After")])
+        addTeardownBlock { await harness.close() }
+        harness.input.mediaUploads = try makeUploads(harness)
+        setSelection(harness, NSRange(location: try location(harness.session, "q", 0), length: 4))
+        XCTAssertTrue(harness.input.canInsertMediaBlock)
+        let posted = await harness.run { harness.input.insertPickedMedia([("image", .photo { nil })]) }
+        XCTAssertTrue(posted)
+        let blocks = harness.session.surface.blocks
+        XCTAssertEqual(blocks.map(\.node), ["bulletListItem", "image", "paragraph"])
+        XCTAssertEqual(blocks[0].runs.map(\.text).joined(), "Milk")
         try await assertConsistent(harness, localCommands: 1)
     }
 

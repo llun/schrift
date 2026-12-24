@@ -2194,11 +2194,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             noticeKey = .native_editor_input_busy
             return false
         }
-        guard let (entry, _) = mediaInsertionTarget(), let session, let mediaUploads else {
+        guard canFormat, let target = mediaInsertionTarget(), let session, let mediaUploads else {
             noticeKey = .native_editor_input_unavailable
             return false
         }
-        return insertMediaBatch(nodes: items.map(\.node), at: entry.blockID, placement: .replaceOrAfter) {
+        return insertMediaBatch(nodes: items.map(\.node), at: target.blockID, placement: target.placement) {
             [weak session, weak mediaUploads] insertedIDs in
             guard !insertedIDs.isEmpty, let session, !session.isClosed, let mediaUploads else { return }
             for (blockID, item) in zip(insertedIDs, items) {
@@ -2859,45 +2859,26 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             placement: caret.map { .remapping(blockID: entry.blockID, offset: $0, length: 0) })
     }
 
-    /// The formatting bar's Attach choice: an empty media block after the
-    /// caret's paragraph, or in its place when it is empty, then its inspector
-    /// (`requestedMedia`) uploads or links the file. The slash menu's media
-    /// path without a "/query" token to consume.
+    /// The formatting bar's Attach choice: an empty media block where a pasted one would go
+    /// (`mediaInsertionTarget`), then its inspector (`requestedMedia`) uploads or links the file.
     @discardableResult
     func insertMediaBlock(node: String) -> Bool {
         // The menu's enabled state may predate a caret move: say why nothing happened.
-        guard let (entry, position) = mediaInsertionTarget() else {
+        guard canInsertMediaBlock, let target = mediaInsertionTarget() else {
             noticeKey = .native_editor_input_unavailable
             return false
         }
-        let ids = [UUID().uuidString, UUID().uuidString]
-        let replaces = text(of: surface.blocks[position]).utf16.isEmpty
-        let target = replaces ? entry.blockID : ids[0]
         // Open the inspector only once the block exists: a refused or stale-then-failed insert opens nothing.
-        return applyStructural(
-            entry.blockID, .insertMedia(node: node, ids: ids, removing: 0..<0),
-            refusal: .native_editor_input_unavailable,
-            retry: again { [weak self] in self?.insertMediaBlock(node: node) ?? false }, readsSelection: true,
-            onSettled: { [weak self] applied in
-                guard applied, let self, self.surface.rangeIndex.entry(for: target) != nil else { return }
-                self.requestedMedia = target
-            })
+        return insertMediaBatch(nodes: [node], at: target.blockID, placement: target.placement) { [weak self] ids in
+            guard let self, let id = ids.first, self.surface.rangeIndex.entry(for: id) != nil else { return }
+            self.requestedMedia = id
+        }
     }
 
-    /// Whether the Attach button can insert a media block now: a writable
-    /// surface with the caret in a root paragraph, the same target the slash
-    /// media items need (the engine refuses a nested, code or table block).
-    var canInsertMediaBlock: Bool { barrier == nil && mediaInsertionTarget() != nil }
-
-    private func mediaInsertionTarget() -> (entry: ProjectionRangeIndex.Entry, position: Int)? {
-        guard let view, canFormat, view.selectedRange.length == 0,
-            let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
-                ?? (view.selectedRange.location == surface.rangeIndex.length ? surface.rangeIndex.entries.last : nil),
-            let position = surface.rangeIndex.position(for: entry.blockID),
-            surface.blocks[position].node == "paragraph", surface.blocks[position].depth == 0,
-            !surface.isHidden(blockID: entry.blockID)
-        else { return nil }
-        return (entry, position)
+    /// Whether the Attach button can insert a media block now: a writable surface, whatever block
+    /// the caret or selection is in, except a table cell.
+    var canInsertMediaBlock: Bool {
+        canFormat && barrier == nil && tableMove == nil && tableKey == nil && mediaInsertionTarget() != nil
     }
 
     /// A paragraph starting with "/" and the caret after it, with no
@@ -3782,14 +3763,16 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             noticeKey = .native_editor_input_busy
             return false
         }
-        guard let target = pasteMediaTarget() else {
+        guard let target = mediaInsertionTarget() else {
             noticeKey = .native_editor_paste_unavailable
             return false
         }
         return startMediaTransfer(providers: providers, targetBlockID: target.blockID, placement: target.placement)
     }
 
-    private func pasteMediaTarget() -> (blockID: String, placement: MediaInsertPlacement)? {
+    /// Where pasted or attached media goes: in place of the caret's empty root paragraph, otherwise
+    /// after the root block the caret or the selection's end is in.
+    private func mediaInsertionTarget() -> (blockID: String, placement: MediaInsertPlacement)? {
         guard let view else { return nil }
         let entries = surface.rangeIndex.entries
         let blocks = surface.blocks

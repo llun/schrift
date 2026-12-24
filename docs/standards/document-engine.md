@@ -1892,7 +1892,8 @@ classic-editor fallback.
   so Done writes a lost submit again.
   **UI:** slash items Image/Video/Audio/File/PDF (`mediaSlashItems`, `SlashMenuAction.media`,
   native only) and the formatting bar's Attach menu (File, Audio, PDF —
-  `NativeAttachChoice` → `insertMediaBlock(node:)`, the same path with no "/query" to consume;
+  `NativeAttachChoice` → `insertMediaBlock(node:)`, placed like a paste: in the caret's empty root
+  paragraph, else after the root block the caret is in, whatever its type;
   File stands in for the file block, whose inspector holds the file importer). Photos & videos
   opens the photo library directly (`PhotosPicker`, up to ten images and videos) and
   `insertPickedMedia` inserts one block per item in pick order — an image block for a photo, a
