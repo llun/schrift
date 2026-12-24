@@ -1,0 +1,23 @@
+Schrift/Features/Editor/PagesTreeDrawer.swift
+  s_7eb763542eb580::t_ec3b425474b80f 490,498-504,508
+  s_7eb763542eb580::t_f226701004d1bb 332,347,491-497,505-507,509
+SchriftTests/DesignSystem/Components/SwipeRevealRowGeometryTests.swift
+  s_7eb763542eb580::t_ec3b425474b80f 157,260,262-263,265-280
+  s_7eb763542eb580::t_6a85f2243cd08d 155-156,158-163,179,189,196,198,248-259,261,264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e6000bf63235754ae806b5847da0b00a28a4fb4",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
