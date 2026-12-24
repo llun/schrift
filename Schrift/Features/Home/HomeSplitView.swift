@@ -106,9 +106,10 @@ struct HomeSplitView: View {
         // cached row opens immediately; an unlisted one fetches its real metadata by id.
         .task {
             async let load: Void = viewModel.loadIfStale()
+            async let list: Void = showListUnlessPageOpens()
             // The remembered page is a Documents page; the Shared tab's split view starts blank.
             if initialSource == .documents { await restoreLastOpenedDocument() }
-            _ = await load
+            _ = await (load, list)
         }
         .onChange(of: viewModel.deletedDocumentIDs) { old, new in
             for id in new.subtracting(old) { history.forget(id) }
@@ -120,6 +121,7 @@ struct HomeSplitView: View {
             // The restore's own document is the only one whose refusal falls back to the
             // blank page; once the user moves on, a later 404 must not clear their choice.
             if new?.document.id != restoredDocumentID { restoredDocumentID = nil }
+            showListBesideBlankPage(from: old, to: new)
             if let new { lastOpened.remember(new.document.id, serverOrigin: serverOrigin) }
             if old != nil, new != nil {
                 viewModel.markListStale()
@@ -382,6 +384,22 @@ struct HomeSplitView: View {
         columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly
     }
 
+    /// An upright iPad hides its sidebar, which leaves "Select a document" with nothing to select.
+    private func showListBesideBlankPage(from old: DocumentEditorRoute?, to new: DocumentEditorRoute?) {
+        guard !DocsPlatform.isMac,
+            let visibility = splitListVisibility(hadDocument: old != nil, hasDocument: new != nil)
+        else { return }
+        columnVisibility = visibility
+    }
+
+    /// A remembered page usually opens at once and must not find the list beside it; one that has
+    /// to be fetched can take long, so the list does not wait for it.
+    private func showListUnlessPageOpens() async {
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled, selectedRoute == nil else { return }
+        showListBesideBlankPage(from: nil, to: nil)
+    }
+
     /// Opens `route` — from the list, a link inside a document, a subpage or a new document — and
     /// records it in this window's trail, so Back returns here later.
     private func open(_ route: DocumentEditorRoute) {
@@ -426,6 +444,13 @@ struct HomeSplitView: View {
             }
         }
     }
+}
+
+/// The iPad's sidebar follows the page beside it: shown while no document is open, handed back to
+/// the system when one opens, and otherwise left as the user has it (nil).
+func splitListVisibility(hadDocument: Bool, hasDocument: Bool) -> NavigationSplitViewVisibility? {
+    if !hasDocument { return .all }
+    return hadDocument ? nil : .automatic
 }
 
 /// ⌘N for the whole Documents tab, whether or not a New document button is on screen (a hidden

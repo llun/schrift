@@ -365,11 +365,12 @@ classic-editor fallback.
   link edits the whole link, Remove writes `link: null`. `takesMarks` is false while the caret or
   the whole selection is in code blocks, whose text keeps no marks: the bar's marks, colours and
   Link, and the Mac Format menu's, are disabled there. Colours render as shared dynamic
-  `UIColor`s from BlockNote's palette, so light/dark changes neither storage nor Yjs and a Dynamic
-  Type restyle writes no transaction. Not yet: code's `excludes` (code and other marks combine),
-  IME commits ignore a pending caret toggle, hardware ⌘B/⌘I. Tests: `NativeFormattingTests`,
-  `NativeMarkOracleTests` (bold on/off byte-identical, typed marks/link/colour to the capture's
-  XML), the host UI test `testBoldOnASelectedWordSurvivesRelaunch`.
+  `UIColor`s from BlockNote's palette (five text colours are lighter in dark mode, for contrast),
+  so light/dark changes neither storage nor Yjs and a Dynamic Type restyle writes no transaction.
+  Not yet: code's `excludes` (code and other marks combine), IME commits ignore a pending caret
+  toggle, hardware ⌘B/⌘I. Tests: `NativeFormattingTests`, `NativeMarkOracleTests` (bold on/off
+  byte-identical, typed marks/link/colour to the capture's XML), the host UI test
+  `testBoldOnASelectedWordSurvivesRelaunch`.
 
 - **PR05b block presentation and controls.** Chrome is drawn, never stored: no bullet,
   number, checkbox or emoji character enters storage or Yjs. `NativeBlockControls` is the

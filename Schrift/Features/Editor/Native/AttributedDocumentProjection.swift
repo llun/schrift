@@ -490,14 +490,15 @@ enum AttributedDocumentProjection {
         return attributes
     }
 
-    /// BlockNote 0.56's default palette as dynamic colours: the replica stores
-    /// only the name, and light/dark resolves at draw time, so a theme change
+    /// BlockNote 0.56's default palette as dynamic colours. Five text colours that BlockNote keeps
+    /// too dark for a dark page (red, green, blue, purple, pink) are lighter there, for 4.5:1.
+    /// The replica stores only the name, and light/dark resolves at draw time, so a theme change
     /// rewrites neither storage nor Yjs. Shared instances keep a fresh
     /// projection equal to storage.
     private static let textColors = palette([
-        "gray": (0x9B9A97, 0xBEBDB8), "brown": (0x64473A, 0x9F8B82), "red": (0xE03E3E, 0xE03E3E),
-        "orange": (0xD9730D, 0xD9730D), "yellow": (0xDFAB01, 0xDFAB01), "green": (0x4D6461, 0x4D6461),
-        "blue": (0x0B6E99, 0x0B6E99), "purple": (0x6940A5, 0x6940A5), "pink": (0xAD1A72, 0xAD1A72),
+        "gray": (0x9B9A97, 0xBEBDB8), "brown": (0x64473A, 0x9F8B82), "red": (0xE03E3E, 0xE17070),
+        "orange": (0xD9730D, 0xD9730D), "yellow": (0xDFAB01, 0xDFAB01), "green": (0x4D6461, 0x719A94),
+        "blue": (0x0B6E99, 0x1A9CD4), "purple": (0x6940A5, 0xA286CB), "pink": (0xAD1A72, 0xE066AF),
     ])
 
     private static let backgroundColors = palette([
