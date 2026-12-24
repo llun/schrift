@@ -87,11 +87,17 @@ extension View {
 /// Labels are the caller's already-localized strings, matching `docRowAccessibilityLabel`'s
 /// contract, and they reuse the Options sheet's own keys so the two routes to the same verb
 /// read identically.
+///
+/// `offersDelete` is the caller's own veto, narrower than `abilities`: the Pages drawer draws the
+/// open page and its ancestors as rows, and a deletion started from a gesture inside one of them
+/// would take the presenter down mid-interaction. Delete is otherwise offered exactly as
+/// `abilities` says.
 func documentRowSwipeActions(
     isPendingDelete: Bool,
     isLocalDocument: Bool,
     isFavorite: Bool,
     offersPin: Bool,
+    offersDelete: Bool = true,
     abilities: DocumentAbilities?,
     keepLabel: String,
     pinLabel: String,
@@ -126,7 +132,7 @@ func documentRowSwipeActions(
             SwipeRevealAction(
                 id: "move", icon: .account_tree, label: moveLabel, role: .neutral, handler: onMove))
     }
-    if isLocalDocument || abilities?.destroy == true {
+    if offersDelete && (isLocalDocument || abilities?.destroy == true) {
         actions.append(
             SwipeRevealAction(
                 id: "delete", icon: .delete, label: deleteLabel, role: .destructive, handler: onDelete))

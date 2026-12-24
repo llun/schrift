@@ -152,7 +152,7 @@ enum Strings_it {
             "Impossibile caricare la pagina di accesso. Controlla l'indirizzo del server e riprova.",
 
         // Reauthentication
-        .reauth_title: "Sessione scaduta",
+        .reauth_title: "Accedi di nuovo",
         .reauth_error_sign_in_failed: "Impossibile confermare l'accesso. Riprova.",
 
         // Options sheet
@@ -186,12 +186,17 @@ enum Strings_it {
 
         // Share sheet
         .share_title: "Condividi",
-        .share_invite_placeholder: "Invita per nome",
+        .share_invite_placeholder: "Invita per nome o email",
         .share_members_one: "Condiviso con %d persona",
         .share_members_other: "Condiviso con %d persone",
         .share_add_people: "Aggiungi persone",
         .share_invite_role_title: "Invita %@",
         .share_no_people_found: "Nessuna persona trovata",
+        .share_invite_email_hint: "Riceverà un'email con un link a questo documento",
+        .share_link_role: "Chi ha il link può",
+        .share_link_role_read: "Leggere",
+        .share_link_role_comment: "Commentare",
+        .share_link_role_edit: "Modificare",
         .share_link_parameters: "Accesso al link",
         .share_change_link_access: "Accesso al link",
         .share_copy_link: "Copia link",
@@ -310,6 +315,12 @@ enum Strings_it {
         .editor_format_outdent: "Riduci rientro",
         .editor_format_undo: "Annulla",
         .editor_format_redo: "Ripeti",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Stile del testo",
+        .editor_format_turn_into: "Converti in",
+        .editor_format_insert: "Inserisci",
+        .editor_format_more: "Altro",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Aggiungi link",
@@ -430,9 +441,9 @@ enum Strings_it {
         .native_editor_column_move_right: "Sposta colonna a destra",
         .native_editor_math: "Formula",
         .native_editor_diagram: "Diagramma",
-        .native_editor_math_source: "Sorgente formula",
-        .native_editor_diagram_source: "Sorgente diagramma",
-        .native_editor_source_empty: "Sorgente vuoto",
+        .native_editor_math_source: "Testo della formula",
+        .native_editor_diagram_source: "Testo del diagramma",
+        .native_editor_source_empty: "Ancora niente qui",
         .native_editor_open_math_source: "Apri sorgente formula",
         .native_editor_source_gone: "Questo sorgente non è più nel documento.",
         .native_editor_chip_page: "Pagina",
@@ -517,7 +528,7 @@ enum Strings_it {
         .account_full_name: "Nome completo",
         .account_section_signin: "Accesso",
         .account_signin_footer:
-            "Hai eseguito l'accesso con la tua sessione web. Schrift si connette utilizzando il cookie del tuo browser e non memorizza mai la tua password.",
+            "Hai eseguito l'accesso dalla pagina di accesso del tuo server. Schrift non vede e non memorizza mai la tua password.",
         .account_email: "Email",
         .account_manage_on_web: "Gestisci l'account sul web",
         .account_unavailable_title: "Account non disponibile",

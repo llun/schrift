@@ -190,6 +190,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// What the formatting bar shows: the marks every selected character
     /// carries, or at a caret the marks typing there would carry.
     private(set) var activeMarks: [TextMark] = []
+    private(set) var caretStyle: CaretStyle?
     /// The slash command at the caret (the text after "/" in a paragraph that
     /// is only that command), which `NativeEditorView` shows the menu for.
     private(set) var slashMenuQuery: String?
@@ -2335,6 +2336,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         inlinePickerHighlight = nil
         pendingTypingMarks = nil
         activeMarks = []
+        caretStyle = nil
         typingCaret = nil
         pendingSeed = false
         isEditingBlurred = false
@@ -2435,6 +2437,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 pendingTypingMarks ?? NativeMarkSelection.typing(surface.blocks[caret.position].runs, at: caret.offset)
         }
         if marks != activeMarks { activeMarks = marks }
+        let style = styleAtCaret()
+        if style != caretStyle { caretStyle = style }
         if let dismissed = dismissedSlashBlockID {
             let dismissedBlock = surface.blocks.first {
                 $0.id == dismissed && !AttributedDocumentProjection.isPlaceholder($0)
@@ -2674,12 +2678,90 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// type, the query removed, as one durable command. Items the native
     /// editor cannot author yet (photo, file) are not offered.
     @discardableResult
-    func applySlashItem(_ item: SlashMenuItem) -> Bool {
+    func applySlashItem(_ item: SlashMenuItem) -> Bool { apply(item, styledAt: nil) }
+
+    /// The formatting bar's style menu: the caret block becomes that type, or the item's block
+    /// lands after it — the slash menu's path with no "/query" to consume, one command either way.
+    /// The caret comes along, since nothing is deleted behind it.
+    @discardableResult
+    func applyStyleItem(_ item: SlashMenuItem) -> Bool {
+        guard canApplyStyleItem(item), let view, let entry = caretEntry else { return false }
+        return apply(item, styledAt: view.selectedRange.location - entry.textRange.location)
+    }
+
+    /// What the style menu needs to know about the caret's block. Published with `activeMarks`, so
+    /// the bar and the Mac's Format menu follow the caret from block to block.
+    struct CaretStyle: Equatable {
+        /// The block's own type as the menu's item id, for the checkmark; nil when it is none of them.
+        let itemID: String?
+        /// A prose block, which can change type and stand before an insert. Code cannot.
+        let isProse: Bool
+        /// A top-level block with nothing nested in it, the only kind a table or a media block follows.
+        let isPlainRoot: Bool
+        let isRoot: Bool
+        /// Mentions, page links or inline math, which a code block cannot hold.
+        let hasChips: Bool
+
+        /// Whether this item can act on such a block, so the menus dim what the engine would refuse.
+        func offers(_ item: SlashMenuItem) -> Bool {
+            guard isProse else { return false }
+            switch item.action {
+            case .table, .media: return isPlainRoot
+            case .columns: return isRoot
+            case .convert(.codeBlock): return !hasChips
+            default: return true
+            }
+        }
+    }
+
+    /// Whether the style menu can act now: a caret in a prose block, in an editor that can write,
+    /// outside a table cell — and no selection, since no command converts several blocks at once.
+    var canApplyStyle: Bool { caretStyle?.isProse == true && canFormat && tableMove == nil && caretEntry != nil }
+
+    func canApplyStyleItem(_ item: SlashMenuItem) -> Bool {
+        canApplyStyle && caretStyle?.offers(item) == true
+    }
+
+    /// The type the caret block already is, as the style menu's item id.
+    var caretStyleItemID: String? { caretStyle?.itemID }
+
+    private func styleAtCaret() -> CaretStyle? {
+        guard let entry = caretEntry, let position = surface.rangeIndex.position(for: entry.blockID) else {
+            return nil
+        }
+        let blocks = surface.blocks
+        let block = blocks[position]
+        let isRoot = block.depth == 0
+        let hasNested = position + 1 < blocks.count && blocks[position + 1].depth > block.depth
+        return CaretStyle(
+            itemID: nativeTextStyleCurrentID(node: block.node, props: block.props, items: Self.slashItems),
+            isProse: block.node != "codeBlock"
+                && Self.slashItems.contains { Self.slashType($0.action)?.node == block.node }
+                && !block.isOpaque && !block.isLocked,
+            isPlainRoot: isRoot && !hasNested, isRoot: isRoot, hasChips: block.hasInlineObjects)
+    }
+
+    /// The caret's block. The range index gives an offset of `length` no owner, so the caret at the
+    /// very end of the document belongs to the last block, as `mediaInsertionTarget` has it.
+    private var caretEntry: ProjectionRangeIndex.Entry? {
+        guard let view, view.selectedRange.length == 0 else { return nil }
+        return surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            ?? (view.selectedRange.location == surface.rangeIndex.length ? surface.rangeIndex.entries.last : nil)
+    }
+
+    /// `styledAt` is the caret in the block for the style menu (nil for the slash menu): there is no
+    /// token to remove, and an inline chip goes at the caret.
+    private func apply(_ item: SlashMenuItem, styledAt caret: Int?) -> Bool {
         slashMenuHighlight = nil
+        // What the command consumes: the "/query" token, or nothing (the caret for an inline chip).
+        let removing = caret.map { _ in 0..<0 } ?? slashToken
+        let replacing = caret.map { $0..<$0 } ?? slashToken
+        let retry = again { [weak self] in self?.apply(item, styledAt: caret) ?? false }
         if case .linkPage = item.action {
-            guard inlinePickerSource?.canInsertPageLink() == true,
+            // The picker needs the "/query" it consumes: the style menu never offers it.
+            guard caret == nil, inlinePickerSource?.canInsertPageLink() == true,
                 let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+                let entry = caretEntry
             else { return false }
             let docRange = NSRange(location: entry.textRange.location + token.lowerBound, length: token.count)
             let anchor = token.lowerBound
@@ -2695,86 +2777,86 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         // A source block (`mathBlock`/`diagram`) or inline `<math>` chip (PR14).
         if case .source(let node) = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location),
+            guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
+                let entry = caretEntry,
                 let position = surface.rangeIndex.position(for: entry.blockID)
             else { return false }
             let newID = UUID().uuidString
-            let replaces = text(of: surface.blocks[position]).utf16.count == token.count
+            let block = surface.blocks[position]
+            let replaces = block.node == "paragraph" && text(of: block).utf16.count == token.count
             let insertedID = replaces ? entry.blockID : newID
             return applyStructural(
                 entry.blockID, .insertSourceBlock(node: node, newID: newID, removing: token),
-                refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true,
+                refusal: .native_editor_input_unavailable, retry: retry, readsSelection: true,
                 requestedSource: node == SourceBlock.mathBlock ? .block(blockID: insertedID) : nil)
         }
         if case .inlineMath = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            guard let view, canFormat, view.selectedRange.length == 0, let replacing, let entry = caretEntry
             else { return false }
             return applyStructural(
-                entry.blockID, .insertInlineMath(replacing: token, source: "", trailingSpace: true),
-                refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true,
-                requestedSource: .inlineMath(blockID: entry.blockID, utf16Offset: token.lowerBound))
+                entry.blockID, .insertInlineMath(replacing: replacing, source: "", trailingSpace: true),
+                refusal: .native_editor_input_unavailable, retry: retry, readsSelection: true,
+                requestedSource: .inlineMath(blockID: entry.blockID, utf16Offset: replacing.lowerBound))
         }
         // A media block (PR13a): in place of the emptied paragraph or after
         // it, then its inspector (`requestedMedia`) uploads or links the file.
         if case .media(let node) = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location),
+            guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
+                let entry = caretEntry,
                 let position = surface.rangeIndex.position(for: entry.blockID)
             else { return false }
             let ids = [UUID().uuidString, UUID().uuidString]
-            let replaces = text(of: surface.blocks[position]).utf16.count == token.count
+            let block = surface.blocks[position]
+            let replaces = block.node == "paragraph" && text(of: block).utf16.count == token.count
             let posted = applyStructural(
                 entry.blockID, .insertMedia(node: node, ids: ids, removing: token),
                 refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+                retry: retry, readsSelection: true)
             if posted { requestedMedia = replaces ? entry.blockID : ids[0] }
             return posted
         }
         // A column (PR12a) / divider (G10): the engine decides replace or insert after.
         if case .convert(.divider) = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
+                let entry = caretEntry
             else { return false }
             let ids = [UUID().uuidString, UUID().uuidString]
             return applyStructural(
                 entry.blockID, .insertDivider(ids: ids, removing: token),
                 refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+                retry: retry, readsSelection: true)
         }
         // A column group (PR12b): the engine decides replace or insert after; one id spare either way.
         if case .columns(let count) = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
+                let entry = caretEntry
             else { return false }
             let ids = (0...(2 * count)).map { _ in UUID().uuidString }
             return applyStructural(
                 entry.blockID, .insertColumns(count: count, ids: ids, removing: token),
                 refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+                retry: retry, readsSelection: true)
         }
         // A table (B7): the engine decides replace or insert after, and its shape.
         if case .table = item.action {
-            guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
-                let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
+                let entry = caretEntry
             else { return false }
             let ids = [UUID().uuidString, UUID().uuidString]
             return applyStructural(
                 entry.blockID, .insertTable(ids: ids, removing: token),
                 refusal: .native_editor_input_unavailable,
-                retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+                retry: retry, readsSelection: true)
         }
-        guard let view, canFormat, view.selectedRange.length == 0, let token = slashToken,
+        guard let view, canFormat, view.selectedRange.length == 0, let token = removing,
             let type = Self.slashType(item.action),
-            let entry = surface.rangeIndex.entry(atUTF16: view.selectedRange.location)
+            let entry = caretEntry
         else { return false }
         return applyStructural(
             entry.blockID, .blockType(node: type.node, props: type.props, removing: token),
-            refusal: .native_editor_input_unavailable,
-            retry: again { [weak self] in self?.applySlashItem(item) ?? false }, readsSelection: true)
+            refusal: .native_editor_input_unavailable, retry: retry, readsSelection: true,
+            // Nothing is deleted, so the caret stays where it was in the block, which keeps its id.
+            placement: caret.map { .remapping(blockID: entry.blockID, offset: $0, length: 0) })
     }
 
     /// The formatting bar's Attach choice: an empty media block after the
@@ -3249,7 +3331,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return false
     }
 
-    private static func slashType(_ action: SlashMenuAction) -> (node: String, props: [ProjectedProp])? {
+    /// The block type a slash-menu item converts to, shared with the formatting bar's style
+    /// menu (`NativeTextStyleMenu`), which splits and marks the same list.
+    static func slashType(_ action: SlashMenuAction) -> (node: String, props: [ProjectedProp])? {
         if case .toggle(let heading) = action {
             // BlockNote's "Toggle List" and "Toggle Heading" (level 1) items.
             return heading

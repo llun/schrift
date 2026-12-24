@@ -148,7 +148,7 @@ enum Strings_th {
         .connect_error_login_page_failed: "โหลดหน้าเข้าสู่ระบบไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์แล้วลองอีกครั้ง",
 
         // Reauthentication
-        .reauth_title: "เซสชันหมดอายุ",
+        .reauth_title: "ลงชื่อเข้าใช้อีกครั้ง",
         .reauth_error_sign_in_failed: "ยืนยันการลงชื่อเข้าใช้ไม่ได้ โปรดลองอีกครั้ง",
 
         // Options sheet
@@ -182,12 +182,17 @@ enum Strings_th {
 
         // Share sheet
         .share_title: "แชร์",
-        .share_invite_placeholder: "เชิญด้วยชื่อ",
+        .share_invite_placeholder: "เชิญด้วยชื่อหรืออีเมล",
         .share_members_one: "แชร์กับ %d คน",
         .share_members_other: "แชร์กับ %d คน",
         .share_add_people: "เพิ่มบุคคล",
         .share_invite_role_title: "เชิญ %@",
         .share_no_people_found: "ไม่พบบุคคล",
+        .share_invite_email_hint: "ผู้รับจะได้รับอีเมลพร้อมลิงก์ไปยังเอกสารนี้",
+        .share_link_role: "ผู้ที่มีลิงก์สามารถ",
+        .share_link_role_read: "อ่าน",
+        .share_link_role_comment: "แสดงความคิดเห็น",
+        .share_link_role_edit: "แก้ไข",
         .share_link_parameters: "การเข้าถึงลิงก์",
         .share_change_link_access: "การเข้าถึงลิงก์",
         .share_copy_link: "คัดลอกลิงก์",
@@ -303,6 +308,12 @@ enum Strings_th {
         .editor_format_outdent: "ลดการเยื้อง",
         .editor_format_undo: "เลิกทำ",
         .editor_format_redo: "ทำซ้ำ",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "สไตล์ข้อความ",
+        .editor_format_turn_into: "แปลงเป็น",
+        .editor_format_insert: "แทรก",
+        .editor_format_more: "เพิ่มเติม",
 
         // Editor - link editor sheet
         .editor_link_add_title: "เพิ่มลิงก์",
@@ -423,9 +434,9 @@ enum Strings_th {
         .native_editor_column_move_right: "ย้ายคอลัมน์ไปทางขวา",
         .native_editor_math: "สูตรคณิตศาสตร์",
         .native_editor_diagram: "แผนภาพ",
-        .native_editor_math_source: "ซอร์สสูตรคณิตศาสตร์",
-        .native_editor_diagram_source: "ซอร์สแผนภาพ",
-        .native_editor_source_empty: "ซอร์สว่าง",
+        .native_editor_math_source: "ข้อความสูตร",
+        .native_editor_diagram_source: "ข้อความแผนภาพ",
+        .native_editor_source_empty: "ยังไม่มีอะไรที่นี่",
         .native_editor_open_math_source: "เปิดซอร์สสูตรคณิตศาสตร์",
         .native_editor_source_gone: "ซอร์สนี้ไม่อยู่ในเอกสารอีกต่อไป",
         .native_editor_chip_page: "หน้า",
@@ -506,7 +517,7 @@ enum Strings_th {
         .account_full_name: "ชื่อเต็ม",
         .account_section_signin: "การลงชื่อเข้าใช้",
         .account_signin_footer:
-            "คุณลงชื่อเข้าใช้ด้วยเซสชันเว็บของคุณ Schrift เชื่อมต่อโดยใช้คุกกี้เบราว์เซอร์ของคุณ และไม่เก็บรหัสผ่านของคุณ",
+            "คุณลงชื่อเข้าใช้ผ่านหน้าลงชื่อเข้าใช้ของเซิร์ฟเวอร์ Schrift ไม่เห็นและไม่เก็บรหัสผ่านของคุณ",
         .account_email: "อีเมล",
         .account_manage_on_web: "จัดการบัญชีบนเว็บ",
         .account_unavailable_title: "บัญชีไม่พร้อมใช้งาน",

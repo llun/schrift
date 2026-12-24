@@ -146,7 +146,7 @@ enum Strings_zhHant {
         .connect_error_login_page_failed: "無法載入登入頁面。請檢查伺服器位址並再試一次。",
 
         // Reauthentication
-        .reauth_title: "工作階段已過期",
+        .reauth_title: "請重新登入",
         .reauth_error_sign_in_failed: "無法確認登入。請再試一次。",
 
         // Options sheet
@@ -180,12 +180,17 @@ enum Strings_zhHant {
 
         // Share sheet
         .share_title: "分享",
-        .share_invite_placeholder: "以姓名邀請",
+        .share_invite_placeholder: "以姓名或電子郵件邀請",
         .share_members_one: "已與 %d 人共用",
         .share_members_other: "已與 %d 人共用",
         .share_add_people: "新增成員",
         .share_invite_role_title: "邀請 %@",
         .share_no_people_found: "找不到成員",
+        .share_invite_email_hint: "對方會收到一封含有此文件連結的電子郵件",
+        .share_link_role: "擁有連結的人可以",
+        .share_link_role_read: "閱讀",
+        .share_link_role_comment: "註解",
+        .share_link_role_edit: "編輯",
         .share_link_parameters: "連結存取權",
         .share_change_link_access: "連結存取權",
         .share_copy_link: "複製連結",
@@ -301,6 +306,12 @@ enum Strings_zhHant {
         .editor_format_outdent: "減少縮排",
         .editor_format_undo: "復原",
         .editor_format_redo: "重做",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "文字樣式",
+        .editor_format_turn_into: "轉換為",
+        .editor_format_insert: "插入",
+        .editor_format_more: "更多",
 
         // Editor - link editor sheet
         .editor_link_add_title: "新增連結",
@@ -421,9 +432,9 @@ enum Strings_zhHant {
         .native_editor_column_move_right: "欄右移",
         .native_editor_math: "公式",
         .native_editor_diagram: "圖表",
-        .native_editor_math_source: "公式原始碼",
-        .native_editor_diagram_source: "圖表原始碼",
-        .native_editor_source_empty: "空原始碼",
+        .native_editor_math_source: "公式文字",
+        .native_editor_diagram_source: "圖表文字",
+        .native_editor_source_empty: "這裡還沒有內容",
         .native_editor_open_math_source: "開啟公式原始碼",
         .native_editor_source_gone: "此原始碼已不在文件中。",
         .native_editor_chip_page: "頁面",
@@ -502,7 +513,7 @@ enum Strings_zhHant {
         .account_section_profile: "個人檔案",
         .account_full_name: "全名",
         .account_section_signin: "登入",
-        .account_signin_footer: "您已使用網頁工作階段登入。Schrift 會透過您瀏覽器的 Cookie 連線，且絕不會儲存您的密碼。",
+        .account_signin_footer: "您已透過伺服器的登入頁面登入。Schrift 絕不會看到或儲存您的密碼。",
         .account_email: "電子郵件",
         .account_manage_on_web: "在網頁上管理帳號",
         .account_unavailable_title: "帳號無法使用",

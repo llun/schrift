@@ -47,7 +47,7 @@ enum NativeSourcePreview {
         return NativeAttachmentLayout.sourceFont(traits)
     }
 
-    /// VoiceOver label for a `.source` preview card (`"Math source"` / `"Diagram source"`).
+    /// VoiceOver label for a `.source` preview card (`"Math text"` / `"Diagram text"`).
     static func blockAccessibilityLabel(node: String, labels: NativeEditorLabels) -> String {
         headerLabel(for: node, labels: labels)
     }

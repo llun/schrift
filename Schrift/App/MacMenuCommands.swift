@@ -45,6 +45,8 @@ extension FocusedValues {
     @Entry var historyForward: (() -> Void)?
     /// The open document is being edited, so the Format marks apply.
     @Entry var canFormatDocument: Bool?
+    /// The caret block's type, for the Format menu's checkmark and for what it offers there.
+    @Entry var documentCaretStyle: NativeInputCoordinator.CaretStyle?
     @Entry var documentActions: MacDocumentMenuActions?
     /// A table, column, media or source editor, or the outline, is over the document.
     @Entry var editorCoversDocument: Bool?
@@ -101,6 +103,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.historyBack) private var historyBack
     @FocusedValue(\.historyForward) private var historyForward
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
+    @FocusedValue(\.documentCaretStyle) private var documentCaretStyle
     @FocusedValue(\.documentActions) private var documentActions
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
     @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
@@ -196,7 +199,47 @@ struct MacMenuCommands: Commands {
             Button(loc[.editor_format_link]) { send(#selector(NativeTextView.nativeLink)) }
                 .keyboardShortcut("k")
                 .disabled(!canFormat)
+            Divider()
+            styleMenus
         }
+    }
+
+    /// The bar's "Aa" menu in the Format menu: the same slash items, split the same way, each sent
+    /// to the editor's text view with the item as its sender. A toggle marks the caret block's own
+    /// type while the bar's menu can act on it.
+    @ViewBuilder private var styleMenus: some View {
+        let menu = nativeTextStyleMenu(items: NativeInputCoordinator.slashItems)
+        Menu(loc[.editor_format_turn_into]) {
+            ForEach(menu.turnInto) { item in
+                Toggle(
+                    isOn: Binding(
+                        get: { item.id == documentCaretStyle?.itemID },
+                        set: { _ in apply(item) })
+                ) {
+                    Text(loc[item.titleKey])
+                }
+                .disabled(!offers(item))
+            }
+        }
+        .disabled(!canFormat)
+        Menu(loc[.editor_format_insert]) {
+            ForEach(menu.insert) { item in styleItem(item) }
+            if !menu.more.isEmpty {
+                Menu(loc[.editor_format_more]) {
+                    ForEach(menu.more) { item in styleItem(item) }
+                }
+            }
+        }
+        .disabled(!canFormat)
+    }
+
+    private func styleItem(_ item: SlashMenuItem) -> some View {
+        Button(loc[item.titleKey]) { apply(item) }
+            .disabled(!offers(item))
+    }
+
+    private func offers(_ item: SlashMenuItem) -> Bool {
+        canFormat && documentCaretStyle?.offers(item) == true
     }
 
     private var covered: Bool { sheetCoversWindow == true }
@@ -223,8 +266,13 @@ struct MacMenuCommands: Commands {
             sheetCoversWindow: documentCovered)
     }
 
-    private func send(_ action: Selector) {
-        UIApplication.shared.sendAction(action, to: nil, from: nil, for: nil)
+    private func send(_ action: Selector, from sender: Any? = nil) {
+        UIApplication.shared.sendAction(action, to: nil, from: sender, for: nil)
+    }
+
+    /// A style menu item: up the responder chain to the editor's text view, which applies it.
+    private func apply(_ item: SlashMenuItem) {
+        send(#selector(NativeTextView.nativeApplyStyle(_:)), from: item)
     }
 }
 

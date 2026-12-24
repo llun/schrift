@@ -107,6 +107,16 @@ final class ShareSheetChromeTests: XCTestCase {
         XCTAssertEqual(withoutRole.map(\.role), [nil, .reader, .reader])
     }
 
+    func testTheLinkRoleRowOffersReadAndEditAndNamesACommentLink() {
+        XCTAssertEqual(shareLinkRoleChoices(currentRole: nil).map(\.role), [.reader, .editor])
+        XCTAssertEqual(shareLinkRoleChoices(currentRole: .editor).map(\.role), [.reader, .editor])
+        XCTAssertEqual(shareLinkRoleChoices(currentRole: .commenter).map(\.role), [.reader, .commenter, .editor])
+        XCTAssertTrue(shareShowsLinkRole(reach: .public, canConfigureLink: true))
+        XCTAssertTrue(shareShowsLinkRole(reach: .authenticated, canConfigureLink: true))
+        XCTAssertFalse(shareShowsLinkRole(reach: .restricted, canConfigureLink: true))
+        XCTAssertFalse(shareShowsLinkRole(reach: .public, canConfigureLink: false))
+    }
+
     func testLinkConfigurationPermissionDefaultsToReadOnlyWhenUnknownOrDenied() {
         XCTAssertFalse(shareCanConfigureLink(abilities: nil))
         XCTAssertFalse(shareCanConfigureLink(abilities: DocumentAbilities()))

@@ -30,9 +30,15 @@ enum PagesTreeLayout {
 /// The editor's document tree — the handoff's `DocTreePanel`, as a leading
 /// slide-in drawer over a scrim.
 ///
-/// It shows the open document as the root, then its subpages, expandable to any
-/// depth. Levels load lazily and cache-first, so a document you have already
-/// opened has its level available offline.
+/// It shows the whole tree around the open document: its ancestors up to the highest one the
+/// account can read, their siblings, and the open page itself — marked with the sidebar's
+/// selection fill — expanded over its own subpages, expandable to any depth. So a parent or a
+/// sibling is one tap away instead of a trip through the toolbar. When no tree answers (an older
+/// server, offline, a page that exists only on this device) it is rooted at the open page under
+/// its pinned root row, exactly as before.
+///
+/// Levels load lazily and cache-first, so a document you have already opened has its level
+/// available offline.
 struct PagesTreeDrawer: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: PagesTreeViewModel
@@ -118,37 +124,54 @@ struct PagesTreeDrawer: View {
             header
             Divider().overlay(theme.colors.borderDefault)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    rootRow
-                    ForEach(rows) { row in
-                        treeRow(row)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        // The pinned root row is the fallback, not a second header: once the whole
+                        // tree is here the open page is one of its rows, marked instead.
+                        if !viewModel.showsWholeTree {
+                            rootRow
+                        }
+                        ForEach(rows) { row in
+                            treeRow(row)
+                        }
+                        if let errorKey = viewModel.errorKey {
+                            Text(loc[errorKey])
+                                .font(DocsFont.footnote)
+                                .foregroundStyle(theme.colors.danger)
+                                .announcedToVoiceOver(loc[errorKey])
+                                .padding(.horizontal, DocsSpacing.spaceSM)
+                                .padding(.top, DocsSpacing.spaceXS)
+                        } else if !rows.contains(where: { $0.document.id != viewModel.rootID })
+                            && !viewModel.loading.contains(viewModel.rootID)
+                        {
+                            Text(loc[.pages_empty])
+                                .font(DocsFont.footnote)
+                                .foregroundStyle(theme.colors.textTertiary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.horizontal, DocsSpacing.spaceSM)
+                                .padding(.top, DocsSpacing.spaceXS)
+                        }
                     }
-                    if let errorKey = viewModel.errorKey {
-                        Text(loc[errorKey])
-                            .font(DocsFont.footnote)
-                            .foregroundStyle(theme.colors.danger)
-                            .announcedToVoiceOver(loc[errorKey])
-                            .padding(.horizontal, DocsSpacing.spaceSM)
-                            .padding(.top, DocsSpacing.spaceXS)
-                    } else if rows.isEmpty && !viewModel.loading.contains(viewModel.rootID) {
-                        Text(loc[.pages_empty])
-                            .font(DocsFont.footnote)
-                            .foregroundStyle(theme.colors.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, DocsSpacing.spaceSM)
-                            .padding(.top, DocsSpacing.spaceXS)
-                    }
+                    // Pages glide in when the cached level is replaced by the fetched one (and on
+                    // expand/collapse) instead of snapping. The loading spinner shares the
+                    // chevron's fixed 22pt slot, so it never shifts a row.
+                    .animation(reduceMotion ? nil : .snappy, value: rows.map(\.id))
+                    .padding(.horizontal, DocsSpacing.spaceXS)
+                    .padding(.vertical, DocsSpacing.spaceXS)
                 }
-                // Pages glide in when the cached level is replaced by the fetched one (and on
-                // expand/collapse) instead of snapping. The loading spinner shares the
-                // chevron's fixed 22pt slot, so it never shifts a row.
-                .animation(reduceMotion ? nil : .snappy, value: rows.map(\.id))
-                .padding(.horizontal, DocsSpacing.spaceXS)
-                .padding(.vertical, DocsSpacing.spaceXS)
-            }
-            .onScrollPhaseChange { _, phase in
-                if phase == .interacting { swipe = swipeRevealAfterScrollInteraction(swipe) }
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting { swipe = swipeRevealAfterScrollInteraction(swipe) }
+                }
+                // The open page sits wherever its ancestors put it, which can be several levels
+                // down: opening the drawer shows it rather than the top of the tree. Not on every
+                // change of the rows: expanding a branch must not pull the list from under a finger.
+                .onChange(of: viewModel.showsWholeTree, initial: true) { _, _ in
+                    guard let open = rows.first(where: { $0.document.id == viewModel.rootID }) else {
+                        return
+                    }
+                    scroll.scrollTo(open.id, anchor: .center)
+                }
             }
 
             if showsNewPage {
@@ -200,8 +223,9 @@ struct PagesTreeDrawer: View {
         }
     }
 
-    /// The open document, pinned above its subpages and always selected — it is
-    /// the document behind the drawer.
+    /// The open document, pinned above its subpages and always selected, for the drawer that is
+    /// rooted at it — no tree answered, so there is nothing above this page to draw. It is the
+    /// document behind the drawer.
     private var rootRow: some View {
         HStack(spacing: DocsSpacing.spaceXS) {
             DocIcon(size: 18)
@@ -215,17 +239,21 @@ struct PagesTreeDrawer: View {
         .padding(.horizontal, DocsSpacing.spaceSM)
         .padding(.vertical, DocsSpacing.spaceXS)
         .frame(minHeight: DocsSpacing.rowMinHeight)
-        .background(theme.colors.brandFillSubtle, in: RoundedRectangle(cornerRadius: DocsRadius.md))
+        .background(theme.colors.accentTint, in: RoundedRectangle(cornerRadius: DocsRadius.md))
         .padding(.bottom, DocsSpacing.space3xs)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isSelected)
     }
 
     private func treeRow(_ row: PagesTreeRow) -> some View {
+        let isOpenPage = row.document.id == viewModel.rootID
+        // The editor's own title, not the tree's snapshot of it: the open page can be renamed
+        // while this drawer is on screen, and its row is the page behind the drawer.
+        let rowTitle = isOpenPage ? rootTitle : title(of: row.document)
         let label =
             isDeletePending(row)
-            ? "\(title(of: row.document)), \(loc[.docrow_pending_delete])"
-            : title(of: row.document)
+            ? "\(rowTitle), \(loc[.docrow_pending_delete])"
+            : rowTitle
 
         return HStack(spacing: DocsSpacing.space3xs) {
             // **Outside the swipe wrapper**, deliberately: the chevron is its own control, and
@@ -242,12 +270,14 @@ struct PagesTreeDrawer: View {
                 id: row.document.id,
                 state: $swipe,
                 // Delete only: a drawer row renders no pinned state, so a Pin action would
-                // succeed with nothing here to show for it.
+                // succeed with nothing here to show for it. Nor does the open page or anything
+                // above it carry Delete — see `PagesTreeViewModel.isOnPath`.
                 actions: documentRowSwipeActions(
                     isPendingDelete: isDeletePending(row),
                     isLocalDocument: viewModel.isLocalDocument(row.document),
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
+                    offersDelete: !viewModel.isOnPath(row.document),
                     abilities: row.document.abilities,
                     keepLabel: loc[.pending_delete_undo],
                     pinLabel: loc[.options_pin],
@@ -259,18 +289,22 @@ struct PagesTreeDrawer: View {
                     onMove: { onRequestMove(row.document) },
                     onDelete: { onRequestDelete(row.document) }),
                 accessibilityLabel: label,
-                onActivate: { onOpen(row.document) }
+                // The open page is the page behind this drawer: its row closes the drawer rather
+                // than opening what is already open.
+                onActivate: { isOpenPage ? onClose() : onOpen(row.document) }
             ) {
                 HStack(spacing: DocsSpacing.spaceXS) {
                     DocIcon(size: 16)
-                    Text(title(of: row.document))
-                        .font(DocsFont.subhead)
+                    Text(rowTitle)
+                        .font(isOpenPage ? DocsFont.subhead.weight(.semibold) : DocsFont.subhead)
                         // Read **here**, in the body, not only in the tap handler: a predicate
                         // called from `onOpen` registers no `@Observable` dependency, so the
                         // row would keep drawing as an ordinary page while tapping it popped
                         // an undo alert about a deletion nothing on screen had announced.
                         .foregroundStyle(
-                            isDeletePending(row) ? theme.colors.textTertiary : theme.colors.textPrimary
+                            isDeletePending(row)
+                                ? theme.colors.textTertiary
+                                : isOpenPage ? theme.colors.textBrand : theme.colors.textPrimary
                         )
                         .strikethrough(isDeletePending(row))
                         .lineLimit(
@@ -296,7 +330,7 @@ struct PagesTreeDrawer: View {
                 // height. See `docs/standards/design-system.md`'s tap-target rule.
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onTapGesture { onOpen(row.document) }
+                .onTapGesture { if isOpenPage { onClose() } else { onOpen(row.document) } }
             }
             // The label and the `.isButton` trait now live on `SwipeRevealRow`, which
             // collapses this subtree with `children: .ignore` — still on the **title**, not
@@ -304,9 +338,17 @@ struct PagesTreeDrawer: View {
             // label rather than being renamed or swallowed.
             // The same collapse takes the title's own input label with it, so Voice Control's name
             // for this row is restored here.
-            .accessibilityInputLabels([title(of: row.document)])
+            .accessibilityInputLabels([rowTitle])
+            // The page behind the drawer says so, as the sidebar's selected row does.
+            .accessibilityAddTraits(isOpenPage ? [.isSelected] : [])
         }
         .padding(.leading, CGFloat(row.depth) * PagesTreeLayout.indentPerLevel)
+        // The open page's row takes the same soft accent fill the sidebar's selected row takes,
+        // with the accent title: one token for "this is the page you are reading", not a new one.
+        .background(
+            isOpenPage ? theme.colors.accentTint : Color.clear,
+            in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
+        )
         .padding(.horizontal, DocsSpacing.space3xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
     }

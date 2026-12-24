@@ -405,7 +405,15 @@ classic-editor fallback.
   paragraph that starts with "/" and has the caret after a whitespace-free "/query" shows
   it, and a choice is one `.blockType(node:props:removing:)` that deletes only that token
   (text after the caret stays) and
-  `setBlockType`s in one transaction, as BlockNote's suggestion menu does. **Markdown typing
+  `setBlockType`s in one transaction, as BlockNote's suggestion menu does. The formatting bar's
+  **Aa** menu runs the same command from a caret with no token (`removing` empty, so the caret is
+  held where it was rather than returned to the block's start), converting any prose target —
+  `paragraph`, `heading`, `toggleListItem`, the list items, `quote` — into another of those types
+  and keeping its text and marks (a code block is not one of `structuralTarget`'s simple texts, so
+  it still refuses the conversion); its insert items go through the same
+  `insertDivider`/`insertTable`/`insertColumns`/`insertMedia`/`insertSourceBlock`/
+  `insertInlineMath` commands an emptied "/query" paragraph would use, the chip landing at the
+  caret. **Markdown typing
   shortcuts** reuse `.blockType` for block prefixes (a paragraph starting with `# `, `## `,
   `### `, `- `, `* `, `+ `, `1. `, `1) `, `[] `, `[ ] `, `[x] ` or `> ` converts on its
   trailing space, a number above 1 (`3. `) also sets the list's `start`, as BlockNote's
@@ -2219,7 +2227,7 @@ classic-editor fallback.
   the scoped surface, auto-dismiss `NativeSourceEditorViewController`, and orphan active IME
   composition into `provisional.json`.
   **Previews, Input & Focused UI:** `NativeSourcePreview` formats exact source previews (preserving
-  indentation, blank lines, and empty-source labels) with explicit `"Math source"` / `"Diagram source"`
+  indentation, blank lines, and empty-source labels) with explicit `"Math text"` / `"Diagram text"`
   headers and Dynamic Type scaling without claiming syntax validation. `NativeSourceEditorViewController`
   / `NativeSourceEditorScreen` (presented from `NativeEditorView`, `ColumnEditorModel`/`ColumnEditorScreen`,
   and `TableEditorViewController`) edits live with Done / `Escape` / `⌘Return`, Return = newline in

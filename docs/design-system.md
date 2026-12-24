@@ -6,7 +6,11 @@
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
 > `shareLinkReachChoices`); the link access is one bordered `surfaceSunken` row holding the reach,
 > its hint and the chevron (`ShareLinkAccessRow`) — iPhone and iPad wear the same row, where it
-> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; under a link that is not
+> restricted, a second bordered row says what people with the link can do (`shareLinkRoleChoices`:
+> Read or Edit, with Comment only while it is the link's own role) and opens the same way; a typed
+> address nobody matches is offered as "Invite …", which asks for the role and sends an email
+> invitation (`ShareViewModel.emailToInvite`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
@@ -266,7 +270,9 @@
 > as `Skeleton` already does; results already on screen stay while a refined query loads
 > (`searchShowsSkeleton`). Result rows take `DocRow(highlightQuery:)` (nil by default, so Home
 > and every other list are unchanged): the matched words in the title and excerpt are drawn on
-> `brandFillSubtle` in `textPrimary` and semibold. Matching is `searchHighlightRanges(in:query:locale:)`
+> `accentTint` in `textPrimary` and semibold. `accentTint` is a soft tint of the theme's accent
+> (White keeps `brandFillSubtle`, which is the page's own colour in all but name on Mist and
+> Paper), and the formatting bar's active buttons wear it too. Matching is `searchHighlightRanges(in:query:locale:)`
 > — whitespace-tokenised (at most 8 distinct terms), case- and diacritic-insensitive with the
 > app locale, substring based so CJK works, overlapping or touching ranges merged. When the first
 > match starts beyond ~12 characters (per excerpt line; independent of Dynamic Type and script
@@ -317,8 +323,10 @@
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with `sidebarSelection` at `DocsRadius.md` and
-> the selected trait, like the pages drawer's root row — the row is drawn on the sidebar's own
-> `surfaceSunken`, where `brandFillSubtle` is that same colour on Mist and Paper. Its date takes
+> the selected trait, as the pages drawer marks the open page's row — that one takes
+> `accentTint` with the accent title, since the drawer is drawn on `surfacePage`; the sidebar
+> row is drawn on the sidebar's own `surfaceSunken`, where `brandFillSubtle` is that same colour on
+> Mist and Paper. Its date takes
 > `sidebarSelectionDateInk` instead of `textTertiary`, which is under 4.5:1 on that fill on White and in light mode. **Pinned** is a
 > horizontal shelf of `PinnedCard`s (168pt wide, scaled with Dynamic Type; `brandFillSubtle`
 > surface, `DocsRadius.lg`, title ≤ 2 lines, excerpt ≤ 2 lines) on the compact/page canvas
@@ -526,9 +534,11 @@
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
 > The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac; the
-> U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field has
-> focus (Return there moves the caret to the body), each
-> acting on a single tap with no long-press variants; it scrolls horizontally wherever
+> `Aa`, U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field
+> has focus (Return there moves the caret to the body), each
+> acting on a single tap with no long-press variants; the first is the `Aa` style circle, whose menu
+> turns the caret block into another type or inserts a block after it from the same list the `/` menu
+> offers (`NativeTextStyleMenu`), and it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. At a compact width that is a full-width strip that scrolls, and an end with more
 > behind it fades over 24pt (`ScrollEdgeFade`), so a half-shown button reads as more to
@@ -2071,15 +2081,18 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   the footer stays above the home indicator, landscape content clear of the notch
 >   and the rows above the keyboard. The panel's colour and the shade still reach the
 >   sides and the bottom (`pagesDrawerBleedEdges`).
-> - **Undo and Redo join the formatting bar on iPhone and iPad.** Those screens have
+> - **Undo and Redo are on the format bar, or the iPad's navigation bar.** Those screens have
 >   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
->   buttons now sit at the end of the floating bar, enabled from the editor's own
+>   buttons sit at the end of the floating bar, enabled from the editor's own
 >   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
 >   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
 >   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
 >   in the bundled subset, so it is the undo arrow mirrored — the same licence the
->   bar already takes with the turned-over `expand_more` chevron. The Mac keeps its
->   Edit menu and adds nothing.
+>   bar already takes with the turned-over `expand_more` chevron. On a regular-width
+>   iPad the pair moves up beside Done in the navigation bar, where the page has room
+>   and the bar is a reach away, and the column editor's own navigation bar carries it
+>   too; iPhone and a compact-width iPad keep them in the bar. The Mac keeps its Edit
+>   menu and adds nothing (`nativeHistorySurfaces`).
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
 >   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)

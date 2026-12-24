@@ -1,5 +1,24 @@
 import Foundation
 
+/// Who a role is being chosen for: someone the search found, or a typed address it did not.
+enum ShareInvitee: Equatable {
+    case user(UserSearchResult)
+    case email(String)
+
+    var name: String {
+        switch self {
+        case .user(let user): return user.fullName
+        case .email(let email): return email
+        }
+    }
+}
+
+/// The typed text as an address to invite, or nil. Only its shape: the server has the last word.
+func shareInviteEmail(_ text: String) -> String? {
+    let email = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    return email.wholeMatch(of: /[^\s@]+@[^\s@.]+(\.[^\s@.]+)+/) == nil ? nil : email
+}
+
 @MainActor
 @Observable
 final class ShareViewModel {
@@ -104,11 +123,24 @@ final class ShareViewModel {
         }
     }
 
-    func invite(user: UserSearchResult, role: DocumentRole) async {
+    /// The typed address, when the finished search found nobody and it may be invited by email.
+    var emailToInvite: String? {
+        guard showsNoSearchResults, let email = shareInviteEmail(searchQuery),
+            !members.contains(where: { $0.email.caseInsensitiveCompare(email) == .orderedSame })
+        else { return nil }
+        return email
+    }
+
+    func invite(_ invitee: ShareInvitee, role: DocumentRole) async {
         isSaving = true
         defer { isSaving = false }
         do {
-            _ = try await client.createAccess(documentID: documentID, userID: user.id, role: role)
+            switch invitee {
+            case .user(let user):
+                _ = try await client.createAccess(documentID: documentID, userID: user.id, role: role)
+            case .email(let email):
+                _ = try await client.createInvitation(documentID: documentID, email: email, role: role)
+            }
             searchQuery = ""
             searchResults = []
             completedSearchQuery = nil

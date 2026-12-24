@@ -156,7 +156,7 @@ enum Strings_de {
             "Die Anmeldeseite konnte nicht geladen werden. Prüfe die Serveradresse und versuche es erneut.",
 
         // Reauthentication
-        .reauth_title: "Sitzung abgelaufen",
+        .reauth_title: "Erneut anmelden",
         .reauth_error_sign_in_failed: "Die Anmeldung konnte nicht bestätigt werden. Bitte versuche es erneut.",
 
         // Options sheet
@@ -190,12 +190,17 @@ enum Strings_de {
 
         // Share sheet
         .share_title: "Teilen",
-        .share_invite_placeholder: "Per Name einladen",
+        .share_invite_placeholder: "Per Name oder E-Mail einladen",
         .share_members_one: "Mit %d Person geteilt",
         .share_members_other: "Mit %d Personen geteilt",
         .share_add_people: "Personen hinzufügen",
         .share_invite_role_title: "%@ einladen",
         .share_no_people_found: "Keine Personen gefunden",
+        .share_invite_email_hint: "Die Person erhält eine E-Mail mit einem Link zu diesem Dokument",
+        .share_link_role: "Personen mit dem Link können",
+        .share_link_role_read: "Lesen",
+        .share_link_role_comment: "Kommentieren",
+        .share_link_role_edit: "Bearbeiten",
         .share_link_parameters: "Link-Zugriff",
         .share_change_link_access: "Link-Zugriff",
         .share_copy_link: "Link kopieren",
@@ -314,6 +319,12 @@ enum Strings_de {
         .editor_format_outdent: "Ausrücken",
         .editor_format_undo: "Rückgängig",
         .editor_format_redo: "Wiederholen",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Textstil",
+        .editor_format_turn_into: "Umwandeln in",
+        .editor_format_insert: "Einfügen",
+        .editor_format_more: "Mehr",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link hinzufügen",
@@ -434,9 +445,9 @@ enum Strings_de {
         .native_editor_column_move_right: "Spalte nach rechts",
         .native_editor_math: "Formel",
         .native_editor_diagram: "Diagramm",
-        .native_editor_math_source: "Formel-Quelltext",
-        .native_editor_diagram_source: "Diagramm-Quelltext",
-        .native_editor_source_empty: "Leerer Quelltext",
+        .native_editor_math_source: "Formeltext",
+        .native_editor_diagram_source: "Diagrammtext",
+        .native_editor_source_empty: "Noch nichts hier",
         .native_editor_open_math_source: "Formel-Quelltext öffnen",
         .native_editor_source_gone: "Dieser Quelltext ist nicht mehr im Dokument.",
         .native_editor_chip_page: "Seite",
@@ -522,7 +533,7 @@ enum Strings_de {
         .account_full_name: "Vollständiger Name",
         .account_section_signin: "Anmeldung",
         .account_signin_footer:
-            "Sie sind mit Ihrer Web-Sitzung angemeldet. Schrift verbindet sich über das Cookie Ihres Browsers und speichert niemals Ihr Passwort.",
+            "Du bist über die Anmeldeseite deines Servers angemeldet. Schrift sieht und speichert dein Passwort nie.",
         .account_email: "E-Mail",
         .account_manage_on_web: "Konto im Web verwalten",
         .account_unavailable_title: "Konto nicht verfügbar",

@@ -100,7 +100,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
 
-        XCTAssertEqual(editor.title, "Math source")
+        XCTAssertEqual(editor.title, "Math text")
         XCTAssertEqual(editor.navigationItem.rightBarButtonItem?.accessibilityIdentifier, "nativeEditor.source.done")
         let sourceSession = try XCTUnwrap(editor.sourceSession)
         XCTAssertEqual(sourceSession.source, .mathBlock)
@@ -166,13 +166,13 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
             try block(harness.session, "p1").preview,
             .source(node: "diagram", lines: ["graph TD", "    A[Start] --> B[Stop]"], lineCount: 2))
 
-        // Tapping/opening the diagram opens "Diagram source" where Return inserts newline.
+        // Tapping/opening the diagram opens "Diagram text" where Return inserts newline.
         let editor = NativeSourceEditorViewController(document: harness.session, request: .block(blockID: "p1"))
         let nav = UINavigationController(rootViewController: editor)
         let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
-        XCTAssertEqual(editor.title, "Diagram source")
+        XCTAssertEqual(editor.title, "Diagram text")
         let sourceSession = try XCTUnwrap(editor.sourceSession)
         sourceSession.textView.selectedRange = NSRange(
             location: SourceBlock.defaultDiagramSource.utf16.count, length: 0)
@@ -208,7 +208,7 @@ final class NativeSourceEditorTests: NativeEditingTestCase {
         let window = try hostController(nav)
         defer { window.isHidden = true }
         await waitForSourceLoaded(editor)
-        XCTAssertEqual(editor.title, "Math source")
+        XCTAssertEqual(editor.title, "Math text")
 
         let sourceSession = try XCTUnwrap(editor.sourceSession)
         sourceSession.textView.insertText("x^2 + y^2")

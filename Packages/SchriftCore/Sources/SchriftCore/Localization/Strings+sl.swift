@@ -160,7 +160,7 @@ enum Strings_sl {
             "Prijavne strani ni bilo mogoče naložiti. Preverite naslov strežnika in poskusite znova.",
 
         // Reauthentication
-        .reauth_title: "Seja je potekla",
+        .reauth_title: "Znova se prijavite",
         .reauth_error_sign_in_failed: "Prijave ni bilo mogoče potrditi. Poskusite znova.",
 
         // Options sheet
@@ -194,7 +194,7 @@ enum Strings_sl {
 
         // Share sheet
         .share_title: "Deljenje",
-        .share_invite_placeholder: "Povabite po imenu",
+        .share_invite_placeholder: "Povabite po imenu ali e-pošti",
         .share_members_one: "Deljeno z %d osebo",
         .share_members_other: "Deljeno z %d osebami",
         .share_members_two: "Deljeno z %d osebama",
@@ -202,6 +202,11 @@ enum Strings_sl {
         .share_add_people: "Dodaj osebe",
         .share_invite_role_title: "Povabi %@",
         .share_no_people_found: "Ni najdenih oseb",
+        .share_invite_email_hint: "Oseba bo prejela e-pošto s povezavo do tega dokumenta",
+        .share_link_role: "Osebe s povezavo lahko",
+        .share_link_role_read: "Berejo",
+        .share_link_role_comment: "Komentirajo",
+        .share_link_role_edit: "Urejajo",
         .share_link_parameters: "Dostop do povezave",
         .share_change_link_access: "Dostop do povezave",
         .share_copy_link: "Kopiraj povezavo",
@@ -319,6 +324,12 @@ enum Strings_sl {
         .editor_format_outdent: "Zmanjšaj zamik",
         .editor_format_undo: "Razveljavi",
         .editor_format_redo: "Uveljavi",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Slog besedila",
+        .editor_format_turn_into: "Pretvori v",
+        .editor_format_insert: "Vstavi",
+        .editor_format_more: "Več",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Dodaj povezavo",
@@ -441,9 +452,9 @@ enum Strings_sl {
         .native_editor_column_move_right: "Premakni stolpec desno",
         .native_editor_math: "Formula",
         .native_editor_diagram: "Diagram",
-        .native_editor_math_source: "Izvorna koda formule",
-        .native_editor_diagram_source: "Izvorna koda diagrama",
-        .native_editor_source_empty: "Prazen vir",
+        .native_editor_math_source: "Besedilo formule",
+        .native_editor_diagram_source: "Besedilo diagrama",
+        .native_editor_source_empty: "Tukaj še ni ničesar",
         .native_editor_open_math_source: "Odpri izvorno kodo formule",
         .native_editor_source_gone: "Te izvorne kode ni več v dokumentu.",
         .native_editor_chip_page: "Stran",
@@ -526,7 +537,7 @@ enum Strings_sl {
         .account_full_name: "Polno ime",
         .account_section_signin: "Prijava",
         .account_signin_footer:
-            "Prijavljeni ste z vašo spletno sejo. Schrift se poveže z uporabo piškotka vašega brskalnika in nikoli ne shrani vašega gesla.",
+            "Prijavljeni ste prek prijavne strani svojega strežnika. Schrift nikoli ne vidi in ne shrani vašega gesla.",
         .account_email: "E-pošta",
         .account_manage_on_web: "Upravljajte račun v spletu",
         .account_unavailable_title: "Račun ni na voljo",

@@ -282,13 +282,13 @@ struct DocRow: View {
     }
 
     /// Plain `Text` unless a search query is set, in which case the matched words are highlighted
-    /// with the brand-subtle fill and a semibold weight (existing tokens, no new colours).
+    /// with a soft accent tint and a semibold weight.
     private func highlightedText(_ string: String, font: Font) -> Text {
         guard let query = activeHighlightQuery else { return Text(string) }
         return Text(
             searchHighlightedString(
                 string, query: query, locale: loc.locale, font: font,
-                background: theme.colors.brandFillSubtle, foreground: theme.colors.textPrimary))
+                background: theme.colors.accentTint, foreground: theme.colors.textPrimary))
     }
 
     private func excerptLabel(_ text: String, lines: Int) -> some View {

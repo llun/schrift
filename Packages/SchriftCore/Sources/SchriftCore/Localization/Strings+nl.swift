@@ -154,7 +154,7 @@ enum Strings_nl {
             "De inlogpagina kon niet worden geladen. Controleer het serveradres en probeer het opnieuw.",
 
         // Reauthentication
-        .reauth_title: "Sessie verlopen",
+        .reauth_title: "Meld je opnieuw aan",
         .reauth_error_sign_in_failed: "Aanmelden kon niet worden bevestigd. Probeer het opnieuw.",
 
         // Options sheet
@@ -188,12 +188,17 @@ enum Strings_nl {
 
         // Share sheet
         .share_title: "Delen",
-        .share_invite_placeholder: "Uitnodigen op naam",
+        .share_invite_placeholder: "Uitnodigen op naam of e-mail",
         .share_members_one: "Gedeeld met %d persoon",
         .share_members_other: "Gedeeld met %d personen",
         .share_add_people: "Personen toevoegen",
         .share_invite_role_title: "%@ uitnodigen",
         .share_no_people_found: "Geen personen gevonden",
+        .share_invite_email_hint: "Deze persoon krijgt een e-mail met een link naar dit document",
+        .share_link_role: "Mensen met de link kunnen",
+        .share_link_role_read: "Lezen",
+        .share_link_role_comment: "Reageren",
+        .share_link_role_edit: "Bewerken",
         .share_link_parameters: "Linktoegang",
         .share_change_link_access: "Linktoegang",
         .share_copy_link: "Link kopiëren",
@@ -312,6 +317,12 @@ enum Strings_nl {
         .editor_format_outdent: "Uitspringen",
         .editor_format_undo: "Ongedaan maken",
         .editor_format_redo: "Opnieuw",
+
+        // The bar's "Aa" menu: the slash menu's types and inserts over one list
+        .editor_format_style: "Tekststijl",
+        .editor_format_turn_into: "Omzetten in",
+        .editor_format_insert: "Invoegen",
+        .editor_format_more: "Meer",
 
         // Editor - link editor sheet
         .editor_link_add_title: "Link toevoegen",
@@ -432,9 +443,9 @@ enum Strings_nl {
         .native_editor_column_move_right: "Kolom naar rechts",
         .native_editor_math: "Formule",
         .native_editor_diagram: "Diagram",
-        .native_editor_math_source: "Formulebron",
-        .native_editor_diagram_source: "Diagrambron",
-        .native_editor_source_empty: "Lege bron",
+        .native_editor_math_source: "Formuletekst",
+        .native_editor_diagram_source: "Diagramtekst",
+        .native_editor_source_empty: "Hier staat nog niets",
         .native_editor_open_math_source: "Formulebron openen",
         .native_editor_source_gone: "Deze bron staat niet meer in het document.",
         .native_editor_chip_page: "Pagina",
@@ -518,7 +529,7 @@ enum Strings_nl {
         .account_full_name: "Volledige naam",
         .account_section_signin: "Aanmelden",
         .account_signin_footer:
-            "Je bent aangemeld met je websessie. Schrift maakt verbinding via het cookie van je browser en slaat je wachtwoord nooit op.",
+            "Je bent aangemeld via de aanmeldpagina van je server. Schrift ziet je wachtwoord nooit en slaat het nooit op.",
         .account_email: "E-mail",
         .account_manage_on_web: "Account beheren op het web",
         .account_unavailable_title: "Account niet beschikbaar",

@@ -71,8 +71,14 @@ func pagesTreeRows(
 
 /// The document tree behind the editor's Pages drawer.
 ///
-/// Levels load lazily: opening the drawer fetches the root's children, and each
-/// expand fetches that node's. Every level is served from
+/// `rootID` is the open page, and the tree is drawn **around** it: `documents/{id}/tree/` names
+/// that page's ancestors — highest first — and their siblings, and those levels are installed as
+/// if they had been expanded by hand (`ancestors`, `treeOpenPage`). Without such an answer the
+/// drawer is rooted at the open page, which is what every failure, and every page created on this
+/// device, falls back to.
+///
+/// Levels load lazily: opening the drawer fetches the open page's own children and the tree, and
+/// each expand fetches that node's. Every level is served from
 /// `DocumentChildrenCacheStore` first, which is what makes the drawer work
 /// offline — it is the same store the editor's own Subpages list fills, so a
 /// document you have opened already has its level cached.
@@ -110,6 +116,26 @@ final class PagesTreeViewModel {
     private var gainedChildren: Set<UUID> = []
     /// Levels asked to `reload` while a fetch was already in flight; fetched again when it lands.
     private var pendingReloads: Set<UUID> = []
+
+    /// The chain above the open page, highest first, as `documents/{id}/tree/` gave it. Empty
+    /// whenever the drawer is rooted at the open page instead of drawing the whole tree: no tree
+    /// answered, it failed, the page exists only on this device — or an ancestor was deleted.
+    private(set) var ancestors: [Document] = []
+    /// The open page as the tree's own node. Nil — and the drawer draws its pinned root row as it
+    /// always has — until an answer installs.
+    private(set) var treeOpenPage: Document?
+    /// Ancestors this drawer expanded itself, so an ancestor the user collapsed stays collapsed
+    /// when a later tree answer arrives: the expansion happens on the first install only.
+    private var autoExpanded: Set<UUID> = []
+    /// Bumped by every landed delete or move. A tree answer is one snapshot of the *whole*
+    /// hierarchy, so an edit that landed while it was in flight invalidates all of it — the
+    /// per-level `mutations` stamps alone miss a level the answer would create for the first time.
+    private var treeEdits = 0
+    /// A tree fetch in flight, so a second `loadRoot` cannot start a duplicate request.
+    private var isLoadingTree = false
+    /// Where the top row hangs: no document sits above the highest ancestor, and `PagesTreeRow.id`
+    /// keys on the pair, so the row needs a parent that is not a page of the tree.
+    private let treeRootParentID = UUID()
 
     /// Optional: nil simply means "no offline-create fallback here", which is what every
     /// existing caller and `#Preview` gets.
@@ -160,16 +186,17 @@ final class PagesTreeViewModel {
 
     /// Delete a page from the drawer.
     ///
-    /// The drawer's **root** row is the document the drawer lives inside and carries no
-    /// delete action — deleting it from a gesture inside itself would tear down the presenter
-    /// mid-interaction, and the Options sheet already owns that verb with its confirmation and
-    /// its pop. This guard is the backstop for that.
+    /// Nothing on the path to the open page takes this: its **top** row is the document the drawer
+    /// lives inside (or one above it) and carries no delete action — deleting the open page from a
+    /// gesture inside itself would tear down the presenter mid-interaction, and the Options sheet
+    /// already owns that verb with its confirmation and its pop. This guard is the backstop for
+    /// that, and the rows hide the action too.
     ///
     /// Nothing removes the row here: `dropDeletedPage` — registered in `init` — is the single
     /// writer for `children`, and it bumps `mutations` for every loading level so an in-flight
     /// `listChildren` cannot restore the row.
     func deletePage(_ document: Document) async {
-        guard document.id != rootID else { return }
+        guard !isOnPath(document) else { return }
         createErrorKey = nil
         switch await actions.delete(documentID: document.id) {
         case .deleted, .queued:
@@ -200,6 +227,15 @@ final class PagesTreeViewModel {
         // children re-creates the cache entry `childrenCache.remove(parentID:)` just dropped.
         for parentID in loading { mutations[parentID, default: 0] += 1 }
         mutations[documentID, default: 0] += 1
+        // A tree answer in flight describes a hierarchy that still holds this row.
+        treeEdits += 1
+        // The chain is only drawn from pages that still exist. A deleted ancestor — or the open
+        // page itself — leaves the drawer rooted at the open page, which is where it starts.
+        if isOnPath(documentID: documentID) {
+            ancestors = []
+            treeOpenPage = nil
+            autoExpanded = []
+        }
     }
 
     /// A page whose move has landed leaves the level it was in and joins the one it went to.
@@ -233,10 +269,47 @@ final class PagesTreeViewModel {
         // being fetched is already in this set, and one that is not being fetched re-reads
         // `mutations` when its load starts.
         for parentID in loading { mutations[parentID, default: 0] += 1 }
+        // A tree answer in flight describes a hierarchy that still has this page where it was.
+        treeEdits += 1
+        // The one case this level-by-level patch cannot express: the open page, or a page above it,
+        // has moved, so this drawer's own chain is a different one. Only a fresh tree knows it, and
+        // until it arrives the drawer keeps drawing the chain it has.
+        if isOnPath(documentID: event.documentID) { Task { await loadTree() } }
     }
 
     var rows: [PagesTreeRow] {
-        pagesTreeRows(parentID: rootID, children: mergedChildren, expanded: expanded)
+        // The whole tree once the server has answered: the highest readable ancestor at the top,
+        // then every level below it, the open page's own included — which is where its row is
+        // marked. Without an answer this is the drawer it has always been, rooted at that page.
+        guard let openPage = treeOpenPage else {
+            return pagesTreeRows(parentID: rootID, children: mergedChildren, expanded: expanded)
+        }
+        let top = ancestors.first ?? openPage
+        return [topRow(top)]
+            + (expanded.contains(top.id)
+                ? pagesTreeRows(parentID: top.id, children: mergedChildren, expanded: expanded, depth: 1) : [])
+    }
+
+    /// Whether the drawer draws the whole tree, the open page being one of its rows, rather than
+    /// rooting at the open page under its pinned root row.
+    var showsWholeTree: Bool { treeOpenPage != nil }
+
+    /// Whether this document is the open page or one above it. Those rows carry no delete: the
+    /// drawer is a gesture *inside* the open page, where deleting one of them would tear the
+    /// presenter down mid-interaction — the Options sheet owns that verb, with its confirmation
+    /// and its pop — and an ancestor is not a row the drawer may remove from under itself.
+    func isOnPath(_ document: Document) -> Bool { isOnPath(documentID: document.id) }
+
+    private func isOnPath(documentID: UUID) -> Bool {
+        documentID == rootID || ancestors.contains { $0.id == documentID }
+    }
+
+    /// The highest row of the whole tree. `hasChildren` is the list-row rule, so an ancestor whose
+    /// level is not loaded still offers its arrow from `numchild`, exactly as a sidebar row does.
+    private func topRow(_ document: Document) -> PagesTreeRow {
+        PagesTreeRow(
+            document: document, parentID: treeRootParentID, depth: 0,
+            hasChildren: hasChildren(document), isExpanded: expanded.contains(document.id))
     }
 
     /// The rows under any level, for the Mac sidebar, whose top level is a document list rather
@@ -326,8 +399,8 @@ final class PagesTreeViewModel {
             documentID: document.id, currentUserID: signedInUser.userID) ?? false
     }
 
-    /// Loads the root level. Safe to call on every appearance — a level already
-    /// loaded is refreshed silently rather than cleared and re-fetched.
+    /// Loads the root level, then the tree above it. Safe to call on every appearance — a level
+    /// already loaded is refreshed silently rather than cleared and re-fetched.
     func loadRoot() async {
         // A reopened drawer is a fresh start for a failed *action*: the view
         // model outlives the drawer (it is `@State` on the editor), so a create
@@ -336,7 +409,78 @@ final class PagesTreeViewModel {
         // here rather than on any successful load, which would let an unrelated
         // level's fetch erase a message the user is still reading.
         createErrorKey = nil
+        // This level first, and cache-first inside `load`: the drawer never waits on the tree to
+        // show the page it is about, so moving from page to page through it cannot flash empty.
         await load(parentID: rootID)
+        await loadTree()
+    }
+
+    /// Fetches the whole tree and installs the levels on the path to the open page, so the drawer
+    /// can show its ancestors and siblings instead of starting again at the open page.
+    ///
+    /// Every failure is silent and leaves the drawer exactly as it was, rooted at the open page:
+    /// older servers have no such route, a page the account cannot read answers 403/404, and
+    /// offline there is nothing to ask. Nothing here is on the critical path — the open page's own
+    /// level is already loaded by the time this runs.
+    private func loadTree() async {
+        guard !isLoadingTree else { return }
+        // The same two guards the level fetch carries: a client-minted id answers 404, and "work
+        // offline" never touches the network.
+        if saveCoordinator?.isPendingCreate(documentID: rootID) == true { return }
+        guard !userDefaults.bool(forKey: "schrift.workOffline") else { return }
+        isLoadingTree = true
+        defer { isLoadingTree = false }
+
+        // A delete or a move that lands while an answer is in flight makes it describe a hierarchy
+        // that no longer exists, and installing it would put back the row that left (invariant 0b).
+        // Asked again instead, since that edit's own refetch was turned away by the guard above;
+        // bounded, so a busy document cannot keep the drawer asking.
+        for _ in 0..<3 {
+            let stamps = mutations
+            let edits = treeEdits
+            guard let tree = try? await client.documentTree(documentID: rootID) else { return }
+            guard edits == treeEdits else { continue }
+            install(tree, stamps: stamps)
+            return
+        }
+    }
+
+    /// Installs a tree answer: the levels on the path to the open page, then the rows that mark it.
+    private func install(_ tree: DocumentTreeNode, stamps: [UUID: Int]) {
+        // Only a path's `children` is complete — every other node's empty array means "not in this
+        // answer", and installing one as a level would both hide that page's real children and
+        // persist the lie in the cache the editor's own Subpages list reads.
+        guard let path = treePath(to: rootID, in: tree) else { return }
+        for node in path {
+            let parentID = node.document.id
+            // A create, reload, delete or move bumped this level since the fetch started: that
+            // writer is the newer one, so this level's snapshot is dropped.
+            guard (stamps[parentID] ?? 0) == (mutations[parentID] ?? 0) else { continue }
+            let level = node.children.map(\.document)
+            if children[parentID] != level { children[parentID] = level }
+            cache.save(level, for: parentID)
+            failedLoads.remove(parentID)
+            gainedChildren.remove(parentID)
+        }
+        // Every level on the path is open, the open page's included — that is what shows its
+        // children beside it. Once only: an ancestor the user has since collapsed is their choice,
+        // and a later answer must not re-open it under them.
+        for node in path where !autoExpanded.contains(node.document.id) {
+            expanded.insert(node.document.id)
+        }
+        autoExpanded.formUnion(path.map(\.document.id))
+        ancestors = path.dropLast().map(\.document)
+        treeOpenPage = path.last?.document
+    }
+
+    /// The chain from the tree's top down to `documentID`, or nil when this answer does not name it
+    /// — a server whose own idea of the page has moved on since the request.
+    private func treePath(to documentID: UUID, in node: DocumentTreeNode) -> [DocumentTreeNode]? {
+        if node.document.id == documentID { return [node] }
+        for child in node.children {
+            if let path = treePath(to: documentID, in: child) { return [node] + path }
+        }
+        return nil
     }
 
     func toggle(_ document: Document) async {
