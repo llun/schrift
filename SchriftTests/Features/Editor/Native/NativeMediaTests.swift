@@ -151,6 +151,22 @@ final class NativeMediaTests: NativeEditingTestCase {
         }
     }
 
+    /// A table cell holds text only, so its editor offers no Attach choice and writes nothing.
+    func testInsertMediaBlockIsRefusedInATableCell() async throws {
+        let harness = try await makeHarness([paragraph("lead", "Notes")])
+        addTeardownBlock { await harness.close() }
+        setSelection(harness, NSRange(location: try location(harness.session, "lead", 0), length: 0))
+        XCTAssertTrue(harness.input.canInsertMediaBlock)
+        harness.input.tableMove = { _ in false }
+        XCTAssertFalse(harness.input.canInsertMediaBlock)
+        harness.input.tableMove = nil
+        harness.input.tableKey = { _ in false }
+        XCTAssertFalse(harness.input.canInsertMediaBlock)
+        let applied = await harness.run { harness.input.insertMediaBlock(node: "image") }
+        XCTAssertFalse(applied)
+        try await assertConsistent(harness, localCommands: 0)
+    }
+
     /// A read-only surface offers no Attach choice and writes nothing.
     func testInsertMediaBlockIsRefusedReadOnly() async throws {
         let harness = try await makeHarness([paragraph("lead", "Notes")])
@@ -161,6 +177,7 @@ final class NativeMediaTests: NativeEditingTestCase {
         let applied = await harness.run { harness.input.insertMediaBlock(node: "image") }
         XCTAssertFalse(applied)
         XCTAssertNil(harness.input.requestedMedia)
+        XCTAssertEqual(harness.input.noticeKey, .native_editor_input_unavailable, "a refused tap says why")
         try await assertConsistent(harness, localCommands: 0, expectedEditable: false)
     }
 
