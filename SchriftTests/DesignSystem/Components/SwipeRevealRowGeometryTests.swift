@@ -152,6 +152,15 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
         margin: CGFloat = 20, typeSize: DynamicTypeSize = .large,
         @ViewBuilder row: () -> Row
     ) -> Bool {
+        // Anything at all that is not the page colour this is all drawn on.
+        trailingColumn(margin: margin, typeSize: typeSize, row: row).contains { $0 != [255, 255, 255] }
+    }
+
+    /// The red, green and blue of every pixel in the trailing column, top to bottom.
+    private func trailingColumn<Row: View>(
+        margin: CGFloat = 20, typeSize: DynamicTypeSize = .large,
+        @ViewBuilder row: () -> Row
+    ) -> [[UInt8]] {
         let view = VStack(spacing: 0) {
             Color.clear.frame(height: margin)
             row()
@@ -167,7 +176,7 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
         renderer.scale = CGFloat(scale)
         guard let cg = renderer.uiImage?.cgImage else {
             XCTFail("the row could not be rendered")
-            return false
+            return []
         }
         var data = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
         guard
@@ -177,17 +186,16 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else {
             XCTFail("could not build a sampling context")
-            return false
+            return []
         }
         context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
 
         // 5pt in from the trailing edge — inside the strip, whose narrowest button is the
         // 44pt tap-target floor, and far outside the reach of the row's own leading text.
         let x = cg.width - 5 * scale
-        return (0..<cg.height).contains { y in
+        return (0..<cg.height).map { y in
             let i = (y * cg.width + x) * 4
-            // Anything at all that is not the page colour this is all drawn on.
-            return data[i] != 255 || data[i + 1] != 255 || data[i + 2] != 255
+            return Array(data[i..<i + 3])
         }
     }
 
@@ -235,6 +243,39 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
     /// fix — this is the Home list's own geometry.
     func testATallRowStillPaintsNothingOutsideItself() {
         XCTAssertFalse(paintsOverThePage { wrappedRow(height: 58) })
+    }
+
+    /// The Pages drawer's row fill sits *around* the swipe row. A rounded background there rounded
+    /// the row's own opaque one with it, and the hidden Delete showed as a red arc in each corner.
+    private func pagesTreeRow(isOpenPage: Bool) -> some View {
+        SwipeRevealRow(
+            id: "row", state: .constant(SwipeRevealState<String>()), actions: actions(),
+            accessibilityLabel: "Row", onActivate: {}
+        ) {
+            Text("Row")
+                .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
+        }
+        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, rounded: true))
+    }
+
+    func testAClosedPagesTreeRowHidesItsActionStrip() {
+        XCTAssertFalse(
+            paintsOverThePage { pagesTreeRow(isOpenPage: false) },
+            "the hidden action strip shows at the corners of a closed Pages row")
+    }
+
+    /// The open page's fill reaches the trailing edge instead of stopping under the swipe row's
+    /// opaque background, and no red shows at its rounded corners.
+    func testTheOpenPagesFillCoversTheWholeRow() {
+        let column = trailingColumn { pagesTreeRow(isOpenPage: true) }
+
+        XCTAssertGreaterThan(
+            column.count { $0 != [255, 255, 255] }, Int(DocsSpacing.rowMinHeight - 4) * 3,
+            "the open page's fill is covered at the trailing edge")
+        XCTAssertFalse(
+            column.contains { Int($0[0]) > Int($0[2]) + 8 },
+            "the hidden action strip shows at the corners of the open page's row")
     }
 
     /// **The negative control.** Every assertion above is a claim that a scanner found

@@ -329,6 +329,7 @@ struct PagesTreeDrawer: View {
                 // reach for the floor in any stack that hands down a concrete
                 // height. See `docs/standards/design-system.md`'s tap-target rule.
                 .frame(maxHeight: .infinity)
+                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
                 .contentShape(Rectangle())
                 .onTapGesture { if isOpenPage { onClose() } else { onOpen(row.document) } }
             }
@@ -343,12 +344,7 @@ struct PagesTreeDrawer: View {
             .accessibilityAddTraits(isOpenPage ? [.isSelected] : [])
         }
         .padding(.leading, CGFloat(row.depth) * PagesTreeLayout.indentPerLevel)
-        // The open page's row takes the same soft accent fill the sidebar's selected row takes,
-        // with the accent title: one token for "this is the page you are reading", not a new one.
-        .background(
-            isOpenPage ? theme.colors.accentTint : Color.clear,
-            in: RoundedRectangle(cornerRadius: DocsRadius.md, style: .continuous)
-        )
+        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, rounded: true))
         .padding(.horizontal, DocsSpacing.space3xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
     }
@@ -490,4 +486,24 @@ private func previewViewModel(variant: String) -> PagesTreeViewModel {
     .task { await viewModel.loadRoot() }
     .environment(LocalizationStore())
     .preferredColorScheme(.dark)
+}
+
+/// The fill behind a tree row: the open page's takes the soft accent the sidebar's selected row
+/// takes, one token for "this is the page you are reading". Used twice, because the title's
+/// `SwipeRevealRow` paints an opaque background over whatever is behind it: on the title inside
+/// that row, and on the whole row (`rounded`) for the chevron beside it.
+///
+/// A clip, never `.background(_:in:)`: a shaped background hands its shape to the backgrounds
+/// inside it, which rounds the swipe row's opaque one and shows the hidden Delete in its corners.
+struct PagesTreeRowFill: ViewModifier {
+    @Environment(\.docsTheme) private var theme
+    let isOpenPage: Bool
+    var rounded = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(isOpenPage ? theme.colors.accentTint : Color.clear)
+            .clipShape(
+                RoundedRectangle(cornerRadius: isOpenPage && rounded ? DocsRadius.md : 0, style: .continuous))
+    }
 }
