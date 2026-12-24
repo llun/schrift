@@ -58,6 +58,7 @@ struct MoveDocumentSheetView: View {
                     Text(loc[errorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[errorKey])
                     Spacer(minLength: 0)
                     // Only a failed load has a load to repeat: a refused move is retried by
                     // picking another destination, which the list below still offers.
@@ -98,6 +99,12 @@ struct MoveDocumentSheetView: View {
                     }
                     ForEach(viewModel.destinations) { destination in
                         destinationRow(destination)
+                    }
+
+                    // There are more documents than this page: the roots among them are
+                    // destinations too, so the list asks for the next page as its end scrolls in.
+                    LoadMoreFooter(state: viewModel.loadMoreState) {
+                        Task { await viewModel.loadMoreDestinations() }
                     }
 
                     if viewModel.isEmpty {

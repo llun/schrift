@@ -81,6 +81,8 @@ struct SharedRow: View {
                 + [subtitle] + (pendingDelete ? [] : faces.trailing)).joined(separator: ", ")
         )
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        // The label above is a sentence; Voice Control needs the row's name to open it by.
+        .accessibilityInputLabels([title])
     }
 
     /// Both leading states occupy `DocIcon`'s tinted box (38pt at default size), so the row's
@@ -104,13 +106,15 @@ struct SharedRow: View {
                 docRowTitleLineLimit(hasDetailLine: false, isStacked: isStacked, inSidebar: canvasRole == .sidebar))
     }
 
-    /// The subtitle carries the row's date, so on a selected row it takes the ink that reads on the
-    /// selection fill — `textTertiary` is under 4.5:1 there.
+    /// The subtitle carries the row's date at its **end**, so it wraps to two lines rather than
+    /// truncating: one line cut the date off first, which is the part being looked for. On a
+    /// selected row it takes the ink that reads on the selection fill — `textTertiary` is under
+    /// 4.5:1 there.
     private var subtitleLabel: some View {
         Text(subtitle)
             .font(DocsFont.footnote)
             .foregroundStyle(selected ? theme.colors.sidebarSelectionDateInk : theme.colors.textTertiary)
-            .lineLimit(isStacked ? 2 : 1)
+            .lineLimit(2)
     }
 
     /// The trailing state: a queued deletion's glyph, or the rest of the document's people.

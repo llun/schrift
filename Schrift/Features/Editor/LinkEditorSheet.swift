@@ -68,9 +68,9 @@ struct LinkEditorSheet: View {
                             }),
                         placeholder: loc[.editor_link_address_placeholder],
                         error: showsURLError ? loc[.editor_link_address_error] : nil,
-                        // The address is what the sheet is for, and on the Mac nothing is focused
+                        // The address is what the sheet is for, and on the Mac and the iPad nothing is focused
                         // when it opens: without this the field has to be clicked before typing.
-                        autoFocus: DocsPlatform.isMac
+                        autoFocus: DocsPlatform.returnActs
                     )
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -92,9 +92,9 @@ struct LinkEditorSheet: View {
                         .padding(.top, DocsSpacing.space2xs)
                     }
                 }
-                // On the Mac Return saves from either field, as the Save button does; touch keeps
-                // Return as the keyboard's own.
-                .onSubmit { if DocsPlatform.isMac { save() } }
+                // On the Mac and the iPad Return saves from either field, as the Save button does; the
+                // iPhone keeps Return as the keyboard's own.
+                .onSubmit { if DocsPlatform.returnActs { save() } }
                 .padding(DocsSpacing.gutter)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

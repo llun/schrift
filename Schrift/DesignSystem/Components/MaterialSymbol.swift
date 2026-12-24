@@ -27,7 +27,20 @@ extension MaterialIcon {
     /// SwiftUI view can't be used.
     /// `square` centres the glyph on a square canvas as tall as its line box (so nothing clips): the glyph's line box is taller
     /// than it is wide, and a toolbar wraps its circular bezel around the image's own size.
+    ///
+    /// Drawn once per size: the editor asks for the same few on every frame of a scroll.
     func uiImage(pointSize: CGFloat, fill: Bool = false, square: Bool = false) -> UIImage? {
+        let key = "\(character)|\(pointSize)|\(fill)|\(square)" as NSString
+        if let image = Self.drawnImages.object(forKey: key) { return image }
+        guard let image = drawImage(pointSize: pointSize, fill: fill, square: square) else { return nil }
+        Self.drawnImages.setObject(image, forKey: key)
+        return image
+    }
+
+    /// `NSCache` is thread-safe; the compiler cannot see it.
+    nonisolated(unsafe) private static let drawnImages = NSCache<NSString, UIImage>()
+
+    private func drawImage(pointSize: CGFloat, fill: Bool, square: Bool) -> UIImage? {
         let font = MaterialSymbolFont.uiFont(size: pointSize, fill: fill)
         let attributed = NSAttributedString(
             string: String(character), attributes: [.font: font, .foregroundColor: UIColor.label])

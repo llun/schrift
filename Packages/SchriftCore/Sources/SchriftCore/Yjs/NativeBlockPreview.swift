@@ -9,18 +9,22 @@ import Foundation
 /// of its row list, never 10,000 cells of text. Never a write-back source.
 public enum NativeBlockPreview: Equatable, Sendable {
     /// BlockNote's `image` with its preview shown. `previewWidth` is the
-    /// web's displayed width in points, when set.
-    case image(url: String, alt: String, previewWidth: Double?)
+    /// web's displayed width in points, when set. `alt` is the caption when
+    /// one is set, else the name; `caption` is the caption alone, for display.
+    case image(url: String, alt: String, caption: String, previewWidth: Double?)
     /// BlockNote's `video` with its preview shown and a non-empty `url`.
-    /// `label` is the caption if set, otherwise the filename.
-    case video(url: String, label: String, previewWidth: Double?)
+    /// `label` is the caption if set, otherwise the filename; `caption` is the
+    /// caption alone, which is the only thing its pill shows.
+    case video(url: String, label: String, caption: String, previewWidth: Double?)
     /// `audio`, `file`, `pdf`, a `video` or `image` whose preview is hidden
     /// or that has no url yet, or another client's `uploadLoader` (PR13a).
-    case file(node: String, name: String, url: String)
+    /// `caption` follows the name as the card's subtitle.
+    case file(node: String, name: String, url: String, caption: String)
     /// The first `maxRows` × `maxColumns` cells and the full table size.
     case table(cells: [[String]], rowCount: Int, columnCount: Int)
     /// Each of the first `maxColumns` columns: its first `maxColumnLines`
-    /// blocks, each one line of text (or its node name when it has none).
+    /// blocks, each one line of text (or its node name when it has none),
+    /// then `ColumnLine.more` when it has others.
     case columns([[ColumnLine]], columnCount: Int)
     /// A math block or a diagram: its first `maxSourceLines` source lines.
     /// No renderer (owner decision); the source is the preview.
@@ -31,6 +35,9 @@ public enum NativeBlockPreview: Equatable, Sendable {
     public struct ColumnLine: Equatable, Sendable {
         public var node: String
         public var text: String
+
+        /// Stands after a column's last shown line when it has more blocks.
+        public static let more = ColumnLine(node: "…", text: "")
     }
 
     public enum Limits {
@@ -60,12 +67,7 @@ public enum NativeBlockPreview: Equatable, Sendable {
         // A column list is its own container; any other block's content is
         // its container's first element.
         let element =
-            container.typeRef == .xmlElement(nodeName: "columnList")
-            ? container
-            : YBlockProjection.children(of: container, includeFormats: false).lazy.compactMap { child -> YType? in
-                guard case .type(let type) = child.content, case .xmlElement = type.typeRef else { return nil }
-                return type
-            }.first
+            container.typeRef == .xmlElement(nodeName: "columnList") ? container : elements(of: container).first
         func prop(_ key: String) -> String? {
             if case .string(let value)? = block.props.first(where: { $0.key == key })?.value { return value }
             return nil
@@ -73,29 +75,41 @@ public enum NativeBlockPreview: Equatable, Sendable {
         switch block.node {
         case "image" where prop("url")?.isEmpty != false:
             // Nothing to show yet: the web's "add image" placeholder (PR13a).
-            return .file(node: "image", name: clipped(prop("name") ?? ""), url: "")
+            return .file(
+                node: "image", name: clipped(prop("name") ?? ""), url: "", caption: clipped(prop("caption") ?? ""))
         case MediaBlock.uploadLoader:
             // Another client's upload in progress (PR13a): shown, never acted on.
-            return .file(node: block.node, name: clipped(prop("blockUploadName") ?? ""), url: "")
+            return .file(
+                node: block.node, name: clipped(prop("blockUploadName") ?? ""), url: "",
+                caption: clipped(prop("blockUploadCaption") ?? ""))
         case "image" where block.props.first(where: { $0.key == "showPreview" })?.value != .bool(false):
             let caption = prop("caption") ?? ""
             return .image(
                 url: prop("url") ?? "", alt: clipped(caption.isEmpty ? prop("name") ?? "" : caption),
+                caption: clipped(caption),
                 previewWidth: number(block.props.first { $0.key == "previewWidth" }?.value))
         case "image":
-            return .file(node: "image", name: clipped(prop("name") ?? ""), url: prop("url") ?? "")
+            return .file(
+                node: "image", name: clipped(prop("name") ?? ""), url: prop("url") ?? "",
+                caption: clipped(prop("caption") ?? ""))
         case "video" where prop("url")?.isEmpty != false:
-            return .file(node: "video", name: clipped(prop("name") ?? ""), url: "")
+            return .file(
+                node: "video", name: clipped(prop("name") ?? ""), url: "", caption: clipped(prop("caption") ?? ""))
         case "video" where block.props.first(where: { $0.key == "showPreview" })?.value != .bool(false):
             let caption = prop("caption") ?? ""
             return .video(
                 url: prop("url") ?? "",
                 label: clipped(caption.isEmpty ? prop("name") ?? "" : caption),
+                caption: clipped(caption),
                 previewWidth: number(block.props.first { $0.key == "previewWidth" }?.value))
         case "video":
-            return .file(node: "video", name: clipped(prop("name") ?? ""), url: prop("url") ?? "")
+            return .file(
+                node: "video", name: clipped(prop("name") ?? ""), url: prop("url") ?? "",
+                caption: clipped(prop("caption") ?? ""))
         case let node where fileNodes.contains(node):
-            return .file(node: node, name: clipped(prop("name") ?? ""), url: prop("url") ?? "")
+            return .file(
+                node: node, name: clipped(prop("name") ?? ""), url: prop("url") ?? "",
+                caption: clipped(prop("caption") ?? ""))
         case "table":
             guard let element else { return .preserved(node: block.node, summary: "") }
             return table(element)
@@ -134,13 +148,15 @@ public enum NativeBlockPreview: Equatable, Sendable {
     private static func columns(_ list: YType) -> NativeBlockPreview {
         let columns = elements(of: list)
         let lines = columns.prefix(Limits.maxColumns).map { column in
-            elements(of: column).prefix(Limits.maxColumnLines).map { container -> ColumnLine in
+            let blocks = elements(of: column)
+            let shown = blocks.prefix(Limits.maxColumnLines).map { container -> ColumnLine in
                 let content = elements(of: container).first
                 let node: String
                 if case .xmlElement(let name)? = content?.typeRef { node = name } else { node = "" }
                 let line = content.map { text(of: $0, limit: Limits.maxText) } ?? ""
                 return ColumnLine(node: node, text: clipped(line.replacingOccurrences(of: "\n", with: " ")))
             }
+            return blocks.count > shown.count ? shown + [.more] : shown
         }
         return .columns(lines, columnCount: columns.count)
     }
@@ -182,6 +198,12 @@ public enum NativeBlockPreview: Equatable, Sendable {
             node: node,
             lines: lines.prefix(Limits.maxSourceLines).map { clipped(String(decoding: $0, as: UTF16.self)) },
             lineCount: lineCount)
+    }
+
+    /// Every cell of the table in `container`, a line each: what find reads, where the preview
+    /// holds only the first cells. Stops at 100,000 UTF-16 units.
+    public static func tableText(in container: YType) -> String {
+        elements(of: container).first.map { text(of: $0, limit: 100_000) } ?? ""
     }
 
     /// Element children, in order (text and other content skipped).

@@ -153,8 +153,9 @@
   re-park — and `.none` falls through to the reading sync caption instead of
   collapsing, so the slot is never empty. The Mac title bar shows the same
   status (`macTitleBarStatus`), with "Edited just now" for `.save`. The status **scrolls with the
-  document** rather than staying pinned. Nothing becomes unreachable — the
-  toolbar keeps **Done**, which flushes the native session.
+  document** rather than staying pinned, and nothing becomes unreachable: the
+  toolbar keeps **Done**, which flushes the native session. The one exception is a
+  **failed** save on iPhone and iPad, which is pinned above the page instead (below).
 - **Presence is drawn once, in the shared header.** `presentedPeerCount` stays as
   the freshness rule (peer state is only as fresh as the last socket message, so
   offline suppresses it) and gates the header's bar. Don't re-add a second
@@ -1537,7 +1538,9 @@ markdown write endpoint**. Understand this before touching the save path:
   the hold). It shows a passive "Saved on this device" (`cloud_off`) rather than
   "Saving…"/"Saved" — which would claim a sync that is not happening — and offers no
   `.failed` "tap to retry", which would only re-park. The conflict pill (rendered during
-  editing too) stays the sole affordance. `nativeSaveStatusDisplay` adds the native
+  editing too) stays the sole affordance. On iPhone and iPad a **failed** save also pins its
+  "Couldn't save · Retry" above the page (`EditorBannerStack`) in place of the header, which scrolls away;
+  the Mac's title bar never does. `nativeSaveStatusDisplay` adds the native
   route's own unsent-edits case: journaled edits the debounce has not handed over yet
   offer the tap that sends them now while online, and read as saved on this device
   offline.

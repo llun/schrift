@@ -840,8 +840,8 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
 
     private func aspectRatioKey(for preview: NativeBlockPreview) -> String? {
         switch preview {
-        case .image(let url, _, _): url
-        case .video(let url, _, _): VideoPosterLoader.posterKey(for: url)
+        case .image(let url, _, _, _): url
+        case .video(let url, _, _, _): VideoPosterLoader.posterKey(for: url)
         default: nil
         }
     }

@@ -53,6 +53,9 @@ struct NativeEditorView: View {
     var onScrollInteraction: (() -> Void)? = nil
     /// Shell-owned Reading ↔ Editing mode handoff (G04). When nil, defaults to `session.input != nil`.
     var externalIsEditing: Bool? = nil
+    /// False while the title field holds focus: the format bar then acts on nothing, rather than
+    /// on the body's selection, which the person is no longer editing.
+    var formatsBody = true
     var onRequestEdit: (() -> Void)? = nil
     var onExitEditing: (() -> Void)? = nil
     @Environment(LocalizationStore.self) private var loc
@@ -70,6 +73,8 @@ struct NativeEditorView: View {
     @State private var linkTarget: NativeLinkTarget?
     /// The table whose editor is open (PR11a).
     @State private var openTable: NativeTableRequest?
+    /// Page links tapped in the open table that could not be opened.
+    @State private var failedTableLinks = 0
     @State private var lastTable: String?
     /// The column group whose editor is open (PR12a).
     @State private var openColumns: ColumnEditorModel?
@@ -147,9 +152,18 @@ struct NativeEditorView: View {
         outlinePresentedBinding.wrappedValue
     }
 
-    var body: some View {
+    /// The Format menu's marks apply to the page's text while it is being edited and nothing of its
+    /// own — or of an open column editor's — covers that text.
+    private var canFormatDocument: Bool {
+        guard isEditing, formatsBody, openSource == nil, openMedia == nil, linkTarget == nil, !isOutlinePresented
+        else { return false }
+        guard let openColumns else { return true }
+        return openColumns.linkTarget == nil && openColumns.openMedia == nil && openColumns.openSource == nil
+    }
+
+    /// Apart from `body`: one chain is more than the type checker takes.
+    private var canvasWithBars: some View {
         let _ = session.presentationRevision
-        let checklistSummary = session.surface.checklistSummary
         return Group {
             if showsEmptyState {
                 if headerContent != nil || footerContent != nil {
@@ -196,7 +210,7 @@ struct NativeEditorView: View {
                 } else {
                     emptyDocumentView
                 }
-            } else if !isEditing && checklistSummary.allBlocksHidden {
+            } else if !isEditing && session.surface.checklistSummary.allBlocksHidden {
                 ScrollView {
                     VStack(alignment: .leading, spacing: EditorBlockMetrics.blockSpacing) {
                         if let effectiveHeader = effectiveHeaderContent {
@@ -261,20 +275,7 @@ struct NativeEditorView: View {
                     if DocsPlatform.isMac, isEditing, let input = session.input,
                         let slash = input.slashMenu, let caret = slashMenuAnchor
                     {
-                        GeometryReader { proxy in
-                            let origin = NativeSlashMenuAnchor.origin(
-                                caret: caret, container: CGRect(origin: .zero, size: proxy.size))
-                            SlashMenuView(
-                                query: slash.query, available: input.slashItems,
-                                highlightedIndex: slash.highlightedIndex
-                            ) { item in
-                                input.applySlashItem(item)
-                            }
-                            .frame(width: NativeSlashMenuAnchor.width)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .offset(x: origin.x, y: origin.y)
-                        }
-                        .accessibilityIdentifier("nativeEditor.slashMenu.atCaret")
+                        SlashMenuAtCaret(input: input, slash: slash) { _ in caret }
                     }
                 }
                 .id(ObjectIdentifier(session))
@@ -323,7 +324,7 @@ struct NativeEditorView: View {
                             }
                             // The Mac's sits under the title bar instead (the top inset below).
                             if !DocsPlatform.isMac {
-                                NativeFormattingBar(input: input) { linkTarget = $0 }
+                                NativeFormattingBar(input: input, actsOnBody: formatsBody) { linkTarget = $0 }
                             }
                         }
                     }
@@ -332,208 +333,221 @@ struct NativeEditorView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if DocsPlatform.isMac, let input = session.input, isEditing {
-                NativeFormattingBar(input: input) { linkTarget = $0 }
+                NativeFormattingBar(input: input, actsOnBody: formatsBody) { linkTarget = $0 }
             }
         }
-        .fullScreenCover(
-            item: $openTable,
-            onDismiss: { [session] in
-                // Back to the document, after the table (the keyboard stays up).
-                if let id = lastTable { session.input?.focus(after: id) }
-                flushPendingLinkedDocument()
-            }
-        ) { request in
-            TableEditorScreen(
-                document: session, tableID: request.id, labels: .document(loc),
-                doneTitle: loc[.editor_action_done],
-                cellLabel: { String(format: loc[.native_editor_table_cell], $0, $1) }, text: { loc[$0] },
-                documentTitle: documentTitle,
-                serverOrigin: serverOrigin,
-                isOffline: isOffline,
-                inlinePickerSource: inlinePickerSource,
-                onOpenDocument: { id, _ in openInlineDocument(id) },
-                onClose: {
-                    lastTable = request.id
-                    openTable = nil
+    }
+
+    var body: some View {
+        canvasWithBars
+            .fullScreenCover(
+                item: $openTable,
+                onDismiss: { [session] in
+                    // Back to the document, after the table (the keyboard stays up).
+                    if let id = lastTable { session.input?.focus(after: id) }
+                    flushPendingLinkedDocument()
                 }
-            )
-            .ignoresSafeArea()
-            .environment(loc)
-        }
-        .fullScreenCover(
-            item: $openColumns,
-            onDismiss: { [session] in
-                // Back to the document, after the group (the keyboard stays up).
-                if let id = lastColumns { session.input?.focus(after: id) }
-                flushPendingLinkedDocument()
-            }
-        ) { model in
-            ColumnEditorScreen(
-                model: model, serverOrigin: serverOrigin, isOffline: isOffline, uploads: uploads,
-                documentTitle: documentTitle, inlinePickerSource: inlinePickerSource,
-                onOpenDocument: { id, _ in openInlineDocument(id) }
-            )
-            .environment(loc)
-        }
-        .sheet(
-            item: $openMedia,
-            onDismiss: { flushPendingLinkedDocument() }
-        ) { request in
-            NativeMediaInspector(
-                session: session, blockID: request.id, uploads: uploads, serverOrigin: serverOrigin,
-                isOffline: isOffline, onClose: { openMedia = nil }
-            )
-            .environment(loc)
-        }
-        .sheet(
-            item: $openSource,
-            onDismiss: { [session] in
-                if linkCoordinator.pendingDocument == nil, let request = lastSource {
-                    session.input?.focus(after: request)
-                }
-                lastSource = nil
-                flushPendingLinkedDocument()
-            }
-        ) { request in
-            NativeSourceEditorScreen(
-                document: session, request: request, labels: .document(loc),
-                doneTitle: loc[.editor_action_done], goneTitle: loc[.native_editor_source_gone],
-                contentSize: uiContentSizeCategory(for: dynamicTypeSize),
-                onClose: {
-                    lastSource = request
-                    openSource = nil
-                }
-            )
-            .environment(loc)
-        }
-        .onChange(of: session.input?.requestedMedia) { _, id in
-            // The slash menu's new media block: its inspector uploads or links the file.
-            guard let id else { return }
-            session.input?.requestedMedia = nil
-            openMedia = NativeMediaRequest(id: id)
-        }
-        .onChange(of: session.input?.slashMenuQuery) { _, query in
-            // The Mac's slash menu opens at the caret it was typed at (B14), and a scroll while it
-            // is up moves that caret (`NativeInputCoordinator.textViewDidLayout`).
-            slashMenuAnchor = query == nil ? nil : session.input?.slashMenuCaretRect
-        }
-        .onChange(of: session.input?.requestedSource) { _, request in
-            // The slash menu's new `mathBlock` or inline `<math>` chip opens immediately.
-            guard let request else { return }
-            session.input?.requestedSource = nil
-            openSource = request
-        }
-        .task(id: ObjectIdentifier(session)) {
-            // One uploads object per session: a reopened session (another
-            // account) never inherits the previous one's.
-            uploads = nil
-            guard let mediaQueue else { return }
-            uploads = session.makeMediaUploads(uploadsToServer: uploadDocumentID != nil, queue: mediaQueue)
-        }
-        .nativeLinkEditing($linkTarget, input: isEditing ? session.input : nil, loc: loc)
-        .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in
-            cancelAllSettleTasks()
-            checklistSettling.removeAll()
-            session.input?.onRequestLinkEdit = { linkTarget = $0 }
-            session.input?.onDone = { onExitEditing?() }
-            session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
-            session.input?.slashTitle = { loc[$0] }
-            // On the Mac, Escape also finishes editing once no picker, table or column claims it.
-            if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
-            syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
-        }
-        // A source editor has its own text view, which takes no marks; a table's and a column's do.
-        .focusedSceneValue(\.canFormatDocument, isEditing && openSource == nil)
-        .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover() || linkTarget != nil)
-        .onChange(of: isEditing, initial: false) { _, editing in
-            syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
-        }
-        .modifier(
-            DocumentOutlinePresentation(
-                isPresented: outlinePresentedBinding, focusesFind: outlineFocusesFindBinding.wrappedValue,
-                documentTitle: title,
-                blocks: session.navigation.blocks, findShortcutTitle: loc[.outline_find_placeholder],
-                // Off while a table, column, media, source or link editor covers the document, as
-                // design-system.md asks; the Mac's Find menu item would otherwise open the outline over it.
-                findShortcutEnabled: !session.hasUnsupportedRoot && outlineShortcutEnabled && openTable == nil
-                    && openColumns == nil && openMedia == nil && openSource == nil && linkTarget == nil,
-                closesOutline: outlineClosesOutline,
-                onFindShortcut: { presentOutline(focusingFind: true) },
-                // A find step keeps VoiceOver on the sheet's buttons, which say which match it is.
-                onScroll: { target in jump(target, movesVoiceOver: target == .header) },
-                onAppear: {
-                    session.navigation.isOutlinePresented = true
-                    onOutlineAppear?()
-                },
-                onDismiss: {
-                    session.navigation.isOutlinePresented = false
-                    onOutlineDismiss?()
-                    if let jump = pendingColumnJump {
-                        pendingColumnJump = nil
-                        openColumns = columnEditor(jump.group, target: (jump.column, jump.block))
-                    } else {
-                        flushPendingLinkedDocument()
+            ) { request in
+                TableEditorScreen(
+                    document: session, tableID: request.id, labels: .document(loc),
+                    doneTitle: loc[.editor_action_done],
+                    cellLabel: { String(format: loc[.native_editor_table_cell], $0, $1) }, text: { loc[$0] },
+                    documentTitle: documentTitle,
+                    serverOrigin: serverOrigin,
+                    isOffline: isOffline,
+                    inlinePickerSource: inlinePickerSource, failedLinks: failedTableLinks,
+                    onOpenDocument: { id, _ in openInlineDocument(id) },
+                    onClose: {
+                        lastTable = request.id
+                        openTable = nil
                     }
-                },
-                onSelectHeading: { jump(.block($0)) },
-                onQueryMatch: { target in jump(target, deliberate: false) },
-                // Find marks the word it stepped to, and clears on a close or an edit (B4).
-                onHighlight: { match in session.navigation.showFindHighlight(match) })
-        )
-        .onChange(of: isOutlinePresented) { _, presented in
-            session.navigation.isOutlinePresented = presented
-            if presented {
-                Task { await session.navigation.refresh() }
+                )
+                .ignoresSafeArea()
+                .environment(loc)
             }
-        }
-        .task(id: ObjectIdentifier(session)) {
-            // A result in a column opens the column editor at it; the sheet goes first.
-            session.navigation.onOpenColumn = { [navigation = session.navigation] group, column, block in
-                // One editor at a time: a reply arriving while one is up (a card tap) is dropped.
-                guard openColumns == nil, pendingColumnJump == nil else { return navigation.columnEditorClosed() }
-                let jump = ColumnJump(group: group, column: column, block: block)
-                if outlinePresentedBinding.wrappedValue {
-                    pendingColumnJump = jump
-                    outlinePresentedBinding.wrappedValue = false
-                } else {
-                    openColumns = columnEditor(group, target: (column, block))
+            .fullScreenCover(
+                item: $openColumns,
+                onDismiss: { [session] in
+                    // Back to the document, after the group (the keyboard stays up).
+                    if let id = lastColumns { session.input?.focus(after: id) }
+                    flushPendingLinkedDocument()
+                }
+            ) { model in
+                ColumnEditorScreen(
+                    model: model, serverOrigin: serverOrigin, isOffline: isOffline, uploads: uploads,
+                    documentTitle: documentTitle, inlinePickerSource: inlinePickerSource,
+                    onOpenDocument: { id, _ in openInlineDocument(id) }
+                )
+                .environment(loc)
+            }
+            .sheet(
+                item: $openMedia,
+                onDismiss: { flushPendingLinkedDocument() }
+            ) { request in
+                NativeMediaInspector(
+                    session: session, blockID: request.id, uploads: uploads, serverOrigin: serverOrigin,
+                    isOffline: isOffline, onClose: { openMedia = nil }
+                )
+                .environment(loc)
+            }
+            .sheet(
+                item: $openSource,
+                onDismiss: { [session] in
+                    if linkCoordinator.pendingDocument == nil, let request = lastSource {
+                        session.input?.focus(after: request)
+                    }
+                    lastSource = nil
+                    flushPendingLinkedDocument()
+                }
+            ) { request in
+                NativeSourceEditorScreen(
+                    document: session, request: request, labels: .document(loc),
+                    doneTitle: loc[.editor_action_done], goneTitle: loc[.native_editor_source_gone],
+                    contentSize: uiContentSizeCategory(for: dynamicTypeSize), text: { loc[$0] },
+                    onClose: {
+                        lastSource = request
+                        openSource = nil
+                    }
+                )
+                .environment(loc)
+            }
+            .onChange(of: session.input?.requestedMedia) { _, id in
+                // The slash menu's new media block: its inspector uploads or links the file.
+                guard let id else { return }
+                session.input?.requestedMedia = nil
+                openMedia = NativeMediaRequest(id: id)
+            }
+            .onChange(of: session.input?.slashMenuQuery) { _, query in
+                // The Mac's slash menu opens at the caret it was typed at (B14), and a scroll while it
+                // is up moves that caret (`NativeInputCoordinator.textViewDidLayout`).
+                slashMenuAnchor = query == nil ? nil : session.input?.slashMenuCaretRect
+            }
+            .onChange(of: session.input?.requestedSource) { _, request in
+                // The slash menu's new `mathBlock` or inline `<math>` chip opens immediately.
+                guard let request else { return }
+                session.input?.requestedSource = nil
+                openSource = request
+            }
+            .task(id: ObjectIdentifier(session)) {
+                // One uploads object per session: a reopened session (another
+                // account) never inherits the previous one's.
+                uploads = nil
+                guard let mediaQueue else { return }
+                uploads = session.makeMediaUploads(uploadsToServer: uploadDocumentID != nil, queue: mediaQueue)
+            }
+            .nativeLinkEditing(
+                $linkTarget, input: isEditing && linkCoordinator.pendingDocument == nil ? session.input : nil, loc: loc,
+                onDismiss: { flushPendingLinkedDocument() }
+            )
+            .onChange(of: ObjectIdentifier(session), initial: true) { _, _ in
+                cancelAllSettleTasks()
+                checklistSettling.removeAll()
+                session.input?.onRequestLinkEdit = { linkTarget = $0 }
+                session.input?.onDone = { onExitEditing?() }
+                session.input?.onRefusedComposition = { onExitEditing?() }
+                session.input?.onSlashMenuCaretChange = { slashMenuAnchor = $0 }
+                session.input?.slashTitle = { loc[$0] }
+                // On the Mac, Escape also finishes editing once no picker, table or column claims it.
+                if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
+                syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
+            }
+            // A source editor, a media inspector, the link sheet and the outline cover the page's
+            // text, as does one of an open column editor's own: the marks would reach a selection
+            // nobody is looking at. A table's text view and a column's do take them (B14).
+            .focusedSceneValue(\.canFormatDocument, canFormatDocument)
+            .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
+            .onChange(of: isEditing, initial: false) { _, editing in
+                syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
+            }
+            .modifier(
+                DocumentOutlinePresentation(
+                    isPresented: outlinePresentedBinding, focusesFind: outlineFocusesFindBinding.wrappedValue,
+                    documentTitle: title,
+                    blocks: session.navigation.blocks, findShortcutTitle: loc[.outline_find_placeholder],
+                    // Off while a table, column, media, source or link editor covers the document, as
+                    // design-system.md asks; the Mac's Find menu item would otherwise open the outline over it.
+                    findShortcutEnabled: !session.hasUnsupportedRoot && outlineShortcutEnabled && openTable == nil
+                        && openColumns == nil && openMedia == nil && openSource == nil && linkTarget == nil,
+                    closesOutline: outlineClosesOutline,
+                    onFindShortcut: { presentOutline(focusingFind: true) },
+                    // A find step keeps VoiceOver on the sheet's buttons, which say which match it is.
+                    onScroll: { target in jump(target, movesVoiceOver: target == .header) },
+                    onAppear: {
+                        session.navigation.isOutlinePresented = true
+                        onOutlineAppear?()
+                    },
+                    onDismiss: {
+                        session.navigation.isOutlinePresented = false
+                        onOutlineDismiss?()
+                        if let jump = pendingColumnJump {
+                            pendingColumnJump = nil
+                            openColumns = columnEditor(jump.group, target: (jump.column, jump.block))
+                        } else {
+                            flushPendingLinkedDocument()
+                        }
+                    },
+                    onSelectHeading: { jump(.block($0)) },
+                    onQueryMatch: { target in jump(target, deliberate: false) },
+                    // Find marks the word it stepped to, and clears on a close or an edit (B4).
+                    onHighlight: { match in session.navigation.showFindHighlight(match) })
+            )
+            .onChange(of: isOutlinePresented) { _, presented in
+                session.navigation.isOutlinePresented = presented
+                if presented {
+                    Task { await session.navigation.refresh() }
                 }
             }
-            if let documentID {
-                session.navigation.enableReadingPosition(
-                    store: readingPositions ?? ReadingPositionStore(), serverOrigin: serverOrigin,
-                    documentID: documentID)
+            .task(id: ObjectIdentifier(session)) {
+                // A result in a column opens the column editor at it; the sheet goes first.
+                session.navigation.onOpenColumn = { [weak navigation = session.navigation] group, column, block in
+                    // One editor at a time: a reply arriving while one is up (a card tap) is dropped.
+                    guard openColumns == nil, pendingColumnJump == nil else {
+                        navigation?.columnEditorClosed()
+                        return
+                    }
+                    let jump = ColumnJump(group: group, column: column, block: block)
+                    if outlinePresentedBinding.wrappedValue {
+                        pendingColumnJump = jump
+                        outlinePresentedBinding.wrappedValue = false
+                    } else {
+                        openColumns = columnEditor(group, target: (column, block))
+                    }
+                }
+                if let documentID {
+                    session.navigation.enableReadingPosition(
+                        store: readingPositions ?? ReadingPositionStore(), serverOrigin: serverOrigin,
+                        documentID: documentID)
+                }
+                session.navigation.documentTitle = documentTitle
+                await session.navigation.refresh()
+                session.navigation.restore()
             }
-            session.navigation.documentTitle = documentTitle
-            await session.navigation.refresh()
-            session.navigation.restore()
-        }
-        .onDisappear {
-            linkCoordinator.cancel()
-            session.navigation.persist()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { session.navigation.persist() }
-        }
-        .onChange(of: isOffline) { _, _ in
-            session.input?.refreshInlinePicker()
-        }
-        .modifier(
-            NativeStandaloneChromeModifier(
-                enabled: showsStandaloneChrome,
-                hasUnsupportedRoot: session.hasUnsupportedRoot,
-                title: title,
-                outlineTitle: loc[.outline_title],
-                peers: session.awareness?.peers,
-                isOffline: isOffline,
-                saveStatus: saveStatus,
-                saveFailureDetail: saveFailureDetail,
-                saveFailureOffersRetry: saveFailureOffersRetry,
-                onOutline: { presentOutline(focusingFind: false) },
-                onSave: onSave
+            .onDisappear {
+                linkCoordinator.cancel()
+                session.navigation.persist()
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { session.navigation.persist() }
+            }
+            .onChange(of: isOffline) { _, _ in
+                session.input?.refreshInlinePicker()
+            }
+            .modifier(
+                NativeStandaloneChromeModifier(
+                    enabled: showsStandaloneChrome,
+                    hasUnsupportedRoot: session.hasUnsupportedRoot,
+                    title: title,
+                    outlineTitle: loc[.outline_title],
+                    peers: session.awareness?.peers,
+                    isOffline: isOffline,
+                    saveStatus: saveStatus,
+                    saveFailureDetail: saveFailureDetail,
+                    saveFailureOffersRetry: saveFailureOffersRetry,
+                    onOutline: { presentOutline(focusingFind: false) },
+                    onSave: onSave
+                )
             )
-        )
-        .background(theme.colors.surfacePage)
+            .background(theme.colors.surfacePage)
     }
 }
 
@@ -560,7 +574,12 @@ extension NativeEditorView {
             resolve: resolveLinkedDocument,
             hasPresentedCover: hasPresentedNavigationCover,
             dismissCovers: dismissNavigationCovers,
-            push: { document in onOpenDocument?(document) }
+            push: { document in onOpenDocument?(document) },
+            // The page's own banner says so, but behind an open table or column editor.
+            onFailed: {
+                openColumns?.activeSession?.input?.refuse(.editor_error_open_link)
+                if openTable != nil { failedTableLinks += 1 }
+            }
         )
     }
 
@@ -608,7 +627,10 @@ extension NativeEditorView {
         if editing {
             cancelAllSettleTasks()
             checklistSettling.removeAll()
-            _ = session.setChecklistPresentation(hidesCompleted: false, settlingIDs: [])
+            // Every block shows again: the rows arriving above the reader must not move the
+            // text under them.
+            _ = session.setChecklistPresentation(
+                hidesCompleted: false, settlingIDs: [], keepsReadingPlace: scrollSurvivor)
         } else {
             applyReadingChecklistPresentation(hidesCompleted: hidesCompletedChecklists, scrollSurvivor: scrollSurvivor)
         }
@@ -632,7 +654,8 @@ extension NativeEditorView {
             ? session.surface.survivingVisibleBlockID(
                 around: anchorID, nextHidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
             : nil
-        let changed = session.setChecklistPresentation(hidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
+        let changed = session.setChecklistPresentation(
+            hidesCompleted: hidesCompleted, settlingIDs: settlingIDs, keepsReadingPlace: !hidesCompleted)
         if changed, let survivorID {
             session.textView.layoutIfNeeded()
             _ = session.textView.scroll(toBlock: survivorID, surface: session.surface)
@@ -696,7 +719,8 @@ extension NativeEditorView {
     }
 
     private func hasPresentedNavigationCover() -> Bool {
-        openTable != nil || openColumns != nil || openMedia != nil || openSource != nil || isOutlinePresented
+        openTable != nil || openColumns != nil || openMedia != nil || openSource != nil || linkTarget != nil
+            || isOutlinePresented
     }
 
     private func dismissNavigationCovers() {
@@ -706,6 +730,7 @@ extension NativeEditorView {
         openMedia = nil
         lastSource = nil
         openSource = nil
+        linkTarget = nil
         outlinePresentedBinding.wrappedValue = false
         if let columns = openColumns {
             columns.close()
@@ -847,10 +872,20 @@ func formattingBarFitsItsButtons(sizeClass: UserInterfaceSizeClass?) -> Bool {
     sizeClass == .regular
 }
 
+/// A formatting bar circle's style letter (U, S, A): Dynamic Type's size, capped so a letter
+/// cannot grow past the fixed `controlHeight` circle it sits in — the bar's glyphs, in the same
+/// circles, do not scale either.
+func formattingBarLetterSize(scaled: CGFloat, circle: CGFloat = DocsSpacing.controlHeight) -> CGFloat {
+    min(scaled, circle - DocsSpacing.spaceBase)
+}
+
 /// The native editor's formatting bar: the shared tokens and labels over the
 /// selection's marks. Each action is at most one durable command.
 struct NativeFormattingBar: View {
     let input: NativeInputCoordinator
+    /// False while the title field holds focus: every mark and insert here would land on the
+    /// body's selection instead of the title being edited.
+    var actsOnBody = true
     let editLink: (NativeLinkTarget) -> Void
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
@@ -859,9 +894,14 @@ struct NativeFormattingBar: View {
     @State private var showsPhotoPicker = false
     @State private var pickedMedia: [PhotosPickerItem] = []
     @State private var edgeFade = ScrollEdgeFade()
+    /// The style letters' size, from today's body size on this platform (the Mac's chrome body is
+    /// smaller than the document's), capped to the circle by `formattingBarLetterSize`.
+    @ScaledMetric(relativeTo: .body) private var letterSize: CGFloat =
+        DocsPlatform.isMac ? DocsTypographySpec.macChromeSize(.body) : DocsTypographySpec.body.size
 
     var body: some View {
         bar
+            .disabled(!actsOnBody)
             .photosPicker(
                 isPresented: $showsPhotoPicker, selection: $pickedMedia,
                 maxSelectionCount: NativeMediaDropPaste.maxItemsPerOperation,
@@ -1137,9 +1177,10 @@ struct NativeFormattingBar: View {
     }
 
     /// The control-sized circle (44pt, 32pt on the Mac); the brand fill marks a mark that is on.
+    /// Only the style letters draw with this font — a `MaterialSymbol` brings its own.
     private func circle(isOn: Bool, isHovered: Bool, @ViewBuilder glyph: () -> some View) -> some View {
         glyph()
-            .font(DocsFont.body.weight(.semibold))
+            .font(.system(size: formattingBarLetterSize(scaled: letterSize), weight: .semibold))
             .frame(width: DocsSpacing.controlHeight, height: DocsSpacing.controlHeight)
             .foregroundStyle(isOn ? theme.colors.textBrand : theme.colors.textPrimary)
             .background(isOn ? theme.colors.brandFillSubtle : isHovered ? theme.colors.surfaceMuted : .clear)
@@ -1228,6 +1269,19 @@ private struct NativeBlockMenu: View {
 
     var body: some View {
         let available = Set(input.availableBlockActions())
+        // Above the keyboard on a small phone, or at large text, the rows are taller than the space.
+        ViewThatFits(in: .vertical) {
+            rows(available)
+            ScrollView { rows(available) }
+        }
+        .presentationCompactAdaptation(.popover)
+        // After the popover is gone: a sheet asked for while it dismisses would not show.
+        .onDisappear {
+            if let mediaOptions { input.requestedMedia = mediaOptions }
+        }
+    }
+
+    private func rows(_ available: Set<NativeBlockAction>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // A media block's settings (its card's Options button).
             if let media = input.mediaOptionsTarget() {
@@ -1250,11 +1304,6 @@ private struct NativeBlockMenu: View {
         }
         .padding(.horizontal, DocsSpacing.spaceBase)
         .padding(.vertical, DocsSpacing.space2xs)
-        .presentationCompactAdaptation(.popover)
-        // After the popover is gone: a sheet asked for while it dismisses would not show.
-        .onDisappear {
-            if let mediaOptions { input.requestedMedia = mediaOptions }
-        }
     }
 
     private func row(_ action: NativeBlockAction, isAvailable: Bool) -> some View {
@@ -1478,6 +1527,11 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
             documentTitleVersion: EditorViewModel.DocumentTitleVersion?
         ) {
             let surfaceChanged = self.surface !== surface
+            // A new text size re-lays every line under the reader.
+            let resizes =
+                !surfaceChanged && self.presentation.map { $0.contentSize != presentation.contentSize } == true
+            let place = resizes ? textView.readingPlace() : nil
+            defer { if let place { textView.restore(place, surface: surface) } }
             if surfaceChanged {
                 installedInlinePickerSource = false
             }
@@ -1527,6 +1581,7 @@ final class NativeCanvasViewController: UIViewController {
     private var didRegisterPanTarget = false
     private var didApplyInitialHeaderOffset = false
     private var measuredWidth: CGFloat?
+    private var placeBeforeReflow: NativeTextView.ReadingPlace?
     private var cachedHeaderHeight: CGFloat = 0
     private var cachedFooterHeight: CGFloat = 0
     private var needsHeaderMeasure = false
@@ -1576,6 +1631,15 @@ final class NativeCanvasViewController: UIViewController {
         layoutAccessoryViews()
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // A new width (rotation, split view, Stage Manager) reflows the text, and afterwards the
+        // same offset points at different words: remember the reader's place before it does.
+        if let measuredWidth, measuredWidth != view.bounds.width, !textView.isTracking, !textView.isDecelerating {
+            placeBeforeReflow = textView.readingPlace()
+        }
+    }
+
     func updateAccessories(header: AnyView?, footer: AnyView?, onScrollInteraction: (() -> Void)?) {
         self.onScrollInteraction = onScrollInteraction
         if let header {
@@ -1599,8 +1663,10 @@ final class NativeCanvasViewController: UIViewController {
                 textView.addSubview(host.view)
                 host.didMove(toParent: self)
                 headerHost = host
+                needsHeaderMeasure = true
             }
-            needsHeaderMeasure = true
+            // Every keystroke comes through here; while typing, a change of height reports itself.
+            if !textView.isFirstResponder { needsHeaderMeasure = true }
         } else if let headerHost {
             headerHost.willMove(toParent: nil)
             headerHost.view.removeFromSuperview()
@@ -1632,8 +1698,9 @@ final class NativeCanvasViewController: UIViewController {
                 textView.addSubview(host.view)
                 host.didMove(toParent: self)
                 footerHost = host
+                needsFooterMeasure = true
             }
-            needsFooterMeasure = true
+            if !textView.isFirstResponder { needsFooterMeasure = true }
         } else if let footerHost {
             footerHost.willMove(toParent: nil)
             footerHost.view.removeFromSuperview()
@@ -1748,15 +1815,26 @@ final class NativeCanvasViewController: UIViewController {
             didApplyInitialHeaderOffset = true
             textView.contentOffset.y = -textView.adjustedContentInset.top
         }
+        if let place = placeBeforeReflow, let surface = textView.blockControls.surface {
+            placeBeforeReflow = nil
+            textView.restore(place, surface: surface)
+        }
     }
 }
 
 /// The link editor over a native input: the document's and a column's (PR12a).
 extension View {
     func nativeLinkEditing(
-        _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore
+        _ target: Binding<NativeLinkTarget?>, input: NativeInputCoordinator?, loc: LocalizationStore,
+        onDismiss: @escaping () -> Void = {}
     ) -> some View {
-        sheet(item: target) { link in
+        sheet(
+            item: target,
+            onDismiss: {
+                input?.restoreFocus()
+                onDismiss()
+            }
+        ) { link in
             LinkEditorSheet(
                 request: EditorViewModel.LinkEditorRequest(
                     blockID: UUID(),
@@ -1797,7 +1875,8 @@ final class NativeDocumentLinkCoordinator {
         resolve: (@MainActor (UUID) async -> Document?)?,
         hasPresentedCover: @escaping @MainActor () -> Bool,
         dismissCovers: @escaping @MainActor () -> Void,
-        push: @escaping @MainActor (Document) -> Void
+        push: @escaping @MainActor (Document) -> Void,
+        onFailed: @escaping @MainActor () -> Void = {}
     ) {
         guard
             case .openInApp(let targetID) = documentLinkAction(
@@ -1808,7 +1887,8 @@ final class NativeDocumentLinkCoordinator {
         pendingDocument = nil
         resolveTask = Task { @MainActor [weak self] in
             let document = await resolve(targetID)
-            guard let self, !Task.isCancelled, let document else { return }
+            guard let self, !Task.isCancelled else { return }
+            guard let document else { return onFailed() }
             if hasPresentedCover() {
                 pendingDocument = document
                 dismissCovers()

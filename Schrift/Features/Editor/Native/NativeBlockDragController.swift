@@ -48,7 +48,8 @@ enum NativeDropLayoutHelper {
     }
 
     /// Returns the TextKit 2 layout fragment frame (in text container coordinates)
-    /// for the block at `index`, without forcing full-document layout.
+    /// for the block at `index`, without forcing full-document layout. Nil for a block TextKit has
+    /// not laid out: its frame would be an estimate, and a drop would land beside the wrong block.
     static func fragmentFrame(
         forBlockAt index: Int,
         entries: [ProjectionRangeIndex.Entry],
@@ -59,7 +60,8 @@ enum NativeDropLayoutHelper {
         guard entries.indices.contains(index) else { return nil }
         let offset = entries[index].range.location
         guard let loc = contentManager.location(docStart, offsetBy: offset),
-            let fragment = layoutManager.textLayoutFragment(for: loc)
+            let fragment = layoutManager.textLayoutFragment(for: loc),
+            fragment.state == .layoutAvailable, fragment.layoutFragmentFrame.height > 0
         else { return nil }
         return fragment.layoutFragmentFrame
     }
@@ -100,7 +102,9 @@ enum NativeBlockDragMetrics {
     /// Peak auto-scroll speed (points per second) right at the viewport edge.
     static let autoScrollMaxSpeed: CGFloat = 680
     /// Drag handle visual width sitting in the leading margin (no permanent
-    /// gutter), staying clear of the default depth-0 text leading edge (`21 pt`).
+    /// gutter). The margin is `EditorBlockMetrics.gutter` wide and the text
+    /// starts at its inner edge, so where that leaves less than this the frame
+    /// is clamped to what is left (`updateHandle`).
     static let handleWidth: CGFloat = 20
     /// Drag handle touch-target height (44 pt minimum tap target).
     static let handleHeight: CGFloat = DocsSpacing.rowMinHeight
@@ -469,7 +473,17 @@ final class NativeSystemDragHaptics: NativeBlockDragHaptics {
 /// `drag_indicator` proportions on the 24-unit grid).
 @MainActor
 enum NativeDragGripIcon {
+    /// Every scroll frame places the handle; the drawing is the same each time.
+    private static var drawn: [CGFloat: UIImage] = [:]
+
     static func templateImage(pointSize: CGFloat = 16) -> UIImage {
+        if let image = drawn[pointSize] { return image }
+        let image = draw(pointSize: pointSize)
+        drawn[pointSize] = image
+        return image
+    }
+
+    private static func draw(pointSize: CGFloat) -> UIImage {
         let size = CGSize(width: ceil(pointSize * 0.78), height: ceil(pointSize))
         let baseGlyph = MaterialIcon.more_horiz.uiImage(pointSize: pointSize)
         let image = UIGraphicsImageRenderer(size: size).image { ctx in

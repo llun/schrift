@@ -122,9 +122,15 @@ enum NativeAttachmentLayout {
     static func line(_ font: UIFont) -> CGFloat { ceil(font.lineHeight) }
 
     /// The image box's width: BlockNote's `previewWidth`, never wider than the column.
-    static func imageWidth(previewWidth: Double?, width: CGFloat) -> CGFloat {
+    /// Never so narrow that the options button covers the card, or that a card with no picture
+    /// yet (consent, offline, failed) cannot say why.
+    static func imageWidth(
+        previewWidth: Double?, width: CGFloat, traits: UITraitCollection, isLoaded: Bool
+    ) -> CGFloat {
         guard let previewWidth, previewWidth >= 1 else { return width }
-        return min(width, ceil(CGFloat(previewWidth)))
+        let floor = max(
+            2 * NativeBlockControls.mediaOptionsButtonSize(traits: traits), isLoaded ? 0 : placeholderImageHeight)
+        return min(width, max(floor, ceil(CGFloat(previewWidth))))
     }
 
     static func size(
@@ -134,12 +140,25 @@ enum NativeAttachmentLayout {
         let width = max(DocsSpacing.rowMinHeight, floor(width))
         let title = line(titleFont(traits))
         let detail = line(detailFont(traits))
+        // A picture's card is only as wide as the picture, so the paragraph's alignment
+        // places it (and its options button, which sits on the card) instead of a full row.
+        var cardWidth = width
+        func pictureHeight(_ box: CGFloat) -> CGFloat {
+            min(maxImageHeight, max(minImageHeight, aspectRatio.map { box / $0 } ?? placeholderImageHeight))
+        }
         let height: CGFloat
         switch preview {
-        case .image(_, _, let previewWidth), .video(_, _, let previewWidth):
-            let box = imageWidth(previewWidth: previewWidth, width: width)
-            let natural = aspectRatio.map { box / $0 } ?? placeholderImageHeight
-            height = min(maxImageHeight, max(minImageHeight, natural))
+        case .image(_, _, let caption, let previewWidth):
+            cardWidth = imageWidth(
+                previewWidth: previewWidth, width: width, traits: traits, isLoaded: aspectRatio != nil)
+            let picture = pictureHeight(cardWidth)
+            // The caption is one footnote line under the picture, inside the card.
+            height = caption.isEmpty ? picture : picture + lineGap + detail
+        case .video(_, _, _, let previewWidth):
+            cardWidth = imageWidth(
+                previewWidth: previewWidth, width: width, traits: traits, isLoaded: aspectRatio != nil)
+            // A video's caption is a pill over its picture, so it costs no height.
+            height = pictureHeight(cardWidth)
         case .file:
             height = 2 * padding + title + lineGap + detail
         case .table(let cells, let rowCount, let columnCount):
@@ -158,7 +177,7 @@ enum NativeAttachmentLayout {
         case .preserved(_, let summary):
             height = 2 * padding + title + (summary.isEmpty ? 0 : lineGap + detail)
         }
-        return CGSize(width: width, height: max(minimumHeight, ceil(height)))
+        return CGSize(width: cardWidth, height: max(minimumHeight, ceil(height)))
     }
 }
 
@@ -218,7 +237,7 @@ final class NativeAttachmentView: UIView {
     private var isMedia: Bool {
         switch content.preview {
         case .image, .video: true
-        case .file(let node, _, _): MediaBlock.isMediaLike(node)
+        case .file(let node, _, _, _): MediaBlock.isMediaLike(node)
         default: false
         }
     }
@@ -281,11 +300,17 @@ final class NativeAttachmentView: UIView {
     /// to show yet (or nothing this app shows) opens its inspector.
     private func openMedia() {
         guard let controls else { return }
+        // A failed upload's answer is Retry or Discard, which only the inspector offers: its card
+        // must not open the local file the upload never landed.
+        if controls.failedUploads.contains(content.blockID) {
+            controls.onOpenMedia?(content.blockID)
+            return
+        }
         let (node, url) =
             switch content.preview {
-            case .image(let url, _, _): ("image", url)
-            case .video(let url, _, _): ("video", url)
-            case .file(let node, _, let url): (node, url)
+            case .image(let url, _, _, _): ("image", url)
+            case .video(let url, _, _, _): ("video", url)
+            case .file(let node, _, let url, _): (node, url)
             default: ("", "")
             }
         let tap = NativeMediaTap.route(
@@ -383,11 +408,11 @@ final class NativeAttachmentView: UIView {
             ])
         }
         switch content.preview {
-        case .image(_, _, let previewWidth):
-            buildMediaView(previewWidth: previewWidth, contentMode: .scaleAspectFit)
-        case .video(_, let label, let previewWidth):
-            buildVideo(label: label, previewWidth: previewWidth)
-        case .file(let node, let name, let url):
+        case .image(_, _, let caption, _):
+            buildMediaView(contentMode: .scaleAspectFit, caption: caption)
+        case .video(_, _, let caption, _):
+            buildVideo(caption: caption)
+        case .file(let node, let name, let url, let caption):
             pin(padding)
             let kind = labels.kind(node)
             stack.addArrangedSubview(
@@ -407,9 +432,11 @@ final class NativeAttachmentView: UIView {
                 baseAccessibilityValue = foreignHost
                 accessibilityValue = foreignHost
             }
-            let detailLabel = label(detail, primary: false, font: NativeAttachmentLayout.detailFont(traits))
+            // A caption takes the place of the kind, never of where a tap goes or what is missing.
+            let subtitle = caption.isEmpty || detail != kind ? detail : caption
+            let detailLabel = label(subtitle, primary: false, font: NativeAttachmentLayout.detailFont(traits))
             stack.addArrangedSubview(detailLabel)
-            self.detail = (detailLabel, detail)
+            self.detail = (detailLabel, subtitle)
             let progressView = UIProgressView(progressViewStyle: .bar)
             progressView.translatesAutoresizingMaskIntoConstraints = false
             progressView.layer.cornerRadius = 1.5
@@ -492,9 +519,13 @@ final class NativeAttachmentView: UIView {
                     font: NativeAttachmentLayout.detailFont(traits)))
             let (bodyText, isEmpty) = NativeSourcePreview.displayBody(lines: lines, labels: labels)
             let bodyFont = NativeSourcePreview.sourceCardBodyFont(isEmpty: isEmpty, traits: traits)
-            let source = label(bodyText, primary: !isEmpty, font: bodyFont)
-            source.numberOfLines = isEmpty ? 1 : NativeBlockPreview.Limits.maxSourceLines
-            source.lineBreakMode = .byTruncatingTail
+            // One label a line, each cut at its end: the card's height counts source lines, so a
+            // wrapped one would push the rest out of it.
+            let source = UIStackView()
+            source.axis = .vertical
+            for line in bodyText.components(separatedBy: "\n") {
+                source.addArrangedSubview(label(line.isEmpty ? " " : line, primary: !isEmpty, font: bodyFont))
+            }
             stack.addArrangedSubview(source)
             if lineCount > lines.count {
                 stack.addArrangedSubview(
@@ -521,9 +552,11 @@ final class NativeAttachmentView: UIView {
         return label
     }
 
-    private func buildMediaView(previewWidth: Double?, contentMode: UIView.ContentMode) {
-        let box = NativeAttachmentLayout.imageWidth(previewWidth: previewWidth, width: content.size.width)
-        let image = UIImageView(frame: CGRect(x: 0, y: 0, width: box, height: content.size.height))
+    private func buildMediaView(contentMode: UIView.ContentMode, caption: String) {
+        // The card is the picture's own width; a caption takes the footnote line under it.
+        let box = content.size.width
+        let picture = content.size.height - captionHeight(caption)
+        let image = UIImageView(frame: CGRect(x: 0, y: 0, width: box, height: picture))
         image.contentMode = contentMode
         image.clipsToBounds = true
         image.isAccessibilityElement = false
@@ -534,17 +567,33 @@ final class NativeAttachmentView: UIView {
         status.textAlignment = .center
         status.numberOfLines = 2
         status.isAccessibilityElement = false
-        status.frame = bounds.insetBy(dx: NativeAttachmentLayout.padding, dy: NativeAttachmentLayout.padding)
+        status.frame = image.frame.insetBy(dx: NativeAttachmentLayout.padding, dy: NativeAttachmentLayout.padding)
         status.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(status)
         imageStatus = status
         status.isHidden = true
+        guard !caption.isEmpty else { return }
+        let captionLabel = label(
+            caption, primary: false, font: NativeAttachmentLayout.detailFont(traits))
+        captionLabel.frame = CGRect(
+            x: NativeAttachmentLayout.padding, y: picture + NativeAttachmentLayout.lineGap,
+            width: max(0, box - NativeAttachmentLayout.padding * 2),
+            height: captionHeight(caption) - NativeAttachmentLayout.lineGap)
+        addSubview(captionLabel)
     }
 
-    private func buildVideo(label: String, previewWidth: Double?) {
-        buildMediaView(previewWidth: previewWidth, contentMode: .scaleAspectFill)
-        let box = NativeAttachmentLayout.imageWidth(previewWidth: previewWidth, width: content.size.width)
-        let cardFrame = CGRect(x: 0, y: 0, width: box, height: content.size.height)
+    /// The room an image's caption takes under its picture, as `NativeAttachmentLayout.size` counts it.
+    private func captionHeight(_ caption: String) -> CGFloat {
+        caption.isEmpty
+            ? 0
+            : NativeAttachmentLayout.lineGap
+                + NativeAttachmentLayout.line(
+                    NativeAttachmentLayout.detailFont(traits))
+    }
+
+    private func buildVideo(caption: String) {
+        buildMediaView(contentMode: .scaleAspectFill, caption: "")
+        let cardFrame = bounds
 
         let badgeSize: CGFloat = 44
         let badge = UIView(
@@ -572,13 +621,15 @@ final class NativeAttachmentView: UIView {
         addSubview(badge)
         videoPlayBadge = badge
 
-        if !label.isEmpty {
+        // Only a caption is a caption: a video with none shows no pill, so its file name never
+        // reads as one.
+        if !caption.isEmpty {
             let padding = NativeAttachmentLayout.padding
             let pillInsetX = DocsSpacing.spaceSM
             let pillInsetY: CGFloat = 4
             let captionLabel = UILabel()
             captionLabel.tag = 2
-            captionLabel.text = label
+            captionLabel.text = caption
             captionLabel.font = NativeAttachmentLayout.detailFont(traits)
             captionLabel.textColor = .white
             captionLabel.numberOfLines = 1
@@ -615,7 +666,7 @@ final class NativeAttachmentView: UIView {
 
     private var mediaURLString: String? {
         switch content.preview {
-        case .image(let url, _, _), .video(let url, _, _): url
+        case .image(let url, _, _, _), .video(let url, _, _, _): url
         default: nil
         }
     }
@@ -879,6 +930,7 @@ extension NativeEditorLabels {
         case "mathBlock": math
         case "diagram": diagram
         case "": unknownBlock
+        case NativeBlockPreview.ColumnLine.more.node: tableMore
         default: node
         }
     }

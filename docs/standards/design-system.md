@@ -61,6 +61,9 @@
   the contrasting solid-control ink; do not substitute `textOnBrand` in dark fills.
   Any Profile/Theme-picker preview also injects `ThemeStore`; ordinary palette
   component previews rely on the EnvironmentKey's isolated White default.
+- **Increase Contrast** darkens the faint roles in `DocsColors` (`borderDefault`,
+  `borderStrong`, `gray300`–`gray450`) to a text ink. A style resolver that hands out
+  raw hex pairs bypasses it, so draw lines and state glyphs from `theme.colors`.
 - **Every color is adaptive — there is no light-only token.** `DocsColor.*`
   pairs each `DocsColorHex.<name>` with its `DocsColorHexDark.<name>` via
   `Color(lightHex:darkHex:)` (`HexColor.swift`), backed by
@@ -206,7 +209,14 @@
   its own `.accessibilityLabel` **and** the same words as
   `.accessibilityInputLabels` — Voice Control matches what it hears, which an
   accessibility label and a pointer `.help` tooltip alone do not give it — and
-  decorative icons rely on adjacent text. **An SF Symbol is a gap, not a choice:**
+  decorative icons rely on adjacent text. **A row named by a composed sentence**
+  (`DocRow`, `PinnedCard`, `SharedRow`, and the `SwipeRevealRow` call sites that
+  collapse one) gives its **title** as an input label too: "tap Q2 roadmap" never
+  matches "Q2 roadmap, pinned, shared with the organisation, 2 days ago, 4 pages".
+  **Error text drawn in red** that appears without taking focus
+  (`OptionsSheetView`, `VersionHistorySheetView`, the Share sheet, the list banners)
+  also carries `.announcedToVoiceOver`, so the failure is spoken and not only drawn.
+  **An SF Symbol is a gap, not a choice:**
   today only the system's own window controls, the Mac sidebar toggle (the subset has
   only a directional `left_panel_close`) and the six glyphs the subset does not carry
   (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`, `videocam`,
@@ -265,7 +275,11 @@
   **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
   `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
   dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
-  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead.
+  subset has no `redo` glyph. The Mac strip keeps its Edit menu instead. The table editor's
+  navigation bar carries the same pair on its leading side, from the cell input's history, since
+  a deleted row or column would otherwise have no way back. A column's editor is the document's
+  layout: off the Mac the bar and the slash menu dock above the keyboard, and on the Mac the strip
+  sits in a top safe area inset with the slash menu at the caret (`NativeSlashMenuAnchor`).
 - **A 44pt frame is not a 44pt tap target — a plain `Button` hit-tests the shape
   its label *draws*.** So a `Button { HStack { icon; title; Spacer() } }` is
   tappable on the glyphs and nothing else: the `Spacer`, the padding and the rest

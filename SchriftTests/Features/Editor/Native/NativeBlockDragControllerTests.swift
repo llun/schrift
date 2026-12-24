@@ -997,8 +997,9 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         XCTAssertEqual(line.frame.minX, 10, accuracy: 1.0, "RTL drop line ends at left inset")
     }
 
-    /// Finding #9: handle keeps 20 pt visual width (strictly clear of the 21 pt
-    /// depth-0 text leading edge) with a 44×44 outward hit target, preview
+    /// Finding #9: handle keeps its 20 pt visual width where the gutter leaves room for it and
+    /// is clamped to the gutter otherwise (strictly clear of the text's leading edge) with a
+    /// 44×44 outward hit target, preview
     /// height grows without a 76 pt cap at AX Dynamic Type, grip icon scales, and
     /// shadow uses a design-system token instead of raw `UIColor.black`.
     func testDesignSystemHandleHitTarget44x44DynamicTypePreviewHeightScaledGripAndTokenShadow() async throws {
@@ -1010,16 +1011,21 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         _ = try mount(view)
         let drag = try XCTUnwrap(view.blockDragController)
 
-        // Handle visual width is 20 pt (staying clear of `inset.left + lineFragmentPadding = 21`);
-        // hit target expands vertically and outward away from text to 44×44 pt (`x in [-24, 20)`).
+        // The gutter is `inset.left + lineFragmentPadding` wide (16 pt, the line fragment padding
+        // being zero), which is less than the handle's 20 pt: the frame is clamped to it, one
+        // point clear of the text. The hit target expands vertically and outward away from text to
+        // 44×44 pt (`x in [-29, 15)`).
         setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
         view.layoutIfNeeded()
-        XCTAssertEqual(drag.handleView.bounds.size, CGSize(width: 20, height: 44))
+        let textLead = view.textContainerInset.left + view.textContainer.lineFragmentPadding
+        XCTAssertEqual(
+            drag.handleView.bounds.size,
+            CGSize(width: min(NativeBlockDragMetrics.handleWidth, textLead - 1), height: 44))
         XCTAssertLessThan(
             drag.handleView.frame.maxX, view.textContainerInset.left + view.textContainer.lineFragmentPadding)
         XCTAssertTrue(drag.handleView.point(inside: CGPoint(x: -10, y: 22), with: nil))
-        XCTAssertTrue(drag.handleView.point(inside: CGPoint(x: -24, y: 22), with: nil))
-        XCTAssertFalse(drag.handleView.point(inside: CGPoint(x: -25, y: 22), with: nil))
+        XCTAssertTrue(drag.handleView.point(inside: CGPoint(x: -29, y: 22), with: nil))
+        XCTAssertFalse(drag.handleView.point(inside: CGPoint(x: -30, y: 22), with: nil))
         XCTAssertFalse(drag.handleView.point(inside: CGPoint(x: 20, y: 22), with: nil))
         XCTAssertFalse(drag.handleView.point(inside: CGPoint(x: 21, y: 22), with: nil))
         XCTAssertFalse(drag.handleView.point(inside: CGPoint(x: 32, y: 22), with: nil))
@@ -1536,14 +1542,27 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         col1Drag.cancelDrag()
     }
 
+    /// The body's first character starts where the page's title and subpages do
+    /// (`EditorBlockMetrics.gutter`): `UITextView`'s own 5 pt of line fragment padding used to
+    /// put every line of the body 5 pt further in than the title above it.
+    func testTheBodyTextStartsAtTheHeaderGutter() async throws {
+        let harness = try await makeHarness([paragraph("p1", "Left")])
+        addTeardownBlock { await harness.close() }
+        let view = harness.session.textView
+        _ = try mount(view)
+        XCTAssertEqual(
+            view.textContainerInset.left + view.textContainer.lineFragmentPadding, EditorBlockMetrics.gutter,
+            "the body's text leads where the header's title does")
+    }
+
     /// Regression: `handleView.frame` (and thus its `accessibilityFrame`) must
     /// stay strictly clear of the text leading edge and start-of-text caret
     /// activation point in default-inset documents, columns, narrow-inset
-    /// columns, and RTL layouts. Overlapping `textLeadingX` (21 pt) caused
+    /// columns, and RTL layouts. Overlapping `textLeadingX` caused
     /// accessibility/XCUITest taps on a single-line column to fall back to the
     /// text view's geometric center below the trailing newline separator.
     func testHandleFrameStaysStrictlyClearOfTextLeadingEdgeAndCaretStartInDocumentColumnAndRTL() async throws {
-        // 1) Default-inset LTR document (inset.left = 16, lineFragmentPadding = 5 -> textLeadingX = 21).
+        // 1) Default-inset LTR document (inset.left = 16, lineFragmentPadding = 0 -> textLeadingX = 16).
         let harness = try await makeHarness([paragraph("p1", "Left")])
         addTeardownBlock { await harness.close() }
         let view = harness.session.textView

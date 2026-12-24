@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The day and time that tell two versions apart, and that find the same one on the web.
+func versionRowTitle(_ version: DocumentVersion, locale: Locale) -> String {
+    version.lastModified.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
+}
+
 /// Localized "last modified" caption for a version row, mirroring
 /// `documentRowDate` (`Home/MainTabView.swift`).
 func versionRowDate(_ version: DocumentVersion, locale: Locale) -> String {
@@ -54,6 +59,7 @@ struct VersionHistorySheetView: View {
                     Text(loc[errorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[errorKey])
                     Spacer(minLength: 0)
                     // The same load, since nothing else on this sheet repeats it.
                     DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
@@ -67,9 +73,7 @@ struct VersionHistorySheetView: View {
             ScrollView {
                 Group {
                     if viewModel.isLoading {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, DocsSpacing.spaceLG)
+                        SkeletonList()
                     } else if viewModel.versions.isEmpty {
                         if viewModel.errorKey == nil, !viewModel.isHistoryOnWebOnly,
                             !viewModel.availability.isOffline
@@ -122,9 +126,14 @@ struct VersionHistorySheetView: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
 
-            Text(versionRowDate(version, locale: loc.locale))
-                .font(DocsFont.body)
-                .foregroundStyle(theme.colors.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(versionRowTitle(version, locale: loc.locale))
+                    .font(DocsFont.body)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(versionRowDate(version, locale: loc.locale))
+                    .font(DocsFont.footnote)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
 
             Spacer()
 
@@ -137,6 +146,18 @@ struct VersionHistorySheetView: View {
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
+        // One stop, not three: the timestamp, its relative date and the "Current" marker are one
+        // fact about one version. Not a button: a row does nothing.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenVersionLabel(version))
+    }
+
+    /// What one version is, in one sentence: when it was saved, how long ago, and whether it is
+    /// the current one — the three Texts the row draws.
+    private func spokenVersionLabel(_ version: DocumentVersion) -> String {
+        var parts = [versionRowTitle(version, locale: loc.locale), versionRowDate(version, locale: loc.locale)]
+        if version.isCurrent { parts.append(loc[.versions_current]) }
+        return parts.joined(separator: ", ")
     }
 }
 

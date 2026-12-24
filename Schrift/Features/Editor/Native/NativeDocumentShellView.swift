@@ -11,6 +11,11 @@ struct EditorBannerStack: View {
     let hasLocalCopy: Bool
     var limitedNativeOfflineRead: Bool = false
     let hasConflict: Bool
+    /// Here and not in the header, which scrolls away with the page. The Mac's title bar never does.
+    var saveFailed = false
+    var saveFailureDetail: String? = nil
+    var saveFailureOffersRetry = true
+    var onRetrySave: () -> Void = {}
     let isDocumentPendingDelete: Bool
     /// Undo only where it can act; the banner itself shows whenever the gate holds.
     let canUndoPendingDelete: Bool
@@ -40,6 +45,20 @@ struct EditorBannerStack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(loc[.editor_conflict_pill_a11y])
                 .announcedToVoiceOver(loc[.editor_conflict_pill_a11y])
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            if saveFailed {
+                SaveStatusIndicator(
+                    display: .retry, failureDetail: saveFailureDetail, failureOffersRetry: saveFailureOffersRetry,
+                    onTap: onRetrySave
+                )
+                .padding(.horizontal, DocsSpacing.spaceSM)
+                .background(Capsule().fill(theme.colors.gray050))
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.top, DocsSpacing.spaceXS)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .announcedToVoiceOver(loc[.editor_save_failed_a11y])
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
@@ -78,6 +97,7 @@ struct EditorBannerStack: View {
         }
         .animation(reduceMotion ? nil : .snappy, value: showsOfflineBanner)
         .animation(reduceMotion ? nil : .snappy, value: hasConflict)
+        .animation(reduceMotion ? nil : .snappy, value: saveFailed)
         .animation(reduceMotion ? nil : .snappy, value: errorKey)
     }
 }
@@ -251,6 +271,8 @@ struct EditorSubpagesSection: View {
         ) {
             SubpageRow(document: child, pendingDelete: isPendingDelete, onOpen: open)
         }
+        // The wrapper collapses the row, so Voice Control's name for it comes from here.
+        .accessibilityInputLabels([childTitle])
     }
 }
 
@@ -462,7 +484,13 @@ struct NativeDocumentShellView: View {
                 for: heldForOutline($drawerPendingDeleteConfirmation),
                 hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
             ) { document in
-                Task { await pagesTreeViewModel.deletePage(document) }
+                Task {
+                    await pagesTreeViewModel.deletePage(document)
+                    // The drawer, which draws this error, has already closed.
+                    if pagesTreeViewModel.errorKey == .options_error_delete {
+                        toastMessage = ToastMessage(loc[.options_error_delete])
+                    }
+                }
             }
             .sheet(item: heldForOutline($documentPendingMove)) { document in
                 MoveDocumentSheet(
@@ -479,10 +507,25 @@ struct NativeDocumentShellView: View {
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { shellToolbar }
-            .onChange(of: reach) { _, reach in shareViewModel.linkReach = reach }
-            .onChange(of: linkRole) { _, linkRole in shareViewModel.linkRole = linkRole }
+            .onChange(of: reach) { _, reach in
+                shareViewModel.adoptServerLink(reach: reach, role: shareViewModel.linkRole)
+            }
+            .onChange(of: linkRole) { _, linkRole in
+                shareViewModel.adoptServerLink(reach: shareViewModel.linkReach, role: linkRole)
+            }
+            .onChange(of: nativeOpen.serverLink) { _, link in
+                guard let link else { return }
+                shareViewModel.adoptServerLink(reach: link.reach, role: link.role)
+            }
+            // The lists beside the page draw its link access too.
+            .onChange(of: shareViewModel.linkReach) { _, _ in
+                viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
+            }
             // Nil under this screen's own sheets, where a second presentation would be refused.
             .focusedSceneValue(\.documentActions, hasPendingPresentation ? nil : documentMenuActions)
+            // The menu bar's other commands keep running off screen: a sheet, the Pages drawer or
+            // a delete alert over a document must hold them as a window-level sheet does.
+            .focusedSceneValue(\.documentPresentsOverPage, hasPendingPresentation)
             .onAppear {
                 viewModel.noteEditorAppeared()
             }
@@ -557,6 +600,11 @@ struct NativeDocumentShellView: View {
             .modifier(macOptionsPresentations)
     }
 
+    private var nativeSaveFailed: Bool {
+        guard !DocsPlatform.isMac, case .native(let session) = route, session.input != nil else { return false }
+        return nativeSaveStatus(session) == .retry
+    }
+
     private var mainContent: some View {
         VStack(spacing: 0) {
             EditorBannerStack(
@@ -564,6 +612,10 @@ struct NativeDocumentShellView: View {
                 hasLocalCopy: viewModel.hasLocalCopy,
                 limitedNativeOfflineRead: isWaitingClassicRoute || isOfflineCachedRoute,
                 hasConflict: viewModel.visibleNativeSyncConflict != nil,
+                saveFailed: nativeSaveFailed,
+                saveFailureDetail: viewModel.saveFailureDetail,
+                saveFailureOffersRetry: viewModel.saveFailureOffersRetry,
+                onRetrySave: { nativeOpen.saveNow(viewModel: viewModel) },
                 isDocumentPendingDelete: viewModel.isDocumentPendingDelete,
                 canUndoPendingDelete: viewModel.canUndoPendingDeleteForThisDocument,
                 errorKey: viewModel.errorKey,
@@ -610,6 +662,9 @@ struct NativeDocumentShellView: View {
                     },
                     onScrollInteraction: { subpageSwipe = swipeRevealAfterScrollInteraction(subpageSwipe) },
                     externalIsEditing: effectiveNativeEditing,
+                    // The title field is focused: the bar's marks would land on a body selection
+                    // nobody is looking at.
+                    formatsBody: !viewModel.isTitleFocused,
                     onRequestEdit: enterNativeEditing,
                     onExitEditing: exitNativeEditing
                 )
@@ -882,7 +937,8 @@ struct NativeDocumentShellView: View {
                     viewModel.consumeNativeInitialTitleFocus(
                         isEditing: effectiveNativeEditing, canEdit: canEditNative)
                 },
-                onTitleFocusChange: { viewModel.isTitleFocused = $0 }
+                onTitleFocusChange: { viewModel.isTitleFocused = $0 },
+                onTitleReturn: { session.requestBodyFocusWhenReady() }
             ) {
                 nativeHeaderStatus(session: session)
             }
@@ -938,7 +994,7 @@ struct NativeDocumentShellView: View {
                     lastSyncedAt: viewModel.lastSyncedAt,
                     passiveColor: passiveColor,
                     onRetry: { nativeOpen.saveNow(viewModel: viewModel) })
-            } else {
+            } else if !nativeSaveFailed {  // which is pinned above the page
                 SaveStatusIndicator(
                     display: display, failureDetail: viewModel.saveFailureDetail,
                     failureOffersRetry: viewModel.saveFailureOffersRetry,
@@ -1244,6 +1300,17 @@ struct NativeDocumentShellView: View {
             shareURL: documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID),
             currentUserID: viewModel.signedInUserID,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
+            // This account removed its own access, so the page is as good as deleted: the same
+            // exit a deletion from the Options sheet takes. One a link still opens keeps what is
+            // cached, but this screen's rights are the old ones, so it closes all the same.
+            onAccessLost: { pageIsStillReadable in
+                if pageIsStillReadable {
+                    viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
+                } else {
+                    viewModel.saveCoordinator.completeImmediateDelete(documentID: viewModel.documentID)
+                }
+                handleOptionsDeleted(false)
+            },
             // The server's answer decides what this account may do here: roles and invites need
             // `accessesManage`, link reach needs `linkConfiguration`, and Owner may only be
             // granted by an owner.

@@ -133,6 +133,7 @@ struct DocumentListView: View {
                     Text(loc[treeErrorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[treeErrorKey])
                         .padding(.bottom, DocsSpacing.spaceXS)
                 }
 
@@ -299,7 +300,16 @@ struct DocumentListView: View {
                 SkeletonList()
             } else if viewModel.searchResults.isEmpty {
                 if viewModel.errorKey == nil, !viewModel.isSearching {
-                    ContentUnavailableView.search(text: viewModel.searchQuery)
+                    let wording = searchEmptyWording(query: viewModel.searchQuery, loc: loc)
+                    ContentUnavailableView {
+                        Label {
+                            Text(wording.title)
+                        } icon: {
+                            MaterialSymbol(.search_off, size: 52)
+                        }
+                    } description: {
+                        Text(wording.body)
+                    }
                 }
             } else {
                 documentSection(
@@ -393,6 +403,7 @@ struct DocumentListView: View {
         let excerpt: String?
         let date: String
         let pageCountLabel: String?
+        let opensOffline: Bool
         let label: String
     }
 
@@ -404,17 +415,19 @@ struct DocumentListView: View {
         let excerpt = docRowExcerptText(document.excerpt)
         let date = documentRowDate(document, locale: loc.locale)
         let pageCountLabel = docRowPageCountLabel(document.numchild, loc: loc)
+        let opensOffline = isOffline && viewModel.opensOffline(document.id)
         let label = docRowAccessibilityLabel(
             title: title, excerpt: excerpt ?? "", reach: document.linkReach, date: date,
             pageCountLabel: pageCountLabel ?? "", pinned: document.isFavorite,
             pendingSync: isLocal, pendingSyncLabel: loc[.docrow_on_this_device],
             pendingDelete: isPendingDelete, pendingDeleteLabel: loc[.docrow_pending_delete],
+            availableOfflineLabel: opensOffline ? loc[.docrow_available_offline] : "",
             pinnedLabel: loc[.docrow_pinned],
             sharedWithOrganizationLabel: loc[.docrow_shared_with_organization],
             publicLabel: loc[.docrow_public])
         return RowPresentation(
             emoji: parts.emoji, title: title, excerpt: excerpt, date: date,
-            pageCountLabel: pageCountLabel, label: label)
+            pageCountLabel: pageCountLabel, opensOffline: opensOffline, label: label)
     }
 
     /// A horizontal shelf of pinned cards. Keeps the tap/open behaviour of the rows it replaces
@@ -609,7 +622,7 @@ struct DocumentListView: View {
                 title: row.title,
                 reach: document.linkReach,
                 date: row.date,
-                offlineAvailable: isOffline,
+                offlineAvailable: row.opensOffline,
                 pendingSync: isLocal,
                 pendingDelete: isPendingDelete,
                 tintSeed: document.id,
@@ -637,7 +650,7 @@ struct DocumentListView: View {
                     pinned: document.isFavorite,
                     reach: document.linkReach,
                     date: row.date,
-                    offlineAvailable: isOffline,
+                    offlineAvailable: row.opensOffline,
                     // Created here and not yet on the server — the one row state the
                     // user can act on (it is why the document is missing from the web).
                     pendingSync: isLocal,
@@ -654,6 +667,9 @@ struct DocumentListView: View {
             }
             // The wrapper collapses the row with `children: .ignore`, dropping DocRow's own trait.
             .accessibilityAddTraits(document.id == selectedDocumentID ? .isSelected : [])
+            // …and its input label with the rest of the subtree: Voice Control opens the row by
+            // its name, which the composed label above never spells out on its own.
+            .accessibilityInputLabels([row.title])
         }
     }
 }

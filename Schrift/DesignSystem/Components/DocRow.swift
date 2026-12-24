@@ -22,6 +22,7 @@ func docRowAccessibilityLabel(
     pendingSyncLabel: String = "",
     pendingDelete: Bool = false,
     pendingDeleteLabel: String = "",
+    availableOfflineLabel: String = "",
     pinnedLabel: String,
     sharedWithOrganizationLabel: String,
     publicLabel: String
@@ -40,6 +41,8 @@ func docRowAccessibilityLabel(
         parts.append(pendingDeleteLabel)
     } else if pendingSync, !pendingSyncLabel.isEmpty {
         parts.append(pendingSyncLabel)
+    } else if !availableOfflineLabel.isEmpty {
+        parts.append(availableOfflineLabel)
     }
     switch reach {
     case .restricted:
@@ -137,9 +140,8 @@ struct DocRow: View {
     var date: String = ""
     var offlineAvailable: Bool = false
     /// Created on this device and not yet on the server. Distinct from `offlineAvailable`,
-    /// which means the opposite direction of travel: a *server* document whose body is cached
-    /// here. Both can be true at once — the only call site passes a screen-wide `isOffline`
-    /// for the latter — so the `if/else if` ordering below is load-bearing, not defensive:
+    /// which means the opposite direction of travel: a *server* document that opens from
+    /// this device while there is no connection. Both can be true at once, so the `if/else if` ordering below is load-bearing, not defensive:
     /// this is the more actionable of the two, because it is *why* the document is missing
     /// from the web.
     var pendingSync: Bool = false
@@ -247,12 +249,15 @@ struct DocRow: View {
                 pageCountLabel: pageCountText ?? "", pinned: pinned,
                 pendingSync: pendingSync, pendingSyncLabel: loc[.docrow_on_this_device],
                 pendingDelete: pendingDelete, pendingDeleteLabel: loc[.docrow_pending_delete],
+                availableOfflineLabel: offlineAvailable ? loc[.docrow_available_offline] : "",
                 pinnedLabel: loc[.docrow_pinned],
                 sharedWithOrganizationLabel: loc[.docrow_shared_with_organization],
                 publicLabel: loc[.docrow_public]
             )
         )
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        // The label above is a sentence; Voice Control needs the row's name to open it by.
+        .accessibilityInputLabels([title])
     }
 
     /// Title and its inline reach glyph sit 6pt apart (reference), while the
@@ -410,6 +415,7 @@ struct MacSidebarDocRow: View {
         .onTapGesture { onOpen?() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityInputLabels([title])
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onOpen?() }
     }

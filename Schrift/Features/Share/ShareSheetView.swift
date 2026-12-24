@@ -147,6 +147,9 @@ struct ShareSheetView: View {
     /// Called when the link reached the pasteboard — the presenter confirms it,
     /// since this sheet dismisses itself.
     var onLinkCopied: (() -> Void)? = nil
+    /// Called when this account removed **its own** access and the page is no longer readable at
+    /// all: the presenter leaves the page the way a deletion does, so the lists forget it too.
+    var onAccessLost: ((_ pageIsStillReadable: Bool) -> Void)? = nil
     /// The document's `accessesManage`. Someone who may only read the page can open this sheet
     /// to see who it is shared with, but is offered no invite and no role — the server would
     /// refuse both, and offering them was the bug.
@@ -161,6 +164,7 @@ struct ShareSheetView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var memberPendingRoleChange: ShareMember?
+    @State private var memberPendingRemoval: ShareMember?
     /// The person a role is being chosen for. Tapping a search result asks which role, instead
     /// of inviting them as a Reader and changing it afterwards.
     @State private var userPendingInvite: UserSearchResult?
@@ -176,6 +180,11 @@ struct ShareSheetView: View {
         // the Options sheet. Section-label eyebrows carry the structure instead.
         VStack(spacing: 0) {
             SheetHeader(title: loc[.share_title], closeLabel: loc[.common_close], onClose: { dismiss() })
+                .overlay {
+                    if viewModel.isSaving {
+                        ProgressView().accessibilityLabel(loc[.common_loading])
+                    }
+                }
 
             if canManageAccesses {
                 DocsTextField(
@@ -217,6 +226,7 @@ struct ShareSheetView: View {
                     .padding(.top, DocsSpacing.space3xs)
                 }
             }
+            .disabled(viewModel.isSaving)
             // Unstructured so SwiftUI cancelling the action's own task cannot cancel the fetch.
             .refreshable { await Task { await viewModel.load() }.value }
         }
@@ -245,6 +255,31 @@ struct ShareSheetView: View {
                 }
             }
         }
+        .alert(
+            memberPendingRemoval.map { loc.format(.share_remove_confirm_title, $0.displayName) } ?? "",
+            isPresented: Binding(
+                get: { memberPendingRemoval != nil },
+                set: { if !$0 { memberPendingRemoval = nil } }
+            ),
+            presenting: memberPendingRemoval
+        ) { member in
+            Button(loc[.share_remove], role: .destructive) {
+                Task {
+                    switch await viewModel.removeMember(member, currentUserID: currentUserID) {
+                    case .removed, .failed:
+                        break
+                    case .removedSelf(let pageIsStillReadable):
+                        dismiss()
+                        onAccessLost?(pageIsStillReadable)
+                    }
+                }
+            }
+            Button(loc[.common_cancel], role: .cancel) {}
+        } message: { member in
+            if shareMemberIsCurrentUser(member, currentUserID: currentUserID) {
+                Text(loc[.share_remove_self_message])
+            }
+        }
         #if !targetEnvironment(macCatalyst)
             .confirmationDialog(
                 loc[.share_change_role],
@@ -265,7 +300,7 @@ struct ShareSheetView: View {
                 }
                 if shareMemberOffersRemove(member, canManageAccesses: canManageAccesses) {
                     Button(loc[.share_remove], role: .destructive) {
-                        Task { await viewModel.removeMember(member) }
+                        memberPendingRemoval = member
                     }
                 }
             }
@@ -367,23 +402,18 @@ struct ShareSheetView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The same bordered row the Mac's pull-down wears: the dialog iPhone and iPad open is the
+    /// only difference, so the control looks the same on every platform.
     private var linkReachButton: some View {
         let visibleReach = visibleLinkReachLabel
-        return HStack {
-            LinkReachPill(reach: viewModel.linkReach, showsHint: true)
-            Spacer()
-            MaterialSymbol(.unfold_more, size: 22)
-                .foregroundStyle(theme.colors.gray300)
-        }
-        .frame(minHeight: DocsSpacing.rowMinHeight)
-        .contentShape(Rectangle())
-        .onTapGesture { isChoosingLinkReach = true }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(loc[.share_change_link_access])
-        .accessibilityValue(visibleReach)
-        .accessibilityInputLabels(
-            shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
+        return ShareLinkAccessRow(reach: viewModel.linkReach)
+            .onTapGesture { isChoosingLinkReach = true }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(loc[.share_change_link_access])
+            .accessibilityValue(visibleReach)
+            .accessibilityInputLabels(
+                shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
     }
 
     /// The Mac's link access is one pull-down control: the reach, its hint and the chevron in a
@@ -399,7 +429,7 @@ struct ShareSheetView: View {
                 }
             }
         } label: {
-            linkReachMenuLabel
+            ShareLinkAccessRow(reach: viewModel.linkReach)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -408,34 +438,6 @@ struct ShareSheetView: View {
         .accessibilityValue(visibleReach)
         .accessibilityInputLabels(
             shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
-    }
-
-    private var linkReachMenuLabel: some View {
-        let style = LinkReachPillStyleResolver.style(reach: viewModel.linkReach, theme: theme)
-        return HStack(spacing: DocsSpacing.spaceXS) {
-            MaterialSymbol(style.icon, size: 18)
-                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(loc[style.labelKey])
-                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
-                    .foregroundStyle(theme.colors.textPrimary)
-                Text(loc[style.hintKey])
-                    .font(DocsFont.caption)
-                    .foregroundStyle(theme.colors.textTertiary)
-            }
-            Spacer(minLength: DocsSpacing.spaceXS)
-            MaterialSymbol(.unfold_more, size: 22)
-                .foregroundStyle(theme.colors.gray300)
-        }
-        .padding(.horizontal, DocsSpacing.spaceSM)
-        .padding(.vertical, DocsSpacing.spaceXS)
-        .frame(minHeight: DocsSpacing.rowMinHeight)
-        .background(theme.colors.surfaceSunken)
-        .overlay(
-            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
-        .contentShape(Rectangle())
     }
 
     private var membersSection: some View {
@@ -477,7 +479,7 @@ struct ShareSheetView: View {
                                 Task { await viewModel.updateRole(accessID: access.id, role: role) }
                             },
                             removeTitle: canRemove ? loc[.share_remove] : nil,
-                            onRemove: { Task { await viewModel.removeMember(member) } }
+                            onRemove: { memberPendingRemoval = member }
                         )
                     }
                 }
@@ -485,6 +487,43 @@ struct ShareSheetView: View {
             }
         }
         .animation(DocsMotion.animation(.snappy, reduceMotion: reduceMotion), value: viewModel.showsLoadingPlaceholder)
+    }
+}
+
+/// The link access as one row — the reach, its hint and the chevron in a single bordered control,
+/// `rowMinHeight` tall. The Mac makes it a pull-down `Menu`'s label and iPhone and iPad the
+/// control that opens the dialog, so both platforms draw the same thing.
+struct ShareLinkAccessRow: View {
+    @Environment(\.docsTheme) private var theme
+    @Environment(LocalizationStore.self) private var loc
+    let reach: LinkReach
+
+    var body: some View {
+        let style = LinkReachPillStyleResolver.style(reach: reach, theme: theme)
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            MaterialSymbol(style.icon, size: 18)
+                .foregroundStyle(Color(lightHex: style.foregroundLightHex, darkHex: style.foregroundDarkHex))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(loc[style.labelKey])
+                    .docsScaledFont(size: 14, weight: .semibold, relativeTo: .subheadline)
+                    .foregroundStyle(theme.colors.textPrimary)
+                Text(loc[style.hintKey])
+                    .font(DocsFont.caption)
+                    .foregroundStyle(theme.colors.textTertiary)
+            }
+            Spacer(minLength: DocsSpacing.spaceXS)
+            MaterialSymbol(.unfold_more, size: 22)
+                .foregroundStyle(theme.colors.gray300)
+        }
+        .padding(.horizontal, DocsSpacing.spaceSM)
+        .padding(.vertical, DocsSpacing.spaceXS)
+        .frame(minHeight: DocsSpacing.rowMinHeight)
+        .background(theme.colors.surfaceSunken)
+        .overlay(
+            RoundedRectangle(cornerRadius: DocsRadius.md).strokeBorder(theme.colors.borderDefault, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: DocsRadius.md))
+        .contentShape(Rectangle())
     }
 }
 

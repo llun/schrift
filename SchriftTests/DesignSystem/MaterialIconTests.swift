@@ -36,5 +36,6 @@ final class MaterialIconTests: XCTestCase {
         XCTAssertNotEqual(natural.size.width, natural.size.height)
         XCTAssertEqual(square.size.width, square.size.height)
         XCTAssertEqual(square.size.height, max(natural.size.width, natural.size.height), "no part of the glyph is cut")
+        XCTAssertIdentical(square, MaterialIcon.share.uiImage(pointSize: 24, square: true), "drawn once per size")
     }
 }

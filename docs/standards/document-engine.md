@@ -384,6 +384,9 @@ classic-editor fallback.
   code block's "\n" is displayed as U+2028 (same UTF-16 length, one TextKit paragraph, one
   panel); copy uses the model's "\n". No syntax highlighting. Theme/labels/light-dark only
   invalidate layout; Dynamic Type restyles storage; neither writes Yjs.
+- A new width or text size, and the rows that return on entering Editing under "Hide completed",
+  keep the reader's place (`NativeTextView.readingPlace` / `restore`): the caret while typing, else
+  the block at the top of the screen and how far into it the reader was.
   **Controls** are real `UIButton`s placed over the viewport's fragments in `layoutSubviews`
   (after `layoutViewport()`, re-placed on every storage edit): the checkbox (44pt, label
   "Mark as done"/"Mark as not done", value "Done"/"Not done", disabled without an input
@@ -604,11 +607,14 @@ classic-editor fallback.
   The preview data is `Yjs/NativeBlockPreview`, read by `NativeBlockProjection.projectBlock`
   into `NativeBlockSnapshot.preview` / `BlockSnapshot.preview` (a duplicate-id rewrite gets a
   `.preserved` one), so it travels in every snapshot, reset and `.replaceBlock` and a peer's
-  table edit reaches the card. It is bounded (`Limits`: 6 × 4 cells, 4 columns × 3 lines, 4
+  table edit reaches the card. It is bounded (`Limits`: 6 × 4 cells, 4 columns × 3 lines then "… more", 4
   source lines, 80 UTF-16 units per string) and never a write-back source. Families: `.image`
-  (showPreview not false: url, caption or name as alt, `previewWidth`), `.file` (video, audio,
-  file, pdf, hidden-preview image), `.table`, `.columns`, `.source` (mathBlock, diagram; no
-  renderer, owner decision) and `.preserved` (anything else, with a line of text).
+  (showPreview not false: url, caption or name as alt, the caption on its own, `previewWidth`),
+  `.file` (video, audio, file, pdf, hidden-preview image: name, url and caption), `.video` with
+  its preview shown (url, the caption or else the name as its label, the caption on its own),
+  `.table`, `.columns`, `.source` (mathBlock, diagram; no renderer, owner decision) and
+  `.preserved` (anything else, with a line of text). A caption is carried, never invented: a
+  card with none shows none.
   `Features/Editor/Native/NativeBlockAttachment.swift`: `NativeBlockAttachment` is equal by
   value (`NativeAttachmentContent`), so storage still equals a fresh projection; Foundation
   uniques equal attribute values, so two storages may share one immutable attachment.
@@ -620,7 +626,13 @@ classic-editor fallback.
   Dynamic Type and, for an image, `previewWidth` (capped at the width) over the remembered
   aspect ratio (else the 160 pt placeholder; 44–640 pt), and the paragraph's
   minimum = maximum line height is `content.lineHeight` (the card plus the separator font's
-  descent, since the attachment sits on the baseline). Text line heights are
+  descent, since the attachment sits on the baseline). **A picture's card is the picture's own
+  width** — `previewWidth`, capped at the usable width and never under two options buttons (160 pt
+  while no picture shows, so the reason fits) — not the column's, so the block's
+  `textAlignment` places the card, the "..." options button that sits on it and its whole tap
+  area; an image whose caption is set is that one footnote line taller, under the picture
+  (`lineGap` + the footnote line), and a video's caption is its pill over the picture, costing
+  no height. Text line heights are
   never pinned, which would skew TextKit 2's estimates on a long page: prose gets its reading
   rhythm as `lineSpacing` (`EditorBlockMetrics.leading`; code blocks have none).
   `NativeAttachmentGeometry` (usable width + known ratios) is part of the surface's
@@ -1208,8 +1220,9 @@ classic-editor fallback.
   groups them (`shouldGroupAccessibilityChildren`); the overlay itself is never an element, so
   it does not cover the text. **Known limits:** a heading moved while the sheet is open needs
   the sheet to refresh (reopen) before it jumps; the outline is at most 500 ms behind typing;
-  find matches block text only (a preview's name or caption is not searched; PR12c reads inside
-  familiar column groups); restore needs one
+  find reads a preview's own words too — every cell of a table (`tableText(in:)`, a line each), a media or file block's name and caption, an image's alt — so a match there scrolls
+  to the card and paints **no** character range, a card being one attachment character (a match
+  inside a column behaves the same); the reader opens familiar column groups; restore needs one
   round trip to the replica after open; the overlay's elements still sit in the text view's
   element order (grouped, not removed). Tests: `NativeNavigationTests` (literal headings and
   find, a heading jump that changes no content, journal or selection, a find jump into a fold,
@@ -1276,16 +1289,31 @@ classic-editor fallback.
   folded content, so the folded-content rule refuses a range or mark command reaching another
   cell) and selects its text as `goToNextCell` does (a caret at the end of a multi-paragraph
   cell). Moving is view state: the text view stays first responder and held keys keep flowing.
+  A realised cell's measured height is cached by its **attributed** text (with its width and
+  whether it is the edited cell), never by its characters, and the cache entry is dropped when
+  `configureText` reprojects it: a page link's title landing, a math chip growing or a bold run
+  moving the glyphs wraps the cell onto more lines and its row grows, where a string-keyed height
+  stayed as it was.
   Keys (`tableMove`): Tab / Shift-Tab next / previous cell (nothing at either end, no new row),
   Return the cell below (nothing on the last row), Backspace at a paragraph start nothing, Escape
   (`UIKeyCommand.inputEscape`) and Done close the editor and put the caret at the start of the block
-  after the table. A structure change re-reads the grid (`.tableGrid` message) and keeps the
-  active cell by item, else the first. An unfamiliar table, a reader (`inspect` keeps its
-  `TableGrid.tables`) or a read-only document gets the same grid with no text view.
+  after the table. A structure change re-reads the grid (`.tableGrid` message), keeps the
+  active cell by item, else the first, and titles the bar from the grid it read ("Table, 3 by 3").
+  Tab, Shift-Tab, Return and the first cell a table opens on select the cell's text; a tap on a
+  cell leaves a caret at its end, so the next key is typed there and never replaces the cell.
+  The bar's Undo and Redo (the formatting bar's pair, from `cellSession.input.canUndo`/`canRedo`,
+  only while the surface types) step the table's own history, so a deleted row has a way back, and
+  its Format menu offers Link beside the marks — a cell's ⌘K, the Format menu and the Mac's
+  Format > Link all open the document's link sheet over the cell (`onRequestLinkEdit`, the same
+  `.nativeLinkEditing`). A refusal of the cell input shows the document's notice above the
+  keyboard (`TableBottomOverlay`, with the inline picker's card). A non-structural delivery
+  re-projects only the cells of the blocks it changed, and every realised cell only when the
+  interlink titles it resolves differ from the last. An unfamiliar table, a reader (`inspect` keeps
+  its `TableGrid.tables`) or a read-only document gets the same grid with no text view.
   **Review fixes (PR #278).** The slots a table's spans claim are bounded (at most `maxCells`)
   before any is allocated (`large table`), so a crafted span layout cannot exhaust memory on
   open. A structure change re-shows the active cell in place (`activate(_:selecting: false)`)
-  and keeps the caret; only a move between cells selects the cell's text. **A table stays a
+  and keeps the caret. **A table stays a
   childless root block and a merged cell unstyled**, because only those keep the shadow (the
   open-time `canType` is not re-checked after edits): Tab under a table or of a table, a move
   that would put a table in a sibling's children, and a paste that lands a table below the root
@@ -1566,8 +1594,16 @@ classic-editor fallback.
   keyboard stays up. It does so one main-queue turn after the SwiftUI update that asked, never
   inside it: taking focus there re-enters SwiftUI's focus graph and freezes the app on iPad; no focus set is needed (Return would have to keep
   growing one). The document's formatting bar, slash menu and link sheet
-  (`nativeLinkEditing`) act on the shown column's input; a table card in a column opens the table
-  editor over that column's surface. Escape (`NativeInputCoordinator.onExit`) and Done close every
+  (`nativeLinkEditing`) act on the shown column's input, and so does a column's own ⌘K or the Mac's
+  Format > Link (`onRequestLinkEdit` sets the model's `linkTarget`, activating that column); a
+  table card in a column opens the table editor over that column's surface, its own link sheet
+  and notice with it. On the Mac the strip sits in a top safe area inset and the slash menu opens
+  at the caret (`NativeSlashMenuAnchor`), as they do over the document; the picker card and the
+  notices stay above the keyboard's place. `slashMenuCaretRect` answers in the column's visible
+  space (it takes the text view's bounds origin off), so `slashMenuAnchorOnScreen` converts it
+  from its superview's space — a bounds-space conversion would take the scroll offset off twice —
+  and `ColumnTextContainer.scrollViewDidScroll` asks the shown column's
+  `textViewDidLayout()` while the menu is open, so scrolling the columns moves it with the caret. Escape (`NativeInputCoordinator.onExit`) and Done close every
   column surface and put the document's caret after the group. A reader (`inspect` keeps
   `ColumnGroup.groups`) gets read-only columns without input; an unfamiliar group does not open.
   **Known limits:** the web's boundary moves (Backspace at a column's first block moves it into the
@@ -1984,7 +2020,9 @@ classic-editor fallback.
   while bytes send (in-memory `DocumentSaveCoordinator.nativeUploadProgress`, run-token guarded and
   cleared on every exit, mirrored via `NativeBlockControls.observedUploads` with `withObservationTracking`
   only while uploads are active so SwiftUI never rebuilds the canvas and TextKit never relayouts), and
-  says "Upload failed · tap to retry" for a failed one (`failedUploads`), "Waiting to upload" for one a
+  says "Upload failed" for a failed one (`failedUploads`, its card's tap opens the inspector, where
+  `nativeMedia.retryUpload`/`discardUpload` are, in Reading as well, never the local file the upload
+  never landed), "Waiting to upload" for one a
   run left for a later pass (offline, an expired session, the gate, a busy block: `nativeWaiting`, `waitingUploads`;
   a 413 or a transient failure while online fails at once, and a prepared file past the server's
   `DOCUMENT_IMAGE_MAX_SIZE` (10 MB when the config has none) is refused before it is queued, naming the limit;
@@ -1992,6 +2030,9 @@ classic-editor fallback.
   its picture shows no state (the inspector does); the inspector shows the same (including a determinate
   `ProgressView` while bytes send), "Uploads when you're back online." offline, and
   Retry upload / Discard upload for a failed record (`nativeMedia.retryUpload`/`discardUpload`);
+  **closing the link sheet over the document, a column or a table cell gives the caret and the keyboard back** while that surface still types: the sheet's own
+  `onDismiss` calls `NativeInputCoordinator.restoreFocus()`, never a SwiftUI update, which would
+  take focus inside `updateUIView` and freeze the app on iPad;
   Delete also discards the block's record; uploads no longer refuse offline (only a local document
   says `native_editor_media_upload_offline`, now "Uploading needs a document saved to the
   server."); one upload per block.
@@ -2184,9 +2225,11 @@ classic-editor fallback.
   and `TableEditorViewController`) edits live with Done / `Escape` / `⌘Return`, Return = newline in
   `mathBlock`/`diagram` and exit-after-chip in `.inlineMath`, slash/formatting/link/indent gating in
   `NativeInputCoordinator` (including plain-text paste fallback inside source buffers and newline
-  rejection in `.inlineMath`), and IME `provisional.json` recovery. The sheet's text view starts
-  below the navigation bar with the code block's header row inside it (a `mathBlock`/`diagram`
-  source is a code block, whose header row is drawn above the first line), and a source surface
+  rejection in `.inlineMath`), IME `provisional.json` recovery, and the document's notice for a
+  refusal of the source's own input, above the keyboard (cleared by the next edit, as
+  everywhere). The sheet's text view starts below the navigation bar with the code block's header
+  row inside it (a `mathBlock`/`diagram` source is a code block, whose header row is drawn above
+  the first line), and a source surface
   shows no code-language control: `mathBlock`/`diagram` are their own block types with no
   language prop (the web's `@blocknote/diagram-block` fixes mermaid), so there is nothing to
   pick. `sourceSlashItems` adds
@@ -2226,7 +2269,12 @@ classic-editor fallback.
   hides checked items and deeper descendants presentation-only in Reading mode without Yjs writes,
   pairing `ChecklistReadingControls` and `ChecklistSettlingStore` (300 ms settle, 150 ms under Reduce
   Motion) with next-survivor scroll restoration and the all-hidden empty state. `NativeTextView` adds
-  `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K` (on the Mac the Format menu carries them) + Edit-menu formatting
+  `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K` (on the Mac the Format menu carries them: its items need
+  `canFormatDocument`, which `NativeEditorView` publishes false while the page's own link sheet,
+  media inspector, outline or source editor is up — or one of an open column editor's — and
+  `MacMenuCommands` also holds under `documentPresentsOverPage`, so a Share sheet, the Pages
+  drawer or a delete alert over the page disables them, while typing in a column or a table cell
+  keeps them on) + Edit-menu formatting
   actions (disabled in `mathBlock`/`diagram`/`inlineMath` source buffers), `NativeInputCoordinator` / `DocumentEngine` add `/divider` and `---`/`***`/`___` + Return
   (`insertDivider`), `NativeEditorView` attaches the localized `BackToTop` accessibility action, and
   `NativeTextView.orderAuxiliarySubviews()` orders header, controls, attachments, footer, `NativeCursorOverlay`,

@@ -786,7 +786,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
         configuration.image = glyph(expanded ? .expand_more : .chevron_right, size: 24, relativeTo: .footnote)
         configuration.contentInsets = .zero
         configuration.baseForegroundColor = color(\.textSecondary)
-        button.configuration = configuration
+        if button.configuration != configuration { button.configuration = configuration }
         // BlockNote's fixed name + block summary for VoiceOver, plain action name for Voice Control.
         button.accessibilityLabel = Self.controlAccessibilityLabel(action: labels.toggle, summary: summary)
         button.accessibilityUserInputLabels = [labels.toggle]
@@ -825,7 +825,7 @@ final class NativeBlockControls: NSObject, @preconcurrency NSTextLayoutManagerDe
             relativeTo: .body)
         configuration.contentInsets = .zero
         configuration.baseForegroundColor = checked ? color(\.brandFill) : color(\.textTertiary)
-        button.configuration = configuration
+        if button.configuration != configuration { button.configuration = configuration }
         button.isEnabled = enabled
         // The checkbox's words: action + block summary for VoiceOver, plain action for Voice Control.
         let action = checked ? labels.markNotDone : labels.markDone

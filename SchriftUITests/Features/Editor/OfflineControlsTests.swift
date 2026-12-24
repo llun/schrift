@@ -190,9 +190,12 @@ final class OfflineControlsTests: XCTestCase {
             XCTAssertTrue(localOnly.waitForExistence(timeout: 5))
             XCTAssertFalse(app.staticTexts["Search is available when online."].exists)
             let title = app.navigationBars.firstMatch.staticTexts["Search"].firstMatch
-            XCTAssertTrue(title.exists, "The large title is in the bar while offline")
-            XCTAssertLessThanOrEqual(
-                title.frame.maxY, localOnly.frame.minY + 1, "The title is laid out above the banner")
+            // Search opens with its field focused, which puts the title away.
+            if title.exists {
+                XCTAssertLessThanOrEqual(
+                    title.frame.maxY, localOnly.frame.minY + 1, "The title is laid out above the banner")
+            }
+            XCTAssertTrue(localOnly.isHittable, "nothing covers the banner")
             field.tap()
             field.typeText("Roadmap")
             XCTAssertTrue(app.navigationBars.buttons.firstMatch.isEnabled, "Back remains available")
@@ -252,7 +255,12 @@ final class OfflineControlsTests: XCTestCase {
         XCTAssertTrue(version.isEnabled)
         XCTAssertTrue(app.buttons["Share"].exists)
         version.tap()
-        XCTAssertTrue(app.staticTexts["Current version"].waitForExistence(timeout: 5))
+        // A version row is one element (timestamp, relative date and, for the newest, "Current
+        // version"), so the marker is read off the row rather than as a Text of its own.
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Current version"))
+                .firstMatch
+                .waitForExistence(timeout: 5))
         capture(app, "versions-reconnected")
         app.terminate()
     }

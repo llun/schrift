@@ -92,7 +92,11 @@ struct DocsTextField: View {
             .clipShape(RoundedRectangle(cornerRadius: DocsRadius.sm))
             .overlay(
                 RoundedRectangle(cornerRadius: DocsRadius.sm)
-                    .strokeBorder(Color(lightHex: style.borderLightHex, darkHex: style.borderDarkHex), lineWidth: 1)
+                    .strokeBorder(
+                        // At rest the border is the shared role, which answers Increase Contrast.
+                        state == .normal
+                            ? theme.colors.borderDefault
+                            : Color(lightHex: style.borderLightHex, darkHex: style.borderDarkHex), lineWidth: 1)
             )
             // Soft brand-400 focus ring sitting just outside the field, matching
             // the reference's 3px glow.
@@ -107,6 +111,7 @@ struct DocsTextField: View {
                 Text(error)
                     .font(DocsFont.caption)
                     .foregroundStyle(theme.colors.danger)
+                    .announcedToVoiceOver(error)
             } else if let helper {
                 Text(helper)
                     .font(DocsFont.caption)

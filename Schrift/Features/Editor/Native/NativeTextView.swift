@@ -1022,7 +1022,7 @@ final class NativeTextView: UITextView {
 
     /// The smallest scroll that shows `rect` between the safe areas (or keeps
     /// the view inside it when it is taller), clamped to the content; nil when none.
-    private static func revealOffset(for rect: CGRect, in view: UIScrollView) -> CGFloat? {
+    static func revealOffset(for rect: CGRect, in view: UIScrollView) -> CGFloat? {
         let safeTop = view.adjustedContentInset.top - view.contentInset.top
         let safeBottom = view.adjustedContentInset.bottom - view.contentInset.bottom
         let current = view.contentOffset.y
@@ -1208,29 +1208,40 @@ final class NativeTextView: UITextView {
             if findHighlight != oldValue { setNeedsLayout() }
         }
     }
-    /// Accessibility overlay exposing visible navigable inline chips without
+    /// Accessibility overlay exposing the visible chips a tap opens without
     /// adding per-chip `UIView` subviews or intercepting touches.
     private let chipAccessibilityOverlay = NativeInlineChipAccessibilityOverlay()
 
-    /// Visible, unfolded navigable interlink chips for VoiceOver and UI tests.
-    func visibleNavigableInterlinkChips() -> [(offset: Int, uuid: UUID, label: String, frame: CGRect)] {
-        guard blockControls?.onOpenDocument != nil, textStorage.length > 0 else { return [] }
+    /// Visible, unfolded chips a tap opens (page links and inline math) for VoiceOver and UI tests.
+    func visibleTappableChips() -> [(identifier: String, label: String, frame: CGRect)] {
+        guard textStorage.length > 0 else { return [] }
+        let opensDocuments = blockControls?.onOpenDocument != nil
+        let opensSources = blockControls?.onOpenSource != nil
+        guard opensDocuments || opensSources else { return [] }
         let visibleBounds = bounds.inset(by: UIEdgeInsets(top: -16, left: -16, bottom: -16, right: -16))
-        var chips: [(offset: Int, uuid: UUID, label: String, frame: CGRect)] = []
+        var chips: [(identifier: String, label: String, frame: CGRect)] = []
+        // Asking for a chip's frame lays its line out: only the lines on screen, never the page.
         let fullRange = NSRange(location: 0, length: textStorage.length)
-        textStorage.enumerateAttribute(.attachment, in: fullRange) { value, run, _ in
-            guard let chip = value as? NativeInlineChipAttachment,
-                case .interlink(let docID, _, _, let disabled, _) = chip.content.object,
-                !disabled,
-                let uuid = UUID(uuidString: docID)
-            else { return }
+        let range = visibleTextRange.map { NSIntersectionRange($0, fullRange) } ?? fullRange
+        textStorage.enumerateAttribute(.attachment, in: range) { value, run, _ in
+            guard let chip = value as? NativeInlineChipAttachment else { return }
+            let name: String
+            switch chip.content.object {
+            case .interlink(let docID, _, _, let disabled, _):
+                guard opensDocuments, !disabled, let uuid = UUID(uuidString: docID) else { return }
+                name = "interlink.\(uuid.uuidString.lowercased())"
+            case .math:
+                guard opensSources else { return }
+                name = "math"
+            default: return
+            }
             for offset in run.location..<NSMaxRange(run) {
                 guard blockControls?.surface?.isHidden(atUTF16: offset) != true,
                     let frame = inlineChipFrame(atUTF16: offset),
                     !frame.isNull, !frame.isEmpty,
                     frame.intersects(visibleBounds)
                 else { continue }
-                chips.append((offset, uuid, chip.content.accessibilityLabel, frame))
+                chips.append(("nativeEditor.chip.\(name)", chip.content.accessibilityLabel, frame))
             }
         }
         return chips
@@ -1264,6 +1275,10 @@ final class NativeTextView: UITextView {
         textContainerInset = UIEdgeInsets(
             top: DocsSpacing.spaceBase, left: DocsSpacing.spaceBase,
             bottom: DocsSpacing.spaceLG, right: DocsSpacing.spaceBase)
+        // The container inset is the page's gutter, the same one the header's title and the
+        // footer start at: UITextView's own 5pt of line fragment padding would put the body
+        // text 5pt further in than the title above it.
+        textContainer.lineFragmentPadding = 0
         accessibilityIdentifier = "nativeEditor.text"
         emptyHintLabel.isUserInteractionEnabled = false
         emptyHintLabel.isAccessibilityElement = false
@@ -1326,7 +1341,7 @@ private final class NativeInlineChipAccessibilityOverlay: UIView {
 
     private func buildElements() -> [Any] {
         guard let textView, !textView.isHidden else { return [] }
-        return textView.visibleNavigableInterlinkChips().map { chip in
+        return textView.visibleTappableChips().map { chip in
             let frameInOverlay = convert(chip.frame, from: textView)
             let tapPoint = CGPoint(x: chip.frame.midX, y: chip.frame.midY)
             let element = NativeInlineChipAccessibilityElement(accessibilityContainer: self) { [weak textView] in
@@ -1334,7 +1349,7 @@ private final class NativeInlineChipAccessibilityOverlay: UIView {
             }
             element.isAccessibilityElement = true
             element.accessibilityTraits = .button
-            element.accessibilityIdentifier = "nativeEditor.chip.interlink.\(chip.uuid.uuidString.lowercased())"
+            element.accessibilityIdentifier = chip.identifier
             element.accessibilityLabel = chip.label
             element.accessibilityFrameInContainerSpace = frameInOverlay
             return element

@@ -1,3 +1,5 @@
+import SwiftUI
+import UIKit
 import XCTest
 
 @testable import Schrift
@@ -128,9 +130,28 @@ final class ShareSheetChromeTests: XCTestCase {
             ["Link access"])
     }
 
+    /// The link access is one bordered row on every platform — the Mac makes it a pull-down's
+    /// label, iPhone and iPad the control that opens the dialog — so it keeps one 44pt target
+    /// for the whole row rather than a pill the finger has to find.
+    @MainActor
+    func testTheLinkAccessRowIsOneRowMinHeightTallEverywhere() {
+        let suiteName = "ShareSheetChromeTests.\(UUID().uuidString)"
+        let loc = LocalizationStore(userDefaults: UserDefaults(suiteName: suiteName)!)
+        defer { UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName) }
+        let host = UIHostingController(
+            rootView: ShareLinkAccessRow(reach: .restricted).environment(loc))
+        host.safeAreaRegions = []
+
+        let fitted = host.sizeThatFits(in: CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude))
+
+        XCTAssertEqual(fitted.width, 300, accuracy: 0.5, "the row fills the sheet's column")
+        XCTAssertGreaterThanOrEqual(fitted.height, DocsSpacing.rowMinHeight, "one 44pt target")
+    }
+
     func testTheOutlineIsAPopoverOnlyOnTheMac() {
-        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: true))
-        XCTAssertFalse(DocumentOutlineLayout.usesPopover(isMac: false))
+        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: true, isPad: false))
+        XCTAssertTrue(DocumentOutlineLayout.usesPopover(isMac: false, isPad: true), "a form sheet covers the match")
+        XCTAssertFalse(DocumentOutlineLayout.usesPopover(isMac: false, isPad: false))
         XCTAssertEqual(DocumentOutlineLayout.popoverWidth, 320)
         XCTAssertEqual(DocumentOutlineLayout.popoverHeight, 440)
     }

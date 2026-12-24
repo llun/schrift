@@ -444,13 +444,13 @@ final class BlockNoteMarkdownPasteTests: XCTestCase {
     }
 
     func testBalancedParenthesisDestinationsStayLossless() throws {
-        // `sanitizedLinkURL` rejects parentheses to preserve `InlineMarkdown` save round-trips,
+        // `sanitizedLinkURL` respells parentheses to preserve `InlineMarkdown` save round-trips,
         // so balanced-paren link destinations stay intact as literal source text rather than
         // truncating at the first `)`.
         let wikiURL = "https://en.wikipedia.org/wiki/Swift_(programming_language)"
         let fooURL = "https://example.com/(a)/b"
-        XCTAssertNil(sanitizedLinkURL(wikiURL))
-        XCTAssertNil(sanitizedLinkURL(fooURL))
+        XCTAssertNotEqual(sanitizedLinkURL(wikiURL), wikiURL)
+        XCTAssertNotEqual(sanitizedLinkURL(fooURL), fooURL)
 
         let wikiSource = "[Swift](\(wikiURL))"
         let wikiCopies = try BlockNoteMarkdownPaste.parse(wikiSource)

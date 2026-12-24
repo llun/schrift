@@ -17,12 +17,14 @@ struct DocumentScrollRequest: Equatable {
     }
 }
 
-/// The Mac outline popover's size, and the rule that picks it over the sheet.
+/// The outline popover's size, and the rule that picks it over the sheet.
 enum DocumentOutlineLayout {
     static let popoverWidth: CGFloat = 320
     static let popoverHeight: CGFloat = 440
-    /// On the Mac the outline is a toolbar popover; iPhone and iPad keep the sheet.
-    static func usesPopover(isMac: Bool) -> Bool { isMac }
+    /// The Mac and iPad open a popover beside the page: a sheet there is a centred form that covers
+    /// the match being stepped to. By device, not width, so resizing never rebuilds the page;
+    /// a narrow iPad window turns the popover into the half-height sheet iPhone has.
+    static func usesPopover(isMac: Bool, isPad: Bool) -> Bool { isMac || isPad }
 }
 
 /// "In this document": the open document's headings as a tappable outline, with find.
@@ -44,9 +46,8 @@ struct DocumentOutlineSheet: View {
     var focusesFind = false
     /// Scrolls the editor's visible canvas to a target.
     let onScroll: (EditorScrollTarget) -> Void
-    /// Jumps to a tapped heading. Separate from `onScroll` so the editing canvas can move focus
-    /// there: otherwise UIKit gives the caret back to the old block when the sheet closes and the
-    /// canvas scrolls back to it. Falls back to a plain scroll.
+    /// Jumps to a tapped heading. Separate from `onScroll` because it is a deliberate jump, which
+    /// VoiceOver follows. Falls back to a plain scroll.
     var onSelectHeading: ((UUID) -> Void)?
     /// Follows the query's first match as it is typed; falls back to `onScroll`. The native
     /// editor only scrolls here: a match inside a column opens its editor on a deliberate step.
@@ -75,9 +76,9 @@ struct DocumentOutlineSheet: View {
 
             SearchField(
                 text: $query, placeholder: loc[.outline_find_placeholder], autoFocus: focusesFind,
-                // On the Mac, Return steps to the next match. Elsewhere it puts the keyboard away,
-                // which is what uncovers the marked word.
-                onSubmit: DocsPlatform.isMac ? { step(1, matches: matches, from: position) } : nil
+                // On the Mac and the iPad, Return steps to the next match. On the iPhone it puts the
+                // keyboard away, which is what uncovers the marked word.
+                onSubmit: DocsPlatform.returnActs ? { step(1, matches: matches, from: position) } : nil
             )
             .padding(.horizontal, DocsSpacing.gutter)
 
@@ -230,6 +231,9 @@ struct DocumentOutlineSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
+        // The indent and size that show the level, for the ear and the Headings rotor.
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHeading(item.level == 1 ? .h1 : item.level == 2 ? .h2 : .h3)
         .accessibilityValue(hasMatches ? loc.format(.outline_section_matches_a11y, item.matchCount) : "")
     }
 
@@ -333,13 +337,24 @@ private struct OutlinePresentation: ViewModifier {
     @Environment(LocalizationStore.self) private var loc
 
     func body(content: Content) -> some View {
-        if DocumentOutlineLayout.usesPopover(isMac: DocsPlatform.isMac) {
+        if DocumentOutlineLayout.usesPopover(
+            isMac: DocsPlatform.isMac, isPad: UIDevice.current.userInterfaceIdiom == .pad)
+        {
             content.popover(
                 isPresented: $isPresented, attachmentAnchor: .point(.topTrailing), arrowEdge: .top
             ) {
                 outline
                     .environment(loc)
-                    .frame(width: DocumentOutlineLayout.popoverWidth, height: DocumentOutlineLayout.popoverHeight)
+                    .frame(
+                        minWidth: DocumentOutlineLayout.popoverWidth, idealWidth: DocumentOutlineLayout.popoverWidth,
+                        maxWidth: DocsPlatform.isMac ? DocumentOutlineLayout.popoverWidth : .infinity,
+                        minHeight: DocsPlatform.isMac ? DocumentOutlineLayout.popoverHeight : nil,
+                        idealHeight: DocumentOutlineLayout.popoverHeight,
+                        maxHeight: DocsPlatform.isMac ? DocumentOutlineLayout.popoverHeight : .infinity
+                    )
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationDragIndicator(.visible)
                     .onAppear(perform: onAppear)
                     // Release held presentations on the next turn, once UIKit has finished removing the popover.
                     .onDisappear { DispatchQueue.main.async(execute: onDismiss) }
@@ -350,8 +365,7 @@ private struct OutlinePresentation: ViewModifier {
                     .environment(loc)
                     .presentationDetents([.medium, .large])
                     // Let the canvas behind the half-height sheet be seen and scrolled while stepping
-                    // through matches. Regular-width iPad ignores detents (centered form sheet), so
-                    // stepping there may be covered; tapping a heading closes the sheet either way.
+                    // through matches.
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     .onAppear(perform: onAppear)

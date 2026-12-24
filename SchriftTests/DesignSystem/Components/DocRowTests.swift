@@ -86,6 +86,18 @@ final class DocRowTests: XCTestCase {
         )
     }
 
+    func testAPageThatOpensOfflineSaysSoUnlessSomethingMoreUrgentIsSaid() {
+        func label(pendingSync: Bool) -> String {
+            docRowAccessibilityLabel(
+                title: "Notes", reach: .restricted, date: "Just now", pinned: false,
+                pendingSync: pendingSync, pendingSyncLabel: "On this device, waiting to sync",
+                availableOfflineLabel: "Available offline", pinnedLabel: "Pinned",
+                sharedWithOrganizationLabel: "Shared with organization", publicLabel: "Public")
+        }
+        XCTAssertEqual(label(pendingSync: false), "Notes, Available offline, Just now")
+        XCTAssertEqual(label(pendingSync: true), "Notes, On this device, waiting to sync, Just now")
+    }
+
     /// An empty phrase is dropped rather than producing a stray ", " in the spoken label.
     func testAQueuedDeletionWithNoPhraseIsOmitted() {
         XCTAssertEqual(

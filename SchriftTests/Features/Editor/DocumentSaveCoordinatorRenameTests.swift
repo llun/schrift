@@ -297,3 +297,78 @@ final class DocumentSaveCoordinatorRenameTests: DocumentSaveCoordinatorTestCase 
         XCTAssertTrue(titles.all.isEmpty, "a conflict never PATCHes a title")
     }
 }
+
+/// Counts the announcements a landed save makes to the lists, held weakly by the coordinator the
+/// way a screen's subscription is.
+@MainActor
+private final class ListsOutdatedCounter {
+    var count = 0
+}
+
+@MainActor
+extension DocumentSaveCoordinatorRenameTests {
+    /// A rename reaches the server *after* the lists were fetched — the editor's path shrinks or
+    /// the selection moves first — so the landing is what has to tell them the title moved.
+    func testAConfirmedRenameAnnouncesThatTheListsAreStale() async {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, _, _) = makeCoordinator()
+        let counter = ListsOutdatedCounter()
+        coordinator.noteServerTitle(documentID: documentID, title: "Old title")
+        // The page stays open beside the list, so the lists would otherwise hear nothing.
+        coordinator.retainOpenEditor(documentID: documentID)
+        coordinator.observeListsOutdatedByLandedSave(counter) { counter.count += 1 }
+
+        coordinator.enqueue(documentID: documentID, title: "Renamed", markdown: "# Mine")
+        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+
+        XCTAssertEqual(counter.count, 1, "the server holds a title no list was fetched with")
+    }
+
+    /// No title is known right after launch, so the first save cannot be told from a rename: it
+    /// announces once, and the title it recorded keeps the next one quiet.
+    func testTheFirstSaveOfAPageWithNoKnownTitleAnnouncesOnce() async {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, _, _) = makeCoordinator()
+        let counter = ListsOutdatedCounter()
+        coordinator.retainOpenEditor(documentID: documentID)
+        coordinator.observeListsOutdatedByLandedSave(counter) { counter.count += 1 }
+
+        for body in ["# One", "# Two"] {
+            coordinator.enqueue(documentID: documentID, title: "Renamed", markdown: body)
+            await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+        }
+
+        XCTAssertEqual(counter.count, 1)
+    }
+
+    /// The no-churn half: an editor autosave that keeps the title the server already had changes
+    /// nothing a list shows, so pausing in typing reloads nothing.
+    func testAnAutosaveThatKeepsTheServerTitleAnnouncesNothing() async {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, _, _) = makeCoordinator()
+        let counter = ListsOutdatedCounter()
+        coordinator.noteServerTitle(documentID: documentID, title: "Doc")
+        coordinator.retainOpenEditor(documentID: documentID)
+        coordinator.observeListsOutdatedByLandedSave(counter) { counter.count += 1 }
+
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Mine")
+        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+
+        XCTAssertEqual(counter.count, 0, "an ordinary autosave of an open page causes no list churn")
+    }
+
+    /// A landing for a page with **no editor open** — the editor was closed before its queued
+    /// save landed — is one nothing on screen would notice, so it always tells the lists.
+    func testALandedSaveForAPageWithNoEditorAnnouncesThatTheListsAreStale() async {
+        stubSavePipeline(log: RequestRecorder())
+        let (coordinator, _, _) = makeCoordinator()
+        let counter = ListsOutdatedCounter()
+        coordinator.noteServerTitle(documentID: documentID, title: "Doc")
+        coordinator.observeListsOutdatedByLandedSave(counter) { counter.count += 1 }
+
+        coordinator.enqueue(documentID: documentID, title: "Doc", markdown: "# Mine")
+        await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
+
+        XCTAssertEqual(counter.count, 1, "no editor is left to refetch or re-render the row")
+    }
+}

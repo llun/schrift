@@ -19,7 +19,12 @@ struct NativeNavigationEntry: Equatable, Sendable {
     init(_ block: BlockSnapshot, handle: NativeBlockHandle?) {
         self.handle = handle
         blockID = block.id
-        text = block.clippedVisibleText()
+        let own = block.clippedVisibleText()
+        // A card's words are its own: a table's cells, a media or file block's name and caption.
+        // shortcut: a one-shot reader finds only a table's previewed cells; the engine's own list
+        // (`navigationEntries`) reads them all. Carry the full text in the preview if that reader
+        // ever shows long tables.
+        text = own.isEmpty ? block.preview?.navigationText ?? own : own
         runs =
             block.hasInlineObjects
             // Every chip stays a chip — a page link, a mention, inline math — so find can map its
@@ -209,12 +214,24 @@ final class NativeDocumentNavigation {
     private func applyHighlight() {
         findHighlight = requestedHighlight.flatMap { match -> NSRange? in
             guard let surface, let entry = entries[match.blockID], !surface.isHidden(blockID: entry.blockID),
+                // A card is one attachment character: a match in its text scrolls to the card and
+                // marks nothing, as a match inside a column does.
+                !isCard(entry.blockID),
                 let textRange = entry.displayedRange(
                     of: match.range, titleForDocument: documentTitle ?? { _ in nil })
             else { return nil }
             return surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: textRange)
         }
         textView?.findHighlight = findHighlight
+    }
+
+    /// `blockID` is drawn as one attachment character (a table, media, math or an unknown node),
+    /// so it has no characters a tint could mark.
+    private func isCard(_ blockID: String) -> Bool {
+        guard let surface, let position = surface.rangeIndex.position(for: blockID),
+            surface.blocks.indices.contains(position)
+        else { return false }
+        return AttributedDocumentProjection.isPlaceholder(surface.blocks[position])
     }
 
     /// The classic rules read markdown: a heading's literal text is escaped so
@@ -395,6 +412,57 @@ extension NativeTextView {
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
     }
 
+    /// What the person is looking at, to hold still while a rotation, a resize, a text size or rows
+    /// that appear re-lay the text: the caret while typing, else the words at the top of the screen.
+    enum ReadingPlace: Equatable {
+        case caret
+        /// A block, and how far into it (0...1) the top edge of the screen falls: a long paragraph
+        /// must not jump back to its first line.
+        case block(String, fraction: CGFloat)
+    }
+
+    /// Nil while the page's header is still in view: the top of the page is its own place.
+    func readingPlace() -> ReadingPlace? {
+        if isFirstResponder { return .caret }
+        let y = contentOffset.y + visibleTopInset - textContainerInset.top
+        guard y >= 0, bounds.width > 0,
+            let fragment = textLayoutManager?.textLayoutFragment(for: CGPoint(x: 0, y: y + 1)) as? NativeBlockFragment,
+            let blockID = fragment.blockID
+        else { return nil }
+        let frame = fragment.layoutFragmentFrame
+        guard frame.height > 0 else { return .block(blockID, fraction: 0) }
+        return .block(blockID, fraction: min(max((y - frame.minY) / frame.height, 0), 1))
+    }
+
+    func restore(_ place: ReadingPlace, surface: NativeTextSurface) {
+        layoutIfNeeded()
+        switch place {
+        case .caret:
+            // Heights above the caret are estimates until the viewport reaches it: show, then re-show.
+            for _ in 0..<3 {
+                guard let end = selectedTextRange?.end else { return }
+                let caret = caretRect(for: end).insetBy(dx: 0, dy: -DocsSpacing.spaceBase)
+                guard let y = Self.revealOffset(for: caret, in: self), abs(contentOffset.y - y) >= 0.5 else { return }
+                setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: false)
+                layoutIfNeeded()
+            }
+        case .block(let blockID, let fraction):
+            guard scroll(toBlock: blockID, surface: surface), let layout = textLayoutManager,
+                let content = layout.textContentManager, let entry = surface.rangeIndex.entry(for: blockID),
+                let location = content.location(content.documentRange.location, offsetBy: entry.range.location),
+                let frame = layout.textLayoutFragment(for: location)?.layoutFragmentFrame
+            else { return }
+            let top = -adjustedContentInset.top
+            let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
+            let y = frame.minY + fraction * frame.height + textContainerInset.top - visibleTopInset
+            setContentOffset(CGPoint(x: contentOffset.x, y: min(max(y, top), bottom)), animated: false)
+            layoutIfNeeded()
+        }
+    }
+
+    /// The bars over the text. `contentInset` is the page header's room, which scrolls away.
+    private var visibleTopInset: CGFloat { adjustedContentInset.top - contentInset.top }
+
     /// The text offsets TextKit holds in its viewport: everything an overlay may place, and all a
     /// layout pass needs to ask about. Nil before the first layout.
     var visibleTextRange: NSRange? {
@@ -405,5 +473,24 @@ extension NativeTextView {
         let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
         guard start != NSNotFound, end != NSNotFound, end >= start else { return nil }
         return NSRange(location: start, length: end - start)
+    }
+}
+
+extension NativeBlockPreview {
+    /// What find reads for a card, bounded as the preview itself is (`Limits`): a table's cells,
+    /// a media or file block's name and caption, an image's alt (its caption, else its name).
+    fileprivate var navigationText: String {
+        switch self {
+        case .table(let cells, _, _):
+            return cells.flatMap { $0 }.joined(separator: "\n")
+        case .image(_, let alt, _, _):
+            return alt
+        case .video(_, let label, let caption, _):
+            return caption.isEmpty || caption == label ? label : "\(label)\n\(caption)"
+        case .file(_, let name, _, let caption):
+            return caption.isEmpty || caption == name ? name : "\(name)\n\(caption)"
+        default:
+            return ""
+        }
     }
 }

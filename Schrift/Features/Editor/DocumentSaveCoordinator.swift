@@ -261,19 +261,48 @@ final class DocumentSaveCoordinator {
     @ObservationIgnored
     var onDocumentMigrated: (@MainActor (Document?) -> Void)?
 
-    /// Fired when a save that **`runSyncPass` replayed** has landed its content on the server.
+    /// Landed saves a list showing documents can be stale for — see
+    /// `observeListsOutdatedByLandedSave`.
     ///
-    /// Why this and not a counter bumped by every `finish`: the replay's pushes are
-    /// unstructured `start` tasks that usually outlive `syncPendingDrafts()`, so a list that
-    /// reloads when the pass returns still reads the pre-push server state and re-caches it
-    /// (old titles and order for documents edited offline). Firing on the landing is the
-    /// first moment a refetch can see the edit. Scoped to replayed pushes (`replayedPushes`)
-    /// so ordinary editor autosaves, which fire on every pause in typing, cause no list churn.
-    ///
-    /// `@ObservationIgnored` and fired last in `finish`, on the same terms as
-    /// `onDocumentMigrated`.
+    /// Fired last in `finish`, on the same terms as `onDocumentMigrated`.
     @ObservationIgnored
-    var onReplayedPushLanded: (@MainActor () -> Void)?
+    private var listsOutdatedObservers: [ObjectIdentifier: ListsOutdatedObserver] = [:]
+
+    /// Subscribe to landed saves the lists cannot see for themselves.
+    ///
+    /// Why a landing and not a counter bumped when the pass or the editor returns: a replay's
+    /// pushes are unstructured `start` tasks that usually outlive `syncPendingDrafts()`, so a
+    /// list that reloads when the pass returns still reads the pre-push server state and
+    /// re-caches it (old titles and order for documents edited offline). Firing on the landing
+    /// is the first moment a refetch can see the edit.
+    ///
+    /// Fires for a replayed push (`replayedPushes`), for a **confirmed** save that changed the
+    /// title the server is known to hold (`knownServerTitles` — the lists are fetched when the
+    /// editor's path shrinks or the selection moves, which is before its queued title save lands,
+    /// and nothing reloads after it), and for any landing on a page with **no open editor**, which
+    /// nothing else would ever tell. An ordinary autosave of an open page that keeps its title
+    /// fires nothing: that would churn every list on every pause in typing.
+    ///
+    /// A fan-out, unlike `onDocumentMigrated`: Home and the Shared list hold their own arrays of
+    /// the same documents, so a single closure would let the second subscriber silently replace
+    /// the first. Owners are held weakly and pruned on the next announcement, for the reason
+    /// `observeDocumentDeleted` states; keyed on identity, so re-registering replaces rather than
+    /// duplicates.
+    func observeListsOutdatedByLandedSave(_ owner: AnyObject, _ handler: @escaping @MainActor () -> Void) {
+        listsOutdatedObservers = listsOutdatedObservers.filter { $0.value.owner != nil }
+        listsOutdatedObservers[ObjectIdentifier(owner)] = ListsOutdatedObserver(owner: owner, handler: handler)
+    }
+
+    /// Test seam: that the pruning really prunes.
+    var listsOutdatedObserverCountForTesting: Int { listsOutdatedObservers.count }
+
+    func announceListsOutdatedByLandedSave() {
+        listsOutdatedObservers = listsOutdatedObservers.filter { $0.value.owner != nil }
+        // A snapshot: a handler may re-enter this coordinator, and one that registered or dropped
+        // an observer would otherwise mutate the collection being walked.
+        let observers = listsOutdatedObservers.values
+        for observer in observers { observer.handler() }
+    }
 
     /// Documents whose newest enqueue came from `runSyncPass`'s `.push`. Consumed by `finish`
     /// (success or not, so a stale entry cannot make a later autosave look like a replay).
@@ -5961,10 +5990,21 @@ final class DocumentSaveCoordinator {
         inFlight[documentID] = nil
         inFlightContent[documentID, owner: owner] = nil
         let wasReplayedPush = replayedPushes.remove(documentID) != nil
+        // What the server was known to hold, read before the success path records the title this
+        // save just wrote. Nil (the first save since launch) counts as changed: once per page.
+        let titleBeforeSave = knownServerTitles[documentID, in: session]
+        // A landing the lists cannot see for themselves: a replayed push, a confirmed save that
+        // changed the title, or any landing on a page with no editor open. An ordinary
+        // autosave of an open page that keeps its title changes nothing a list shows.
+        let listsAreOutdated =
+            contentLanded
+            && (wasReplayedPush
+                || (error == nil && titleBeforeSave != save.title)
+                || !hasOpenEditor(documentID: documentID))
         // Fired from every exit below (the early returns included) once the content is known to
         // be on the server; `defer` keeps it last, after state has settled.
         defer {
-            if wasReplayedPush, contentLanded { onReplayedPushLanded?() }
+            if listsAreOutdated { announceListsOutdatedByLandedSave() }
         }
         var shouldEvictCleanReplicas = false
         defer {
@@ -6211,6 +6251,13 @@ struct AccountScoped<Value> {
 private struct DocumentDeletedObserver {
     weak var owner: AnyObject?
     let handler: @MainActor (UUID) -> Void
+}
+
+/// A weakly-held subscriber to landed saves a list can be stale for — see
+/// `DocumentSaveCoordinator.observeListsOutdatedByLandedSave`.
+private struct ListsOutdatedObserver {
+    weak var owner: AnyObject?
+    let handler: @MainActor () -> Void
 }
 
 /// A landed move, as the surfaces holding the document hear about it.

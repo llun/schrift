@@ -63,11 +63,12 @@
   - Home's circular create action uses a Material Symbols template `Image`
     and `.buttonBorderShape(.circle)`. A `MaterialSymbol` text label is sized
     as a wider text action by the native toolbar, making its glass surface oval.
-  - **Independent navigation per primary tab.** Compact Home and Shared own
-    separate `NavigationPath`s; Profile owns its account stack. Regular-width
-    Home owns a `NavigationSplitView` with inline sidebar search.
-  - Home's compact search affordance pushes `HomeRoute.search` onto `docsPath`.
-    Search results push `DocumentEditorRoute` onto that same path: Back returns
+  - **Independent navigation per primary tab.** Home and Shared each own
+    one path in the shell; Profile owns its account stack. Regular width shows a
+    `NavigationSplitView` with inline sidebar search, whose selection is that path's last page, so
+    the open page survives a change of width.
+  - Home's compact search affordance pushes `HomeRoute.search` onto `docsPath`
+    with its field focused. Search results push onto that same path: Back returns
     to Search, then Home. Retain the shell-owned `SearchViewModel` so the query,
     results and recent terms survive navigation and tab switches.
   - Search uses `.searchable` with `.navigationBarDrawer(displayMode: .always)`;
@@ -80,11 +81,14 @@
     with no debounce, off the main actor and cancelled with the task; the server is
     asked after the debounce and `mergeSearchResults` shows its rows in its order, then
     the on-device matches it did not return under an "On this device" label (deduped by
-    id). The index is only `DocumentCacheStore.documents(fetchedFor: <signed-in user>)`
+    id). The index is `DocumentCacheStore.documents(fetchedFor: <signed-in user>)` only
     (lists stamped for another account or unstamped never appear; nothing without a
-    known account) plus `DocumentChildrenCacheStore.children(ofParents:)` of exactly
-    those documents, with `DocumentContentCacheStore` body text attached only to
-    documents so listed. Matching is `searchQueryTerms`/`searchTextContains` from
+    known account), the pages created here that have not synced yet
+    (`saveCoordinator.pendingLocalDocuments` — Home merges them in at read time, and no
+    server search can return them), and `DocumentChildrenCacheStore.children(ofParents:)`
+    of those documents, with `DocumentContentCacheStore` body text attached only to
+    documents so listed; entries are deduped by id. Matching is
+    `searchQueryTerms`/`searchTextContains` from
     `DocHighlight.swift` (every term must appear in the title, excerpt or body), ranked
     title matches first, then recency. Offline the server's retained rows are ignored,
     no request is made, and the banner says results are from this device only; results

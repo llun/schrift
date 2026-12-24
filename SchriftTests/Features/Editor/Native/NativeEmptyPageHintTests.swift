@@ -179,7 +179,7 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             showsStandaloneChrome: false, footerContent: { AnyView(Color.clear.frame(height: 120)) },
             externalIsEditing: false, onRequestEdit: {})
         let host = UIHostingController(rootView: editor.environment(LocalizationStore(userDefaults: defaults)))
-        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 120, height: 700))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 110, height: 700))
         window.rootViewController = host
         window.isHidden = false
         defer { window.isHidden = true }
@@ -274,6 +274,23 @@ final class NativeEmptyPageHintTests: NativeEditingTestCase {
             return controller.headerMeasureCount > headerAfterMount
                 && textView.contentInset.top > topInsetBeforeGrow + 40
         }
+
+        // Every keystroke updates the accessories: while typing, only a change of height measures.
+        textView.isEditable = true
+        XCTAssertTrue(textView.becomeFirstResponder())
+        controller.view.layoutIfNeeded()
+        let headerBeforeTyping = controller.headerMeasureCount
+        controller.updateAccessories(
+            header: AnyView(GrowingHeaderView(model: headerModel)),
+            footer: AnyView(Text("Subpages").frame(height: 80)), onScrollInteraction: nil)
+        XCTAssertEqual(controller.headerMeasureCount, headerBeforeTyping)
+        let topInsetBeforeTyping = textView.contentInset.top
+        headerModel.height = 220
+        await waitUntil(timeout: 5) {
+            controller.view.layoutIfNeeded()
+            return textView.contentInset.top > topInsetBeforeTyping + 40
+        }
+        textView.resignFirstResponder()
 
         // Width change re-measures both header and footer.
         let headerBeforeResize = controller.headerMeasureCount

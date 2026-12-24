@@ -344,6 +344,28 @@ final class NativeBlockReorderTests: NativeEditingTestCase {
             NativeBlockDropTarget(destination: .after("loader"), depth: 0))
     }
 
+    /// The block menu, the keyboard's Block submenu and VoiceOver's custom actions all move
+    /// through one call: a move is spoken with its own label once the engine applied it, and a
+    /// refused move says nothing.
+    func testAMoveIsAnnouncedOnlyOnceTheEngineAppliedIt() async throws {
+        let harness = try await makeHarness([paragraph("a", "Alpha"), paragraph("b", "Bravo")])
+        addTeardownBlock { await harness.close() }
+        var spoken: [String] = []
+        harness.input.postAnnouncement = { spoken.append($0) }
+
+        // "b" is the last block: the move is refused, and stays silent.
+        try caret(harness, "b", 0)
+        let refused = await harness.run { harness.input.performBlockAction(.moveDown) }
+        XCTAssertFalse(refused)
+        XCTAssertEqual(spoken, [], "a refused move is silent")
+
+        let moved = await harness.run { harness.input.performBlockAction(.moveUp) }
+        XCTAssertTrue(moved)
+        XCTAssertEqual(ids(harness.session), ["b", "a"])
+        XCTAssertEqual(spoken, [try XCTUnwrap(NativeEditorLabels().blockActions[.moveUp])])
+        try await assertConsistent(harness, localCommands: 1)
+    }
+
     // MARK: - Engine & Coordinator: Multi-Block Moves, Nesting, Subtrees & Selection
 
     func testMoveDownAndUpAcrossSeveralBlocksPreservesPayloadAndSelection() async throws {

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SearchScreen: View {
+    @FocusState private var isSearchFocused: Bool
+    @State private var hasOfferedFocus = false
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: SearchViewModel
     let serverHost: String
@@ -80,6 +82,14 @@ struct SearchScreen: View {
             text: $viewModel.query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: loc[.search_placeholder]
         )
+        .searchFocused($isSearchFocused)
+        // Home's shortcut is drawn as a field, so tapping it means typing. A kept query is
+        // results to return to: the keyboard stays away, as it does coming back from a document.
+        .task {
+            guard !hasOfferedFocus else { return }
+            hasOfferedFocus = true
+            if viewModel.query.isEmpty { isSearchFocused = true }
+        }
         // On-device matching folds case and diacritics with the same locale the rows highlight with.
         .onChange(of: loc.locale, initial: true) {
             viewModel.locale = loc.locale
@@ -236,13 +246,14 @@ struct SearchScreen: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: DocsSpacing.space2xs) {
+        let wording = searchEmptyWording(query: trimmedQuery, loc: loc)
+        return VStack(spacing: DocsSpacing.space2xs) {
             MaterialSymbol(.search_off, size: 44)
                 .foregroundStyle(theme.colors.gray300)
-            Text(loc[.search_empty_title])
+            Text(wording.title)
                 .font(DocsFont.headline)
                 .foregroundStyle(theme.colors.textPrimary)
-            Text(loc.format(.search_empty_body, trimmedQuery))
+            Text(wording.body)
                 .font(DocsFont.subhead)
                 .foregroundStyle(theme.colors.textTertiary)
                 .multilineTextAlignment(.center)
@@ -286,6 +297,8 @@ struct SearchScreen: View {
                     pinned: document.isFavorite,
                     reach: document.linkReach,
                     date: documentRowDate(document, locale: loc.locale),
+                    offlineAvailable: viewModel.availability.isOffline && viewModel.opensOffline(document.id),
+                    pendingSync: viewModel.isLocalDocument(document),
                     pendingDelete: viewModel.isDeletePending(document),
                     excerpt: document.excerpt,
                     pageCount: document.numchild,
@@ -347,6 +360,18 @@ func searchResultsCountLabel(_ count: Int, loc: LocalizationStore) -> String {
     loc.plural(
         count, one: .search_results_one, other: .search_results_other,
         two: .search_results_two, few: .search_results_few)
+}
+
+/// What a search with no matches says, shared by Search and the sidebar's inline field: the same
+/// outcome worded the same way, rather than the sidebar falling back on the empty list's wording.
+struct SearchEmptyWording: Equatable {
+    let title: String
+    let body: String
+}
+
+@MainActor
+func searchEmptyWording(query: String, loc: LocalizationStore) -> SearchEmptyWording {
+    SearchEmptyWording(title: loc[.search_empty_title], body: loc.format(.search_empty_body, query))
 }
 
 private struct SearchSessionID: Hashable {

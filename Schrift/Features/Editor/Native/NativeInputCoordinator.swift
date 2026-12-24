@@ -169,6 +169,11 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @ObservationIgnored weak var session: NativeEditorSession?
     /// Durable PR13b media upload coordinator for dropped/pasted media.
     @ObservationIgnored var mediaUploads: NativeMediaUploads?
+    /// VoiceOver's confirmation that a block moved, said only once the engine took the move.
+    /// The same route the drag's drop announcements take; tests collect instead.
+    @ObservationIgnored var postAnnouncement: (String) -> Void = { message in
+        UIAccessibility.post(notification: .announcement, argument: message)
+    }
 
     /// An edit of the user's reached the journal: the session saves, and "Couldn't upload" goes, as
     /// this editor's own notice goes with the next edit (in a column too: it shares the uploads).
@@ -369,6 +374,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     @ObservationIgnored var onExit: (() -> Void)?
     /// Focused source editor (PR14): ⌘Return closes.
     @ObservationIgnored var onDone: (() -> Void)?
+    /// The text just became read-only over a composition: the screen leaves Editing with it, so a
+    /// tap edits again.
+    @ObservationIgnored var onRefusedComposition: (() -> Void)?
     /// Opens the link sheet for `⌘K` / Edit menu link action.
     @ObservationIgnored var onRequestLinkEdit: ((NativeLinkTarget) -> Void)?
     /// When editing a scoped source surface (PR14), identifies `mathBlock`,
@@ -486,6 +494,15 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         let location = text.location + min(max(0, offset), text.length)
         let range = NSRange(location: location, length: max(0, min(length, NSMaxRange(text) - location)))
         asOneKeyboardChange { selection.place(range) }
+    }
+
+    /// Back from the link editor while this surface
+    /// still types: the caret and the keyboard come back where the sheet found them. Called from
+    /// the sheet's own `onDismiss`, never from a SwiftUI update (taking focus there freezes the
+    /// app on iPad).
+    func restoreFocus() {
+        guard canFormat, let view, view.window != nil, !view.isFirstResponder else { return }
+        _ = view.becomeFirstResponder()
     }
 
     /// A block this surface moved or joined away left it (across a column's
@@ -3992,10 +4009,22 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             return applyStructural(id, kind, refusal: nil, keeping: range, retry: retry, readsSelection: true)
         }
         let keeps = [.moveUp, .moveDown, .duplicate].contains(action)
+        // A move is silent on screen: VoiceOver says the move's own name once it applied, and
+        // says nothing when the engine refused it.
+        let announced: String? = action == .moveUp || action == .moveDown ? blockActionLabel(action) : nil
         return applyStructural(
             id, kind, refusal: nil,
             remapping: keeps ? (id, range.location - entry.textRange.location, range.length) : nil, retry: retry,
-            readsSelection: true)
+            readsSelection: true,
+            onSettled: { [weak self] applied in
+                guard applied, let announced else { return }
+                self?.postAnnouncement(announced)
+            })
+    }
+
+    private func blockActionLabel(_ action: NativeBlockAction) -> String {
+        let labels = view?.blockControls.labels ?? NativeEditorLabels()
+        return labels.blockActions[action] ?? action.rawValue
     }
 
     private func blockKind(_ action: NativeBlockAction, _ id: String) -> NativeEditCommand.Kind? {
@@ -4440,5 +4469,6 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         if !isFrozen { noticeKey = .native_editor_marked_unavailable }
         view?.isEditable = false
         view?.resignFirstResponder()
+        onRefusedComposition?()
     }
 }

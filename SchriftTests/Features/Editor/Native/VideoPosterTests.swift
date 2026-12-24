@@ -216,19 +216,19 @@ final class VideoPosterTests: NativeEditingTestCase {
 
         XCTAssertEqual(
             try attachment(harness.session, "shown").content.preview,
-            .video(url: "\(Self.origin)/media/demo.mp4", label: "My Caption", previewWidth: nil)
+            .video(url: "\(Self.origin)/media/demo.mp4", label: "My Caption", caption: "My Caption", previewWidth: nil)
         )
         XCTAssertEqual(
             try attachment(harness.session, "defaultPreview").content.preview,
-            .video(url: "\(Self.origin)/media/noflag.mp4", label: "noflag.mp4", previewWidth: nil)
+            .video(url: "\(Self.origin)/media/noflag.mp4", label: "noflag.mp4", caption: "", previewWidth: nil)
         )
         XCTAssertEqual(
             try attachment(harness.session, "hidden").content.preview,
-            .file(node: "video", name: "hidden.mp4", url: "\(Self.origin)/media/hidden.mp4")
+            .file(node: "video", name: "hidden.mp4", url: "\(Self.origin)/media/hidden.mp4", caption: "")
         )
         XCTAssertEqual(
             try attachment(harness.session, "empty").content.preview,
-            .file(node: "video", name: "pending.mp4", url: "")
+            .file(node: "video", name: "pending.mp4", url: "", caption: "")
         )
     }
 

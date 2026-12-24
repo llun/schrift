@@ -33,6 +33,8 @@ final class ColumnEditorModel: Identifiable {
     var openMedia: NativeMediaRequest?
     /// The focused source block or inline `<math>` editor open in the shown column (PR14).
     var openSource: NativeSourceRequest?
+    /// What the link sheet edits, opened from ⌘K or the Mac's Format > Link in a column.
+    var linkTarget: NativeLinkTarget?
     /// The table the shown column last opened: its caret goes after it.
     @ObservationIgnored var lastTable: String?
     /// The source item the shown column last opened: its caret goes after it.
@@ -89,6 +91,10 @@ final class ColumnEditorModel: Identifiable {
         }
         self.group = group
         columns = sessions
+        for session in sessions {
+            // A refused composition leaves the column read-only, and there is no Edit button here.
+            session.textView.onRequestEdit = { [weak session] in session?.setEditing(true) }
+        }
         relabel()
         if let target, let index = group.columns.firstIndex(where: { $0.id == target.column }) {
             active = index
@@ -141,6 +147,10 @@ final class ColumnEditorModel: Identifiable {
     private func attach(_ columnID: String) async -> NativeEditorSession? {
         guard let session = await document.openColumn(group: groupID, column: columnID) else { return nil }
         session.input?.onExit = { [weak self] in self?.close() }
+        session.input?.onRequestLinkEdit = { [weak self, weak session] target in
+            if let session { self?.activate(session: session) }
+            self?.linkTarget = target
+        }
         session.input?.inlinePickerSource = columnPickerSource()
         session.input?.onMediaDropActivate = { [weak self, weak session] in
             guard let self, let session else { return }
@@ -356,6 +366,7 @@ final class ColumnEditorModel: Identifiable {
         openMedia = nil
         lastSource = nil
         openSource = nil
+        linkTarget = nil
         for session in columns {
             session.textView.resignFirstResponder()
             session.close()
@@ -379,6 +390,14 @@ extension ColumnEditorModel.ColumnAction {
     }
 }
 
+/// The caret rect `NativeInputCoordinator.slashMenuCaretRect` answers, in the text view's visible
+/// space, as it is on screen: through the text view's superview, which shares that space, so the
+/// scroll offset it already took off is not taken off again.
+@MainActor
+func slashMenuAnchorOnScreen(_ caret: CGRect, of textView: UIView) -> CGRect {
+    textView.superview?.convert(caret, to: nil) ?? caret
+}
+
 /// The column editor's SwiftUI screen: the column picker, the shown column's
 /// text, and the document's formatting bar, slash menu and link editor over
 /// the shown column's input.
@@ -393,7 +412,8 @@ struct ColumnEditorScreen: View {
     var inlinePickerSource: NativeInlinePickerSource? = nil
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var onOpenSource: ((NativeSourceRequest) -> Void)? = nil
-    @State private var linkTarget: NativeLinkTarget?
+    /// Where the Mac's slash menu opens, in the shown column's text view.
+    @State private var slashMenuAnchor: CGRect?
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -470,7 +490,24 @@ struct ColumnEditorScreen: View {
                 uploadingBlocks: uploads?.uploadingBlocks ?? [], waitingUploads: uploads?.waitingBlocks ?? [],
                 failedUploads: uploads?.failedBlocks ?? [], documentTitle: documentTitle,
                 onOpenDocument: onOpenDocument ?? model.onOpenDocument,
-                onOpenSource: onOpenSource ?? model.onOpenSource ?? { model.openSource = $0 })
+                onOpenSource: onOpenSource ?? model.onOpenSource ?? { model.openSource = $0 },
+                onSlashMenuCaretChange: { slashMenuAnchor = $0 }
+            )
+            .overlay(alignment: .topLeading) {
+                // The Mac's slash menu opens at the caret it was typed at, as the document's does (B14).
+                if DocsPlatform.isMac, let session = model.activeSession, let input = session.input,
+                    let slash = input.slashMenu, let anchor = slashMenuAnchor
+                {
+                    SlashMenuAtCaret(input: input, slash: slash) { proxy in
+                        let frame = proxy.frame(in: .global)
+                        return slashMenuAnchorOnScreen(anchor, of: session.textView)
+                            .offsetBy(dx: -frame.minX, dy: -frame.minY)
+                    }
+                }
+            }
+            .onChange(of: model.activeSession?.input?.slashMenuQuery) { _, query in
+                slashMenuAnchor = query == nil ? nil : model.activeSession?.input?.slashMenuCaretRect
+            }
         }
         .safeAreaInset(edge: .bottom) {
             if let input = model.activeSession?.input {
@@ -483,24 +520,35 @@ struct ColumnEditorScreen: View {
                         NativeEditorNotice(text: loc[key])
                             .accessibilityIdentifier("nativeEditor.inputNotice")
                     }
-                    GlassEffectContainer(spacing: DocsSpacing.space2xs) {
-                        VStack(spacing: 0) {
-                            if let slash = input.slashMenu {
-                                SlashMenuView(
-                                    query: slash.query, available: input.slashItems,
-                                    highlightedIndex: slash.highlightedIndex
-                                ) { item in
-                                    input.applySlashItem(item)
+                    // The Mac's strip sits under the title bar and its menu at the caret; its picker
+                    // card still docks here, above the keyboard's place.
+                    if !DocsPlatform.isMac {
+                        GlassEffectContainer(spacing: DocsSpacing.space2xs) {
+                            VStack(spacing: 0) {
+                                if let slash = input.slashMenu {
+                                    SlashMenuView(
+                                        query: slash.query, available: input.slashItems,
+                                        highlightedIndex: slash.highlightedIndex
+                                    ) { item in
+                                        input.applySlashItem(item)
+                                    }
+                                    .padding(.horizontal, DocsSpacing.gutter)
+                                    .padding(.bottom, slash.matches.isEmpty ? 0 : DocsSpacing.space2xs)
+                                } else {
+                                    NativeInlinePickerHost(input: input)
                                 }
-                                .padding(.horizontal, DocsSpacing.gutter)
-                                .padding(.bottom, slash.matches.isEmpty ? 0 : DocsSpacing.space2xs)
-                            } else {
-                                NativeInlinePickerHost(input: input)
+                                NativeFormattingBar(input: input) { model.linkTarget = $0 }
                             }
-                            NativeFormattingBar(input: input) { linkTarget = $0 }
                         }
+                    } else if input.slashMenu == nil {
+                        NativeInlinePickerHost(input: input)
                     }
                 }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if DocsPlatform.isMac, let input = model.activeSession?.input {
+                NativeFormattingBar(input: input) { model.linkTarget = $0 }
             }
         }
         .fullScreenCover(
@@ -551,7 +599,7 @@ struct ColumnEditorScreen: View {
                 NativeSourceEditorScreen(
                     document: session, request: request, labels: .document(loc),
                     doneTitle: loc[.editor_action_done], goneTitle: loc[.native_editor_source_gone],
-                    contentSize: uiContentSizeCategory(for: dynamicTypeSize),
+                    contentSize: uiContentSizeCategory(for: dynamicTypeSize), text: { loc[$0] },
                     onClose: {
                         model.lastSource = request
                         model.openSource = nil
@@ -576,7 +624,7 @@ struct ColumnEditorScreen: View {
                 model.openSource = request
             }
         }
-        .nativeLinkEditing($linkTarget, input: model.activeSession?.input, loc: loc)
+        .nativeLinkEditing($model.linkTarget, input: model.activeSession?.input, loc: loc)
     }
 }
 
@@ -600,6 +648,8 @@ private struct ColumnTextHost: UIViewRepresentable {
     let documentTitle: (@MainActor (UUID) -> String?)?
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var onOpenSource: ((NativeSourceRequest) -> Void)? = nil
+    /// The shown column's caret, for the Mac's menu at it.
+    var onSlashMenuCaretChange: ((CGRect?) -> Void)? = nil
 
     func makeUIView(context: Context) -> ColumnTextContainer {
         let container = ColumnTextContainer()
@@ -623,6 +673,10 @@ private struct ColumnTextHost: UIViewRepresentable {
             session.input?.serverOrigin = serverOrigin
             session.input?.mediaUploads = uploads
             session.input?.slashTitle = slashTitle
+            session.input?.onSlashMenuCaretChange = { [weak model, weak session, onSlashMenuCaretChange] rect in
+                guard let session, model?.activeSession === session else { return }
+                onSlashMenuCaretChange?(rect)
+            }
             session.textView.blockControls.observedUploads = uploads
             session.textView.blockControls.isOffline = isOffline
             session.textView.blockControls.uploadingBlocks = uploadingBlocks
@@ -1021,6 +1075,8 @@ extension ColumnTextContainer: UIScrollViewDelegate {
     /// changing height) moves the caret out of the user's way: the pin goes,
     /// so the next layout does not pull the caret back.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        // The Mac's menu sits at the caret on screen: a column scrolled under it moves that caret.
+        shown?.inputCoordinator?.textViewDidLayout()
         guard !placing, !revealing else { return }
         pinnedCaret = nil
     }

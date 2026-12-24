@@ -116,6 +116,8 @@ struct EditorDocumentHeader<Status: View>: View {
     var onOpenShare: (() -> Void)? = nil
     var onConsumeInitialTitleFocus: (() -> Bool)? = nil
     var onTitleFocusChange: ((Bool) -> Void)? = nil
+    /// Return in the title field: a title has no second line, so the caret goes to the body.
+    var onTitleReturn: (() -> Void)? = nil
     @ViewBuilder var status: () -> Status
 
     @Environment(LocalizationStore.self) private var loc
@@ -221,17 +223,22 @@ struct EditorDocumentHeader<Status: View>: View {
 
     @ViewBuilder private var titleView: some View {
         if let onEditTitle {
-            // The placeholder doubles as the field's accessibility label, which
-            // is why this needs none of its own.
             TextField(
                 loc[.common_untitled],
                 text: Binding(
                     get: { displayedTitle },
                     set: { @MainActor in
-                        onEditTitle(splitTitle?.stored(fieldText: $0) ?? $0)
+                        guard let text = titleFieldText(typed: $0, over: displayedTitle) else {
+                            isTitleFocused = false
+                            onTitleReturn?()
+                            return
+                        }
+                        onEditTitle(splitTitle?.stored(fieldText: text) ?? text)
                     }),
                 selection: $titleSelection, axis: .vertical
             )
+            // Otherwise the placeholder names the field, and a titled page's is "Untitled document".
+            .accessibilityLabel(loc[.editor_title_field_a11y])
             .accessibilityIdentifier("editor.header.title")
             .foregroundStyle(theme.colors.textPrimary)
             .focused($isTitleFocused)
@@ -270,6 +277,20 @@ struct EditorDocumentHeader<Status: View>: View {
                 .accessibilityAddTraits(.isHeader)
         }
     }
+}
+
+/// What the title field holds after an edit, or nil when the edit was Return, which leaves the title
+/// as it was (even with all of it selected). Pasted line breaks become spaces.
+func titleFieldText(typed: String, over current: String) -> String? {
+    // A title written elsewhere can hold line breaks already; only a new one is a Return or a paste.
+    guard typed.count(where: \.isNewline) > current.count(where: \.isNewline) else { return typed }
+    let isReturn = typed.indices.contains { index in
+        let (before, after) = (typed[..<index], typed[typed.index(after: index)...])
+        return typed[index].isNewline && typed.count <= current.count + 1
+            && current.hasPrefix(before) && current.hasSuffix(after)
+    }
+    return isReturn
+        ? nil : typed.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).joined(separator: " ")
 }
 
 #Preview {

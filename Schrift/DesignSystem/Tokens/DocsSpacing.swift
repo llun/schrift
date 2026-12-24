@@ -1,4 +1,5 @@
 import CoreGraphics
+import UIKit
 
 enum DocsSpacing {
     // Design scale (4px base unit)
@@ -29,8 +30,9 @@ enum DocsSpacing {
     static let controlHeight = controlHeight(mac: DocsPlatform.isMac)
     static func controlHeight(mac: Bool) -> CGFloat { mac ? 32 : rowMinHeight }
 
-    /// Widest a settings column (Profile, Account) grows, gutters included: a wide window or
-    /// iPad detail column centres it rather than pushing each row's value ~1000pt from its label.
+    /// Widest a settings column (Profile, Account, Attachments, Connect) grows, gutters included: a
+    /// wide window or iPad detail column centres it (`chromeColumn`) rather than pushing each
+    /// row's value ~1000pt from its label.
     static let settingsColumnMaxWidth: CGFloat = 640
 
     /// The Mac's reading column: an open document's text is at most this wide, centred in the
@@ -51,4 +53,7 @@ enum DocsPlatform {
     #else
         static let isMac = false
     #endif
+
+    /// A keyboard is usual here and Return has nothing to uncover: the Mac and the iPad.
+    @MainActor static var returnActs: Bool { isMac || UIDevice.current.userInterfaceIdiom == .pad }
 }

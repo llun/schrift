@@ -261,6 +261,18 @@ final class SearchViewModel {
         actions.isLocalDocument(document.id)
     }
 
+    /// Whether the document opens with no connection, as Home's rows ask. Each answer is read from
+    /// disk once, and asked again on the next search or visit.
+    func opensOffline(_ documentID: UUID) -> Bool {
+        if let known = offlineAnswers[documentID] { return known }
+        let answer =
+            contentCache.hasContent(for: documentID)
+            || saveCoordinator?.hasLocalReplica(documentID: documentID) == true
+        offlineAnswers[documentID] = answer
+        return answer
+    }
+    @ObservationIgnored private var offlineAnswers: [UUID: Bool] = [:]
+
     /// Whether deleting this row also throws away sub-pages that exist nowhere else, so the
     /// confirmation can say so.
     func hasLocalSubpages(_ document: Document) -> Bool {
@@ -294,6 +306,7 @@ final class SearchViewModel {
 
     /// `signInGeneration` is the session the screen loads for (nil keeps the last one reported).
     func loadQuickAccess(signInGeneration: Int? = nil) async {
+        offlineAnswers = [:]
         if let signInGeneration { self.signInGeneration = signInGeneration }
         let session = self.signInGeneration
         quickAccessGeneration += 1
@@ -343,6 +356,7 @@ final class SearchViewModel {
     /// another account signed in. The server's answer is the session's (`signInGeneration`, nil
     /// keeps the last one reported), so it is kept when the session's id is learned meanwhile.
     func search(signInGeneration: Int? = nil) async {
+        offlineAnswers = [:]
         if let signInGeneration { self.signInGeneration = signInGeneration }
         let session = self.signInGeneration
         searchGeneration += 1
@@ -560,13 +574,18 @@ final class SearchViewModel {
 
     /// The documents on this device that `owner` is known to see: Home's cached lists, but only
     /// those a fetch for that account wrote (`documents(fetchedFor:)` — none when the account is
-    /// not known yet or the list was never stamped), and the cached sub-pages of exactly those
-    /// documents. Neither cache is cleared on sign-out, so reading them any other way would
-    /// search the previous user's titles for the next one.
+    /// not known yet or the list was never stamped), the pages it created here that have not
+    /// synced yet (no server search can return those), and the cached sub-pages of all of them.
+    /// Neither cache is cleared on sign-out, so reading them any other way would search the
+    /// previous user's titles for the next one. `localSearchEntries` keeps one row per id, so an
+    /// id named twice is searched once.
     private func localSearchDocuments(owner: UUID?) -> [Document] {
         guard let owner else { return [] }
         let lists = listCache.documents(fetchedFor: owner)
-        return lists + childrenCache.children(ofParents: Set(lists.map(\.id)))
+        let documents =
+            lists + (saveCoordinator?.pendingLocalDocuments(parentID: nil, currentUserID: owner) ?? [])
+            + (saveCoordinator?.pendingLocalDocumentsByParent(currentUserID: owner).values.flatMap { $0 } ?? [])
+        return documents + childrenCache.children(ofParents: Set(documents.map(\.id)))
     }
 
     func recordSearch() {

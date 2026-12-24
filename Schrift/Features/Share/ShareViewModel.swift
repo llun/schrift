@@ -3,6 +3,16 @@ import Foundation
 @MainActor
 @Observable
 final class ShareViewModel {
+    /// How a member removal ended, for the two cases the sheet has to act on itself.
+    enum MemberRemovalOutcome: Equatable {
+        /// Anyone's row but this account's: the members were reloaded, nothing else to do.
+        case removed
+        /// This account removed **itself**. The sheet and the page close either way; the page's
+        /// copy is kept only while a link still opens it, since the access row was its own way in.
+        case removedSelf(pageIsStillReadable: Bool)
+        case failed
+    }
+
     var members: [ShareMember] = []
     var linkReach: LinkReach
     var linkRole: LinkRole?
@@ -10,6 +20,9 @@ final class ShareViewModel {
     var searchResults: [UserSearchResult] = []
     var isLoading = false
     var errorKey: L10nKey?
+    /// A change is on its way to the server: the sheet's controls wait, so a second tap cannot
+    /// race the first and the old value is not mistaken for a refusal.
+    private(set) var isSaving = false
 
     /// Whether the members section has a count to show: only once a load has read the list, so
     /// "Shared with 0 people" never stands for a list still loading or one that failed to load.
@@ -31,6 +44,7 @@ final class ShareViewModel {
             && errorKey != .share_error_search
     }
     private var hasLoadedMembers = false
+    private var hasChangedLink = false
     /// The trimmed query whose search last completed successfully; reset whenever a new search
     /// starts, clears or fails so a newer text never inherits an older query's empty state.
     private var completedSearchQuery: String?
@@ -91,6 +105,8 @@ final class ShareViewModel {
     }
 
     func invite(user: UserSearchResult, role: DocumentRole) async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             _ = try await client.createAccess(documentID: documentID, userID: user.id, role: role)
             searchQuery = ""
@@ -103,6 +119,8 @@ final class ShareViewModel {
     }
 
     func updateRole(accessID: UUID, role: DocumentRole) async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             _ = try await client.updateAccess(documentID: documentID, accessID: accessID, role: role)
             await load()
@@ -111,7 +129,9 @@ final class ShareViewModel {
         }
     }
 
-    func removeMember(_ member: ShareMember) async {
+    func removeMember(_ member: ShareMember, currentUserID: UUID?) async -> MemberRemovalOutcome {
+        isSaving = true
+        defer { isSaving = false }
         do {
             switch member {
             case .access(let access):
@@ -119,13 +139,34 @@ final class ShareViewModel {
             case .invitation(let invitation):
                 try await client.deleteInvitation(documentID: documentID, invitationID: invitation.id)
             }
-            await load()
         } catch {
             errorKey = .share_error_remove_member
+            return .failed
         }
+        // **Removing this account's own access takes the page with it**, so the member list it
+        // would reload next is refused — an error over a sheet for a page that is already gone.
+        // The sheet closes instead, and the presenter leaves the page the way a deletion does
+        // when there is nothing left to read. A page still readable by link (organisation or
+        // public reach) closes too, since the open screen holds the old rights, but keeps its copy.
+        guard shareMemberIsCurrentUser(member, currentUserID: currentUserID) else {
+            await load()
+            return .removed
+        }
+        return .removedSelf(pageIsStillReadable: linkReach != .restricted)
+    }
+
+    /// The link access of the page's list row, or the server's, read when the page opened. An answer asked for before a change
+    /// made here can land after it, so once the link was changed here the change stands.
+    func adoptServerLink(reach: LinkReach, role: LinkRole?) {
+        guard !hasChangedLink else { return }
+        linkReach = reach
+        linkRole = role
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
+        isSaving = true
+        hasChangedLink = true
+        defer { isSaving = false }
         if errorKey == .share_error_update_link { errorKey = nil }
         do {
             let result = try await client.setLinkConfiguration(documentID: documentID, linkReach: reach, linkRole: role)

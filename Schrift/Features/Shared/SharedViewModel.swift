@@ -133,6 +133,23 @@ final class SharedViewModel {
         saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
             self?.dropDeletedDocument(documentID)
         }
+        // A save landed that this list cannot see for itself — a replayed push, a rename that
+        // reached the server after the list was fetched, a page closed before its save did — so
+        // the rows are stale. Re-read them straight away when they are on screen (the Mac
+        // sidebar keeps this list beside the editor); otherwise the mark alone is enough, since
+        // the next appearance fetches regardless of the freshness window.
+        saveCoordinator?.observeListsOutdatedByLandedSave(self) { [weak self] in
+            guard let self else { return }
+            self.markListStale()
+            guard self.isOnScreen else { return }
+            // One reload for a burst of replayed saves, as Home does.
+            self.landedSaveReload?.cancel()
+            self.landedSaveReload = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                await self?.load()
+            }
+        }
 
         if let withMe = self.cache.loadSharedWithMeDocuments() {
             // Not `reseededSession(for:)`, which reads observed state: this initializer runs in a
@@ -146,6 +163,10 @@ final class SharedViewModel {
             hasLoaded = true
         }
     }
+
+    /// Set by the screen: a landed save reloads only a list somebody is looking at.
+    @ObservationIgnored var isOnScreen = false
+    @ObservationIgnored private var landedSaveReload: Task<Void, Never>?
 
     /// The sign-in rows re-seeded from the cache belong to: a stamped cache keeps its account; an
     /// unstamped one owns nothing (epoch -1), unless it is the very rows already on screen, which

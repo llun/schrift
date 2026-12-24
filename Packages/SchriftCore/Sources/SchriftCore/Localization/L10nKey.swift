@@ -9,6 +9,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case common_retry = "common.retry"
     case common_close = "common.close"  // "Close" — sheet close-button accessibility label
     case common_untitled = "common.untitled_document"
+    case editor_title_field_a11y = "editor.title_field_a11y"  // "Title": the page title field's name
     case common_profile = "common.profile"  // "Profile"
     case common_clear_search = "common.clear_search"  // "Clear search"
     case common_you = "common.you"  // "(you)" — suffix after the current user's name
@@ -34,7 +35,6 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case home_search_documents = "home.search_documents"  // "Search documents"
     case home_section_pinned = "home.section.pinned"  // "Pinned"
     case home_section_recent = "home.section.recent"  // "Recent"
-    case home_results = "home.results"  // "Results"
     case home_empty_title = "home.empty.title"  // "No documents yet"
     case home_empty_body = "home.empty.body"  // "Documents you create or that are shared with you will appear here."
     case watch_empty_body = "watch.empty.body"  // "Open Schrift on your iPhone to sync documents."
@@ -207,6 +207,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case share_copy_link = "share.copy_link"  // "Copy link"
     case share_change_role = "share.change_role"  // "Change role"
     case share_remove = "share.remove"  // "Remove"
+    case share_remove_confirm_title = "share.remove_confirm_title"  // "Remove %@?"
+    case share_remove_self_message = "share.remove_self_message"  // shown when removing yourself
     case share_link_access = "share.link_access"  // "Link access"
     case share_reach_authenticated = "share.reach.authenticated"  // "Anyone in the organization"
     case share_reach_public = "share.reach.public"  // "Anyone with the link"
@@ -631,7 +633,6 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case pages_close = "pages.close"  // "Close pages"
     case pages_expand = "pages.expand"  // "Expand"
     case pages_collapse = "pages.collapse"  // "Collapse"
-    case pages_new = "pages.new"  // "New page"
     case pages_empty = "pages.empty"
     case pages_error_load = "pages.error_load"
     case pages_error_create = "pages.error_create"

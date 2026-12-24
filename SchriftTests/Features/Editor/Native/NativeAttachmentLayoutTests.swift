@@ -172,6 +172,12 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
                 as? NativeBlockAttachment, "\(id) is an attachment")
     }
 
+    /// The footnote line an image's caption adds under its picture.
+    private func captionLine(_ traits: UITraitCollection) -> CGFloat {
+        NativeAttachmentLayout.lineGap
+            + NativeAttachmentLayout.line(NativeAttachmentLayout.detailFont(traits))
+    }
+
     private func realized(_ session: NativeEditorSession, _ id: String) -> NativeAttachmentView? {
         session.textView.blockControls.visibleAttachmentViews.first { $0.content.blockID == id }
     }
@@ -263,14 +269,22 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
 
         func preview(_ id: String) throws -> NativeBlockPreview { try attachment(session, id).content.preview }
         XCTAssertEqual(
-            try preview("img"), .image(url: "\(Self.origin)/media/photo.png", alt: "A red flower", previewWidth: nil))
+            try preview("img"),
+            .image(
+                url: "\(Self.origin)/media/photo.png", alt: "A red flower", caption: "A red flower",
+                previewWidth: nil))
         XCTAssertEqual(
             try preview("vid"),
-            .video(url: "\(Self.origin)/media/clip.mp4", label: "clip.mp4", previewWidth: nil))
-        XCTAssertEqual(try preview("aud"), .file(node: "audio", name: "roar.mp3", url: "\(Self.origin)/media/roar.mp3"))
+            .video(url: "\(Self.origin)/media/clip.mp4", label: "clip.mp4", caption: "", previewWidth: nil))
         XCTAssertEqual(
-            try preview("fil"), .file(node: "file", name: "notes.txt", url: "\(Self.origin)/media/notes.txt"))
-        XCTAssertEqual(try preview("doc"), .file(node: "pdf", name: "paper.pdf", url: "\(Self.origin)/media/paper.pdf"))
+            try preview("aud"),
+            .file(node: "audio", name: "roar.mp3", url: "\(Self.origin)/media/roar.mp3", caption: ""))
+        XCTAssertEqual(
+            try preview("fil"),
+            .file(node: "file", name: "notes.txt", url: "\(Self.origin)/media/notes.txt", caption: ""))
+        XCTAssertEqual(
+            try preview("doc"),
+            .file(node: "pdf", name: "paper.pdf", url: "\(Self.origin)/media/paper.pdf", caption: ""))
         guard case .table(let cells, let rows, let columns) = try preview("tbl") else {
             return XCTFail("the table previews as a table")
         }
@@ -373,6 +387,37 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         }
     }
 
+    /// Nothing is cut off without saying so: a column with more blocks than the card shows ends in
+    /// "… more", and a long source line is cut at its end instead of wrapping out of the card.
+    func testCardsSayWhenTheyShowOnlyPart() async throws {
+        let long = String(repeating: "a_{i} + ", count: 30)
+        let harness = try await makeHarness(
+            state: try state(
+                [paragraph("intro", "Intro"), block("mathBlock", "math", text: "\(long)\n\n\(long)")],
+                inserting: [
+                    (after: "intro", node: columns("cols", [["One", "Two", "Three", "Four", "Five"], ["Only"]]))
+                ]))
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        func labels(in view: UIView) -> [UILabel] {
+            view.subviews.flatMap { ($0 as? UILabel).map { [$0] } ?? labels(in: $0) }
+        }
+        let more = harness.session.surface.labels.tableMore
+        let columnsCard = try XCTUnwrap(realized(harness.session, "cols"))
+        XCTAssertEqual(labels(in: columnsCard).compactMap(\.text), ["One", "Two", "Three", more, "Only"])
+        XCTAssertTrue(try XCTUnwrap(columnsCard.accessibilityValue).contains(more))
+
+        let math = try XCTUnwrap(realized(harness.session, "math"))
+        math.layoutIfNeeded()
+        let lines = labels(in: math)
+        XCTAssertEqual(lines.count, 4, "the heading and three source lines, the blank one included")
+        for line in lines {
+            XCTAssertEqual(line.numberOfLines, 1)
+            XCTAssertTrue(math.bounds.insetBy(dx: 0, dy: -0.5).contains(line.convert(line.bounds, to: math)))
+        }
+    }
+
     /// An image download refreshes its card's height immediately to the decoded
     /// aspect ratio (S2-consistent), shifts blocks below without moving
     /// `contentOffset`, writes zero Yjs/journal entries, never enters a reload
@@ -387,8 +432,12 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         let window = try host(harness.view, height: 900)
         defer { window.isHidden = true }
 
+        // "img" has a caption, which is the footnote line under its picture.
+        let caption = captionLine(session.surface.traits)
         let before = try attachment(session, "img")
-        XCTAssertEqual(before.content.size.height, NativeAttachmentLayout.placeholderImageHeight, "no ratio known yet")
+        XCTAssertEqual(
+            before.content.size.height, NativeAttachmentLayout.placeholderImageHeight + caption,
+            "no ratio known yet, the caption already counted")
         let view = try XCTUnwrap(realized(session, "img"))
         let below = try fragmentFrame(session, "vid")
         let offset = harness.view.contentOffset
@@ -396,7 +445,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         harness.view.layoutIfNeeded()
 
         let usable = session.surface.attachmentGeometry.usableWidth
-        let expectedHeight = ceil(usable / 2)
+        let expectedHeight = ceil(usable / 2) + caption
         XCTAssertEqual(log.urls, [URL(string: "\(Self.origin)/media/photo.png")!], "same origin loads on render")
         let refreshedAttachment = try attachment(session, "img")
         XCTAssertEqual(refreshedAttachment.content.size.width, usable)
@@ -409,7 +458,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(log.urls.count, 1, "no reload loop")
         XCTAssertEqual(
             try fragmentFrame(session, "vid").minY - below.minY,
-            expectedHeight - NativeAttachmentLayout.placeholderImageHeight,
+            expectedHeight - (NativeAttachmentLayout.placeholderImageHeight + caption),
             accuracy: 0.5,
             "the block below shifts by the exact height delta")
         XCTAssertEqual(harness.view.contentOffset, offset, "visible card expands in place")
@@ -424,7 +473,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(session.surface.attachmentGeometry.width, usable320.rounded(.down))
         let after = try attachment(session, "img")
         XCTAssertEqual(after.content.size.width, usable320.rounded(.down))
-        XCTAssertEqual(after.content.size.height, ceil(usable320.rounded(.down) / 2))
+        XCTAssertEqual(after.content.size.height, ceil(usable320.rounded(.down) / 2) + caption)
         XCTAssertEqual(log.urls.count, 1, "width change reuses cache without refetch")
         assertS2Consistent(session)
         try await assertConsistent(harness, localCommands: 0)
@@ -435,7 +484,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
     func testPreviewWidthAndRatioGiveTheHeight() throws {
         let block = BlockSnapshot(
             id: "i", node: "image", props: [], runs: [],
-            preview: .image(url: "https://example.test/a.png", alt: "", previewWidth: 200))
+            preview: .image(url: "https://example.test/a.png", alt: "", caption: "", previewWidth: 200))
         let traits = UITraitCollection(preferredContentSizeCategory: .large)
         var geometry = NativeAttachmentGeometry(width: 350)
         let placeholder = AttributedDocumentProjection.attachment(
@@ -500,7 +549,11 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertNotNil(refreshed.imageView?.image)
         XCTAssertNil(refreshed.loadButton)
         XCTAssertTrue(harness.view.blockControls.isExternalMediaApproved(url))
-        let expectedHeight = ceil(harness.session.surface.attachmentGeometry.usableWidth / 2)
+        // The picture, and its caption's line under it.
+        let traits = harness.view.traitCollection
+        let expectedHeight =
+            ceil(harness.session.surface.attachmentGeometry.usableWidth / 2) + NativeAttachmentLayout.lineGap
+            + NativeAttachmentLayout.line(NativeAttachmentLayout.detailFont(traits))
         XCTAssertNotEqual(size.height, expectedHeight)
         XCTAssertEqual(refreshed.intrinsicContentSize.height, expectedHeight)
         XCTAssertEqual(try attachment(harness.session, "ext").content.size.height, expectedHeight)
@@ -1001,7 +1054,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         // Pre-cached URL inserted or replaced via surface patch renders at its true height on the first frame.
         let inserted = BlockSnapshot(
             id: "imgC", node: "image", props: [], runs: [],
-            preview: .image(url: urlA, alt: "", previewWidth: nil))
+            preview: .image(url: urlA, alt: "", caption: "", previewWidth: nil))
         harness.session.surface.applyPatch(
             BlockPatch([.insert(after: "imgB", blocks: [inserted])], origin: .other))
         XCTAssertEqual(try attachment(harness.session, "imgC").content.size.height, expectedHeight)
@@ -1010,7 +1063,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             BlockPatch([.insert(after: "imgC", blocks: [placeholderD])], origin: .other))
         let replacedD = BlockSnapshot(
             id: "imgD", node: "image", props: [], runs: [],
-            preview: .image(url: urlB, alt: "", previewWidth: nil))
+            preview: .image(url: urlB, alt: "", caption: "", previewWidth: nil))
         harness.session.surface.applyPatch(
             BlockPatch([.replaceBlock(blockID: "imgD", block: replacedD)], origin: .other))
         XCTAssertEqual(try attachment(harness.session, "imgD").content.size.height, expectedHeight)
@@ -1379,6 +1432,205 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(try attachment(session, "tbl").content.label, "Tableau, 8 sur 6")
     }
 
+    // MARK: - Cards as find reads them
+
+    /// A card's entry carries its own words — a table's cells, a media or file block's name and
+    /// caption — from the engine's list and from a one-shot reader's alike (both build the entry
+    /// from the same snapshot), bounded as the preview is. A preserved card keeps its silence.
+    func testACardsEntryCarriesItsWordsForFind() {
+        func text(_ preview: NativeBlockPreview?, _ node: String) -> String {
+            NativeNavigationEntry(
+                BlockSnapshot(id: "b", node: node, props: [], runs: [], preview: preview), handle: nil
+            ).text
+        }
+        XCTAssertEqual(
+            text(.table(cells: [["Ada", "Engineer"]], rowCount: 1, columnCount: 2), "table"), "Ada\nEngineer")
+        XCTAssertEqual(
+            text(.file(node: "file", name: "notes.txt", url: "", caption: "Meeting notes"), "file"),
+            "notes.txt\nMeeting notes")
+        XCTAssertEqual(text(.file(node: "pdf", name: "paper.pdf", url: "", caption: ""), "pdf"), "paper.pdf")
+        XCTAssertEqual(
+            text(.video(url: "", label: "clip.mp4", caption: "Demo", previewWidth: nil), "video"), "clip.mp4\nDemo")
+        XCTAssertEqual(text(.preserved(node: "widget", summary: "kept"), "widget"), "")
+    }
+
+    /// Find reaches into a table's cells and a file's name, and a match there scrolls to the card
+    /// while its tint paints nothing: a card is one attachment character. Text still tints.
+    func testFindReadsACardsWordsAndTintsNothingOnIt() async throws {
+        let harness = try await makeHarness(state: everyFamily())
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        let navigation = harness.session.navigation
+        await navigation.refresh()
+
+        func entry(_ blockID: String) throws -> NativeNavigationEntry {
+            try XCTUnwrap(navigation.entries.values.first { $0.blockID == blockID })
+        }
+        let cells = try entry("tbl").text.split(separator: "\n")
+        XCTAssertEqual(cells.prefix(5), ["H0", "H1", "H2", "H3", "H4"])
+        XCTAssertTrue(cells.contains("r6c4"), "cells past the card's six rows of four")
+        XCTAssertEqual(try entry("fil").text, "notes.txt")
+        XCTAssertEqual(try entry("img").text, "A red flower", "an image reads its caption, else its name")
+
+        let tableID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "tbl" }?.key)
+        XCTAssertEqual(findMatchingBlockIDs(in: navigation.blocks, query: "r2c1"), [tableID])
+        let fileID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "fil" }?.key)
+        XCTAssertEqual(findMatchingBlockIDs(in: navigation.blocks, query: "notes"), [fileID])
+
+        // The match in the card scrolls there (the sheet's step) and marks nothing.
+        navigation.showFindHighlight(FindMatch(blockID: tableID, range: 0..<2))
+        XCTAssertNil(navigation.findHighlight, "no character range over an attachment")
+        let introID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "intro" }?.key)
+        navigation.showFindHighlight(FindMatch(blockID: introID, range: 0..<5))
+        XCTAssertNotNil(navigation.findHighlight, "a paragraph's match still tints")
+    }
+
+    /// A caption typed in the inspector shows: under an image as one footnote line inside the
+    /// card, as a file card's subtitle, and on a video's pill only when it has one. VoiceOver
+    /// keeps its wording and never says the caption twice.
+    func testACaptionShowsUnderAnImageOnAFileCardAndOnlyOnACaptionedVideo() async throws {
+        let captionedFile = block(
+            "file", "cap",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("Meeting notes")),
+                ("name", .string("notes.txt")), ("url", .string("\(Self.origin)/media/notes.txt")),
+            ])
+        let foreignFile = block(
+            "file", "far",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("Meeting notes")),
+                ("name", .string("notes.txt")), ("url", .string("https://elsewhere.test/notes.txt")),
+            ])
+        let captionedVideo = block(
+            "video", "vcap",
+            [
+                ("backgroundColor", .string("default")), ("caption", .string("Demo clip")),
+                ("name", .string("clip.mp4")), ("previewWidth", .undefined), ("showPreview", .bool(true)),
+                ("textAlignment", .string("left")), ("url", .string("\(Self.origin)/media/clip.mp4")),
+            ])
+        let blocks = [
+            image("img", url: "\(Self.origin)/media/photo.png", caption: "A red flower"), captionedFile,
+            foreignFile, captionedVideo,
+        ]
+        let harness = try await makeHarness(state: try state(blocks))
+        addTeardownBlock { await harness.close() }
+        harness.view.blockControls.serverOrigin = Self.origin
+        let session = harness.session
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        func texts(in view: UIView) -> [String] {
+            var result: [String] = []
+            var queue = view.subviews
+            while let next = queue.popLast() {
+                if let label = next as? UILabel, let text = label.text { result.append(text) }
+                queue += next.subviews
+            }
+            return result
+        }
+
+        let image = try XCTUnwrap(realized(session, "img"))
+        XCTAssertTrue(texts(in: image).contains("A red flower"), "the caption is under the picture")
+        XCTAssertEqual(
+            image.intrinsicContentSize.height,
+            NativeAttachmentLayout.placeholderImageHeight + captionLine(session.surface.traits),
+            "one footnote line, inside the card")
+        XCTAssertEqual(image.accessibilityLabel, "Image: A red flower", "once, as it always said")
+
+        let file = try XCTUnwrap(realized(session, "cap"))
+        XCTAssertTrue(texts(in: file).contains("Meeting notes"), "the caption is the card's subtitle")
+        XCTAssertEqual(file.accessibilityLabel, "File: notes.txt")
+        XCTAssertTrue(
+            texts(in: try XCTUnwrap(realized(session, "far"))).contains("elsewhere.test"),
+            "a caption never hides where a tap goes")
+
+        let video = try XCTUnwrap(realized(session, "vcap"))
+        XCTAssertNotNil(video.videoCaptionPill)
+        XCTAssertTrue(texts(in: video).contains("Demo clip"))
+        XCTAssertEqual(video.accessibilityLabel, "Video: Demo clip", "the caption once, never twice")
+        XCTAssertNil(try XCTUnwrap(realized(session, "img")).videoCaptionPill, "an image's pill is only a video's")
+    }
+
+    /// A video with no caption shows no pill, so its file name never reads as one.
+    func testAVideoWithoutACaptionShowsNoPill() async throws {
+        let harness = try await makeHarness(state: try state([media("video", "vid", name: "clip.mp4")]))
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        let video = try XCTUnwrap(realized(harness.session, "vid"))
+        XCTAssertNil(video.videoCaptionPill)
+        XCTAssertEqual(video.accessibilityLabel, "Video: clip.mp4", "the name stays its VoiceOver name")
+    }
+
+    /// A narrowed picture keeps its own width, so the paragraph's alignment places the card — and
+    /// with it the "..." button that sits on the card and the whole tap area.
+    func testANarrowPictureKeepsItsOwnWidthForTheParagraphToPlace() throws {
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        func snapshot(_ preview: NativeBlockPreview, alignment: String?) -> BlockSnapshot {
+            BlockSnapshot(
+                id: "n", node: "image",
+                props: alignment.map { [ProjectedProp(key: "textAlignment", value: .string($0))] } ?? [], runs: [],
+                preview: preview)
+        }
+        func size(_ preview: NativeBlockPreview) -> CGSize {
+            AttributedDocumentProjection.attachment(
+                for: snapshot(preview, alignment: nil), traits: traits, labels: NativeEditorLabels(),
+                geometry: NativeAttachmentGeometry(width: 360)
+            ).content.size
+        }
+        let narrowImage = NativeBlockPreview.image(
+            url: "https://example.test/a.png", alt: "", caption: "", previewWidth: 200)
+        XCTAssertEqual(size(narrowImage).width, 200)
+        XCTAssertEqual(size(narrowImage).height, NativeAttachmentLayout.placeholderImageHeight, "160 pt until it loads")
+        XCTAssertEqual(
+            size(.video(url: "https://example.test/a.mp4", label: "", caption: "", previewWidth: 120)).width, 160,
+            "wide enough to say why no picture shows")
+        XCTAssertEqual(
+            NativeAttachmentLayout.imageWidth(previewWidth: 20, width: 360, traits: traits, isLoaded: true), 88,
+            "the options button never covers a loaded picture's card")
+        XCTAssertEqual(
+            size(.image(url: "https://example.test/b.png", alt: "", caption: "", previewWidth: nil)).width, 360,
+            "an unresized picture fills the column")
+
+        // Centred, the attachment (and so the card's button and tap area) moves off the leading edge.
+        let centred = AttributedDocumentProjection.attributedBlock(
+            snapshot(narrowImage, alignment: "center"), traits: traits,
+            geometry: NativeAttachmentGeometry(width: 360))
+        let style = centred.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(style?.alignment, .center)
+        let attachment = centred.attribute(.attachment, at: 0, effectiveRange: nil) as? NativeBlockAttachment
+        XCTAssertEqual(attachment?.content.size.width, 200, "less than the line, so alignment has room")
+    }
+
+    /// A card that says "Upload failed" opens its inspector, where Retry and Discard are, instead
+    /// of the local file the upload never landed. It keeps that over Reading, where the
+    /// card's activation routes through the same inspector.
+    func testAFailedUploadsCardOpensItsInspector() async throws {
+        let blocks = [paragraph("p", "Intro"), media("pdf", "up", name: "paper.pdf")]
+        let harness = try await makeHarness(state: try state(blocks))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let controls = try XCTUnwrap(session.textView.blockControls)
+        controls.serverOrigin = Self.origin
+        var opened: [String] = []
+        var shown: [NativeMediaTap] = []
+        controls.onOpenMedia = { opened.append($0) }
+        controls.onShowMedia = { tap, _ in shown.append(tap) }
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        let card = try XCTUnwrap(realized(session, "up"))
+
+        controls.failedUploads = ["up"]
+        XCTAssertTrue(card.accessibilityActivate())
+        XCTAssertEqual(opened, ["up"], "the inspector offers Retry and Discard")
+        XCTAssertTrue(shown.isEmpty, "never the local file")
+
+        controls.failedUploads = []
+        XCTAssertTrue(card.accessibilityActivate())
+        XCTAssertEqual(opened, ["up"], "no second inspector")
+        XCTAssertEqual(shown.count, 1, "without a failure the card previews its file")
+    }
+
     // MARK: - Real capture
 
     /// The real test document (`.review/state.bin`, git-ignored): tables,
@@ -1426,7 +1678,7 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
             preview("video"),
             .video(
                 url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-                label: "flower.mp4",
+                label: "flower.mp4", caption: "",
                 previewWidth: nil))
         let value = view.accessibilityValue ?? ""
         XCTAssertTrue(value.contains("Table, 3 by 3"))
@@ -1523,5 +1775,32 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertTrue(foreignBar.isHidden)
         XCTAssertEqual(foreignView.accessibilityValue, "cdn.other.test")
         XCTAssertTrue(session.textView.textStorage.isEqual(to: initialStorage))
+    }
+
+    // MARK: - Back from a sheet
+
+    /// A sheet over the page takes the keyboard with it: closing it hands the caret back while the
+    /// document still types, and never takes focus for a page that cannot be typed.
+    func testAClosedSheetGivesTheCaretBackWhileThePageStillTypes() async throws {
+        let harness = try await makeHarness(state: try state([paragraph("p", "Text to type in")]))
+        addTeardownBlock { await harness.close() }
+        let session = harness.session
+        let input = try XCTUnwrap(session.input)
+        let window = try host(harness.view)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        XCTAssertTrue(session.textView.becomeFirstResponder())
+        // The link sheet is up: the page's text view is not first responder.
+        _ = session.textView.resignFirstResponder()
+        XCTAssertFalse(session.textView.isFirstResponder)
+
+        input.restoreFocus()
+        XCTAssertTrue(session.textView.isFirstResponder, "the caret and the keyboard come back")
+
+        // Reading mode: the sheet's close takes nothing.
+        _ = session.textView.resignFirstResponder()
+        session.setEditing(false)
+        input.restoreFocus()
+        XCTAssertFalse(session.textView.isFirstResponder)
     }
 }

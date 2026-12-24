@@ -2,15 +2,20 @@
 
 > **Revised: 2026-12-11 — the Mac's Share sheet and outline are Mac controls.** On the Mac
 > (Catalyst) only, the Share sheet drops its iOS sheet mechanics: a member's role and the link
-> access are SwiftUI `Menu` pull-downs on their own control (the link access is one bordered
-> `surfaceSunken` row holding the reach, its hint and the chevron) instead of `.confirmationDialog`
+> access are SwiftUI `Menu` pull-downs on their own control instead of `.confirmationDialog`
 > action sheets, with the same choices and the same view-model actions (`shareRoleChoices`,
-> `shareLinkReachChoices`); someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
+> `shareLinkReachChoices`); the link access is one bordered `surfaceSunken` row holding the reach,
+> its hint and the chevron (`ShareLinkAccessRow`) — iPhone and iPad wear the same row, where it
+> opens the dialog — so the control reads the same on every platform; someone who may not change link access sees it as plain text; Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
 > at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
-> the page; Escape closes it. iPhone and iPad
-> keep the confirmation dialogs, the full-width Copy link and the sheet. Implementation:
+> the page; Escape closes it. The iPad opens the same popover, since a
+> sheet there is a centred form that covers the match being stepped to; a narrow iPad window turns it
+> into the half-height sheet. iPhone and iPad keep the confirmation dialogs and the full-width Copy
+> link, and the iPhone keeps the outline sheet. On every platform Remove asks first in an alert,
+> which warns when the row is the reader's own, and the controls wait with a spinner in the header
+> while a change is on its way. Implementation:
 > `ShareSheetView.swift` (`ShareSheetChrome`, `ShareSheetPresentation`), `ShareMemberRow.swift`,
 > `DocumentOutlineSheet.swift` (`DocumentOutlineLayout`, `OutlinePresentation`).
 
@@ -54,9 +59,8 @@
 > and `DocsMotion.checklistPulseLayerAnimation()`. With "Hide
 > completed" on, a tick is two phases (`ChecklistSettling`): the row first stays on screen,
 > checked, while the glyph pulses, then after `checklistSettleDelay` (0.3s; 0.15s under Reduce
-> Motion) it slides out to the leading edge while fading and the rows below close the gap
-> (`withAnimation` around that second phase only, so a remote edit or the Hide completed switch
-> still cuts). Unticking during the beat keeps the row; a peer removing or unticking it, the
+> Motion) it leaves with a cut, as with a remote edit or the Hide completed switch: the row leaves
+> the text storage, and the words at the top of the screen stay there. Unticking during the beat keeps the row; a peer removing or unticking it, the
 > switch, or leaving the screen ends the beat. **Save status:** "Saving…", "Saved" and the other states crossfade with a
 > slight blur inside a `ZStack` in the slot the indicator already reserves (every state keeps its
 > `rowMinHeight` floor, so nothing around it moves); the "Saved" check is a stroked shape that
@@ -96,7 +100,8 @@
 > motion), but the release settles with no animation (`DocsMotion.animation`), so there is no
 > overshoot. **VoiceOver:** the toolbar button is unchanged and remains the only path a screen
 > reader needs; a drag that opens the drawer posts the same screen-changed announcement the button
-> does. **System swipes at the edge:** the editor is pushed in a `NavigationStack` on iPhone, where
+> does; the panel is modal (`isModal`), so VoiceOver stays inside it while it covers the page, and
+> its escape gesture closes it as Escape and the close button do. **System swipes at the edge:** the editor is pushed in a `NavigationStack` on iPhone, where
 > the left edge already means "back", and on iPad a split view with its sidebar hidden shows the
 > sidebar with a swipe from the same edge. The drawer's recognizer
 > (`PagesDrawerPanGestureRecognizer`) therefore only starts a touch in a 36pt strip that is inset
@@ -219,10 +224,10 @@
 > sub-headings included). Tapping a heading scrolls the canvas on screen — reading or
 > editing — to that block and closes the sheet; stepping through matches scrolls without
 > closing, and background interaction is enabled at the half-height detent so the text stays
-> visible and scrollable above the sheet on iPhone (regular-width iPad ignores detents and
-> shows a centered form sheet, so there the match can be covered). Stepping and a new query
+> visible and scrollable above the sheet on iPhone (the iPad and the Mac show a popover instead,
+> above). Stepping and a new query
 > announce "N of M" to VoiceOver; while reading with completed checklist items hidden, find
-> covers only the blocks drawn; in editing, tapping a heading moves focus to it. Matching is case- and
+> covers only the blocks drawn; in editing, tapping a heading leaves the caret where it was. Matching is case- and
 > diacritic-insensitive over the text a reader sees (inline markdown stripped), counted
 > per block. No new colour or icon; no animation, so nothing to gate on Reduce Motion.
 > Matches are not highlighted inside the text. Implementation:
@@ -332,7 +337,8 @@
 > bar and line heights scale with Dynamic Type. `PinnedCard` also sets a rounded
 > `.contextMenuPreview` content shape. `SharedRow(selected:)` marks the open document in the
 > iPad sidebar's Shared source with `sidebarSelection` too, and its subtitle — which carries the
-> row's date — takes `sidebarSelectionDateInk` on that row; the sidebar's Documents and Shared
+> row's date at its **end** — takes `sidebarSelectionDateInk` on that row and wraps to two lines
+> everywhere, since one line cut the date off first; the sidebar's Documents and Shared
 > source rows (`MacSidebarSources`) take `sidebarSelection` when chosen.
 > **The Mac sidebar's document rows are compact one-line rows** (`MacSidebarDocRow` inside
 > `MacSidebarRow`; `macSidebarRowMetrics` decides, so iPhone and iPad keep `DocRow`/`SharedRow`):
@@ -442,7 +448,8 @@
 > iPad sidebar. Profile and Account use open `ListSection` composition: sentence-case
 > labels, 32pt section spacing and ordinary rows, with no enclosing fill, stroke or
 > rounded clip, in a centred column no wider than
-> `DocsSpacing.settingsColumnMaxWidth` (640pt). Purposeful shapes remain for
+> `DocsSpacing.settingsColumnMaxWidth` (640pt) — Attachments takes the same column
+> (`chromeColumn`). Purposeful shapes remain for
 > inputs, selected controls, attachment objects and native floating chrome. The
 > editor keeps the available pane width and its normal 16pt body inset; no
 > centered paper card or outer decorative gutter. On the Mac the text, title and
@@ -518,7 +525,9 @@
 > hidden at accessibility text sizes. Native toggles,
 > segmented controls and navigation retain system metrics. Document checklist
 > adornments retain their first-line alignment and row-pitch hit targets.
-> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac), each
+> The formatting bar (`NativeFormattingBar`) is one row of fixed 44pt circles (32pt on the Mac; the
+> U, S and A letters grow with Dynamic Type only as far as the circle), off while the title field has
+> focus (Return there moves the caret to the body), each
 > acting on a single tap with no long-press variants; it scrolls horizontally wherever
 > it is wider than the column rather than compressing the buttons or widening the
 > editor. At a compact width that is a full-width strip that scrolls, and an end with more
@@ -652,7 +661,10 @@
 > document until a root has been fetched to file it beside) over the
 > top-level documents it can be filed under, under the shared `SheetHeader`, with
 > a `ListRow` per destination and no card or divider, like every other
-> list-bearing sheet here. **No confirmation alert**, deliberately: choosing a
+> list-bearing sheet here. A destination is a page the server lets this account
+> file a child under (`childrenCreate`, the ability Add a subpage and the drawer's
+> New page read); one that says no is not offered, and one whose response never
+> named the ability is kept, since `false` there means "not said". **No confirmation alert**, deliberately: choosing a
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
@@ -1582,7 +1594,9 @@ opened from a **"Version history"** row in the Options sheet — the current app
   each row shows the timestamp (`DocsFont.body`), the newest is labeled **"Current
   version"** (`success`), older rows carry a **"Restore"** pill
   (`brandFillSoft` bg / `textBrand`, pill radius). Fully localized + dark-adaptive
-  like everything else.
+  like everything else. Each row is **one** VoiceOver stop — the timestamp, its
+  relative date and the "Current" marker are one fact about one version — with the
+  newest marked selected.
 
 ### 9.2 Data — versions list (the guaranteed deliverable)
 
@@ -2047,8 +2061,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   chip is mapped onto the characters the surface shows, where the chip is one
 >   character and find reads it spelled out. It is painted, never an attribute on
 >   the text, so no style, patch or composition can leave it behind and nothing
->   reaches the document. On the Mac, Return in the find field steps to the next
->   match (the field keeps focus, so a second Return steps again) and the Edit menu
+>   reaches the document. On the Mac and the iPad, Return in the find field steps to the next
+>   match (the field keeps focus, so a second Return steps again); on the Mac the Edit menu
 >   carries **Next match** (⌘G) and **Previous match** (⇧⌘G) — present
 >   only while the sheet is up, so ⌘G keeps its system meaning elsewhere.
 > - **The Pages drawer and its scrim start below the toolbar.** The drawer keeps
@@ -2082,3 +2096,36 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   space — and again on every layout pass while the menu is open, so scrolling moves it
 >   with the caret. With no caret rect to anchor to it falls back to the docked position.
 >   iPhone and iPad are unchanged.
+
+> **Revised (media captions, card widths and alignment, a failed upload's tap, the Mac's
+> Format menu, ⌘N on iPad).**
+>
+> - **A caption is shown where the web shows it.** The media inspector's caption used to be
+>   stored and never drawn. An image now carries it as one line of `footnote` text
+>   (`textTertiary`, truncated) under the picture, inside the same card and counted in its
+>   height; a file, audio, PDF or hidden-preview card shows it as its subtitle in place of the
+>   kind's name, and a video shows it in the pill over its picture — **only when there is one**,
+>   so a video with no caption no longer wears its file name as if it were a caption. VoiceOver
+>   is unchanged: "Image: <caption or name>", "Video: <caption or name>", "File: <name>", each
+>   said once. A table card, a column card, a math or diagram source card and a preserved card
+>   are untouched.
+> - **A resized picture is its own width.** With `previewWidth` set, an image or video card was
+>   still drawn at the column's width, so the inspector's Alignment moved nothing. The card is
+>   now the picture's width (never past the column), which lets the block's alignment place it,
+>   and with it the "..." options button on its trailing corner and the card's whole tap area.
+>   An image's caption line and the video's pill follow the same width.
+> - **"Upload failed" opens the inspector.** Tapping a card whose upload failed used to open the
+>   local file the upload never landed. It now opens the block's inspector, where **Retry upload**
+>   and **Discard upload** are, in Reading as well as Editing; a card with no failure behaves as
+>   before (the player, QuickLook, or the inspector when there is nothing to show).
+> - **Closing the link sheet gives the keyboard back.** Over the document, a column or a
+>   table cell it returns focus to that text view's
+>   caret when it is still editable, from the sheet's own `onDismiss` — never inside a SwiftUI
+>   update, which freezes the app on iPad.
+> - **iPad's ⌘N no longer needs the New document button on screen.** It is carried by a hidden
+>   zero-size control (`NewDocumentShortcut`, the same pattern as the Find shortcut) on the
+>   Documents tab's split view and compact stack, and never on the Mac, whose File menu owns ⌘N.
+> - **The Mac's Format menu follows what is on screen.** It was enabled while a Share sheet, the
+>   Pages drawer or a delete alert covered the page, and while the page's own link sheet, media
+>   inspector, outline or source editor did. It now disables for both, and for those of an open
+>   column editor, while staying enabled in a column's or a table cell's text.

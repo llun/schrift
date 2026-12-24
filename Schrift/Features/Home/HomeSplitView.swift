@@ -42,8 +42,9 @@ struct HomeSplitView: View {
     var sharedViewModel: SharedViewModel? = nil
     /// Which list the sidebar opens on: Documents, or the Shared tab's Shared.
     var initialSource: MacSidebarSource = .documents
+    /// The open page, held by the shell so it survives a change of width.
+    @Binding var selectedRoute: DocumentEditorRoute?
 
-    @State private var selectedRoute: DocumentEditorRoute?
     /// The documents opened here, and the Back/Forward controls over them.
     @State private var history = DocumentHistory()
     /// The source the user picked; nil keeps `initialSource`, so the Shared tab cannot be talked
@@ -88,7 +89,11 @@ struct HomeSplitView: View {
         }
         .macRemovesSystemSidebarToggle()
         .macSidebarToggle(slot: .sidebar, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
-        .onAppear { if tree == nil { makeTree() } }
+        .onAppear {
+            if tree == nil { makeTree() }
+            // A page carried over from the compact stack starts the trail.
+            if let selectedRoute, history.current == nil { history.open(selectedRoute.document) }
+        }
         // A re-login can switch accounts without rebuilding this view: start the tree over
         // so the previous account's expanded levels are not shown.
         .onChange(of: signInGeneration) {
@@ -196,6 +201,14 @@ struct HomeSplitView: View {
         // The Mac's menu bar carries the same pair; the iPad's buttons carry their own keys.
         .focusedSceneValue(\.historyBack, historyBackCommand)
         .focusedSceneValue(\.historyForward, historyForwardCommand)
+        .background {
+            // Not on the sidebar's button, which a hidden sidebar takes the key with. The iPad's
+            // Shared tab creates nothing.
+            if source == .documents {
+                NewDocumentShortcut(
+                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
+            }
+        }
     }
 
     /// Back and Forward are an iPad and Mac control; a large iPhone turned to landscape also gets
@@ -399,6 +412,7 @@ struct HomeSplitView: View {
         .buttonBorderShape(.circle)
         .documentHistoryShortcut(forward: forward)
         .accessibilityLabel(loc[label])
+        .accessibilityInputLabels([loc[label]])
         .help(loc[label])
         .toolbarIconTint()
     }
@@ -410,6 +424,39 @@ struct HomeSplitView: View {
                 open(DocumentEditorRoute(createdDocument: document))
             }
         }
+    }
+}
+
+/// ⌘N for the whole Documents tab, whether or not a New document button is on screen (a hidden
+/// sidebar and a pushed page both cover it). A zero-size control carries the key, as
+/// `DocumentFindShortcut` does. The Mac has its File menu's ⌘N.
+struct NewDocumentShortcut: View {
+    let title: String
+    let isEnabled: Bool
+    let action: () -> Void
+
+    /// Creating a page swaps the one on screen, so not from under anything that covers it.
+    @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
+    @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
+    @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
+
+    private var isCovered: Bool {
+        macDocumentCovered(
+            sheetCoversWindow: sheetCoversWindow == true, editorCoversDocument: editorCoversDocument,
+            documentPresentsOverPage: documentPresentsOverPage)
+    }
+
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+            EmptyView()
+        #else
+            Button(title, action: action)
+                .keyboardShortcut("n", modifiers: .command)
+                .disabled(!isEnabled || isCovered)
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .accessibilityHidden(true)
+        #endif
     }
 }
 
@@ -429,7 +476,8 @@ extension View {
     HomeSplitView(
         viewModel: HomeViewModel(client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!)),
         serverHost: "docs.llun.dev",
-        serverOrigin: "https://docs.llun.dev"
+        serverOrigin: "https://docs.llun.dev",
+        selectedRoute: .constant(nil)
     )
     .environment(LocalizationStore())
     .environment(AttachmentLoader.inert())

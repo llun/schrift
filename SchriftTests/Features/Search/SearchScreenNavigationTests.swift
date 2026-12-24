@@ -112,5 +112,22 @@ final class SearchScreenNavigationTests: XCTestCase {
         await waitUntil { controller.topViewController?.navigationItem.searchController != nil }
         XCTAssertEqual(controller.topViewController?.navigationItem.searchController?.searchBar.text, "Roadmap")
         XCTAssertEqual(viewModel.recentSearches, ["Roadmap"])
+        let kept = controller.topViewController?.navigationItem.searchController?.searchBar.searchTextField
+        XCTAssertNotEqual(kept?.isFirstResponder, true, "kept results are not covered by the keyboard")
+
+        // With nothing typed yet, tapping Home's shortcut is ready to type.
+        await waitUntil { controller.transitionCoordinator == nil }
+        navigation.path.removeLast()
+        await waitUntil { controller.viewControllers.count == 1 }
+        await waitUntil { controller.transitionCoordinator == nil }
+        viewModel.query = ""
+        navigation.path.append(HomeRoute.search)
+        await waitUntil {
+            controller.topViewController?.navigationItem.searchController?.searchBar.searchTextField
+                .isFirstResponder == true
+        }
+        XCTAssertEqual(
+            controller.topViewController?.navigationItem.searchController?.searchBar.searchTextField
+                .isFirstResponder, true)
     }
 }

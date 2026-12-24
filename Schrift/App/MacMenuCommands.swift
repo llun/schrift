@@ -22,6 +22,14 @@ func macMenuCommandEnabled(published: Bool, sheetCoversWindow: Bool) -> Bool {
     published && !sheetCoversWindow
 }
 
+/// The commands that swap, search or reload the page behind the document are off while anything
+/// is over it: a window-level sheet, an editor inside it, or one of its own presentations.
+func macDocumentCovered(
+    sheetCoversWindow: Bool, editorCoversDocument: Bool?, documentPresentsOverPage: Bool?
+) -> Bool {
+    sheetCoversWindow || editorCoversDocument == true || documentPresentsOverPage == true
+}
+
 /// What the menu bar can run, published by the screen that owns each action through
 /// `focusedSceneValue`. Nil when that screen is not on screen or cannot run it now.
 extension FocusedValues {
@@ -40,6 +48,9 @@ extension FocusedValues {
     @Entry var documentActions: MacDocumentMenuActions?
     /// A table, column, media or source editor, or the outline, is over the document.
     @Entry var editorCoversDocument: Bool?
+    /// The document's own Share, Move, Version history or delete alert, or its Pages drawer, is
+    /// over it.
+    @Entry var documentPresentsOverPage: Bool?
     @Entry var toggleSidebar: (() -> Void)?
     /// View > Reload: the same load as the screen's pull to refresh, which a Mac has no gesture for.
     @Entry var reloadScreen: (() -> Void)?
@@ -92,6 +103,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
     @FocusedValue(\.documentActions) private var documentActions
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
+    @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
     @FocusedValue(\.toggleSidebar) private var toggleSidebar
     @FocusedValue(\.reloadScreen) private var reloadScreen
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
@@ -189,13 +201,20 @@ struct MacMenuCommands: Commands {
 
     private var covered: Bool { sheetCoversWindow == true }
 
-    /// A table, column, math or diagram editor (or the outline) is over the document. The
-    /// commands that swap, search or reload the page behind it would act underneath it.
-    private var documentCovered: Bool { covered || editorCoversDocument == true }
+    /// A table, column, math or diagram editor (or the outline), or one of the document's own
+    /// sheets, its Pages drawer or a delete alert, is over the document. The commands that swap,
+    /// search or reload the page behind it would act underneath it.
+    private var documentCovered: Bool {
+        macDocumentCovered(
+            sheetCoversWindow: covered, editorCoversDocument: editorCoversDocument,
+            documentPresentsOverPage: documentPresentsOverPage)
+    }
 
-    /// The marks run only in the editor's text view, on a document it can still format.
+    /// The marks run only in the editor's text view, on a document it can still format, and never
+    /// under one of the page's own presentations (its Share sheet, the Pages drawer, a delete alert).
     private var canFormat: Bool {
         macMenuCommandEnabled(published: canFormatDocument == true, sheetCoversWindow: covered)
+            && documentPresentsOverPage != true
     }
 
     private func enabled(_ kind: OptionsAction.Kind) -> Bool {

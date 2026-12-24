@@ -11,9 +11,33 @@ enum AppTab: Hashable {
     case profile
 }
 
-/// Auxiliary destinations on Home's compact-width navigation stack.
+/// Destinations on Home's compact-width navigation stack.
 enum HomeRoute: Hashable {
     case search
+    case document(DocumentEditorRoute)
+}
+
+/// The page a regular width shows for a compact stack, and the stack a selection made there
+/// leaves behind: one path serves both widths, so resizing an iPad window or turning a large
+/// iPhone keeps the open page.
+///
+/// Properties, so the split view gets `$path.openPage`: SwiftUI can tell that binding has not
+/// changed, where one made of closures is new on every pass and can keep the shell redrawing.
+extension [HomeRoute] {
+    var openPage: DocumentEditorRoute? {
+        get {
+            guard case .document(let route) = last else { return nil }
+            return route
+        }
+        set { self = newValue.map { [.document($0)] } ?? [] }
+    }
+}
+
+extension [DocumentEditorRoute] {
+    var openPage: DocumentEditorRoute? {
+        get { last }
+        set { self = newValue.map { [$0] } ?? [] }
+    }
 }
 
 /// A native system tab shell with independent navigation state per primary destination.
@@ -38,8 +62,8 @@ struct MainTabView: View {
     var onSignOut: () -> Void = {}
 
     @State private var selectedTab: AppTab = .docs
-    @State private var docsPath = NavigationPath()
-    @State private var sharedPath = NavigationPath()
+    @State private var docsPath: [HomeRoute] = []
+    @State private var sharedPath: [DocumentEditorRoute] = []
     @State private var showsSettings = false
 
     @Environment(LocalizationStore.self) private var loc
@@ -107,7 +131,8 @@ struct MainTabView: View {
     private var macShell: some View {
         HomeSplitView(
             viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
-            signInGeneration: signInGeneration, sharedViewModel: sharedViewModel
+            signInGeneration: signInGeneration, sharedViewModel: sharedViewModel,
+            selectedRoute: $docsPath.openPage
         )
         .macTitleBar()
         .sheet(
@@ -192,28 +217,30 @@ struct MainTabView: View {
             // selecting it, not by pushing onto this shell's path.
             HomeSplitView(
                 viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
-                signInGeneration: signInGeneration)
+                signInGeneration: signInGeneration,
+                selectedRoute: $docsPath.openPage)
         } else {
             NavigationStack(path: $docsPath) {
                 DocumentListView(
                     viewModel: viewModel,
                     serverHost: serverHost,
-                    onSelect: { push(DocumentEditorRoute(document: $0), path: $docsPath) },
-                    onSearchTap: { docsPath.append(HomeRoute.search) },
+                    onSelect: { docsPath.append(.document(DocumentEditorRoute(document: $0))) },
+                    onSearchTap: { docsPath.append(.search) },
                     onNewDocument: createDocument,
                     onRetryCreate: createDocument
                 )
-                .navigationDestination(for: DocumentEditorRoute.self) { route in
-                    editorScreen(for: route, path: $docsPath)
-                }
                 .navigationDestination(for: HomeRoute.self) { route in
                     switch route {
                     case .search:
                         SearchScreen(
                             viewModel: searchViewModel, serverHost: serverHost,
                             signInGeneration: signInGeneration,
-                            onOpenDocument: { push(DocumentEditorRoute(document: $0), path: $docsPath) }
+                            onOpenDocument: { docsPath.append(.document(DocumentEditorRoute(document: $0))) }
                         )
+                    case .document(let route):
+                        editorScreen(for: route, onOpen: { docsPath.append(.document($0)) }) {
+                            _ = docsPath.popLast()
+                        }
                     }
                 }
             }
@@ -224,6 +251,10 @@ struct MainTabView: View {
                     viewModel.markListStale()
                     Task { await viewModel.loadIfStale() }
                 }
+            }
+            .background {
+                NewDocumentShortcut(
+                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
             }
         }
     }
@@ -236,15 +267,16 @@ struct MainTabView: View {
         if horizontalSizeClass == .regular {
             HomeSplitView(
                 viewModel: viewModel, serverHost: serverHost, serverOrigin: serverOrigin,
-                signInGeneration: signInGeneration, sharedViewModel: sharedViewModel, initialSource: .shared)
+                signInGeneration: signInGeneration, sharedViewModel: sharedViewModel, initialSource: .shared,
+                selectedRoute: $sharedPath.openPage)
         } else {
             NavigationStack(path: $sharedPath) {
                 SharedScreen(
                     viewModel: sharedViewModel, serverHost: serverHost, signInGeneration: signInGeneration,
-                    onOpenDocument: { push(DocumentEditorRoute(document: $0), path: $sharedPath) }
+                    onOpenDocument: { sharedPath.append(DocumentEditorRoute(document: $0)) }
                 )
                 .navigationDestination(for: DocumentEditorRoute.self) { route in
-                    editorScreen(for: route, path: $sharedPath)
+                    editorScreen(for: route, onOpen: { sharedPath.append($0) }) { _ = sharedPath.popLast() }
                 }
             }
         }
@@ -302,7 +334,14 @@ struct MainTabView: View {
 
     /// One builder for Home (including Search) and Shared, so the editor
     /// is configured identically no matter which tab it was reached from.
-    private func editorScreen(for route: DocumentEditorRoute, path: Binding<NavigationPath>) -> some View {
+    ///
+    /// Editors arrive with the system's standard slide. Documents used to zoom open from their
+    /// row, but popping the zoom on iOS 26 intermittently left the bar in its collapsed state, so
+    /// Home's large title went missing on return until the list was dragged; the slide never does.
+    private func editorScreen(
+        for route: DocumentEditorRoute, onOpen: @escaping (DocumentEditorRoute) -> Void,
+        onDeleted: @escaping () -> Void
+    ) -> some View {
         let document = route.document
         return EditorScreen(
             client: viewModel.client,
@@ -320,11 +359,11 @@ struct MainTabView: View {
             initialIsFavorite: document.isFavorite,
             pinRow: document,
             onDeleted: {
-                pop(path)
+                onDeleted()
                 Task { await viewModel.load() }
             },
-            onOpenDocument: { push(DocumentEditorRoute(document: $0), path: path) },
-            onCreatedDocument: { push(DocumentEditorRoute(createdDocument: $0), path: path) },
+            onOpenDocument: { onOpen(DocumentEditorRoute(document: $0)) },
+            onCreatedDocument: { onOpen(DocumentEditorRoute(createdDocument: $0)) },
             signInGeneration: signInGeneration
         )
         // The editor is a full-screen surface: the tab bar steps aside for it,
@@ -337,22 +376,9 @@ struct MainTabView: View {
     private func createDocument() {
         Task {
             if let document = await viewModel.createDocument() {
-                push(DocumentEditorRoute(createdDocument: document), path: $docsPath)
+                docsPath.append(.document(DocumentEditorRoute(createdDocument: document)))
             }
         }
-    }
-
-    /// Push an editor onto a stack with the system's standard slide. Documents used to zoom open
-    /// from their row, but popping the zoom on iOS 26 intermittently left the bar in its collapsed
-    /// state, so Home's large title went missing on return until the list was dragged; the slide
-    /// never does. Every editor append goes through here.
-    private func push(_ route: DocumentEditorRoute, path: Binding<NavigationPath>) {
-        path.wrappedValue.append(route)
-    }
-
-    private func pop(_ path: Binding<NavigationPath>) {
-        guard !path.wrappedValue.isEmpty else { return }
-        path.wrappedValue.removeLast()
     }
 }
 

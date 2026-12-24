@@ -59,6 +59,8 @@ struct PinnedCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel.isEmpty ? title : accessibilityLabel)
         .accessibilityAddTraits(.isButton)
+        // The label above is a sentence; Voice Control needs the card's name to open it by.
+        .accessibilityInputLabels([title])
     }
 }
 

@@ -27,11 +27,11 @@ final class MarkdownLinkEditingTests: XCTestCase {
     }
 
     /// `InlineMarkdown.matchLink` ends the destination at the first `)` and never
-    /// unescapes it, so no parenthesised URL survives the round trip. Rejecting
-    /// is the only option that cannot save a mangled link.
-    func testRejectsParenthesesBecauseTheyWouldTruncateOnSave() {
-        XCTAssertNil(sanitizedLinkURL("https://x.dev/a(1)"))
-        XCTAssertNil(sanitizedLinkURL("https://x.dev/a)b"))
+    /// unescapes it, so a parenthesised URL is written percent-encoded: the same
+    /// address, in a spelling that survives the round trip.
+    func testEncodesParenthesesBecauseTheyWouldTruncateOnSave() {
+        XCTAssertEqual(sanitizedLinkURL("https://x.dev/a(1)"), "https://x.dev/a%281%29")
+        XCTAssertEqual(sanitizedLinkURL("https://x.dev/a)b"), "https://x.dev/a%29b")
     }
 
     func testRejectsBackslashesBecauseTheyWouldSwallowTheClosingParen() {
@@ -52,7 +52,10 @@ final class MarkdownLinkEditingTests: XCTestCase {
     /// Everything `sanitizedLinkURL` accepts must survive being written into a
     /// link and read back by the save parser, byte for byte.
     func testEverySanitizedURLRoundTripsThroughTheSaveParser() throws {
-        let inputs = ["https://x.dev/a", "http://x.dev", "mailto:a@b.dev", "tel:+15551234", "x.dev/a?q=1#f"]
+        let inputs = [
+            "https://x.dev/a", "http://x.dev", "mailto:a@b.dev", "tel:+15551234", "x.dev/a?q=1#f",
+            "x.dev/Swift_(language)",
+        ]
         for input in inputs {
             let url = try XCTUnwrap(sanitizedLinkURL(input), input)
             let span = try XCTUnwrap(InlineMarkdown.layout(of: "[L](\(url))").links.first, input)

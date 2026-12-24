@@ -116,6 +116,7 @@ struct SharedScreen: View {
                             Text(loc[error.textKey])
                                 .font(DocsFont.footnote)
                                 .foregroundStyle(theme.colors.danger)
+                                .announcedToVoiceOver(loc[error.textKey])
                             Spacer(minLength: 0)
                             if error.canRetry {
                                 // The Mac has no pull to refresh: the same load, as a button.
@@ -135,6 +136,7 @@ struct SharedScreen: View {
                     Text(loc[treeErrorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
+                        .announcedToVoiceOver(loc[treeErrorKey])
                         .padding(.horizontal, DocsSpacing.gutter)
                 }
 
@@ -292,8 +294,14 @@ struct SharedScreen: View {
         }
         .navigationTitle(macSidebarNavigationTitle(loc[.shared_title], isMac: DocsPlatform.isMac))
         .navigationSubtitle(DocsPlatform.isMac ? "" : serverHost)
-        .onAppear { isOnScreen = true }
-        .onDisappear { isOnScreen = false }
+        .onAppear {
+            isOnScreen = true
+            viewModel.isOnScreen = true
+        }
+        .onDisappear {
+            isOnScreen = false
+            viewModel.isOnScreen = false
+        }
         .focusedSceneValue(
             \.reloadScreen,
             reloadAction(isOnScreen: isOnScreen, isLoading: viewModel.isLoading) {
