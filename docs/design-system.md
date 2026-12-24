@@ -310,8 +310,8 @@
 > title's first line; the title's line limit is 2 when a second line exists
 > (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
 > column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
-> the same) — and the accessibility-size stacked layout is unchanged (excerpt
-> up to two lines, date and badge below). The composed VoiceOver label reads
+> the same) — and the accessibility-size layout stacks (excerpt up to two
+> lines, then the link access icon and date, then the badge). The composed VoiceOver label reads
 > title, pinned, state/reach, date, page count, excerpt — the excerpt is spoken last and capped
 > to about 100 characters at a word boundary with an ellipsis (`docRowSpokenExcerpt`), so a long
 > excerpt does not bury the row's state. The tile: a title that *starts with an emoji*

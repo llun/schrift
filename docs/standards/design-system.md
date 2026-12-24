@@ -156,13 +156,15 @@
     accessibility sizes rather than truncating.** `DocRow` is the worked
     example: its date holds `layoutPriority(1)` so the date never truncates,
     which meant the *title* collapsed to `"A…"`. `rowUsesStackedLayout(_:)` is
-    the shared predicate — stack the metadata under the title instead.
+    the shared predicate — stack the metadata under the title instead, and give
+    the page count its own line. `SubpageRow`'s count and the document header's
+    link access, status and people stack the same way.
     `SharedRow` is the other: at those sizes its trailing people and the
     subtitle move under the title, and the subtitle may use two lines. The
     `OfflineBanner` uses it too, to put its note on a line of its own there.
     `ShareMemberRow` is the other case: a name, an email and a 44pt role control
-    on one line clip or overlap, so at those sizes the role moves under them and
-    the email may wrap.
+    on one line clip or overlap, so at those sizes the role moves under them,
+    "(you)" under the name, and the email may wrap.
 - **A `MaterialSymbol`'s footprint is its glyph's typographic box, not its point
   size** — about 23pt for a 24pt symbol. So a tap target sized by arithmetic off
   the point size comes up short: `checkboxSize + 2 * ((44 - checkboxSize) / 2)`

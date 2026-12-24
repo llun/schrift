@@ -75,16 +75,21 @@ struct ShareMemberRow: View {
     }
 
     private var identity: some View {
-        HStack(spacing: DocsSpacing.spaceSM) {
+        let nameLayout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: DocsSpacing.space2xs))
+        return HStack(spacing: DocsSpacing.spaceSM) {
             Avatar(name: name, size: 40)
 
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: DocsSpacing.space2xs) {
+                nameLayout {
                     Text(name)
                         .docsScaledFont(size: 16, weight: .semibold, relativeTo: .callout)
                         .foregroundStyle(theme.colors.textPrimary)
                         .lineLimit(docRowTitleLineLimit(hasDetailLine: false, isStacked: isStacked))
                         .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let suffix = shareMemberDisplaySuffix(isCurrentUser: isCurrentUser, youLabel: loc[.common_you]) {
                         Text(suffix)
                             .font(DocsFont.caption)
