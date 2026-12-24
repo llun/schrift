@@ -28,6 +28,7 @@ struct VersionHistorySheetView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(LocalizationStore.self) private var loc
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     /// Reference height of the scrolling version list at the default text size;
     /// scaled so the list keeps showing a comparable number of versions rather
     /// than shrinking to one row at larger sizes.
@@ -123,7 +124,7 @@ struct VersionHistorySheetView: View {
         HStack(spacing: DocsSpacing.spaceSM) {
             MaterialSymbol(.schedule, size: 20)
                 .foregroundStyle(theme.colors.textSecondary)
-                .frame(width: 24)
+                .frame(width: iconWidth)
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
