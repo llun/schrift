@@ -329,7 +329,7 @@ struct PagesTreeDrawer: View {
                 // reach for the floor in any stack that hands down a concrete
                 // height. See `docs/standards/design-system.md`'s tap-target rule.
                 .frame(maxHeight: .infinity)
-                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
+                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, besideChevron: true))
                 .contentShape(Rectangle())
                 .onTapGesture { if isOpenPage { onClose() } else { onOpen(row.document) } }
             }
@@ -344,7 +344,7 @@ struct PagesTreeDrawer: View {
             .accessibilityAddTraits(isOpenPage ? [.isSelected] : [])
         }
         .padding(.leading, CGFloat(row.depth) * PagesTreeLayout.indentPerLevel)
-        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, rounded: true))
+        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
         .padding(.horizontal, DocsSpacing.space3xs)
         .frame(minHeight: DocsSpacing.rowMinHeight)
     }
@@ -491,19 +491,23 @@ private func previewViewModel(variant: String) -> PagesTreeViewModel {
 /// The fill behind a tree row: the open page's takes the soft accent the sidebar's selected row
 /// takes, one token for "this is the page you are reading". Used twice, because the title's
 /// `SwipeRevealRow` paints an opaque background over whatever is behind it: on the title inside
-/// that row, and on the whole row (`rounded`) for the chevron beside it.
+/// that row (`besideChevron`, so only its trailing corners are round), and on the whole row.
 ///
-/// A clip, never `.background(_:in:)`: a shaped background hands its shape to the backgrounds
-/// inside it, which rounds the swipe row's opaque one and shows the hidden Delete in its corners.
+/// A shape *view*, never `.background(_:in:)`: that one hands its shape to the backgrounds inside
+/// it, which rounds the swipe row's opaque one and shows the hidden Delete in its corners.
 struct PagesTreeRowFill: ViewModifier {
     @Environment(\.docsTheme) private var theme
     let isOpenPage: Bool
-    var rounded = false
+    var besideChevron = false
 
     func body(content: Content) -> some View {
-        content
-            .background(isOpenPage ? theme.colors.accentTint : Color.clear)
-            .clipShape(
-                RoundedRectangle(cornerRadius: isOpenPage && rounded ? DocsRadius.md : 0, style: .continuous))
+        let leading = besideChevron ? 0 : DocsRadius.md
+        content.background {
+            UnevenRoundedRectangle(
+                topLeadingRadius: leading, bottomLeadingRadius: leading,
+                bottomTrailingRadius: DocsRadius.md, topTrailingRadius: DocsRadius.md, style: .continuous
+            )
+            .fill(isOpenPage ? theme.colors.accentTint : Color.clear)
+        }
     }
 }

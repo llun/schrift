@@ -254,9 +254,9 @@ final class SwipeRevealRowGeometryTests: XCTestCase {
         ) {
             Text("Row")
                 .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
-                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
+                .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, besideChevron: true))
         }
-        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage, rounded: true))
+        .modifier(PagesTreeRowFill(isOpenPage: isOpenPage))
     }
 
     func testAClosedPagesTreeRowHidesItsActionStrip() {
