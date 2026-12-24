@@ -66,7 +66,8 @@ struct SearchScreen: View {
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
-                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -208,7 +209,7 @@ struct SearchScreen: View {
                         Text(loc[errorKey])
                             .font(DocsFont.footnote)
                             .foregroundStyle(theme.colors.danger)
-                            .announcedToVoiceOver(loc[errorKey])
+                            .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                         Spacer(minLength: 0)
                         if let retry = retrySearch(after: errorKey) {
                             DocsButton(
@@ -229,7 +230,7 @@ struct SearchScreen: View {
                 .font(DocsFont.subhead)
                 .foregroundStyle(theme.colors.danger)
                 .multilineTextAlignment(.center)
-                .announcedToVoiceOver(loc[errorKey])
+                .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
             if let retry {
                 DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small, action: retry)
             }
@@ -280,7 +281,7 @@ struct SearchScreen: View {
             unpinLabel: loc[.options_unpin],
             moveLabel: loc[.options_move],
             deleteLabel: loc[.options_delete],
-            onKeep: { documentPendingUndo = document },
+            onKeep: { viewModel.undoPendingDelete(document) },
             onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
             onMove: { documentPendingMove = document },
             onDelete: { documentPendingDeleteConfirmation = document })

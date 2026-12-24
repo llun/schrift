@@ -29,7 +29,7 @@ final class OptionsPresentations {
         // move still lands; the destination picks the document up on its next fetch.
         self.moveViewModel = MoveDocumentViewModel(
             client: client, documentID: documentID, saveCoordinator: saveCoordinator,
-            signedInUser: signedInUser)
+            signedInUser: signedInUser, availability: availability)
     }
 }
 

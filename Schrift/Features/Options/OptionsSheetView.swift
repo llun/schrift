@@ -60,7 +60,7 @@ struct OptionsSheetView: View {
                 Text(loc[errorKey])
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.danger)
-                    .announcedToVoiceOver(loc[errorKey])
+                    .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, DocsSpacing.gutter)
                     .padding(.bottom, DocsSpacing.spaceXS)

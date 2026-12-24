@@ -59,11 +59,12 @@ final class MoveDocumentViewModelTests: XCTestCase {
     }
 
     private func makeViewModel(
-        _ env: Environment, documentID: UUID? = nil, row: Document? = nil
+        _ env: Environment, documentID: UUID? = nil, row: Document? = nil, availability: OnlineAvailability? = nil
     ) -> MoveDocumentViewModel {
         MoveDocumentViewModel(
             client: env.client, documentID: documentID ?? self.documentID, row: row,
-            saveCoordinator: env.coordinator, signedInUser: env.signedIn, userDefaults: env.defaults)
+            saveCoordinator: env.coordinator, signedInUser: env.signedIn, userDefaults: env.defaults,
+            availability: availability)
     }
 
     private func document(id: UUID, title: String, depth: Int) -> Document {
@@ -651,5 +652,39 @@ final class MoveDocumentViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.destinations.isEmpty)
         XCTAssertEqual(viewModel.errorKey, .move_offline_explanation, "it says why, not that nothing exists")
         XCTAssertFalse(viewModel.isEmpty)
+    }
+
+    /// With no connection the sheet says so at once, as under Work Offline, instead of asking and failing.
+    func testNoConnectionNeverReachesTheNetwork() async {
+        let log = RequestRecorder()
+        stubList([Self.entry(id: rootID, title: "Root", depth: 1)], log: log)
+        let env = makeEnvironment()
+        let connectivity = ConnectivityMonitor(
+            monitoring: NetworkPathMonitoring { update in
+                update(false)
+                return {}
+            })
+        await waitUntil { !connectivity.isReachable }
+        let availability = OnlineAvailability(connectivity: connectivity, userDefaults: env.defaults)
+        XCTAssertTrue(availability.isOffline, "precondition")
+        let viewModel = makeViewModel(env, availability: availability)
+
+        await viewModel.loadDestinations()
+
+        XCTAssertEqual(log.count(ofMethod: "GET"), 0)
+        XCTAssertEqual(viewModel.errorKey, .move_offline_explanation)
+    }
+
+    /// A failed load is no error for a local subpage that can still go to the top level.
+    func testAFailedLoadIsSilentWhileHomeIsOffered() async {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let env = makeEnvironment()
+        let moving = env.coordinator.createLocalDocument(title: "Moving", parentID: rootID, ownerUserID: ownerID)
+        let viewModel = makeViewModel(env, documentID: moving.id, row: moving)
+
+        await viewModel.loadDestinations()
+
+        XCTAssertTrue(viewModel.offersHome)
+        XCTAssertNil(viewModel.errorKey)
     }
 }

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Schrift
@@ -22,5 +23,21 @@ final class AccessibilityAnnouncementTests: XCTestCase {
                 repeatInterval: 1), "an error the user caused again by retrying")
         XCTAssertFalse(shouldAnnounce(nil, lastAnnounced: [:], now: start))
         XCTAssertFalse(shouldAnnounce("", lastAnnounced: [:], now: start))
+    }
+
+    /// A list that outlives its error forgets the text once the error clears, so a retry that fails
+    /// the same way is spoken again at once.
+    @MainActor func testAMessageThatWentAwayIsForgotten() async throws {
+        let text = "Couldn't load \(UUID().uuidString)"
+        let host = UIHostingController(rootView: Color.clear.announcedToVoiceOver(text))
+        let window = try makeTestWindow()
+        window.rootViewController = host
+        window.isHidden = false
+        await waitUntil { lastAnnounced[text] != nil }
+        XCTAssertNotNil(lastAnnounced[text])
+        host.rootView = Color.clear.announcedToVoiceOver(nil)
+        await waitUntil { lastAnnounced[text] == nil }
+        XCTAssertNil(lastAnnounced[text])
+        window.isHidden = true
     }
 }

@@ -2439,7 +2439,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 pendingTypingMarks ?? NativeMarkSelection.typing(surface.blocks[caret.position].runs, at: caret.offset)
         }
         if marks != activeMarks { activeMarks = marks }
-        let markable = !selectionIsCode(range)
+        let markable = !selectionTakesNoMarks(range) && !coversOnlyInlineObjects(range)
         if markable != takesMarks { takesMarks = markable }
         let style = styleAtCaret()
         if style != caretStyle { caretStyle = style }
@@ -2503,7 +2503,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         guard let view, canFormat else { return false }
         let range = view.selectedRange
         guard range.length > 0 else {
-            guard !selectionIsCode(range) else { return false }
+            guard !selectionTakesNoMarks(range) else { return false }
             var marks = activeMarks.filter { $0.key != key }
             if let value { marks.append(TextMark(key: key, valueJSON: value)) }
             pendingTypingMarks = marks
@@ -2514,8 +2514,9 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         return applyMarks([TextMark(key: key, valueJSON: value ?? "null")], over: range)
     }
 
-    /// The caret or the whole selection is in code blocks, whose text the document keeps without marks.
-    private func selectionIsCode(_ range: NSRange) -> Bool {
+    /// The caret or the whole selection is in blocks that keep no marks: code, and those with no text
+    /// of their own here (a divider, media, a table, a diagram).
+    private func selectionTakesNoMarks(_ range: NSRange) -> Bool {
         let index = surface.rangeIndex
         // The caret at the very end of the document belongs to the last block (`caretEntry`).
         guard
@@ -2527,7 +2528,10 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
             // Ending at a block's start selects none of it, as the engine has it.
             last = max(start, end.offset == 0 ? end.position - 1 : end.position)
         }
-        return surface.blocks[start...last].allSatisfy { $0.node == "codeBlock" }
+        return surface.blocks[start...last].allSatisfy {
+            $0.node == "codeBlock" || MediaBlock.contentless.contains($0.node)
+                || AttributedDocumentProjection.isPlaceholder($0)
+        }
     }
 
     private func coversOnlyInlineObjects(_ range: NSRange) -> Bool {
@@ -2580,7 +2584,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     func linkTarget() -> NativeLinkTarget? {
         guard let view, canFormat else { return nil }
         let range = view.selectedRange
-        guard !selectionIsCode(range) else { return nil }
+        guard !selectionTakesNoMarks(range) else { return nil }
         if range.length > 0 {
             guard !NativeClipboard.touchesInlineObject(range, surface: surface) else { return nil }
             let href = (NativeMarkSelection.common(in: surface.blocks, index: surface.rangeIndex, range: range) ?? [])

@@ -81,9 +81,11 @@ struct SidebarSubpages: View {
     private func subpageRow(_ row: PagesTreeRow) -> some View {
         let document = row.document
         let isPendingDelete = tree.isDeletePending(document)
+        let isLocal = tree.isLocalDocument(document)
         let isSelected = document.id == selectedDocumentID
         let parts = docRowTitleParts(document.title, loc: loc)
         let title = parts.title
+        let state: L10nKey? = isPendingDelete ? .docrow_pending_delete : isLocal ? .docrow_on_this_device : nil
         let actions = menuActions(document)
         return MacSidebarRow(
             selected: isSelected,
@@ -96,10 +98,11 @@ struct SidebarSubpages: View {
                 title: title,
                 reach: document.linkReach,
                 date: documentRowDate(document, locale: loc.locale),
+                pendingSync: isLocal,
                 pendingDelete: isPendingDelete,
                 tintSeed: document.id,
                 selected: isSelected,
-                accessibilityLabel: isPendingDelete ? "\(title), \(loc[.docrow_pending_delete])" : title,
+                accessibilityLabel: state.map { "\(title), \(loc[$0])" } ?? title,
                 onOpen: {
                     if isPendingDelete { onOpenPendingDelete(document) } else { onOpen(document) }
                 }

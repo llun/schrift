@@ -498,7 +498,8 @@ struct NativeDocumentShellView: View {
             .sheet(item: heldForOutline($documentPendingMove)) { document in
                 MoveDocumentSheet(
                     client: viewModel.client, document: document,
-                    saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+                    saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                    availability: viewModel.availability
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)

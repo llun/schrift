@@ -43,6 +43,11 @@ final class MoveDocumentViewModel {
     private let saveCoordinator: DocumentSaveCoordinator?
     private let signedInUser: SignedInUserStore
     private let userDefaults: UserDefaults
+    private let availability: OnlineAvailability?
+    /// Work Offline, or no connection at all where the presenter knows of one.
+    private var isOffline: Bool {
+        availability?.isOffline ?? userDefaults.bool(forKey: "schrift.workOffline")
+    }
 
     init(
         client: DocsAPIClient,
@@ -50,7 +55,8 @@ final class MoveDocumentViewModel {
         row: Document? = nil,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
-        userDefaults: UserDefaults = .standard
+        userDefaults: UserDefaults = .standard,
+        availability: OnlineAvailability? = nil
     ) {
         self.client = client
         self.documentID = documentID
@@ -58,6 +64,7 @@ final class MoveDocumentViewModel {
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser
         self.userDefaults = userDefaults
+        self.availability = availability
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
     }
@@ -105,7 +112,7 @@ final class MoveDocumentViewModel {
 
     /// The sheet's end row: another page past the first, or nothing (`LoadMoreState`).
     var loadMoreState: LoadMoreState {
-        cursor.state(isOffline: userDefaults.bool(forKey: "schrift.workOffline"))
+        cursor.state(isOffline: isOffline)
     }
 
     /// The depth learned from the destinations fetch, for a caller that had no row to read it
@@ -138,10 +145,10 @@ final class MoveDocumentViewModel {
                 .filter { $0.id != documentID }
             : []
 
-        // Work Offline is a no-network contract on every read path — the same early return
+        // Offline is a no-network contract on every read path — the same early return
         // `HomeViewModel`, `SharedViewModel` and `PagesTreeViewModel` make. Local destinations
         // are already in hand and stay offered.
-        guard !userDefaults.bool(forKey: "schrift.workOffline") else {
+        guard !isOffline else {
             if !isLocalDocument { errorKey = .move_offline_explanation }
             isLoading = false
             hasLoaded = true
@@ -161,7 +168,7 @@ final class MoveDocumentViewModel {
             guard generation == loadGeneration else { return }
             // Silent when there is still something to choose from — the cached-data silence
             // rule every list here follows. Loud only when the sheet would otherwise be blank.
-            if localDestinations.isEmpty { errorKey = .move_error_load }
+            if localDestinations.isEmpty, !offersHome { errorKey = .move_error_load }
         }
         isLoading = false
         hasLoaded = true
@@ -172,7 +179,7 @@ final class MoveDocumentViewModel {
     /// load or a move is in flight; a page that lands after the list started again from its
     /// first page is dropped, and a failure marks the end row rather than the sheet's error.
     func loadMoreDestinations() async {
-        guard !isLoading, !isMoving, !userDefaults.bool(forKey: "schrift.workOffline"),
+        guard !isLoading, !isMoving, !isOffline,
             let cursorGeneration = cursor.begin()
         else { return }
         let page = cursor.nextPage

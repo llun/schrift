@@ -109,6 +109,8 @@ struct HomeSplitView: View {
             async let list: Void = showListUnlessPageOpens()
             // The remembered page is a Documents page; the Shared tab's split view starts blank.
             if initialSource == .documents { await restoreLastOpenedDocument() }
+            // Nothing to reopen: no reason to wait beside a blank page.
+            if !Task.isCancelled, selectedRoute == nil { showListBesideBlankPage(from: nil, to: nil) }
             _ = await (load, list)
         }
         .onChange(of: viewModel.deletedDocumentIDs) { old, new in

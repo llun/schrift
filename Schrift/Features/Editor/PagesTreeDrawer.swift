@@ -139,7 +139,7 @@ struct PagesTreeDrawer: View {
                             Text(loc[errorKey])
                                 .font(DocsFont.footnote)
                                 .foregroundStyle(theme.colors.danger)
-                                .announcedToVoiceOver(loc[errorKey])
+                                .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                                 .padding(.horizontal, DocsSpacing.spaceSM)
                                 .padding(.top, DocsSpacing.spaceXS)
                         } else if !rows.contains(where: { $0.document.id != viewModel.rootID })

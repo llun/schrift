@@ -73,6 +73,14 @@ struct DocumentListView: View {
         return { searchFocusRequest += 1 }
     }
 
+    /// The error banner's words, for VoiceOver.
+    private var errorAnnouncement: String? {
+        viewModel.errorKey.map { errorKey in
+            let text = loc[loadErrorPresentation(for: errorKey).textKey]
+            return viewModel.errorDetail.map { "\(text). \($0)" } ?? text
+        }
+    }
+
     /// Identity of what the Pinned and Recent sections show; the animation trigger.
     private var listIDs: [UUID] {
         viewModel.pinnedDocuments.map(\.id) + viewModel.recentDocuments.map(\.id)
@@ -122,8 +130,6 @@ struct DocumentListView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, DocsSpacing.spaceXS)
                         .transition(.opacity.combined(with: .move(edge: .top)))
-                        .announcedToVoiceOver(
-                            viewModel.errorDetail.map { "\(loc[error.textKey]). \($0)" } ?? loc[error.textKey])
                     }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: viewModel.errorKey)
@@ -156,6 +162,7 @@ struct DocumentListView: View {
             .padding(.top, DocsSpacing.space3xs)
             .padding(.horizontal, DocsSpacing.gutter)
             .padding(.bottom, DocsSpacing.spaceBase)
+            .announcedToVoiceOver(errorAnnouncement)
         }
         .refreshable {
             // Unstructured on purpose: SwiftUI can cancel the refresh action's own task while
@@ -196,7 +203,8 @@ struct DocumentListView: View {
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
-                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
