@@ -1139,7 +1139,7 @@ struct NativeFormattingBar: View {
     /// The Attach menu: Photos & videos opens the photo library straight away
     /// (up to ten items, each its own block); the rest are the slash menu's
     /// media blocks, with File standing in for the file block (its inspector
-    /// holds the file importer). Each inserts at the caret.
+    /// holds the file importer). Each goes where a paste would.
     private var attach: some View {
         MacHoverControl(label: loc[.editor_format_attach]) { isHovered in
             Menu {
