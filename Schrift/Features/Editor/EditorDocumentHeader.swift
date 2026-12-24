@@ -179,7 +179,9 @@ struct EditorDocumentHeader<Status: View>: View {
             } else {
                 LinkReachPill(reach: reach)
             }
+            // Stacked, the row's own floor no longer covers the status, so swapping it would move the body.
             status()
+                .frame(minHeight: isStacked ? EditorDocumentHeaderMetrics.metadataRowMinHeight(mac: isMac) : nil)
             if !isStacked {
                 Spacer(minLength: DocsSpacing.spaceXS)
             }

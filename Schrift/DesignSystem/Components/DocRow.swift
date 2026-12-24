@@ -178,6 +178,11 @@ struct DocRow: View {
         docRowHighlightQuery(highlightQuery, pendingDelete: pendingDelete)
     }
     private var pageCountText: String? { docRowPageCountLabel(pageCount, loc: loc) }
+    /// The stacked row's line of icons and date holds something.
+    private var hasStateLine: Bool {
+        docRowReachIndicatorIcon(reach: reach) != nil || pendingDelete || pendingSync || offlineAvailable
+            || !date.isEmpty
+    }
     /// A second line exists (excerpt and/or page count), so the title may wrap to two lines.
     private var hasDetailLine: Bool { excerptText != nil || pageCountText != nil }
     /// The sidebar draws the open document on its own `surfaceSunken`, where `brandFillSubtle` is
@@ -198,10 +203,12 @@ struct DocRow: View {
                     if let excerptText {
                         excerptLabel(excerptText, lines: 2)
                     }
-                    HStack(spacing: DocsSpacing.space2xs) {
-                        reachIndicator
-                        offlineIndicator
-                        dateLabel
+                    if hasStateLine {
+                        HStack(spacing: DocsSpacing.space2xs) {
+                            reachIndicator
+                            offlineIndicator
+                            dateLabel
+                        }
                     }
                     pageCountBadge
                 }

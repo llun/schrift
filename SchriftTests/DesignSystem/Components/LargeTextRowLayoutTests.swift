@@ -8,9 +8,21 @@ import XCTest
 /// words or cuts them off. Measured, with the default size as the control.
 @MainActor
 final class LargeTextRowLayoutTests: XCTestCase {
+    /// Pinned to English: another script's taller line would change what is measured.
+    private let store: LocalizationStore = {
+        let store = LocalizationStore(userDefaults: UserDefaults(suiteName: "LargeTextRowLayoutTests")!)
+        store.language = .english
+        return store
+    }()
+
+    override func tearDown() async throws {
+        UserDefaults.standard.removePersistentDomain(forName: "LargeTextRowLayoutTests")
+        try await super.tearDown()
+    }
+
     private func height<Content: View>(_ size: DynamicTypeSize, _ content: Content) -> CGFloat {
         UIHostingController(
-            rootView: content.dynamicTypeSize(size).environment(LocalizationStore())
+            rootView: content.dynamicTypeSize(size).environment(store)
         )
         .sizeThatFits(in: CGSize(width: 402 - 2 * DocsSpacing.gutter, height: 5000)).height
     }
@@ -42,6 +54,26 @@ final class LargeTextRowLayoutTests: XCTestCase {
                 if shown { Text("Now").font(DocsFont.footnote) }
             }
         }
+    }
+
+    func testThePeopleInTheHeaderGetTheirOwnLine() throws {
+        let peer = try XCTUnwrap(CollaborationPeer(clientID: 7, stateJSON: ##"{"name":"Ada","color":"#30bced"}"##))
+        func header(_ peers: [CollaborationPeer]) -> some View {
+            EditorDocumentHeader(title: "Notes", onEditTitle: nil, reach: .public, peers: peers) { EmptyView() }
+        }
+        XCTAssertGreaterThan(height(.accessibility5, header([peer])), height(.accessibility5, header([])) + 20)
+        XCTAssertEqual(height(.large, header([peer])), height(.large, header([])), accuracy: 1)
+    }
+
+    /// Reading shows a bare caption, editing a control of its own height: neither may move the body.
+    func testSwappingTheStackedStatusKeepsTheHeadersHeight() {
+        func header<Status: View>(_ status: Status) -> some View {
+            EditorDocumentHeader(title: "Notes", onEditTitle: nil, reach: .public, peers: []) { status }
+        }
+        let caption = Text("Now").font(DocsFont.footnote)
+        XCTAssertEqual(
+            height(.accessibility1, header(caption)),
+            height(.accessibility1, header(caption.frame(minHeight: DocsSpacing.rowMinHeight))), accuracy: 0.5)
     }
 
     func testTheReachGlyphLeavesTheTitleItsWidth() {
