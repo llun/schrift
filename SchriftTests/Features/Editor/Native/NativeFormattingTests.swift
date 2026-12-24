@@ -210,7 +210,7 @@ final class NativeFormattingTests: NativeEditingTestCase {
         let dark = foreground.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
         XCTAssertNotEqual(light, UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
         XCTAssertNotNil(harness.view.textStorage.attribute(.backgroundColor, at: location, effectiveRange: nil))
-        XCTAssertEqual(light, dark, "BlockNote's red is the same in both themes")
+        XCTAssertNotEqual(light, dark, "BlockNote's red is lighter on a dark page")
         try await assertConsistent(harness, localCommands: 2)
 
         let colorCleared = await harness.run { harness.input.setColor(NativeMark.textColor, name: nil) }

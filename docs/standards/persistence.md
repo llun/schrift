@@ -375,7 +375,8 @@
   document today; one would need to bypass the restore.
 - **The split view's last opened document** (`LastOpenedDocumentStore`,
   `dev.llun.Schrift.lastOpenedDocuments`, one JSON blob in UserDefaults) is the document the
-  iPad/Mac split view reopens at launch instead of the blank "Select a document" page. Keyed
+  iPad/Mac split view reopens at launch instead of the blank "Select a document" page (beside
+  which the iPad shows its list, upright too: `splitListVisibility`). Keyed
   by the signed-in account's id plus the normalised server origin (no account known: nothing
   read or saved), so one account never reopens another's document. `lastOpenedDocumentRestore`
   is the pure decision: nothing remembered does nothing; a document whose deletion is queued is
