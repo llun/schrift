@@ -60,6 +60,9 @@ struct WebLoginSheet<Login: View>: View {
                         Text(loc[errorKey])
                             .font(DocsFont.footnote)
                             .foregroundStyle(theme.colors.danger)
+                            // A second failed try is spoken too; the address field behind shows the same error
+                            // at the same moment, and that one is not.
+                            .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                         Spacer(minLength: 0)
                         if let onRetry {
                             DocsButton(

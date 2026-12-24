@@ -16,6 +16,10 @@ final class AccessibilityAnnouncementTests: XCTestCase {
             shouldAnnounce(
                 "Offline. Opened documents are available offline", lastAnnounced: spoken,
                 now: start + announcementRepeatInterval))
+        XCTAssertTrue(
+            shouldAnnounce(
+                "Offline. Opened documents are available offline", lastAnnounced: spoken, now: start + 5,
+                repeatInterval: 1), "an error the user caused again by retrying")
         XCTAssertFalse(shouldAnnounce(nil, lastAnnounced: [:], now: start))
         XCTAssertFalse(shouldAnnounce("", lastAnnounced: [:], now: start))
     }
