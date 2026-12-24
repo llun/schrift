@@ -19,6 +19,22 @@ final class WebLoginViewTests: XCTestCase {
         XCTAssertTrue(makeLoginWebView() is LoginWebView)
     }
 
+    /// No white slab before the first page, and no see-through page after it.
+    func testTheLoginWebViewIsSeeThroughOnlyUntilItsFirstPageCommits() {
+        let webView = makeLoginWebView()
+        XCTAssertFalse(webView.isOpaque)
+        XCTAssertEqual(webView.backgroundColor, .clear)
+        let clock = SignInGenerationClock()
+        let coordinator = WebLoginView.Coordinator(
+            serverURL: URL(string: "https://docs.example.org")!, onLoginComplete: { _, _ in },
+            onCookiesWillChange: { clock.beginSwitch() }, onCookiesAbandoned: { clock.abandonSwitch($0) })
+
+        coordinator.webView(webView, didCommit: nil)
+
+        XCTAssertTrue(webView.isOpaque)
+        XCTAssertEqual(webView.backgroundColor, .white)
+    }
+
     /// The Mac's Tab handler: skips hidden, disabled, inert and invisible fields, honours a
     /// positive `tabindex`, starts at the first field when nothing has focus, and wraps both ways.
     func testFocusStepScriptMovesThroughTheFormInTabOrder() async throws {
