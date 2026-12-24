@@ -217,7 +217,7 @@
   collapse one) gives its **title** as an input label too: "tap Q2 roadmap" never
   matches "Q2 roadmap, pinned, shared with the organisation, 2 days ago, 4 pages".
   **Error text drawn in red** that appears without taking focus
-  (`OptionsSheetView`, `VersionHistorySheetView`, the Share sheet, the list banners)
+  (`OptionsSheetView`, `VersionHistorySheetView`, `WebLoginSheet`, the Share sheet, the list banners)
   also carries `.announcedToVoiceOver`, so the failure is spoken and not only drawn.
   **An SF Symbol is a gap, not a choice:**
   today only the system's own window controls, the Mac sidebar toggle (the subset has
