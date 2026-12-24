@@ -221,6 +221,7 @@ struct ShareSheetView: View {
             .refreshable { await Task { await viewModel.load() }.value }
         }
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .task {
             await viewModel.load()
         }

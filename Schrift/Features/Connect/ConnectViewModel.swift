@@ -56,6 +56,9 @@ final class ConnectViewModel {
 
     func selectRecentServer(_ url: URL) {
         errorKey = nil
+        // The field is what the sheet's error and the Sign in title read; leaving it as it was
+        // put a failure under an address the screen never showed.
+        serverURLInput = url.absoluteString
         pendingServerURL = url
         presentWebLogin()
     }

@@ -85,7 +85,7 @@ struct SearchScreen: View {
             viewModel.locale = loc.locale
         }
         .onSubmit(of: .search) {
-            viewModel.recordSearch()
+            Task { await viewModel.submitSearch(signInGeneration: signInGeneration) }
         }
         // The view model outlives the screen and keeps its query, so its on-device index is
         // rebuilt each time Search appears (returning from a document included) and after a
@@ -143,7 +143,9 @@ struct SearchScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 sectionLabel(loc[.search_quick], icon: .push_pin, filled: true)
                 if let errorKey = viewModel.quickAccessErrorKey {
-                    errorText(errorKey)
+                    errorText(errorKey) {
+                        Task { await viewModel.loadQuickAccess(signInGeneration: signInGeneration) }
+                    }
                 } else if viewModel.quickAccess.isEmpty {
                     Text(loc[.search_quick_empty])
                         .font(DocsFont.subhead)
@@ -166,7 +168,7 @@ struct SearchScreen: View {
             // server answers or a refined query is in flight.
             SkeletonList(shape: .ledger)
         } else if resultSet.isEmpty, let errorKey = viewModel.errorKey {
-            errorText(errorKey)
+            errorText(errorKey, retry: retrySearch(after: errorKey))
         } else if resultSet.isEmpty {
             emptyState
         } else {
@@ -190,26 +192,47 @@ struct SearchScreen: View {
                     }
                 }
                 if let errorKey = viewModel.errorKey {
-                    // The server failed, but the device still had matches: keep them, say so.
-                    Text(loc[errorKey])
-                        .font(DocsFont.footnote)
-                        .foregroundStyle(theme.colors.danger)
-                        .padding(.horizontal, DocsSpacing.spaceXS)
-                        .announcedToVoiceOver(loc[errorKey])
+                    // The server failed, but the device still had matches: keep them, say so, and
+                    // offer the same search again.
+                    HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
+                        Text(loc[errorKey])
+                            .font(DocsFont.footnote)
+                            .foregroundStyle(theme.colors.danger)
+                            .announcedToVoiceOver(loc[errorKey])
+                        Spacer(minLength: 0)
+                        if let retry = retrySearch(after: errorKey) {
+                            DocsButton(
+                                title: loc[.common_try_again], variant: .secondary, size: .small, action: retry)
+                        }
+                    }
+                    .padding(.horizontal, DocsSpacing.spaceXS)
                 }
             }
         }
     }
 
-    /// A failed request isn't "no matches" — surface the error instead.
-    private func errorText(_ errorKey: L10nKey) -> some View {
-        Text(loc[errorKey])
-            .font(DocsFont.subhead)
-            .foregroundStyle(theme.colors.danger)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, DocsSpacing.spaceLG)
-            .announcedToVoiceOver(loc[errorKey])
+    /// A failed request isn't "no matches" — surface the error instead, with the same load as a
+    /// button: nothing else on this screen repeats it.
+    private func errorText(_ errorKey: L10nKey, retry: (() -> Void)?) -> some View {
+        VStack(spacing: DocsSpacing.spaceXS) {
+            Text(loc[errorKey])
+                .font(DocsFont.subhead)
+                .foregroundStyle(theme.colors.danger)
+                .multilineTextAlignment(.center)
+                .announcedToVoiceOver(loc[errorKey])
+            if let retry {
+                DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small, action: retry)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DocsSpacing.spaceLG)
+    }
+
+    /// The same search again, for a search that failed: a refused delete or pin shows here too, and
+    /// searching again would only hide it.
+    private func retrySearch(after errorKey: L10nKey) -> (() -> Void)? {
+        guard errorKey == .search_error_search else { return nil }
+        return { Task { await viewModel.search(signInGeneration: signInGeneration) } }
     }
 
     private var emptyState: some View {

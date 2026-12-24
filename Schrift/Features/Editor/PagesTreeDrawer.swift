@@ -58,9 +58,10 @@ struct PagesTreeDrawer: View {
     var progress: CGFloat = 1
     /// What a drag on the scrim or the header's title reports — the open drawer pushed back out.
     /// The rows are left out on purpose: their own leftward swipe reveals Move and Delete. So is
-    /// every `Button` (the close button, the New page footer): a `Button` tracks from touch-down
-    /// and can still fire on touch-up after a pan, and the finger lifts over whatever it started
-    /// on, since the panel moves with it — a close drag begun on New page would create a page.
+    /// every `Button` (the close button, the Add a subpage footer): a `Button` tracks from
+    /// touch-down and can still fire on touch-up after a pan, and the finger lifts over whatever
+    /// it started on, since the panel moves with it — a close drag begun on that footer would
+    /// create a page.
     var pan = PagesDrawerPanHandlers()
 
     @Environment(LocalizationStore.self) private var loc
@@ -365,7 +366,7 @@ struct PagesTreeDrawer: View {
             } label: {
                 HStack(spacing: DocsSpacing.spaceXS) {
                     MaterialSymbol(.add, size: 20)
-                    Text(loc[.pages_new])
+                    Text(loc[.editor_add_subpage])
                         .font(DocsFont.subhead.weight(.semibold))
                     Spacer(minLength: 0)
                 }

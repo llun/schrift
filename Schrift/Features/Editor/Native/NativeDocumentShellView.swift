@@ -443,7 +443,7 @@ struct NativeDocumentShellView: View {
                 rootID: viewModel.documentID, client: viewModel.client, cache: childrenCache,
                 saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
                 // The drawer's root is this screen's document, so the editor's own gone state
-                // is the signal its "New page" guard needs.
+                // is the signal its create guard needs.
                 isParentUnavailable: { $0 == viewModel.documentID && viewModel.isUnavailable }))
     }
 

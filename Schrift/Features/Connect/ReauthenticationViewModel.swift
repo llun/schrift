@@ -14,6 +14,11 @@ import Foundation
 final class ReauthenticationViewModel {
     var isConfirming = false
     var errorKey: L10nKey?
+    /// The sign-in page is loading: the sheet shows a spinner until it comes to rest.
+    private(set) var isLoadingLoginPage = false
+    /// The start page this sheet is on. "Try again" moves it on, which loads the same start URL
+    /// again in a fresh web view (`ReauthenticationSheetView`'s `.id`).
+    private(set) var loadAttempt = 0
 
     let serverURL: URL
     let sessionStore: SessionStore
@@ -40,6 +45,42 @@ final class ReauthenticationViewModel {
         self.sessionStore = sessionStore
         self.attempt = sessionStore.reauthenticationAttempt
         self.apiClientFactory = apiClientFactory
+    }
+
+    /// Every error this sheet shows is retried by starting the login afresh. A failed confirmation
+    /// needs it too: that web view has reported its one completion, so signing in there again does
+    /// nothing.
+    var canRetryLoginPage: Bool {
+        errorKey == .connect_error_login_page_failed || errorKey == .reauth_error_sign_in_failed
+    }
+
+    /// The hosted login's own progress, read as `ConnectViewModel.loginDidProgress` reads it. A
+    /// page that fails to load — a server that is down — never reaches the signed-in app, so the
+    /// sheet says so instead of sitting on nothing.
+    func loginDidProgress(_ progress: WebLoginProgress) {
+        guard isCurrentAttempt else { return }
+        switch progress {
+        case .navigating:
+            isLoadingLoginPage = true
+            errorKey = nil
+        case .stopped:
+            isLoadingLoginPage = false
+        case .reachedServer:
+            isLoadingLoginPage = false
+            errorKey = nil
+        case .failed, .deadEnd:
+            isLoadingLoginPage = false
+            errorKey = .connect_error_login_page_failed
+        }
+    }
+
+    /// "Try again": the same start URL, loaded afresh. Nothing about whose session this is
+    /// changes — the web view's store, the login host and the cookie capture are untouched.
+    func retryLoginPage() {
+        guard isCurrentAttempt else { return }
+        isLoadingLoginPage = true
+        errorKey = nil
+        loadAttempt += 1
     }
 
     /// The web login is about to write its cookies (PR13a review W1). The returned token is

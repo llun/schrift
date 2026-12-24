@@ -427,7 +427,7 @@ final class PagesTreeViewModel {
             .isEmpty
     }
 
-    /// True while `addPage` is running; the "New page" button is disabled and a second call
+    /// True while `addPage` is running; the drawer's Add a subpage footer is disabled and a second call
     /// returns nil without a request. This view model has no `OnlineAvailability`, so unlike
     /// Home and the editor it still POSTs first on a path that is down.
     private(set) var isAddingPage = false
@@ -439,7 +439,7 @@ final class PagesTreeViewModel {
         isAddingPage = true
         defer { isAddingPage = false }
         // **A page the server says is gone has no parent to file a child under.** The footer
-        // hides "New page" there; this is the guard behind it, and it runs before the local
+        // hides that footer there; this is the guard behind it, and it runs before the local
         // mint below so a stray call cannot, offline, create a record naming a dead parent
         // that the probe later re-roots as a stray root page.
         if isParentUnavailable(parent) {
@@ -472,8 +472,9 @@ final class PagesTreeViewModel {
                 createErrorKey = .create_needs_online
                 return nil
             }
+            // No title, as Home's new document has none — see `EditorViewModel.addSubpage`.
             child = coordinator.createLocalDocument(
-                title: "Untitled subpage", parentID: parent, ownerUserID: ownerUserID)
+                title: "", parentID: parent, ownerUserID: ownerUserID)
             expanded.insert(parent)
             createErrorKey = nil
             // Nothing is appended: `children[parent]` is nil for a local page (its level is
@@ -482,7 +483,7 @@ final class PagesTreeViewModel {
             return child
         }
         do {
-            child = try await client.createChild(documentID: parent, title: "Untitled subpage")
+            child = try await client.createChild(documentID: parent, title: "")
         } catch {
             // Same split as the editor's own "Add a subpage": a failure worth retrying falls
             // back to a local page (a `.network` timeout can hide an applied POST — the
@@ -507,7 +508,7 @@ final class PagesTreeViewModel {
             // pointing at an id no record names. `mutations` is deliberately not bumped
             // either — that stamp defends an append we actually made.
             let local = coordinator.createLocalDocument(
-                title: "Untitled subpage", parentID: parent, ownerUserID: ownerUserID)
+                title: "", parentID: parent, ownerUserID: ownerUserID)
             expanded.insert(parent)
             createErrorKey = nil
             return local

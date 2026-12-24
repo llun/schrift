@@ -50,12 +50,18 @@ struct VersionHistorySheetView: View {
                     .padding(.horizontal, DocsSpacing.gutter)
                     .padding(.bottom, DocsSpacing.spaceXS)
             } else if let errorKey = viewModel.errorKey {
-                Text(loc[errorKey])
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, DocsSpacing.gutter)
-                    .padding(.bottom, DocsSpacing.spaceXS)
+                HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
+                    Text(loc[errorKey])
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.danger)
+                    Spacer(minLength: 0)
+                    // The same load, since nothing else on this sheet repeats it.
+                    DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                        Task { await viewModel.load() }
+                    }
+                }
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.bottom, DocsSpacing.spaceXS)
             }
 
             ScrollView {
@@ -103,6 +109,7 @@ struct VersionHistorySheetView: View {
         // system sheet background showing below the capped list.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
         .task(id: viewModel.availability.token) {
             await viewModel.load()
         }

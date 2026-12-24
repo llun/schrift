@@ -930,8 +930,10 @@ final class EditorViewModel {
                 showError(.create_needs_online)
                 return nil
             }
+            // A new subpage has no title, as Home's new document has none: the lists and the
+            // editor's header show the localized "Untitled" for a blank one.
             return saveCoordinator.createLocalDocument(
-                title: "Untitled subpage", parentID: documentID, ownerUserID: ownerUserID)
+                title: "", parentID: documentID, ownerUserID: ownerUserID)
         }
         // A path known to be down: skip the POST that would hang to the transport timeout and
         // take the retryable-failure fallback below anyway. Same outcome, no wait.
@@ -945,11 +947,11 @@ final class EditorViewModel {
                 return nil
             }
             return saveCoordinator.createLocalDocument(
-                title: "Untitled subpage", parentID: documentID, ownerUserID: ownerUserID)
+                title: "", parentID: documentID, ownerUserID: ownerUserID)
         }
         let child: Document
         do {
-            child = try await client.createChild(documentID: documentID, title: "Untitled subpage")
+            child = try await client.createChild(documentID: documentID, title: "")
         } catch {
             // Same split as Home's `createDocument`: a failure worth retrying falls back to a
             // local sub-page (not, strictly, one that could not have created anything — a
@@ -981,7 +983,7 @@ final class EditorViewModel {
                 // the local-parent branch above and `appendChild`'s cache filter already
                 // give: the merge layer is the single source of local rows.
                 return saveCoordinator.createLocalDocument(
-                    title: "Untitled subpage", parentID: documentID, ownerUserID: ownerUserID)
+                    title: "", parentID: documentID, ownerUserID: ownerUserID)
             }
             // Deliberately not `becomeUnavailable()`, unlike the load/refresh paths: a 403
             // here means "you may not add children to this document", not "this document

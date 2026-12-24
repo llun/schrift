@@ -88,8 +88,8 @@
 > title area — closes it by the same maths; a tap on the scrim still closes it. The list rows are
 > left out of the close drag on purpose: their own leftward swipe reveals Move and Delete, and two
 > recognizers on one drag would do both. So is every `Button` — the header's close button and the
-> New page footer — because a `Button` can still fire on touch-up after a pan, and a close drag
-> begun on New page would create a page. What a release writes and announces, an outside change
+> Add a subpage footer — because a `Button` can still fire on touch-up after a pan, and a close
+> drag begun on that footer would create a page. What a release writes and announces, an outside change
 > winning over a drag in flight, and when the drawer view unmounts are pure functions
 > (`pagesDrawerFinish`, `pagesDrawerPresentationStep`, `pagesDrawerShouldUnmount`) that the modifier
 > only applies. **Reduce Motion:** the panel still follows the finger (direct manipulation, not
@@ -953,7 +953,7 @@
 >   way back — and one shared flag would let a success elsewhere in the tree
 >   silently clear a message about a level the user is still looking at.
 >   Collapsed, the arrow returns, and tapping it is the retry.
-> - **"New page" only slots into a level that is actually known.** Appending to
+> - **A created page only slots into a level that is actually known.** Appending to
 >   an unloaded one would show, and durably cache, a fabricated one-item level
 >   that hides the document's real children — and the cache is shared with the
 >   editor's Subpages list, so the lie outlives the drawer. This is the same
@@ -966,7 +966,7 @@
 >   reports "no subpages" about a document that just got its first one.
 > - A failed **create** is cleared when the drawer is reopened, not by the next
 >   successful load. The view model is `@State` on the editor and outlives the
->   drawer, so without that a single failed "New page" would keep reporting
+>   drawer, so without that a single failed create would keep reporting
 >   itself over every later opening; clearing it on any load instead would let
 >   an unrelated level erase a message the user is still reading.
 > - **The disclosure arrow comes from `numchild`**, so it appears before a level
