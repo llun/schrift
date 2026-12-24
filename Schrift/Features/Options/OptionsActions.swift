@@ -7,8 +7,8 @@ struct OptionsAction: Equatable {
     }
 
     let kind: Kind
-    /// Version history is the only action that stays visible while unavailable, so the
-    /// offline explanation has somewhere to live.
+    /// Version history and Move stay visible while unavailable, so the offline explanation has
+    /// somewhere to live.
     var isEnabled = true
 }
 
@@ -51,7 +51,8 @@ func optionsActions(
         actions.append(OptionsAction(kind: .versionHistory, isEnabled: !isOffline))
     }
     if isLocalDocument || abilities?.move == true {
-        actions.append(OptionsAction(kind: .move))
+        // The server does the move, and nothing replays one later.
+        actions.append(OptionsAction(kind: .move, isEnabled: isLocalDocument || !isOffline))
     }
     if isLocalDocument || abilities?.destroy == true {
         actions.append(OptionsAction(kind: .delete))

@@ -93,6 +93,7 @@ public enum Strings_en {
         .search_offline_local_only: "Results from this device only",
         .search_on_this_device: "On this device",
         .versions_offline_explanation: "Version history is available when online.",
+        .move_offline_explanation: "Moving is available when online.",
         .editor_offline_read_only_native: "Read-only offline · open online to edit",
         .editor_offline_cached_read_only: "Go online to edit this page",
         .search_error_quick: "Couldn't load quick access. Please try again.",

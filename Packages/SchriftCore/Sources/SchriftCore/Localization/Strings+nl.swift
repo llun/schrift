@@ -96,6 +96,7 @@ enum Strings_nl {
         .search_offline_local_only: "Alleen resultaten van dit apparaat",
         .search_on_this_device: "Op dit apparaat",
         .versions_offline_explanation: "Versiegeschiedenis is beschikbaar wanneer je online bent.",
+        .move_offline_explanation: "Verplaatsen is beschikbaar wanneer je online bent.",
         .editor_offline_read_only_native: "Alleen-lezen offline · open online om te bewerken",
         .search_error_quick: "Kan snelle toegang niet laden. Probeer het opnieuw.",
         .search_error_search: "Zoeken mislukt. Probeer het opnieuw.",

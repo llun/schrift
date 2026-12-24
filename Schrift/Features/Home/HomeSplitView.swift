@@ -303,7 +303,8 @@ struct HomeSplitView: View {
     private func makeTree() {
         guard sharedViewModel != nil, DocsPlatform.isMac else { return }
         tree = makeSidebarPageTree(
-            client: viewModel.client, saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser)
+            client: viewModel.client, saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+            availability: viewModel.availability)
     }
 
     private func createDocumentFromShared() {

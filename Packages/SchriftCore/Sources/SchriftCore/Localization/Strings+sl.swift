@@ -98,6 +98,7 @@ enum Strings_sl {
         .search_offline_local_only: "Samo rezultati iz te naprave",
         .search_on_this_device: "V tej napravi",
         .versions_offline_explanation: "Zgodovina različic je na voljo s spletno povezavo.",
+        .move_offline_explanation: "Premikanje je na voljo s spletno povezavo.",
         .editor_offline_read_only_native: "Samo za branje brez povezave · odprite na spletu za urejanje",
         .search_error_quick: "Hitrega dostopa ni bilo mogoče naložiti. Poskusite znova.",
         .search_error_search: "Iskanje ni uspelo. Poskusite znova.",

@@ -190,6 +190,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     /// What the formatting bar shows: the marks every selected character
     /// carries, or at a caret the marks typing there would carry.
     private(set) var activeMarks: [TextMark] = []
+    /// Whether marks, colours and links apply here: not inside a code block.
+    private(set) var takesMarks = true
     private(set) var caretStyle: CaretStyle?
     /// The slash command at the caret (the text after "/" in a paragraph that
     /// is only that command), which `NativeEditorView` shows the menu for.
@@ -2437,6 +2439,8 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
                 pendingTypingMarks ?? NativeMarkSelection.typing(surface.blocks[caret.position].runs, at: caret.offset)
         }
         if marks != activeMarks { activeMarks = marks }
+        let markable = !selectionIsCode(range)
+        if markable != takesMarks { takesMarks = markable }
         let style = styleAtCaret()
         if style != caretStyle { caretStyle = style }
         if let dismissed = dismissedSlashBlockID {
@@ -2499,6 +2503,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         guard let view, canFormat else { return false }
         let range = view.selectedRange
         guard range.length > 0 else {
+            guard !selectionIsCode(range) else { return false }
             var marks = activeMarks.filter { $0.key != key }
             if let value { marks.append(TextMark(key: key, valueJSON: value)) }
             pendingTypingMarks = marks
@@ -2507,6 +2512,22 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
         }
         guard !coversOnlyInlineObjects(range) else { return false }
         return applyMarks([TextMark(key: key, valueJSON: value ?? "null")], over: range)
+    }
+
+    /// The caret or the whole selection is in code blocks, whose text the document keeps without marks.
+    private func selectionIsCode(_ range: NSRange) -> Bool {
+        let index = surface.rangeIndex
+        // The caret at the very end of the document belongs to the last block (`caretEntry`).
+        guard
+            let start = index.textPosition(atUTF16: range.location)?.position
+                ?? (range.location == index.length ? index.entries.indices.last : nil)
+        else { return false }
+        var last = start
+        if range.length > 0, let end = index.textPosition(atUTF16: NSMaxRange(range), isUpperBound: true) {
+            // Ending at a block's start selects none of it, as the engine has it.
+            last = max(start, end.offset == 0 ? end.position - 1 : end.position)
+        }
+        return surface.blocks[start...last].allSatisfy { $0.node == "codeBlock" }
     }
 
     private func coversOnlyInlineObjects(_ range: NSRange) -> Bool {
@@ -2559,6 +2580,7 @@ final class NativeInputCoordinator: NSObject, UITextViewDelegate {
     func linkTarget() -> NativeLinkTarget? {
         guard let view, canFormat else { return nil }
         let range = view.selectedRange
+        guard !selectionIsCode(range) else { return nil }
         if range.length > 0 {
             guard !NativeClipboard.touchesInlineObject(range, surface: surface) else { return nil }
             let href = (NativeMarkSelection.common(in: surface.blocks, index: surface.rangeIndex, range: range) ?? [])

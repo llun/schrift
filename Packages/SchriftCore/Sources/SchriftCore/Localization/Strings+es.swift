@@ -94,6 +94,7 @@ enum Strings_es {
         .search_offline_local_only: "Solo resultados de este dispositivo",
         .search_on_this_device: "En este dispositivo",
         .versions_offline_explanation: "El historial de versiones está disponible cuando estás en línea.",
+        .move_offline_explanation: "Puedes mover documentos cuando estás en línea.",
         .editor_offline_read_only_native: "Solo lectura sin conexión · ábrelo en línea para editar",
         .search_error_quick: "No se pudo cargar el acceso rápido. Inténtalo de nuevo.",
         .search_error_search: "La búsqueda falló. Inténtalo de nuevo.",

@@ -94,6 +94,7 @@ enum Strings_fr {
         .search_offline_local_only: "Résultats de cet appareil uniquement",
         .search_on_this_device: "Sur cet appareil",
         .versions_offline_explanation: "L’historique des versions est disponible en ligne.",
+        .move_offline_explanation: "Le déplacement est disponible en ligne.",
         .editor_offline_read_only_native: "Lecture seule hors ligne · ouvrez en ligne pour modifier",
         .search_error_quick: "Impossible de charger l’accès rapide. Veuillez réessayer.",
         .search_error_search: "Échec de la recherche. Veuillez réessayer.",

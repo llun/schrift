@@ -142,6 +142,7 @@ final class MoveDocumentViewModel {
         // `HomeViewModel`, `SharedViewModel` and `PagesTreeViewModel` make. Local destinations
         // are already in hand and stay offered.
         guard !userDefaults.bool(forKey: "schrift.workOffline") else {
+            if !isLocalDocument { errorKey = .move_offline_explanation }
             isLoading = false
             hasLoaded = true
             return

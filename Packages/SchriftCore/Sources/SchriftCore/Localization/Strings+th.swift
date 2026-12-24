@@ -92,6 +92,7 @@ enum Strings_th {
         .search_offline_local_only: "ผลลัพธ์จากอุปกรณ์เครื่องนี้เท่านั้น",
         .search_on_this_device: "บนอุปกรณ์นี้",
         .versions_offline_explanation: "ดูประวัติเวอร์ชันได้เมื่อออนไลน์",
+        .move_offline_explanation: "ย้ายได้เมื่อออนไลน์",
         .editor_offline_read_only_native: "อ่านอย่างเดียวเมื่อออฟไลน์ · เปิดออนไลน์เพื่อแก้ไข",
         .search_error_quick: "โหลดการเข้าถึงด่วนไม่ได้ โปรดลองอีกครั้ง",
         .search_error_search: "ค้นหาไม่สำเร็จ โปรดลองอีกครั้ง",

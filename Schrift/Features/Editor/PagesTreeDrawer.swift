@@ -275,6 +275,7 @@ struct PagesTreeDrawer: View {
                 actions: documentRowSwipeActions(
                     isPendingDelete: isDeletePending(row),
                     isLocalDocument: viewModel.isLocalDocument(row.document),
+                    isOffline: viewModel.isOffline,
                     isFavorite: row.document.isFavorite,
                     offersPin: false,
                     offersDelete: !viewModel.isOnPath(row.document),

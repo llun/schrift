@@ -503,7 +503,7 @@ stays classic and syncs through the classic replay.
 > POST keeps its own error). See "Documents created on this device". That rule describes the
 > editor, **not the whole app**: Home's `+` now creates locally when the network cannot take the POST, and
 > the Options sheet's local actions remain reachable offline. Share is now hidden
-> in the toolbar and Options, and Version history is disabled with an explanation.
+> in the toolbar and Options, and Version history and a server document's Move are disabled with an explanation.
 > `OnlineAvailability` combines Work Offline and the current network path for
 > these controls and Home's search surfaces, independent of Home's last fetch.
 > **Search now works offline** (2026-11-01): the pushed Search screen matches the

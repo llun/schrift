@@ -258,6 +258,8 @@ struct DocRow: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         // The label above is a sentence; Voice Control needs the row's name to open it by.
         .accessibilityInputLabels([title])
+        // `.ignore` drops the tap: Switch Control and a row whose middle is covered need the action.
+        .accessibilityAction { onOpen?() }
     }
 
     /// Title and its inline reach glyph sit 6pt apart (reference), while the

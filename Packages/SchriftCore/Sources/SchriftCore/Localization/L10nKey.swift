@@ -66,6 +66,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case search_offline_local_only = "search.offline.local_only"  // "Results from this device only"
     case search_on_this_device = "search.on_this_device"  // "On this device"
     case versions_offline_explanation = "versions.offline.explanation"
+    case move_offline_explanation = "move.offline.explanation"
     case editor_offline_read_only_native = "editor.offline.read_only_native"
     case editor_offline_cached_read_only = "editor.offline_cached_read_only"
     case search_error_quick = "search.error.quick"  // "Couldn't load quick access. Please try again."

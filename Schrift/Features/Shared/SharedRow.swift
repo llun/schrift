@@ -76,13 +76,18 @@ struct SharedRow: View {
         // group is otherwise dropped by `children: .ignore`, so its members are
         // folded into the label — the subtitle names the sharer, who is not repeated here.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            ([title] + (pendingDelete && !pendingDeleteLabel.isEmpty ? [pendingDeleteLabel] : [])
-                + [subtitle] + (pendingDelete ? [] : faces.trailing)).joined(separator: ", ")
-        )
+        .accessibilityLabel(accessibilityLabel(faces))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         // The label above is a sentence; Voice Control needs the row's name to open it by.
         .accessibilityInputLabels([title])
+        // `.ignore` drops the button's own action, which Switch Control needs.
+        .accessibilityAction { onTap?() }
+    }
+
+    private func accessibilityLabel(_ faces: SharedRowFaces) -> String {
+        let state = pendingDelete && !pendingDeleteLabel.isEmpty ? [pendingDeleteLabel] : []
+        let people = pendingDelete ? [] : faces.trailing
+        return ([title] + state + [subtitle] + people).joined(separator: ", ")
     }
 
     /// Both leading states occupy `DocIcon`'s tinted box (38pt at default size), so the row's

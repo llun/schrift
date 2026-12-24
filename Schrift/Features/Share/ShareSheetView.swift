@@ -487,14 +487,16 @@ struct ShareSheetView: View {
     /// only difference, so the control looks the same on every platform.
     private var linkReachButton: some View {
         let visibleReach = visibleLinkReachLabel
-        return ShareLinkAccessRow(reach: viewModel.linkReach)
-            .onTapGesture { isChoosingLinkReach = true }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel(loc[.share_change_link_access])
-            .accessibilityValue(visibleReach)
-            .accessibilityInputLabels(
-                shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
+        return Button {
+            isChoosingLinkReach = true
+        } label: {
+            ShareLinkAccessRow(reach: viewModel.linkReach)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(loc[.share_change_link_access])
+        .accessibilityValue(visibleReach)
+        .accessibilityInputLabels(
+            shareLinkAccessInputLabels(visibleReach: visibleReach, controlLabel: loc[.share_change_link_access]))
     }
 
     /// The Mac's link access is one pull-down control: the reach, its hint and the chevron in a

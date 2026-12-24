@@ -136,6 +136,60 @@ final class NativeFormattingTests: NativeEditingTestCase {
         try await assertConsistent(harness, localCommands: 0)
     }
 
+    /// A caret in a code block takes no mark, colour or link: the controls say so instead of
+    /// lighting up for text that is then typed plain.
+    func testACaretInACodeBlockTakesNoMarks() async throws {
+        let harness = try await makeHarness([
+            paragraph("a", "Alpha"),
+            BlockNoteBlock(
+                node: "codeBlock", props: [("language", .string("text"))], runs: [InlineRun("let x")], id: "c"),
+        ])
+        addTeardownBlock { await harness.close() }
+        try select(harness, from: ("c", 2), to: ("c", 2))
+        XCTAssertFalse(harness.input.takesMarks)
+        XCTAssertFalse(harness.input.toggleMark("bold"))
+        XCTAssertFalse(harness.input.setColor(NativeMark.textColor, name: "red"))
+        XCTAssertEqual(harness.input.activeMarks, [])
+        XCTAssertNil(harness.input.linkTarget())
+        XCTAssertFalse(harness.view.canPerformAction(#selector(NativeTextView.nativeInlineCode), withSender: nil))
+
+        try select(harness, from: ("a", 2), to: ("a", 2))
+        XCTAssertTrue(harness.input.takesMarks)
+        XCTAssertNotNil(harness.input.linkTarget())
+        try select(harness, from: ("a", 2), to: ("c", 2))
+        XCTAssertTrue(harness.input.takesMarks, "a selection that is not all code keeps the controls")
+    }
+
+    /// A code block selected with its line end reaches the next block's start and none of its text,
+    /// and the caret at the document's very end is still in the last block.
+    func testTheEdgesOfACodeBlockTakeNoMarks() async throws {
+        let code = { (id: String) in
+            BlockNoteBlock(
+                node: "codeBlock", props: [("language", .string("text"))], runs: [InlineRun("let x")], id: id)
+        }
+        let harness = try await makeHarness([code("c"), paragraph("a", "Alpha"), code("d")])
+        addTeardownBlock { await harness.close() }
+        try select(harness, from: ("c", 0), to: ("a", 0))
+        XCTAssertFalse(harness.input.takesMarks)
+        harness.view.selectedRange = NSRange(location: harness.session.surface.rangeIndex.length, length: 0)
+        harness.input.textViewDidChangeSelection(harness.view)
+        XCTAssertFalse(harness.input.takesMarks)
+    }
+
+    /// The editor's own jump moves the caret too, in a view that is not the first responder.
+    func testAJumpOutOfACodeBlockGivesTheControlsBack() async throws {
+        let harness = try await makeHarness([
+            BlockNoteBlock(
+                node: "codeBlock", props: [("language", .string("text"))], runs: [InlineRun("let x")], id: "c"),
+            paragraph("a", "Alpha"),
+        ])
+        addTeardownBlock { await harness.close() }
+        try select(harness, from: ("c", 2), to: ("c", 2))
+        XCTAssertFalse(harness.input.takesMarks)
+        harness.input.focus(at: "a")
+        XCTAssertTrue(harness.input.takesMarks)
+    }
+
     func testColorsAreBlockNoteNamesAndRenderInBothThemes() async throws {
         let harness = try await makeHarness()
         addTeardownBlock { await harness.close() }

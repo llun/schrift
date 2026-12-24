@@ -21,6 +21,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
     private func actions(
         isPendingDelete: Bool = false,
         isLocalDocument: Bool = false,
+        isOffline: Bool = false,
         isFavorite: Bool = false,
         offersPin: Bool = true,
         offersDelete: Bool = true,
@@ -29,6 +30,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
         documentRowSwipeActions(
             isPendingDelete: isPendingDelete,
             isLocalDocument: isLocalDocument,
+            isOffline: isOffline,
             isFavorite: isFavorite,
             offersPin: offersPin,
             offersDelete: offersDelete,
@@ -43,6 +45,13 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
 
     func testAnOrdinaryHomeRowOffersPinThenMoveThenDelete() {
         XCTAssertEqual(actions().map(\.id), ["pin", "move", "delete"])
+    }
+
+    /// The server does the move and nothing replays one later, so offline the row does not offer it;
+    /// a local document is moved on this device.
+    func testMoveIsNotOfferedOfflineExceptForALocalDocument() {
+        XCTAssertEqual(actions(isOffline: true).map(\.id), ["pin", "delete"])
+        XCTAssertEqual(actions(isLocalDocument: true, isOffline: true).map(\.id), ["move", "delete"])
     }
 
     /// The caller's own veto, narrower than `abilities`: the Pages drawer draws the open page and
@@ -84,7 +93,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
     func testUnknownAbilitiesOfferNeitherMoveNorDelete() {
         XCTAssertEqual(
             documentRowSwipeActions(
-                isPendingDelete: false, isLocalDocument: false, isFavorite: false, offersPin: true,
+                isPendingDelete: false, isLocalDocument: false, isOffline: false, isFavorite: false, offersPin: true,
                 abilities: nil, keepLabel: "Keep this document", pinLabel: "Pin", unpinLabel: "Unpin",
                 moveLabel: "Move", deleteLabel: "Delete",
                 onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}
@@ -177,6 +186,7 @@ final class DocumentRowSwipeActionsTests: XCTestCase {
         let resolved = documentRowSwipeActions(
             isPendingDelete: isPendingDelete,
             isLocalDocument: isLocalDocument,
+            isOffline: false,
             isFavorite: false,
             offersPin: true,
             abilities: abilities(),
