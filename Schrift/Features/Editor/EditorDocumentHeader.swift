@@ -122,6 +122,7 @@ struct EditorDocumentHeader<Status: View>: View {
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isTitleFocused: Bool
     @State private var titleSelection: TextSelection?
     @ScaledMetric(relativeTo: .largeTitle) private var pageIconSize = EditorDocumentHeaderMetrics.pageIconSize
@@ -160,18 +161,28 @@ struct EditorDocumentHeader<Status: View>: View {
     }
 
     private var metadataRow: some View {
-        HStack(spacing: DocsSpacing.spaceXS) {
+        // Side by side, the pill and the status break words at accessibility sizes.
+        let isStacked = rowUsesStackedLayout(dynamicTypeSize)
+        let layout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DocsSpacing.spaceXS))
+            : AnyLayout(HStackLayout(spacing: DocsSpacing.spaceXS))
+        return layout {
             if isMac {
                 reachControl
-                Text("·")
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.textSecondary)
-                    .accessibilityHidden(true)
+                if !isStacked {
+                    Text("·")
+                        .font(DocsFont.footnote)
+                        .foregroundStyle(theme.colors.textSecondary)
+                        .accessibilityHidden(true)
+                }
             } else {
                 LinkReachPill(reach: reach)
             }
             status()
-            Spacer(minLength: DocsSpacing.spaceXS)
+            if !isStacked {
+                Spacer(minLength: DocsSpacing.spaceXS)
+            }
             PresenceBar(peers: peers, size: 22, max: 3)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

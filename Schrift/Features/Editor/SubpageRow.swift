@@ -26,6 +26,20 @@ struct SubpageRow: View {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    private var isStacked: Bool { rowUsesStackedLayout(dynamicTypeSize) }
+
+    @ViewBuilder
+    private var subpageCount: some View {
+        if document.numchild > 0 {
+            HStack(spacing: DocsSpacing.space4xs) {
+                MaterialSymbol(.account_tree, size: 14)
+                Text("\(document.numchild)")
+            }
+            .font(DocsFont.caption)
+            .foregroundStyle(theme.colors.textTertiary)
+        }
+    }
+
     var body: some View {
         // **A tap gesture, not a `Button`** — matching `DocRow`, and for a specific reason:
         // this row is wrapped in `SwipeRevealRow`, and a `Button`'s own gesture begins
@@ -47,7 +61,7 @@ struct SubpageRow: View {
                     .foregroundStyle(pendingDelete ? theme.colors.textTertiary : theme.colors.textPrimary)
                     .strikethrough(pendingDelete)
                     .lineLimit(
-                        docRowTitleLineLimit(hasDetailLine: false, isStacked: rowUsesStackedLayout(dynamicTypeSize)))
+                        docRowTitleLineLimit(hasDetailLine: false, isStacked: isStacked))
 
                 if let summary {
                     Text(summary)
@@ -55,17 +69,16 @@ struct SubpageRow: View {
                         .foregroundStyle(theme.colors.textTertiary)
                         .lineLimit(1)
                 }
+
+                if isStacked {
+                    subpageCount
+                }
             }
 
             Spacer(minLength: DocsSpacing.spaceXS)
 
-            if document.numchild > 0 {
-                HStack(spacing: DocsSpacing.space4xs) {
-                    MaterialSymbol(.account_tree, size: 14)
-                    Text("\(document.numchild)")
-                }
-                .font(DocsFont.caption)
-                .foregroundStyle(theme.colors.textTertiary)
+            if !isStacked {
+                subpageCount
             }
 
             if pendingDelete {
