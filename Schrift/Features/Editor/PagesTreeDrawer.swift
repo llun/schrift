@@ -488,10 +488,10 @@ private func previewViewModel(variant: String) -> PagesTreeViewModel {
     .preferredColorScheme(.dark)
 }
 
-/// The fill behind a tree row: the open page's takes the soft accent the sidebar's selected row
-/// takes, one token for "this is the page you are reading". Used twice, because the title's
-/// `SwipeRevealRow` paints an opaque background over whatever is behind it: on the title inside
-/// that row (`besideChevron`, so only its trailing corners are round), and on the whole row.
+/// The fill behind a tree row: a soft accent on the open page's, clear on the rest. Used twice,
+/// because the title's `SwipeRevealRow` paints an opaque background over whatever is behind it: on
+/// the title inside that row (`besideChevron`, so only its trailing corners are round), and on the
+/// whole row.
 ///
 /// A shape *view*, never `.background(_:in:)`: that one hands its shape to the backgrounds inside
 /// it, which rounds the swipe row's opaque one and shows the hidden Delete in its corners.
