@@ -1,0 +1,33 @@
+docs/standards/design-system.md
+  s_7eb763542eb580::t_f27fddf250ede3 159-161,166-167
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_7eb763542eb580::t_f27fddf250ede3 125,164-170,173-178,183-185
+Schrift/Features/Editor/SubpageRow.swift
+  s_7eb763542eb580::t_f27fddf250ede3 29-42,64,72-75,80-81
+Schrift/DesignSystem/Components/DocRow.swift
+  s_7eb763542eb580::t_f27fddf250ede3 202,206,278-279,284-288
+  s_7eb763542eb580::t_7e928a3d06043b 289-291
+Schrift/DesignSystem/Components/ShareMemberRow.swift
+  s_7eb763542eb580::t_f27fddf250ede3 78-82,86
+  s_7eb763542eb580::t_5d829cb161e82b 92
+docs/design-system.md
+  s_7eb763542eb580::t_b6733ba6c846dd 313-314
+SchriftTests/DesignSystem/Components/LargeTextRowLayoutTests.swift
+  s_7eb763542eb580::t_d0756c519fc734 1-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d03137f33b467fa016363357fc170a5f66f90fb4",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
