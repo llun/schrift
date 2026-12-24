@@ -34,12 +34,12 @@ final class OptionsActionsTests: XCTestCase {
         XCTAssertTrue(actions.allSatisfy(\.isEnabled))
     }
 
-    /// Share is hidden offline; Version history stays, disabled, so the explanation has a home.
-    func testOfflineDropsShareAndDisablesVersionHistory() {
+    /// Share is hidden offline; Version history and Move stay, disabled, so the explanation has a home.
+    func testOfflineDropsShareAndDisablesVersionHistoryAndMove() {
         let actions = optionsActions(
             isLocalDocument: false, isOffline: true, canOpenOutline: true, canShare: true, abilities: abilities())
         XCTAssertEqual(actions.map(\.kind), [.outline, .pin, .copyLink, .versionHistory, .move, .delete])
-        XCTAssertEqual(actions.first { $0.kind == .versionHistory }?.isEnabled, false)
+        XCTAssertEqual(actions.filter { !$0.isEnabled }.map(\.kind), [.versionHistory, .move])
     }
 
     /// A locally-created document has no server copy, so only the actions that work on this
@@ -49,7 +49,10 @@ final class OptionsActionsTests: XCTestCase {
     }
 
     func testALocalDocumentOffersMoveAndDeleteEvenOffline() {
-        XCTAssertEqual(kinds(isLocalDocument: true, isOffline: true), [.outline, .move, .delete])
+        let actions = optionsActions(
+            isLocalDocument: true, isOffline: true, canOpenOutline: true, canShare: true, abilities: abilities())
+        XCTAssertEqual(actions.map(\.kind), [.outline, .move, .delete])
+        XCTAssertTrue(actions.allSatisfy(\.isEnabled))
     }
 
     func testNoOutlineLeavesTheRestInOrder() {

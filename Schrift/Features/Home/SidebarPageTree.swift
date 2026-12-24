@@ -12,10 +12,12 @@ enum SidebarPageTreeLayout {
 /// `rows(under:)` from a list row.
 @MainActor
 func makeSidebarPageTree(
-    client: DocsAPIClient, saveCoordinator: DocumentSaveCoordinator?, signedInUser: SignedInUserStore
+    client: DocsAPIClient, saveCoordinator: DocumentSaveCoordinator?, signedInUser: SignedInUserStore,
+    availability: OnlineAvailability
 ) -> PagesTreeViewModel {
     PagesTreeViewModel(
-        rootID: UUID(), client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
+        rootID: UUID(), client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser,
+        availability: availability)
 }
 
 /// The arrow beside a list row or a subpage row. Clear space of the same width when there is

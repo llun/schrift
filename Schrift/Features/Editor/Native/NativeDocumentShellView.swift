@@ -249,6 +249,7 @@ struct EditorSubpagesSection: View {
             actions: documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: viewModel.isLocalDocument(child),
+                isOffline: viewModel.availability.isOffline,
                 isFavorite: child.isFavorite,
                 offersPin: false,
                 abilities: child.abilities,
@@ -465,6 +466,7 @@ struct NativeDocumentShellView: View {
             initialValue: PagesTreeViewModel(
                 rootID: viewModel.documentID, client: viewModel.client, cache: childrenCache,
                 saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability,
                 // The drawer's root is this screen's document, so the editor's own gone state
                 // is the signal its create guard needs.
                 isParentUnavailable: { $0 == viewModel.documentID && viewModel.isUnavailable }))
@@ -1246,6 +1248,7 @@ struct NativeDocumentShellView: View {
                         MaterialIcon.account_tree.templateImage(pointSize: 16)
                     }
                 }
+                .disabled(!action.isEnabled)
             case .delete:
                 Divider()
                 Button(role: .destructive) {

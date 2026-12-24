@@ -922,6 +922,33 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.failedLoads.isEmpty)
     }
 
+    /// Offline, a page under a synced document is created here at once: no request that hangs first.
+    func testAddingAPageOfflineSendsNothingAndCreatesItHere() async throws {
+        let env = makeLocalRootViewModel()
+        let owner = env.coordinator.pendingCreateForTesting(localID: env.root.id)!.ownerUserID!
+        let syncedParent = UUID()
+        let requests = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            requests.record(request)
+            return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(owner)
+        defaults.set(true, forKey: "schrift.workOffline")
+        let viewModel = PagesTreeViewModel(
+            rootID: syncedParent,
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            cache: env.cache, userDefaults: defaults, saveCoordinator: env.coordinator, signedInUser: signedIn,
+            availability: OnlineAvailability(userDefaults: defaults))
+
+        let created = await viewModel.addPage(under: syncedParent)
+        let page = try XCTUnwrap(created)
+
+        XCTAssertEqual(env.coordinator.pendingCreateParentID(forLocalID: page.id), syncedParent)
+        XCTAssertNil(viewModel.createErrorKey)
+        XCTAssertEqual(requests.methods.count, 0)
+    }
+
     /// Minting needs an account to attribute the record to; without one it would be listed by
     /// nothing and replayed by nothing.
     func testAddingAPageUnderALocalRootReportsWhenNoAccountIsKnown() async {

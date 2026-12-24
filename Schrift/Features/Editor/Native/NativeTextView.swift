@@ -486,7 +486,8 @@ final class NativeTextView: UITextView {
             return allowed
         case "toggleBoldface:", "toggleItalics:", "toggleUnderline:",
             "nativeBold", "nativeItalic", "nativeUnderline", "nativeStrikethrough", "nativeInlineCode":
-            return markedTextRange == nil && (inputCoordinator?.canFormat ?? false)
+            return markedTextRange == nil && inputCoordinator?.canFormat == true
+                && inputCoordinator?.takesMarks == true
         case "nativeLink":
             return markedTextRange == nil
                 && inputCoordinator?.onRequestLinkEdit != nil

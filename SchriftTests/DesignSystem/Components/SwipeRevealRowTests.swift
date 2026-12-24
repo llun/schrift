@@ -144,7 +144,7 @@ final class SwipeRevealRowTests: XCTestCase {
         abilities.update = true
         abilities.destroy = true
         let actionCount = documentRowSwipeActions(
-            isPendingDelete: false, isLocalDocument: false, isFavorite: false, offersPin: true,
+            isPendingDelete: false, isLocalDocument: false, isOffline: false, isFavorite: false, offersPin: true,
             abilities: abilities, keepLabel: "Keep", pinLabel: "Pin", unpinLabel: "Unpin",
             moveLabel: "Move", deleteLabel: "Delete",
             onKeep: {}, onTogglePin: {}, onMove: {}, onDelete: {}

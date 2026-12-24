@@ -161,6 +161,13 @@ struct NativeEditorView: View {
         return openColumns.linkTarget == nil && openColumns.openMedia == nil && openColumns.openSource == nil
     }
 
+    /// The Format menu's marks and Link, which a code block does not take.
+    private var canMarkDocument: Bool {
+        // A table's cells hold no code.
+        guard canFormatDocument, openTable == nil, openColumns?.openTable == nil else { return canFormatDocument }
+        return (openColumns.map { $0.activeSession?.input } ?? session.input)?.takesMarks != false
+    }
+
     /// The caret block's type for the Format menu, from whichever text the menu would reach: the
     /// page's, or an open column editor's. A table's cells take marks but no style.
     private var documentCaretStyle: NativeInputCoordinator.CaretStyle? {
@@ -463,6 +470,7 @@ struct NativeEditorView: View {
             // text, as does one of an open column editor's own: the marks would reach a selection
             // nobody is looking at. A table's text view and a column's do take them (B14).
             .focusedSceneValue(\.canFormatDocument, canFormatDocument)
+            .focusedSceneValue(\.canMarkDocument, canMarkDocument)
             // The Mac's Format menu marks the caret block's own type, where the bar's "Aa" menu can.
             .focusedSceneValue(\.documentCaretStyle, documentCaretStyle)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
@@ -1068,6 +1076,7 @@ struct NativeFormattingBar: View {
             } glyph: {
                 MaterialSymbol(.link, size: 20, scales: false)
             }
+            .disabled(!input.takesMarks)
             groupSeparator
             colors(NativeMark.textColor, label: .native_editor_format_text_color) {
                 Text(verbatim: "A")
@@ -1201,6 +1210,7 @@ struct NativeFormattingBar: View {
 
     private func toggle(_ key: String, label: L10nKey, @ViewBuilder glyph: @escaping () -> some View) -> some View {
         button(id: key, label: loc[label], isOn: isOn(key), action: { input.toggleMark(key) }, glyph: glyph)
+            .disabled(!input.takesMarks)
     }
 
     static func activeColorName(for key: String, in marks: [TextMark]) -> String? {
@@ -1234,6 +1244,7 @@ struct NativeFormattingBar: View {
             }
             .modifier(MacPlainMenu())
         }
+        .disabled(!input.takesMarks)
         .accessibilityValue(activeTitle)
         .accessibilityIdentifier("nativeEditor.format.\(key)")
     }

@@ -113,6 +113,7 @@ struct SubpageRow: View {
                 pendingDelete: pendingDelete, pendingDeleteLabel: loc[.docrow_pending_delete])
         )
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onOpen?() }
     }
 }
 

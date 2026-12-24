@@ -45,6 +45,8 @@ extension FocusedValues {
     @Entry var historyForward: (() -> Void)?
     /// The open document is being edited, so the Format marks apply.
     @Entry var canFormatDocument: Bool?
+    /// Its caret is also somewhere marks and links apply, which a code block is not.
+    @Entry var canMarkDocument: Bool?
     /// The caret block's type, for the Format menu's checkmark and for what it offers there.
     @Entry var documentCaretStyle: NativeInputCoordinator.CaretStyle?
     @Entry var documentActions: MacDocumentMenuActions?
@@ -103,6 +105,7 @@ struct MacMenuCommands: Commands {
     @FocusedValue(\.historyBack) private var historyBack
     @FocusedValue(\.historyForward) private var historyForward
     @FocusedValue(\.canFormatDocument) private var canFormatDocument
+    @FocusedValue(\.canMarkDocument) private var canMarkDocument
     @FocusedValue(\.documentCaretStyle) private var documentCaretStyle
     @FocusedValue(\.documentActions) private var documentActions
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
@@ -176,29 +179,29 @@ struct MacMenuCommands: Commands {
                 send(#selector(UIResponderStandardEditActions.toggleBoldface(_:)))
             }
             .keyboardShortcut("b")
-            .disabled(!canFormat)
+            .disabled(!canMark)
             Button(loc[.editor_format_italic]) {
                 send(#selector(UIResponderStandardEditActions.toggleItalics(_:)))
             }
             .keyboardShortcut("i")
-            .disabled(!canFormat)
+            .disabled(!canMark)
             Button(loc[.native_editor_format_underline]) {
                 send(#selector(UIResponderStandardEditActions.toggleUnderline(_:)))
             }
             .keyboardShortcut("u")
-            .disabled(!canFormat)
+            .disabled(!canMark)
             Divider()
             // No standard edit action covers these three: the text view's own selectors do, and
             // it no longer registers them as key commands on the Mac, so the pair cannot fire twice.
             Button(loc[.native_editor_format_strike]) { send(#selector(NativeTextView.nativeStrikethrough)) }
                 .keyboardShortcut("x", modifiers: [.command, .shift])
-                .disabled(!canFormat)
+                .disabled(!canMark)
             Button(loc[.native_editor_format_code]) { send(#selector(NativeTextView.nativeInlineCode)) }
                 .keyboardShortcut("e")
-                .disabled(!canFormat)
+                .disabled(!canMark)
             Button(loc[.editor_format_link]) { send(#selector(NativeTextView.nativeLink)) }
                 .keyboardShortcut("k")
-                .disabled(!canFormat)
+                .disabled(!canMark)
             Divider()
             styleMenus
         }
@@ -259,6 +262,8 @@ struct MacMenuCommands: Commands {
         macMenuCommandEnabled(published: canFormatDocument == true, sheetCoversWindow: covered)
             && documentPresentsOverPage != true
     }
+
+    private var canMark: Bool { canFormat && canMarkDocument == true }
 
     private func enabled(_ kind: OptionsAction.Kind) -> Bool {
         macMenuCommandEnabled(

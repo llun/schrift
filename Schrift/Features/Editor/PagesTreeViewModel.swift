@@ -148,6 +148,8 @@ final class PagesTreeViewModel {
 
     /// The shared delete ladder, the same one the Options sheet goes through.
     private let actions: DocumentActions
+    private let availability: OnlineAvailability?
+    var isOffline: Bool { availability?.isOffline == true }
 
     init(
         rootID: UUID,
@@ -156,6 +158,7 @@ final class PagesTreeViewModel {
         userDefaults: UserDefaults = .standard,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
+        availability: OnlineAvailability? = nil,
         isParentUnavailable: @escaping (UUID) -> Bool = { _ in false }
     ) {
         self.rootID = rootID
@@ -164,6 +167,7 @@ final class PagesTreeViewModel {
         self.userDefaults = userDefaults
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser
+        self.availability = availability
         self.isParentUnavailable = isParentUnavailable
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
@@ -572,8 +576,7 @@ final class PagesTreeViewModel {
     }
 
     /// True while `addPage` is running; the drawer's Add a subpage footer is disabled and a second call
-    /// returns nil without a request. This view model has no `OnlineAvailability`, so unlike
-    /// Home and the editor it still POSTs first on a path that is down.
+    /// returns nil without a request.
     private(set) var isAddingPage = false
 
     /// Creates a child of `parent` and slots it into the open tree, so the new
@@ -607,7 +610,10 @@ final class PagesTreeViewModel {
         // same reasoning as `EditorViewModel.addSubpage`: the POST would address
         // `documents/{local-uuid}/children/` and take a 404, which is not retryable, so the
         // fallback below could never catch it. The replay orders the two creates.
-        if let coordinator = saveCoordinator, coordinator.isPendingCreate(documentID: parent) {
+        // The same when offline, as the editor's Add a subpage does: no POST that hangs first.
+        if let coordinator = saveCoordinator,
+            coordinator.isPendingCreate(documentID: parent) || isOffline
+        {
             guard let ownerUserID = signedInUser.userID else {
                 createErrorKey = .pages_error_create
                 return nil
@@ -621,9 +627,7 @@ final class PagesTreeViewModel {
                 title: "", parentID: parent, ownerUserID: ownerUserID)
             expanded.insert(parent)
             createErrorKey = nil
-            // Nothing is appended: `children[parent]` is nil for a local page (its level is
-            // never fetched and never cached), so the block below would decline anyway, and
-            // `mergedChildren` is what puts the row on screen.
+            // Nothing is appended: `mergedChildren` is what puts a local page's row on screen.
             return child
         }
         do {

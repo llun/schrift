@@ -649,5 +649,7 @@ final class MoveDocumentViewModelTests: XCTestCase {
 
         XCTAssertEqual(log.count(ofMethod: "GET"), 0)
         XCTAssertTrue(viewModel.destinations.isEmpty)
+        XCTAssertEqual(viewModel.errorKey, .move_offline_explanation, "it says why, not that nothing exists")
+        XCTAssertFalse(viewModel.isEmpty)
     }
 }

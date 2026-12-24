@@ -138,8 +138,13 @@ struct OptionsSheetView: View {
             .accessibilityHint(availability.isOffline ? loc[.versions_offline_explanation] : "")
         case .move:
             ListRow(
-                icon: .account_tree, title: loc[.options_move], showsChevron: true,
-                action: { presentations.isPresentingMove = true })
+                icon: .account_tree, title: loc[.options_move],
+                subtitle: action.isEnabled ? nil : loc[.move_offline_explanation],
+                showsChevron: action.isEnabled,
+                action: { presentations.isPresentingMove = true }
+            )
+            .disabled(!action.isEnabled)
+            .accessibilityHint(action.isEnabled ? "" : loc[.move_offline_explanation])
         case .delete:
             ListRow(
                 icon: .delete, title: loc[.options_delete_document], isDestructive: true,

@@ -61,6 +61,8 @@ struct PinnedCard: View {
         .accessibilityAddTraits(.isButton)
         // The label above is a sentence; Voice Control needs the card's name to open it by.
         .accessibilityInputLabels([title])
+        // `.ignore` drops the tap: Switch Control and a card half off the shelf need the action.
+        .accessibilityAction { onOpen?() }
     }
 }
 

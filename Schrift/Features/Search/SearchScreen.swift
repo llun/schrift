@@ -271,6 +271,7 @@ struct SearchScreen: View {
         documentRowSwipeActions(
             isPendingDelete: viewModel.isDeletePending(document),
             isLocalDocument: viewModel.isLocalDocument(document),
+            isOffline: viewModel.availability.isOffline,
             isFavorite: document.isFavorite,
             offersPin: true,
             abilities: document.abilities,

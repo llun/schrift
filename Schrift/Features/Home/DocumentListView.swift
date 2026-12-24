@@ -463,6 +463,7 @@ struct DocumentListView: View {
         let actions = documentRowSwipeActions(
             isPendingDelete: isPendingDelete,
             isLocalDocument: isLocal,
+            isOffline: viewModel.availability.isOffline,
             isFavorite: document.isFavorite,
             offersPin: true,
             abilities: document.abilities,
@@ -527,6 +528,7 @@ struct DocumentListView: View {
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: isLocal,
+                isOffline: viewModel.availability.isOffline,
                 isFavorite: document.isFavorite,
                 offersPin: true,
                 abilities: document.abilities,
@@ -587,6 +589,7 @@ struct DocumentListView: View {
             + documentRowSwipeActions(
                 isPendingDelete: isPendingDelete,
                 isLocalDocument: isLocal,
+                isOffline: viewModel.availability.isOffline,
                 isFavorite: document.isFavorite,
                 offersPin: false,
                 abilities: document.abilities,

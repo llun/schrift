@@ -880,8 +880,10 @@ final class ReplicaSessionOrderingTests: NativeEditingTestCase {
             window.isHidden = true
         }
         try caret(harness, "code", 4)
-        XCTAssertTrue(harness.input.toggleMark("bold"))
-        harness.view.insertText("x")
+        // The bar takes no mark here (`takesMarks`), so the typed text brings its own.
+        XCTAssertTrue(
+            harness.input.replace(
+                range: harness.view.selectedRange, with: "x", marks: [TextMark(key: "bold", valueJSON: "{}")]))
         let predicted = try block(harness.session, "code")
         await harness.settle()
         let journaled = try block(harness.session, "code")

@@ -90,6 +90,7 @@ enum Strings_zhHant {
         .search_offline_local_only: "僅顯示此裝置上的結果",
         .search_on_this_device: "在此裝置上",
         .versions_offline_explanation: "連線時可以查看版本記錄。",
+        .move_offline_explanation: "連線時可以移動。",
         .editor_offline_read_only_native: "離線時唯讀 · 連線開啟以編輯",
         .search_error_quick: "無法載入快速存取。請再試一次。",
         .search_error_search: "搜尋失敗。請再試一次。",

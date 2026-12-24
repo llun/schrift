@@ -1618,19 +1618,20 @@ markdown write endpoint**. Understand this before touching the save path:
   online failure. The three create buttons (Home `+`,
   Add a subpage, the Pages drawer's footer of the same name) are disabled while their create is in flight
   (`isCreatingDocument` / `isAddingSubpage` / `isAddingPage`; a second call returns nil
-  without a request, or repeated taps on a hanging POST mint duplicates), and Home and
-  the editor mint locally with no request whenever `availability.isOffline` (path down or
-  Work Offline); the drawer has no availability and still POSTs first. Also the Options
+  without a request, or repeated taps on a hanging POST mint duplicates), and all
+  three mint locally with no request whenever `availability.isOffline` (path down or
+  Work Offline). Also the Options
   sheet's local actions (including queued Delete), which remain reachable offline.
-  Share is hidden in the toolbar and Options while offline; Version history is
-  disabled with a localized explanation. An already-presented Share/history sheet
+  Share is hidden in the toolbar and Options while offline; Version history, and Move
+  for a document the server holds (nothing replays a move), are disabled with a localized
+  explanation. An already-presented Share/history sheet
   is dismissed when availability disappears.
   Two decisions ride with this. (a) **`isOffline` never gates durability or a save
   decision** — it gates chrome (the banner, the `.pendingSync` retry affordance,
   and the document header's `PresenceBar`, via `presentedPeerCount`
   — that was the Options button's presence *badge* until the shared header gave
   both surfaces a bar, and note the gate now reaches the reading surface too)
-  and the Home `+` and editor Add-subpage
+  and the Home `+`, editor Add-subpage and Pages drawer
   create paths, which read `availability.isOffline` only to skip straight to the
   local mint they would fall back to anyway (durability is unchanged).
   Nothing about whether an edit is kept, queued, or replayed reads it.

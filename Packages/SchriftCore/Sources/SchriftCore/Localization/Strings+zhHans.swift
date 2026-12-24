@@ -90,6 +90,7 @@ enum Strings_zhHans {
         .search_offline_local_only: "仅显示此设备上的结果",
         .search_on_this_device: "在此设备上",
         .versions_offline_explanation: "在线时可以查看版本历史。",
+        .move_offline_explanation: "在线时可以移动。",
         .editor_offline_read_only_native: "离线时只读 · 在线打开以编辑",
         .search_error_quick: "无法加载快速访问。请重试。",
         .search_error_search: "搜索失败。请重试。",

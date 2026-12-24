@@ -94,6 +94,7 @@ enum Strings_pt {
         .search_offline_local_only: "Apenas resultados deste dispositivo",
         .search_on_this_device: "Neste dispositivo",
         .versions_offline_explanation: "O histórico de versões está disponível quando estiver online.",
+        .move_offline_explanation: "É possível mover quando estiver online.",
         .editor_offline_read_only_native: "Só leitura offline · abra online para editar",
         .search_error_quick: "Não foi possível carregar o acesso rápido. Tente novamente.",
         .search_error_search: "A pesquisa falhou. Tente novamente.",

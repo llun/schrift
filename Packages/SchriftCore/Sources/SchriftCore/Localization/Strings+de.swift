@@ -96,6 +96,7 @@ enum Strings_de {
         .search_offline_local_only: "Nur Ergebnisse von diesem Gerät",
         .search_on_this_device: "Auf diesem Gerät",
         .versions_offline_explanation: "Der Versionsverlauf ist online verfügbar.",
+        .move_offline_explanation: "Verschieben ist online verfügbar.",
         .editor_offline_read_only_native: "Offline schreibgeschützt · zum Bearbeiten online öffnen",
         .search_error_quick: "Schnellzugriff konnte nicht geladen werden. Bitte versuche es erneut.",
         .search_error_search: "Suche fehlgeschlagen. Bitte versuche es erneut.",

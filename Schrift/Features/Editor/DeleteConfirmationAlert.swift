@@ -74,7 +74,8 @@ extension View {
 /// locally-created one — unlike Pin, a local document has somewhere for the move to go: its
 /// pending record is simply re-parented on this device and the replay creates it in the right
 /// place. Every surface offers it, because the whole point is to move a document *between*
-/// them.
+/// them. **Offline, only the locally-created one keeps it**: the server does the other moves and
+/// nothing replays one later.
 ///
 /// **`abilities` decides both verbs, so someone who can only read is not offered them.** Move
 /// needs the `move` right and Delete the `destroy` one — two separate answers on the server, an
@@ -95,6 +96,7 @@ extension View {
 func documentRowSwipeActions(
     isPendingDelete: Bool,
     isLocalDocument: Bool,
+    isOffline: Bool,
     isFavorite: Bool,
     offersPin: Bool,
     offersDelete: Bool = true,
@@ -127,7 +129,7 @@ func documentRowSwipeActions(
     // tree glyph is the closest thing already bundled and reads correctly here, since what a
     // move changes is the document's place in the page tree. It always appears with the
     // localized "Move" label beside it, in the strip and in the Options sheet alike.
-    if isLocalDocument || abilities?.move == true {
+    if isLocalDocument || (abilities?.move == true && !isOffline) {
         actions.append(
             SwipeRevealAction(
                 id: "move", icon: .account_tree, label: moveLabel, role: .neutral, handler: onMove))
