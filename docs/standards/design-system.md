@@ -192,8 +192,9 @@
   `brand-iconography.html`; the FILL axis renders filled via `fill: true`) and
   render it with `MaterialSymbol(_:size:fill:)` — **never** `Image(systemName:)`.
   It **scales with Dynamic Type by default** (relative to `.body`), so a glyph
-  stays proportionate to the text beside it; pass `scales: false` for a glyph in
-  a hard-bounded box that would crop it instead — `IconButton`, whose glyph sits in
+  stays proportionate to the text beside it, and is never cropped by its frame: it
+  overflows, so scale an icon column with it. Pass `scales: false` for a glyph in
+  a hard-bounded box — `IconButton`, whose glyph sits in
   a hard-bounded `controlHeight` circle, and `DocIcon`,
   which scales its glyph and box together from one value.
   `IconButton(icon:)` takes a `MaterialIcon`; a `ToolbarItem`'s icon-only label

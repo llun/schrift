@@ -99,6 +99,8 @@ struct MaterialSymbol: View {
     var body: some View {
         Text(String(icon.character))
             .font(Font(MaterialSymbolFont.uiFont(size: scales ? scaledSize : referenceSize, fill: fill) as CTFont))
+            // As text, a glyph scaled past a fixed frame would be cut off; it overflows instead.
+            .fixedSize()
             .accessibilityHidden(true)
     }
 }
