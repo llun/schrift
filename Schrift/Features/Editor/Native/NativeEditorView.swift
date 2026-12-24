@@ -171,7 +171,7 @@ struct NativeEditorView: View {
     /// The caret block's type for the Format menu, from whichever text the menu would reach: the
     /// page's, or an open column editor's. A table's cells take marks but no style.
     private var documentCaretStyle: NativeInputCoordinator.CaretStyle? {
-        guard canFormatDocument, openTable == nil else { return nil }
+        guard canFormatDocument, openTable == nil, openColumns?.openTable == nil else { return nil }
         let input = openColumns.map { $0.activeSession?.input } ?? session.input
         return input?.canApplyStyle == true ? input?.caretStyle : nil
     }
@@ -1303,9 +1303,10 @@ private struct MacHoverControl<Content: View>: View {
     let label: String
     @ViewBuilder let content: (_ isHovered: Bool) -> Content
     @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        content(isHovered)
+        content(isHovered && isEnabled)
             .macHover($isHovered)
             .accessibilityLabel(label)
             // The bar's controls are glyphs only, so Voice Control needs the words.
@@ -1329,13 +1330,16 @@ struct ScrollEdgeFade: Equatable {
 }
 
 /// On the Mac a `Menu` draws as a bordered pop-up button with a chevron; the strip's menus look like
-/// its other buttons instead. iPhone and iPad are unchanged.
+/// its other buttons instead. On iPhone and iPad a disabled menu keeps its label at full strength, so
+/// it is faded as the plain buttons beside it are.
 private struct MacPlainMenu: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
     func body(content: Content) -> some View {
         if DocsPlatform.isMac {
             content.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         } else {
-            content
+            content.opacity(isEnabled ? 1 : 0.5)
         }
     }
 }

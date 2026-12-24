@@ -176,6 +176,28 @@ final class NativeFormattingTests: NativeEditingTestCase {
         XCTAssertFalse(harness.input.takesMarks)
     }
 
+    /// A divider or an image has no text to mark: the controls are off there, and the caret at the
+    /// document's very end follows the last block.
+    func testABlockWithNoTextTakesNoMarks() async throws {
+        let harness = try await makeHarness([
+            paragraph("a", "Alpha"), BlockNoteBlock(node: "divider", props: [], runs: [], id: "d"),
+            BlockNoteBlock(node: "image", props: [("url", .string(""))], runs: [], id: "i"), paragraph("b", "Beta"),
+        ])
+        addTeardownBlock { await harness.close() }
+        for block in ["d", "i"] {
+            try select(harness, from: (block, 0), to: (block, 0))
+            XCTAssertFalse(harness.input.takesMarks, block)
+            XCTAssertFalse(harness.input.toggleMark("bold"), block)
+            XCTAssertNil(harness.input.linkTarget(), block)
+        }
+        try select(harness, from: ("d", 0), to: ("i", 1))
+        XCTAssertFalse(harness.input.takesMarks)
+        try select(harness, from: ("a", 1), to: ("b", 2))
+        XCTAssertTrue(harness.input.takesMarks, "the text around them still takes marks")
+        try select(harness, from: ("b", 4), to: ("b", 4))
+        XCTAssertTrue(harness.input.takesMarks, "the end of the document is in its last paragraph")
+    }
+
     /// The editor's own jump moves the caret too, in a view that is not the first responder.
     func testAJumpOutOfACodeBlockGivesTheControlsBack() async throws {
         let harness = try await makeHarness([

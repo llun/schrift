@@ -60,7 +60,7 @@ struct VersionHistorySheetView: View {
                     Text(loc[errorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
-                        .announcedToVoiceOver(loc[errorKey])
+                        .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                     Spacer(minLength: 0)
                     // The same load, since nothing else on this sheet repeats it.
                     DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {

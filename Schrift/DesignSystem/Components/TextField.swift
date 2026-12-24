@@ -111,7 +111,7 @@ struct DocsTextField: View {
                 Text(error)
                     .font(DocsFont.caption)
                     .foregroundStyle(theme.colors.danger)
-                    .announcedToVoiceOver(error)
+                    .announcedToVoiceOver(error, repeatInterval: 1)
             } else if let helper {
                 Text(helper)
                     .font(DocsFont.caption)

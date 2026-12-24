@@ -218,7 +218,9 @@
   matches "Q2 roadmap, pinned, shared with the organisation, 2 days ago, 4 pages".
   **Error text drawn in red** that appears without taking focus
   (`OptionsSheetView`, `VersionHistorySheetView`, `WebLoginSheet`, the Share sheet, the list banners)
-  also carries `.announcedToVoiceOver`, so the failure is spoken and not only drawn.
+  also carries `.announcedToVoiceOver`, so the failure is spoken and not only drawn. A failed
+  retry must be spoken too: pass `repeatInterval: 1` in a sheet; on a tab, put the modifier on a
+  view that outlives the error and pass nil while there is none.
   **An SF Symbol is a gap, not a choice:**
   today only the system's own window controls, the Mac sidebar toggle (the subset has
   only a directional `left_panel_close`) and the six glyphs the subset does not carry
@@ -501,7 +503,8 @@
   Purposeful input, selection and attachment boundaries remain. Sheets with **no** list (the re-login and link-editor form sheets, the
   web-login sheet) are exempt: they have nothing to flatten and keep their form
   chrome (a `Cancel`/`Save` toolbar is fine there — `SheetHeader`'s title+close is
-  for *menu/list* sheets).
+  for *menu/list* sheets). The media inspector is such a form: it keeps its system `Form`, drawn
+  in the theme (`surfaceRaised` rows on `surfaceSunken`).
 - **A menu/options sheet is a flat, boxless list under a `SheetHeader`, not a
   grouped card.** The document Options sheet (`OptionsSheetView`) matches the
   handoff `OptionsSheet`: a pinned **`SheetHeader`** (an inline `DocsFont.title2`

@@ -18,12 +18,13 @@ struct MoveDocumentSheet: View {
         client: DocsAPIClient,
         document: Document,
         saveCoordinator: DocumentSaveCoordinator?,
-        signedInUser: SignedInUserStore
+        signedInUser: SignedInUserStore,
+        availability: OnlineAvailability
     ) {
         _viewModel = State(
             initialValue: MoveDocumentViewModel(
                 client: client, documentID: document.id, row: document,
-                saveCoordinator: saveCoordinator, signedInUser: signedInUser))
+                saveCoordinator: saveCoordinator, signedInUser: signedInUser, availability: availability))
     }
 
     var body: some View {
@@ -58,7 +59,7 @@ struct MoveDocumentSheetView: View {
                     Text(loc[errorKey])
                         .font(DocsFont.footnote)
                         .foregroundStyle(theme.colors.danger)
-                        .announcedToVoiceOver(loc[errorKey])
+                        .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                     Spacer(minLength: 0)
                     // Only a failed load has a load to repeat: a refused move is retried by
                     // picking another destination, which the list below still offers.

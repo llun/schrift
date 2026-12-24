@@ -53,7 +53,7 @@ struct SharedScreen: View {
             unpinLabel: loc[.options_unpin],
             moveLabel: loc[.options_move],
             deleteLabel: loc[.options_delete],
-            onKeep: { documentPendingUndo = document },
+            onKeep: { viewModel.undoPendingDelete(document) },
             onTogglePin: { Task { await viewModel.toggleFavorite(document) } },
             onMove: { documentPendingMove = document },
             onDelete: { documentPendingDeleteConfirmation = document })
@@ -117,7 +117,6 @@ struct SharedScreen: View {
                             Text(loc[error.textKey])
                                 .font(DocsFont.footnote)
                                 .foregroundStyle(theme.colors.danger)
-                                .announcedToVoiceOver(loc[error.textKey])
                             Spacer(minLength: 0)
                             if error.canRetry {
                                 // The Mac has no pull to refresh: the same load, as a button.
@@ -197,22 +196,22 @@ struct SharedScreen: View {
                                         tree: tree, document: document, hasChildren: tree.hasChildren(document))
                                 }
                                 sharedRow(document)
-                            }
-                            // The long-press menu Home's rows have, on the same verbs.
-                            .contextMenu {
-                                ForEach(actions) { action in
-                                    Button(
-                                        role: action.role == .destructive ? .destructive : nil,
-                                        action: action.handler
-                                    ) {
-                                        Text(action.label)
+                                    // The long-press menu Home's rows have, on the same verbs. On the row, not the disclosure arrow.
+                                    .contextMenu {
+                                        ForEach(actions) { action in
+                                            Button(
+                                                role: action.role == .destructive ? .destructive : nil,
+                                                action: action.handler
+                                            ) {
+                                                Text(action.label)
+                                            }
+                                        }
                                     }
-                                }
-                            }
-                            .accessibilityActions {
-                                ForEach(actions) { action in
-                                    Button(action.label, action: action.handler)
-                                }
+                                    .accessibilityActions {
+                                        ForEach(actions) { action in
+                                            Button(action.label, action: action.handler)
+                                        }
+                                    }
                             }
                             if let tree {
                                 SidebarSubpages(
@@ -256,6 +255,8 @@ struct SharedScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, DocsSpacing.spaceBase)
             .padding(.bottom, DocsSpacing.spaceBase)
+            // Here, not on the error's own text: a retry that fails again is spoken again.
+            .announcedToVoiceOver(viewModel.errorKey.map { loc[loadErrorPresentation(for: $0).textKey] })
         }
         .refreshable {
             // Unstructured on purpose: SwiftUI can cancel the refresh action's own task while
@@ -287,7 +288,8 @@ struct SharedScreen: View {
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
-                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)

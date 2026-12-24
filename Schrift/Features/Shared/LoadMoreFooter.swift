@@ -38,7 +38,7 @@ struct LoadMoreFooter: View {
                 }
                 .padding(.horizontal, DocsSpacing.spaceXS)
                 .padding(.vertical, DocsSpacing.spaceXS)
-                .announcedToVoiceOver(loc[.common_load_more_failed])
+                .announcedToVoiceOver(loc[.common_load_more_failed], repeatInterval: 1)
             }
         }
         .onChange(of: state == .idle && isVisible) { _, shouldLoad in

@@ -363,7 +363,8 @@ classic-editor fallback.
   unchanged label is one `.marks` command, a new or edited label is one `.replace` with the link
   in its marks (one block only; across blocks it is refused with a notice), a caret inside a
   link edits the whole link, Remove writes `link: null`. `takesMarks` is false while the caret or
-  the whole selection is in code blocks, whose text keeps no marks: the bar's marks, colours and
+  the whole selection is in blocks that keep no marks (code, and those with no text of their own:
+  a divider, media, a table), or covers only inline chips: the bar's marks, colours and
   Link, and the Mac Format menu's, are disabled there. Colours render as shared dynamic
   `UIColor`s from BlockNote's palette (five text colours are lighter in dark mode, for contrast),
   so light/dark changes neither storage nor Yjs and a Dynamic Type restyle writes no transaction.
