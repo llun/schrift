@@ -1,0 +1,19 @@
+SchriftTests/Core/Networking/MockURLProtocolGateTests.swift
+  s_184ca441c1acb3::t_dd47f83784a964 253-255,264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "143a601b0aa756f6d74e32b99728338cf446a1e8",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
