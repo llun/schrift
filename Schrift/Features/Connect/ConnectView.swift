@@ -94,8 +94,9 @@ struct ConnectView: View {
                     title: .connect_sign_in,
                     isLoadingPage: viewModel.isLoadingLoginPage,
                     errorKey: viewModel.errorKey,
+                    onRetry: retryLoginPage,
                     onCancel: { viewModel.cancelWebLogin() }
-                ) {
+                ) { onAppLinkTap in
                     WebLoginView(
                         serverURL: url,
                         onCookiesWillChange: { viewModel.loginWillChangeCookies(attempt: attempt) },
@@ -106,7 +107,8 @@ struct ConnectView: View {
                                     attempt: attempt, token: token, cookies: cookies, serverURL: url)
                             }
                         },
-                        onProgress: { viewModel.loginDidProgress(attempt: attempt, $0) }
+                        onProgress: { viewModel.loginDidProgress(attempt: attempt, $0) },
+                        onAppLinkTap: onAppLinkTap
                     )
                     .id(attempt)
                 }
@@ -157,6 +159,11 @@ struct ConnectView: View {
             return loc.format(.connect_sign_in_to, host)
         }
         return loc[.connect_sign_in]
+    }
+
+    @MainActor private var retryLoginPage: (() -> Void)? {
+        guard viewModel.canRetryLoginPage else { return nil }
+        return { viewModel.retryLoginPage() }
     }
 }
 

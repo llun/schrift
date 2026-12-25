@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 
 @testable import Schrift
@@ -17,6 +18,8 @@ final class WebLoginCoordinatorTests: XCTestCase {
     private func makeCoordinator(
         serverURL: URL = URL(string: "https://docs.llun.dev")!,
         onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil,
+        isAppActive: @escaping @MainActor () -> Bool = { true },
+        onAppLinkTap: (@MainActor (AppLinkRequest?) -> Void)? = nil,
         onLoginComplete: @escaping @MainActor (SignInGenerationClock.Token) -> Void
     ) -> WebLoginView.Coordinator {
         WebLoginView.Coordinator(
@@ -26,7 +29,9 @@ final class WebLoginCoordinatorTests: XCTestCase {
             onCookiesWillChange: { SignInGenerationClock.Token(sequence: 0) },
             onCookiesAbandoned: { _ in },
             // Skip the live WebKit cookie store; just run the completion.
-            captureCookies: { completion in Task { @MainActor in completion([]) } }
+            captureCookies: { completion in Task { @MainActor in completion([]) } },
+            isAppActive: isAppActive,
+            onAppLinkTap: onAppLinkTap
         )
     }
 
@@ -292,7 +297,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var progress: [WebLoginProgress] = []
         let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
-        coordinator.handleFailedNavigation(error: URLError(.notConnectedToInternet))
+        coordinator.handleFailedNavigation(error: URLError(.notConnectedToInternet), isStillLoading: false)
 
         XCTAssertEqual(progress, [.failed])
     }
@@ -303,10 +308,152 @@ final class WebLoginCoordinatorTests: XCTestCase {
         var progress: [WebLoginProgress] = []
         let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
 
-        coordinator.handleFailedNavigation(error: URLError(.cancelled))
-        coordinator.handleFailedNavigation(error: NSError(domain: "WebKitErrorDomain", code: 102))
+        coordinator.handleFailedNavigation(error: URLError(.cancelled), isStillLoading: true)
+        coordinator.handleFailedNavigation(error: NSError(domain: "WebKitErrorDomain", code: 102), isStillLoading: true)
 
         XCTAssertEqual(progress, [])
+    }
+
+    /// Nothing replaced the load, so the spinner must not wait for one. Before any page was shown
+    /// the sheet would be empty, which is a failure to say and to retry.
+    func testACancelledLoadWithNothingAfterItEndsTheWait() {
+        var progress: [WebLoginProgress] = []
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }) { _ in }
+
+        coordinator.handleFailedNavigation(error: URLError(.cancelled), isStillLoading: false)
+        XCTAssertEqual(progress, [.failed])
+
+        coordinator.webView(WKWebView(), didCommit: nil)
+        coordinator.handleFailedNavigation(
+            error: NSError(domain: "WebKitErrorDomain", code: 102), isStillLoading: false)
+        XCTAssertEqual(progress, [.failed, .stopped])
+    }
+
+    // MARK: - Links to other apps
+
+    func testOnlyWebPagesLoadInTheLoginPageAndOnlyAppLinksOpenAnotherApp() throws {
+        for address in [
+            "https://idp.example.org/a", "HTTP://localhost:3000/", "about:blank", "Blob:x", "DATA:text/plain,hi",
+        ] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertTrue(staysInLoginPage(url), address)
+            XCTAssertFalse(opensInAnotherApp(url), address)
+        }
+        for address in ["mailto:help@example.org", "OTPAUTH://totp/Docs", "tel:+15550100"] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertFalse(staysInLoginPage(url), address)
+            XCTAssertTrue(opensInAnotherApp(url), address)
+        }
+        for address in [
+            "javascript:alert(1)", "JavaScript:void(0)", "FILE:///etc/hosts", "smb://host/share",
+            "CIFS://host/share", "ssh://host", "shortcuts://run-shortcut?name=A", "itms-services://?a=b",
+            "/relative",
+        ] {
+            let url = try XCTUnwrap(URL(string: address))
+            XCTAssertFalse(staysInLoginPage(url), address)
+            XCTAssertFalse(opensInAnotherApp(url), address)
+        }
+        XCTAssertFalse(staysInLoginPage(nil))
+    }
+
+    func testATappedAppLinkIsAskedAboutOnlyWhileTheLoginIsOnScreen() async throws {
+        var isActive = true
+        var asked: [AppLinkRequest?] = []
+        let coordinator = makeCoordinator(isAppActive: { isActive }, onAppLinkTap: { asked.append($0) }) {
+            _ in
+        }
+
+        let help = AppLinkRequest(
+            url: try XCTUnwrap(URL(string: "mailto:help@example.org")), pageHost: "idp.example.org")
+        coordinator.handleLinkTap("mailto:help@example.org", onPageOf: "idp.example.org")
+        coordinator.handleLinkTap("https://idp.example.org/", onPageOf: "idp.example.org")
+        coordinator.handleLinkTap("javascript:alert(1)", onPageOf: "idp.example.org")
+        coordinator.handleLinkTap("mailto:help@example.org", onPageOf: "")
+        XCTAssertEqual(asked, [help])
+
+        isActive = false
+        coordinator.handleLinkTap("mailto:late@example.org", onPageOf: "idp.example.org")
+        isActive = true
+        coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
+        coordinator.handleLinkTap("mailto:later@example.org", onPageOf: "idp.example.org")
+        // The finished login withdraws the question, and nothing asks another.
+        XCTAssertEqual(asked, [help, nil])
+    }
+
+    /// A page can lay a link under a button and move on at the same tap: its question must not stay
+    /// up over the page that replaces it, nor arrive late on that page.
+    func testAQuestionLeavesWithThePageItWasAskedOn() throws {
+        var question: AppLinkRequest?
+        let coordinator = makeCoordinator(onAppLinkTap: { question = $0 }) { _ in }
+        func tap() { coordinator.handleLinkTap("mailto:help@example.org", onPageOf: "idp.example.org") }
+
+        coordinator.handleNavigationStarted()
+        coordinator.handlePageShown()
+        // The page is shown but a slow image still loads: its links already work.
+        tap()
+        XCTAssertNotNil(question)
+        coordinator.handleNavigationStarted()
+        XCTAssertNil(question)
+        tap()
+        XCTAssertNil(question)
+
+        // The next page never came: this one stays, and so do its links.
+        coordinator.handleFailedNavigation(error: URLError(.cancelled), isStillLoading: true)
+        tap()
+        XCTAssertNil(question)
+        coordinator.handleFailedNavigation(error: URLError(.timedOut), isStillLoading: false)
+        tap()
+        XCTAssertNotNil(question)
+    }
+
+    func testALostPageOffersTryAgainAndTakesItsQuestionAlong() {
+        var question: AppLinkRequest?
+        var progress: [WebLoginProgress] = []
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }, onAppLinkTap: { question = $0 }) { _ in }
+        coordinator.handlePageShown()
+        coordinator.handleLinkTap("mailto:help@example.org", onPageOf: "idp.example.org")
+        coordinator.handlePageLost()
+        XCTAssertNil(question)
+        XCTAssertEqual(progress, [.failed])
+    }
+
+    /// The page's own scripts, against a live web view: a scripted click, a made-up click event and
+    /// a scripted navigation are not a person's tap, and the message is out of their reach.
+    func testAPageCannotOpenAnotherAppByItself() async throws {
+        var asked: [AppLinkRequest?] = []
+        var progress: [WebLoginProgress] = []
+        let coordinator = makeCoordinator(onProgress: { progress.append($0) }, onAppLinkTap: { asked.append($0) }) {
+            _ in
+        }
+        let webView = makeLoginWebView()
+        webView.navigationDelegate = coordinator
+        coordinator.watchLinkTaps(in: webView)
+        webView.loadHTMLString(
+            "<a id=app href='mailto:help@example.org'>Mail</a>", baseURL: URL(string: "https://idp.example.org"))
+        await waitUntil { progress.contains(.stopped) }
+
+        // The listener is there and sees clicks: without this the assertions below prove nothing.
+        let listens = try await webView.callAsyncJavaScript(
+            "return !!window.webkit.messageHandlers.linkTap", contentWorld: WebLoginView.Coordinator.linkTapWorld)
+        XCTAssertEqual(listens as? Bool, true)
+
+        let reachable = try await webView.callAsyncJavaScript(
+            """
+            const link = document.getElementById('app');
+            link.click();
+            link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+            await new Promise(done => setTimeout(done, 100));
+            location.href = 'otpauth://totp/Docs';
+            const frame = document.createElement('iframe');
+            frame.src = 'otpauth://totp/Docs';
+            document.body.append(frame);
+            await new Promise(done => setTimeout(done, 100));
+            return !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.linkTap);
+            """, contentWorld: .page)
+        XCTAssertEqual(reachable as? Bool, false)
+        XCTAssertEqual(asked.compactMap { $0 }, [])
+        let stillThere = try await webView.evaluateJavaScript("!!document.getElementById('app')")
+        XCTAssertEqual(stillThere as? Bool, true)
     }
 
     /// The signed-in SPA can go on to load other hosts' pages; that is not part of the login.
@@ -319,7 +466,7 @@ final class WebLoginCoordinatorTests: XCTestCase {
 
         coordinator.handleNavigationStarted()
         coordinator.handleFinishedNavigation(to: URL(string: "https://idp.example.org/logout"))
-        coordinator.handleFailedNavigation(error: URLError(.timedOut))
+        coordinator.handleFailedNavigation(error: URLError(.timedOut), isStillLoading: false)
 
         XCTAssertEqual(progress, [.reachedServer])
     }

@@ -255,6 +255,52 @@ final class ConnectViewModelTests: XCTestCase {
 
         XCTAssertFalse(viewModel.isLoadingLoginPage)
         XCTAssertEqual(viewModel.errorKey, .connect_error_login_page_failed)
+        XCTAssertTrue(viewModel.canRetryLoginPage)
+    }
+
+    /// "Try again" reloads the same already-validated start URL in a fresh web view and ignores
+    /// late progress or completion callbacks from the replaced attempt.
+    func testTryAgainReloadsTheSameServerInAFreshAttemptAndIgnoresLateCallbacks() async throws {
+        let viewModel = makeViewModel { _ in identityStub }
+        viewModel.serverURLInput = "docs.llun.dev"
+        viewModel.startSignIn()
+        let firstAttempt = viewModel.loginAttempt
+        let originalURL = try XCTUnwrap(viewModel.pendingServerURL)
+        // Mutating the field behind the sheet must not change what Try again reloads.
+        viewModel.serverURLInput = "other.example"
+
+        viewModel.loginDidProgress(attempt: firstAttempt, .failed)
+        XCTAssertTrue(viewModel.canRetryLoginPage)
+
+        viewModel.retryLoginPage()
+
+        XCTAssertEqual(viewModel.loginAttempt, firstAttempt + 1)
+        XCTAssertTrue(viewModel.isLoadingLoginPage)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertFalse(viewModel.canRetryLoginPage)
+        XCTAssertEqual(viewModel.pendingServerURL, originalURL)
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+
+        // Late progress and completion from the replaced web view change nothing.
+        viewModel.loginDidProgress(attempt: firstAttempt, .failed)
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertTrue(viewModel.isLoadingLoginPage)
+        let staleToken = viewModel.loginWillChangeCookies(attempt: firstAttempt)
+        await viewModel.loginDidFinish(
+            attempt: firstAttempt, token: staleToken, cookies: [try sessionCookie("fake-stale-retry")],
+            serverURL: originalURL)
+        XCTAssertTrue(viewModel.isPresentingWebLogin)
+        XCTAssertFalse(viewModel.sessionStore.isAuthenticated)
+        XCTAssertTrue(viewModel.sessionStore.generationClock.isCurrent()())
+
+        // Once the sheet is dismissed, Try again is unavailable and does nothing.
+        let attemptBeforeCancel = viewModel.loginAttempt
+        viewModel.loginDidProgress(attempt: attemptBeforeCancel, .failed)
+        viewModel.cancelWebLogin()
+        XCTAssertFalse(viewModel.canRetryLoginPage)
+        viewModel.retryLoginPage()
+        XCTAssertEqual(viewModel.loginAttempt, attemptBeforeCancel)
+        XCTAssertFalse(viewModel.isLoadingLoginPage)
     }
 
     /// The web view outlives Cancel by the sheet's dismissal animation, so its answer can land

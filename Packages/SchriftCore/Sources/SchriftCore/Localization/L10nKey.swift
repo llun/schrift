@@ -139,6 +139,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case connect_error_invalid_server = "connect.error.invalid_server"  // "Enter a valid server address."
     case connect_error_sign_in_failed = "connect.error.sign_in_failed"
     // "Sign-in couldn't be confirmed. Please try again."
+    case connect_open_app_title = "connect.open_app.title"
+    case connect_open_app_message = "connect.open_app.message"  // %@ = page host, %@ = link scheme
     case connect_error_login_page_failed = "connect.error.login_page_failed"
     // "Couldn't load the sign-in page. Check the server address and try again."
 

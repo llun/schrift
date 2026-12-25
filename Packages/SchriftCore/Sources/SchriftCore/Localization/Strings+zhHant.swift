@@ -144,6 +144,8 @@ enum Strings_zhHant {
         .connect_recent_servers: "最近的伺服器",
         .connect_error_invalid_server: "請輸入有效的伺服器位址。",
         .connect_error_sign_in_failed: "無法確認登入。請再試一次。",
+        .connect_open_app_title: "開啟其他 App？",
+        .connect_open_app_message: "%@ 上的頁面想要開啟「%@」連結。",
         .connect_error_login_page_failed: "無法載入登入頁面。請檢查伺服器位址並再試一次。",
 
         // Reauthentication

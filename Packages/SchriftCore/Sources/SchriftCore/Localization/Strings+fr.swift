@@ -150,6 +150,8 @@ enum Strings_fr {
         .connect_recent_servers: "Serveurs récents",
         .connect_error_invalid_server: "Saisissez une adresse de serveur valide.",
         .connect_error_sign_in_failed: "La connexion n’a pas pu être confirmée. Veuillez réessayer.",
+        .connect_open_app_title: "Ouvrir une autre app ?",
+        .connect_open_app_message: "La page de %@ veut ouvrir un lien « %@ ».",
         .connect_error_login_page_failed:
             "Impossible de charger la page de connexion. Vérifiez l’adresse du serveur et réessayez.",
 

@@ -146,6 +146,8 @@ enum Strings_th {
         .connect_recent_servers: "เซิร์ฟเวอร์ล่าสุด",
         .connect_error_invalid_server: "ป้อนที่อยู่เซิร์ฟเวอร์ที่ถูกต้อง",
         .connect_error_sign_in_failed: "ยืนยันการลงชื่อเข้าใช้ไม่ได้ โปรดลองอีกครั้ง",
+        .connect_open_app_title: "เปิดแอปอื่นไหม",
+        .connect_open_app_message: "หน้าเว็บที่ %@ ต้องการเปิดลิงก์ “%@”",
         .connect_error_login_page_failed: "โหลดหน้าเข้าสู่ระบบไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์แล้วลองอีกครั้ง",
 
         // Reauthentication

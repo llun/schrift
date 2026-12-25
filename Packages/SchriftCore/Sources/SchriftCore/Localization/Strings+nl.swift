@@ -151,6 +151,8 @@ enum Strings_nl {
         .connect_recent_servers: "Recente servers",
         .connect_error_invalid_server: "Voer een geldig serveradres in.",
         .connect_error_sign_in_failed: "Aanmelden kon niet worden bevestigd. Probeer het opnieuw.",
+        .connect_open_app_title: "Andere app openen?",
+        .connect_open_app_message: "De pagina op %@ wil een ‘%@’-link openen.",
         .connect_error_login_page_failed:
             "De inlogpagina kon niet worden geladen. Controleer het serveradres en probeer het opnieuw.",
 

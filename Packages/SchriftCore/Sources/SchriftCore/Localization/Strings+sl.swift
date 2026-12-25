@@ -157,6 +157,8 @@ enum Strings_sl {
         .connect_recent_servers: "Nedavni strežniki",
         .connect_error_invalid_server: "Vnesite veljaven naslov strežnika.",
         .connect_error_sign_in_failed: "Prijave ni bilo mogoče potrditi. Poskusite znova.",
+        .connect_open_app_title: "Odprem drugo aplikacijo?",
+        .connect_open_app_message: "Stran na %@ želi odpreti povezavo »%@«.",
         .connect_error_login_page_failed:
             "Prijavne strani ni bilo mogoče naložiti. Preverite naslov strežnika in poskusite znova.",
 
