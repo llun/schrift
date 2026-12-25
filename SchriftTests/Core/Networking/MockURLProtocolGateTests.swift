@@ -250,7 +250,9 @@ final class MockURLProtocolGateTests: XCTestCase {
     /// case `Task.sleep` is for.
     @MainActor
     func testResetCancelsTheFailsafeSoItCannotFailALaterTest() async {
-        let gate = MockURLProtocol.ResponseGate(failsafeTimeout: shortFailsafe)
+        // Longer than `shortFailsafe`: `reset()` has to win against it on a stalled runner.
+        let failsafe: TimeInterval = 1
+        let gate = MockURLProtocol.ResponseGate(failsafeTimeout: failsafe)
         stub(gate)
         let session = MockURLProtocol.makeSession()
 
@@ -259,7 +261,7 @@ final class MockURLProtocolGateTests: XCTestCase {
 
         MockURLProtocol.reset()  // must retire the failsafe with the delivery.
 
-        try? await Task.sleep(for: .seconds(shortFailsafe * 5))
+        try? await Task.sleep(for: .seconds(failsafe * 2))
 
         request.cancel()
         await request.value
