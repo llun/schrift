@@ -649,8 +649,8 @@ verified journal bytes for `DocumentSaveCoordinator.enqueueReplica`. The coordin
 reuses its existing save slots, enqueue holds, conflict/title logic, error states
 and background lifetime. A native request verifies the same server, Docs 6 org and
 current account, then uses the existing collaboration-ydoc PATCH directly. It never
-invokes a Markdown encoder/diff. Only a fully
-confirmed captured body batch is durably acknowledged; title follows, with the
+invokes a Markdown encoder/diff. Each
+confirmed request's updates are durably acknowledged; title follows the last, with the
 same half-land contract as the legacy content save. Newer outbox revisions keep honest
 pending state and their draft even when their Markdown shadow did not change.
 

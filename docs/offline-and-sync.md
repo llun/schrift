@@ -137,9 +137,10 @@ owner assignment at the first launch of the account-scoping build, which quarant
 unreadable live blob so the blobs it records are exactly the ones retained.
 
 The save adapter captures a verified outbox and enters the coordinator's existing
-serialized slots. It validates server/config/org/account, sends each stored update
-through the existing collaboration-ydoc PATCH and acknowledges the entire captured
-batch only after every PATCH confirms. Title is attempted afterward. A title-only
+serialized slots. It validates server/config/org/account, sends the stored updates
+through the existing collaboration-ydoc PATCH, joined into requests of up to
+`requestByteLimit`, and acknowledges each request's updates once it confirms. Title is
+attempted after the last. A title-only
 retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
 A newer journal revision keeps the draft and pending state; canonical Markdown
 equality alone never proves a rich revision saved. The next replay re-stamps such a
@@ -147,7 +148,8 @@ draft from the current raw revision (same scope, format and generation, a matchi
 shadow, a revision not ahead of the journal) and sends the newer bytes; anything else
 is refused. A failed batch keeps every unconfirmed sequence for idempotent retry; the replay
 compares the server's body with the confirmed part too (`confirmedMarkdown`), so a save that
-failed partway is not mistaken for a co-author's edit. No legacy
+failed partway is not mistaken for a co-author's edit (unless a compaction in between folded
+the unsent rest into the checkpoint: then it asks). No legacy
 route, live socket or Markdown diff is used. When a native save confirms cleanly,
 `DocumentSaveCoordinator.finish` writes its title and Markdown shadow (`save.markdown`,
 with `serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and the

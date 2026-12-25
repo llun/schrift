@@ -35,9 +35,9 @@ public final class ReplicaSaveAdapter {
     /// (acknowledged local or integrated remote). Unsent outbox segments are
     /// retained by compaction, so they never count toward it.
     public nonisolated static let compactionJournalThreshold = 64
-    /// Raw update bytes joined into one PATCH: thousands of keystrokes, while still small enough
-    /// to finish on a slow connection.
-    nonisolated static let requestByteLimit = 256 * 1024
+    /// Raw update bytes joined into one PATCH: about 2,000 keystrokes, while still small enough
+    /// (87 KB as Base64) for a slow connection and a server's default body limit.
+    nonisolated static let requestByteLimit = 64 * 1024
 
     public let scope: ReplicaScope
     private let store: ReplicaStore
@@ -110,7 +110,8 @@ public final class ReplicaSaveAdapter {
 
     /// The replica without its unsent edits: the body the server holds if nobody else wrote.
     /// A save that failed partway leaves the server there, matching neither the draft nor its
-    /// baseline. Nil when a checkpoint already folds an unsent edit in.
+    /// baseline. Nil once a checkpoint folds an unsent edit in; the caller then asks, as for any
+    /// server body it cannot explain.
     public func confirmedMarkdown() -> String? {
         guard let restored = try? restoreVerified() else { return nil }
         let manifest = restored.manifest
