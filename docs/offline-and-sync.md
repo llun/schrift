@@ -1536,8 +1536,8 @@ the network; but it lands in the mode where offline-created documents matter mos
 registers no SwiftUI dependency — learning the answer un-hides this device's local rows in
 `recentDocuments` without invalidating anything that would draw them, and
 `syncPendingDrafts` mutates no observable state of its own. This is the same trap that
-function's own comment already records for a migrated row ("the reconnect and foreground
-edges call this and not `load()`"), and it takes the same answer. The load is gated on
+function's own comment already records for a migrated row (the reconnect edge calls this and
+not `load()`, and foreground's `loadIfStale()` can skip), and it takes the same answer. The load is gated on
 having actually *learned* something rather than on having asked, so an ordinary reconnect
 costs nothing. `refresh()` needs no such gate: it calls `load()` next anyway.
 
@@ -1800,8 +1800,8 @@ recorded below rather than fixed here.
 **And a migrated document must not vanish from a live Home.** The replay drops the record,
 so the local row is correctly withheld the instant it migrates — but the *real* row exists
 only in the fetched array, which still holds the list from before the document was created.
-Nothing else reloads: `insertIntoListCaches` writes only the cache, and the list's own
-`.task` does not re-run on pop-back.
+Nothing else is sure to reload: `insertIntoListCaches` writes only the cache, the list's own
+`.task` does not re-run on pop-back, and a foreground return reloads only a stale list.
 
 **The refetch hangs off the migration, not off the triggers.** Pinning it to
 `HomeViewModel.syncPendingDrafts()` covered only two of the four things that start a create
