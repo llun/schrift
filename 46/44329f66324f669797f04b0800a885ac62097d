@@ -1,0 +1,60 @@
+SchriftTests/Core/Networking/DocumentChildrenClientTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 53,56-59,61,68,70-158
+Packages/SchriftCore/Sources/SchriftCore/Networking/PaginatedResponse.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 9-59
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 1494-1511,1514-1546
+  s_184ca441c1acb3::t_cfc6d21c4c5acf 1512-1513
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 501-549
+Schrift/Features/Search/SearchViewModel.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 319,327
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentEndpoints.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 28,87,107-108,110-111,119-120,122-123
+Schrift/Features/Editor/EditorViewModel.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 827,834-836
+SchriftTests/Core/Networking/DocumentFavoritesRouteTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 13,15,18,44-45,49,51,84,86,119-120,124,126,165,231,234-235,251,290-410
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentChildren.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 28-29
+Schrift/Features/Home/FavoriteOverlay.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 29-31,40,47-48
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 563
+docs/standards/networking.md
+  s_184ca441c1acb3::t_fa312dd806fdf5 53,57-61,282-284
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 815-829,832-855
+  s_184ca441c1acb3::t_a2db16c5a8964f 830-831
+SchriftTests/Features/Home/FavoriteOverlayTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 111-113
+SchriftTests/Features/Home/HomePinnedRecentSectionsTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 58-60
+Schrift/Features/Home/HomeViewModel.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 726-729,740-744
+  s_184ca441c1acb3::t_ec3326714c4ac6 492,498
+Schrift/App/RootView.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 17-30,434-436,438-444
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 86,88,729-789
+SchriftTests/Features/Home/HomeViewModelFreshnessTests.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 1,96-155
+SchriftTests/Support/AsyncTestHelpers.swift
+  s_184ca441c1acb3::t_fa312dd806fdf5 21-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4644329f66324f669797f04b0800a885ac62097d",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
