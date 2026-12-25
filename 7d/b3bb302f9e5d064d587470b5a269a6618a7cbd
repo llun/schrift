@@ -1,0 +1,23 @@
+Schrift/App/RootView.swift
+  s_184ca441c1acb3::t_05745cea0a125c 17-18,20,22,429
+SchriftTests/Core/Networking/DocumentChildrenClientTests.swift
+  s_184ca441c1acb3::t_db28c430f49489 136,139-141
+SchriftTests/Features/Home/HomeViewModelFreshnessTests.swift
+  s_184ca441c1acb3::t_20fc33369f57d8 108,121,133,140,144,150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7db3bb302f9e5d064d587470b5a269a6618a7cbd",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
