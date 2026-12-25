@@ -1,0 +1,57 @@
+Schrift/Features/Editor/Native/NativeDocumentNavigation.swift
+  s_7eb763542eb580::t_980978b3555925 563-565
+  s_7eb763542eb580::t_a3c6236f886358 261
+  s_7eb763542eb580::t_cbe2f6188087ac 159,173,214-220,224-235,239-249,252-258,264-272,316-338,340-354,439-441,443,445-450,457-468,471,554-562,566-573
+  s_7eb763542eb580::t_c185f48c0a9c24 18-20,25,98-100,156-157,160,196,209-213,260,262-263,574-577
+Schrift/Features/Editor/Native/NativeFindHighlight.swift
+  s_7eb763542eb580::t_cbe2f6188087ac 21-22,25-34,45-46,48-49
+  s_7eb763542eb580::t_88476d8916c8e2 3-16,20,50-97,100-105,107-112,114-116,122-125
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_cbe2f6188087ac 1216-1218,1221,1223
+  s_7eb763542eb580::t_96ec568fade357 1183,1187-1189,1198-1201,1206-1210,1214-1215
+Schrift/Features/Editor/DocumentOutlineSheet.swift
+  s_7eb763542eb580::t_980978b3555925 157
+  s_7eb763542eb580::t_cbe2f6188087ac 30-35,40,51-53,64-66,69-75,82-85,93,98,124-128,131,133-144,146-147,153-155,162-177
+  s_7eb763542eb580::t_d7caa050d43e45 178,181,192,197,204-205,207-208,210-211,218,316,331-332,352-354,368,372,416-417
+Schrift/Features/Editor/Native/NativeEditorSession.swift
+  s_7eb763542eb580::t_cbe2f6188087ac 334
+SchriftTests/Features/Editor/Native/NativeFindHighlightTests.swift
+  s_7eb763542eb580::t_980978b3555925 27,180,232-240,243-244,261,265,267-270,273-279,281-325,327-337,339-352,354-355,372-373
+  s_7eb763542eb580::t_b1b6d809e32bf5 19-26,28,35,38-41,50-51,53-56,64-65,71-72,81-82,85,111,113,124,136,148,161,181,183-184,186,190,212-213,220-221,224-226,229-231,241-242,245-260,262-264,266,353,356-371,374,376,379-381
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_339b88e60f7801 484-485,510-511
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_7eb763542eb580::t_ec26c0c3680a9a 68-69,72,162-163,626-665
+docs/architecture.md
+  s_7eb763542eb580::t_105e72433921bd 2438
+docs/design-system.md
+  s_7eb763542eb580::t_dc5dca8a00653e 236-237,2065-2070
+Schrift/Features/Editor/DocumentOutline.swift
+  s_7eb763542eb580::t_6a03f2aab30251 18-20,51-108,111-116,119-135,139-140,145-147,160-161,167-183
+Schrift/Features/Editor/EditorDocumentHeader.swift
+  s_7eb763542eb580::t_7cc9f0c69f4e32 12-13
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_70b5a98ccc67cf 1064,1066,1218-1219,1221,1223
+SchriftTests/Features/Editor/DocumentOutlineTests.swift
+  s_7eb763542eb580::t_9005f273272a58 50,56-133,140-142,150-152,158-159,165,210,214,217-218,220-221,224,228,237,239-240,247,249-250,258,260,265,267,269-270,309,312-315,319-348
+SchriftTests/Features/Editor/Native/NativeAttachmentLayoutTests.swift
+  s_7eb763542eb580::t_25ce7defc9cced 1477-1485,1487-1490,1493-1495,1497-1500
+SchriftTests/Features/Editor/Native/NativeInlineObjectTests.swift
+  s_7eb763542eb580::t_19ff73b537252a 683-685,689-691,693
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97c2f87decd8712c5ccd18b6791a0af39a0f1d63",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
