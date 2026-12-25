@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Every request a stub saw, with its body drained (URLSession moves bodies into a stream).

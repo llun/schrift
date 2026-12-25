@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The account `signedInDraftStore` signs in, for a fixture that does not care which.

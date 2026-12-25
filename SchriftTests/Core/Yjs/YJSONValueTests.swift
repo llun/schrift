@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// `YJSONValue.equalAttrs` — the one place the delta looks inside a format value.

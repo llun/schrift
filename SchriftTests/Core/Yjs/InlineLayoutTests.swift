@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// `InlineMarkdown.layout(of:)` is what the block editor styles from, and

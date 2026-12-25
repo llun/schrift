@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The offline banner's anti-flash rule: show after sustained evidence, hide after sustained

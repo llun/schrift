@@ -14,9 +14,11 @@
   standard library and not the test. Rerun the test under the debugger for a backtrace.
 - **XCTest only** — never Swift Testing (no `import Testing` / `@Test` / `#expect`).
   `final class <Type>Tests: XCTestCase`, `@testable import Schrift`, mirroring the
-  source tree. Tests of package sources add `@testable import SchriftCore` and
-  stay in the app's test bundle (the Keychain tests need the app host): core in
-  `SchriftTests/Core/`, the editor model in `SchriftTests/Features/Editor/`. Add `@MainActor`
+  source tree. Tests of package sources use `@testable import SchriftCore`: core in
+  `SchriftTests/Core/`, the editor model in `SchriftTests/Features/Editor/`. `Core/` and
+  `Support/` run twice: in the app's test bundle, and on the Mac without a simulator by
+  `swift test` in `Packages/SchriftCore` (about 15 seconds, `--filter <Class>` for one), so
+  they don't import `Schrift`; a file that needs the app is listed in that `Package.swift`. Add `@MainActor`
   to test classes whose subject is `@MainActor`.
 - **Splitting a test class across files** uses a shared base: a non-final
   `@MainActor class <Name>TestCase: XCTestCase` in its own file holds the shared

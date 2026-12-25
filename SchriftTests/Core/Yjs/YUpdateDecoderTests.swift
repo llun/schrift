@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Golden fixtures captured from **yjs@13.6.31** (the version the docs v5.4.1

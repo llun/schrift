@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// A hand-driven network path for tests that need `OnlineAvailability.isOffline` to flip

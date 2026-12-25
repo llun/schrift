@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The Docs 6 save's core: the update `BlockNoteIncrementalSave` builds must make the

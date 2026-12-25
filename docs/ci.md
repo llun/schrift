@@ -32,7 +32,7 @@ up to date" requirement, so when `main` has moved since the PR's last CI run,
 the squash commit's tree was never built (a `pull_request` run builds the
 branch merged into `main` *as of run time*, which can be stale by merge) —
 the push run is the post-merge verification of the real `main` history
-(`testflight.yml` builds Release but runs no tests). Three jobs:
+(`testflight.yml` builds Release but runs no tests). Its jobs:
 
 - **Build** (one runner): the formatting gate, the `SchriftCore` watchOS/Catalyst
   build, `xcodegen generate`, an unsigned Mac (Catalyst) build of the app, and one `build-for-testing` for a generic simulator
@@ -53,7 +53,10 @@ the push run is the post-merge verification of the real `main` history
   and `NewDocumentToolbarButtonTests` hang past their time allowance on the Mac, so they stay
   iPhone-only. Test files compile for Catalyst, so a `UITextInputDelegate` stand-in leaves out
   `conversationContext(_:didChange:)` there (`UIConversationContext` is unavailable).
-- **Build & Test** (Ubuntu, seconds): passes only when Build, every shard and Test (mac) passed. It runs
+- **Test (core)** (one runner, beside the Build job): `swift test` in `Packages/SchriftCore`,
+  which runs `SchriftTests/Core` on the runner's macOS in minutes, with no simulator or app
+  build. The `unit` shard runs the same tests on iOS.
+- **Build & Test** (Ubuntu, seconds): passes only when Build, every shard, Test (mac) and Test (core) passed. It runs
   even when a needed job failed or was cancelled, so the merge guard always reports.
 
 The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8):

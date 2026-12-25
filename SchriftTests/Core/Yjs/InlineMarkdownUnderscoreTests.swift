@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Underscore emphasis and its interaction with `*`, code spans and links. The basic inline

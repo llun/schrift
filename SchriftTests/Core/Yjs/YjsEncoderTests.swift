@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Byte-exact regression tests for the Yjs update encoder. The expected bytes

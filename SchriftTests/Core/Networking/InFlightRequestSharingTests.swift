@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// `serverConfig()` shares a request that is already on the wire, and nothing more: no cache, so a

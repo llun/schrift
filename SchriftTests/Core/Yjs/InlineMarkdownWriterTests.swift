@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// `InlineMarkdownWriter` is the inverse of `InlineMarkdown`'s scanner:

@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Byte-exact tests for the lib0 read primitives. Every golden hex string is

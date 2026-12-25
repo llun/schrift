@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Golden fixtures for the web editor's `interlinkingLinkInline` custom inline

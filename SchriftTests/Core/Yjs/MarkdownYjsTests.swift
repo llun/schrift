@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Tests the markdown → BlockNote block mapping (`MarkdownYjs.blockNoteBlocks`).

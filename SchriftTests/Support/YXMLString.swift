@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Comparison-only port of the session-local S3 harness's XML renderer, adapted to Schrift's core.

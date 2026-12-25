@@ -21,6 +21,8 @@
   run a single class or method by appending
   `-only-testing:SchriftTests/<ClassName>` (or `…/<ClassName>/<testMethod>`)
   to the same command; run the full suite before declaring work done.
+- Core tests (`SchriftTests/Core`) also run without a simulator: `swift test` in
+  `Packages/SchriftCore`.
 - The UI-free core is the local package `Packages/SchriftCore`; it builds on its
   own (`xcodebuild build -scheme SchriftCore -destination 'generic/platform=watchOS
   Simulator'` and `…platform=macOS,variant=Mac Catalyst`, from `Packages/SchriftCore`).

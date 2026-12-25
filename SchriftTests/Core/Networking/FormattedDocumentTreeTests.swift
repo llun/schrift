@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// `formatted-content/?content_format=json` — the BlockNote tree the leaf-nesting overlay reads.

@@ -1,7 +1,6 @@
 import Foundation
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Verbatim copy of the pre-optimization `[Character]` parser from `origin/main`,
