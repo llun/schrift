@@ -1180,11 +1180,13 @@ classic-editor fallback.
 
 - **PR10b Native outline, find and continue reading.** `NativeDocumentNavigation` (one per
   `NativeEditorSession`, `session.navigation`) offers the native blocks to the pure
-  rules (`buildOutline`, `findMatchingBlockIDs`, `ReadingPositionSession`/`Store`) and
+  rules (`buildOutline`, `findMatches`, `ReadingPositionSession`/`Store`) and
   `DocumentOutlineSheet` (through `DocumentOutlinePresentation`: a toolbar button
   `nativeEditor.outline` and Command-F) as `EditorBlock`s with an id stable for the open:
   headings carry their literal text backslash-escaped (the rules read markdown, so
-  `**` stays text), everything else is `.unknown` (verbatim). The entries come from the replica
+  `**` stays text), everything else is `.unknown` (verbatim), and `cardBlockIDs` names the
+  cards (`NativeNavigationEntry.isCard`) so each card stays one match while prose and code blocks
+  count every occurrence. The entries come from the replica
   session (`.navigation`, a projection stamped with the engine index's generation) or, for
   the one-shot reader, its fixed surface; they are refreshed when the sheet opens and, **only
   while it is presented** (`isOutlinePresented`), at most every 500 ms after delivered patches:
@@ -1193,27 +1195,32 @@ classic-editor fallback.
   `NativeBlockHandle` is checked on the replica (`.locate`: same index generation, same
   container item, not deleted), so a block re-created since it was read (a move, a rebuilt
   replica) does not jump until the next refresh; it then `reveal`s the toggles above its
-  target (view state) and scrolls with `NativeTextView.scroll(toBlock:surface:)`, which
-  relocates TextKit's viewport rather than laying out the document. A jump never writes the
+  target (view state) and scrolls with `NativeTextView.scroll(toBlock:offset:surface:)`, which
+  relocates TextKit's viewport rather than laying out the document and, for `.match(FindMatch)`,
+  maps the match's offset through `displayedRange` so stepping reaches matches late in a long
+  block. A jump never writes the
   replica; it leaves the selection alone unless VoiceOver is running on a deliberate jump (a tapped
   heading or title, not a find step), when it moves the selection to the target block's start and posts a layout-changed notification to
   the text view without raising the keyboard. Closing the sheet with a caret in an early paragraph does not
   scroll the jump back to the caret (UIKit hands focus back without a selection change);
-  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks what it stepped to (B4).** A step — and every change of the query, not only one that moves to another block — also
-  tints the matched word: `findMatchRange` is its UTF-16 range in the block's displayed text (the
-  same case- and diacritic-insensitive match `findMatchingBlockIDs` uses), and
-  `NativeDocumentNavigation.showFindHighlight` maps it through
+  `testAJumpSurvivesClosingTheSheetWithACaretAbove` pins that, so nothing resigns focus. **Find marks every visible match and highlights the current one stronger.** A step — and every change of the query, not only one that moves to another block —
+  finds every non-overlapping occurrence (`findMatches` / `findMatchRanges`, case- and
+  diacritic-insensitive, trimmed, UTF-16 offsets, guarding against zero-length matches; a card
+  stays one match) and publishes `FindHighlights` (all matches plus the current index) to
+  `NativeDocumentNavigation.showFindHighlights`. Each non-card, non-hidden match is mapped through
   `NativeNavigationEntry.displayedRange` — find reads an inline chip spelled out (a page title,
   `@name`, the math source) where the surface shows one placeholder character, so a match after a
   chip moves back by the chip's extra length and a match inside one becomes the chip itself — then
-  to document offsets (`rangeIndex.documentRange`). The tint is a painting overlay
-  (`NativeFindHighlightView`, built from the view's own `selectionRects`, and only for a range the
-  viewport has laid out), never a text attribute: a patch, a restyle or a composition never has to
+  to sorted document offsets (`rangeIndex.documentRange`). The tint is a painting overlay
+  (`NativeFindHighlightView`, built from the view's own `selectionRects`), never a text attribute:
+  each layout pass binary-searches `onScreenTextRange` (the lines on screen, not TextKit's whole-paragraph viewport) so off-screen matches create no views and
+  cost no layout work, painting visible matches with translucent `brandFill` and the current match
+  stronger with a `brandFill` outline; a patch, a restyle or a composition never has to
   fight it and nothing it draws can reach Yjs. It clears on the next
   delivered patch (`documentChanged`), when find closes (`isOutlinePresented` going false covers
-  the sheet's dismiss and every navigation) and when the sheet's block list changes — nil, a
+  the sheet's dismiss and every navigation) and when the sheet's block list changes — `.empty`, a
   blank query and a query with no match paint nothing, and a match inside a folded toggle paints
-  once the jump has unfolded it (`jump` re-applies the match it was asked for after `reveal`). On the
+  once the jump has unfolded it (`foldDidChange`, which also follows a tapped toggle and "Hide completed"). On the
   Mac, Return in the find field (which keeps focus, so a second Return steps again) and ⌘G / ⇧⌘G
   step through the same `steppedMatchIndex` wrap; the
   two Edit-menu items read `findNextInDocument`/`findPreviousInDocument`, which the sheet

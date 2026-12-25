@@ -481,7 +481,8 @@ struct NativeEditorView: View {
                 DocumentOutlinePresentation(
                     isPresented: outlinePresentedBinding, focusesFind: outlineFocusesFindBinding.wrappedValue,
                     documentTitle: title,
-                    blocks: session.navigation.blocks, findShortcutTitle: loc[.outline_find_placeholder],
+                    blocks: session.navigation.blocks, cardBlockIDs: session.navigation.cardBlockIDs,
+                    findShortcutTitle: loc[.outline_find_placeholder],
                     // Off while a table, column, media, source or link editor covers the document, as
                     // design-system.md asks; the Mac's Find menu item would otherwise open the outline over it.
                     findShortcutEnabled: !session.hasUnsupportedRoot && outlineShortcutEnabled && openTable == nil
@@ -506,8 +507,8 @@ struct NativeEditorView: View {
                     },
                     onSelectHeading: { jump(.block($0)) },
                     onQueryMatch: { target in jump(target, deliberate: false) },
-                    // Find marks the word it stepped to, and clears on a close or an edit (B4).
-                    onHighlight: { match in session.navigation.showFindHighlight(match) })
+                    // Find marks every visible match and highlights the current one stronger.
+                    onHighlight: { highlights in session.navigation.showFindHighlights(highlights) })
             )
             .onChange(of: isOutlinePresented) { _, presented in
                 session.navigation.isOutlinePresented = presented

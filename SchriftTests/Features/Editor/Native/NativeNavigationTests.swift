@@ -65,11 +65,11 @@ final class NativeNavigationTests: NativeEditingTestCase {
         ])
         let navigation = harness.session.navigation
         await navigation.refresh()
-        let matches = findMatchingBlockIDs(in: navigation.blocks, query: "needle")
-        let outline = buildOutline(blocks: navigation.blocks, matchingBlockIDs: matches)
+        let matches = findMatches(in: navigation.blocks, query: "needle", cardBlockIDs: navigation.cardBlockIDs)
+        let outline = buildOutline(blocks: navigation.blocks, matches: matches)
         XCTAssertEqual(outline.map(\.title), ["Plan **draft** #1", "Next"])
         XCTAssertEqual(outline.map(\.matchCount), [1, 1])
-        XCTAssertEqual(findMatchingBlockIDs(in: navigation.blocks, query: "**draft").first, try id(navigation, "h1"))
+        XCTAssertEqual(findMatches(in: navigation.blocks, query: "**draft").first?.blockID, try id(navigation, "h1"))
         await harness.close()
     }
 
@@ -159,8 +159,8 @@ final class NativeNavigationTests: NativeEditingTestCase {
         let navigation = harness.session.navigation
         await navigation.refresh()
         let before = try await untouched(harness)
-        let match = try XCTUnwrap(findMatchingBlockIDs(in: navigation.blocks, query: "hidden needle").first)
-        let jumped = await navigation.jump(to: .block(match))
+        let match = try XCTUnwrap(findMatches(in: navigation.blocks, query: "hidden needle").first)
+        let jumped = await navigation.jump(to: .match(match))
         XCTAssertTrue(jumped)
         XCTAssertTrue(harness.session.surface.isExpanded("t"))
         XCTAssertFalse(harness.session.surface.isHidden(blockID: "c1"))
@@ -621,6 +621,46 @@ final class NativeNavigationTests: NativeEditingTestCase {
         harness.view.restore(.block("b", fraction: before), surface: harness.session.surface)
         guard case .block("b", let after)? = harness.view.readingPlace() else { return XCTFail("still in it") }
         XCTAssertEqual(after, before, accuracy: 0.02)
+        await harness.close()
+    }
+
+    /// Stepping to a match late in a long paragraph scrolls to the match's own line (keeping
+    /// `visibleTopInset` under a page header), not the top of the paragraph.
+    func testSteppingScrollsToAMatchLateInALongParagraph() async throws {
+        let filler = String(repeating: "Words that wrap over many lines. ", count: 120)
+        let trailing = String(repeating: "Trailing words that wrap over lines. ", count: 40)
+        let longText = filler + "uniqueneedle " + trailing
+        let harness = try await makeHarness([paragraph("p", longText)])
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        harness.view.contentInset.top = 114
+        harness.view.contentOffset.y = -harness.view.adjustedContentInset.top
+        harness.view.layoutIfNeeded()
+        let barInset = harness.view.adjustedContentInset.top - 114
+
+        let navigation = harness.session.navigation
+        await navigation.refresh()
+        let match = try XCTUnwrap(findMatches(in: navigation.blocks, query: "uniqueneedle").first)
+        let entry = try XCTUnwrap(harness.session.surface.rangeIndex.entry(for: "p"))
+        let matchOffset = entry.range.location + match.range.lowerBound
+        let matchPosition = try XCTUnwrap(
+            harness.view.position(from: harness.view.beginningOfDocument, offset: matchOffset))
+        XCTAssertGreaterThan(
+            harness.view.caretRect(for: matchPosition).minY, harness.view.bounds.maxY,
+            "the late match starts below the initial viewport")
+
+        let jumped = await navigation.jump(to: .match(match))
+        XCTAssertTrue(jumped)
+        harness.view.layoutIfNeeded()
+
+        let landed = harness.view.caretRect(for: matchPosition)
+        XCTAssertGreaterThan(harness.view.contentOffset.y, 0, "scrolled down into the paragraph")
+        XCTAssertGreaterThanOrEqual(
+            landed.minY, harness.view.bounds.minY + barInset - 2, "the match sits clear of the top bar")
+        XCTAssertLessThanOrEqual(landed.maxY, harness.view.bounds.maxY + 2, "the match is inside the viewport")
+        // Default offset 0 still returns to the top of the block.
+        XCTAssertTrue(harness.view.scroll(toBlock: "p", surface: harness.session.surface))
+        XCTAssertLessThan(harness.view.contentOffset.y, landed.minY - 100)
         await harness.close()
     }
 }

@@ -1474,16 +1474,30 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         XCTAssertEqual(try entry("img").text, "A red flower", "an image reads its caption, else its name")
 
         let tableID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "tbl" }?.key)
-        XCTAssertEqual(findMatchingBlockIDs(in: navigation.blocks, query: "r2c1"), [tableID])
+        XCTAssertTrue(try entry("tbl").isCard)
+        XCTAssertTrue(navigation.cardBlockIDs.contains(tableID))
+        // Repeated cell text inside a table card stays one match, since nothing inside it can be marked.
+        XCTAssertEqual(
+            findMatches(in: navigation.blocks, query: "c1", cardBlockIDs: navigation.cardBlockIDs)
+                .filter { $0.blockID == tableID }.count, 1)
+        XCTAssertEqual(
+            findMatches(in: navigation.blocks, query: "r2c1", cardBlockIDs: navigation.cardBlockIDs).map(\.blockID),
+            [tableID])
         let fileID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "fil" }?.key)
-        XCTAssertEqual(findMatchingBlockIDs(in: navigation.blocks, query: "notes"), [fileID])
+        XCTAssertTrue(try entry("fil").isCard)
+        XCTAssertEqual(
+            findMatches(in: navigation.blocks, query: "notes", cardBlockIDs: navigation.cardBlockIDs).map(\.blockID),
+            [fileID])
 
         // The match in the card scrolls there (the sheet's step) and marks nothing.
-        navigation.showFindHighlight(FindMatch(blockID: tableID, range: 0..<2))
-        XCTAssertNil(navigation.findHighlight, "no character range over an attachment")
+        navigation.showFindHighlights(
+            FindHighlights(matches: [FindMatch(blockID: tableID, range: 0..<2)], currentIndex: 0))
+        XCTAssertEqual(navigation.findHighlights, .empty, "no character range over an attachment")
         let introID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "intro" }?.key)
-        navigation.showFindHighlight(FindMatch(blockID: introID, range: 0..<5))
-        XCTAssertNotNil(navigation.findHighlight, "a paragraph's match still tints")
+        XCTAssertFalse(try entry("intro").isCard)
+        navigation.showFindHighlights(
+            FindHighlights(matches: [FindMatch(blockID: introID, range: 0..<5)], currentIndex: 0))
+        XCTAssertNotNil(navigation.findHighlights.currentRange, "a paragraph's match still tints")
     }
 
     /// A caption typed in the inspector shows: under an image as one footnote line inside the

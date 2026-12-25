@@ -15,10 +15,14 @@ struct NativeNavigationEntry: Equatable, Sendable {
     var runs: [InlineRun]
     /// The column group this block is in (PR12c); nil for a document block.
     var group: NativeBlockHandle?
+    /// Rendered as one attachment character (table, media, source, column group): find counts
+    /// at most one match on it because nothing inside it can be marked or scrolled to.
+    var isCard: Bool
 
     init(_ block: BlockSnapshot, handle: NativeBlockHandle?) {
         self.handle = handle
         blockID = block.id
+        isCard = AttributedDocumentProjection.isPlaceholder(block)
         let own = block.clippedVisibleText()
         // A card's words are its own: a table's cells, a media or file block's name and caption.
         // shortcut: a one-shot reader finds only a table's previewed cells; the engine's own list
@@ -91,6 +95,9 @@ final class NativeDocumentNavigation {
     /// The blocks the outline and find read: the document's, each familiar
     /// column group's blocks after its card (PR12c).
     private(set) var blocks: [EditorBlock] = []
+    /// Ids of `blocks` rendered as a single card (table, media, source, column group), so find
+    /// counts at most one match on each.
+    private(set) var cardBlockIDs: Set<UUID> = []
     /// The document's own blocks: what the reading position reads (a column
     /// block is never a place to restore).
     @ObservationIgnored private var documentBlocks: [EditorBlock] = []
@@ -146,7 +153,11 @@ final class NativeDocumentNavigation {
         let (next, built) = build(read)
         entries = next
         documentBlocks = built.filter { next[$0.id]?.group == nil }
+        let cards = Set(next.compactMap { $0.value.isCard ? $0.key : nil })
+        if cards != cardBlockIDs { cardBlockIDs = cards }
         if built != blocks { blocks = built }
+        // The matches asked for are placed through `entries`.
+        if !requestedHighlights.matches.isEmpty { applyHighlight() }
     }
 
     /// Replica reads this open asked for (tests read the sheet-only cadence).
@@ -159,7 +170,7 @@ final class NativeDocumentNavigation {
                 refreshTask?.cancel()
                 refreshTask = nil
                 // Find closed (a dismiss, a navigation): its tint goes with it.
-                showFindHighlight(nil)
+                showFindHighlights(.empty)
             }
         }
     }
@@ -182,7 +193,7 @@ final class NativeDocumentNavigation {
     func documentChanged() {
         // The words under a find tint moved, so it no longer marks them: clear it until the
         // reader steps again.
-        showFindHighlight(nil)
+        showFindHighlights(.empty)
         guard isOutlinePresented, refreshTask == nil else { return }
         let delay = refreshDelay
         refreshTask = Task { [weak self] in
@@ -195,43 +206,70 @@ final class NativeDocumentNavigation {
 
     // MARK: - Find highlight
 
-    /// The tint drawn in the text now, in document offsets; nil when none is.
-    @ObservationIgnored private(set) var findHighlight: NSRange?
-    /// The match the sheet asked for, kept as asked: a jump unfolds the toggles around it and only
-    /// then can it be placed (a block inside a fold is not laid out).
-    @ObservationIgnored private var requestedHighlight: FindMatch?
+    /// The tints drawn in the text now, in sorted document offsets; `.empty` when none are.
+    @ObservationIgnored private(set) var findHighlights: NativeFindHighlights = .empty
+    /// The matches the sheet asked for, kept as asked: a jump unfolds the toggles around it and
+    /// only then can folded matches be placed (a block inside a fold is not laid out).
+    @ObservationIgnored private var requestedHighlights: FindHighlights = .empty
+    /// Where each requested match went in `findHighlights.ranges`, by its index: a step only moves
+    /// the stronger mark.
+    @ObservationIgnored private var placedMatches: [Int: Int] = [:]
 
-    /// Tints `match` — the word find stepped to — in the text. Nil, or a match in a block that
-    /// has gone, clears it; one in a block folded away waits for the jump that unfolds it.
+    /// Tints every visible match in `highlights`, marking the current one stronger. `.empty`, or
+    /// matches in blocks that have gone, clears it; matches in folded blocks wait for the jump
+    /// that unfolds them.
     ///
     /// Not a text attribute: a patch, a restyle or a composition would each have to fight it, and
     /// none of it may reach the replica.
-    func showFindHighlight(_ match: FindMatch?) {
-        requestedHighlight = match
-        applyHighlight()
+    func showFindHighlights(_ highlights: FindHighlights) {
+        let onlySteps = highlights.matches == requestedHighlights.matches
+        requestedHighlights = highlights
+        guard onlySteps, !highlights.matches.isEmpty else { return applyHighlight() }
+        findHighlights = NativeFindHighlights(
+            ranges: findHighlights.ranges, currentIndex: highlights.currentIndex.flatMap { placedMatches[$0] })
+        textView?.findHighlights = findHighlights
+    }
+
+    /// A toggle or "Hide completed" showed or hid blocks: only the matches on the page are marked.
+    func foldDidChange() {
+        if !requestedHighlights.matches.isEmpty { applyHighlight() }
     }
 
     private func applyHighlight() {
-        findHighlight = requestedHighlight.flatMap { match -> NSRange? in
-            guard let surface, let entry = entries[match.blockID], !surface.isHidden(blockID: entry.blockID),
+        guard let surface, !requestedHighlights.matches.isEmpty else {
+            findHighlights = .empty
+            placedMatches = [:]
+            textView?.findHighlights = .empty
+            return
+        }
+        let titleResolver = documentTitle ?? { _ in nil }
+        var mapped: [(range: NSRange, index: Int)] = []
+        mapped.reserveCapacity(requestedHighlights.matches.count)
+        for (index, match) in requestedHighlights.matches.enumerated() {
+            guard let entry = entries[match.blockID],
                 // A card is one attachment character: a match in its text scrolls to the card and
                 // marks nothing, as a match inside a column does.
-                !isCard(entry.blockID),
-                let textRange = entry.displayedRange(
-                    of: match.range, titleForDocument: documentTitle ?? { _ in nil })
-            else { return nil }
-            return surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: textRange)
+                !entry.isCard,
+                !surface.isHidden(blockID: entry.blockID),
+                let textRange = entry.displayedRange(of: match.range, titleForDocument: titleResolver),
+                let docRange = surface.rangeIndex.documentRange(blockID: entry.blockID, textRange: textRange),
+                docRange.length > 0
+            else { continue }
+            mapped.append((docRange, index))
         }
-        textView?.findHighlight = findHighlight
-    }
-
-    /// `blockID` is drawn as one attachment character (a table, media, math or an unknown node),
-    /// so it has no characters a tint could mark.
-    private func isCard(_ blockID: String) -> Bool {
-        guard let surface, let position = surface.rangeIndex.position(for: blockID),
-            surface.blocks.indices.contains(position)
-        else { return false }
-        return AttributedDocumentProjection.isPlaceholder(surface.blocks[position])
+        // Keep ranges sorted by location so the overlay can binary-search the viewport in O(log n).
+        mapped.sort { ($0.range.location, $0.range.length) < ($1.range.location, $1.range.length) }
+        var ranges: [NSRange] = []
+        ranges.reserveCapacity(mapped.count)
+        placedMatches = [:]
+        for item in mapped {
+            // Two occurrences inside the same inline chip share one placeholder character.
+            if ranges.last != item.range { ranges.append(item.range) }
+            placedMatches[item.index] = ranges.count - 1
+        }
+        findHighlights = NativeFindHighlights(
+            ranges: ranges, currentIndex: requestedHighlights.currentIndex.flatMap { placedMatches[$0] })
+        textView?.findHighlights = findHighlights
     }
 
     /// The classic rules read markdown: a heading's literal text is escaped so
@@ -275,28 +313,45 @@ final class NativeDocumentNavigation {
             }
             return scrolled
         case .block(let id):
-            guard let entry = entries[id], let blockID = await locate(entry), self.surface === surface else {
-                return false
-            }
-            if let group = entry.group {
-                guard deliberate else { return textView.scroll(toBlock: group.stringID, surface: surface) }
-                // `locate` answered the block's column: the column editor opens there,
-                // once (a second reply in flight is dropped).
-                guard !isOpeningColumn else { return false }
-                isOpeningColumn = true
-                onOpenColumn?(group.stringID, blockID, entry.blockID)
-                return true
-            }
-            surface.reveal(blockID)
-            // The match find asked for may have been inside a fold this jump just opened: it can be
-            // placed only now.
-            applyHighlight()
-            let scrolled = textView.scroll(toBlock: blockID, surface: surface)
-            if scrolled, movesVoiceOver {
-                moveVoiceOverPosition(toBlock: blockID, in: textView, surface: surface)
-            }
-            return scrolled
+            return await jump(
+                toBlockID: id, matchRange: nil, deliberate: deliberate, movesVoiceOver: movesVoiceOver)
+        case .match(let match):
+            return await jump(
+                toBlockID: match.blockID, matchRange: match.range, deliberate: deliberate,
+                movesVoiceOver: movesVoiceOver)
         }
+    }
+
+    private func jump(
+        toBlockID id: UUID, matchRange: Range<Int>?, deliberate: Bool, movesVoiceOver: Bool
+    ) async -> Bool {
+        guard let textView, let surface, let entry = entries[id], let blockID = await locate(entry),
+            self.surface === surface
+        else { return false }
+        if let group = entry.group {
+            guard deliberate else { return textView.scroll(toBlock: group.stringID, surface: surface) }
+            // `locate` answered the block's column: the column editor opens there,
+            // once (a second reply in flight is dropped).
+            guard !isOpeningColumn else { return false }
+            isOpeningColumn = true
+            onOpenColumn?(group.stringID, blockID, entry.blockID)
+            return true
+        }
+        // A match inside a fold this opens is marked as it opens (`foldDidChange`).
+        surface.reveal(blockID)
+        let offset: Int
+        if let matchRange, !entry.isCard,
+            let displayed = entry.displayedRange(of: matchRange, titleForDocument: documentTitle ?? { _ in nil })
+        {
+            offset = displayed.lowerBound
+        } else {
+            offset = 0
+        }
+        let scrolled = textView.scroll(toBlock: blockID, offset: offset, surface: surface)
+        if scrolled, movesVoiceOver {
+            moveVoiceOverPosition(toBlock: blockID, in: textView, surface: surface)
+        }
+        return scrolled
     }
 
     /// Moves VoiceOver's reading position to `blockID`'s start without making
@@ -381,23 +436,39 @@ final class NativeDocumentNavigation {
 }
 
 extension NativeTextView {
-    /// Puts `blockID`'s first line at the top of the view (clamped at the
-    /// end), relocating TextKit's viewport instead of laying out the
-    /// document above it. Storage and the selection are untouched.
+    /// Puts `blockID` (or the line at UTF-16 `offset` inside it) at the top of
+    /// the view (clamped at the end), relocating TextKit's viewport instead of
+    /// laying out the document above it. Storage and the selection are untouched.
     @discardableResult
-    func scroll(toBlock blockID: String, surface: NativeTextSurface) -> Bool {
+    func scroll(toBlock blockID: String, offset: Int = 0, surface: NativeTextSurface) -> Bool {
         guard let entry = surface.rangeIndex.entry(for: blockID), !surface.isHidden(blockID: blockID),
-            let layout = textLayoutManager, let content = layout.textContentManager,
-            let location = content.location(content.documentRange.location, offsetBy: entry.range.location)
+            let layout = textLayoutManager, let content = layout.textContentManager
+        else { return false }
+        let clampedOffset = min(max(offset, 0), entry.textRange.length)
+        guard
+            let location = content.location(
+                content.documentRange.location, offsetBy: entry.range.location + clampedOffset)
         else { return false }
         // Estimated heights settle as the viewport lays out: place, then re-place.
         for _ in 0..<3 {
             layout.textViewportLayoutController.relocateViewport(to: location)
             layout.textViewportLayoutController.layoutViewport()
             guard let fragment = layout.textLayoutFragment(for: location) else { return false }
+            let targetY: CGFloat
+            if clampedOffset > 0,
+                let line = fragment.textLineFragments.first(where: {
+                    NSLocationInRange(clampedOffset, $0.characterRange)
+                }) ?? fragment.textLineFragments.last(where: { $0.characterRange.length > 0 })
+                    ?? fragment.textLineFragments.last
+            {
+                // Room for the outline of a match, which would be cut off at the very top.
+                targetY = fragment.layoutFragmentFrame.minY + line.typographicBounds.minY - DocsSpacing.spaceXS
+            } else {
+                targetY = fragment.layoutFragmentFrame.minY
+            }
             let top = -adjustedContentInset.top
             let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
-            let y = min(max(fragment.layoutFragmentFrame.minY + textContainerInset.top - visibleTopInset, top), bottom)
+            let y = min(max(targetY + textContainerInset.top - visibleTopInset, top), bottom)
             if abs(contentOffset.y - y) < 0.5 { break }
             setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: false)
             layoutIfNeeded()
@@ -479,6 +550,30 @@ extension NativeTextView {
         let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
         guard start != NSNotFound, end != NSNotFound, end >= start else { return nil }
         return NSRange(location: start, length: end - start)
+    }
+
+    /// `visibleTextRange` cut to the lines on screen. TextKit's viewport holds whole paragraphs, and
+    /// one paragraph (or a code block, which is one) can be far taller than the screen.
+    var onScreenTextRange: NSRange? {
+        guard let visible = visibleTextRange, let layout = textLayoutManager, let content = layout.textContentManager
+        else { return nil }
+        func line(atY y: CGFloat) -> NSRange? {
+            guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) else { return nil }
+            let localY = y - fragment.layoutFragmentFrame.minY
+            let lines = fragment.textLineFragments
+            guard let line = lines.first(where: { $0.typographicBounds.maxY > localY }) ?? lines.last else {
+                return nil
+            }
+            let start = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+            guard start != NSNotFound else { return nil }
+            return NSRange(location: start + line.characterRange.location, length: line.characterRange.length)
+        }
+        let top = bounds.minY - textContainerInset.top
+        // Above or below all the text (the page's header, its footer, a bounce) no line is on screen.
+        guard top + bounds.height > 0, let start = line(atY: max(0, top))?.location else { return nil }
+        let end = line(atY: top + bounds.height).map { NSMaxRange($0) } ?? NSMaxRange(visible)
+        guard end > start else { return nil }
+        return NSIntersectionRange(visible, NSRange(location: start, length: end - start))
     }
 }
 

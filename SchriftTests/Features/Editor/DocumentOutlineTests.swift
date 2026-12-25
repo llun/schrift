@@ -47,22 +47,99 @@ final class DocumentOutlineTests: XCTestCase {
 
     // MARK: - Find
 
-    func testFindReturnsMatchingBlocksInDocumentOrder() {
+    func testFindReturnsEveryOccurrenceInDocumentOrder() {
         let a = paragraph("The budget is tight")
         let b = paragraph("Nothing here")
         let c = heading(2, "Budget")
         let d = EditorBlock(kind: .bulletItem, text: "Trim the BUDGET")
 
-        XCTAssertEqual(findMatchingBlockIDs(in: [a, b, c, d], query: "budget"), [a.id, c.id, d.id])
+        XCTAssertEqual(
+            findMatches(in: [a, b, c, d], query: "budget"),
+            [
+                FindMatch(blockID: a.id, range: 4..<10),
+                FindMatch(blockID: c.id, range: 0..<6),
+                FindMatch(blockID: d.id, range: 9..<15),
+            ])
+    }
+
+    func testThreeUsesInOneParagraphCountThreeAndStepInOrder() throws {
+        let block = paragraph("alpha one alpha two alpha")
+        let matches = findMatches(in: [block], query: "alpha")
+
+        XCTAssertEqual(
+            matches,
+            [
+                FindMatch(blockID: block.id, range: 0..<5),
+                FindMatch(blockID: block.id, range: 10..<15),
+                FindMatch(blockID: block.id, range: 20..<25),
+            ])
+        var index: Int?
+        var visited: [Range<Int>] = []
+        for _ in 0..<4 {
+            let next = try XCTUnwrap(steppedMatchIndex(from: index, by: 1, count: matches.count))
+            index = next
+            visited.append(matches[next].range)
+        }
+        XCTAssertEqual(visited, [0..<5, 10..<15, 20..<25, 0..<5])
+    }
+
+    func testCodeBlockCountsEveryOccurrence() {
+        let code = EditorBlock(kind: .codeBlock(language: "swift"), text: "let foo = foo + foo")
+
+        XCTAssertEqual(
+            findMatches(in: [code], query: "foo"),
+            [
+                FindMatch(blockID: code.id, range: 4..<7),
+                FindMatch(blockID: code.id, range: 10..<13),
+                FindMatch(blockID: code.id, range: 16..<19),
+            ])
+    }
+
+    func testCardBlockStaysOneMatch() {
+        let table = EditorBlock(kind: .unknown, text: "alpha\nalpha\nalpha")
+        let attachment = EditorBlock(
+            kind: .attachment(name: "alpha alpha.pdf", url: "https://docs.example.org/media/1/a.pdf"))
+        let prose = paragraph("alpha alpha")
+
+        let matches = findMatches(in: [table, attachment, prose], query: "alpha", cardBlockIDs: [table.id])
+
+        XCTAssertEqual(
+            matches,
+            [
+                FindMatch(blockID: table.id, range: 0..<5),
+                FindMatch(blockID: attachment.id, range: 0..<5),
+                FindMatch(blockID: prose.id, range: 0..<5),
+                FindMatch(blockID: prose.id, range: 6..<11),
+            ])
+    }
+
+    func testOverlappingOccurrencesAreNonOverlapping() {
+        let triple = paragraph("aaa")
+        let quad = paragraph("aaaa")
+
+        XCTAssertEqual(findMatches(in: [triple], query: "aa"), [FindMatch(blockID: triple.id, range: 0..<2)])
+        XCTAssertEqual(
+            findMatches(in: [quad], query: "aa"),
+            [FindMatch(blockID: quad.id, range: 0..<2), FindMatch(blockID: quad.id, range: 2..<4)])
+    }
+
+    func testFindUsesUTF16OffsetsAndGuardsAgainstZeroLengthMatches() {
+        let emoji = paragraph("😀 alpha alpha")
+
+        XCTAssertEqual(
+            findMatches(in: [emoji], query: "alpha"),
+            [FindMatch(blockID: emoji.id, range: 3..<8), FindMatch(blockID: emoji.id, range: 9..<14)])
+        // Standalone combining diacritic under `.diacriticInsensitive` must not loop or emit empty ranges.
+        XCTAssertEqual(findMatchRanges(in: "hello", query: "\u{0301}"), [])
     }
 
     func testFindIgnoresCaseAndDiacritics() {
         let cafe = paragraph("Meet at the Café")
         let school = paragraph("ÉCOLE du soir")
 
-        XCTAssertEqual(findMatchingBlockIDs(in: [cafe, school], query: "cafe"), [cafe.id])
-        XCTAssertEqual(findMatchingBlockIDs(in: [cafe, school], query: "écOLE"), [school.id])
-        XCTAssertEqual(findMatchingBlockIDs(in: [cafe, school], query: "CAFÉ"), [cafe.id])
+        XCTAssertEqual(findMatches(in: [cafe, school], query: "cafe").map(\.blockID), [cafe.id])
+        XCTAssertEqual(findMatches(in: [cafe, school], query: "écOLE").map(\.blockID), [school.id])
+        XCTAssertEqual(findMatches(in: [cafe, school], query: "CAFÉ").map(\.blockID), [cafe.id])
     }
 
     func testFindMatchesWhatTheReaderSeesNotTheMarkdown() {
@@ -70,22 +147,22 @@ final class DocumentOutlineTests: XCTestCase {
         let link = paragraph("[Roadmap](https://example.org/budget)")
 
         // The markers are not text anyone reads (`bud**get` reads "budget"), and a link's URL is not shown.
-        XCTAssertEqual(findMatchingBlockIDs(in: [marked, link], query: "budget"), [marked.id])
-        XCTAssertEqual(findMatchingBlockIDs(in: [marked, link], query: "roadmap"), [link.id])
-        XCTAssertEqual(findMatchingBlockIDs(in: [marked, link], query: "**"), [])
+        XCTAssertEqual(findMatches(in: [marked, link], query: "budget"), [FindMatch(blockID: marked.id, range: 2..<8)])
+        XCTAssertEqual(findMatches(in: [marked, link], query: "roadmap"), [FindMatch(blockID: link.id, range: 0..<7)])
+        XCTAssertEqual(findMatches(in: [marked, link], query: "**"), [])
     }
 
     func testBlankQueryFindsNothing() {
         let blocks = [paragraph("anything"), paragraph("")]
 
-        XCTAssertEqual(findMatchingBlockIDs(in: blocks, query: ""), [])
-        XCTAssertEqual(findMatchingBlockIDs(in: blocks, query: "   "), [])
+        XCTAssertEqual(findMatches(in: blocks, query: ""), [])
+        XCTAssertEqual(findMatches(in: blocks, query: "   "), [])
     }
 
     func testQueryIsTrimmed() {
         let block = paragraph("flights and hotels")
 
-        XCTAssertEqual(findMatchingBlockIDs(in: [block], query: "  hotels \n"), [block.id])
+        XCTAssertEqual(findMatches(in: [block], query: "  hotels \n"), [FindMatch(blockID: block.id, range: 12..<18)])
     }
 
     // MARK: - Outline
@@ -130,24 +207,25 @@ final class DocumentOutlineTests: XCTestCase {
     func testMatchesCountTowardTheirSectionAndItsParents() {
         let trip = heading(1, "Trip")
         let budget = heading(2, "Budget")
-        let budgetNote = paragraph("Set a budget")
+        let budgetNote = paragraph("Set a budget and check the budget")
         let flights = heading(3, "Flights")
         let hotels = heading(3, "Hotels")
         let hotelNote = paragraph("hotel budget")
+        let card = EditorBlock(kind: .unknown, text: "budget\nbudget")
         let days = heading(2, "Day by day")
         let dayNote = paragraph("temples")
-        let blocks = [trip, budget, budgetNote, flights, hotels, hotelNote, days, dayNote]
-        let matches = findMatchingBlockIDs(in: blocks, query: "budget")
+        let blocks = [trip, budget, budgetNote, flights, hotels, hotelNote, card, days, dayNote]
+        let matches = findMatches(in: blocks, query: "budget", cardBlockIDs: [card.id])
 
-        // The "Budget" heading itself, the note under it, and the note under "Hotels".
-        XCTAssertEqual(matches, [budget.id, budgetNote.id, hotelNote.id])
+        // The "Budget" heading (1), two uses in its note (2), the note under "Hotels" (1), and one for the card (1).
+        XCTAssertEqual(matches.map(\.blockID), [budget.id, budgetNote.id, budgetNote.id, hotelNote.id, card.id])
 
         let counts = Dictionary(
-            uniqueKeysWithValues: buildOutline(blocks: blocks, matchingBlockIDs: matches).map {
+            uniqueKeysWithValues: buildOutline(blocks: blocks, matches: matches).map {
                 ($0.title, $0.matchCount)
             })
         XCTAssertEqual(
-            counts, ["Trip": 3, "Budget": 3, "Flights": 0, "Hotels": 1, "Day by day": 0])
+            counts, ["Trip": 5, "Budget": 5, "Flights": 0, "Hotels": 2, "Day by day": 0])
     }
 
     func testASiblingHeadingEndsTheSectionAbove() {
@@ -156,20 +234,20 @@ final class DocumentOutlineTests: XCTestCase {
         let second = heading(2, "Second")
         let secondNote = paragraph("needle needle")
         let blocks = [first, firstNote, second, secondNote]
-        let matches = findMatchingBlockIDs(in: blocks, query: "needle")
+        let matches = findMatches(in: blocks, query: "needle")
 
-        // Counted per block, not per occurrence, so it agrees with stepping through the matches.
-        XCTAssertEqual(buildOutline(blocks: blocks, matchingBlockIDs: matches).map(\.matchCount), [1, 1])
+        // Counted per occurrence so section counts agree with stepping through every match.
+        XCTAssertEqual(buildOutline(blocks: blocks, matches: matches).map(\.matchCount), [1, 2])
     }
 
     func testMatchesBeforeTheFirstHeadingBelongToNoSection() {
         let intro = paragraph("needle up front")
         let section = heading(1, "Section")
         let blocks = [intro, section, paragraph("nothing")]
-        let matches = findMatchingBlockIDs(in: blocks, query: "needle")
+        let matches = findMatches(in: blocks, query: "needle")
 
-        XCTAssertEqual(matches, [intro.id])
-        XCTAssertEqual(buildOutline(blocks: blocks, matchingBlockIDs: matches).map(\.matchCount), [0])
+        XCTAssertEqual(matches.map(\.blockID), [intro.id])
+        XCTAssertEqual(buildOutline(blocks: blocks, matches: matches).map(\.matchCount), [0])
     }
 
     func testAnUnlistedBlankHeadingStillEndsTheSectionAbove() {
@@ -177,19 +255,19 @@ final class DocumentOutlineTests: XCTestCase {
         let gap = heading(2, "")
         let below = paragraph("needle")
         let blocks = [section, gap, below]
-        let matches = findMatchingBlockIDs(in: blocks, query: "needle")
+        let matches = findMatches(in: blocks, query: "needle")
 
-        XCTAssertEqual(buildOutline(blocks: blocks, matchingBlockIDs: matches).map(\.matchCount), [0])
+        XCTAssertEqual(buildOutline(blocks: blocks, matches: matches).map(\.matchCount), [0])
     }
 
     func testAHeadingBelowLevelThreeIsBodyTextInsideItsSection() {
         let section = heading(2, "Section")
-        let deep = heading(4, "needle deep")
+        let deep = heading(4, "needle deep needle")
         let blocks = [section, deep]
-        let matches = findMatchingBlockIDs(in: blocks, query: "needle")
+        let matches = findMatches(in: blocks, query: "needle")
 
-        XCTAssertEqual(matches, [deep.id])
-        XCTAssertEqual(buildOutline(blocks: blocks, matchingBlockIDs: matches).map(\.matchCount), [1])
+        XCTAssertEqual(matches.map(\.blockID), [deep.id, deep.id])
+        XCTAssertEqual(buildOutline(blocks: blocks, matches: matches).map(\.matchCount), [2])
     }
 
     func testNoQueryMeansNoCounts() {
@@ -228,52 +306,46 @@ final class DocumentOutlineTests: XCTestCase {
         XCTAssertEqual(steppedMatchIndex(from: 0, by: -1, count: 1), 0)
     }
 
-    // MARK: - The match's range and its highlight (B4)
+    // MARK: - Match ranges and refresh resolution
 
     func testTheRangeIsWhereTheQuerySitsInTheVisibleText() {
-        XCTAssertEqual(findMatchRange(in: "Look at the map", query: "the"), 8..<11)
-        // Matched the way the block match is: case- and diacritic-insensitive, trimmed.
-        XCTAssertEqual(findMatchRange(in: "Café au lait", query: "cafe"), 0..<4)
-        XCTAssertEqual(findMatchRange(in: "  Trimmed  ", query: "  trimmed "), 2..<9)
+        XCTAssertEqual(findMatchRanges(in: "Look at the map", query: "the"), [8..<11])
+        // Matched the way document find matches: case- and diacritic-insensitive, trimmed.
+        XCTAssertEqual(findMatchRanges(in: "Café au café", query: "cafe"), [0..<4, 8..<12])
+        XCTAssertEqual(findMatchRanges(in: "  Trimmed  ", query: "  trimmed "), [2..<9])
     }
 
     func testNoRangeWithoutAMatchOrWithoutAQuery() {
-        XCTAssertNil(findMatchRange(in: "Text", query: "missing"))
-        XCTAssertNil(findMatchRange(in: "Text", query: "   "))
-        XCTAssertNil(findMatchRange(in: "", query: "text"))
+        XCTAssertEqual(findMatchRanges(in: "Text", query: "missing"), [])
+        XCTAssertEqual(findMatchRanges(in: "Text", query: "   "), [])
+        XCTAssertEqual(findMatchRanges(in: "", query: "text"), [])
     }
 
-    func testTheHighlightIsTheQueryInsideTheSteppedBlock() {
-        let blocks = [paragraph("Alpha beta"), paragraph("Gamma alpha")]
-        let matches = findMatchingBlockIDs(in: blocks, query: "alpha")
+    func testResolvedMatchIndexKeepsCurrentAcrossRefreshes() {
+        let a = UUID()
+        let b = UUID()
+        let current = FindMatch(blockID: b, range: 10..<15)
+        // New match added in an earlier block: exact match still resolves to itself at its new index.
+        let inserted = [
+            FindMatch(blockID: a, range: 0..<5),
+            FindMatch(blockID: b, range: 0..<5),
+            FindMatch(blockID: b, range: 10..<15),
+        ]
+        XCTAssertEqual(resolvedMatchIndex(for: current, in: inserted), 2)
 
-        XCTAssertEqual(matches.count, 2)
-        XCTAssertEqual(
-            findHighlight(in: blocks, query: "alpha", matching: matches[1]),
-            FindMatch(blockID: matches[1], range: 6..<11))
-    }
+        // Text inserted earlier in the same block shifted both ranges by +3: keeps the nearest occurrence in b.
+        let shifted = [
+            FindMatch(blockID: a, range: 0..<5),
+            FindMatch(blockID: b, range: 3..<8),
+            FindMatch(blockID: b, range: 13..<18),
+        ]
+        XCTAssertEqual(resolvedMatchIndex(for: current, in: shifted), 2)
 
-    func testTheHighlightFallsBackToTheFirstMatchBeforeAStepAndAfterAnEdit() {
-        let blocks = [paragraph("Alpha"), paragraph("Beta alpha")]
-        let matches = findMatchingBlockIDs(in: blocks, query: "alpha")
-
-        XCTAssertEqual(
-            findHighlight(in: blocks, query: "alpha", matching: nil),
-            FindMatch(blockID: matches[0], range: 0..<5), "no step yet: the first match")
-        // The stepped block no longer matches (an edit rewrote it): the first one that does.
-        let edited = [paragraph("Alpha"), paragraph("Rewritten")]
-        XCTAssertEqual(
-            findHighlight(in: edited, query: "alpha", matching: matches[0]),
-            FindMatch(blockID: edited[0].id, range: 0..<5))
-    }
-
-    func testNothingIsHighlightedWithoutAMatch() {
-        let blocks = [paragraph("Alpha")]
-        XCTAssertNil(findHighlight(in: blocks, query: "missing", matching: nil))
-        XCTAssertNil(findHighlight(in: blocks, query: "   ", matching: blocks.first?.id))
-        XCTAssertEqual(
-            findHighlight(in: blocks, query: "alpha", matching: UUID())?.blockID, blocks.first?.id,
-            "an id no block has falls back to the first match")
+        // Current block no longer matches: falls back to the first match.
+        let gone = [FindMatch(blockID: a, range: 0..<5)]
+        XCTAssertEqual(resolvedMatchIndex(for: current, in: gone), 0)
+        XCTAssertEqual(resolvedMatchIndex(for: nil, in: gone), 0)
+        XCTAssertNil(resolvedMatchIndex(for: current, in: []))
     }
 
     // MARK: - Scroll request

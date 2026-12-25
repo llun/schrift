@@ -331,6 +331,7 @@ final class NativeEditorSession {
         }
         surface.onFoldChange = { [weak view, weak self] in
             view?.blockControls.foldDidChange()
+            self?.navigation.foldDidChange()
             self?.presentationRevision &+= 1
         }
     }

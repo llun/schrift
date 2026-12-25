@@ -680,17 +680,17 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
         navigation.documentTitle = { [viewModel] id in viewModel.cachedDocumentTitle(for: id) }
         await navigation.refresh()
 
-        let planMatches = findMatchingBlockIDs(in: navigation.blocks, query: "Q4 Plan")
-        let archMatches = findMatchingBlockIDs(in: navigation.blocks, query: "Architecture")
-        let graceMatches = findMatchingBlockIDs(in: navigation.blocks, query: "@Grace")
+        let planMatches = findMatches(in: navigation.blocks, query: "Q4 Plan")
+        let archMatches = findMatches(in: navigation.blocks, query: "Architecture")
+        let graceMatches = findMatches(in: navigation.blocks, query: "@Grace")
 
         let h1NavID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "h1" }?.key)
         let p1NavID = try XCTUnwrap(navigation.entries.first { $0.value.blockID == "p1" }?.key)
-        XCTAssertEqual(planMatches, [h1NavID])
-        XCTAssertEqual(archMatches, [p1NavID])
-        XCTAssertEqual(graceMatches, [p1NavID])
+        XCTAssertEqual(planMatches.map(\.blockID), [h1NavID])
+        XCTAssertEqual(archMatches.map(\.blockID), [p1NavID])
+        XCTAssertEqual(graceMatches.map(\.blockID), [p1NavID])
 
-        let outline = buildOutline(blocks: navigation.blocks, matchingBlockIDs: planMatches)
+        let outline = buildOutline(blocks: navigation.blocks, matches: planMatches)
         XCTAssertEqual(outline.map(\.title), ["Review @Ada and Q4 Plan"])
         XCTAssertEqual(outline.map(\.matchCount), [1])
         XCTAssertFalse(outline.contains { $0.title.contains("\u{FFFC}") })

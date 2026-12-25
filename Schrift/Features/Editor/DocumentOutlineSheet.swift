@@ -27,11 +27,17 @@ enum DocumentOutlineLayout {
     static func usesPopover(isMac: Bool, isPad: Bool) -> Bool { isMac || isPad }
 }
 
+/// "2 of 5" or "No matches": what the stepper shows and VoiceOver hears.
+@MainActor
+func findPositionText(position: Int?, count: Int, loc: LocalizationStore) -> String {
+    position.map { loc.format(.outline_match_position, $0 + 1, count) } ?? loc[.outline_no_matches]
+}
+
 /// "In this document": the open document's headings as a tappable outline, with find.
 ///
 /// Separate from the Pages drawer, which is about the *other* pages. Tapping a heading scrolls the
 /// editor there and closes the sheet. Typing in the find field shows "2 of 5" with previous/next
-/// buttons that scroll to each matching block while the sheet stays up, and badges every heading
+/// buttons that scroll to each match while the sheet stays up, and badges every heading
 /// whose section holds matches with how many. All the rules live in `DocumentOutline.swift`.
 struct DocumentOutlineSheet: View {
     @Environment(\.docsTheme) private var theme
@@ -42,6 +48,9 @@ struct DocumentOutlineSheet: View {
     let documentTitle: String
     /// The document's blocks as they are now, so the outline follows edits and live changes.
     let blocks: [EditorBlock]
+    /// Ids of `blocks` rendered as one card (table, media, source, column group), so find counts
+    /// at most one match on each.
+    var cardBlockIDs: Set<UUID> = []
     /// Takes keyboard focus in the find field as the sheet appears (the Command-F route).
     var focusesFind = false
     /// Scrolls the editor's visible canvas to a target.
@@ -52,25 +61,28 @@ struct DocumentOutlineSheet: View {
     /// Follows the query's first match as it is typed; falls back to `onScroll`. The native
     /// editor only scrolls here: a match inside a column opens its editor on a deliberate step.
     var onQueryMatch: ((EditorScrollTarget) -> Void)?
-    /// Tints the match the stepper is on in the text, or clears the tint with nil (B4): on every
-    /// step, on a new query, and nil when find closes or the text it marks is edited.
-    var onHighlight: ((FindMatch?) -> Void)?
+    /// Tints every visible match and marks the current one stronger, or clears with `.empty`: on
+    /// every step, on a new query, and when find closes or the text it marks is edited.
+    var onHighlight: ((FindHighlights) -> Void)?
 
     @State private var query = ""
-    /// The match the stepper is on. An id rather than an index so an edit that adds or removes
-    /// matches elsewhere does not slide the position onto a different block.
-    @State private var currentMatchID: UUID?
+    /// The match the stepper is on (block and UTF-16 range), rather than a bare index so an edit
+    /// that adds or removes matches elsewhere does not slide the position onto another occurrence.
+    @State private var currentMatch: FindMatch?
+    /// What find and the outline read from `blocks`, kept rather than worked out in `body`: a step
+    /// moves the position only, and a long document has thousands of matches.
+    @State private var matches: [FindMatch] = []
+    @State private var items: [OutlineItem]?
 
     private var isFinding: Bool {
         !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
-        let matches = findMatchingBlockIDs(in: blocks, query: query)
-        let items = buildOutline(blocks: blocks, matchingBlockIDs: matches)
-        let position: Int? = currentMatchID.flatMap { matches.firstIndex(of: $0) } ?? (matches.isEmpty ? nil : 0)
-        let findNext: (() -> Void)? = isFinding ? { step(1, matches: matches, from: position) } : nil
-        let findPrevious: (() -> Void)? = isFinding ? { step(-1, matches: matches, from: position) } : nil
+        // Nothing is read yet the first time this draws.
+        let items = items ?? buildOutline(blocks: blocks, matches: [])
+        let findNext: (() -> Void)? = matches.isEmpty ? nil : { step(1) }
+        let findPrevious: (() -> Void)? = matches.isEmpty ? nil : { step(-1) }
         VStack(spacing: 0) {
             SheetHeader(title: loc[.outline_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 
@@ -78,12 +90,12 @@ struct DocumentOutlineSheet: View {
                 text: $query, placeholder: loc[.outline_find_placeholder], autoFocus: focusesFind,
                 // On the Mac and the iPad, Return steps to the next match. On the iPhone it puts the
                 // keyboard away, which is what uncovers the marked word.
-                onSubmit: DocsPlatform.returnActs ? { step(1, matches: matches, from: position) } : nil
+                onSubmit: DocsPlatform.returnActs ? { step(1) } : nil
             )
             .padding(.horizontal, DocsSpacing.gutter)
 
             if isFinding {
-                matchStepper(matches: matches, position: position)
+                matchStepper(position: resolvedMatchIndex(for: currentMatch, in: matches))
             }
 
             ScrollView {
@@ -109,41 +121,64 @@ struct DocumentOutlineSheet: View {
         .onChange(of: query) { _, _ in
             // A new query starts at its first match, and the canvas behind follows so "1 of 5" is
             // true of what is on screen.
-            let found = findMatchingBlockIDs(in: blocks, query: query)
-            currentMatchID = found.first
-            if let first = found.first { (onQueryMatch ?? onScroll)(.block(first)) }
-            announceMatch(position: found.isEmpty ? nil : 0, count: found.count)
+            let found = refresh()
+            currentMatch = found.first
+            if let first = found.first { (onQueryMatch ?? onScroll)(.match(first)) }
+            let index = found.isEmpty ? nil : 0
+            announceMatch(position: index, count: found.count)
             // Every query re-tints, not only one that moved to another block: typing on in the same
             // block lengthens the match, and the tint has to follow the query.
-            publishHighlight()
+            publishHighlight(matches: found, position: index)
         }
-        .onChange(of: blocks) { _, _ in
-            // The text was edited (or a peer's change arrived) and the words under the tint are not
-            // the ones it marked: it goes until the reader picks a match again.
-            onHighlight?(nil)
+        .onChange(of: Contents(blocks: blocks, cardBlockIDs: cardBlockIDs)) { old, new in
+            let found = refresh()
+            let position = resolvedMatchIndex(for: currentMatch, in: found)
+            if old.blocks == new.blocks {
+                // A block became a card, or stopped being one, with the same words.
+                publishHighlight(matches: found, position: position)
+            } else {
+                currentMatch = position.map { found[$0] }
+                // The text was edited (or a peer's change arrived) and the words under the tint are
+                // not the ones it marked: it goes until the reader picks a match again.
+                onHighlight?(.empty)
+            }
         }
-        .onAppear { publishHighlight() }
-        .onDisappear { onHighlight?(nil) }
+        .onAppear { refresh() }
+        .onDisappear { onHighlight?(.empty) }
         // The Mac's Find Next / Previous: ⌘G and ⇧⌘G, in the Edit menu (MacMenuCommands).
         .focusedSceneValue(\.findNextInDocument, findNext)
         .focusedSceneValue(\.findPreviousInDocument, findPrevious)
     }
 
-    /// Tints the match the stepper is on (or the first one, before a step): find scrolls to a
-    /// match *and* marks the word, so the reader is not left hunting for it in the block.
-    private func publishHighlight() {
+    /// Tints every visible match and marks the current one stronger: find scrolls to a match *and*
+    /// marks the words, so the reader sees both the current hit and surrounding occurrences.
+    private func publishHighlight(matches: [FindMatch], position: Int?) {
         guard let onHighlight else { return }
-        onHighlight(findHighlight(in: blocks, query: query, matching: currentMatchID))
+        onHighlight(FindHighlights(matches: matches, currentIndex: position))
     }
 
     // MARK: - Find
 
-    private func matchStepper(matches: [UUID], position: Int?) -> some View {
+    /// What the matches come from, watched as one: an edit that also makes a card must clear the
+    /// tints once, not clear them and draw them again.
+    private struct Contents: Equatable {
+        let blocks: [EditorBlock]
+        let cardBlockIDs: Set<UUID>
+    }
+
+    /// Reads the matches and the outline again: on a new query and when the document changed.
+    @discardableResult
+    private func refresh() -> [FindMatch] {
+        let found = findMatches(in: blocks, query: query, cardBlockIDs: cardBlockIDs)
+        matches = found
+        items = buildOutline(blocks: blocks, matches: found)
+        return found
+    }
+
+    private func matchStepper(position: Int?) -> some View {
         HStack(spacing: DocsSpacing.spaceXS) {
             Text(
-                matches.isEmpty
-                    ? loc[.outline_no_matches]
-                    : loc.format(.outline_match_position, (position ?? 0) + 1, matches.count)
+                findPositionText(position: matches.isEmpty ? nil : position ?? 0, count: matches.count, loc: loc)
             )
             .font(DocsFont.footnote)
             .foregroundStyle(theme.colors.textSecondary)
@@ -154,32 +189,33 @@ struct DocumentOutlineSheet: View {
             // No up-chevron glyph in the bundled icon font; the down chevron turned over is one.
             IconButton(
                 icon: .expand_more, label: loc[.outline_previous], size: .small, isDisabled: matches.isEmpty,
-                action: { step(-1, matches: matches, from: position) }
+                action: { step(-1) }
             )
             .rotationEffect(.degrees(180))
             IconButton(
                 icon: .expand_more, label: loc[.outline_next], size: .small, isDisabled: matches.isEmpty,
-                action: { step(1, matches: matches, from: position) }
+                action: { step(1) }
             )
         }
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.top, DocsSpacing.space3xs)
     }
 
-    private func step(_ delta: Int, matches: [UUID], from position: Int?) {
+    private func step(_ delta: Int) {
+        let position = resolvedMatchIndex(for: currentMatch, in: matches)
         guard let index = steppedMatchIndex(from: position, by: delta, count: matches.count) else { return }
-        currentMatchID = matches[index]
+        let match = matches[index]
+        currentMatch = match
         // Re-tint on every step: one match wraps back onto itself, and an edit cleared the last tint.
-        publishHighlight()
-        onScroll(.block(matches[index]))
+        publishHighlight(matches: matches, position: index)
+        onScroll(.match(match))
         announceMatch(position: index, count: matches.count)
     }
 
     /// Focus stays on the Previous/Next button (or the field), so say which match the canvas is on.
     private func announceMatch(position: Int?, count: Int) {
         guard isFinding else { return }
-        let text = position.map { loc.format(.outline_match_position, $0 + 1, count) } ?? loc[.outline_no_matches]
-        AccessibilityNotification.Announcement(text).post()
+        AccessibilityNotification.Announcement(findPositionText(position: position, count: count, loc: loc)).post()
     }
 
     // MARK: - Rows
@@ -277,6 +313,7 @@ struct DocumentOutlinePresentation: ViewModifier {
     let focusesFind: Bool
     let documentTitle: String
     let blocks: [EditorBlock]
+    var cardBlockIDs: Set<UUID> = []
     let findShortcutTitle: String
     let findShortcutEnabled: Bool
     /// Set when another presentation was asked for while the sheet is up: the sheet then closes so
@@ -291,8 +328,8 @@ struct DocumentOutlinePresentation: ViewModifier {
     let onDismiss: () -> Void
     let onSelectHeading: (UUID) -> Void
     var onQueryMatch: ((EditorScrollTarget) -> Void)? = nil
-    /// Tints the match find stepped to, or clears the tint (B4).
-    var onHighlight: ((FindMatch?) -> Void)? = nil
+    /// Tints every visible match and marks the current one stronger, or clears with `.empty`.
+    var onHighlight: ((FindHighlights) -> Void)? = nil
     /// An editor under a pushed one, or in a tab not selected, stays alive: the menu bar's Find
     /// must reach only the one on screen.
     @State private var isOnScreen = false
@@ -312,9 +349,9 @@ struct DocumentOutlinePresentation: ViewModifier {
             .modifier(
                 OutlinePresentation(
                     isPresented: $isPresented, focusesFind: focusesFind, documentTitle: documentTitle,
-                    blocks: blocks, onScroll: onScroll, onSelectHeading: onSelectHeading,
-                    onQueryMatch: onQueryMatch, onHighlight: onHighlight, onAppear: onAppear,
-                    onDismiss: onDismiss)
+                    blocks: blocks, cardBlockIDs: cardBlockIDs, onScroll: onScroll,
+                    onSelectHeading: onSelectHeading, onQueryMatch: onQueryMatch, onHighlight: onHighlight,
+                    onAppear: onAppear, onDismiss: onDismiss)
             )
             .onChange(of: closesOutline) { _, closes in
                 if closes { isPresented = false }
@@ -328,10 +365,11 @@ private struct OutlinePresentation: ViewModifier {
     let focusesFind: Bool
     let documentTitle: String
     let blocks: [EditorBlock]
+    let cardBlockIDs: Set<UUID>
     let onScroll: (EditorScrollTarget) -> Void
     let onSelectHeading: ((UUID) -> Void)?
     let onQueryMatch: ((EditorScrollTarget) -> Void)?
-    let onHighlight: ((FindMatch?) -> Void)?
+    let onHighlight: ((FindHighlights) -> Void)?
     let onAppear: () -> Void
     let onDismiss: () -> Void
     @Environment(LocalizationStore.self) private var loc
@@ -375,7 +413,7 @@ private struct OutlinePresentation: ViewModifier {
 
     private var outline: some View {
         DocumentOutlineSheet(
-            documentTitle: documentTitle, blocks: blocks, focusesFind: focusesFind, onScroll: onScroll,
-            onSelectHeading: onSelectHeading, onQueryMatch: onQueryMatch, onHighlight: onHighlight)
+            documentTitle: documentTitle, blocks: blocks, cardBlockIDs: cardBlockIDs, focusesFind: focusesFind,
+            onScroll: onScroll, onSelectHeading: onSelectHeading, onQueryMatch: onQueryMatch, onHighlight: onHighlight)
     }
 }

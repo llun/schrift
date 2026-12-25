@@ -233,8 +233,8 @@
 > announce "N of M" to VoiceOver; while reading with completed checklist items hidden, find
 > covers only the blocks drawn; in editing, tapping a heading leaves the caret where it was. Matching is case- and
 > diacritic-insensitive over the text a reader sees (inline markdown stripped), counted
-> per block. No new colour or icon; no animation, so nothing to gate on Reduce Motion.
-> Matches are not highlighted inside the text. Implementation:
+> per occurrence (a card stays one match). No new colour or icon; no animation, so nothing to gate on Reduce Motion.
+> Every match in view is tinted over the text and the current match is marked stronger with an outline. Implementation:
 > `Schrift/Features/Editor/DocumentOutline.swift` and `DocumentOutlineSheet.swift`.
 
 > **Revised: 2026-11-03 — Documents slide open again; the zoom below is withdrawn.** Popping the
@@ -2062,10 +2062,12 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > Undo/Redo on iPhone and iPad, Table in the slash menu, the Mac's slash menu at
 > the caret).**
 >
-> - **Find marks the word it steps to.** The "In this document" sheet's find already
->   scrolled to a match; it now also tints it (`NativeFindHighlightView`, over the
->   text, under the collaborators' carets). The tint is a **temporary** highlight:
->   it clears when find closes and when the text it marks is edited, and every
+> - **Find marks every visible match and highlights the current one stronger.** The "In this document"
+>   sheet's find counts and steps per occurrence (cards stay one match), scrolls to the match's own
+>   line in a long block, and tints every match inside the viewport (`NativeFindHighlightView`, over
+>   the text, under the collaborators' carets) with translucent `brandFill` while marking the
+>   current match stronger with a `brandFill` outline. The tints are **temporary**:
+>   they clear when find closes and when the text they mark is edited, and every
 >   change of the query and every step re-tints — including a match inside a folded
 >   toggle, which the jump unfolds before the tint lands. A match beside an inline
 >   chip is mapped onto the characters the surface shows, where the chip is one
