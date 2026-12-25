@@ -1,0 +1,51 @@
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 252-256,268-295
+  s_7eb763542eb580::t_9228c453bf29d9 296-297
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 526-527,562,564
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 223-226,228-230
+  s_7eb763542eb580::t_572fc4b9f1f5e3 200,211-213,227
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 484-500
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_c17a63b43f2d1e 671-674,717-720
+Schrift/App/MacMenuCommands.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 59,66
+docs/architecture.md
+  s_7eb763542eb580::t_c5c0f83381e1d8 2437
+docs/design-system.md
+  s_7eb763542eb580::t_c5c0f83381e1d8 985-988
+Schrift/Features/Editor/Native/NativeDocumentNavigation.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 415-420,434
+Schrift/Features/Home/MainTabView.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 207
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 68-73,526,693,695
+Schrift/Features/Home/HomeSplitView.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 469
+Schrift/Features/Share/ShareViewModel.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 66-67,87,102-107,201-203,205,212-216
+SchriftTests/Features/Editor/Native/ColumnLayoutTests.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 734,738,744
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 131,356-358
+Schrift/Features/Home/SidebarPageTree.swift
+  s_7eb763542eb580::t_c5c0f83381e1d8 16,19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a2932bc0bb9c4cb7cb59d6f40d1d15ecfc71ac3",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
