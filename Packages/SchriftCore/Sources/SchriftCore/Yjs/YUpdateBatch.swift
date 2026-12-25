@@ -6,7 +6,7 @@ import Foundation
 /// Not yjs `mergeUpdates`: a client's structs are only joined where one update
 /// starts exactly at the clock the last ended on, so no struct is ever sliced,
 /// dropped or covered by a `Skip`. Anything else starts a new group, and an update
-/// that does not re-encode to its own bytes travels alone and untouched.
+/// that does not re-encode to its own bytes, or lists a client twice, travels alone and untouched.
 enum YUpdateBatch {
     struct Group: Equatable {
         /// How many of the input updates, in order, this one carries.
@@ -24,7 +24,9 @@ enum YUpdateBatch {
             open = Joiner()
         }
         for data in updates {
-            guard let update = try? YUpdateDecoder.decode(data), YUpdateReencoder.encode(update) == data else {
+            guard let update = try? YUpdateDecoder.decode(data), YUpdateReencoder.encode(update) == data,
+                Set(update.blocks.map(\.client)).count == update.blocks.count
+            else {
                 close()
                 groups.append(Group(count: 1, update: data))
                 continue
