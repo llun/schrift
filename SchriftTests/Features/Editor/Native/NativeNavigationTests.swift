@@ -481,6 +481,23 @@ final class NativeNavigationTests: NativeEditingTestCase {
         await harness.close()
     }
 
+    /// Hiding rows holds the reader's block still, but with the title in view the page stays put: the
+    /// control that hides them is in the header.
+    func testRowsThatHideHoldNoBlockWhileTheHeaderIsInView() async throws {
+        let harness = try await makeHarness(long())
+        let window = try host(harness.view)
+        defer { window.isHidden = true }
+        harness.view.contentInset.top = 114
+        harness.view.contentOffset.y = -harness.view.adjustedContentInset.top
+        harness.view.layoutIfNeeded()
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "p0")
+        XCTAssertNil(harness.view.readingBlockID())
+
+        XCTAssertTrue(harness.view.scroll(toBlock: "h45", surface: harness.session.surface))
+        XCTAssertEqual(harness.view.readingBlockID(), "h45")
+        await harness.close()
+    }
+
     /// The format bar, a picker or a notice takes room at the bottom of the page: the caret's line
     /// must not end up behind it.
     func testACaretStaysOnScreenWhenABarTakesRoomAtTheBottom() async throws {

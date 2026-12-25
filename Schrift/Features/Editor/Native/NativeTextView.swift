@@ -523,6 +523,8 @@ final class NativeTextView: UITextView {
             var visible = ""
             var count = 0
             var truncated = false
+            // Not `string`: bridging that copies the whole document, once for every run below.
+            let text = textStorage.mutableString
             func appendText(_ chunk: String) -> Bool {
                 let remaining = Self.maxAccessibilityValueUTF16 - count
                 guard remaining > 0 else {
@@ -557,9 +559,9 @@ final class NativeTextView: UITextView {
                         chunk = Array(repeating: unit, count: repeatCount).joined()
                     } else {
                         let sliceLength = min(run.length, Self.maxAccessibilityValueUTF16 - count + 1)
-                        let subrange = (textStorage.string as NSString).rangeOfComposedCharacterSequences(
+                        let subrange = text.rangeOfComposedCharacterSequences(
                             for: NSRange(location: run.location, length: min(run.length, sliceLength)))
-                        chunk = (textStorage.string as NSString).substring(with: subrange)
+                        chunk = text.substring(with: subrange)
                     }
                     if !appendText(chunk) {
                         stop.pointee = true

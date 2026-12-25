@@ -204,6 +204,7 @@ struct MainTabView: View {
         .tint(theme.colors.brandFill)
         .tabBarMinimizeBehavior(.onScrollDown)
         .background { ReloadShortcut() }
+        .focusedSceneValue(\.sheetCoversWindow, reauthenticationPending)
     }
 
     // MARK: - Tabs

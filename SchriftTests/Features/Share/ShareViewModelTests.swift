@@ -197,6 +197,7 @@ final class ShareViewModelTests: XCTestCase {
              "creator": null, "depth": 1, "link_role": "reader", "link_reach": "public", "numchild": 0,
              "path": "0001", "updated_at": "2026-01-15T10:30:00Z", "user_role": "reader"}
             """#.utf8)
+        let restricted = Data(#"{"link_reach": "restricted", "link_role": null}"#.utf8)
         for detailStatus in [200, 500] {
             let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
             MockURLProtocol.stubHandler = { request in
@@ -207,6 +208,9 @@ final class ShareViewModelTests: XCTestCase {
                 if path.contains("accesses") {
                     return .init(statusCode: 200, headers: [:], body: accesses, error: nil)
                 }
+                if path.contains("link-configuration") {
+                    return .init(statusCode: 200, headers: [:], body: restricted, error: nil)
+                }
                 return .init(statusCode: detailStatus, headers: [:], body: detail, error: nil)
             }
 
@@ -216,6 +220,14 @@ final class ShareViewModelTests: XCTestCase {
             XCTAssertEqual(viewModel.linkRole, detailStatus == 200 ? .reader : nil)
             XCTAssertEqual(viewModel.members.count, 2)
             XCTAssertNil(viewModel.errorKey, "the members loaded, so a failed detail says nothing")
+
+            // The sheet's model outlives it: a change made here does not hide a later one made elsewhere.
+            if detailStatus == 200 {
+                await viewModel.updateLinkConfiguration(reach: .restricted, role: nil)
+                XCTAssertEqual(viewModel.linkReach, .restricted)
+                await viewModel.load()
+                XCTAssertEqual(viewModel.linkReach, .public)
+            }
         }
     }
 

@@ -13,10 +13,11 @@ enum SidebarPageTreeLayout {
 @MainActor
 func makeSidebarPageTree(
     client: DocsAPIClient, saveCoordinator: DocumentSaveCoordinator?, signedInUser: SignedInUserStore,
-    availability: OnlineAvailability
+    availability: OnlineAvailability, cache: DocumentChildrenCacheStore? = nil, userDefaults: UserDefaults = .standard
 ) -> PagesTreeViewModel {
     let tree = PagesTreeViewModel(
-        rootID: UUID(), client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser,
+        rootID: UUID(), client: client, cache: cache, userDefaults: userDefaults, saveCoordinator: saveCoordinator,
+        signedInUser: signedInUser,
         availability: availability)
     tree.followLandedSaves()
     return tree

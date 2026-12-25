@@ -249,8 +249,11 @@ final class PagesTreeViewModelTests: XCTestCase {
     /// A link-access change made in the Share sheet reaches the Mac sidebar's subpage rows without
     /// another page being opened.
     func testTheSidebarTreeFollowsAChangeMadeElsewhere() async {
-        let (tree, coordinator, _, _) = makeLocalRootViewModel()
-        tree.followLandedSaves()
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        let tree = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(), cache: cache, userDefaults: defaults)
         let before = Self.listFixture([(createdID, "Notes")])
         let after = Self.listFixture([(createdID, "Notes, shared")])
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: before, error: nil) }
@@ -260,6 +263,36 @@ final class PagesTreeViewModelTests: XCTestCase {
         coordinator.announceListsOutdatedByLandedSave()
 
         await waitUntil { tree.rows(under: childID).map(\.document.title) == ["Notes, shared"] }
+    }
+
+    /// A second save landing while the first one's pass is still fetching must not cancel it: the
+    /// levels it had not reached would lose their fetch, or collapse.
+    func testASecondLandedSaveLeavesTheRunningPassAlone() async {
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        let tree = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(), cache: cache, userDefaults: defaults)
+        // Expanded while working offline: open, with nothing loaded.
+        defaults.set(true, forKey: "schrift.workOffline")
+        await tree.toggle(document(childID, title: "Parent", numchild: 1))
+        defaults.set(false, forKey: "schrift.workOffline")
+        let log = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        let listed = Self.listFixture([(createdID, "Notes")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: listed, error: nil, releasedBy: gate)
+        }
+
+        coordinator.announceListsOutdatedByLandedSave()
+        await waitUntil { log.count(ofMethod: "GET") == 1 }
+        coordinator.announceListsOutdatedByLandedSave()
+        gate.open()
+
+        await waitUntil { log.count(ofMethod: "GET") == 2 }
+        await waitUntil { tree.rows(under: self.childID).map(\.document.title) == ["Notes"] }
+        XCTAssertTrue(tree.expanded.contains(childID))
     }
 
     // MARK: - Offline

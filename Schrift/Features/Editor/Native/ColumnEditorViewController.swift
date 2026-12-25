@@ -65,6 +65,12 @@ final class ColumnEditorModel: Identifiable {
 
     var activeSession: NativeEditorSession? { columns.indices.contains(active) ? columns[active] : nil }
 
+    /// The shown column's caret in the window, for the Mac's slash menu.
+    var slashMenuAnchor: CGRect? {
+        guard let session = activeSession, let caret = session.input?.slashMenuCaretRect else { return nil }
+        return slashMenuAnchorOnScreen(caret, of: session.textView)
+    }
+
     /// Attaches every column of the group; nothing when the group is not
     /// familiar (the card stays the only view of it). Once per model: the
     /// presenter owns the model, so a screen's `.task` running again (a table
@@ -517,12 +523,7 @@ struct ColumnEditorScreen: View {
                 }
             }
             .onChange(of: model.activeSession?.input?.slashMenuQuery) { _, query in
-                guard query != nil, let session = model.activeSession, let caret = session.input?.slashMenuCaretRect
-                else {
-                    slashMenuAnchor = nil
-                    return
-                }
-                slashMenuAnchor = slashMenuAnchorOnScreen(caret, of: session.textView)
+                slashMenuAnchor = query == nil ? nil : model.slashMenuAnchor
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -689,9 +690,9 @@ private struct ColumnTextHost: UIViewRepresentable {
             session.input?.serverOrigin = serverOrigin
             session.input?.mediaUploads = uploads
             session.input?.slashTitle = slashTitle
-            session.input?.onSlashMenuCaretChange = { [weak model, weak session, onSlashMenuCaretChange] rect in
+            session.input?.onSlashMenuCaretChange = { [weak model, weak session, onSlashMenuCaretChange] _ in
                 guard let session, model?.activeSession === session else { return }
-                onSlashMenuCaretChange?(rect.map { slashMenuAnchorOnScreen($0, of: session.textView) })
+                onSlashMenuCaretChange?(model?.slashMenuAnchor)
             }
             session.textView.blockControls.observedUploads = uploads
             session.textView.blockControls.isOffline = isOffline

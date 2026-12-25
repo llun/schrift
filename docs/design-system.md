@@ -982,10 +982,10 @@
 >   rule, for the same reason, as `EditorViewModel.addSubpage`. A per-level
 >   mutation stamp additionally drops a list fetch that started *before* the
 >   create, whose snapshot would otherwise take the new page back off screen —
->   and the stamp is bumped **only when the create actually appended**. Bumping
->   it on a create that declined to append blocks the in-flight fetch as well,
->   and then *neither* writer fills the level: it stays unknown, and the drawer
->   reports "no subpages" about a document that just got its first one.
+>   and the stamp is never bumped alone for a create that declined to append:
+>   that blocks the in-flight fetch as well, *neither* writer fills the level,
+>   and the drawer reports "no subpages" about a document that just got its
+>   first one. Such a create asks for the level again instead.
 > - A failed **create** is cleared when the drawer is reopened, not by the next
 >   successful load. The view model is `@State` on the editor and outlives the
 >   drawer, so without that a single failed create would keep reporting

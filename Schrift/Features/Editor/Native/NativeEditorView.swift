@@ -666,12 +666,12 @@ extension NativeEditorView {
 
     private func applyReadingChecklistPresentation(hidesCompleted: Bool, scrollSurvivor: Bool) {
         let settlingIDs = hidesCompleted ? checklistSettling.ids : []
-        let anchorID = (hidesCompleted && scrollSurvivor) ? session.textView.topVisibleBlockID() : nil
         let survivorID =
             (hidesCompleted && scrollSurvivor)
-            ? session.surface.survivingVisibleBlockID(
-                around: anchorID, nextHidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
-            : nil
+            ? session.textView.readingBlockID().flatMap {
+                session.surface.survivingVisibleBlockID(
+                    around: $0, nextHidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
+            } : nil
         let changed = session.setChecklistPresentation(
             hidesCompleted: hidesCompleted, settlingIDs: settlingIDs, keepsReadingPlace: !hidesCompleted)
         if changed, let survivorID {
@@ -714,9 +714,10 @@ extension NativeEditorView {
             guard !Task.isCancelled, targetSession === session else { return }
             guard checklistSettling.finish(blockID, token: token) else { return }
             guard !isEditing, hidesCompletedChecklists else { return }
-            let anchorID = session.textView.topVisibleBlockID()
-            let survivorID = session.surface.survivingVisibleBlockID(
-                around: anchorID, nextHidesCompleted: true, settlingIDs: checklistSettling.ids)
+            let survivorID = session.textView.readingBlockID().flatMap {
+                session.surface.survivingVisibleBlockID(
+                    around: $0, nextHidesCompleted: true, settlingIDs: checklistSettling.ids)
+            }
             let changed = session.setChecklistPresentation(
                 hidesCompleted: true, settlingIDs: checklistSettling.ids)
             if changed {

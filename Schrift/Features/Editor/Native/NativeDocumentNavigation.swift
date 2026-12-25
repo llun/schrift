@@ -412,6 +412,12 @@ extension NativeTextView {
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
     }
 
+    /// `topVisibleBlockID`, but nil while the page's header is still in view: rows that hide then must
+    /// not scroll the title, or the control just tapped, away.
+    func readingBlockID() -> String? { showsPageHeader ? nil : topVisibleBlockID() }
+
+    private var showsPageHeader: Bool { contentOffset.y + visibleTopInset - textContainerInset.top < 0 }
+
     /// What the person is looking at, to hold still while a rotation, a resize, a text size or rows
     /// that appear re-lay the text: the caret while typing, else the words at the top of the screen.
     enum ReadingPlace: Equatable {
@@ -425,7 +431,7 @@ extension NativeTextView {
     func readingPlace() -> ReadingPlace? {
         if isFirstResponder { return .caret }
         let y = contentOffset.y + visibleTopInset - textContainerInset.top
-        guard y >= 0, bounds.width > 0,
+        guard !showsPageHeader, bounds.width > 0,
             let fragment = textLayoutManager?.textLayoutFragment(for: CGPoint(x: 0, y: y + 1)) as? NativeBlockFragment,
             let blockID = fragment.blockID
         else { return nil }

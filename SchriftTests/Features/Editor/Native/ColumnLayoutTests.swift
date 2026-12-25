@@ -731,16 +731,16 @@ final class ColumnLayoutTests: NativeEditingTestCase {
         let (_, model) = try await editor(try fixture("two"))
         let container = try container(model, size: CGSize(width: 390, height: 700), regular: false)
         let textView = try XCTUnwrap(model.activeSession).textView
+        XCTAssertTrue(textView.becomeFirstResponder())
         container.contentInset.top = 100
         container.contentOffset.y = -100
         container.layoutIfNeeded()
-        let caret = CGRect(x: 10, y: 20, width: 2, height: 20)
-        let before = slashMenuAnchorOnScreen(caret, of: textView)
+        let before = try XCTUnwrap(model.slashMenuAnchor)
 
         container.contentOffset.y = -40
         container.layoutIfNeeded()
 
         XCTAssertEqual(textView.contentOffset.y, 0, accuracy: 0.5)
-        XCTAssertEqual(slashMenuAnchorOnScreen(caret, of: textView).minY, before.minY - 60, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(model.slashMenuAnchor).minY, before.minY - 60, accuracy: 0.5)
     }
 }

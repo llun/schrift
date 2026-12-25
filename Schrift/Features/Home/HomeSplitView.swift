@@ -466,7 +466,7 @@ struct PageShortcut: View {
     let isEnabled: Bool
     let action: () -> Void
 
-    /// Creating or reloading a page changes the one on screen, so not from under anything that covers it.
+    /// Both change what is on screen, so not from under anything that covers it.
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
     @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage

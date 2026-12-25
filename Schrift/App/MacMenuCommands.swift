@@ -56,14 +56,14 @@ extension FocusedValues {
     /// over it.
     @Entry var documentPresentsOverPage: Bool?
     @Entry var toggleSidebar: (() -> Void)?
-    /// View > Reload: the same load as the screen's pull to refresh, which a Mac has no gesture for.
+    /// View > Reload, and ⌘R on iPad: the same load as the screen's pull to refresh.
     @Entry var reloadScreen: (() -> Void)?
     /// A sheet covers the window (Settings, re-login): the screens behind it keep publishing, so
     /// their commands are held here instead.
     @Entry var sheetCoversWindow: Bool?
 }
 
-/// The View > Reload command's action: only the screen on screen owns it, and only while no load
+/// The reload command's action: only the screen on screen owns it, and only while no load
 /// of its own is in flight.
 func reloadAction(
     isOnScreen: Bool, isLoading: Bool, reload: @escaping () -> Void
