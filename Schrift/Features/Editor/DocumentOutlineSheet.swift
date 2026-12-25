@@ -133,11 +133,11 @@ struct DocumentOutlineSheet: View {
         .onChange(of: Contents(blocks: blocks, cardBlockIDs: cardBlockIDs)) { old, new in
             let found = refresh()
             let position = resolvedMatchIndex(for: currentMatch, in: found)
+            currentMatch = position.map { found[$0] }
             if old.blocks == new.blocks {
                 // A block became a card, or stopped being one, with the same words.
                 publishHighlight(matches: found, position: position)
             } else {
-                currentMatch = position.map { found[$0] }
                 // The text was edited (or a peer's change arrived) and the words under the tint are
                 // not the ones it marked: it goes until the reader picks a match again.
                 onHighlight?(.empty)

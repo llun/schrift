@@ -93,11 +93,13 @@ struct NativeNavigationEntry: Equatable, Sendable {
 @MainActor @Observable
 final class NativeDocumentNavigation {
     /// The blocks the outline and find read: the document's, each familiar
-    /// column group's blocks after its card (PR12c).
+    /// column group's blocks after its card (PR12c), without what "Hide completed" keeps off the page.
     private(set) var blocks: [EditorBlock] = []
     /// Ids of `blocks` rendered as a single card (table, media, source, column group), so find
     /// counts at most one match on each.
     private(set) var cardBlockIDs: Set<UUID> = []
+    /// `blocks` with the hidden completed items too.
+    @ObservationIgnored private var allBlocks: [EditorBlock] = []
     /// The document's own blocks: what the reading position reads (a column
     /// block is never a place to restore).
     @ObservationIgnored private var documentBlocks: [EditorBlock] = []
@@ -155,9 +157,28 @@ final class NativeDocumentNavigation {
         documentBlocks = built.filter { next[$0.id]?.group == nil }
         let cards = Set(next.compactMap { $0.value.isCard ? $0.key : nil })
         if cards != cardBlockIDs { cardBlockIDs = cards }
-        if built != blocks { blocks = built }
+        allBlocks = built
+        listShownBlocks()
         // The matches asked for are placed through `entries`.
         if !requestedHighlights.matches.isEmpty { applyHighlight() }
+    }
+
+    /// "Hide completed" was switched, or a ticked item left the page: the open sheet follows at once.
+    func hiddenItemsChanged() {
+        if isOutlinePresented { listShownBlocks() }
+    }
+
+    private func listShownBlocks() {
+        let hidden = surface?.checklistHiddenBlockIDs ?? []
+        let shown =
+            hidden.isEmpty
+            ? allBlocks
+            : allBlocks.filter { block in
+                // A column's block goes with the column group's own.
+                guard let entry = entries[block.id] else { return true }
+                return !hidden.contains(entry.group?.stringID ?? entry.blockID)
+            }
+        if shown != blocks { blocks = shown }
     }
 
     /// Replica reads this open asked for (tests read the sheet-only cadence).

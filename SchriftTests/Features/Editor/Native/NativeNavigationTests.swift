@@ -74,6 +74,34 @@ final class NativeNavigationTests: NativeEditingTestCase {
         await harness.close()
     }
 
+    /// Find covers only what is drawn: a completed item "Hide completed" keeps off the page is
+    /// neither counted nor stepped to, at once, also one a folded toggle was already covering.
+    func testFindSkipsHiddenCompletedItemsAndFollowsTheToggle() async throws {
+        let harness = try await makeHarness([
+            check("done", checked: true), check("open", checked: false),
+            BlockNoteBlock(
+                node: "toggleListItem", props: Self.paragraphProps, runs: [InlineRun("Folded")], id: "t",
+                children: [check("inside", checked: true)]),
+        ])
+        let session = harness.session
+        let navigation = session.navigation
+        navigation.isOutlinePresented = true
+        await navigation.refresh()
+        func listed() -> [String?] { navigation.blocks.map { navigation.entries[$0.id]?.blockID } }
+        XCTAssertEqual(listed(), ["done", "open", "t", "inside"])
+
+        _ = session.setChecklistPresentation(hidesCompleted: true, settlingIDs: ["done"])
+        XCTAssertEqual(listed(), ["done", "open", "t"], "an item still settling is on the page")
+        _ = session.setChecklistPresentation(hidesCompleted: true, settlingIDs: [])
+        XCTAssertEqual(listed(), ["open", "t"])
+        await navigation.refresh()
+        XCTAssertEqual(listed(), ["open", "t"])
+
+        _ = session.setChecklistPresentation(hidesCompleted: false, settlingIDs: [])
+        XCTAssertEqual(listed(), ["done", "open", "t", "inside"])
+        await harness.close()
+    }
+
     /// A heading jump puts it at the top of the view; content, the journal
     /// and the selection stay as they were.
     func testHeadingJumpScrollsWithoutChangingContentOrSelection() async throws {
