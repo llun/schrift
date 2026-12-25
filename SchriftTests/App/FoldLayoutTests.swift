@@ -46,4 +46,36 @@ final class FoldLayoutTests: XCTestCase {
             FoldLayout.clearance(fold: 472.5...478.5, width: width),
             EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 478.5))
     }
+
+    func testPanesTakeASideOfTheCreaseEach() {
+        let panes = FoldLayout.panes(.init(span: 473...479, width: width))
+        XCTAssertEqual(panes, FoldLayout.Panes(leading: 473, gap: 6, trailing: 472))
+    }
+
+    func testNoPanesWithoutAFoldOrWithASideTooNarrowToRead() {
+        XCTAssertNil(FoldLayout.panes(nil))
+        // A window that only touches the crease.
+        XCTAssertNil(FoldLayout.panes(.init(span: 949...951, width: width)))
+        XCTAssertNil(FoldLayout.panes(.init(span: 0...4, width: width)))
+        // Room for exactly the narrowest phone on the smaller side, and a point less.
+        XCTAssertNotNil(FoldLayout.panes(.init(span: 320...326, width: width)))
+        XCTAssertNil(FoldLayout.panes(.init(span: 319...325, width: width)))
+    }
+
+    /// A screen with panes still keeps off a crease that leaves no room for two.
+    func testContentKeepsToTheWiderSideOnlyWhenThereAreNoPanes() {
+        XCTAssertEqual(FoldLayout.paneFallbackClearance(nil), EdgeInsets())
+        XCTAssertEqual(FoldLayout.paneFallbackClearance(.init(span: 473...479, width: width)), EdgeInsets())
+        XCTAssertEqual(
+            FoldLayout.paneFallbackClearance(.init(span: 200...206, width: width)),
+            EdgeInsets(top: 0, leading: 206, bottom: 0, trailing: 0))
+    }
+
+    /// One path serves both shapes: what is open beside the list is what is pushed once folded.
+    func testThePageBesideProfileIsTheOneItsPathHolds() {
+        var path: [ProfileRoute] = []
+        XCTAssertEqual(path.openPage, .account)
+        path.openPage = .attachments
+        XCTAssertEqual(path, [.attachments])
+    }
 }

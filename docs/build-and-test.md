@@ -66,7 +66,8 @@
   crease — of the ~867pt left beside the side rail, that leaves ~411pt of detail,
   too little for `NavigationSplitView` to tile, so it hides or overlays the
   sidebar; keep the system width and use `foldClearance()` to keep detail
-  content on one side.
+  content on one side. A screen with two parts can take a side each with
+  `FoldLayout.panes`, as Profile and Sign in do.
 - All build configuration (bundle ids, deployment target, `SWIFT_VERSION`,
   `INFOPLIST_KEY_*`) lives in `project.yml`. The Info.plist is generated
   (`GENERATE_INFOPLIST_FILE: true`) — set plist values via `INFOPLIST_KEY_*`

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Every file attached to a document this device has cached, grouped by
-/// document. Pushed from Profile.
+/// document. Opened from Profile.
 ///
 /// The rows are the editor's own `AttachmentCardView`, so a file downloads,
 /// previews and fails exactly as it does inside its document, sharing the one

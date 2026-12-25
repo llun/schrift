@@ -29,6 +29,32 @@ enum FoldLayout {
             ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: width - fold.lowerBound)
             : EdgeInsets(top: 0, leading: fold.upperBound, bottom: 0, trailing: 0)
     }
+
+    /// The two sides of a fold, for a screen that puts one part of itself on each.
+    struct Panes: Equatable {
+        var leading: CGFloat
+        /// The crease itself, left empty.
+        var gap: CGFloat
+        var trailing: CGFloat
+    }
+
+    /// Narrower than this, a side holds no readable pane: a window that only touches the crease.
+    static let minimumPaneWidth: CGFloat = 320
+
+    /// The panes either side of `fold`, or nil when there is no fold or a side is too narrow.
+    static func panes(_ fold: Fold?) -> Panes? {
+        guard let fold else { return nil }
+        let panes = Panes(
+            leading: fold.span.lowerBound, gap: fold.span.upperBound - fold.span.lowerBound,
+            trailing: fold.width - fold.span.upperBound)
+        return min(panes.leading, panes.trailing) >= minimumPaneWidth ? panes : nil
+    }
+
+    /// `clearance` for a screen with panes, which needs it only when a fold leaves no room for them.
+    static func paneFallbackClearance(_ fold: Fold?) -> EdgeInsets {
+        guard let fold, panes(fold) == nil else { return EdgeInsets() }
+        return clearance(fold: fold.span, width: fold.width)
+    }
 }
 
 extension View {

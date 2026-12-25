@@ -4,12 +4,17 @@ struct ConnectView: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: ConnectViewModel
     @Environment(LocalizationStore.self) private var loc
+    @State private var fold: FoldLayout.Fold?
 
     var body: some View {
+        // On an unfolded iPhone Duo the hero and the form take a side of the crease each.
+        let panes = FoldLayout.panes(fold)
+        let layout =
+            panes.map { AnyLayout(HStackLayout(spacing: $0.gap)) } ?? AnyLayout(VStackLayout(spacing: 0))
         GeometryReader { proxy in
             ScrollView {
-                VStack(spacing: 0) {
-                    // Hero — vertically centered in the space above the form.
+                layout {
+                    // Hero — vertically centered in the space above the form, or in its pane.
                     VStack(spacing: DocsSpacing.space3xs) {
                         Image("SchriftLogo")
                             .resizable()
@@ -31,8 +36,10 @@ struct ConnectView: View {
                             .padding(.horizontal, DocsSpacing.spaceMD)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.horizontal, DocsSpacing.spaceMD)
+                    .frame(width: panes?.leading)
 
-                    // Form group — pinned to the bottom.
+                    // Form group — pinned to the bottom, or centred in its pane.
                     VStack(spacing: 14) {
                         DocsTextField(
                             label: loc[.connect_server_label],
@@ -67,13 +74,18 @@ struct ConnectView: View {
                         }
                     }
                     .padding(.bottom, DocsSpacing.spaceXS)
+                    .padding(.top, panes == nil ? 0 : DocsSpacing.spaceXS)
+                    .padding(.horizontal, DocsSpacing.spaceMD)
+                    .frame(width: panes?.trailing)
                 }
-                .padding(.horizontal, DocsSpacing.spaceMD)
-                .chromeColumn()
+                // `chromeColumn()`, except beside the crease, where the panes are the width.
+                .frame(maxWidth: panes == nil ? DocsSpacing.settingsColumnMaxWidth : .infinity)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollDismissesKeyboard(.interactively)
         }
+        .safeAreaPadding(FoldLayout.paneFallbackClearance(fold))
+        .foldAware { fold = $0 }
         .background(theme.colors.surfacePage)
         .sheet(isPresented: $viewModel.isPresentingWebLogin) {
             if let url = viewModel.pendingServerURL {
