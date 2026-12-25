@@ -125,9 +125,15 @@ public final class ReplicaSaveAdapter {
     }
 
     public func isCurrent(_ request: ReplicaSaveRequest) -> Bool {
-        guard let manifest = try? store.manifest(for: scope) else { return false }
-        return manifest.generation == request.reference.generation
-            && manifest.revision == request.reference.revision && manifest.outbox.isEmpty
+        func matches(_ manifest: ReplicaManifest) -> Bool {
+            manifest.generation == request.reference.generation
+                && manifest.revision == request.reference.revision && manifest.outbox.isEmpty
+        }
+        // The index alone answers "no"; only a "yes", which clears the draft, reads every file.
+        guard let manifest = try? store.manifest(for: scope), matches(manifest),
+            let restored = try? store.restore(for: scope)
+        else { return false }
+        return matches(restored.manifest)
     }
 
     /// Bounds journal growth: compacts once the covered segments reach the
@@ -165,8 +171,9 @@ public final class ReplicaSaveAdapter {
     /// after the last. Delete-only bytes are never inferred from a vector.
     public func saveBody(_ request: ReplicaSaveRequest, client: DocsAPIClient) async throws {
         guard client.serverOrigin == scope.serverOrigin, request.reference.scope == scope,
-            let manifest = try store.manifest(for: scope), manifest.generation == request.reference.generation,
-            manifest.revision >= request.reference.revision
+            let restored = try store.restore(for: scope),
+            restored.manifest.generation == request.reference.generation,
+            restored.manifest.revision >= request.reference.revision
         else { throw ReplicaSaveError.staleReference }
         let config = try await client.serverConfig()
         guard config.usesCollaborationYDocServer, config.collaborationOrg == scope.org else {
@@ -175,7 +182,7 @@ public final class ReplicaSaveAdapter {
         guard try await client.currentUser().id == scope.ownerUserID else { throw DocsAPIError.forbidden }
         if let batch = request.batch {
             for request in batch.requests(
-                after: manifest.httpAcknowledgedThrough, byteLimit: Self.requestByteLimit)
+                after: restored.manifest.httpAcknowledgedThrough, byteLimit: Self.requestByteLimit)
             {
                 try await client.applyCollaborationYDocUpdate(
                     documentID: scope.documentID, org: scope.org, update: request.update)
