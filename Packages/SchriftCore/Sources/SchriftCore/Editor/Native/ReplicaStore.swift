@@ -307,11 +307,11 @@ public final class ReplicaStore: Sendable {
         }
         guard let sourceManifest = try readManifest(for: sourceScope) else { throw ReplicaStoreError.missingReplica }
         let sourceFolder = try folder(for: sourceScope)
-        let checkpointBytes = try readPayload(sourceManifest.checkpoint, for: sourceScope)
+        let checkpointBytes = try readPayload(sourceManifest.checkpoint, in: sourceFolder)
         var journalPayloads: [(entry: ReplicaJournalEntry, bytes: Data)] = []
         journalPayloads.reserveCapacity(sourceManifest.journal.count)
         for entry in sourceManifest.journal {
-            journalPayloads.append((entry, try readPayload(entry.file, for: sourceScope)))
+            journalPayloads.append((entry, try readPayload(entry.file, in: sourceFolder)))
         }
         let provisionalFile = sourceFolder.appendingPathComponent("provisional.json")
         var provisionalBytes: Data?
@@ -686,7 +686,7 @@ public final class ReplicaStore: Sendable {
         var manifest = try requireManifest(for: scope)
         if let prior = manifest.journal.first(where: { $0.commandID == commandID }) {
             guard prior.sequence > 0, prior.sequence - 1 == baseRevision, prior.origin == origin,
-                try readPayload(prior.file, for: scope) == update
+                try readPayload(prior.file, in: folder(for: scope)) == update
             else { throw ReplicaStoreError.reusedCommand }
             return manifest
         }
@@ -719,17 +719,23 @@ public final class ReplicaStore: Sendable {
             NativeEditorDiagnosticsStore.shared.endInterval(
                 .diskRestore, token: token, byteCount: totalBytes, itemCount: segmentCount)
         }
-        let checkpoint = try readPayload(manifest.checkpoint, for: scope)
+        let folder = try folder(for: scope)
+        let checkpoint = try readPayload(manifest.checkpoint, in: folder)
         totalBytes += checkpoint.count
         segmentCount += 1
         var updates: [Data] = []
+        let unsent = Set(manifest.outbox)
+        var unsentUpdates: [Data] = []
         for entry in manifest.journal {
-            let bytes = try readPayload(entry.file, for: scope)
+            let bytes = try readPayload(entry.file, in: folder)
             totalBytes += bytes.count
             segmentCount += 1
             if entry.sequence > manifest.checkpointSequence { updates.append(bytes) }
+            if unsent.contains(entry.sequence) { unsentUpdates.append(bytes) }
         }
-        return ReplicaRestore(manifest: manifest, checkpoint: checkpoint, updates: updates)
+        return ReplicaRestore(
+            manifest: manifest, checkpoint: checkpoint, updates: updates,
+            outbox: unsent.isEmpty ? nil : .capture(manifest: manifest, updates: unsentUpdates))
     }
 
     /// Provisional (UIKit marked) text, kept in `provisional.json` beside the
@@ -797,14 +803,8 @@ public final class ReplicaStore: Sendable {
 
     public func outbox(for scope: ReplicaScope) throws -> ReplicaOutboxBatch? {
         try Self.io.withLock { _ in
-            _ = try restoreLocked(for: scope)
-            let manifest = try requireManifest(for: scope)
-            guard !manifest.outbox.isEmpty else { return nil }
-            let sequences = Set(manifest.outbox)
-            let updates = try manifest.journal.filter { sequences.contains($0.sequence) }.map {
-                try readPayload($0.file, for: scope)
-            }
-            return .capture(manifest: manifest, updates: updates)
+            guard let restored = try restoreLocked(for: scope) else { throw ReplicaStoreError.missingReplica }
+            return restored.outbox
         }
     }
 
@@ -828,15 +828,15 @@ public final class ReplicaStore: Sendable {
         }
         guard !remaining.isEmpty else { return }
         let entries = Dictionary(uniqueKeysWithValues: manifest.journal.map { ($0.sequence, $0) })
+        let scopeFolder = try folder(for: batch.scope)
         for (sequence, update) in zip(batch.sequences, batch.updates)
         where sequence > manifest.httpAcknowledgedThrough {
-            guard let entry = entries[sequence], try readPayload(entry.file, for: batch.scope) == update else {
+            guard let entry = entries[sequence], try readPayload(entry.file, in: scopeFolder) == update else {
                 throw ReplicaStoreError.invalidAcknowledgment
             }
         }
         manifest.outbox.removeFirst(remaining.count)
         manifest.httpAcknowledgedThrough = remaining.last!
-        let scopeFolder = try folder(for: batch.scope)
         try switchManifest(manifest, in: scopeFolder, operation: .acknowledge)
         setBackupExcluded(canExcludeFromBackupLocked(manifest: manifest, folder: scopeFolder), on: scopeFolder)
     }
@@ -991,8 +991,7 @@ public final class ReplicaStore: Sendable {
         return folder.appendingPathComponent(file.name)
     }
 
-    private func readPayload(_ file: ReplicaFile, for scope: ReplicaScope) throws -> Data {
-        let folder = try folder(for: scope)
+    private func readPayload(_ file: ReplicaFile, in folder: URL) throws -> Data {
         let url: URL
         do { url = try payloadURL(file, in: folder) } catch {
             try quarantine(in: folder, damaged: nil)

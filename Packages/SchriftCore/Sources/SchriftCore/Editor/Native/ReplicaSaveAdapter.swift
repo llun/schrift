@@ -90,7 +90,7 @@ public final class ReplicaSaveAdapter {
         _ restored: ReplicaRestore, markdown: String
     ) throws -> (request: ReplicaSaveRequest, markdown: String) {
         let reference = ReplicaDraftReference(manifest: restored.manifest, markdown: markdown)
-        return (ReplicaSaveRequest(adapter: self, reference: reference, batch: try store.outbox(for: scope)), markdown)
+        return (ReplicaSaveRequest(adapter: self, reference: reference, batch: restored.outbox), markdown)
     }
 
     /// The compatibility shadow of a verified raw revision. Read-only: this
@@ -125,9 +125,9 @@ public final class ReplicaSaveAdapter {
     }
 
     public func isCurrent(_ request: ReplicaSaveRequest) -> Bool {
-        guard let restored = try? store.restore(for: scope) else { return false }
-        return restored.manifest.generation == request.reference.generation
-            && restored.manifest.revision == request.reference.revision && restored.manifest.outbox.isEmpty
+        guard let manifest = try? store.manifest(for: scope) else { return false }
+        return manifest.generation == request.reference.generation
+            && manifest.revision == request.reference.revision && manifest.outbox.isEmpty
     }
 
     /// Bounds journal growth: compacts once the covered segments reach the
