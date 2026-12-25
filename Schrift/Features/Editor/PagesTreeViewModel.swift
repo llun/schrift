@@ -128,9 +128,10 @@ final class PagesTreeViewModel {
     /// Ancestors this drawer expanded itself, so an ancestor the user collapsed stays collapsed
     /// when a later tree answer arrives: the expansion happens on the first install only.
     private var autoExpanded: Set<UUID> = []
-    /// Bumped by every landed delete or move, and by a create its level could not show. A tree answer is one snapshot of the *whole*
-    /// hierarchy, so an edit that landed while it was in flight invalidates all of it — the
-    /// per-level `mutations` stamps alone miss a level the answer would create for the first time.
+    /// Bumped by every landed delete or move, and by a create its level could not show. A tree answer
+    /// is one snapshot of the *whole* hierarchy, so an edit that landed while it was in flight
+    /// invalidates all of it — the per-level `mutations` stamps alone miss a level the answer would
+    /// create for the first time.
     private var treeEdits = 0
     /// A tree fetch in flight, so a second `loadRoot` cannot start a duplicate request.
     private var isLoadingTree = false
@@ -352,11 +353,12 @@ final class PagesTreeViewModel {
             self.landedSaveReload?.cancel()
             self.landedSaveReload = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(300))
-                guard !Task.isCancelled, let self else { return }
+                guard !Task.isCancelled else { return }
                 // From here a later save queues its own pass: cancelling this one would drop, or
                 // collapse, the levels it has not reached.
-                self.landedSaveReload = nil
-                for parentID in self.expanded { await self.reload(parentID: parentID) }
+                self?.landedSaveReload = nil
+                // Weak throughout: a tree dropped mid-pass (a sign-out, another account) asks for no more.
+                for parentID in self?.expanded ?? [] { await self?.reload(parentID: parentID) }
             }
         }
     }

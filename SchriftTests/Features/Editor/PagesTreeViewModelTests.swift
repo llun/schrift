@@ -253,7 +253,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         let tree = makeSidebarPageTree(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
-            availability: OnlineAvailability(), cache: cache, userDefaults: defaults)
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
         let before = Self.listFixture([(createdID, "Notes")])
         let after = Self.listFixture([(createdID, "Notes, shared")])
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: before, error: nil) }
@@ -272,7 +272,7 @@ final class PagesTreeViewModelTests: XCTestCase {
         let tree = makeSidebarPageTree(
             client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
             saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
-            availability: OnlineAvailability(), cache: cache, userDefaults: defaults)
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
         // Expanded while working offline: open, with nothing loaded.
         defaults.set(true, forKey: "schrift.workOffline")
         await tree.toggle(document(childID, title: "Parent", numchild: 1))
@@ -293,6 +293,34 @@ final class PagesTreeViewModelTests: XCTestCase {
         await waitUntil { log.count(ofMethod: "GET") == 2 }
         await waitUntil { tree.rows(under: self.childID).map(\.document.title) == ["Notes"] }
         XCTAssertTrue(tree.expanded.contains(childID))
+    }
+
+    /// Signing out drops the tree: what is left of its pass must not go out for the next account.
+    func testADroppedSidebarTreeStopsItsPass() async {
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        var tree: PagesTreeViewModel? = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
+        let log = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        let empty = Self.listFixture([])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: empty, error: nil) }
+        await tree?.toggle(document(childID, title: "First", numchild: 1))
+        await tree?.toggle(document(createdID, title: "Second", numchild: 1))
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: empty, error: nil, releasedBy: gate)
+        }
+
+        coordinator.announceListsOutdatedByLandedSave()
+        await waitUntil { log.count(ofMethod: "GET") == 1 }
+        weak let dropped = tree
+        tree = nil
+        gate.open()
+
+        await waitUntil { dropped == nil }
+        await waitAndConfirmNever { log.count(ofMethod: "GET") > 1 }
     }
 
     // MARK: - Offline
