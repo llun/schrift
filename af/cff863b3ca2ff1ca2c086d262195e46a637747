@@ -1,0 +1,86 @@
+SchriftTests/DesignSystem/Tokens/DocsTypographySpecTests.swift
+  s_7eb763542eb580::t_ad14941961d5ff 225-289
+SchriftTests/Features/Editor/Native/TextColorContrastTests.swift
+  s_7eb763542eb580::t_d240a899a9a3da 21-22,25-26
+  s_7eb763542eb580::t_ad14941961d5ff 7-8,11-20,23-24,27,31-42
+  s_7eb763542eb580::t_e464a1278bde05 43
+Schrift/Features/Editor/Native/NativeTextSurface.swift
+  s_7eb763542eb580::t_ad14941961d5ff 7,9-24,177-178,759-761,777-779
+Schrift/Features/Editor/Native/ColumnEditorViewController.swift
+  s_7eb763542eb580::t_ad14941961d5ff 427,505-506,655,711-712,715
+SchriftTests/Features/Editor/Native/TableEditorTests.swift
+  s_7eb763542eb580::t_ad14941961d5ff 1591-1696
+SchriftTests/Features/Editor/Native/NativeBlockDragControllerTests.swift
+  s_7eb763542eb580::t_d240a899a9a3da 2188
+  s_7eb763542eb580::t_ad14941961d5ff 2184,2204-2242,2245-2248,2250-2286
+  s_7eb763542eb580::t_4b0a0fd6289534 2243-2244,2249
+  s_7eb763542eb580::t_bcea3971390072 2185-2187,2189-2203
+Schrift/Features/Editor/MarkdownBlockView.swift
+  s_7eb763542eb580::t_ad14941961d5ff 27,30,32-33,40-42,150,152,154-161,163,165-166,231,271-277,328-329,343-344,351,357-358,379
+  s_7eb763542eb580::t_4b0a0fd6289534 21-23,149
+Schrift/Features/Editor/Native/NativeBlockFragment.swift
+  s_7eb763542eb580::t_ad14941961d5ff 116
+  s_7eb763542eb580::t_d240a899a9a3da 117-118
+Schrift/Features/Editor/EditorBlockStyle.swift
+  s_7eb763542eb580::t_ad14941961d5ff 267-270,284-287,394-396,399
+Schrift/Features/Editor/MarkdownTable.swift
+  s_7eb763542eb580::t_ad14941961d5ff 134,169
+Schrift/Features/Editor/Native/AttributedDocumentProjection.swift
+  s_7eb763542eb580::t_ad14941961d5ff 282-283,293,304,316,346-347,351-354,362,401,468,471-472,499-503,505-507,536-538,551-554
+docs/standards/design-system.md
+  s_7eb763542eb580::t_4b0a0fd6289534 131-132
+  s_7eb763542eb580::t_ad14941961d5ff 145-150,172-174
+  s_7eb763542eb580::t_7ddf89a74b5706 175
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_fbde241029ca87 1606-1607,1622-1623,1632,1684-1686,1723,1732-1734
+  s_7eb763542eb580::t_ad14941961d5ff 73,246,1534,1603-1604,1626,1628-1631,1662,1721
+  s_7eb763542eb580::t_9f79df64e5358e 1735-1736
+Schrift/Features/Editor/Native/NativeSourcePreview.swift
+  s_7eb763542eb580::t_ad14941961d5ff 86-87,91-95
+Schrift/Features/Editor/Native/NativeInlineChipAttachment.swift
+  s_7eb763542eb580::t_ad14941961d5ff 25,92-93,136-137,156,163-164,167-168,170-171,193,205
+Schrift/DesignSystem/Tokens/DocsTypography.swift
+  s_7eb763542eb580::t_ad14941961d5ff 105-106,109-111,113-115,117-119,121-125,129,131,136,139,142-144,146,152-165,168-182,184,191-192,197-202,284-307,380,383-385
+SchriftTests/Features/Editor/Native/NativeTextSurfaceTests.swift
+  s_7eb763542eb580::t_ad14941961d5ff 629,643-739
+  s_7eb763542eb580::t_fbde241029ca87 630-642
+docs/design-system.md
+  s_7eb763542eb580::t_ad14941961d5ff 2036-2041,2046
+docs/standards/document-engine.md
+  s_7eb763542eb580::t_ad14941961d5ff 775,1320-1322
+  s_7eb763542eb580::t_d240a899a9a3da 776-778
+Schrift/Features/Editor/Native/NativeTextView.swift
+  s_7eb763542eb580::t_ad14941961d5ff 1277,1333
+Schrift/Features/Editor/Native/NativeBlockAttachment.swift
+  s_7eb763542eb580::t_ad14941961d5ff 120-123,125-126,469,484
+  s_7eb763542eb580::t_4b0a0fd6289534 201-203
+  s_7eb763542eb580::t_6320c807dc9ddb 35-37,379
+Schrift/Features/Editor/Native/TableEditorViewController.swift
+  s_7eb763542eb580::t_ad14941961d5ff 125-127,131,188,192,218,226-227,230,831,839-891,1560
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_7eb763542eb580::t_ad14941961d5ff 772,820,822,839-841,844-845,1565,1569-1587,1589,1598,1608,1671-1682,1693-1700,1708-1711,1714-1715,1717-1721,1723
+  s_7eb763542eb580::t_4b0a0fd6289534 842-843,1566-1568,1588,1590-1597,1712-1713,1716,1722
+  s_7eb763542eb580::t_66f7aa313dc9d5 1599,1724
+Schrift/Features/Editor/AttachmentCardView.swift
+  s_7eb763542eb580::t_ad14941961d5ff 65-67,69-71,76-78,80-82,107,224-227,232-235
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_7eb763542eb580::t_fbde241029ca87 573-594
+Schrift/Features/Editor/Native/NativeSourceEditor.swift
+  s_7eb763542eb580::t_ad14941961d5ff 16,68-71,218,220,223,309,318,331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afcff863b3ca2ff1ca2c086d262195e46a637747",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
