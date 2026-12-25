@@ -1226,7 +1226,7 @@ markdown write endpoint**. Understand this before touching the save path:
   the real navigation row, with cache lookup as a fallback. A landed move updates durable
   Recent fallback placement for `(serverOrigin, ownerUserID)` only, so an outstanding unpin
   cannot reinsert a filed row without touching another server or account's pin. Fresh
-  favorites-page membership remains independent of propagated flags; paginated absence
+  pinned-list membership remains independent of propagated flags; absence from the list
   cannot prove an unpin. Fresh Search/Shared/children flags reconcile settled observations,
   scoped to the owner and revision captured before the request. Projection helpers read
   revision before the unknown-owner guard so identity recovery invalidates every surface.

@@ -2845,8 +2845,9 @@ Fresh Search, Shared and children reads reconcile changed flags for older Option
 They capture both account and pin revision before the read; old responses and account
 changes cannot replace newer scoped observations. All projections observe identity
 invalidation even if the account was unknown at their first render.
-Fresh favorites-page membership stays independent of metadata flags: a favorite beyond
-page one can remain in Recent, while absence from both pages cannot prove an unpin.
+Fresh pinned-list membership stays independent of metadata flags: the list and the feed are
+separate requests, so a favorite missing from the list can remain in Recent, and its absence
+cannot prove an unpin.
 A landed move records whether synthetic Recent fallback is allowed in the pin record,
 so an unpin cannot reinsert a filed row even after relaunch or an in-flight settlement.
 Real future feed rows remain authoritative, including servers that list subpages.
