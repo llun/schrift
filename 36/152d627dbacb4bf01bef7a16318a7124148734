@@ -1,0 +1,29 @@
+Schrift/Features/Editor/EditorViewModel.swift
+  s_7eb763542eb580::t_03cd75f2819cd3 995
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_7eb763542eb580::t_03cd75f2819cd3 4694-4696
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_03cd75f2819cd3 477-481,489-490,497
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_03cd75f2819cd3 693
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_a8a6cbeffa3733 442-458
+SchriftTests/Features/Editor/EditorViewModelChildrenTests.swift
+  s_7eb763542eb580::t_fde32bb342d1d7 172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "36152d627dbacb4bf01bef7a16318a7124148734",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
