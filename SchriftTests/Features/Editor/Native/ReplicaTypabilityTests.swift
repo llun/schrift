@@ -161,7 +161,8 @@ final class ReplicaTypabilityTests: NativeEditingTestCase {
         XCTAssertNotNil(draft.replica)
         await waitUntil { self.isSaved(coordinator.state(for: harness.scope.documentID)) }
         XCTAssertEqual(
-            log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 2, "one PATCH per journaled edit")
+            log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 1, "both journaled edits share a PATCH"
+        )
         XCTAssertNil(try harness.store.outbox(for: harness.scope), "the journaled edits were sent")
     }
 

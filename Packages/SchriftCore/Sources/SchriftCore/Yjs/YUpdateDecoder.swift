@@ -430,7 +430,7 @@ enum YUpdateReencoder {
 
 extension YStructRecord {
     /// The struct's clock (its id's clock), used to write the block's first clock.
-    fileprivate var clock: UInt {
+    var clock: UInt {
         switch self {
         case .item(let item): return item.id.clock
         case .gc(let id, _), .skip(let id, _): return id.clock

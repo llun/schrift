@@ -145,7 +145,9 @@ A newer journal revision keeps the draft and pending state; canonical Markdown
 equality alone never proves a rich revision saved. The next replay re-stamps such a
 draft from the current raw revision (same scope, format and generation, a matching
 shadow, a revision not ahead of the journal) and sends the newer bytes; anything else
-is refused. Partial batches retain every sequence for idempotent retry. No legacy
+is refused. A failed batch keeps every unconfirmed sequence for idempotent retry; the replay
+compares the server's body with the confirmed part too (`confirmedMarkdown`), so a save that
+failed partway is not mistaken for a co-author's edit. No legacy
 route, live socket or Markdown diff is used. When a native save confirms cleanly,
 `DocumentSaveCoordinator.finish` writes its title and Markdown shadow (`save.markdown`,
 with `serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and the
