@@ -682,6 +682,28 @@ final class NativeNavigationTests: NativeEditingTestCase {
         await harness.close()
     }
 
+    /// UIKit drops the text's layout for Bold Text before the view is updated: by then the offset reads
+    /// as other words, so the place is taken when the trait changes, once.
+    func testBoldTextTakesTheReadingPlaceBeforeTheLayoutIsDropped() async throws {
+        let harness = try await makeHarness(long())
+        let controller = NativeCanvasViewController(textView: harness.view)
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        controller.view.layoutIfNeeded()
+        XCTAssertTrue(harness.view.scroll(toBlock: "h45", surface: harness.session.surface))
+        let place = try XCTUnwrap(harness.view.readingPlace())
+        XCTAssertNil(controller.takePlaceBeforeTraits())
+
+        controller.traitOverrides.legibilityWeight = .bold
+        controller.updateTraitsIfNeeded()
+
+        XCTAssertEqual(controller.takePlaceBeforeTraits(), place)
+        XCTAssertNil(controller.takePlaceBeforeTraits())
+        await harness.close()
+    }
+
     /// While typing there is no reading place to keep — the caret is what must stay on screen,
     /// whatever the new text size did to the lines around it.
     func testATextSizeChangeWhileTypingKeepsTheCaretShown() async throws {

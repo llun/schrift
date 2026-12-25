@@ -222,4 +222,69 @@ final class DocsTypographySpecTests: XCTestCase {
         XCTAssertEqual(fallback.familyName, expectedSystemFamily)
         XCTAssertEqual(fallback.pointSize, 20)
     }
+
+    /// With Bold Text on (`legibilityWeight == .bold`), every document face steps one weight
+    /// heavier — Charter Roman → Bold, Bold/headings → Black, Italic → BoldItalic, BoldItalic →
+    /// BlackItalic, monospaced regular → semibold and bold → heavy — and falls back to Bold when
+    /// a family has no Black face.
+    func testBoldTextStepsEveryDocumentFaceHeavierAndFallsBackWhenBlackIsMissing() {
+        let regular = uiTraitCollection(contentSize: .large, legibilityWeight: .regular)
+        let boldText = uiTraitCollection(contentSize: .large, legibilityWeight: .bold)
+
+        let body = DocsDocumentFont.uiFont(DocsTypographySpec.body, compatibleWith: boldText)
+        XCTAssertEqual(body.fontName, "Charter-Bold")
+
+        let italic = DocsDocumentFont.uiFont(DocsTypographySpec.body, italic: true, compatibleWith: boldText)
+        XCTAssertEqual(italic.fontName, "Charter-BoldItalic")
+
+        let expectedBlack = UIFont(name: "Charter-Black", size: 17) != nil ? "Charter-Black" : "Charter-Bold"
+        let expectedBlackItalic =
+            UIFont(name: "Charter-BlackItalic", size: 17) != nil ? "Charter-BlackItalic" : "Charter-BoldItalic"
+
+        let heading = DocsDocumentFont.uiFont(DocsTypographySpec.title1, compatibleWith: boldText)
+        XCTAssertEqual(heading.fontName, expectedBlack)
+        let boldRun = DocsDocumentFont.uiFont(DocsTypographySpec.body, bold: true, compatibleWith: boldText)
+        XCTAssertEqual(boldRun.fontName, expectedBlack)
+        let boldItalic = DocsDocumentFont.uiFont(
+            DocsTypographySpec.body, italic: true, bold: true, compatibleWith: boldText)
+        XCTAssertEqual(boldItalic.fontName, expectedBlackItalic)
+
+        let regularCode = DocsDocumentFont.uiFont(DocsTypographySpec.code, design: .monospaced, compatibleWith: regular)
+        let boldTextCode = DocsDocumentFont.uiFont(
+            DocsTypographySpec.code, design: .monospaced, compatibleWith: boldText)
+        let regularBoldCode = DocsDocumentFont.uiFont(
+            DocsTypographySpec.code, design: .monospaced, bold: true, compatibleWith: regular)
+        let boldTextBoldCode = DocsDocumentFont.uiFont(
+            DocsTypographySpec.code, design: .monospaced, bold: true, compatibleWith: boldText)
+        XCTAssertGreaterThan(fontWeight(boldTextCode), fontWeight(regularCode), "code steps up under Bold Text")
+        XCTAssertGreaterThan(fontWeight(boldTextBoldCode), fontWeight(regularBoldCode), "bold code steps up to heavy")
+
+        let digits = DocsDocumentFont.monospacedDigitFace(ofSize: 20, legibilityWeight: .bold)
+        XCTAssertEqual(digits.fontName, "Charter-Bold")
+
+        // A family that has Bold but no Black face falls back to Bold rather than losing the family.
+        if UIFont(name: "Georgia-Bold", size: 17) != nil, UIFont(name: "Georgia-Black", size: 17) == nil {
+            let georgiaBold = DocsDocumentFont.face(
+                DocsTypographySpec.title1, legibilityWeight: .bold, family: "Georgia")
+            XCTAssertEqual(georgiaBold.fontName, "Georgia-Bold")
+        }
+
+        // SwiftUI document fonts distinguish Bold Text for body, heading, and code.
+        XCTAssertNotEqual(
+            DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: .large, legibilityWeight: .regular),
+            DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: .large, legibilityWeight: .bold))
+        XCTAssertNotEqual(
+            DocsDocumentFont.font(DocsTypographySpec.title1, dynamicTypeSize: .large, legibilityWeight: .regular),
+            DocsDocumentFont.font(DocsTypographySpec.title1, dynamicTypeSize: .large, legibilityWeight: .bold))
+        XCTAssertNotEqual(
+            DocsDocumentFont.font(
+                DocsTypographySpec.code, design: .monospaced, dynamicTypeSize: .large, legibilityWeight: .regular),
+            DocsDocumentFont.font(
+                DocsTypographySpec.code, design: .monospaced, dynamicTypeSize: .large, legibilityWeight: .bold))
+    }
+
+    private func fontWeight(_ font: UIFont) -> CGFloat {
+        let traits = font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]
+        return (traits?[.weight] as? CGFloat) ?? 0
+    }
 }

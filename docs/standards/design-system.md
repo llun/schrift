@@ -128,8 +128,8 @@
     reference size and still scales. Everything else uses `DocsFont.*` — a bare
     `Font.system(size:)` is the thing both helpers exist to avoid;
   - the block editor's UIKit fonts (`BlockTextAppearance.uiFont(dynamicTypeSize:)`)
-    go through **`scaledUIFont(_:for:dynamicTypeSize:)`**
-    (`UIFontMetrics`). Scaling changes only the rendered size, never the buffer,
+    go through **`DocsDocumentFont.uiFont`** (`UIFontMetrics`, and Bold Text's
+    heavier faces). Scaling changes only the rendered size, never the buffer,
     so every `NSRange` stays the source offset it always was — see the
     zero-width-syntax rule under [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore).
     The size is an **argument, not ambient state**: a `UIFont` is baked in when
@@ -142,7 +142,12 @@
     **`DocsDocumentFont`**, at the same token sizes and Dynamic Type scaling,
     with the system font as the fallback when the family is unavailable. Bold
     and italic resolve to Charter's own faces through the font descriptor, and
-    code and inline code stay monospaced. App chrome keeps `DocsFont` (SF Pro).
+    code and inline code stay monospaced. With Bold Text on
+    (`legibilityWeight == .bold`), every document face steps one weight heavier
+    (`Charter-Roman` → `Charter-Bold`, headings and bold runs → `Charter-Black`,
+    italic → `Charter-BoldItalic`, bold italic → `Charter-BlackItalic`,
+    monospaced regular → semibold and bold → heavy, falling back to bold when a
+    face is missing). App chrome keeps `DocsFont` (SF Pro).
     Document reading rhythm (line height multiples, heading spacing above/below,
     consecutive list item spacing) lives in `EditorBlockMetrics` and is shared
     by both the native editor and the read-only page; code blocks keep their
@@ -164,7 +169,10 @@
     `OfflineBanner` uses it too, to put its note on a line of its own there.
     `ShareMemberRow` is the other case: a name, an email and a 44pt role control
     on one line clip or overlap, so at those sizes the role moves under them,
-    "(you)" under the name, and the email may wrap.
+    "(you)" under the name, and the email may wrap. `TableEditorViewController`'s
+    four menu buttons (Row, Column, Cell, Format) reflow into two rows of two
+    with full names, equal widths and a 44pt floor at those sizes, the names no
+    larger than the first of them so the cell being typed in keeps its room.
 - **A `MaterialSymbol`'s footprint is its glyph's typographic box, not its point
   size** — about 23pt for a 24pt symbol. So a tap target sized by arithmetic off
   the point size comes up short: `checkboxSize + 2 * ((44 - checkboxSize) / 2)`

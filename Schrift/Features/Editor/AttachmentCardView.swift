@@ -62,16 +62,24 @@ enum AttachmentCardFontStyle: Equatable {
     case interface
 }
 
-func attachmentCardTitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
+func attachmentCardTitleFont(
+    _ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil
+) -> Font {
     switch style {
-    case .document: DocsDocumentFont.font(DocsTypographySpec.body, dynamicTypeSize: dynamicTypeSize)
+    case .document:
+        DocsDocumentFont.font(
+            DocsTypographySpec.body, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
     case .interface: DocsFont.body
     }
 }
 
-func attachmentCardSubtitleFont(_ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize) -> Font {
+func attachmentCardSubtitleFont(
+    _ style: AttachmentCardFontStyle, dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil
+) -> Font {
     switch style {
-    case .document: DocsDocumentFont.font(DocsTypographySpec.footnote, dynamicTypeSize: dynamicTypeSize)
+    case .document:
+        DocsDocumentFont.font(
+            DocsTypographySpec.footnote, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
     case .interface: DocsFont.footnote
     }
 }
@@ -96,6 +104,7 @@ struct AttachmentCardView: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.attachmentPreview) private var attachmentPreview
 
     /// Both are keyed to `display.urlString` by the `.task(id:)` below and reset
@@ -212,12 +221,18 @@ struct AttachmentCardView: View {
                 // a long file name, so it truncates in the middle where the
                 // extension stays readable.
                 Text(title)
-                    .font(attachmentCardTitleFont(fontStyle, dynamicTypeSize: dynamicTypeSize))
+                    .font(
+                        attachmentCardTitleFont(
+                            fontStyle, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+                    )
                     .foregroundStyle(theme.colors.textPrimary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                 Text(subtitle)
-                    .font(attachmentCardSubtitleFont(fontStyle, dynamicTypeSize: dynamicTypeSize))
+                    .font(
+                        attachmentCardSubtitleFont(
+                            fontStyle, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+                    )
                     // `danger`, matching SaveStatusIndicator's `.retry` — the
                     // app's established register for "this didn't work, tap to
                     // try again". The brand colour reads as an ordinary link.

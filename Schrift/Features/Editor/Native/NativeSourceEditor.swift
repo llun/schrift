@@ -13,6 +13,7 @@ final class NativeSourceEditorViewController: UIViewController {
     var doneTitle: String = Strings_en.table[.editor_action_done] ?? "Done"
     var goneTitle: String = Strings_en.table[.native_editor_source_gone] ?? "This source is no longer in the document."
     var contentSize: UIContentSizeCategory?
+    var legibilityWeight: UILegibilityWeight?
     /// The display theme: the source's own text and page read it, not the system's white/black,
     /// which only White's palette happens to match.
     var theme: AppTheme = .white {
@@ -63,6 +64,10 @@ final class NativeSourceEditorViewController: UIViewController {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
             (controller: NativeSourceEditorViewController, _) in
             controller.applyTheme()
+        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
+            (controller: NativeSourceEditorViewController, _) in
+            controller.updatePresentation()
         }
         view.accessibilityIdentifier = "nativeEditor.source"
         if case .inlineMath = request {
@@ -210,12 +215,12 @@ final class NativeSourceEditorViewController: UIViewController {
         }
         session.textView.blockControls.labels = labels
         let category = contentSize ?? view.traitCollection.preferredContentSizeCategory
+        let weight = legibilityWeight ?? view.traitCollection.legibilityWeight
         updateTextInset(for: category)
-        let presentation = NativeTextPresentation(contentSize: category, labels: labels)
+        let presentation = NativeTextPresentation(contentSize: category, legibilityWeight: weight, labels: labels)
         guard appliedPresentation != presentation else { return }
         appliedPresentation = presentation
-        session.surface.updatePresentation(
-            traits: UITraitCollection(preferredContentSizeCategory: category), labels: labels)
+        session.surface.updatePresentation(traits: presentation.traits, labels: labels)
     }
 
     /// A `mathBlock`/`diagram` source is a code block whose header row (where
@@ -301,6 +306,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
     let text: (L10nKey) -> String
     let onClose: () -> Void
     @Environment(\.docsTheme) private var theme
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     func makeUIViewController(context: Context) -> UINavigationController {
         let editor = NativeSourceEditorViewController(document: document, request: request)
@@ -309,6 +315,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize
+        editor.legibilityWeight = uiLegibilityWeight(for: legibilityWeight)
         editor.text = text
         editor.onClose = onClose
         return UINavigationController(rootViewController: editor)
@@ -321,6 +328,7 @@ struct NativeSourceEditorScreen: UIViewControllerRepresentable {
         editor.doneTitle = doneTitle
         editor.goneTitle = goneTitle
         editor.contentSize = contentSize
+        editor.legibilityWeight = uiLegibilityWeight(for: legibilityWeight)
         editor.text = text
         editor.onClose = onClose
         editor.updatePresentation()

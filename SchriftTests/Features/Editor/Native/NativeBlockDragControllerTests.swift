@@ -1109,6 +1109,13 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
 
         XCTAssertEqual(drag.cardBlockID(at: tblLocal), "tbl1")
         XCTAssertTrue(drag.canBeginCardLongPress(at: tblLocal), "table card must accept card long-press")
+
+        // A pointer over the table brings the handle there; the card still drags right beside it.
+        drag.handleHover(at: tblLocal)
+        XCTAssertEqual(drag.handleBlockID, "tbl1")
+        let beside = CGPoint(x: DocsSpacing.rowMinHeight - 1, y: drag.handleView.frame.midY)
+        XCTAssertFalse(drag.handleView.frame.contains(beside))
+        XCTAssertTrue(drag.canBeginCardLongPress(at: beside))
     }
 
     /// Finding #10: sliding left on a nested block un-nests it to depth 0 and one undo restores it.
@@ -2180,6 +2187,109 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
         XCTAssertEqual(spyC.drops, 0, "no drop haptic after controller teardown")
         XCTAssertTrue(announcementsC.isEmpty, "no VoiceOver announcement after controller teardown")
         XCTAssertFalse(dragC.isHandleVisible, "teardown must keep handle hidden when move settles")
+    }
+
+    /// The checkbox stands inside the leading 44 pt: a slow press on it still ticks the item.
+    func testHoldingACheckboxDoesNotStartADrag() async throws {
+        try XCTSkipIf(DocsPlatform.isMac)
+        let harness = try await makeHarness([check("c1", "Buy milk"), paragraph("p2", "Below")])
+        addTeardownBlock { await harness.close() }
+        let view = harness.session.textView
+        _ = try mount(view)
+        let drag = try XCTUnwrap(view.blockDragController)
+        setSelection(harness, NSRange(location: try location(harness.session, "c1", 0), length: 0))
+        view.layoutIfNeeded()
+        XCTAssertTrue(drag.isHandleVisible)
+
+        let y = drag.handleView.frame.midY
+        XCTAssertTrue(view.hitTest(CGPoint(x: 28, y: y), with: nil) is UIControl)
+        XCTAssertFalse(drag.canBeginHandleLongPress(at: CGPoint(x: 28, y: y)))
+        XCTAssertTrue(
+            drag.canBeginHandleLongPress(at: CGPoint(x: drag.handleView.frame.midX, y: y)), "the handle itself")
+    }
+
+    func testTouchHandleHoldZoneSpans44ptFromLeadingEdgeInLTRAndRTLWhilePreservingTapsScrollAndMac() async throws {
+        let harness = try await makeHarness([
+            paragraph("p1", "First paragraph with enough letters to overlap"),
+            paragraph("p2", "Second paragraph below"),
+        ])
+        addTeardownBlock { await harness.close() }
+        let view = harness.session.textView
+        _ = try mount(view)
+        let drag = try XCTUnwrap(view.blockDragController)
+        setSelection(harness, NSRange(location: try location(harness.session, "p1", 0), length: 0))
+        view.layoutIfNeeded()
+        XCTAssertTrue(drag.isHandleVisible)
+
+        let midY = drag.handleView.frame.midY
+        let textLeadX = view.textContainerInset.left + view.textContainer.lineFragmentPadding
+
+        // Quick taps at the start of the line still hit the text view (not handleView).
+        XCTAssertTrue(view.hitTest(CGPoint(x: textLeadX, y: midY), with: nil) !== drag.handleView)
+        XCTAssertTrue(view.hitTest(CGPoint(x: textLeadX + 8, y: midY), with: nil) !== drag.handleView)
+
+        if !DocsPlatform.isMac {
+            XCTAssertTrue(drag.handleLongPressRecognizer.view === view)
+            // Every whole point across the leading 44 pt on the handle's line starts a hold-drag.
+            for x in stride(from: CGFloat(0), to: DocsSpacing.rowMinHeight, by: 1) {
+                XCTAssertTrue(
+                    drag.canBeginHandleLongPress(at: CGPoint(x: x, y: midY)),
+                    "x=\(x) must lie inside the 44 pt leading hold zone")
+            }
+            XCTAssertFalse(
+                drag.canBeginHandleLongPress(at: CGPoint(x: DocsSpacing.rowMinHeight, y: midY)),
+                "points past 44 pt must leave normal text selection untouched")
+            XCTAssertFalse(
+                drag.canBeginHandleLongPress(at: CGPoint(x: 80, y: midY)),
+                "mid-line long press must not start a block drag")
+            // A different paragraph's line is outside the handle's vertical band.
+            let p2Center = view.convert(
+                try blockCenterWindowPoint(in: view, surface: harness.session.surface, blockID: "p2"), from: nil)
+            XCTAssertFalse(drag.canBeginHandleLongPress(at: CGPoint(x: 20, y: p2Center.y)))
+
+            // A touch the hold did not take never makes the text view's own recognizers wait.
+            XCTAssertFalse(drag.handleLongPressRecognizer.delaysTouchesEnded)
+            let textLongPress = UILongPressGestureRecognizer()
+            view.addGestureRecognizer(textLongPress)
+            let tap = UITapGestureRecognizer()
+            view.addGestureRecognizer(tap)
+            XCTAssertFalse(
+                drag.gestureRecognizer(drag.handleLongPressRecognizer, shouldBeRequiredToFailBy: textLongPress))
+            XCTAssertFalse(
+                drag.gestureRecognizer(
+                    drag.handleLongPressRecognizer, shouldBeRequiredToFailBy: view.panGestureRecognizer))
+            XCTAssertFalse(drag.gestureRecognizer(drag.handleLongPressRecognizer, shouldBeRequiredToFailBy: tap))
+
+            // RTL mirrors the 44 pt hold zone to the trailing (RTL leading) edge.
+            view.semanticContentAttribute = .forceRightToLeft
+            view.layoutIfNeeded()
+            drag.layoutHandle()
+            let rtlY = drag.handleView.frame.midY
+            XCTAssertTrue(drag.canBeginHandleLongPress(at: CGPoint(x: view.bounds.width - 1, y: rtlY)))
+            XCTAssertTrue(
+                drag.canBeginHandleLongPress(
+                    at: CGPoint(x: view.bounds.width - DocsSpacing.rowMinHeight + 1, y: rtlY)))
+            XCTAssertFalse(
+                drag.canBeginHandleLongPress(
+                    at: CGPoint(x: view.bounds.width - DocsSpacing.rowMinHeight - 1, y: rtlY)))
+            view.semanticContentAttribute = .unspecified
+
+            // Respect existing visibility rules: leaving editing mode hides handle and rejects holds.
+            view.isEditable = false
+            drag.editingModeDidChange()
+            XCTAssertFalse(drag.canBeginHandleLongPress(at: CGPoint(x: 20, y: midY)))
+            XCTAssertFalse(
+                drag.gestureRecognizer(drag.handleLongPressRecognizer, shouldBeRequiredToFailBy: textLongPress))
+        }
+
+        // Mac keeps the recognizer on handleView and never widens over the text.
+        let macView = NativeTextView(isMac: true)
+        let macDrag = try XCTUnwrap(macView.blockDragController)
+        XCTAssertTrue(macDrag.handleLongPressRecognizer.view === macDrag.handleView)
+        let macTextLongPress = UILongPressGestureRecognizer()
+        macView.addGestureRecognizer(macTextLongPress)
+        XCTAssertFalse(
+            macDrag.gestureRecognizer(macDrag.handleLongPressRecognizer, shouldBeRequiredToFailBy: macTextLongPress))
     }
 }
 

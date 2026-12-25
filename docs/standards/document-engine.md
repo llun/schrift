@@ -772,7 +772,10 @@ classic-editor fallback.
   following the moved block, within the document or one open column). `NativeBlockDragController`
   on `NativeTextView` drives the drag-to-reorder UI: a contextual `⋮⋮` drag handle beside the
   caret block (and pointer-hovered block on iPad, no permanent gutter, hidden for locked/opaque
-  blocks and outside Editing mode) plus 0.4 s long-press on non-text cards (image, file, video,
+  blocks and outside Editing mode; on iPhone and iPad its hold-to-drag area spans 44 pt from the
+  handle's outer edge, over the line's first letters but not over a checkbox or other control
+  there, mirrored in RTL, winning over the text view's long press while leaving quick taps and
+  scrolling untouched; Mac stays on the handle view alone) plus 0.4 s long-press on non-text cards (image, file, video,
   audio, pdf, divider, table, column group), a lifted preview card with nested-child count,
   horizontal slide snapping in list-indent steps with the shared 2 pt `brandFill` drop line
   (`NativeDropLayoutHelper`, shared with `NativeMediaDropController`), `CADisplayLink` edge
@@ -1321,7 +1324,9 @@ classic-editor fallback.
   Tab, Shift-Tab, Return and the first cell a table opens on select the cell's text; a tap on a
   cell leaves a caret at its end, so the next key is typed there and never replaces the cell.
   The bar's Undo and Redo (the formatting bar's pair, from `cellSession.input.canUndo`/`canRedo`,
-  only while the surface types) step the table's own history, so a deleted row has a way back, and
+  only while the surface types) step the table's own history, so a deleted row has a way back,
+  its four menu buttons (Row, Column, Cell, Format) reflow into two rows of two with full names,
+  equal widths and a 44 pt minimum height at accessibility text sizes, and
   its Format menu offers Link beside the marks — a cell's ⌘K, the Format menu and the Mac's
   Format > Link all open the document's link sheet over the cell (`onRequestLinkEdit`, the same
   `.nativeLinkEditing`). A refusal of the cell input shows the document's notice above the

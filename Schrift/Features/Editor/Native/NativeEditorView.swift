@@ -73,6 +73,7 @@ struct NativeEditorView: View {
     @Environment(AttachmentLoader.self) private var attachments: AttachmentLoader?
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @State private var linkTarget: NativeLinkTarget?
     /// The table whose editor is open (PR11a).
     @State private var openTable: NativeTableRequest?
@@ -245,6 +246,7 @@ struct NativeEditorView: View {
             } else {
                 NativeTextCanvas(
                     session: session, contentSize: uiContentSizeCategory(for: dynamicTypeSize),
+                    legibilityWeight: uiLegibilityWeight(for: legibilityWeight),
                     labels: .document(loc),
                     theme: theme, loc: loc, images: images, posters: posters, attachments: attachments,
                     serverOrigin: serverOrigin, isOffline: isOffline,
@@ -1547,6 +1549,7 @@ private struct NativeStandaloneChromeModifier: ViewModifier {
 private struct NativeTextCanvas: UIViewControllerRepresentable {
     let session: NativeEditorSession
     let contentSize: UIContentSizeCategory
+    let legibilityWeight: UILegibilityWeight
     let labels: NativeEditorLabels
     let theme: AppTheme
     let loc: LocalizationStore
@@ -1615,9 +1618,11 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
         coordinator.update(
             surface: session.surface, input: session.input, textView: session.textView,
             inlinePickerSource: inlinePickerSource,
-            presentation: NativeTextPresentation(contentSize: contentSize, labels: labels),
+            presentation: NativeTextPresentation(
+                contentSize: contentSize, legibilityWeight: legibilityWeight, labels: labels),
             documentTitle: documentTitle,
-            documentTitleVersion: documentTitleVersion)
+            documentTitleVersion: documentTitleVersion,
+            placeBeforeTraits: controller.takePlaceBeforeTraits())
     }
 
     @MainActor
@@ -1632,13 +1637,17 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
             surface: NativeTextSurface, input: NativeInputCoordinator?, textView: NativeTextView,
             inlinePickerSource: NativeInlinePickerSource?, presentation: NativeTextPresentation,
             documentTitle: (@MainActor (UUID) -> String?)?,
-            documentTitleVersion: EditorViewModel.DocumentTitleVersion?
+            documentTitleVersion: EditorViewModel.DocumentTitleVersion?,
+            placeBeforeTraits: NativeTextView.ReadingPlace?
         ) {
             let surfaceChanged = self.surface !== surface
-            // A new text size re-lays every line under the reader.
+            // A new text size or legibility weight re-lays lines under the reader.
             let resizes =
-                !surfaceChanged && self.presentation.map { $0.contentSize != presentation.contentSize } == true
-            let place = resizes ? textView.readingPlace() : nil
+                !surfaceChanged
+                && self.presentation.map {
+                    $0.contentSize != presentation.contentSize || $0.legibilityWeight != presentation.legibilityWeight
+                } == true
+            let place = resizes ? placeBeforeTraits ?? textView.readingPlace() : nil
             defer { if let place { textView.restore(place, surface: surface) } }
             if surfaceChanged {
                 installedInlinePickerSource = false
@@ -1668,7 +1677,7 @@ private struct NativeTextCanvas: UIViewControllerRepresentable {
                 self.surface = surface
                 self.presentation = presentation
                 didRefreshPresentation = surface.updatePresentation(
-                    traits: UITraitCollection(preferredContentSizeCategory: presentation.contentSize),
+                    traits: presentation.traits,
                     labels: presentation.labels)
             }
             if !didRefreshPresentation && (titleProviderFirstSet || titleVersionChanged) {
@@ -1690,6 +1699,9 @@ final class NativeCanvasViewController: UIViewController {
     private var didApplyInitialHeaderOffset = false
     private var measuredWidth: CGFloat?
     private var placeBeforeReflow: NativeTextView.ReadingPlace?
+    /// UIKit drops the text's layout for Bold Text before SwiftUI updates this view, and the same
+    /// offset then reads as other words: the place is taken when the trait changes.
+    private var placeBeforeTraits: NativeTextView.ReadingPlace?
     private var cachedHeaderHeight: CGFloat = 0
     private var cachedFooterHeight: CGFloat = 0
     private var needsHeaderMeasure = false
@@ -1724,14 +1736,20 @@ final class NativeCanvasViewController: UIViewController {
         textView.onGeometry = { [weak self] in
             self?.layoutAccessoryViews()
         }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
             (controller: NativeCanvasViewController, _) in
+            controller.placeBeforeTraits = controller.textView.readingPlace()
             controller.invalidateAccessoryMeasurements()
         }
         if !didRegisterPanTarget {
             didRegisterPanTarget = true
             textView.panGestureRecognizer.addTarget(self, action: #selector(handlePanGesture(_:)))
         }
+    }
+
+    func takePlaceBeforeTraits() -> NativeTextView.ReadingPlace? {
+        defer { placeBeforeTraits = nil }
+        return placeBeforeTraits
     }
 
     override func viewDidLayoutSubviews() {

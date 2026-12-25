@@ -1274,6 +1274,7 @@ final class NativeTextView: UITextView {
         registerForTraitChanges([
             UITraitUserInterfaceStyle.self,
             UITraitPreferredContentSizeCategory.self,
+            UITraitLegibilityWeight.self,
             UITraitHorizontalSizeClass.self,
         ]) { (view: NativeTextView, _) in
             view.blockControls.invalidateChrome()
@@ -1329,7 +1330,7 @@ final class NativeTextView: UITextView {
         mediaDropController = NativeMediaDropController(textView: self)
         addInteraction(UIDropInteraction(delegate: mediaDropController))
         textDropDelegate = mediaDropController
-        blockDragController = NativeBlockDragController(textView: self)
+        blockDragController = NativeBlockDragController(textView: self, isMac: isMac)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

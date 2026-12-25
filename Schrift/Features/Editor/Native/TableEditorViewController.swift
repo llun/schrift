@@ -122,9 +122,13 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     private var presentedSourceController: UINavigationController?
     /// The Row, Column, Cell and Format menus (PR11b), shown while editing.
     let controls = UIStackView()
+    private(set) var controlButtons: [UIButton] = []
+    private var controlRows: [UIStackView] = []
+    private var controlsStacked: Bool?
 
     static let padding: CGFloat = 8
     static let minimumRowHeight: CGFloat = 44
+    static let largestMenuTextSize = UIContentSizeCategory.accessibilityMedium
 
     // MARK: Geometry (PR11c)
 
@@ -181,10 +185,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: TableEditorViewController, _) in
             controller.applyTheme()
         }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
             (controller: TableEditorViewController, _) in
             controller.cellSession?.surface.updatePresentation(
                 traits: controller.traitCollection, labels: controller.labels)
+            controller.updateControlsLayout()
             controller.refreshLabels()
             controller.layoutGrid()
         }
@@ -210,7 +215,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         pointer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         gridView.addGestureRecognizer(pointer)
         controls.axis = .horizontal
-        controls.spacing = 8
+        controls.spacing = DocsSpacing.spaceXS
         controls.distribution = .fillEqually
         controls.translatesAutoresizingMaskIntoConstraints = false
         controls.isHidden = true
@@ -218,11 +223,11 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         NSLayoutConstraint.activate([
             controls.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             controls.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            controls.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4),
-            controls.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            controls.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: DocsSpacing.space3xs),
+            controls.heightAnchor.constraint(greaterThanOrEqualToConstant: DocsSpacing.rowMinHeight),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: 4),
+            scrollView.topAnchor.constraint(equalTo: controls.bottomAnchor, constant: DocsSpacing.space3xs),
             scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         Task { await load() }
@@ -823,7 +828,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             (.native_editor_table_cell_menu, "cell", { [weak self] in self?.cellActions() ?? [] }),
             (.native_editor_table_format, "format", { [weak self] in self?.formatActions() ?? [] }),
         ]
-        for menu in menus {
+        controlButtons = menus.map { menu in
             var configuration = UIButton.Configuration.bordered()
             configuration.title = text(menu.key)
             configuration.titleLineBreakMode = .byTruncatingTail
@@ -831,7 +836,59 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
             button.showsMenuAsPrimaryAction = true
             button.menu = UIMenu(children: [UIDeferredMenuElement.uncached { $0(menu.build()) }])
             button.accessibilityIdentifier = "nativeEditor.table.menu.\(menu.identifier)"
-            controls.addArrangedSubview(button)
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: DocsSpacing.rowMinHeight).isActive = true
+            // Larger, the names break mid-word and the buttons leave the cell being typed in no room.
+            button.maximumContentSizeCategory = Self.largestMenuTextSize
+            return button
+        }
+        updateControlsLayout()
+    }
+
+    /// Reflows the four table menus into two rows of two at accessibility text sizes so each
+    /// button keeps its full name, equal width, and 44 pt minimum height.
+    private func updateControlsLayout() {
+        guard !controlButtons.isEmpty else { return }
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        guard controlsStacked != stacked else { return }
+        controlsStacked = stacked
+
+        for row in controlRows {
+            for button in row.arrangedSubviews {
+                row.removeArrangedSubview(button)
+                button.removeFromSuperview()
+            }
+            controls.removeArrangedSubview(row)
+            row.removeFromSuperview()
+        }
+        controlRows = []
+        for view in controls.arrangedSubviews {
+            controls.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        for button in controlButtons {
+            var configuration = button.configuration ?? .bordered()
+            configuration.titleLineBreakMode = stacked ? .byWordWrapping : .byTruncatingTail
+            button.configuration = configuration
+        }
+
+        if stacked {
+            controls.axis = .vertical
+            controls.distribution = .fill
+            let rows = [Array(controlButtons.prefix(2)), Array(controlButtons.dropFirst(2))].map { buttons in
+                let row = UIStackView(arrangedSubviews: buttons)
+                row.axis = .horizontal
+                row.spacing = DocsSpacing.spaceXS
+                row.distribution = .fillEqually
+                row.alignment = .fill
+                return row
+            }
+            controlRows = rows
+            for row in rows { controls.addArrangedSubview(row) }
+        } else {
+            controls.axis = .horizontal
+            controls.distribution = .fillEqually
+            for button in controlButtons { controls.addArrangedSubview(button) }
         }
     }
 
@@ -1500,7 +1557,7 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
     {
         let text = NSMutableAttributedString(
             attributedString: AttributedDocumentProjection.attributedString(
-                blocks: paragraphs, traits: traits, labels: labels, geometry: geometry))
+                blocks: paragraphs, traits: traits, labels: labels, geometry: geometry, baseBold: cell.isHeader))
         if text.string.hasSuffix("\n") { text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1)) }
         let whole = NSRange(location: 0, length: text.length)
         let alignment: NSTextAlignment =
@@ -1518,15 +1575,6 @@ final class TableEditorViewController: UIViewController, UIScrollViewDelegate {
         }
         if let color = cell.string("textColor").flatMap(AttributedDocumentProjection.textColor(named:)) {
             text.addAttribute(.foregroundColor, value: color, range: whole)
-        }
-        if cell.isHeader {
-            text.enumerateAttribute(.font, in: whole) { value, range, _ in
-                guard let font = value as? UIFont,
-                    let descriptor = font.fontDescriptor.withSymbolicTraits(
-                        font.fontDescriptor.symbolicTraits.union(.traitBold))
-                else { return }
-                text.addAttribute(.font, value: UIFont(descriptor: descriptor, size: font.pointSize), range: range)
-            }
         }
         return text
     }
