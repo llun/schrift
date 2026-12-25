@@ -316,7 +316,7 @@ final class SearchViewModel {
         guard !availability.isOffline else { return }
         let token = availability.token
         do {
-            let page = try await client.favoriteDocuments()
+            let pinned = try await client.favoriteDocuments()
             // The session's answer, even when its id was learned meanwhile; but not once a known
             // account changed under it.
             guard generation == quickAccessGeneration, availability.permitsResponse(for: token), !Task.isCancelled,
@@ -324,7 +324,7 @@ final class SearchViewModel {
             else { return }
             let pinOwner = signedInUser.userID
             quickPinRevision = pinRevision
-            rawQuickAccess = page.results.filter { !deletedSinceLoad.contains($0.id) }
+            rawQuickAccess = pinned.filter { !deletedSinceLoad.contains($0.id) }
             quickAccessSession = session
             quickAccessOwner = pinOwner
             // Membership in this endpoint proves pinned even when the serializer omits the flag.

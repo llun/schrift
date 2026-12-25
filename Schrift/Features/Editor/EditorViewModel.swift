@@ -824,16 +824,16 @@ final class EditorViewModel {
         let generation = childrenGeneration
         let pinRevision = saveCoordinator.pins.revision
         let pinOwner = signedInUser.userID
-        guard let results = try? await client.listChildren(documentID: documentID) else { return }
+        guard let fetched = try? await client.listChildren(documentID: documentID) else { return }
         // Superseded by a newer fetch or a createChild while in flight: a
         // pre-create snapshot must not overwrite (and durably cache) a list
         // missing the just-added child.
         guard generation == childrenGeneration, availability.permitsResponse(for: availabilityToken),
             !Task.isCancelled
         else { return }
-        subpages = results.results
-        saveCoordinator.pins.didReadFlags(results.results, ownerUserID: pinOwner, fetchedAt: pinRevision)
-        childrenCache.save(results.results, for: documentID)
+        subpages = fetched
+        saveCoordinator.pins.didReadFlags(fetched, ownerUserID: pinOwner, fetchedAt: pinRevision)
+        childrenCache.save(fetched, for: documentID)
     }
 
     /// Reflect a new child immediately (and durably) so popping back — possibly offline —

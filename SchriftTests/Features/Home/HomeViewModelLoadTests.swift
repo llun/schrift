@@ -83,9 +83,9 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
             case "https://docs.example.org/api/v1.0/config/":
                 return .init(
                     statusCode: 200, headers: [:], body: Data(#"{"RELEASE_VERSION":"5.7.0"}"#.utf8), error: nil)
-            case "https://docs.example.org/api/v1.0/documents/favorite_list/":
+            case "https://docs.example.org/api/v1.0/documents/favorite_list/?page_size=200":
                 return .init(statusCode: 404, headers: [:], body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
-            case "https://docs.example.org/api/v1.0/documents/favorites/":
+            case "https://docs.example.org/api/v1.0/documents/favorites/?page_size=200":
                 return .init(statusCode: 200, headers: [:], body: pinnedBody, error: nil)
             default:
                 return .init(statusCode: 200, headers: [:], body: recentBody, error: nil)
@@ -725,5 +725,66 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
             signedInUser: makeSignedInUser(), cachedUser: CurrentUserCacheStore(userDefaults: preferences))
 
         XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
+    }
+
+    func testLoadFetchesAll45PinnedDocumentsAcrossPagesOnBothRoutes() async {
+        let pages: [Int: Data] = [
+            1: documentPageFixture(Array(1...20), count: 45, hasNext: true, favorites: Set(1...20)),
+            2: documentPageFixture(Array(21...40), count: 45, hasNext: true, favorites: Set(21...40)),
+            3: documentPageFixture(Array(41...45), count: 45, hasNext: false, favorites: Set(41...45)),
+        ]
+        let empty = Self.emptyFixture
+        for version in ["5.6.1", "5.7.0"] {
+            let cache = makeCache()
+            let viewModel = makeViewModel(cache: cache)
+            let config = #"{"RELEASE_VERSION":"\#(version)"}"#.data(using: .utf8)!
+            MockURLProtocol.stubHandler = { request in
+                let path = request.url?.path ?? ""
+                if path.hasSuffix("/config") {
+                    return .init(statusCode: 200, headers: [:], body: config, error: nil)
+                }
+                if path.hasSuffix("/favorite_list") || path.hasSuffix("/favorites") {
+                    let page = requestedPage(request) ?? 1
+                    return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+                }
+                return .init(statusCode: 200, headers: [:], body: empty, error: nil)
+            }
+
+            await viewModel.load()
+
+            XCTAssertEqual(viewModel.pinnedDocuments.map(\.title), pagedTitles(1...45), version)
+            XCTAssertEqual(cache.loadPinnedDocuments().map(\.title), pagedTitles(1...45), version)
+        }
+    }
+
+    func testLoadFailureOnPinnedPage2KeepsOldPinnedRowsAndCache() async {
+        let cache = makeCache()
+        let viewModel = makeViewModel(cache: cache)
+        let initialPinned = documentPageFixture([1, 2], count: 2, hasNext: false, favorites: [1, 2])
+        let empty = Self.emptyFixture
+        MockURLProtocol.stubHandler = { request in
+            let path = request.url?.path ?? ""
+            let body = (path.hasSuffix("/favorite_list") || path.hasSuffix("/favorites")) ? initialPinned : empty
+            return .init(statusCode: 200, headers: [:], body: body, error: nil)
+        }
+        await viewModel.load()
+        XCTAssertEqual(viewModel.pinnedDocuments.map(\.title), ["Doc 1", "Doc 2"], "precondition")
+
+        let pinnedPage1 = documentPageFixture(Array(1...20), count: 45, hasNext: true, favorites: Set(1...20))
+        MockURLProtocol.stubHandler = { request in
+            let path = request.url?.path ?? ""
+            if path.hasSuffix("/favorite_list") || path.hasSuffix("/favorites") {
+                if requestedPage(request) == nil {
+                    return .init(statusCode: 200, headers: [:], body: pinnedPage1, error: nil)
+                }
+                return .init(statusCode: 503, headers: [:], body: Data(), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: empty, error: nil)
+        }
+
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.pinnedDocuments.map(\.title), ["Doc 1", "Doc 2"], "keeps previous rows")
+        XCTAssertEqual(cache.loadPinnedDocuments().map(\.title), ["Doc 1", "Doc 2"], "never caches a partial list")
     }
 }

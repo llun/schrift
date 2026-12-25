@@ -14,6 +14,20 @@ func shouldSyncOnScenePhase(_ phase: ScenePhase) -> Bool {
     phase == .active
 }
 
+/// Runs the foreground catch-up on an active edge: replay pending drafts, then passively
+/// reload Home if its freshness window has elapsed. Skips when signed out or offline.
+@MainActor
+func handleForegroundReturn(
+    phase: ScenePhase,
+    isSignedIn: @MainActor () -> Bool,
+    homeViewModel: HomeViewModel
+) async {
+    guard shouldSyncOnScenePhase(phase), isSignedIn() else { return }
+    await homeViewModel.syncPendingDrafts()
+    guard isSignedIn(), !homeViewModel.availability.isOffline else { return }
+    await homeViewModel.loadIfStale()
+}
+
 /// What a scene-phase change should do to live collaboration sockets. Only a
 /// real `.background` closes them; `.inactive` is a transient blip (control
 /// centre, an incoming-call banner) and must not tear down and immediately
@@ -417,9 +431,17 @@ private struct AuthenticatedHomeContainer: View {
             case .suspend: collaboration.suspend()
             case .ignore: break
             }
-            guard shouldSyncOnScenePhase(phase) else { return }
+            guard shouldSyncOnScenePhase(phase), sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
+                return
+            }
             let homeViewModel = viewModel
-            Task { await homeViewModel.syncPendingDrafts() }
+            let sessionStore = sessionStore
+            Task {
+                await handleForegroundReturn(
+                    phase: phase,
+                    isSignedIn: { sessionStore.isAuthenticated && !sessionStore.isSigningOut },
+                    homeViewModel: homeViewModel)
+            }
         }
         // The session under every screen may be another account's now: close
         // every replica; mounted native editors reopen on the same signal.

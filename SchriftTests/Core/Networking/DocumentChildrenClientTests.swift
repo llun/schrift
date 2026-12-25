@@ -50,22 +50,112 @@ final class DocumentChildrenClientTests: XCTestCase {
             """.data(using: .utf8)!
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
 
-        let page = try await makeClient().listChildren(documentID: parentID)
+        let children = try await makeClient().listChildren(documentID: parentID)
 
         XCTAssertEqual(MockURLProtocol.lastRequest?.httpMethod, "GET")
-        XCTAssertEqual(MockURLProtocol.lastRequest?.url?.absoluteString, baseURL.absoluteString + parentPath)
-        XCTAssertEqual(page.results.map(\.title), ["First", "Second"])
+        XCTAssertEqual(
+            MockURLProtocol.lastRequest?.url?.absoluteString,
+            baseURL.absoluteString + parentPath + "?page_size=200")
+        XCTAssertEqual(children.map(\.title), ["First", "Second"])
         // A create response omits `is_favorite`; the list fixture does too and must still decode.
-        XCTAssertEqual(page.results.map(\.isFavorite), [false, false])
+        XCTAssertEqual(children.map(\.isFavorite), [false, false])
     }
 
     func testListChildrenOfAChildlessDocumentDecodesAnEmptyPage() async throws {
         let body = #"{"count": 0, "next": null, "previous": null, "results": []}"#.data(using: .utf8)!
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
 
-        let page = try await makeClient().listChildren(documentID: parentID)
+        let children = try await makeClient().listChildren(documentID: parentID)
 
-        XCTAssertTrue(page.results.isEmpty)
+        XCTAssertTrue(children.isEmpty)
+    }
+
+    func testListChildrenWalksEveryPageUntilNextIsNilWithoutFollowingNextURL() async throws {
+        let log = RequestRecorder()
+        let pages: [Int: Data] = [
+            1: documentPageFixture(Array(1...20), count: 45, hasNext: true),
+            2: documentPageFixture(Array(21...40), count: 45, hasNext: true),
+            3: documentPageFixture(Array(41...45), count: 45, hasNext: false),
+        ]
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            let page = requestedPage(request) ?? 1
+            return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+        }
+
+        let children = try await makeClient().listChildren(documentID: parentID)
+
+        XCTAssertEqual(children.map(\.title), pagedTitles(1...45))
+        XCTAssertEqual(
+            log.urls,
+            [
+                baseURL.absoluteString + parentPath + "?page_size=200",
+                baseURL.absoluteString + parentPath + "?page=2&page_size=200",
+                baseURL.absoluteString + parentPath + "?page=3&page_size=200",
+            ])
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "elsewhere.example"), 0)
+    }
+
+    func testListChildrenDropsRepeatedIDsAcrossPages() async throws {
+        let pages: [Int: Data] = [
+            1: documentPageFixture([1, 2, 3], count: 4, hasNext: true),
+            2: documentPageFixture([2, 3, 4], count: 4, hasNext: false),
+        ]
+        MockURLProtocol.stubHandler = { request in
+            let page = requestedPage(request) ?? 1
+            return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+        }
+
+        let children = try await makeClient().listChildren(documentID: parentID)
+
+        XCTAssertEqual(children.map(\.id), [1, 2, 3, 4].map(pagedID))
+    }
+
+    func testListChildrenThrowsWhenALaterPageFails() async {
+        let page1 = documentPageFixture(Array(1...20), count: 45, hasNext: true)
+        MockURLProtocol.stubHandler = { request in
+            if requestedPage(request) == nil {
+                return .init(statusCode: 200, headers: [:], body: page1, error: nil)
+            }
+            return .init(statusCode: 503, headers: [:], body: Data(), error: nil)
+        }
+
+        do {
+            _ = try await makeClient().listChildren(documentID: parentID)
+            XCTFail("Expected page 2 failure to throw")
+        } catch let error as DocsAPIError {
+            XCTAssertEqual(error, .server(statusCode: 503))
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+    }
+
+    func testListChildrenCapsAnEndlessNextLink() async throws {
+        let log = RequestRecorder()
+        let repeating = documentPageFixture([1], count: 9999, hasNext: true)
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: repeating, error: nil)
+        }
+
+        let children = try await makeClient().listChildren(documentID: parentID)
+
+        XCTAssertEqual(log.count(ofMethod: "GET"), DocsAPIClient.maxFullListPages)
+        XCTAssertEqual(children.map(\.id), [pagedID(1)])
+    }
+
+    func testListChildrenStopsOnAnEmptyPageEvenWhenNextIsPresent() async throws {
+        let log = RequestRecorder()
+        let emptyWithNext = documentPageFixture([], count: 0, hasNext: true)
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: emptyWithNext, error: nil)
+        }
+
+        let children = try await makeClient().listChildren(documentID: parentID)
+
+        XCTAssertEqual(log.count(ofMethod: "GET"), 1)
+        XCTAssertTrue(children.isEmpty)
     }
 
     /// A tree node is a list row plus its level, so the fixture is the row with `children` folded in.

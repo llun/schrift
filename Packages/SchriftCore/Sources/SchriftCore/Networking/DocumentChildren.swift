@@ -25,8 +25,8 @@ public struct DocumentTreeNode: Decodable, Sendable {
 }
 
 extension DocsAPIClient {
-    public func listChildren(documentID: UUID) async throws -> PaginatedResponse<Document> {
-        try await get("documents/\(documentID.uuidString.lowercased())/children/")
+    public func listChildren(documentID: UUID) async throws -> [Document] {
+        try await allDocumentPages(at: "documents/\(documentID.uuidString.lowercased())/children/")
     }
 
     /// The page's whole ancestry: one nested object rooted at the highest ancestor the signed-in
