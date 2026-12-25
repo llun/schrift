@@ -521,6 +521,8 @@ struct RootView: View {
                     // "Continue reading" positions are per-account reading history (they name
                     // blocks of documents only that account could open), not unsynced work.
                     ReadingPositionStore().removeAll()
+                    // "Hide completed" is the same kind of per-account reading history.
+                    HideCompletedStore().removeAll()
                     // The split view's remembered document is the same kind of history: it
                     // names a document only that account could open.
                     LastOpenedDocumentStore().removeAll()

@@ -156,6 +156,14 @@ final class DocumentSaveCoordinatorMoveTests: XCTestCase {
             "server A's record is untouched by a move on server B")
     }
 
+    /// The delete question reads this: the new parent's row still counts no subpages.
+    func testAMoveIsRememberedOnItsNewParentOnly() {
+        let env = makeEnvironment()
+        env.coordinator.completeDocumentMove(documentID: documentID, row: nil, newParentID: parentID)
+        XCTAssertTrue(env.coordinator.hasReceivedSubpages(parentID))
+        XCTAssertFalse(env.coordinator.hasReceivedSubpages(documentID))
+    }
+
     func testMovingALocalDocumentIntoItselfIsRefused() {
         let env = makeEnvironment()
         let document = env.coordinator.createLocalDocument(title: "D", parentID: nil, ownerUserID: ownerID)

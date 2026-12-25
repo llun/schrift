@@ -68,9 +68,13 @@ struct OptionsPresentationsModifier: ViewModifier {
                 }
             } message: {
                 // Only when there is something extra to lose, so it can't become chrome the user
-                // learns to skip past.
-                if viewModel.hasLocalSubpages {
-                    Text(loc[.options_delete_confirm_subpages])
+                // learns to skip past. The same pure pick `DeleteConfirmationAlert` makes, so
+                // every screen words it identically.
+                if let key = deleteConfirmationMessageKey(
+                    hasLocalSubpages: viewModel.hasLocalSubpages,
+                    hasServerSubpages: viewModel.hasServerSubpages
+                ) {
+                    Text(loc[key])
                 }
             }
             .onChange(of: availability.token) { _, _ in

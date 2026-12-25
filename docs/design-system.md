@@ -557,7 +557,8 @@
 
 > **Revised: 2026-10-05 (Hide completed checklist items).** Reading mode offers
 > a native **Hide completed** switch above the body whenever the document contains
-> checklist blocks. It starts off for each editor session. Enabled, it hides
+> checklist blocks. It starts off, and is remembered per document on this device once
+> turned on. Enabled, it hides
 > checked checklist blocks together with the images/attachments directly beneath
 > each one (a queued photo stays visible), and shows **Completed items hidden: N** with a full-width,
 > at-least-44pt **Show completed** button. The notice and reveal remain visible for

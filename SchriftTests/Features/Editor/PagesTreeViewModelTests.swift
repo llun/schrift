@@ -1192,6 +1192,9 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertTrue(
             env.viewModel.hasChildren(document(target, title: "Target")),
             "a sidebar list row whose numchild predates the move still offers its arrow")
+        XCTAssertTrue(
+            env.viewModel.hasServerChildren(document(target, title: "Target")),
+            "and deleting it says its subpages go too")
     }
 
     /// A move is not a deletion: the document still exists, so its own subtree and its

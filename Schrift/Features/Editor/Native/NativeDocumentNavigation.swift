@@ -347,15 +347,17 @@ final class NativeDocumentNavigation {
             reading.cancelPendingRestore()
             restorePending = false
         }
-        guard restorePending, textView.bounds.height > 0 else { return }
-        restorePending = false
-        // TextKit lays out any block on demand: every block counts as laid out,
-        // and one in a folded toggle is unfolded by the jump.
-        let all = Set(documentBlocks.map(\.id))
-        guard
-            let target = reading.takeRestoreScroll(
-                presentedBlockIDs: all, laidOutBlockIDs: all, voiceOverEnabled: voiceOverEnabled())
-        else { return }
+        guard restorePending else { return }
+        // TextKit lays out any block on demand: once the view has a size, every block counts as
+        // laid out, and one in a folded toggle is unfolded by the jump. One that "Hide completed"
+        // keeps off the page is not shown, so there is nowhere to return to.
+        let hidden = surface?.checklistHiddenBlockIDs ?? []
+        let shown = Set(documentBlocks.map(\.id).filter { !hidden.contains(entries[$0]?.blockID ?? "") })
+        let target = reading.takeRestoreScroll(
+            presentedBlockIDs: shown, laidOutBlockIDs: textView.bounds.height > 0 ? shown : [],
+            voiceOverEnabled: voiceOverEnabled())
+        restorePending = reading.hasPendingRestoreScroll
+        guard let target else { return }
         Task { await jump(to: .block(target)) }
     }
 

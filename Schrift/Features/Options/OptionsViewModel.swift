@@ -39,6 +39,9 @@ final class OptionsViewModel {
 
     private let documentID: UUID
     private let pinRow: Document?
+    /// Sub-pages the open editor already knows of, which a missing or stale `pinRow` does not
+    /// carry. Read live, so a list fetched after this sheet opened still counts.
+    private let knownServerSubpages: @MainActor () -> Bool
 
     /// The delete/pin ladder itself, shared with every list surface that offers the same two
     /// verbs from a swipe. This view model keeps only the translation into screen state —
@@ -50,10 +53,12 @@ final class OptionsViewModel {
         client: DocsAPIClient, documentID: UUID, isFavorite: Bool,
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
-        pinRow: Document? = nil
+        pinRow: Document? = nil,
+        knownServerSubpages: @escaping @MainActor () -> Bool = { false }
     ) {
         self.documentID = documentID
         self.pinRow = pinRow?.id == documentID ? pinRow : nil
+        self.knownServerSubpages = knownServerSubpages
         self.originalIsFavorite = isFavorite
         self.saveCoordinator = saveCoordinator
         self.signedInUser = signedInUser
@@ -84,6 +89,14 @@ final class OptionsViewModel {
     /// the confirmation can say so. Not gated on `isLocalDocument`: a *checkpointed* record is
     /// met under its server id, and its sub-pages still go with it.
     var hasLocalSubpages: Bool { actions.hasLocalSubpages(documentID) }
+
+    /// Whether the server holds sub-pages under this document, so the confirmation can say they
+    /// go with it. From the row that opened the screen when it carries a count, and from the
+    /// open editor's own fetched sub-page list when the row is missing or stale — fetched
+    /// rows only, never this device's unsynced children, which this delete does not take.
+    var hasServerSubpages: Bool {
+        (pinRow?.numchild ?? 0) > 0 || knownServerSubpages() || actions.hasReceivedSubpages(documentID)
+    }
 
     func delete() async {
         isDeleting = true

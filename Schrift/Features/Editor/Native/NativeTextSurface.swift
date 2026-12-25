@@ -607,6 +607,22 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         return nil
     }
 
+    /// The blocks "Hide completed" keeps off the page, with what is nested under them. A block in a
+    /// folded toggle is not one of these: going to it unfolds the toggle.
+    var checklistHiddenBlockIDs: Set<String> {
+        guard hidesCompletedChecklists else { return [] }
+        var ids: Set<String> = []
+        var hiddenDepth: Int?
+        for block in blocks {
+            if let depth = hiddenDepth, block.depth <= depth { hiddenDepth = nil }
+            if hiddenDepth == nil, Self.isCheckedChecklist(block), !settlingChecklistIDs.contains(block.id) {
+                hiddenDepth = block.depth
+            }
+            if hiddenDepth != nil { ids.insert(block.id) }
+        }
+        return ids
+    }
+
     /// Recomputes which blocks are hidden (O(document), only after a non-text
     /// patch or a fold change) and opens a toggle that gained a child. True
     /// when the hidden set changed.

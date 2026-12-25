@@ -373,6 +373,22 @@
   blocks the surface *presents* — a hidden completed item is abandoned, never waited for —
   and waits only for a presented block's frame). No deep link addresses a position inside a
   document today; one would need to bypass the restore.
+- **"Hide completed"** (`HideCompletedStore`, `dev.llun.Schrift.hideCompleted`, one JSON blob
+  in UserDefaults) remembers the reading-mode checklist preference per document, so
+  reopening a document it was turned on in starts with completed items hidden. Only the
+  **on** state is stored — off is the default, so "Show completed" removes the entry
+  rather than writing a false. Keyed by the signed-in account's id plus
+  `readingPositionKey(serverOrigin:documentID:)` (no account known: nothing read or
+  saved), capped to 200 documents by the pure `recordingHideCompleted` (least recently
+  turned on evicted; the entry being written always survives), dates in milliseconds.
+  Applied when the document opens, before the reading position is restored, which drops a
+  place on a hidden item — presentation-only, no Yjs write; editing
+  shows every block and never changes the stored choice. **Cleared on sign-out** in
+  RootView's `onSignOut` beside `ReadingPositionStore` (reading history, not unsynced
+  work), **removed when a deletion lands** (`DocumentSaveCoordinator.purgeLocalTraces`)
+  and **moved onto the server id** when an offline-created page's create syncs (the
+  migration tails), by the pure `movingHideCompleted` (an entry already under the
+  server id wins).
 - **The split view's last opened document** (`LastOpenedDocumentStore`,
   `dev.llun.Schrift.lastOpenedDocuments`, one JSON blob in UserDefaults) is the document the
   iPad/Mac split view reopens at launch instead of the blank "Select a document" page (beside

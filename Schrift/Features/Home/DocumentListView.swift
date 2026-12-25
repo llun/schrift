@@ -193,7 +193,11 @@ struct DocumentListView: View {
         }
         .deleteConfirmationAlert(
             for: $documentPendingDeleteConfirmation,
-            hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
+            hasLocalSubpages: { viewModel.hasLocalSubpages($0) },
+            hasServerSubpages: {
+                (tree?.hasServerChildren($0) ?? ($0.numchild > 0))
+                    || viewModel.saveCoordinator.hasReceivedSubpages($0.id)
+            }
         ) { document in
             Task { await viewModel.deleteDocument(document) }
         }

@@ -16,11 +16,16 @@ final class DocumentSaveCoordinatorReplayTests: DocumentSaveCoordinatorReplayTes
         let local = env.coordinator.createLocalDocument(
             title: "Untitled document", parentID: nil, ownerUserID: user)
         env.coordinator.enqueue(documentID: local.id, title: "Notes", markdown: "# Written offline")
+        let hideCompleted = HideCompletedStore(userDefaults: env.defaults)
+        let origin = "https://docs.example.org"
+        hideCompleted.setHidden(true, serverOrigin: origin, documentID: local.id)
 
         await env.coordinator.syncPendingDrafts()
 
         XCTAssertEqual(creates(log), 1)
         XCTAssertNil(env.creates.create(for: local.id), "the record is gone once the server owns it")
+        XCTAssertTrue(hideCompleted.isHidden(serverOrigin: origin, documentID: serverID))
+        XCTAssertFalse(hideCompleted.isHidden(serverOrigin: origin, documentID: local.id))
         XCTAssertFalse(env.coordinator.isPendingCreate(documentID: local.id))
         XCTAssertNil(env.drafts.draft(for: local.id), "nothing is left under the local id")
         await waitUntil { env.coordinator.lastConfirmedPush(documentID: self.serverID) == "# Written offline" }

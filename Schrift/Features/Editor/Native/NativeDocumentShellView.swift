@@ -451,7 +451,9 @@ struct NativeDocumentShellView: View {
         _optionsViewModel = State(
             initialValue: OptionsViewModel(
                 client: viewModel.client, documentID: viewModel.documentID, isFavorite: initialIsFavorite,
-                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser, pinRow: pinRow))
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser, pinRow: pinRow,
+                // The editor's own fetched sub-page list, when the opening row carries no count.
+                knownServerSubpages: { viewModel.subpages?.isEmpty == false }))
         _shareViewModel = State(
             initialValue: ShareViewModel(
                 client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole))
@@ -485,7 +487,8 @@ struct NativeDocumentShellView: View {
             }
             .deleteConfirmationAlert(
                 for: heldForOutline($drawerPendingDeleteConfirmation),
-                hasLocalSubpages: { viewModel.hasLocalSubpages($0) }
+                hasLocalSubpages: { viewModel.hasLocalSubpages($0) },
+                hasServerSubpages: { pagesTreeViewModel.hasServerChildren($0) }
             ) { document in
                 Task {
                     await pagesTreeViewModel.deletePage(document)

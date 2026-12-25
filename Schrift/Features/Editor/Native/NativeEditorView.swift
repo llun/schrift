@@ -20,6 +20,9 @@ struct NativeEditorView: View {
     var documentID: UUID? = nil
     /// A host's own store (tests); the app's by default.
     var readingPositions: ReadingPositionStore? = nil
+    /// Where "Hide completed" is remembered, per document on this device.
+    /// A host's own store (tests); the app's by default.
+    var hideCompletedStore: HideCompletedStore? = nil
     /// Uploads a media block's file (PR13a): the server's id for the document
     /// (nil for one only this device knows, which cannot upload) and the
     /// coordinator's durable queue (PR13b); no queue offers no upload.
@@ -464,6 +467,13 @@ struct NativeEditorView: View {
                 session.input?.slashTitle = { loc[$0] }
                 // On the Mac, Escape also finishes editing once no picker, table or column claims it.
                 if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
+                // Before the first frame, so completed items never flash, and before the reading
+                // position is restored, which goes only to a block on the page.
+                hidesCompletedChecklists =
+                    documentID.map {
+                        (hideCompletedStore ?? HideCompletedStore()).isHidden(
+                            serverOrigin: serverOrigin, documentID: $0)
+                    } ?? false
                 syncEditingAndChecklistPresentation(editing: isEditing, scrollSurvivor: false)
             }
             // A source editor, a media inspector, the link sheet and the outline cover the page's
@@ -661,6 +671,13 @@ extension NativeEditorView {
         }
         hidesCompletedChecklists = hides
         guard !isEditing else { return }
+        // Remembered per document on this device; only the on state is stored, so "Show
+        // completed" forgets it. After the editing guard: editing never changes the stored
+        // choice — its controls are reading-only anyway.
+        if let documentID {
+            (hideCompletedStore ?? HideCompletedStore()).setHidden(
+                hides, serverOrigin: serverOrigin, documentID: documentID)
+        }
         applyReadingChecklistPresentation(hidesCompleted: hides, scrollSurvivor: hides)
     }
 
