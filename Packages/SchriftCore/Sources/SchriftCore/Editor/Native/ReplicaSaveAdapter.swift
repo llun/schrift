@@ -165,9 +165,8 @@ public final class ReplicaSaveAdapter {
     /// after the last. Delete-only bytes are never inferred from a vector.
     public func saveBody(_ request: ReplicaSaveRequest, client: DocsAPIClient) async throws {
         guard client.serverOrigin == scope.serverOrigin, request.reference.scope == scope,
-            let restored = try store.restore(for: scope),
-            restored.manifest.generation == request.reference.generation,
-            restored.manifest.revision >= request.reference.revision
+            let manifest = try store.manifest(for: scope), manifest.generation == request.reference.generation,
+            manifest.revision >= request.reference.revision
         else { throw ReplicaSaveError.staleReference }
         let config = try await client.serverConfig()
         guard config.usesCollaborationYDocServer, config.collaborationOrg == scope.org else {
@@ -176,7 +175,7 @@ public final class ReplicaSaveAdapter {
         guard try await client.currentUser().id == scope.ownerUserID else { throw DocsAPIError.forbidden }
         if let batch = request.batch {
             for request in batch.requests(
-                after: restored.manifest.httpAcknowledgedThrough, byteLimit: Self.requestByteLimit)
+                after: manifest.httpAcknowledgedThrough, byteLimit: Self.requestByteLimit)
             {
                 try await client.applyCollaborationYDocUpdate(
                     documentID: scope.documentID, org: scope.org, update: request.update)

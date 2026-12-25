@@ -306,6 +306,18 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         }
     }
 
+    func testACaptureCarriesTheUnsentEditsInOrder() throws {
+        let f = try fixture()
+        let adapter = ReplicaSaveAdapter(store: f.store, scope: f.scope)
+        try f.store.acknowledge(try XCTUnwrap(f.store.outbox(for: f.scope)))
+        let updates = [try append("y", to: f), try append("z", to: f)]
+        let batch = try XCTUnwrap(adapter.prepare().request.batch)
+        XCTAssertEqual(batch.sequences, [2, 3], "the acknowledged edit stays out")
+        XCTAssertEqual(batch.updates, updates)
+        try f.store.acknowledge(batch)
+        XCTAssertNil(try adapter.prepare().request.batch)
+    }
+
     func testManyOfflineEditsTravelInOneRequest() async throws {
         let f = try fixture()
         var expected = [f.update]
