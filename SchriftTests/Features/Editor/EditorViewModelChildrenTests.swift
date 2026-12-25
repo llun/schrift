@@ -169,6 +169,7 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(child?.title, "Untitled subpage")
         XCTAssertEqual(viewModel.subpages?.map(\.title), ["Existing child", "Untitled subpage"])
         XCTAssertEqual(childrenCache.children(for: documentID)?.map(\.title), ["Existing child", "Untitled subpage"])
+        XCTAssertTrue(viewModel.saveCoordinator.hasReceivedSubpages(documentID), "a list with an old count still warns")
     }
 
     /// A subpage is created with no title, as Home's new document is: every list and the

@@ -62,7 +62,7 @@ Schrift/
 │                        EditorBlockMetrics, blockTextAppearance, editorBlockDecoration,
 │                        EditorBlockAdornment) + the shared EditorDocumentHeader and
 │                        EditorScrollTarget (names a block for the native canvas's jump),
-│                        "continue reading" (ReadingPositionStore, ReadingPositionSession,
+│                        "continue reading" (ReadingPositionStore, HideCompletedStore, ReadingPositionSession,
 │                        BackToTopPill — see Persistence),
 │                        read-only version history (VersionHistoryViewModel,
 │                        VersionHistorySheetView — see Networking)

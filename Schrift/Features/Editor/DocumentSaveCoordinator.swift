@@ -114,6 +114,9 @@ final class DocumentSaveCoordinator {
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
+    /// The per-document "Hide completed" reading preference: removed when a deletion lands
+    /// here and moved onto the server id when a create migrates.
+    private let hideCompletedStore: HideCompletedStore
     /// Photos queued on this device, with their bytes. Mirrored like `pendingCreates` so the
     /// hot predicates never decode UserDefaults.
     private let attachmentStore: PendingAttachmentStore
@@ -141,6 +144,7 @@ final class DocumentSaveCoordinator {
     private let nativeSaveRetryBackoff: NativeSaveRetryBackoff
     private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var isForegrounded = true
+    @ObservationIgnored private var receivedSubpages: Set<UUID> = []
     @ObservationIgnored private var nativeRetryTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var nativeRetryTokens: [UUID: UUID] = [:]
     @ObservationIgnored private var nativeRetryAttempts: [UUID: Int] = [:]
@@ -498,6 +502,7 @@ final class DocumentSaveCoordinator {
         contentCache: DocumentContentCacheStore? = nil,
         createStore: PendingDocumentCreateStore = PendingDocumentCreateStore(),
         deleteStore: PendingDocumentDeleteStore = PendingDocumentDeleteStore(),
+        hideCompletedStore: HideCompletedStore? = nil,
         pinStore: PendingDocumentPinStore? = nil,
         attachmentStore: PendingAttachmentStore = PendingAttachmentStore(),
         attachmentCache: AttachmentCacheStore = AttachmentCacheStore(),
@@ -545,6 +550,7 @@ final class DocumentSaveCoordinator {
         self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: client.serverOrigin)
         self.createStore = createStore
         self.deleteStore = deleteStore
+        self.hideCompletedStore = hideCompletedStore ?? HideCompletedStore(userDefaults: listCache.userDefaults)
         self.attachmentStore = attachmentStore
         self.attachmentCache = attachmentCache
         self.listCache = listCache
@@ -1800,6 +1806,9 @@ final class DocumentSaveCoordinator {
     private func discardLocalSubtree(rootedAt rootLocalID: UUID) {
         let descendants = localDescendantsToDiscard(of: rootLocalID)
         removePendingCreates(documentIDs: descendants + [rootLocalID])
+        for documentID in descendants + [rootLocalID] {
+            hideCompletedStore.remove(serverOrigin: client.serverOrigin, documentID: documentID)
+        }
         for documentID in descendants.reversed() {
             // Reversed, so a document is only ever cleaned up after everything filed inside it.
             states[documentID] = .idle
@@ -3344,6 +3353,8 @@ final class DocumentSaveCoordinator {
         // in Subpages and the Pages drawer, one of which reports "no longer available" for a
         // document that has just synced. Same API `handleDidDelete` uses for the same ghost.
         childrenCache.removeDocument(localID)
+        // The reading preference follows the document onto its server id.
+        hideCompletedStore.move(from: localID, to: serverID, serverOrigin: client.serverOrigin)
 
         // **This paragraph is about the `insertIntoListCaches` call further down**, not the
         // statements immediately below it — the adopt branch's draft removal sits in between.
@@ -3628,6 +3639,8 @@ final class DocumentSaveCoordinator {
         conflicts[localID] = nil
         contentCache.remove(documentID: localID)
         childrenCache.removeDocument(localID)
+        // The reading preference follows the document onto its server id.
+        hideCompletedStore.move(from: localID, to: serverID, serverOrigin: client.serverOrigin)
         if let document {
             let liveParentID = pendingCreates[localID].map(\.parentID) ?? record.parentID
             insertIntoListCaches(document, parentID: liveParentID)
@@ -3785,6 +3798,8 @@ final class DocumentSaveCoordinator {
         conflicts[localID] = nil
         contentCache.remove(documentID: localID)
         childrenCache.removeDocument(localID)
+        // The reading preference follows the document onto its server id.
+        hideCompletedStore.move(from: localID, to: serverID, serverOrigin: client.serverOrigin)
         if let document {
             let liveParentID = pendingCreates[localID].map(\.parentID) ?? record.parentID
             insertIntoListCaches(document, parentID: liveParentID)
@@ -3818,6 +3833,7 @@ final class DocumentSaveCoordinator {
     }
 
     private func insertIntoListCaches(_ created: Document, parentID: UUID?) {
+        if let parentID { receivedSubpages.insert(parentID) }
         // Only into a list that has actually been fetched. `nil` (never cached) is
         // deliberately distinct from a cached empty list — `HomeViewModel` reads exactly that
         // to decide whether to show the first-run skeleton and whether the list is "known".
@@ -4625,6 +4641,7 @@ final class DocumentSaveCoordinator {
     /// and the server already holds the truth, so a death part-way through is healed by the
     /// next ordinary fetch.
     func completeDocumentMove(documentID: UUID, row: Document?, newParentID: UUID?) {
+        if let newParentID { receivedSubpages.insert(newParentID) }
         pins.documentMoved(
             documentID: documentID, newParentID: newParentID, ownerUserID: signedInUser.userID)
         // **A checkpointed record's `parentID` is not quite inert after all.** The POST has
@@ -4669,6 +4686,13 @@ final class DocumentSaveCoordinator {
         announceDocumentMoved(
             DocumentMoveEvent(documentID: documentID, row: row, newParentID: newParentID))
     }
+
+    /// Whether a page was created or moved under this one since the app started: a row fetched
+    /// before that still counts no subpages, and deleting it would take the new page too.
+    func hasReceivedSubpages(_ documentID: UUID) -> Bool { receivedSubpages.contains(documentID) }
+
+    /// A subpage made straight on the server, without a local create: nothing else here hears of it.
+    func noteReceivedSubpage(of parentID: UUID) { receivedSubpages.insert(parentID) }
 
     /// Re-parent a document the server has never seen.
     ///
@@ -4822,6 +4846,9 @@ final class DocumentSaveCoordinator {
         childrenCache.remove(parentID: documentID)
         childrenCache.removeDocument(documentID)
         listCache.removeDocument(documentID)
+        // The reading preference names a document that no longer exists; it is history, not
+        // work, so it goes with the delete rather than waiting for eviction.
+        hideCompletedStore.remove(serverOrigin: client.serverOrigin, documentID: documentID)
     }
 
     /// Clear the slot the tombstone hold parked, **without sending it**.

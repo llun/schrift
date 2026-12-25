@@ -329,8 +329,13 @@ final class PagesTreeViewModel {
     func hasChildren(_ document: Document) -> Bool {
         // `hasLocalChildren` rather than `mergedChildren`: this runs once per sidebar row, and only
         // a level that has local pages pays for a draft decode.
-        document.numchild > 0 || gainedChildren.contains(document.id)
-            || !(children[document.id] ?? []).isEmpty || hasLocalChildren(of: document.id)
+        hasServerChildren(document) || hasLocalChildren(of: document.id)
+    }
+
+    /// Whether the server holds pages under this one, counting any added or moved in since the row
+    /// was fetched.
+    func hasServerChildren(_ document: Document) -> Bool {
+        document.numchild > 0 || gainedChildren.contains(document.id) || !(children[document.id] ?? []).isEmpty
     }
 
     func isExpanded(_ documentID: UUID) -> Bool { expanded.contains(documentID) }
@@ -685,6 +690,7 @@ final class PagesTreeViewModel {
             createErrorKey = nil
             return local
         }
+        saveCoordinator?.noteReceivedSubpage(of: parent)
         expanded.insert(parent)
         // Only when the level is actually known (fetched or cached). Appending
         // to an unknown one would show — and durably cache — a fabricated
