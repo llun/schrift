@@ -81,6 +81,9 @@ final class ShareViewModel {
     func load() async {
         isLoading = true
         errorKey = nil
+        // The link access the sheet opened with came from a list row and may be old. Best effort: the
+        // sheet still shows its members when this fails.
+        async let document = try? client.document(documentID: documentID)
         do {
             async let accessesList = client.listAccesses(documentID: documentID)
             async let invitationsPage = client.listInvitations(documentID: documentID)
@@ -94,6 +97,7 @@ final class ShareViewModel {
             if !Task.isCancelled { errorKey = .share_error_load }
         }
         isLoading = false
+        if let document = await document { adoptServerLink(reach: document.linkReach, role: document.linkRole) }
     }
 
     func search() async {

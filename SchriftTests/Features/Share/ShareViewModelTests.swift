@@ -186,6 +186,39 @@ final class ShareViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.linkRole, .reader)
     }
 
+    /// The sheet opens with a list row's link access, which may be old.
+    func testLoadReadsTheLinkAccessAgain() async {
+        let accesses = Self.accessesFixture
+        let invitations = Self.invitationsFixture
+        let detail = Data(
+            #"""
+            {"id": "11111111-1111-4111-8111-111111111111", "title": "Notes", "excerpt": null, "abilities": {},
+             "computed_link_reach": "public", "computed_link_role": "reader", "created_at": "2026-01-15T10:30:00Z",
+             "creator": null, "depth": 1, "link_role": "reader", "link_reach": "public", "numchild": 0,
+             "path": "0001", "updated_at": "2026-01-15T10:30:00Z", "user_role": "reader"}
+            """#.utf8)
+        for detailStatus in [200, 500] {
+            let viewModel = makeViewModel(linkReach: .restricted, linkRole: nil)
+            MockURLProtocol.stubHandler = { request in
+                let path = request.url?.path ?? ""
+                if path.contains("invitations") {
+                    return .init(statusCode: 200, headers: [:], body: invitations, error: nil)
+                }
+                if path.contains("accesses") {
+                    return .init(statusCode: 200, headers: [:], body: accesses, error: nil)
+                }
+                return .init(statusCode: detailStatus, headers: [:], body: detail, error: nil)
+            }
+
+            await viewModel.load()
+
+            XCTAssertEqual(viewModel.linkReach, detailStatus == 200 ? .public : .restricted)
+            XCTAssertEqual(viewModel.linkRole, detailStatus == 200 ? .reader : nil)
+            XCTAssertEqual(viewModel.members.count, 2)
+            XCTAssertNil(viewModel.errorKey, "the members loaded, so a failed detail says nothing")
+        }
+    }
+
     func testCancelledLoadDoesNotClaimTheMembersFailedToLoad() async {
         let viewModel = makeViewModel()
         MockURLProtocol.stubHandler = { _ in
@@ -674,6 +707,6 @@ final class ShareViewModelSelfRemovalTests: XCTestCase {
         let outcome = await viewModel.removeMember(.access(ownAccess), currentUserID: UUID())
 
         XCTAssertEqual(outcome, .removed)
-        XCTAssertEqual(log.count(ofMethod: "GET"), 2, "accesses and invitations, as after any removal")
+        XCTAssertEqual(log.count(ofMethod: "GET"), 3, "accesses, invitations and link access, as after any removal")
     }
 }

@@ -1726,6 +1726,13 @@ final class NativeCanvasViewController: UIViewController {
         // same offset points at different words: remember the reader's place before it does.
         if let measuredWidth, measuredWidth != view.bounds.width, !textView.isTracking, !textView.isDecelerating {
             placeBeforeReflow = textView.readingPlace()
+        } else if view.bounds.height < textView.bounds.height, textView.isFirstResponder, !textView.isTracking,
+            !textView.isDecelerating, let end = textView.selectedTextRange?.end,
+            textView.bounds.intersects(textView.caretRect(for: end))
+        {
+            // The format bar, a picker or a notice took room at the bottom: a caret that was on
+            // screen stays there. One the user scrolled away from is left alone.
+            placeBeforeReflow = .caret
         }
     }
 

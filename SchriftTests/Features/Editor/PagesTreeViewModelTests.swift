@@ -246,6 +246,22 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
     }
 
+    /// A link-access change made in the Share sheet reaches the Mac sidebar's subpage rows without
+    /// another page being opened.
+    func testTheSidebarTreeFollowsAChangeMadeElsewhere() async {
+        let (tree, coordinator, _, _) = makeLocalRootViewModel()
+        tree.followLandedSaves()
+        let before = Self.listFixture([(createdID, "Notes")])
+        let after = Self.listFixture([(createdID, "Notes, shared")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: before, error: nil) }
+        await tree.toggle(document(childID, title: "Parent", numchild: 1))
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: after, error: nil) }
+
+        coordinator.announceListsOutdatedByLandedSave()
+
+        await waitUntil { tree.rows(under: childID).map(\.document.title) == ["Notes, shared"] }
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall
@@ -503,17 +519,13 @@ final class PagesTreeViewModelTests: XCTestCase {
             "the stale snapshot must not overwrite the level the create added to")
     }
 
-    /// The mutation stamp defends an append we actually made. Bumping it on a
-    /// create that *declined* to append (unknown level) would block the in-flight
-    /// fetch too — and then neither writer fills the level, so a document that
-    /// just got its first child reads as "No subpages yet".
+    /// A create into a level that is still loading: the answer on its way predates the new page, so
+    /// it is dropped and the level asked for again. A bump of the mutation stamp alone would drop it
+    /// with nothing to follow, and the level would read as "No subpages yet".
     ///
     /// Gated for the same reason as its sibling above: the create must resolve into an
-    /// **unknown** level, which is only true while the fetch is still held. Timed, a
-    /// runner that delivered the GET first made the level known, the create appended to
-    /// it, and the assertion saw `[childID, createdID]` — a failure with nothing behind
-    /// it but load.
-    func testACreateIntoAnUnknownLevelStillLetsTheFetchLand() async {
+    /// **unknown** level, which is only true while the fetch is still held.
+    func testACreateIntoALoadingLevelFetchesItAgain() async {
         let (viewModel, cache) = makeViewModel()
         let log = RequestRecorder()
         let coldSnapshot = MockURLProtocol.ResponseGate()
@@ -523,6 +535,11 @@ final class PagesTreeViewModelTests: XCTestCase {
                 return .init(
                     statusCode: 201, headers: [:],
                     body: Data(Self.documentFixture(id: createdID, title: "Untitled subpage").utf8), error: nil)
+            }
+            guard log.count(ofMethod: "POST") == 0 else {
+                return .init(
+                    statusCode: 200, headers: [:],
+                    body: Self.listFixture([(childID, "From the server"), (createdID, "Untitled subpage")]), error: nil)
             }
             return .init(
                 statusCode: 200, headers: [:], body: Self.listFixture([(childID, "From the server")]), error: nil,
@@ -536,10 +553,8 @@ final class PagesTreeViewModelTests: XCTestCase {
         coldSnapshot.open()
         await coldLoad
 
-        XCTAssertEqual(
-            viewModel.rows.map(\.document.id), [childID],
-            "the level is populated from the server rather than left unknown")
-        XCTAssertNotNil(cache.children(for: rootID))
+        XCTAssertEqual(viewModel.rows.map(\.document.id), [childID, createdID], "the new page is in its level")
+        XCTAssertEqual(cache.children(for: rootID)?.map(\.id), [childID, createdID])
     }
 
     /// The view model outlives the drawer (it is `@State` on the editor), so a

@@ -116,6 +116,7 @@ final class PagesTreeViewModel {
     private var gainedChildren: Set<UUID> = []
     /// Levels asked to `reload` while a fetch was already in flight; fetched again when it lands.
     private var pendingReloads: Set<UUID> = []
+    @ObservationIgnored private var landedSaveReload: Task<Void, Never>?
 
     /// The chain above the open page, highest first, as `documents/{id}/tree/` gave it. Empty
     /// whenever the drawer is rooted at the open page instead of drawing the whole tree: no tree
@@ -342,15 +343,33 @@ final class PagesTreeViewModel {
         for parentID in expanded { await load(parentID: parentID) }
     }
 
+    /// Keeps the Mac sidebar's subpage rows (their link-access glyph above all) current with changes
+    /// that land elsewhere, as Home and Shared do for their lists. The drawer reloads when it opens.
+    func followLandedSaves() {
+        saveCoordinator?.observeListsOutdatedByLandedSave(self) { [weak self] in
+            guard let self else { return }
+            // One reload for a burst, as Home does.
+            self.landedSaveReload?.cancel()
+            self.landedSaveReload = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, let self else { return }
+                for parentID in self.expanded { await self.reload(parentID: parentID) }
+            }
+        }
+    }
+
     /// Refetches one level, e.g. after `addPage` under a level that was never loaded.
     func reload(parentID: UUID) async {
-        // A fetch in flight predates whatever prompted this: its answer is discarded (or a failed
-        // refetch would find a stale level and stay silent) and the level is fetched again.
-        if loading.contains(parentID) {
-            pendingReloads.insert(parentID)
-            mutations[parentID, default: 0] += 1
-        }
+        refetchIfLoading(parentID)
         await load(parentID: parentID)
+    }
+
+    /// A fetch in flight predates whatever prompted this: its answer is discarded (or a failed
+    /// refetch would find a stale level and stay silent) and `load` fetches the level again.
+    private func refetchIfLoading(_ parentID: UUID) {
+        guard loading.contains(parentID) else { return }
+        pendingReloads.insert(parentID)
+        mutations[parentID, default: 0] += 1
     }
 
     /// The loaded levels with this device's own unsynced pages folded in, at **read** time.
@@ -676,14 +695,13 @@ final class PagesTreeViewModel {
             cache.save(
                 updated.filter { saveCoordinator?.isPendingCreate(documentID: $0.id) != true },
                 for: parent)
-            // Bumped *here*, not on every create: the stamp exists to defend an
-            // append we actually made. Bumping it when we declined to append
-            // would block the in-flight fetch as well, and then neither writer
-            // fills the level — it stays unknown, and the drawer says "no
-            // subpages" about a document that just got one.
             mutations[parent, default: 0] += 1
         } else {
             gainedChildren.insert(parent)
+            // An answer already on its way may predate the new page: ask again rather than show, and
+            // cache, a level without it. Never a bump alone: then nothing would fill the level.
+            refetchIfLoading(parent)
+            treeEdits += 1
         }
         createErrorKey = nil
         return child

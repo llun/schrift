@@ -397,7 +397,7 @@ extension NativeTextView {
             guard let fragment = layout.textLayoutFragment(for: location) else { return false }
             let top = -adjustedContentInset.top
             let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
-            let y = min(max(fragment.layoutFragmentFrame.minY + textContainerInset.top + top, top), bottom)
+            let y = min(max(fragment.layoutFragmentFrame.minY + textContainerInset.top - visibleTopInset, top), bottom)
             if abs(contentOffset.y - y) < 0.5 { break }
             setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: false)
             layoutIfNeeded()
@@ -408,7 +408,7 @@ extension NativeTextView {
     /// The block whose fragment is at the top edge of the visible text.
     func topVisibleBlockID() -> String? {
         guard let layout = textLayoutManager else { return nil }
-        let y = max(0, contentOffset.y + adjustedContentInset.top - textContainerInset.top + 1)
+        let y = max(0, contentOffset.y + visibleTopInset - textContainerInset.top + 1)
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
     }
 

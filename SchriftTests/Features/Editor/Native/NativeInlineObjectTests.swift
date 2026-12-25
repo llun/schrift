@@ -1897,14 +1897,16 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             "inactive cell chip must clamp to column width (\(maxContentWidth)pt), not 320pt fallback")
     }
 
-    func testS1AccessibilityValueCapsAtTenThousandUTF16WithEllipsis() async throws {
-        // 1. Long plain text (> 10_000 UTF-16) truncates at 10_000 + "…".
-        let longText = String(repeating: "a", count: 10_000 + 5_000)
+    func testS1AccessibilityValueIsCappedWithEllipsisFarPastALongDocument() async throws {
+        let cap = NativeTextView.maxAccessibilityValueUTF16
+        XCTAssertGreaterThanOrEqual(cap, 200_000, "VoiceOver loses whatever lies past the cap")
+        // 1. Long plain text truncates at the cap + "…".
+        let longText = String(repeating: "a", count: cap + 5_000)
         let plainHarness = try await makeHarness([paragraph("p-long", longText)])
         addTeardownBlock { await plainHarness.close() }
         try host(plainHarness.view)
         let plainValue = try XCTUnwrap(plainHarness.view.accessibilityValue)
-        XCTAssertEqual(plainValue.utf16.count, 10_000 + 1)
+        XCTAssertEqual(plainValue.utf16.count, cap + 1)
         XCTAssertTrue(plainValue.hasSuffix("…"))
 
         // 2. Long run of repeated inline chips caps safely without iterating unboundedly.
@@ -1913,13 +1915,13 @@ final class NativeInlineObjectTests: NativeEditingTestCase {
             var after: YItem?
             try insertContainer(
                 tx, into: group, after: &after, id: "p-chips", node: "paragraph",
-                children: Array(repeating: .inline(.math(source: "x^2")), count: chipCount))
+                children: Array(repeating: .inline(.math(source: String(repeating: "x", count: 70))), count: chipCount))
         }
         let chipHarness = try await makeHarness(state: manyChipsState)
         addTeardownBlock { await chipHarness.close() }
         try host(chipHarness.view)
         let chipValue = try XCTUnwrap(chipHarness.view.accessibilityValue)
-        XCTAssertLessThanOrEqual(chipValue.utf16.count, 10_000 + 1)
+        XCTAssertLessThanOrEqual(chipValue.utf16.count, cap + 1)
         XCTAssertTrue(chipValue.hasSuffix("…"))
     }
 

@@ -15,9 +15,11 @@ func makeSidebarPageTree(
     client: DocsAPIClient, saveCoordinator: DocumentSaveCoordinator?, signedInUser: SignedInUserStore,
     availability: OnlineAvailability
 ) -> PagesTreeViewModel {
-    PagesTreeViewModel(
+    let tree = PagesTreeViewModel(
         rootID: UUID(), client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser,
         availability: availability)
+    tree.followLandedSaves()
+    return tree
 }
 
 /// The arrow beside a list row or a subpage row. Clear space of the same width when there is

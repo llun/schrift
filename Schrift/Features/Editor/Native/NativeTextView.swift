@@ -507,7 +507,9 @@ final class NativeTextView: UITextView {
     /// delegate that draws block chrome (PR05b).
     private(set) var blockControls: NativeBlockControls!
 
-    static let maxAccessibilityValueUTF16 = 10_000
+    /// Far past any page a person reads (some 35,000 words): VoiceOver reads this value, so text past
+    /// the cap is lost to it.
+    static let maxAccessibilityValueUTF16 = 200_000
 
     /// VoiceOver reads the text without a folded toggle's children, which
     /// layout also leaves out (PR06b). With nothing folded, the whole text.
@@ -1022,11 +1024,12 @@ final class NativeTextView: UITextView {
     /// short page the text between them looked a few lines tall, so each
     /// keystroke scrolled to fit the caret, then the taller selection rect,
     /// and back again. Only the safe-area part of the inset covers the text.
+    /// The line keeps `restore(.caret)`'s margin, or the format bar's edge cuts its selection.
     override func scrollRectToVisible(_ rect: CGRect, animated: Bool) {
         guard isScrollEnabled, contentInset.top != 0 || contentInset.bottom != 0 else {
             return super.scrollRectToVisible(rect, animated: animated)
         }
-        guard let y = Self.revealOffset(for: rect, in: self) else { return }
+        guard let y = Self.revealOffset(for: rect.insetBy(dx: 0, dy: -DocsSpacing.spaceBase), in: self) else { return }
         setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: animated)
     }
 
