@@ -35,6 +35,9 @@ public final class ReplicaSaveAdapter {
     /// (acknowledged local or integrated remote). Unsent outbox segments are
     /// retained by compaction, so they never count toward it.
     public nonisolated static let compactionJournalThreshold = 64
+    /// Raw update bytes joined into one PATCH: about 2,000 keystrokes, while still small enough
+    /// (87 KB as Base64) for a slow connection and a server's default body limit.
+    nonisolated static let requestByteLimit = 64 * 1024
 
     public let scope: ReplicaScope
     private let store: ReplicaStore
@@ -105,6 +108,22 @@ public final class ReplicaSaveAdapter {
         return NativeBlockProjection.lossyMarkdownShadow(doc, interlinkingOrigin: interlinkingOrigin)
     }
 
+    /// The replica without its unsent edits: the body the server holds if nobody else wrote.
+    /// A save that failed partway leaves the server there, matching neither the draft nor its
+    /// baseline. Nil once a checkpoint folds an unsent edit in; the caller then asks, as for any
+    /// server body it cannot explain.
+    public func confirmedMarkdown() -> String? {
+        guard let restored = try? restoreVerified() else { return nil }
+        let manifest = restored.manifest
+        guard let firstUnsent = manifest.outbox.first, firstUnsent > manifest.checkpointSequence else { return nil }
+        let unsent = Set(manifest.outbox)
+        let sequences = manifest.journal.map(\.sequence).filter { $0 > manifest.checkpointSequence }
+        let confirmed = zip(sequences, restored.updates).filter { !unsent.contains($0.0) }.map(\.1)
+        return try? Self.projectedMarkdown(
+            ReplicaRestore(manifest: manifest, checkpoint: restored.checkpoint, updates: confirmed),
+            interlinkingOrigin: scope.serverOrigin)
+    }
+
     public func isCurrent(_ request: ReplicaSaveRequest) -> Bool {
         guard let restored = try? store.restore(for: scope) else { return false }
         return restored.manifest.generation == request.reference.generation
@@ -140,9 +159,10 @@ public final class ReplicaSaveAdapter {
         }
     }
 
-    /// Confirmation of every body PATCH precedes the durable acknowledgment,
-    /// then the caller attempts title. A partial batch is retained in full and
-    /// retried idempotently. Delete-only bytes are never inferred from a vector.
+    /// The journaled edits, joined into as few PATCHes as `requestByteLimit` allows.
+    /// Confirmation of each PATCH precedes the durable acknowledgment of the edits it
+    /// carried; a failure keeps the rest for the next try. The caller attempts title
+    /// after the last. Delete-only bytes are never inferred from a vector.
     public func saveBody(_ request: ReplicaSaveRequest, client: DocsAPIClient) async throws {
         guard client.serverOrigin == scope.serverOrigin, request.reference.scope == scope,
             let restored = try store.restore(for: scope),
@@ -155,11 +175,15 @@ public final class ReplicaSaveAdapter {
         }
         guard try await client.currentUser().id == scope.ownerUserID else { throw DocsAPIError.forbidden }
         if let batch = request.batch {
-            for update in batch.updates {
+            for request in batch.requests(
+                after: restored.manifest.httpAcknowledgedThrough, byteLimit: Self.requestByteLimit)
+            {
                 try await client.applyCollaborationYDocUpdate(
-                    documentID: scope.documentID, org: scope.org, update: update)
+                    documentID: scope.documentID, org: scope.org, update: request.update)
+                try store.acknowledge(request.part)
             }
-            try store.acknowledge(batch)
+            // Not after a failure partway: a checkpoint would fold the unsent rest in, and
+            // `confirmedMarkdown` could no longer tell it from what the server has.
             compactIfNeeded()
         }
     }

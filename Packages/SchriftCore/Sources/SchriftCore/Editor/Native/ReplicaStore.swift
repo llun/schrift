@@ -828,7 +828,8 @@ public final class ReplicaStore: Sendable {
         }
         guard !remaining.isEmpty else { return }
         let entries = Dictionary(uniqueKeysWithValues: manifest.journal.map { ($0.sequence, $0) })
-        for (sequence, update) in zip(batch.sequences, batch.updates) where remaining.contains(sequence) {
+        for (sequence, update) in zip(batch.sequences, batch.updates)
+        where sequence > manifest.httpAcknowledgedThrough {
             guard let entry = entries[sequence], try readPayload(entry.file, for: batch.scope) == update else {
                 throw ReplicaStoreError.invalidAcknowledgment
             }
