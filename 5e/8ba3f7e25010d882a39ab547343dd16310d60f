@@ -1,0 +1,121 @@
+Schrift/Features/Shared/SharedScreen.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 285-288
+  s_7eb763542eb580::t_ae31537926736f 284
+Schrift/Features/Options/OptionsViewModel.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 97-99
+  s_7eb763542eb580::t_2c0648021c3f3c 42-44,56-57,61,93-96,100
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 147,3836,4690-4691
+  s_7eb763542eb580::t_3cb60154ff09bb 1809-1811
+  s_7eb763542eb580::t_76dc33e3e58bfe 4644,4692
+  s_7eb763542eb580::t_d0d028ec788416 117-119,505,553,3356-3357,3642-3643,3801-3802,4693,4846-4848
+Schrift/Features/Editor/PagesTreeViewModel.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 332-338
+Schrift/Features/Editor/Native/NativeTextSurface.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 610-625
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 171
+Schrift/Features/Home/DocumentListView.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 197-200
+  s_7eb763542eb580::t_3cb60154ff09bb 196
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 490-491
+  s_7eb763542eb580::t_dfdb2a899de32d 454-456
+SchriftTests/Features/Editor/PagesTreeViewModelTests.swift
+  s_7eb763542eb580::t_ae31537926736f 1195-1197
+Schrift/Features/Documents/DocumentActions.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 89-93
+SchriftTests/Features/Editor/DocumentSaveCoordinatorMoveTests.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 159-166
+docs/repository-layout.md
+  s_7eb763542eb580::t_8ffa1a4648204e 65
+Schrift/Features/Search/SearchScreen.swift
+  s_7eb763542eb580::t_5194b3cbaf1a4c 62-65
+SchriftTests/Features/Editor/DocumentSaveCoordinatorReplayTests.swift
+  s_7eb763542eb580::t_8ffe8f41a2317b 19-21,27-28
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 165
+docs/architecture.md
+  s_7eb763542eb580::t_3cb60154ff09bb 1248-1249
+  s_7eb763542eb580::t_180214c56ac160 2061-2062
+docs/standards/editor-save.md
+  s_7eb763542eb580::t_ae31537926736f 13-14
+  s_7eb763542eb580::t_dcbf195d164857 3-4,772-776
+SchriftTests/Features/Editor/Native/NativeNavigationTests.swift
+  s_7eb763542eb580::t_8728b6b7d3450d 1,257-258
+  s_7eb763542eb580::t_8ffe8f41a2317b 304-306
+  s_7eb763542eb580::t_ae31537926736f 248-256,259-303,307-330
+docs/standards/persistence.md
+  s_7eb763542eb580::t_ae31537926736f 384-385
+  s_7eb763542eb580::t_81316c314e9946 376-383,386-391
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 173
+Schrift/Features/Editor/Native/NativeDocumentNavigation.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 350-360
+Schrift/Features/Editor/Native/NativeEditorView.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 23-25,470-473,476
+  s_7eb763542eb580::t_8728b6b7d3450d 474-475
+  s_7eb763542eb580::t_24901258537d04 674-680
+SchriftTests/Features/Editor/HideCompletedStoreTests.swift
+  s_7eb763542eb580::t_ae31537926736f 7
+  s_7eb763542eb580::t_c5bc566469ee58 1-6,8-189
+Schrift/Features/Editor/DeleteConfirmationAlert.swift
+  s_7eb763542eb580::t_3cb60154ff09bb 31-33,37,49-52,72,77-78
+  s_7eb763542eb580::t_27406574bec599 3-16,29-30
+SchriftTests/Features/Editor/DocumentSaveCoordinatorCreateTests.swift
+  s_7eb763542eb580::t_ae31537926736f 817,829-831,837-839
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_1f11e8ffcb0e14::t_89b017a2f58fdc 166-169
+Schrift/App/RootView.swift
+  s_1f11e8ffcb0e14::t_5a9899f21671ca 524-525
+Schrift/Features/Options/OptionsPresentations.swift
+  s_1f11e8ffcb0e14::t_c77a22f208bd1a 71-77
+SchriftTests/Features/Editor/DeleteConfirmationMessageTests.swift
+  s_7eb763542eb580::t_fcf2ad8acd8eae 1-30
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_7eb763542eb580::t_23444d5adbcdfa 167
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_7eb763542eb580::t_b12f631168975f 171
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_7eb763542eb580::t_fa41226a4b0372 170
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_7eb763542eb580::t_076e42559e5b47 169
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_7eb763542eb580::t_25d747f12ecc78 169
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_7eb763542eb580::t_95fd8e641d4b26 177
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_7eb763542eb580::t_04157a550095ea 163
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_7eb763542eb580::t_78f839d0f796e8 163
+Schrift/Features/Editor/HideCompletedStore.swift
+  s_7eb763542eb580::t_b860feca4aca65 1-132
+SchriftTests/Features/Options/OptionsViewModelTests.swift
+  s_7eb763542eb580::t_76e1799d1f4176 441-496
+docs/design-system.md
+  s_7eb763542eb580::t_108bff0b93c948 560-561
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e8ba3f7e25010d882a39ab547343dd16310d60f",
+  "prompts": {},
+  "sessions": {
+    "s_1f11e8ffcb0e14": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "460d5482-06d5-40f1-a241-a2878f0cab4b",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
