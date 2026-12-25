@@ -1061,9 +1061,9 @@ final class NativeTextView: UITextView {
         blockControls?.completeAspectRatioRefresh(anchor)
         blockControls?.layoutControls()
         blockDragController?.textViewDidLayout()
-        // Under the collaborators' cursors: the find tint, then the carets over it (B4).
+        // Under the collaborators' cursors: the find tints, then the carets over them.
         if let blockControls { findHighlightView.tint = blockControls.color(\.brandFill) }
-        findHighlightView.layout(range: findHighlight, in: self)
+        findHighlightView.layout(highlights: findHighlights, in: self)
         // After the viewport settled: collaborators' cursors on screen (PR10).
         cursorOverlay.layout(in: self)
         chipAccessibilityOverlay.frame = bounds
@@ -1215,12 +1215,12 @@ final class NativeTextView: UITextView {
 
     /// Collaborators' cursors (PR10), painted over the text, never touched.
     let cursorOverlay = NativeCursorOverlay()
-    /// The word find stepped to (B4), painted over the text, never touched. `findHighlight` is
-    /// its range in document offsets; nil draws nothing.
+    /// Every find match on screen, painted over the text, never touched. `findHighlights` holds
+    /// sorted document-offset ranges and the current match index; `.empty` draws nothing.
     let findHighlightView = NativeFindHighlightView()
-    var findHighlight: NSRange? {
+    var findHighlights: NativeFindHighlights = .empty {
         didSet {
-            if findHighlight != oldValue { setNeedsLayout() }
+            if findHighlights != oldValue { setNeedsLayout() }
         }
     }
     /// Accessibility overlay exposing the visible chips a tap opens without

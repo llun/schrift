@@ -15,9 +15,9 @@ struct OutlineItem: Identifiable, Equatable, Sendable {
     let title: String
     /// The heading's block — the id the reading surface and the editing canvas both scroll by.
     let blockID: UUID
-    /// How many matching blocks sit in this heading's section, the heading itself included. A
-    /// section runs to the next heading of the same or a shallower level, so a parent counts the
-    /// matches under its sub-headings too. Zero while no query is active.
+    /// How many matches sit in this heading's section, the heading itself included. A section runs
+    /// to the next heading of the same or a shallower level, so a parent counts the matches under
+    /// its sub-headings too. Zero while no query is active.
     var matchCount: Int
 
     var id: UUID { blockID }
@@ -48,27 +48,103 @@ func outlinePlainText(of block: EditorBlock) -> String {
     }
 }
 
-/// The blocks that contain `query`, in document order.
-///
-/// Case- and diacritic-insensitive (`cafe` finds `Café`), and the query is trimmed. A blank query
-/// finds nothing rather than everything.
-func findMatchingBlockIDs(in blocks: [EditorBlock], query: String) -> [UUID] {
+/// A find match: the block, and where the query sits inside its displayed text.
+struct FindMatch: Hashable, Sendable {
+    let blockID: UUID
+    /// The query's range in the block's displayed text, in UTF-16 offsets.
+    let range: Range<Int>
+}
+
+/// What find asks the canvas to mark: every match in document order, and which one is current.
+struct FindHighlights: Equatable, Sendable {
+    let matches: [FindMatch]
+    let currentIndex: Int?
+
+    static let empty = FindHighlights(matches: [], currentIndex: nil)
+}
+
+/// Every non-overlapping occurrence of `query` in `text`, in UTF-16 offsets, matched the same way
+/// across find: case- and diacritic-insensitive, trimmed.
+func findMatchRanges(in text: String, query: String) -> [Range<Int>] {
     let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !needle.isEmpty else { return [] }
-    return blocks.compactMap { block in
-        outlinePlainText(of: block).range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-            ? block.id : nil
+    return findMatchRanges(in: text, needle: needle, limit: .max)
+}
+
+private func findMatchRanges(in text: String, needle: String, limit: Int) -> [Range<Int>] {
+    var ranges: [Range<Int>] = []
+    var searchStart = text.startIndex
+    var utf16Cursor = text.utf16.startIndex
+    var utf16Offset = 0
+    while ranges.count < limit, searchStart < text.endIndex,
+        let found = text.range(
+            of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: searchStart..<text.endIndex)
+    {
+        // Guard against zero-length matches (e.g. a bare combining mark under diacritic-insensitive
+        // search) so the loop always advances and never emits empty ranges.
+        guard found.lowerBound < found.upperBound else {
+            if found.lowerBound < text.endIndex {
+                searchStart = text.index(after: found.lowerBound)
+                continue
+            }
+            break
+        }
+        if let lower = found.lowerBound.samePosition(in: text.utf16),
+            let upper = found.upperBound.samePosition(in: text.utf16),
+            lower < upper
+        {
+            utf16Offset += text.utf16.distance(from: utf16Cursor, to: lower)
+            let start = utf16Offset
+            utf16Offset += text.utf16.distance(from: lower, to: upper)
+            let end = utf16Offset
+            utf16Cursor = upper
+            ranges.append(start..<end)
+        }
+        searchStart = found.upperBound
+    }
+    return ranges
+}
+
+/// Every non-overlapping occurrence of `query` across `blocks`, in document order.
+///
+/// Case- and diacritic-insensitive (`cafe` finds `Café`), and the query is trimmed. A blank query
+/// finds nothing rather than everything. A card block (table, media, source, column group — listed
+/// in `cardBlockIDs`, or an attachment leaf) stays one match because nothing inside it can be
+/// marked or scrolled to; prose and code blocks count every occurrence.
+func findMatches(
+    in blocks: [EditorBlock], query: String, cardBlockIDs: Set<UUID> = []
+) -> [FindMatch] {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !needle.isEmpty else { return [] }
+    var matches: [FindMatch] = []
+    for block in blocks {
+        let isCard = cardBlockIDs.contains(block.id) || isCardBlock(block)
+        let ranges = findMatchRanges(in: outlinePlainText(of: block), needle: needle, limit: isCard ? 1 : .max)
+        for range in ranges {
+            matches.append(FindMatch(blockID: block.id, range: range))
+        }
+    }
+    return matches
+}
+
+private func isCardBlock(_ block: EditorBlock) -> Bool {
+    switch block.kind {
+    case .attachment, .image, .divider:
+        return true
+    case .heading, .paragraph, .bulletItem, .numberedItem, .checklistItem, .quote, .codeBlock, .unknown:
+        return false
     }
 }
 
-/// The document's outline: its level 1...3 headings in order, each carrying how many of
-/// `matchingBlockIDs` fall in its section.
+/// The document's outline: its level 1...3 headings in order, each carrying how many of `matches`
+/// fall in its section.
 ///
 /// A heading with no text is not listed, but it still ends the section above it — the reader sees a
 /// gap there, so a match below it is not "in" the previous heading's section. Matches before the
 /// first heading belong to no section.
-func buildOutline(blocks: [EditorBlock], matchingBlockIDs: [UUID] = []) -> [OutlineItem] {
-    let matches = Set(matchingBlockIDs)
+func buildOutline(blocks: [EditorBlock], matches: [FindMatch] = []) -> [OutlineItem] {
+    var countsByBlock: [UUID: Int] = [:]
+    for match in matches { countsByBlock[match.blockID, default: 0] += 1 }
     var items: [OutlineItem] = []
     // Indices into `items` of the headings whose section is still open, shallowest first.
     var open: [Int] = []
@@ -81,43 +157,30 @@ func buildOutline(blocks: [EditorBlock], matchingBlockIDs: [UUID] = []) -> [Outl
                 open.append(items.count - 1)
             }
         }
-        if matches.contains(block.id) {
-            for index in open { items[index].matchCount += 1 }
+        if let count = countsByBlock[block.id] {
+            for index in open { items[index].matchCount += count }
         }
     }
     return items
 }
 
-/// A find match to tint in the text: the block, and where the query sits inside it.
-struct FindMatch: Equatable, Sendable {
-    let blockID: UUID
-    /// The query's range in the block's displayed text, in UTF-16 offsets.
-    let range: Range<Int>
-}
-
-/// Where `query` sits inside `text` (a block's displayed text): the first occurrence, in UTF-16
-/// offsets, matched the way the block match is — case- and diacritic-insensitive, trimmed.
-func findMatchRange(in text: String, query: String) -> Range<Int>? {
-    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !needle.isEmpty,
-        let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]),
-        let lower = found.lowerBound.samePosition(in: text.utf16),
-        let upper = found.upperBound.samePosition(in: text.utf16)
-    else { return nil }
-    return text.utf16.distance(
-        from: text.utf16.startIndex, to: lower)..<text.utf16.distance(from: text.utf16.startIndex, to: upper)
-}
-
-/// What the canvas tints while find is up: the query inside the block the stepper is on, or, while
-/// that block no longer matches (an edit changed it, or the step has not happened yet), the first
-/// block that does. Nil when nothing matches or the query is blank — nothing is highlighted.
-func findHighlight(in blocks: [EditorBlock], query: String, matching blockID: UUID?) -> FindMatch? {
-    let matches = findMatchingBlockIDs(in: blocks, query: query)
-    guard let current = blockID.flatMap({ matches.contains($0) ? $0 : nil }) ?? matches.first,
-        let block = blocks.first(where: { $0.id == current }),
-        let range = findMatchRange(in: outlinePlainText(of: block), query: query)
-    else { return nil }
-    return FindMatch(blockID: current, range: range)
+/// The index in `matches` for `current` after the document may have refreshed: exact match first,
+/// else the nearest occurrence in the same block (survives text shifting earlier in that block),
+/// else the first match, or nil when nothing matches.
+func resolvedMatchIndex(for current: FindMatch?, in matches: [FindMatch]) -> Int? {
+    guard !matches.isEmpty else { return nil }
+    guard let current else { return 0 }
+    if let exact = matches.firstIndex(of: current) { return exact }
+    if let nearest = matches.indices
+        .filter({ matches[$0].blockID == current.blockID })
+        .min(by: {
+            abs(matches[$0].range.lowerBound - current.range.lowerBound)
+                < abs(matches[$1].range.lowerBound - current.range.lowerBound)
+        })
+    {
+        return nearest
+    }
+    return 0
 }
 
 /// The index to land on after stepping `step` (+1 next, -1 previous) through `count` matches,

@@ -9,6 +9,8 @@ enum EditorScrollTarget: Hashable {
     case header
     /// Reading uses model block IDs; editing resolves them to native input row IDs.
     case block(UUID)
+    /// A find match: scrolls to the match's line inside its block when the block is long.
+    case match(FindMatch)
     /// The tap-to-append space below the last block.
     case trailer
 }

@@ -331,6 +331,7 @@ final class NativeEditorSession {
         }
         surface.onFoldChange = { [weak view, weak self] in
             view?.blockControls.foldDidChange()
+            self?.navigation.foldDidChange()
             self?.presentationRevision &+= 1
         }
     }
@@ -967,6 +968,8 @@ final class NativeEditorSession {
         // `surface.onFoldChange` advances `presentationRevision` when `changed` is true.
         let changed = surface.setChecklistPresentation(hidesCompleted: hidesCompleted, settlingIDs: settlingIDs)
         if changed, let place { textView.restore(place, surface: surface) }
+        // Even when the page looks the same: an item in a folded toggle was not drawn either way.
+        navigation.hiddenItemsChanged()
         return changed
     }
 
