@@ -1109,6 +1109,13 @@ final class NativeBlockDragControllerTests: NativeEditingTestCase {
 
         XCTAssertEqual(drag.cardBlockID(at: tblLocal), "tbl1")
         XCTAssertTrue(drag.canBeginCardLongPress(at: tblLocal), "table card must accept card long-press")
+
+        // A pointer over the table brings the handle there; the card still drags right beside it.
+        drag.handleHover(at: tblLocal)
+        XCTAssertEqual(drag.handleBlockID, "tbl1")
+        let beside = CGPoint(x: DocsSpacing.rowMinHeight - 1, y: drag.handleView.frame.midY)
+        XCTAssertFalse(drag.handleView.frame.contains(beside))
+        XCTAssertTrue(drag.canBeginCardLongPress(at: beside))
     }
 
     /// Finding #10: sliding left on a nested block un-nests it to depth 0 and one undo restores it.

@@ -1605,7 +1605,11 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
             textView.inputCoordinator?.canReorderBlocks == true,
             !isDragging
         else { return false }
-        if canBeginHandleLongPress(at: point) {
+        // The handle's own hold comes first, but only for a touch it took: a pointer beside the
+        // handle is not one (`shouldReceive`), and still drags the card.
+        if handleLongPressRecognizer.numberOfTouches > 0
+            || !handleView.isHidden && handleView.point(inside: textView.convert(point, to: handleView), with: nil)
+        {
             return false
         }
         guard let id = blockID(at: point, in: textView, surface: surface, cardsOnly: true),
