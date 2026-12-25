@@ -14,17 +14,12 @@ func shouldSyncOnScenePhase(_ phase: ScenePhase) -> Bool {
     phase == .active
 }
 
-/// Runs the foreground catch-up on an active edge: replay pending drafts, then passively
-/// reload Home if its freshness window has elapsed. Skips when signed out or offline.
+/// Coming back to the app: replay pending drafts, then quietly reload a Home list that is no
+/// longer fresh.
 @MainActor
-func handleForegroundReturn(
-    phase: ScenePhase,
-    isSignedIn: @MainActor () -> Bool,
-    homeViewModel: HomeViewModel
-) async {
-    guard shouldSyncOnScenePhase(phase), isSignedIn() else { return }
+func handleForegroundReturn(isSignedIn: @MainActor () -> Bool, homeViewModel: HomeViewModel) async {
     await homeViewModel.syncPendingDrafts()
-    guard isSignedIn(), !homeViewModel.availability.isOffline else { return }
+    guard isSignedIn() else { return }
     await homeViewModel.loadIfStale()
 }
 
@@ -431,14 +426,11 @@ private struct AuthenticatedHomeContainer: View {
             case .suspend: collaboration.suspend()
             case .ignore: break
             }
-            guard shouldSyncOnScenePhase(phase), sessionStore.isAuthenticated, !sessionStore.isSigningOut else {
-                return
-            }
+            guard shouldSyncOnScenePhase(phase) else { return }
             let homeViewModel = viewModel
             let sessionStore = sessionStore
             Task {
                 await handleForegroundReturn(
-                    phase: phase,
                     isSignedIn: { sessionStore.isAuthenticated && !sessionStore.isSigningOut },
                     homeViewModel: homeViewModel)
             }

@@ -133,9 +133,12 @@ final class DocumentChildrenClientTests: XCTestCase {
     func testListChildrenCapsAnEndlessNextLink() async throws {
         let log = RequestRecorder()
         let repeating = documentPageFixture([1], count: 9999, hasNext: true)
+        let last = documentPageFixture([1], count: 9999, hasNext: false)
         MockURLProtocol.stubHandler = { request in
             log.record(request)
-            return .init(statusCode: 200, headers: [:], body: repeating, error: nil)
+            // Ends eventually, so losing the cap fails the test instead of hanging it.
+            let isPastTheCap = log.count(ofMethod: "GET") > 2 * DocsAPIClient.maxFullListPages
+            return .init(statusCode: 200, headers: [:], body: isPastTheCap ? last : repeating, error: nil)
         }
 
         let children = try await makeClient().listChildren(documentID: parentID)

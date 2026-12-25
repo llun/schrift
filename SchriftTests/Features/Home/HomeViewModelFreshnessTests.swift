@@ -105,7 +105,7 @@ final class HomeViewModelFreshnessTests: HomeViewModelTestCase {
 
         // Fresh (< 30 s): foreground return does not refetch.
         clock = clock.addingTimeInterval(10)
-        await handleForegroundReturn(phase: .active, isSignedIn: { true }, homeViewModel: viewModel)
+        await handleForegroundReturn(isSignedIn: { true }, homeViewModel: viewModel)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "documents/"), afterFirst)
 
         // Stale (> 30 s): foreground return refetches passively (no spinner, existing error kept while in flight).
@@ -118,7 +118,7 @@ final class HomeViewModelFreshnessTests: HomeViewModelTestCase {
         }
         viewModel.errorKey = .home_error_load
         let returning = Task {
-            await handleForegroundReturn(phase: .active, isSignedIn: { true }, homeViewModel: viewModel)
+            await handleForegroundReturn(isSignedIn: { true }, homeViewModel: viewModel)
         }
         await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
         XCTAssertFalse(viewModel.isLoading, "passive foreground reload must not show a spinner over cached rows")
@@ -130,26 +130,24 @@ final class HomeViewModelFreshnessTests: HomeViewModelTestCase {
         XCTAssertEqual(viewModel.errorKey, .home_error_load)
     }
 
-    func testForegroundReturnSkipsWhenInactiveSignedOutOrOffline() async {
+    func testForegroundReturnSkipsWhenSignedOutOrOffline() async {
         let recorder = RequestRecorder()
         stubLists(recorder)
         let path = FakeNetworkPath(userDefaults: preferences)
         let viewModel = makeViewModel(
             signedInUser: makeSignedInUser(), availability: path.availability, now: { [unowned self] in self.clock })
 
-        await handleForegroundReturn(phase: .inactive, isSignedIn: { true }, homeViewModel: viewModel)
-        await handleForegroundReturn(phase: .background, isSignedIn: { true }, homeViewModel: viewModel)
-        await handleForegroundReturn(phase: .active, isSignedIn: { false }, homeViewModel: viewModel)
+        await handleForegroundReturn(isSignedIn: { false }, homeViewModel: viewModel)
 
         preferences.set(true, forKey: "schrift.workOffline")
         path.availability.preferencesChanged()
-        await handleForegroundReturn(phase: .active, isSignedIn: { true }, homeViewModel: viewModel)
+        await handleForegroundReturn(isSignedIn: { true }, homeViewModel: viewModel)
         preferences.set(false, forKey: "schrift.workOffline")
         path.availability.preferencesChanged()
 
         path.setSatisfied(false)
         await waitUntil { path.availability.isOffline }
-        await handleForegroundReturn(phase: .active, isSignedIn: { true }, homeViewModel: viewModel)
+        await handleForegroundReturn(isSignedIn: { true }, homeViewModel: viewModel)
 
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "documents/"), 0)
     }
