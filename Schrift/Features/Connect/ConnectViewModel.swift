@@ -95,9 +95,24 @@ final class ConnectViewModel {
         await handleLoginComplete(token: token, cookies: cookies, serverURL: serverURL)
     }
 
+    /// The login sheet's page could not load, so "Try again" reloads the same validated start URL
+    /// in a fresh web view without returning to the Connect screen.
+    var canRetryLoginPage: Bool {
+        isPresentingWebLogin && errorKey == .connect_error_login_page_failed
+    }
+
+    /// "Try again": reloads the same already-validated start URL in a fresh web view. Moving
+    /// `loginAttempt` on also makes late callbacks from the replaced web view stale.
+    func retryLoginPage() {
+        guard isPresentingWebLogin, pendingServerURL != nil else { return }
+        isLoadingLoginPage = true
+        errorKey = nil
+        loginAttempt += 1
+    }
+
     /// The hosted login's own progress. A page that fails to load — a mistyped host, a server
     /// that is down — never reaches the signed-in app, so the sheet says so instead of sitting
-    /// on nothing. A new load clears it; Cancel and Sign in is how to try again.
+    /// on nothing. A new load or "Try again" clears it.
     func loginDidProgress(attempt: Int, _ progress: WebLoginProgress) {
         guard isCurrentLogin(attempt) else { return }
         switch progress {
@@ -111,6 +126,7 @@ final class ConnectViewModel {
             errorKey = .connect_error_login_page_failed
         case .reachedServer:
             isLoadingLoginPage = false
+            errorKey = nil
         }
     }
 

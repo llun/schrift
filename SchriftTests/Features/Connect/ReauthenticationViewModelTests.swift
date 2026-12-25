@@ -99,8 +99,7 @@ final class ReauthenticationViewModelTests: XCTestCase {
     // MARK: - The sign-in page's own states
 
     /// A page that cannot load never reaches the signed-in app, so the sheet says so and offers
-    /// the same start URL again — unlike the first sign-in, there is no Connect screen behind it
-    /// to sign in from.
+    /// the same start URL again.
     func testAFailedPageLoadShowsTheErrorAndTryAgainLoadsItAgain() throws {
         let viewModel = try makeViewModel { _ in .init(statusCode: 200, headers: [:], body: Data(), error: nil) }
 

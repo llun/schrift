@@ -153,6 +153,8 @@ enum Strings_de {
         .connect_recent_servers: "Letzte Server",
         .connect_error_invalid_server: "Gib eine gültige Serveradresse ein.",
         .connect_error_sign_in_failed: "Die Anmeldung konnte nicht bestätigt werden. Bitte versuche es erneut.",
+        .connect_open_app_title: "Andere App öffnen?",
+        .connect_open_app_message: "Die Seite auf %@ möchte einen Link vom Typ „%@“ öffnen.",
         .connect_error_login_page_failed:
             "Die Anmeldeseite konnte nicht geladen werden. Prüfe die Serveradresse und versuche es erneut.",
 

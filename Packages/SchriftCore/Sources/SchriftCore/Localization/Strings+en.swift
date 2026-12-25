@@ -145,6 +145,8 @@ public enum Strings_en {
         .connect_recent_servers: "Recent servers",
         .connect_error_invalid_server: "Enter a valid server address.",
         .connect_error_sign_in_failed: "Sign-in couldn't be confirmed. Please try again.",
+        .connect_open_app_title: "Open another app?",
+        .connect_open_app_message: "The page at %@ wants to open a “%@” link.",
         .connect_error_login_page_failed: "Couldn't load the sign-in page. Check the server address and try again.",
 
         // Server support (Schrift requires Docs 6+)

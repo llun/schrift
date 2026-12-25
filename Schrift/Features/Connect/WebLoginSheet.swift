@@ -6,11 +6,13 @@ import SwiftUI
 ///
 /// Cancel and the swipe-down end the login; its view model answers a page that reports back
 /// afterwards as stale, so nothing is written or signed in. Both sheets say when the page is
-/// loading or failed to load; only the re-login one offers "Try again", since the first
-/// sign-in's Connect screen is still behind its sheet to sign in from again.
+/// loading or failed to load, and offer "Try again" beside the error to reload the same start
+/// URL in a fresh web view. Both ask before a tapped link opens another app.
 struct WebLoginSheet<Login: View>: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
+    @Environment(\.openURL) private var openURL
+    @State private var appLink: AppLinkRequest?
 
     private let title: L10nKey
     /// The app is finishing the login: a spinner, and no swipe-down, since the answer it is
@@ -23,7 +25,7 @@ struct WebLoginSheet<Login: View>: View {
     /// URL in a fresh web view.
     private let onRetry: (() -> Void)?
     private let onCancel: () -> Void
-    private let login: Login
+    private let login: (_ onAppLinkTap: @escaping @MainActor (AppLinkRequest?) -> Void) -> Login
 
     init(
         title: L10nKey,
@@ -32,7 +34,7 @@ struct WebLoginSheet<Login: View>: View {
         errorKey: L10nKey? = nil,
         onRetry: (() -> Void)? = nil,
         onCancel: @escaping () -> Void,
-        @ViewBuilder login: () -> Login
+        @ViewBuilder login: @escaping (_ onAppLinkTap: @escaping @MainActor (AppLinkRequest?) -> Void) -> Login
     ) {
         self.title = title
         self.isConfirming = isConfirming
@@ -40,7 +42,7 @@ struct WebLoginSheet<Login: View>: View {
         self.errorKey = errorKey
         self.onRetry = onRetry
         self.onCancel = onCancel
-        self.login = login()
+        self.login = login
     }
 
     var body: some View {
@@ -48,7 +50,8 @@ struct WebLoginSheet<Login: View>: View {
             ZStack {
                 // Shows through the web view until its first page (`LoginWebView`).
                 theme.colors.surfacePage
-                login
+                // A second tap waits for the answer to the first.
+                login { if appLink == nil || $0 == nil { appLink = $0 } }
 
                 if isConfirming || isLoadingPage {
                     ProgressView()
@@ -84,6 +87,16 @@ struct WebLoginSheet<Login: View>: View {
                         .keyboardShortcut(.cancelAction)
                 }
             }
+        }
+        .alert(
+            loc[.connect_open_app_title],
+            isPresented: Binding(get: { appLink != nil }, set: { if !$0 { appLink = nil } }),
+            presenting: appLink
+        ) { request in
+            Button(loc[.common_cancel], role: .cancel) {}
+            Button(loc[.native_media_open]) { openURL(request.url) }
+        } message: { request in
+            Text(loc.format(.connect_open_app_message, request.pageHost, request.url.scheme?.lowercased() ?? ""))
         }
         .interactiveDismissDisabled(isConfirming)
         .webLoginSheetSizing()

@@ -34,7 +34,7 @@ struct ReauthenticationSheetView: View {
             errorKey: viewModel.errorKey,
             onRetry: retryLoginPage,
             onCancel: onCancel
-        ) {
+        ) { onAppLinkTap in
             WebLoginView(
                 serverURL: viewModel.serverURL,
                 onCookiesWillChange: { viewModel.cookiesWillChange() },
@@ -46,7 +46,8 @@ struct ReauthenticationSheetView: View {
                         }
                     }
                 },
-                onProgress: { viewModel.loginDidProgress($0) }
+                onProgress: { viewModel.loginDidProgress($0) },
+                onAppLinkTap: onAppLinkTap
             )
             .id(viewModel.loadAttempt)
         }

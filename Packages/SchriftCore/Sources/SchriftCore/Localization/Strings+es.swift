@@ -151,6 +151,8 @@ enum Strings_es {
         .connect_recent_servers: "Servidores recientes",
         .connect_error_invalid_server: "Introduce una dirección de servidor válida.",
         .connect_error_sign_in_failed: "No se pudo confirmar el inicio de sesión. Inténtalo de nuevo.",
+        .connect_open_app_title: "¿Abrir otra app?",
+        .connect_open_app_message: "La página de %@ quiere abrir un enlace «%@».",
         .connect_error_login_page_failed:
             "No se pudo cargar la página de inicio de sesión. Comprueba la dirección del servidor e inténtalo de nuevo.",
 

@@ -37,10 +37,15 @@ struct WebLoginView: UIViewRepresentable {
     /// spinner and its error from it; the silent re-login uses it to decide when to stop waiting
     /// and hand over to the sheet, since a hidden login form can never be filled in.
     var onProgress: (@MainActor (WebLoginProgress) -> Void)? = nil
+    /// The person tapped a link to another app: the sheet asks before opening it. Called with nil
+    /// when the page it was tapped on is leaving, so its question goes too. No callback for the
+    /// hidden silent re-login, which nobody can tap.
+    var onAppLinkTap: (@MainActor (AppLinkRequest?) -> Void)? = nil
 
     func makeUIView(context: Context) -> WKWebView {
         let webView = makeLoginWebView()
         webView.navigationDelegate = context.coordinator
+        if onAppLinkTap != nil { context.coordinator.watchLinkTaps(in: webView) }
         webView.load(URLRequest(url: authenticationURL(server: serverURL)))
         return webView
     }
@@ -53,17 +58,19 @@ struct WebLoginView: UIViewRepresentable {
         uiView.stopLoading()
         // A callback still on its way must not report on the page that replaced this one.
         uiView.navigationDelegate = nil
+        uiView.configuration.userContentController.removeAllScriptMessageHandlers()
         coordinator.abandonCookieCapture()
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
             serverURL: serverURL, onLoginComplete: onLoginComplete, onProgress: onProgress,
-            onCookiesWillChange: onCookiesWillChange, onCookiesAbandoned: onCookiesAbandoned)
+            onCookiesWillChange: onCookiesWillChange, onCookiesAbandoned: onCookiesAbandoned,
+            onAppLinkTap: onAppLinkTap)
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         private let serverHost: String
         private let onLoginComplete: @MainActor (SignInGenerationClock.Token, [HTTPCookie]?) -> Void
         private let onProgress: (@MainActor (WebLoginProgress) -> Void)?
@@ -80,6 +87,11 @@ struct WebLoginView: UIViewRepresentable {
         /// Whether the app is currently active; a timeout firing while backgrounded/inactive
         /// restarts instead of failing a login that was merely suspended.
         private let isAppActive: @MainActor () -> Bool
+        private let onAppLinkTap: (@MainActor (AppLinkRequest?) -> Void)?
+        /// A new page is on its way: a tap still arriving is from the page it replaces.
+        private var isLeavingPage = false
+        /// Whether a page has been shown. Before one has, a load that ends leaves an empty sheet.
+        private var hasCommittedPage = false
         /// Latches the one-shot completion so the several navigation callbacks a
         /// single login produces report back exactly once.
         private var didComplete = false
@@ -98,7 +110,8 @@ struct WebLoginView: UIViewRepresentable {
                 WKWebsiteDataStore.default().httpCookieStore.getAllCookies($0)
             },
             cookieCaptureTimeout: Duration = .seconds(5),
-            isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+            isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
+            onAppLinkTap: (@MainActor (AppLinkRequest?) -> Void)? = nil
         ) {
             self.serverHost = serverURL.host ?? ""
             self.onLoginComplete = onLoginComplete
@@ -108,6 +121,7 @@ struct WebLoginView: UIViewRepresentable {
             self.captureCookies = captureCookies
             self.cookieCaptureTimeout = cookieCaptureTimeout
             self.isAppActive = isAppActive
+            self.onAppLinkTap = onAppLinkTap
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
@@ -116,6 +130,7 @@ struct WebLoginView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
             (webView as? LoginWebView)?.drawsPageBackground = true
+            handlePageShown()
             handleNavigation(to: webView.url)
         }
 
@@ -124,26 +139,107 @@ struct WebLoginView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            handleFailedNavigation(error: error)
+            handleFailedNavigation(error: error, isStillLoading: webView.isLoading)
         }
 
         func webView(
             _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
         ) {
-            handleFailedNavigation(error: error)
+            handleFailedNavigation(error: error, isStillLoading: webView.isLoading)
         }
 
         /// A new load began — a redirect target, a self-submitting form, the SPA moving on — so
         /// whatever page last looked stopped was not the end of the chain.
         func handleNavigationStarted() {
+            isLeavingPage = true
+            onAppLinkTap?(nil)
             report(.navigating)
         }
 
-        /// A load failed. One navigation merely *superseded* by the next (cancelled, or a frame
-        /// load interrupted by a policy change) is not a stop: the chain is still moving.
-        func handleFailedNavigation(error: Error) {
-            guard !isSupersededNavigationError(error) else { return }
+        func handlePageShown() {
+            isLeavingPage = false
+            hasCommittedPage = true
+        }
+
+        /// iOS ended the page's process, usually while another app was in front. WebKit reports no
+        /// failed load for it, only this, and the sheet would stay blank.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            handlePageLost()
+        }
+
+        func handlePageLost() {
+            isLeavingPage = false
+            hasCommittedPage = false
+            onAppLinkTap?(nil)
             report(.failed)
+        }
+
+        /// A load failed. One navigation merely *superseded* by the next (cancelled, or a frame
+        /// load interrupted by a policy change) is not a stop while the next is loading. With
+        /// nothing loading after it, the page already shown stays, or there is none to show.
+        func handleFailedNavigation(error: Error, isStillLoading: Bool) {
+            if !isStillLoading { isLeavingPage = false }
+            guard isSupersededNavigationError(error) else { return report(.failed) }
+            guard !isStillLoading else { return }
+            report(hasCommittedPage ? .stopped : .failed)
+        }
+
+        // MARK: - Links to other apps
+
+        func webView(
+            _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+        ) {
+            // A download has nowhere to go here, and allowing one would load the file over the page.
+            decisionHandler(
+                !navigationAction.shouldPerformDownload && staysInLoginPage(navigationAction.request.url)
+                    ? .allow : .cancel)
+        }
+
+        /// Reports the person's own taps on links. A navigation cannot say that: a script's
+        /// `link.click()`, and a redirect from a tapped web link, are both `.linkActivated`.
+        func watchLinkTaps(in webView: WKWebView) {
+            let content = webView.configuration.userContentController
+            content.addUserScript(
+                WKUserScript(
+                    source: Self.linkTapScript, injectionTime: .atDocumentStart, forMainFrameOnly: true,
+                    in: Self.linkTapWorld))
+            content.add(self, contentWorld: Self.linkTapWorld, name: Self.linkTapMessage)
+        }
+
+        /// Its own world, so the page's scripts can neither post the message nor change the listener.
+        static let linkTapWorld = WKContentWorld.world(name: "SchriftLinkTap")
+        static let linkTapMessage = "linkTap"
+        /// `isTrusted` is false for every click a script makes. The address is read before the
+        /// page's own handlers run, and used only if none of them cancelled the click.
+        static let linkTapScript = """
+            window.addEventListener('click', event => {
+              if (!event.isTrusted) return;
+              const link = event.composedPath().find(node => node.matches && node.matches('a[href], area[href]'));
+              if (!link) return;
+              const address = link.href;
+              setTimeout(() => {
+                if (!event.defaultPrevented) window.webkit.messageHandlers.linkTap.postMessage(address);
+              });
+            }, true);
+            """
+
+        func userContentController(
+            _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
+        ) {
+            let host = message.frameInfo.securityOrigin.host
+            // A page in another process can report its tap after the next page has replaced it.
+            guard message.frameInfo.isMainFrame, message.webView?.url?.host == host,
+                let address = message.body as? String
+            else { return }
+            handleLinkTap(address, onPageOf: host)
+        }
+
+        func handleLinkTap(_ address: String, onPageOf host: String) {
+            guard !didComplete, !isLeavingPage, isAppActive(), !host.isEmpty, let url = URL(string: address),
+                opensInAnotherApp(url)
+            else { return }
+            onAppLinkTap?(AppLinkRequest(url: url, pageHost: host))
         }
 
         /// A page finished loading. On the server host this is the same completion check as
@@ -314,4 +410,37 @@ func isSupersededNavigationError(_ error: Error) -> Bool {
     let error = error as NSError
     if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return true }
     return error.domain == "WebKitErrorDomain" && error.code == 102
+}
+
+/// Schemes the login page loads itself.
+private let loginPageSchemes: Set<String> = ["http", "https", "about", "blob", "data"]
+/// Schemes that run a script, reach a file, a file server or another computer, install an app or
+/// change the device's settings: refused everywhere. No list has them all, so the person is asked
+/// about any other.
+private let refusedLinkSchemes: Set<String> = [
+    "javascript", "applescript", "file", "shareddocuments", "ftp", "ftps", "sftp", "smb", "cifs", "afp", "nfs",
+    "nwnode", "dav", "davs", "webdav", "webdavs", "ssh", "telnet", "vnc", "rdp", "x-man-page", "itms",
+    "itmss", "itms-apps", "itms-appss", "itms-beta", "itms-services", "macappstore", "macappstores", "prefs",
+    "app-prefs", "x-apple.systempreferences", "app-settings", "settings-navigation", "shortcuts",
+    "shortcuts-production", "workflow", "ipp", "ipps", "daap",
+]
+
+/// A tapped link to another app, waiting for the person's yes. A page can lay such a link under
+/// any button, so the tap alone does not say they meant it.
+struct AppLinkRequest: Equatable {
+    let url: URL
+    /// The host of the page the link is on, which may not be the Docs server's.
+    let pageHost: String
+}
+
+/// Whether the login web view may load `url`. Any other scheme is refused there, however the
+/// navigation began.
+func staysInLoginPage(_ url: URL?) -> Bool {
+    url?.scheme.map { loginPageSchemes.contains($0.lowercased()) } ?? false
+}
+
+/// Whether a link the person tapped belongs to another app (`mailto:`, `otpauth:`).
+func opensInAnotherApp(_ url: URL) -> Bool {
+    guard let scheme = url.scheme?.lowercased() else { return false }
+    return !loginPageSchemes.contains(scheme) && !refusedLinkSchemes.contains(scheme)
 }

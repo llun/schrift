@@ -35,6 +35,17 @@ final class WebLoginViewTests: XCTestCase {
         XCTAssertEqual(webView.backgroundColor, .white)
     }
 
+    /// Nobody can tap the hidden silent re-login, so it never opens another app.
+    func testOnlyTheVisibleLoginsOpenAppLinks() throws {
+        let serverURL = try XCTUnwrap(URL(string: "https://docs.example.org"))
+        let sessionStore = SessionStore(
+            userDefaults: InMemoryUserDefaults(), keychain: FakeKeychainStore(), cookieStorage: FakeCookieStorage())
+        let silent = SilentReauthenticationView.makeWebLoginView(
+            viewModel: ReauthenticationViewModel(serverURL: serverURL, sessionStore: sessionStore),
+            attempt: SilentReauthenticationAttempt(escalate: {}), onAuthenticated: {})
+        XCTAssertNil(silent.onAppLinkTap)
+    }
+
     /// The Mac's Tab handler: skips hidden, disabled, inert and invisible fields, honours a
     /// positive `tabindex`, starts at the first field when nothing has focus, and wraps both ways.
     func testFocusStepScriptMovesThroughTheFormInTabOrder() async throws {

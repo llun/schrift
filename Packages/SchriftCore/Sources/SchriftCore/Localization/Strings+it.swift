@@ -149,6 +149,8 @@ enum Strings_it {
         .connect_recent_servers: "Server recenti",
         .connect_error_invalid_server: "Inserisci un indirizzo del server valido.",
         .connect_error_sign_in_failed: "Impossibile confermare l'accesso. Riprova.",
+        .connect_open_app_title: "Aprire un’altra app?",
+        .connect_open_app_message: "La pagina su %@ vuole aprire un link “%@”.",
         .connect_error_login_page_failed:
             "Impossibile caricare la pagina di accesso. Controlla l'indirizzo del server e riprova.",
 
