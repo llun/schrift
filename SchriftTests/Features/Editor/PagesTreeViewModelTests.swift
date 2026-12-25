@@ -439,6 +439,23 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertNil(cache.children(for: rootID), "and nothing is written to the shared cache")
     }
 
+    /// Home's row for the parent can still say it has no subpages: the delete question asks the coordinator too.
+    func testCreatingAPageOnlineIsRememberedOnItsParent() async {
+        let (viewModel, coordinator, _, _) = makeLocalRootViewModel()
+        let parent = UUID()
+        MockURLProtocol.stubHandler = { [createdID] _ in
+            .init(
+                statusCode: 201, headers: [:],
+                body: Data(Self.documentFixture(id: createdID, title: "").utf8), error: nil)
+        }
+        XCTAssertFalse(coordinator.hasReceivedSubpages(parent))
+
+        let created = await viewModel.addPage(under: parent)
+
+        XCTAssertEqual(created?.id, createdID)
+        XCTAssertTrue(coordinator.hasReceivedSubpages(parent))
+    }
+
     /// A page the drawer creates has no title either: the lists read a blank one as the
     /// localized "Untitled", as Home's new document does.
     func testCreatingAPageSendsNoTitle() async throws {

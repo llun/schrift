@@ -4691,6 +4691,9 @@ final class DocumentSaveCoordinator {
     /// before that still counts no subpages, and deleting it would take the new page too.
     func hasReceivedSubpages(_ documentID: UUID) -> Bool { receivedSubpages.contains(documentID) }
 
+    /// A subpage made straight on the server, without a local create: nothing else here hears of it.
+    func noteReceivedSubpage(of parentID: UUID) { receivedSubpages.insert(parentID) }
+
     /// Re-parent a document the server has never seen.
     ///
     /// Purely local, and that is the whole implementation: rewriting the record's `parentID`

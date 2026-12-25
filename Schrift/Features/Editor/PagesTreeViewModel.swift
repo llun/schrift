@@ -690,6 +690,7 @@ final class PagesTreeViewModel {
             createErrorKey = nil
             return local
         }
+        saveCoordinator?.noteReceivedSubpage(of: parent)
         expanded.insert(parent)
         // Only when the level is actually known (fetched or cached). Appending
         // to an unknown one would show — and durably cache — a fabricated
