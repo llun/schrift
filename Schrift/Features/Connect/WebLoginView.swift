@@ -164,6 +164,7 @@ struct WebLoginView: UIViewRepresentable {
         /// iOS ended the page's process, usually while another app was in front. WebKit reports no
         /// failed load for it, only this, and the sheet would stay blank.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            (webView as? LoginWebView)?.drawsPageBackground = false
             handlePageLost()
         }
 
@@ -229,7 +230,9 @@ struct WebLoginView: UIViewRepresentable {
         ) {
             let host = message.frameInfo.securityOrigin.host
             // A page in another process can report its tap after the next page has replaced it.
-            guard message.frameInfo.isMainFrame, message.webView?.url?.host == host,
+            // WebKit keeps an IPv6 address's brackets; `URL.host` drops them.
+            guard message.frameInfo.isMainFrame,
+                message.webView?.url?.host == host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")),
                 let address = message.body as? String
             else { return }
             handleLinkTap(address, onPageOf: host)
@@ -274,6 +277,7 @@ struct WebLoginView: UIViewRepresentable {
             // can give up on it in the gap between arriving and confirming.
             onProgress?(.reachedServer)
             didComplete = true
+            onAppLinkTap?(nil)
             // Before the cookie write, never after it (W1). The token is this login's alone:
             // only it may end the switch announced here.
             pendingToken = onCookiesWillChange()

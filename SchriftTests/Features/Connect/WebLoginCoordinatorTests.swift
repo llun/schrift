@@ -376,7 +376,8 @@ final class WebLoginCoordinatorTests: XCTestCase {
         isActive = true
         coordinator.handleNavigation(to: URL(string: "https://docs.llun.dev/home/"))
         coordinator.handleLinkTap("mailto:later@example.org", onPageOf: "idp.example.org")
-        XCTAssertEqual(asked, [help])
+        // The finished login withdraws the question, and nothing asks another.
+        XCTAssertEqual(asked, [help, nil])
     }
 
     /// A page can lay a link under a button and move on at the same tap: its question must not stay

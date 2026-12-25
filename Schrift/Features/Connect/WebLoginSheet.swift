@@ -70,7 +70,10 @@ struct WebLoginSheet<Login: View>: View {
                         if let onRetry {
                             DocsButton(
                                 title: loc[.common_try_again], variant: .secondary, size: .small,
-                                action: onRetry)
+                                action: {
+                                    appLink = nil
+                                    onRetry()
+                                })
                         }
                     }
                     .padding(DocsSpacing.spaceSM)
