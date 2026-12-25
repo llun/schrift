@@ -1,0 +1,21 @@
+SchriftTests/Features/Editor/Native/NativeBlockDragControllerTests.swift
+  s_7eb763542eb580::t_b672e2638d2a64 1112-1118
+Schrift/Features/Editor/Native/NativeBlockDragController.swift
+  s_7eb763542eb580::t_c102ccff8ee3d0 1608-1612
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82aca70ef983456f4c8e3cae490454aec6d4fbbf",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
