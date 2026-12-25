@@ -126,7 +126,7 @@ final class MockURLProtocolGateTests: XCTestCase {
     /// protocol thread ever reaches `gate.hold(item)`. The latch is what makes that
     /// interleaving benign.
     ///
-    /// Asserted through `waitUntil`, deliberately, so a broken latch fails here in 3s naming
+    /// Asserted through `waitUntil`, deliberately, so a broken latch fails here in 15s naming
     /// the latch. Asserting the status code alone would be inert: the request would hang, and
     /// 30s later the failsafe would fire and *itself* call `open()`, delivering the 204 — so
     /// the status assertion would pass, and the test would report "a gate was never opened",
@@ -337,7 +337,7 @@ final class MockURLProtocolGateTests: XCTestCase {
     /// code: the failsafe records its `XCTFail` and calls `open()` from the same main-queue
     /// block, so the release is queued **behind XCTest's issue recording**, whose cost is
     /// neither small nor bounded by anything here — measured at ~0.5s locally, and it
-    /// overran `waitUntil`'s 3s default on a cold CI runner (run 31889803157), which is how
+    /// overran `waitUntil`'s then 3s default on a cold CI runner (run 31889803157), which is how
     /// this was found. It is a liveness bound, not an ordering, and it costs nothing on a
     /// healthy run — the test measures ~0.6s.
     ///
