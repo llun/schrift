@@ -1,0 +1,72 @@
+Schrift/Features/Connect/ConnectViewModel.swift
+  s_7eb763542eb580::t_8827d5c53c2348 98-112,115
+  s_7eb763542eb580::t_0c2190a5f43cd2 129
+docs/architecture.md
+  s_7eb763542eb580::t_0c2190a5f43cd2 1803,1808
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 148-149
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+th.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 149-150
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+it.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 152-153
+SchriftTests/Features/Connect/ConnectViewModelTests.swift
+  s_7eb763542eb580::t_8827d5c53c2348 258-303
+Schrift/Features/Connect/WebLoginView.swift
+  s_7eb763542eb580::t_c9ba1401232a40 90,154-155,159-173,177-205,211,213-244,414-415
+  s_7eb763542eb580::t_0c2190a5f43cd2 40-43,48,61,68,206-209,212
+  s_7eb763542eb580::t_8827d5c53c2348 142
+  s_7eb763542eb580::t_17aff68d27d8d5 69,73,91-94,113-114,124,133,148,210,416-446
+SchriftTests/Features/Connect/WebLoginViewTests.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 38-48
+Schrift/Features/Connect/ReauthenticationSheetView.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 37,49-50
+Schrift/Features/Connect/ConnectView.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 87,98-99
+  s_7eb763542eb580::t_8827d5c53c2348 85,151-154
+  s_7eb763542eb580::t_1e5058ac364f69 155
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+sl.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 160-161
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+pt.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 152-153
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHant.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 147-148
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 142-143
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+de.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 156-157
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+fr.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 153-154
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+nl.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 154-155
+SchriftTests/Features/Connect/WebLoginCoordinatorTests.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 22,32-34,359,361-362,366-372,375,378-379,385-389,409-411,416
+  s_7eb763542eb580::t_c9ba1401232a40 312,317-319,324,326,328-329,332-335,337-340,342-345,347-348,350-356,363-364,380-384,390-394,396-408,412-415,417-419,434
+  s_7eb763542eb580::t_8827d5c53c2348 1,300,311,320-323,325,327,330-331,341,346,357,360,365,373-374,376-377,423,431
+  s_7eb763542eb580::t_c5906240966f20 21,336,349,358,395,420-422,424-430,432-433,435-457,468
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+zhHans.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 147-148
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+es.swift
+  s_7eb763542eb580::t_0c2190a5f43cd2 154-155
+Schrift/Features/Connect/WebLoginSheet.swift
+  s_7eb763542eb580::t_8827d5c53c2348 9
+  s_7eb763542eb580::t_0c2190a5f43cd2 10,14-15,28,37,45,53-54,91-98
+  s_7eb763542eb580::t_2f0a56dde252df 99-100
+SchriftTests/Features/Connect/ReauthenticationViewModelTests.swift
+  s_7eb763542eb580::t_22f26eb51fef6f 102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bca8c35324bf3963fbfcf4c5a5777236ae6c86c3",
+  "prompts": {},
+  "sessions": {
+    "s_7eb763542eb580": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eeec96c-c548-433c-a769-2c10215471c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
