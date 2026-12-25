@@ -284,7 +284,7 @@ final class DocumentPinCoordinator {
             let recentRow = recent.first { $0.id == completed.intent.documentID }
             var observed = completed.intent
             // Favorites membership proves true. Recent metadata can prove either bit;
-            // absence from two paginated first pages proves neither.
+            // absence from a capped list and a paginated feed proves neither.
             observed.isPinned = pinnedRow != nil ? true : (recentRow?.isFavorite ?? observed.isPinned)
             observed.row = pinnedRow ?? recentRow ?? observed.row
             observed.preservesCachedMembership = true

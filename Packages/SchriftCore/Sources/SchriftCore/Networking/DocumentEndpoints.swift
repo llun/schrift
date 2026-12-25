@@ -25,7 +25,7 @@ func documentsSearchPath(query: String, page: Int? = nil) -> String {
     return "documents/search/" + queryStringSuffix(items)
 }
 
-private func queryStringSuffix(_ items: [URLQueryItem]) -> String {
+func queryStringSuffix(_ items: [URLQueryItem]) -> String {
     guard !items.isEmpty else { return "" }
     var components = URLComponents()
     components.queryItems = items
@@ -84,7 +84,7 @@ extension DocsAPIClient {
         try await get("documents/\(documentID.uuidString.lowercased())/")
     }
 
-    public func favoriteDocuments() async throws -> PaginatedResponse<Document> {
+    public func favoriteDocuments() async throws -> [Document] {
         let path: String
         if let favoriteListPath {
             path = favoriteListPath
@@ -104,9 +104,11 @@ extension DocsAPIClient {
             path = favoriteDocumentsPath(serverVersion: config?.version) ?? "documents/favorite_list/"
         }
 
-        let page: PaginatedResponse<Document>
+        let resolvedPath: String
+        let firstPage: PaginatedResponse<Document>
         do {
-            page = try await get(path)
+            firstPage = try await get(paginatedCollectionPath(path, page: 1, pageSize: Self.fullListPageSize))
+            resolvedPath = path
         } catch let error as DocsAPIError where error == .notFound || error == .routeNotFound {
             // A collection GET has no document to delete. DRF may resolve an unregistered
             // action as a detail lookup and return a JSON 404, so both 404 forms qualify.
@@ -114,12 +116,11 @@ extension DocsAPIClient {
             // auth, permission, rate-limit, transport, decoding, and 5xx errors propagate.
             favoriteListPath = nil
             let alternate = path == "documents/favorites/" ? "documents/favorite_list/" : "documents/favorites/"
-            page = try await get(alternate)
-            favoriteListPath = alternate
-            return page
+            firstPage = try await get(paginatedCollectionPath(alternate, page: 1, pageSize: Self.fullListPageSize))
+            resolvedPath = alternate
         }
-        favoriteListPath = path
-        return page
+        favoriteListPath = resolvedPath
+        return try await allDocumentPages(at: resolvedPath, firstPage: firstPage)
     }
 
     public func searchDocuments(query: String, page: Int? = nil) async throws -> PaginatedResponse<Document> {

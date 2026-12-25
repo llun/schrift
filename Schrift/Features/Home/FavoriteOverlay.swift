@@ -26,9 +26,9 @@ func applyingFavoriteFlag(_ documents: [Document], documentID: UUID, isFavorite:
 /// deliberately *unfiltered*, so a pinned document is in both responses. Pinned wins, because it
 /// is the section the user asked for; Recent is the residue.
 ///
-/// **Keyed on membership, never on `isFavorite`.** The flag and the Pinned section can and do
-/// disagree: `favorite_list/` is paginated and Home consumes only `.results`, so a favorite past
-/// its first page is flagged `true` in the recents feed and simply absent from
+/// **Keyed on membership, never on `isFavorite`.** The flag and the Pinned section can still
+/// disagree: Pinned and Recent are fetched separately (a pin can land between them, or Pinned
+/// can hit its page cap), so a document flagged `true` in the recents feed can be absent from
 /// `pinnedDocuments`. Filtering on the flag would hide such a document from *both* sections;
 /// filtering on what Pinned actually renders can only ever move a row between them, never take
 /// it off the screen — and that is the property worth having, because every id removed here is
@@ -37,15 +37,15 @@ func applyingFavoriteFlag(_ documents: [Document], documentID: UUID, isFavorite:
 /// (Not, as an earlier draft of this comment claimed, because a cold start can leave the recents
 /// cache populated while the pinned one is missing: `savePinnedDocuments`' only caller is
 /// `load()`'s success path, which writes `saveRecentDocuments` on the next line, and nothing else
-/// fabricates either key — so that shape is unreachable. Pagination is the real mechanism.)
+/// fabricates either key — so that shape is unreachable.)
 ///
 /// **Why not fetch the feed with `isFavorite: false` instead.** Pinned documents would then be
 /// absent from `fetchedRecentDocuments` and its cache, so an unpin — which only removes the row
 /// from `pinnedDocuments` (see `applyFavoriteChange`) — would leave the document in no section
 /// at all until the next successful fetch. Filtering at read time keeps the hand-back instant.
 ///
-/// **Recent is topped up by paging, not by this filter.** Pinned is one page (`favoriteDocuments`);
-/// Recent loads its next page as its end row scrolls into view (`HomeViewModel.loadMoreRecent`),
+/// **Recent is topped up by paging, not by this filter.** Pinned loads every page up front
+/// (`favoriteDocuments`); Recent loads its next page as its end row scrolls into view (`HomeViewModel.loadMoreRecent`),
 /// and while a next page exists its section stands with only that row, so a user whose whole
 /// first page is pinned can still reach the documents after it. Related and deliberate: Recent no longer holds
 /// the pinned document edited two minutes ago, so the `-updated_at` section no longer shows

@@ -489,13 +489,13 @@ final class HomeViewModel {
         let availabilityToken = availability.token
         let marker = diagnostics?.marker()
         do {
-            async let pinnedPage = client.favoriteDocuments()
+            async let pinnedFetch = client.favoriteDocuments()
             async let recentPage = client.listDocuments(
                 isFavorite: nil,
                 isCreatorMe: nil,
                 ordering: "-updated_at"
             )
-            let fetchedPinned = try await pinnedPage.results
+            let fetchedPinned = try await pinnedFetch
             let recentResponse = try await recentPage
             guard generation == loadGeneration else { return }
             guard availability.permitsResponse(for: availabilityToken) else {
@@ -723,10 +723,10 @@ final class HomeViewModel {
         // is deliberately neither `@Observable` nor cached, so reading it registers no SwiftUI
         // dependency: learning the id un-hides this device's local rows in `recentDocuments` without
         // invalidating anything that would draw them. That is the same trap this function's own
-        // comment below describes for a migrated row — the reconnect and foreground edges call
-        // this and not `load()` — so it takes the same answer, inside the learning call so every
-        // caller gets it. Gated on having actually learned something, which is rare, rather than
-        // on having asked.
+        // comment below describes for a migrated row — the reconnect edge calls only this and
+        // foreground follows it with a freshness-gated `loadIfStale()` rather than `load()` — so
+        // it takes the same answer, inside the learning call so every caller gets it. Gated on
+        // having actually learned something, which is rare, rather than on having asked.
         //
         // It can therefore double up with the `onDocumentMigrated` load below when the identity
         // was unknown and the replay then migrates a create — both are generation-guarded and
@@ -737,10 +737,11 @@ final class HomeViewModel {
         // **A migrated document must not vanish from a live Home.** The replay drops the
         // record, so the local row is correctly withheld the instant it migrates — but the
         // *real* row only exists in `fetchedRecentDocuments`, which still holds the fetch from
-        // before the document was created. Nothing else reloads: the reconnect and foreground
-        // edges call this and not `load()`, `insertIntoListCaches` writes only the cache, and
-        // the list's own `.task` does not re-run on pop-back. So the user watches their
-        // document disappear from the screen, until a pull-to-refresh brings it back.
+        // before the document was created. Nothing else reloads unconditionally: the reconnect
+        // edge calls this and not `load()`, foreground's `loadIfStale()` skips inside its 30 s
+        // window, `insertIntoListCaches` writes only the cache, and the list's own `.task` does
+        // not re-run on pop-back. So the user watches their document disappear from the screen,
+        // until a pull-to-refresh brings it back.
         //
         // The refetch itself hangs off `onDocumentMigrated`, not off this call: two of the
         // four things that start a create pass never come through here (`recoverDrafts` at

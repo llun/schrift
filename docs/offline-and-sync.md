@@ -1540,8 +1540,8 @@ the network; but it lands in the mode where offline-created documents matter mos
 registers no SwiftUI dependency — learning the answer un-hides this device's local rows in
 `recentDocuments` without invalidating anything that would draw them, and
 `syncPendingDrafts` mutates no observable state of its own. This is the same trap that
-function's own comment already records for a migrated row ("the reconnect and foreground
-edges call this and not `load()`"), and it takes the same answer. The load is gated on
+function's own comment already records for a migrated row (the reconnect edge calls this and
+not `load()`, and foreground's `loadIfStale()` can skip), and it takes the same answer. The load is gated on
 having actually *learned* something rather than on having asked, so an ordinary reconnect
 costs nothing. `refresh()` needs no such gate: it calls `load()` next anyway.
 
@@ -1804,8 +1804,8 @@ recorded below rather than fixed here.
 **And a migrated document must not vanish from a live Home.** The replay drops the record,
 so the local row is correctly withheld the instant it migrates — but the *real* row exists
 only in the fetched array, which still holds the list from before the document was created.
-Nothing else reloads: `insertIntoListCaches` writes only the cache, and the list's own
-`.task` does not re-run on pop-back.
+Nothing else is sure to reload: `insertIntoListCaches` writes only the cache, the list's own
+`.task` does not re-run on pop-back, and a foreground return reloads only a stale list.
 
 **The refetch hangs off the migration, not off the triggers.** Pinning it to
 `HomeViewModel.syncPendingDrafts()` covered only two of the four things that start a create
@@ -2849,8 +2849,9 @@ Fresh Search, Shared and children reads reconcile changed flags for older Option
 They capture both account and pin revision before the read; old responses and account
 changes cannot replace newer scoped observations. All projections observe identity
 invalidation even if the account was unknown at their first render.
-Fresh favorites-page membership stays independent of metadata flags: a favorite beyond
-page one can remain in Recent, while absence from both pages cannot prove an unpin.
+Fresh pinned-list membership stays independent of metadata flags: the list and the feed are
+separate requests, so a favorite missing from the list can remain in Recent, and its absence
+cannot prove an unpin.
 A landed move records whether synthetic Recent fallback is allowed in the pin record,
 so an unpin cannot reinsert a filed row even after relaunch or an in-flight settlement.
 Real future feed rows remain authoritative, including servers that list subpages.
