@@ -65,6 +65,12 @@ final class ColumnEditorModel: Identifiable {
 
     var activeSession: NativeEditorSession? { columns.indices.contains(active) ? columns[active] : nil }
 
+    /// The shown column's caret in the window, for the Mac's slash menu.
+    var slashMenuAnchor: CGRect? {
+        guard let session = activeSession, let caret = session.input?.slashMenuCaretRect else { return nil }
+        return slashMenuAnchorOnScreen(caret, of: session.textView)
+    }
+
     /// Attaches every column of the group; nothing when the group is not
     /// familiar (the card stays the only view of it). Once per model: the
     /// presenter owns the model, so a screen's `.task` running again (a table
@@ -412,7 +418,8 @@ struct ColumnEditorScreen: View {
     var inlinePickerSource: NativeInlinePickerSource? = nil
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var onOpenSource: ((NativeSourceRequest) -> Void)? = nil
-    /// Where the Mac's slash menu opens, in the shown column's text view.
+    /// Where the Mac's slash menu opens, in the window: a scroll of the columns changes it even while
+    /// the column's own text view stays still, so the menu follows.
     @State private var slashMenuAnchor: CGRect?
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
@@ -506,18 +513,17 @@ struct ColumnEditorScreen: View {
             )
             .overlay(alignment: .topLeading) {
                 // The Mac's slash menu opens at the caret it was typed at, as the document's does (B14).
-                if DocsPlatform.isMac, let session = model.activeSession, let input = session.input,
+                if DocsPlatform.isMac, let input = model.activeSession?.input,
                     let slash = input.slashMenu, let anchor = slashMenuAnchor
                 {
                     SlashMenuAtCaret(input: input, slash: slash) { proxy in
                         let frame = proxy.frame(in: .global)
-                        return slashMenuAnchorOnScreen(anchor, of: session.textView)
-                            .offsetBy(dx: -frame.minX, dy: -frame.minY)
+                        return anchor.offsetBy(dx: -frame.minX, dy: -frame.minY)
                     }
                 }
             }
             .onChange(of: model.activeSession?.input?.slashMenuQuery) { _, query in
-                slashMenuAnchor = query == nil ? nil : model.activeSession?.input?.slashMenuCaretRect
+                slashMenuAnchor = query == nil ? nil : model.slashMenuAnchor
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -659,7 +665,7 @@ private struct ColumnTextHost: UIViewRepresentable {
     let documentTitle: (@MainActor (UUID) -> String?)?
     var onOpenDocument: ((UUID, String) -> Void)? = nil
     var onOpenSource: ((NativeSourceRequest) -> Void)? = nil
-    /// The shown column's caret, for the Mac's menu at it.
+    /// The shown column's caret in the window, for the Mac's menu at it.
     var onSlashMenuCaretChange: ((CGRect?) -> Void)? = nil
 
     func makeUIView(context: Context) -> ColumnTextContainer {
@@ -684,9 +690,9 @@ private struct ColumnTextHost: UIViewRepresentable {
             session.input?.serverOrigin = serverOrigin
             session.input?.mediaUploads = uploads
             session.input?.slashTitle = slashTitle
-            session.input?.onSlashMenuCaretChange = { [weak model, weak session, onSlashMenuCaretChange] rect in
+            session.input?.onSlashMenuCaretChange = { [weak model, weak session, onSlashMenuCaretChange] _ in
                 guard let session, model?.activeSession === session else { return }
-                onSlashMenuCaretChange?(rect)
+                onSlashMenuCaretChange?(model?.slashMenuAnchor)
             }
             session.textView.blockControls.observedUploads = uploads
             session.textView.blockControls.isOffline = isOffline

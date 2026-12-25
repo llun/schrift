@@ -209,8 +209,9 @@ struct HomeSplitView: View {
             // Not on the sidebar's button, which a hidden sidebar takes the key with. The iPad's
             // Shared tab creates nothing.
             if source == .documents {
-                NewDocumentShortcut(
-                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
+                PageShortcut(
+                    title: loc[.home_newdoc], key: "n", isEnabled: !viewModel.isCreatingDocument, action: createDocument
+                )
             }
         }
     }
@@ -455,15 +456,17 @@ func splitListVisibility(hadDocument: Bool, hasDocument: Bool) -> NavigationSpli
     return hadDocument ? nil : .automatic
 }
 
-/// ⌘N for the whole Documents tab, whether or not a New document button is on screen (a hidden
-/// sidebar and a pushed page both cover it). A zero-size control carries the key, as
-/// `DocumentFindShortcut` does. The Mac has its File menu's ⌘N.
-struct NewDocumentShortcut: View {
+/// A key for a command that acts on the page behind whatever covers it: ⌘N for the whole Documents
+/// tab, whether or not a New document button is on screen (a hidden sidebar and a pushed page both
+/// cover it), and ⌘R (`ReloadShortcut`). A zero-size control carries the key, as
+/// `DocumentFindShortcut` does. The Mac has its menus.
+struct PageShortcut: View {
     let title: String
+    let key: KeyEquivalent
     let isEnabled: Bool
     let action: () -> Void
 
-    /// Creating a page swaps the one on screen, so not from under anything that covers it.
+    /// Both change what is on screen, so not from under anything that covers it.
     @FocusedValue(\.sheetCoversWindow) private var sheetCoversWindow
     @FocusedValue(\.editorCoversDocument) private var editorCoversDocument
     @FocusedValue(\.documentPresentsOverPage) private var documentPresentsOverPage
@@ -479,12 +482,22 @@ struct NewDocumentShortcut: View {
             EmptyView()
         #else
             Button(title, action: action)
-                .keyboardShortcut("n", modifiers: .command)
+                .keyboardShortcut(key, modifiers: .command)
                 .disabled(!isEnabled || isCovered)
                 .frame(width: 0, height: 0)
                 .opacity(0)
                 .accessibilityHidden(true)
         #endif
+    }
+}
+
+/// ⌘R on iPad: the load the list on screen publishes, as the Mac's View > Reload runs it.
+struct ReloadShortcut: View {
+    @FocusedValue(\.reloadScreen) private var reloadScreen
+    @Environment(LocalizationStore.self) private var loc
+
+    var body: some View {
+        PageShortcut(title: loc[.mac_reload], key: "r", isEnabled: reloadScreen != nil) { reloadScreen?() }
     }
 }
 

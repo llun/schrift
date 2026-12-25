@@ -397,7 +397,7 @@ extension NativeTextView {
             guard let fragment = layout.textLayoutFragment(for: location) else { return false }
             let top = -adjustedContentInset.top
             let bottom = max(top, contentSize.height - bounds.height + adjustedContentInset.bottom)
-            let y = min(max(fragment.layoutFragmentFrame.minY + textContainerInset.top + top, top), bottom)
+            let y = min(max(fragment.layoutFragmentFrame.minY + textContainerInset.top - visibleTopInset, top), bottom)
             if abs(contentOffset.y - y) < 0.5 { break }
             setContentOffset(CGPoint(x: contentOffset.x, y: y), animated: false)
             layoutIfNeeded()
@@ -408,9 +408,15 @@ extension NativeTextView {
     /// The block whose fragment is at the top edge of the visible text.
     func topVisibleBlockID() -> String? {
         guard let layout = textLayoutManager else { return nil }
-        let y = max(0, contentOffset.y + adjustedContentInset.top - textContainerInset.top + 1)
+        let y = max(0, contentOffset.y + visibleTopInset - textContainerInset.top + 1)
         return (layout.textLayoutFragment(for: CGPoint(x: 0, y: y)) as? NativeBlockFragment)?.blockID
     }
+
+    /// `topVisibleBlockID`, but nil while the page's header is still in view: rows that hide then must
+    /// not scroll the title, or the control just tapped, away.
+    func readingBlockID() -> String? { showsPageHeader ? nil : topVisibleBlockID() }
+
+    private var showsPageHeader: Bool { contentOffset.y + visibleTopInset - textContainerInset.top < 0 }
 
     /// What the person is looking at, to hold still while a rotation, a resize, a text size or rows
     /// that appear re-lay the text: the caret while typing, else the words at the top of the screen.
@@ -425,7 +431,7 @@ extension NativeTextView {
     func readingPlace() -> ReadingPlace? {
         if isFirstResponder { return .caret }
         let y = contentOffset.y + visibleTopInset - textContainerInset.top
-        guard y >= 0, bounds.width > 0,
+        guard !showsPageHeader, bounds.width > 0,
             let fragment = textLayoutManager?.textLayoutFragment(for: CGPoint(x: 0, y: y + 1)) as? NativeBlockFragment,
             let blockID = fragment.blockID
         else { return nil }

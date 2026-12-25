@@ -724,4 +724,23 @@ final class ColumnLayoutTests: NativeEditingTestCase {
             textView.convert(visibleCaret, to: nil).minY, -590, accuracy: 0.5,
             "the bounds-space reading is the one 700 pt too high")
     }
+
+    /// Scrolling the columns moves the caret on screen while the column's own text view stays at
+    /// offset 0: the rect the menu follows must change, or SwiftUI never moves the menu.
+    func testTheSlashCaretOnScreenFollowsTheColumnsScrolling() async throws {
+        let (_, model) = try await editor(try fixture("two"))
+        let container = try container(model, size: CGSize(width: 390, height: 700), regular: false)
+        let textView = try XCTUnwrap(model.activeSession).textView
+        XCTAssertTrue(textView.becomeFirstResponder())
+        container.contentInset.top = 100
+        container.contentOffset.y = -100
+        container.layoutIfNeeded()
+        let before = try XCTUnwrap(model.slashMenuAnchor)
+
+        container.contentOffset.y = -40
+        container.layoutIfNeeded()
+
+        XCTAssertEqual(textView.contentOffset.y, 0, accuracy: 0.5)
+        XCTAssertEqual(try XCTUnwrap(model.slashMenuAnchor).minY, before.minY - 60, accuracy: 0.5)
+    }
 }

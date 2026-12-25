@@ -1614,8 +1614,9 @@ classic-editor fallback.
   notices stay above the keyboard's place. `slashMenuCaretRect` answers in the column's visible
   space (it takes the text view's bounds origin off), so `slashMenuAnchorOnScreen` converts it
   from its superview's space — a bounds-space conversion would take the scroll offset off twice —
-  and `ColumnTextContainer.scrollViewDidScroll` asks the shown column's
-  `textViewDidLayout()` while the menu is open, so scrolling the columns moves it with the caret. Escape (`NativeInputCoordinator.onExit`) and Done close every
+  as soon as it is answered: `ColumnTextContainer.scrollViewDidScroll` asks the shown column's
+  `textViewDidLayout()` while the menu is open, and only the rect in the window changes when the
+  columns scroll and the column's own text view does not. Escape (`NativeInputCoordinator.onExit`) and Done close every
   column surface and put the document's caret after the group. A reader (`inspect` keeps
   `ColumnGroup.groups`) gets read-only columns without input; an unfamiliar group does not open.
   **Known limits:** the web's boundary moves (Backspace at a column's first block moves it into the

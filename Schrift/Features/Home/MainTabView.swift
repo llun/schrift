@@ -203,6 +203,8 @@ struct MainTabView: View {
         }
         .tint(theme.colors.brandFill)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .background { ReloadShortcut() }
+        .focusedSceneValue(\.sheetCoversWindow, reauthenticationPending)
     }
 
     // MARK: - Tabs
@@ -253,8 +255,9 @@ struct MainTabView: View {
                 }
             }
             .background {
-                NewDocumentShortcut(
-                    title: loc[.home_newdoc], isEnabled: !viewModel.isCreatingDocument, action: createDocument)
+                PageShortcut(
+                    title: loc[.home_newdoc], key: "n", isEnabled: !viewModel.isCreatingDocument, action: createDocument
+                )
             }
         }
     }

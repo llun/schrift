@@ -366,7 +366,7 @@
 > subpages keeps the 16pt slot, so every icon at one level lines up. Levels
 > load through `PagesTreeViewModel` (the Pages drawer's model, with a root that names no document),
 > so they are cache-first, follow deletes and moves, and are refetched when the open document
-> changes. Right-click on a Documents row or one of its subpages offers Add a subpage, Move and
+> changes or a change the lists cannot see lands (`followLandedSaves`). Right-click on a Documents row or one of its subpages offers Add a subpage, Move and
 > Delete (Pin and Unpin too on a Documents row); Shared rows and their subpages expand but have no
 > menu.
 
@@ -982,10 +982,10 @@
 >   rule, for the same reason, as `EditorViewModel.addSubpage`. A per-level
 >   mutation stamp additionally drops a list fetch that started *before* the
 >   create, whose snapshot would otherwise take the new page back off screen —
->   and the stamp is bumped **only when the create actually appended**. Bumping
->   it on a create that declined to append blocks the in-flight fetch as well,
->   and then *neither* writer fills the level: it stays unknown, and the drawer
->   reports "no subpages" about a document that just got its first one.
+>   and the stamp is never bumped alone for a create that declined to append:
+>   that blocks the in-flight fetch as well, *neither* writer fills the level,
+>   and the drawer reports "no subpages" about a document that just got its
+>   first one. Such a create asks for the level again instead.
 > - A failed **create** is cleared when the drawer is reopened, not by the next
 >   successful load. The view model is `@State` on the editor and outlives the
 >   drawer, so without that a single failed create would keep reporting
@@ -2136,8 +2136,9 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   caret when it is still editable, from the sheet's own `onDismiss` — never inside a SwiftUI
 >   update, which freezes the app on iPad.
 > - **iPad's ⌘N no longer needs the New document button on screen.** It is carried by a hidden
->   zero-size control (`NewDocumentShortcut`, the same pattern as the Find shortcut) on the
+>   zero-size control (`PageShortcut`, the same pattern as the Find shortcut) on the
 >   Documents tab's split view and compact stack, and never on the Mac, whose File menu owns ⌘N.
+>   ⌘R (`ReloadShortcut`) reloads the list on screen the same way.
 > - **The Mac's Format menu follows what is on screen.** It was enabled while a Share sheet, the
 >   Pages drawer or a delete alert covered the page, and while the page's own link sheet, media
 >   inspector, outline or source editor did. It now disables for both, and for those of an open

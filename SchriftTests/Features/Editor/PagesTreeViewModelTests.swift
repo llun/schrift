@@ -246,6 +246,83 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
     }
 
+    /// A link-access change made in the Share sheet reaches the Mac sidebar's subpage rows without
+    /// another page being opened.
+    func testTheSidebarTreeFollowsAChangeMadeElsewhere() async {
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        let tree = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
+        let before = Self.listFixture([(createdID, "Notes")])
+        let after = Self.listFixture([(createdID, "Notes, shared")])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: before, error: nil) }
+        await tree.toggle(document(childID, title: "Parent", numchild: 1))
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: after, error: nil) }
+
+        coordinator.announceListsOutdatedByLandedSave()
+
+        await waitUntil { tree.rows(under: childID).map(\.document.title) == ["Notes, shared"] }
+    }
+
+    /// A second save landing while the first one's pass is still fetching must not cancel it: the
+    /// levels it had not reached would lose their fetch, or collapse.
+    func testASecondLandedSaveLeavesTheRunningPassAlone() async {
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        let tree = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
+        // Expanded while working offline: open, with nothing loaded.
+        defaults.set(true, forKey: "schrift.workOffline")
+        await tree.toggle(document(childID, title: "Parent", numchild: 1))
+        defaults.set(false, forKey: "schrift.workOffline")
+        let log = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        let listed = Self.listFixture([(createdID, "Notes")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: listed, error: nil, releasedBy: gate)
+        }
+
+        coordinator.announceListsOutdatedByLandedSave()
+        await waitUntil { log.count(ofMethod: "GET") == 1 }
+        coordinator.announceListsOutdatedByLandedSave()
+        gate.open()
+
+        await waitUntil { log.count(ofMethod: "GET") == 2 }
+        await waitUntil { tree.rows(under: self.childID).map(\.document.title) == ["Notes"] }
+        XCTAssertTrue(tree.expanded.contains(childID))
+    }
+
+    /// Signing out drops the tree: what is left of its pass must not go out for the next account.
+    func testADroppedSidebarTreeStopsItsPass() async {
+        let (_, coordinator, _, cache) = makeLocalRootViewModel()
+        var tree: PagesTreeViewModel? = makeSidebarPageTree(
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            saveCoordinator: coordinator, signedInUser: SignedInUserStore(userDefaults: defaults),
+            availability: OnlineAvailability(userDefaults: defaults), cache: cache, userDefaults: defaults)
+        let log = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        let empty = Self.listFixture([])
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: empty, error: nil) }
+        await tree?.toggle(document(childID, title: "First", numchild: 1))
+        await tree?.toggle(document(createdID, title: "Second", numchild: 1))
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: empty, error: nil, releasedBy: gate)
+        }
+
+        coordinator.announceListsOutdatedByLandedSave()
+        await waitUntil { log.count(ofMethod: "GET") == 1 }
+        weak let dropped = tree
+        tree = nil
+        gate.open()
+
+        await waitUntil { dropped == nil }
+        await waitAndConfirmNever { log.count(ofMethod: "GET") > 1 }
+    }
+
     // MARK: - Offline
 
     /// "Work offline" means never touch the network, not "try anyway and fall
@@ -503,17 +580,13 @@ final class PagesTreeViewModelTests: XCTestCase {
             "the stale snapshot must not overwrite the level the create added to")
     }
 
-    /// The mutation stamp defends an append we actually made. Bumping it on a
-    /// create that *declined* to append (unknown level) would block the in-flight
-    /// fetch too — and then neither writer fills the level, so a document that
-    /// just got its first child reads as "No subpages yet".
+    /// A create into a level that is still loading: the answer on its way predates the new page, so
+    /// it is dropped and the level asked for again. A bump of the mutation stamp alone would drop it
+    /// with nothing to follow, and the level would read as "No subpages yet".
     ///
     /// Gated for the same reason as its sibling above: the create must resolve into an
-    /// **unknown** level, which is only true while the fetch is still held. Timed, a
-    /// runner that delivered the GET first made the level known, the create appended to
-    /// it, and the assertion saw `[childID, createdID]` — a failure with nothing behind
-    /// it but load.
-    func testACreateIntoAnUnknownLevelStillLetsTheFetchLand() async {
+    /// **unknown** level, which is only true while the fetch is still held.
+    func testACreateIntoALoadingLevelFetchesItAgain() async {
         let (viewModel, cache) = makeViewModel()
         let log = RequestRecorder()
         let coldSnapshot = MockURLProtocol.ResponseGate()
@@ -523,6 +596,11 @@ final class PagesTreeViewModelTests: XCTestCase {
                 return .init(
                     statusCode: 201, headers: [:],
                     body: Data(Self.documentFixture(id: createdID, title: "Untitled subpage").utf8), error: nil)
+            }
+            guard log.count(ofMethod: "POST") == 0 else {
+                return .init(
+                    statusCode: 200, headers: [:],
+                    body: Self.listFixture([(childID, "From the server"), (createdID, "Untitled subpage")]), error: nil)
             }
             return .init(
                 statusCode: 200, headers: [:], body: Self.listFixture([(childID, "From the server")]), error: nil,
@@ -536,10 +614,8 @@ final class PagesTreeViewModelTests: XCTestCase {
         coldSnapshot.open()
         await coldLoad
 
-        XCTAssertEqual(
-            viewModel.rows.map(\.document.id), [childID],
-            "the level is populated from the server rather than left unknown")
-        XCTAssertNotNil(cache.children(for: rootID))
+        XCTAssertEqual(viewModel.rows.map(\.document.id), [childID, createdID], "the new page is in its level")
+        XCTAssertEqual(cache.children(for: rootID)?.map(\.id), [childID, createdID])
     }
 
     /// The view model outlives the drawer (it is `@State` on the editor), so a

@@ -63,7 +63,8 @@ final class ShareViewModel {
             && errorKey != .share_error_search
     }
     private var hasLoadedMembers = false
-    private var hasChangedLink = false
+    /// Moves when a change made here starts and again when it ends.
+    private var linkChanges = 0
     /// The trimmed query whose search last completed successfully; reset whenever a new search
     /// starts, clears or fails so a newer text never inherits an older query's empty state.
     private var completedSearchQuery: String?
@@ -81,6 +82,10 @@ final class ShareViewModel {
     func load() async {
         isLoading = true
         errorKey = nil
+        // The link access the sheet opened with came from a list row and may be old. Best effort: the
+        // sheet still shows its members when this fails.
+        let changesBefore = linkChanges
+        async let document = try? client.document(documentID: documentID)
         do {
             async let accessesList = client.listAccesses(documentID: documentID)
             async let invitationsPage = client.listInvitations(documentID: documentID)
@@ -94,6 +99,12 @@ final class ShareViewModel {
             if !Task.isCancelled { errorKey = .share_error_load }
         }
         isLoading = false
+        // Unlike `adoptServerLink`, only a change made while this was asked wins: the sheet is loaded
+        // again long after one, and must not keep it over what the server says now.
+        if let document = await document, changesBefore == linkChanges {
+            linkReach = document.linkReach
+            linkRole = document.linkRole
+        }
     }
 
     func search() async {
@@ -187,18 +198,22 @@ final class ShareViewModel {
         return .removedSelf(pageIsStillReadable: linkReach != .restricted)
     }
 
-    /// The link access of the page's list row, or the server's, read when the page opened. An answer asked for before a change
-    /// made here can land after it, so once the link was changed here the change stands.
+    /// The link access of the page's list row, or the server's, read when the page opened. An answer
+    /// asked for before a change made here can land after it, so once the link was changed here only
+    /// `load` replaces it.
     func adoptServerLink(reach: LinkReach, role: LinkRole?) {
-        guard !hasChangedLink else { return }
+        guard linkChanges == 0 else { return }
         linkReach = reach
         linkRole = role
     }
 
     func updateLinkConfiguration(reach: LinkReach, role: LinkRole?) async {
         isSaving = true
-        hasChangedLink = true
-        defer { isSaving = false }
+        linkChanges += 1
+        defer {
+            isSaving = false
+            linkChanges += 1
+        }
         if errorKey == .share_error_update_link { errorKey = nil }
         do {
             let result = try await client.setLinkConfiguration(documentID: documentID, linkReach: reach, linkRole: role)
