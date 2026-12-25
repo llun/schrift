@@ -17,6 +17,9 @@ struct ProfileScreen: View {
     /// tests can render the screen without one; the recovery row only appears
     /// when a coordinator reports quarantined drafts.
     var saveCoordinator: DocumentSaveCoordinator? = nil
+    /// Beside its pages (an unfolded iPhone Duo): the page showing there, which a row changes
+    /// instead of pushing. Nil where the rows push.
+    var selection: Binding<ProfileRoute>? = nil
 
     @AppStorage("schrift.workOffline") private var workOffline: Bool = false
 
@@ -119,7 +122,10 @@ struct ProfileScreen: View {
 
     /// On a wide iPad the cards are a centred column, and the bar's large title would sit far to
     /// their left: the title heads the column instead.
-    private var titlesColumn: Bool { profileTitlesColumn(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass) }
+    private var titlesColumn: Bool {
+        // A pane on an unfolded iPhone Duo is phone-width inside a regular-width window.
+        selection == nil && profileTitlesColumn(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass)
+    }
 
     private var columnTitle: some View {
         Text(loc[.profile_title])
@@ -135,7 +141,7 @@ struct ProfileScreen: View {
     /// a static email line with nowhere to go.
     private var userSection: some View {
         ListSection(header: loc[.profile_user]) {
-            NavigationLink(value: ProfileRoute.account) {
+            pageRow(.account) {
                 HStack(spacing: DocsSpacing.spaceSM) {
                     Avatar(name: accountDisplayName(viewModel.user) ?? "—", size: 48)
                     VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
@@ -156,7 +162,6 @@ struct ProfileScreen: View {
                 .frame(minHeight: DocsSpacing.rowMinHeight)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("profile.account")
             // Enabled exactly when the detail screen has something to render, which is
             // `accountDisplayName` — the predicate `AccountScreen` itself branches on.
@@ -165,7 +170,32 @@ struct ProfileScreen: View {
             // response is now *cached*, it would do so on every launch rather than once.
             // Offline is no longer the userless state: a cached profile makes this row
             // live with no network.
-            .disabled(accountDisplayName(viewModel.user) == nil)
+            // Beside its page it stays enabled: that page is already open, and has the way to retry.
+            .disabled(selection == nil && accountDisplayName(viewModel.user) == nil)
+        }
+    }
+
+    @ViewBuilder
+    private func pageRow(_ route: ProfileRoute, @ViewBuilder label: () -> some View) -> some View {
+        if let selection {
+            let isSelected = selection.wrappedValue == route
+            Button {
+                selection.wrappedValue = route
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: DocsRadius.md)
+                        .fill(theme.colors.brandFillSubtle)
+                        .padding(.horizontal, -DocsSpacing.space2xs)
+                }
+            }
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            NavigationLink(value: route, label: label)
+                .buttonStyle(.plain)
         }
     }
 
@@ -184,11 +214,10 @@ struct ProfileScreen: View {
             header: loc[.profile_files],
             footer: holdsUnreadableDrafts ? loc[.profile_recover_drafts_footer] : nil
         ) {
-            NavigationLink(value: ProfileRoute.attachments) {
+            pageRow(.attachments) {
                 ListRow(icon: .download, title: loc[.profile_attachments], showsChevron: true)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("profile.attachments")
             if holdsUnreadableDrafts {
                 ListRow(

@@ -64,7 +64,7 @@
     and `.buttonBorderShape(.circle)`. A `MaterialSymbol` text label is sized
     as a wider text action by the native toolbar, making its glass surface oval.
   - **Independent navigation per primary tab.** Home and Shared each own
-    one path in the shell; Profile owns its account stack. Regular width shows a
+    one path in the shell, and Profile owns one for its pages. Regular width shows a
     `NavigationSplitView` with inline sidebar search, whose selection is that path's last page, so
     the open page survives a change of width.
   - Home's compact search affordance pushes `HomeRoute.search` onto `docsPath`

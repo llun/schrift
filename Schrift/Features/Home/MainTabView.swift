@@ -40,6 +40,14 @@ extension [DocumentEditorRoute] {
     }
 }
 
+/// The page beside Profile's list on an unfolded iPhone Duo, which starts on the account.
+extension [ProfileRoute] {
+    var openPage: ProfileRoute {
+        get { last ?? .account }
+        set { self = [newValue] }
+    }
+}
+
 /// A native system tab shell with independent navigation state per primary destination.
 /// Home owns compact-width Search, so opening a result and going back preserves the query.
 /// Regular-width Home keeps its split view and inline sidebar search.
@@ -64,6 +72,8 @@ struct MainTabView: View {
     @State private var selectedTab: AppTab = .docs
     @State private var docsPath: [HomeRoute] = []
     @State private var sharedPath: [DocumentEditorRoute] = []
+    @State private var profilePath: [ProfileRoute] = []
+    @State private var profileFold: FoldLayout.Fold?
     @State private var showsSettings = false
 
     @Environment(LocalizationStore.self) private var loc
@@ -146,7 +156,7 @@ struct MainTabView: View {
             }
         ) {
             NavigationStack {
-                profileScreen
+                profileScreen()
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -285,14 +295,36 @@ struct MainTabView: View {
         }
     }
 
-    /// Profile pushes its account detail and the attachments list. No explicit
-    /// path binding: nothing needs to drive either programmatically.
+    /// Profile pushes its account detail and the attachments list. On an unfolded iPhone Duo they
+    /// open on the other side of the crease instead, starting with the account; `profilePath` holds
+    /// the choice in both shapes, so folding and unfolding keep the page.
     private var profileTab: some View {
-        NavigationStack { profileScreen }
+        let panes = FoldLayout.panes(profileFold)
+        return HStack(spacing: 0) {
+            NavigationStack(path: panes == nil ? $profilePath : .constant([])) {
+                profileScreen(selection: panes == nil ? nil : $profilePath.openPage)
+                    // The tab bar beside the other pane insets this one too, though they never meet.
+                    .ignoresSafeArea(.container, edges: panes == nil ? [] : .trailing)
+            }
+            .frame(width: panes?.leading)
+            if let panes {
+                NavigationStack { profileDestination(profilePath.openPage) }
+                    // A page's own state belongs to that page.
+                    .id(profilePath.openPage)
+                    .frame(width: panes.trailing)
+                    .padding(.leading, panes.gap)
+            }
+        }
+        .safeAreaPadding(FoldLayout.paneFallbackClearance(profileFold))
+        // As wide as the tab, not as the two fixed panes: the fold is measured here, so panes that
+        // set their own width would never hear of a new one.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .background(theme.colors.surfacePage)
+        .foldAware { profileFold = $0 }
     }
 
     /// Profile and the screens it pushes; the iPhone and iPad tab, and the Mac Settings sheet.
-    private var profileScreen: some View {
+    private func profileScreen(selection: Binding<ProfileRoute>? = nil) -> some View {
         ProfileScreen(
             viewModel: profileViewModel,
             serverHost: serverHost,
@@ -300,24 +332,28 @@ struct MainTabView: View {
             signInGeneration: signInGeneration,
             onSignOut: onSignOut,
             onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
-            saveCoordinator: viewModel.saveCoordinator
+            saveCoordinator: viewModel.saveCoordinator,
+            selection: selection
         )
-        .navigationDestination(for: ProfileRoute.self) { route in
-            switch route {
-            case .account:
-                AccountScreen(
-                    user: profileViewModel.user,
-                    serverHost: serverHost,
-                    // The origin the app already derived for the image gate
-                    // — no second source of truth for where the server is.
-                    serverURL: URL(string: serverOrigin),
-                    onRetry: { Task { await profileViewModel.load() } }
-                )
-            case .attachments:
-                AttachmentsScreen(
-                    viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
-                    signInGeneration: signInGeneration)
-            }
+        .navigationDestination(for: ProfileRoute.self) { profileDestination($0) }
+    }
+
+    @ViewBuilder
+    private func profileDestination(_ route: ProfileRoute) -> some View {
+        switch route {
+        case .account:
+            AccountScreen(
+                user: profileViewModel.user,
+                serverHost: serverHost,
+                // The origin the app already derived for the image gate
+                // — no second source of truth for where the server is.
+                serverURL: URL(string: serverOrigin),
+                onRetry: { Task { await profileViewModel.load() } }
+            )
+        case .attachments:
+            AttachmentsScreen(
+                viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
+                signInGeneration: signInGeneration)
         }
     }
 
