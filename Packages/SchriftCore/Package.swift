@@ -2,7 +2,8 @@
 import PackageDescription
 
 // SchriftTests/Core and /Support, run on the Mac by `swift test`; the app's test bundle runs them too.
-// These need the app (its editor, view models, UIKit or Keychain entitlement), so only it runs them.
+// These need the app (its editor, view models or UIKit), so only it runs them; KeychainStoreTests
+// because the Mac's default Keychain ignores the accessibility it checks.
 let needsTheApp = [
     "Core/Auth/KeychainStoreTests.swift",
     "Core/Auth/SessionStoreIdentitySideEffectsTests.swift",
