@@ -1,5 +1,19 @@
 import SwiftUI
 
+/// The delete confirmation's message, or nil when there is nothing extra to lose.
+///
+/// Pure and shared by both alert modifiers (`DeleteConfirmationAlert` and
+/// `OptionsPresentationsModifier`), so every screen asks the same question with the same
+/// wording. A page with sub-pages on the server hears that they go with it; the local-only
+/// sentence stays for the sub-pages that exist nowhere else; the general sentence wins when
+/// both apply, because it covers both kinds. Nothing extra: no message at all, so the line
+/// cannot become chrome the user learns to skip past.
+func deleteConfirmationMessageKey(hasLocalSubpages: Bool, hasServerSubpages: Bool) -> L10nKey? {
+    if hasServerSubpages { return .options_delete_confirm_server_subpages }
+    if hasLocalSubpages { return .options_delete_confirm_subpages }
+    return nil
+}
+
 /// Confirm deleting a document from a list row.
 ///
 /// Shared by every surface whose rows offer swipe-to-delete — Home, the editor's Subpages
@@ -12,12 +26,15 @@ import SwiftUI
 /// destructive verb, which is what the handoff reserves alerts for — a dialog is for choosing
 /// among options.
 ///
-/// `hasLocalSubpages` decides whether the message warns that sub-pages saved only on this
-/// device go with it. It is asked per-document at presentation time rather than stored on the
-/// row, because a document's local children can change while the list is on screen.
+/// `hasLocalSubpages` asks per-document at presentation time whether sub-pages saved only on
+/// this device go with it, because a document's local children can change while the list is on
+/// screen. `hasServerSubpages` is the row's own `numchild > 0` unless the caller also has a page
+/// tree, which knows of sub-pages added since the row was fetched: the server's delete takes
+/// them too. The server sentence wins when both apply — it covers both kinds.
 struct DeleteConfirmationAlert: ViewModifier {
     @Binding var document: Document?
     let hasLocalSubpages: (Document) -> Bool
+    let hasServerSubpages: (Document) -> Bool
     let onConfirm: (Document) -> Void
 
     @Environment(LocalizationStore.self) private var loc
@@ -29,8 +46,10 @@ struct DeleteConfirmationAlert: ViewModifier {
             Button(loc[.options_delete], role: .destructive) { onConfirm(target) }
             Button(loc[.common_cancel], role: .cancel) {}
         } message: { target in
-            if hasLocalSubpages(target) {
-                Text(loc[.options_delete_confirm_subpages])
+            if let key = deleteConfirmationMessageKey(
+                hasLocalSubpages: hasLocalSubpages(target), hasServerSubpages: hasServerSubpages(target))
+            {
+                Text(loc[key])
             }
         }
     }
@@ -50,11 +69,13 @@ extension View {
     func deleteConfirmationAlert(
         for document: Binding<Document?>,
         hasLocalSubpages: @escaping (Document) -> Bool = { _ in false },
+        hasServerSubpages: @escaping (Document) -> Bool = { $0.numchild > 0 },
         onConfirm: @escaping (Document) -> Void
     ) -> some View {
         modifier(
             DeleteConfirmationAlert(
-                document: document, hasLocalSubpages: hasLocalSubpages, onConfirm: onConfirm))
+                document: document, hasLocalSubpages: hasLocalSubpages, hasServerSubpages: hasServerSubpages,
+                onConfirm: onConfirm))
     }
 }
 

@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -241,6 +242,89 @@ final class NativeNavigationTests: NativeEditingTestCase {
             XCTAssertEqual(second.view.topVisibleBlockID(), "p0")
             XCTAssertEqual(reopened.reading?.offersBackToTop, false)
             await second.close()
+        }
+    }
+
+    private func check(_ id: String, checked: Bool) -> BlockNoteBlock {
+        BlockNoteBlock(
+            node: "checkListItem", props: Self.paragraphProps + [("checked", .bool(checked))],
+            runs: [InlineRun("Item \(id)")], id: id)
+    }
+
+    /// The remembered place is a completed item "Hide completed" keeps off the page: there is
+    /// nothing to go back to, now or when the items show again.
+    func testAPositionOnAHiddenCompletedItemIsDropped() async throws {
+        let blocks =
+            long(30, headingAt: nil) + [check("done", checked: true)] + (30..<60).map { paragraph("p\($0)", "x") }
+        let documentID = UUID()
+        let store = ReadingPositionStore(userDefaults: defaults)
+        let first = try await makeHarness(blocks)
+        try host(first.view)
+        let leaving = first.session.navigation
+        leaving.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
+        await leaving.refresh()
+        leaving.restore()
+        let jumped = await leaving.jump(to: .block(try id(leaving, "done")))
+        XCTAssertTrue(jumped)
+        leaving.persist()
+        XCTAssertNotNil(store.position(serverOrigin: "https://example.test", documentID: documentID))
+        await first.close()
+
+        let second = try await makeHarness(blocks)
+        addTeardownBlock { await second.close() }
+        try host(second.view)
+        _ = second.session.setChecklistPresentation(hidesCompleted: true, settlingIDs: [])
+        let reopened = second.session.navigation
+        reopened.voiceOverEnabled = { false }
+        reopened.enableReadingPosition(store: store, serverOrigin: "https://example.test", documentID: documentID)
+        await reopened.refresh()
+        reopened.restore()
+
+        XCTAssertEqual(reopened.reading?.hasPendingRestoreScroll, false)
+        XCTAssertEqual(reopened.reading?.offersBackToTop, false)
+        _ = second.session.setChecklistPresentation(hidesCompleted: false, settlingIDs: [])
+        second.view.layoutIfNeeded()
+        reopened.layoutPassed()
+        XCTAssertEqual(reopened.reading?.offersBackToTop, false)
+    }
+
+    /// Hosted for real: a document "Hide completed" was turned on in opens with it on, one it was
+    /// not turned on in does not, and entering Editing shows every item without forgetting.
+    func testHideCompletedIsOnAgainWhenTheDocumentIsReopened() async throws {
+        let remembered = UUID()
+        let store = HideCompletedStore(userDefaults: defaults)
+        store.setHidden(true, serverOrigin: "https://example.test", documentID: remembered)
+        for (documentID, hides) in [(remembered, true), (UUID(), false)] {
+            let harness = try await makeHarness([check("done", checked: true), check("open", checked: false)])
+            harness.session.setEditing(false)
+            await harness.settle()
+            func editor(editing: Bool) -> some View {
+                NativeEditorView(
+                    session: harness.session, title: "List", serverOrigin: "https://example.test",
+                    documentID: documentID, readingPositions: ReadingPositionStore(userDefaults: defaults),
+                    hideCompletedStore: store, showsStandaloneChrome: false, externalIsEditing: editing,
+                    onRequestEdit: {}
+                ).environment(LocalizationStore(userDefaults: defaults))
+            }
+            let host = UIHostingController(rootView: editor(editing: false))
+            let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+            window.rootViewController = host
+            window.isHidden = false
+            await waitUntil(timeout: 5) {
+                host.view.layoutIfNeeded()
+                return harness.view.window != nil && harness.session.navigation.reading != nil
+            }
+            XCTAssertEqual(harness.session.surface.isHidden(blockID: "done"), hides)
+            XCTAssertFalse(harness.session.surface.isHidden(blockID: "open"))
+
+            host.rootView = editor(editing: true)
+            await waitUntil(timeout: 5) {
+                host.view.layoutIfNeeded()
+                return !harness.session.surface.isHidden(blockID: "done")
+            }
+            XCTAssertEqual(store.isHidden(serverOrigin: "https://example.test", documentID: documentID), hides)
+            window.isHidden = true
+            await harness.close()
         }
     }
 

@@ -1245,8 +1245,8 @@ surface never seeds a page. A hint that wraps (large Dynamic Type, a narrow page
 down, and the bottom inset grows by the overflow so the footer stays reachable.
 In Reading mode, `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)` extends
 `refreshFolding()`'s presentation-only hiding to conceal checked `checkListItem` blocks and deeper
-descendants (`block.depth > hiddenChecklistDepth`) with zero Yjs writes, using a 450 ms
-`ChecklistSettlingStore` grace period (0 ms under Reduce Motion), next-survivor scroll anchoring
+descendants (`block.depth > hiddenChecklistDepth`) with zero Yjs writes, using a 300 ms
+`ChecklistSettlingStore` grace period (150 ms under Reduce Motion), next-survivor scroll anchoring
 (none while the page's title is in view: the page stays put),
 and the all-hidden reading empty state with "Show completed" and VoiceOver reveal focus.
 `NativeTextView` enables hardware shortcuts (`⌘B`, `⌘I`, `⌘U`, `⇧⌘X`, `⌘E`, `⌘K`; on the Mac the
@@ -2058,8 +2058,8 @@ file's `caption`) to their defaults.
 This is the part with no direct backend support, so it's called out explicitly:
 
 1. **Read**: `GET /documents/{id}/formatted-content/?content_format=markdown`. Render natively in Reading mode (a non-editable `NativeTextSurface`), mapping Markdown constructs to the design's block types (paragraph, heading, bullet list, checklist, quote).
-   Reading's optional **Hide completed** preference is session-local and off by
-   default. `NativeTextSurface.setChecklistPresentation` hides rows from the complete
+   Reading's optional **Hide completed** preference is off by default and remembered
+   per document on this device (`HideCompletedStore`, keyed like `ReadingPositionStore`). `NativeTextSurface.setChecklistPresentation` hides rows from the complete
    block list, retaining IDs and source indices (`ChecklistSettlingStore` keeps a just-ticked row on screen while it settles); only checked checklist blocks
    are omitted, together with everything nested under a hidden item (its `indent`
    subtree: list items, counted only when checked, and the photos, files and link

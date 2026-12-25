@@ -992,6 +992,7 @@ final class EditorViewModel {
             showError(.editor_error_add_subpage)
             return nil
         }
+        saveCoordinator.noteReceivedSubpage(of: documentID)
         appendChild(child)
         return child
     }

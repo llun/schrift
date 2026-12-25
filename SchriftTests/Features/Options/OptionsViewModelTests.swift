@@ -438,5 +438,61 @@ final class OptionsViewModelTests: XCTestCase {
         XCTAssertNil(env.creates.create(for: env.document.id), "the record goes, as it always did")
     }
 
+    // MARK: - The delete confirmation's subpage warning
+
+    private func makeClient() -> DocsAPIClient {
+        DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+    }
+
+    private func row(numchild: Int, id: UUID? = nil) -> Document {
+        Document(
+            id: id ?? documentID, title: "Doc", abilities: DocumentAbilities(), linkReach: .restricted,
+            linkRole: .reader, isFavorite: false, depth: 1, numchild: numchild, path: "0001",
+            createdAt: .now, updatedAt: .now, userRole: .owner, creator: nil)
+    }
+
+    func testAServerRowWithSubpagesAnnouncesThem() {
+        let viewModel = OptionsViewModel(
+            client: makeClient(), documentID: documentID, isFavorite: false, pinRow: row(numchild: 2))
+        XCTAssertTrue(viewModel.hasServerSubpages)
+    }
+
+    func testAServerRowWithoutSubpagesAnnouncesNothing() {
+        let viewModel = OptionsViewModel(
+            client: makeClient(), documentID: documentID, isFavorite: false, pinRow: row(numchild: 0))
+        XCTAssertFalse(viewModel.hasServerSubpages)
+    }
+
+    func testTheOpenEditorsOwnSubpageListCountsWhenTheRowHasNoCount() {
+        let viewModel = OptionsViewModel(
+            client: makeClient(), documentID: documentID, isFavorite: false,
+            knownServerSubpages: { true })
+        XCTAssertTrue(viewModel.hasServerSubpages)
+    }
+
+    func testNoRowAndNoEditorKnowledgeAnnouncesNothing() {
+        XCTAssertFalse(makeViewModel().hasServerSubpages)
+    }
+
+    func testARowForAnotherDocumentIsNotAsked() {
+        let viewModel = OptionsViewModel(
+            client: makeClient(), documentID: documentID, isFavorite: false,
+            pinRow: row(numchild: 3, id: UUID()))
+        XCTAssertFalse(viewModel.hasServerSubpages)
+    }
+
+    /// A landed deletion forgets the document's "Hide completed" preference with its other
+    /// local traces, so a recreated page never inherits a dead page's reading state.
+    func testALandedDeletionForgetsTheHideCompletedPreference() {
+        let env = makeLocalEnvironment()
+        let store = HideCompletedStore(userDefaults: env.defaults)
+        store.setHidden(true, serverOrigin: "https://docs.example.org", documentID: env.document.id)
+        XCTAssertTrue(store.isHidden(serverOrigin: "https://docs.example.org", documentID: env.document.id))
+
+        env.coordinator.completeImmediateDelete(documentID: env.document.id)
+
+        XCTAssertFalse(store.isHidden(serverOrigin: "https://docs.example.org", documentID: env.document.id))
+    }
+
     private var signedInUserID: UUID { UUID(uuidString: "11111111-1111-4111-8111-111111111111")! }
 }

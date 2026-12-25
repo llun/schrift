@@ -1,7 +1,7 @@
 # Editor & the on-device save (`Yjs/` in SchriftCore)
 
-- **Hide completed is a reading presentation preference, off by default and local
-  to the editor session.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
+- **Hide completed is a reading presentation preference, off by default and remembered
+  per document on this device.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
   hides checked items and everything nested under them presentation-only — no Yjs
   write, no model change — recomputed after a non-text patch or fold change.
   `ChecklistReadingControls` is the header toggle, the hidden count and "Show
@@ -10,6 +10,8 @@
   short beat (`ChecklistSettlingStore`, 300 ms, 150 ms under Reduce Motion) and only then
   hides inside the collapse animation — never tick and hide in one transaction, or
   the row animates out still drawn unticked. Editing always exposes every block.
+  The choice is applied before the document's first frame (`HideCompletedStore`, see
+  [persistence](persistence.md)), and editing never changes it.
   Preserve `EditorBlockAdornment`'s first-line alignment and dense hit-target rules.
   Verify production reading scrolling and reveal at default/accessibility sizes,
   beyond pure projection tests.
@@ -767,6 +769,11 @@ markdown write endpoint**. Understand this before touching the save path:
   offline under an ordinary *server* document is an ordinary record too, but deleting that
   document takes neither branch, so the sub-page survives and the probe later re-roots it, and
   announcing a deletion there would put a false sentence in a destructive confirmation).
+  A second line covers the server's own sub-pages: when the row's `numchild` is above
+  zero the alert says its subpages are deleted with it (the server's delete takes
+  them), picked by the pure `deleteConfirmationMessageKey` both alert modifiers
+  share — the general sentence wins when both kinds apply, and a page with nothing
+  extra keeps no message at all.
   Three ordering rules: **every record in one
   store write**, the root's included (`PendingDocumentCreateStore.remove(localIDs:)` — a loop
   would leave a half-deleted subtree, i.e. the dangling-record resurrection reached through a

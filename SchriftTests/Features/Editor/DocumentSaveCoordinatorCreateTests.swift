@@ -814,6 +814,7 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
     /// every one of them orphaned.
     func testDeletingACheckpointedLocalDocumentStillTakesItsSubpages() {
         let (coordinator, draftStore, createStore) = makeCoordinator()
+        let hideCompleted = HideCompletedStore(userDefaults: UserDefaults(suiteName: suiteNames.last!)!)
         let serverID = UUID()
         let root = coordinator.createLocalDocument(title: "Root", parentID: nil, ownerUserID: user)
         let child = coordinator.createLocalDocument(title: "Child", parentID: root.id, ownerUserID: user)
@@ -825,11 +826,17 @@ final class DocumentSaveCoordinatorCreateTests: XCTestCase {
             coordinator.hasPendingLocalChildren(documentID: serverID),
             "the confirmation has to be able to say so under the id the user is actually offered")
 
+        for id in [root.id, child.id] { hideCompleted.setHidden(true, serverOrigin: origin, documentID: id) }
+        XCTAssertTrue(hideCompleted.isHidden(serverOrigin: origin, documentID: child.id))
+
         coordinator.discardPendingWork(documentID: serverID)
 
         XCTAssertNil(createStore.create(for: root.id))
         XCTAssertNil(createStore.create(for: child.id))
         XCTAssertNil(draftStore.draft(for: child.id))
+        for id in [root.id, child.id] {
+            XCTAssertFalse(hideCompleted.isHidden(serverOrigin: origin, documentID: id))
+        }
     }
 
     /// **A checkpointed parent is met under its server id, and must still show what is filed

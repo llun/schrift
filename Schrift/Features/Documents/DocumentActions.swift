@@ -86,6 +86,11 @@ struct DocumentActions {
         saveCoordinator?.hasPendingLocalChildren(documentID: documentID) ?? false
     }
 
+    /// Whether the server gained a sub-page under this document that its row may not count yet.
+    func hasReceivedSubpages(_ documentID: UUID) -> Bool {
+        saveCoordinator?.hasReceivedSubpages(documentID) ?? false
+    }
+
     func delete(documentID: UUID) async -> DocumentDeleteOutcome {
         // A document created on this device may exist in one of three states, and only the
         // middle one is ambiguous:

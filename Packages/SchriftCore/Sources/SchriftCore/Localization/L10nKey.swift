@@ -163,6 +163,10 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // those are deleted with it and exist nowhere else. Count-free deliberately: a number here
     // would need the plural machinery in all eleven tables to say nothing the user acts on.
     case options_delete_confirm_subpages = "options.delete_confirm_subpages"
+    // Shown when the server holds sub-pages under the document (`numchild > 0`): the delete
+    // takes them too. Wins over the local-subpages line when both apply, because the general
+    // sentence covers both kinds. Count-free for the same reason as its sibling.
+    case options_delete_confirm_server_subpages = "options.delete_confirm_server_subpages"
     case options_delete = "options.delete"  // "Delete"
     case options_error_toggle_favorite = "options.error.toggle_favorite"
     // "Couldn't update pin. Please try again."
