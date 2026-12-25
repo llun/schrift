@@ -279,7 +279,8 @@ enum AttributedDocumentProjection {
     static func attributedString(
         blocks: [BlockSnapshot], traits: UITraitCollection = .current,
         labels: NativeEditorLabels = NativeEditorLabels(),
-        geometry: NativeAttachmentGeometry = NativeAttachmentGeometry()
+        geometry: NativeAttachmentGeometry = NativeAttachmentGeometry(),
+        baseBold: Bool = false
     ) -> NSAttributedString {
         let result = NSMutableAttributedString(string: "")
         let numbers = listNumbers(in: blocks)
@@ -289,7 +290,7 @@ enum AttributedDocumentProjection {
             result.append(
                 attributedBlock(
                     blocks[index], traits: traits, labels: labels, listNumber: numbers[index], geometry: geometry,
-                    previous: previous, next: next))
+                    previous: previous, next: next, baseBold: baseBold))
         }
         return result
     }
@@ -300,7 +301,7 @@ enum AttributedDocumentProjection {
     static func attributedBlock(
         _ block: BlockSnapshot, traits: UITraitCollection, labels: NativeEditorLabels = NativeEditorLabels(),
         listNumber: Int? = nil, geometry: NativeAttachmentGeometry = NativeAttachmentGeometry(),
-        previous: BlockSnapshot? = nil, next: BlockSnapshot? = nil
+        previous: BlockSnapshot? = nil, next: BlockSnapshot? = nil, baseBold: Bool = false
     ) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         let verticalSpacing = blockVerticalSpacing(for: block, previous: previous, next: next, traits: traits)
@@ -312,7 +313,7 @@ enum AttributedDocumentProjection {
         case .string("justify"): paragraph.alignment = .justified
         default: paragraph.alignment = .natural
         }
-        let baseFont = font(block: block, marks: [], traits: traits)
+        let baseFont = font(block: block, marks: [], traits: traits, baseBold: baseBold)
         var base: [NSAttributedString.Key: Any] = [
             .nativeBlockID: block.id, .nativeBlockType: block.node,
             .font: baseFont,
@@ -342,11 +343,15 @@ enum AttributedDocumentProjection {
             for run in block.runs {
                 if let inline = run.inlineObject {
                     var attributes = base
-                    let runFont = font(block: block, marks: run.marks.map(\.key), traits: traits)
+                    let markKeys = run.marks.map(\.key)
+                    let runFont = font(block: block, marks: markKeys, traits: traits, baseBold: baseBold)
                     attributes[.font] = runFont
                     attributes[.nativeInlineObject] = inline
                     attributes[.attachment] = NativeInlineChipAttachment.attachment(
-                        for: inline, font: runFont, traits: traits, labels: labels, geometry: geometry)
+                        for: inline, font: runFont,
+                        bold: baseBold || markKeys.contains("bold") || block.node == "heading",
+                        italic: markKeys.contains("italic") || block.node == "quote",
+                        traits: traits, labels: labels, geometry: geometry)
                     result.append(NSAttributedString(string: attachmentCharacter, attributes: attributes))
                     continue
                 }
@@ -354,7 +359,7 @@ enum AttributedDocumentProjection {
                 attributes.merge(
                     markAttributes(
                         block: block, marks: run.marks.map { TextMark(key: $0.key, valueJSON: $0.valueJSON) },
-                        traits: traits)
+                        traits: traits, baseBold: baseBold)
                 ) { _, new in new }
                 result.append(NSAttributedString(string: displayed(run.text, in: block), attributes: attributes))
             }
@@ -393,7 +398,7 @@ enum AttributedDocumentProjection {
         return NativeBlockAttachment(
             content: NativeAttachmentContent(
                 blockID: block.id, preview: preview, label: attachmentLabel(for: block, labels: labels), size: size,
-                descent: descent))
+                descent: descent, isBoldText: traits.legibilityWeight == .bold))
     }
 
     /// The room each block's chrome needs, scaled with Dynamic Type from the
@@ -460,10 +465,11 @@ enum AttributedDocumentProjection {
     /// typing attributes use it too.
     @MainActor
     static func markAttributes(
-        block: BlockSnapshot, marks: [TextMark], traits: UITraitCollection
+        block: BlockSnapshot, marks: [TextMark], traits: UITraitCollection, baseBold: Bool = false
     ) -> [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [
-            .font: font(block: block, marks: marks.map(\.key), traits: traits), .foregroundColor: UIColor.label,
+            .font: font(block: block, marks: marks.map(\.key), traits: traits, baseBold: baseBold),
+            .foregroundColor: UIColor.label,
         ]
         for mark in marks {
             switch mark.key {
@@ -490,15 +496,15 @@ enum AttributedDocumentProjection {
         return attributes
     }
 
-    /// BlockNote 0.56's default palette as dynamic colours. Five text colours that BlockNote keeps
-    /// too dark for a dark page (red, green, blue, purple, pink) are lighter there, for 4.5:1.
-    /// The replica stores only the name, and light/dark resolves at draw time, so a theme change
-    /// rewrites neither storage nor Yjs. Shared instances keep a fresh
-    /// projection equal to storage.
+    /// BlockNote's colour names as dynamic colours: text colours are tuned to clear 4.5:1 on every
+    /// theme's page and on their own highlight in both light and dark mode while highlights stay
+    /// BlockNote's defaults. The replica stores only the name, and light/dark resolves at draw time,
+    /// so a theme change rewrites neither storage nor Yjs. Shared instances keep a fresh projection
+    /// equal to storage.
     private static let textColors = palette([
-        "gray": (0x9B9A97, 0xBEBDB8), "brown": (0x64473A, 0x9F8B82), "red": (0xE03E3E, 0xE17070),
-        "orange": (0xD9730D, 0xD9730D), "yellow": (0xDFAB01, 0xDFAB01), "green": (0x4D6461, 0x719A94),
-        "blue": (0x0B6E99, 0x1A9CD4), "purple": (0x6940A5, 0xA286CB), "pink": (0xAD1A72, 0xE066AF),
+        "gray": (0x676663, 0xBEBDB8), "brown": (0x64473A, 0xBEB0AA), "red": (0xC82020, 0xE37878),
+        "orange": (0x9D5309, 0xF49A40), "yellow": (0x806201, 0xE8B201), "green": (0x4D6461, 0x87AAA5),
+        "blue": (0x0B6D98, 0x20A9E4), "purple": (0x6940A5, 0xA98FCF), "pink": (0xAD1A72, 0xE47CBB),
     ])
 
     private static let backgroundColors = palette([
@@ -527,7 +533,9 @@ enum AttributedDocumentProjection {
     }
 
     @MainActor
-    private static func font(block: BlockSnapshot, marks: [String], traits: UITraitCollection) -> UIFont {
+    private static func font(
+        block: BlockSnapshot, marks: [String], traits: UITraitCollection, baseBold: Bool = false
+    ) -> UIFont {
         var spec = DocsTypographySpec.body
         if block.node == "heading" {
             switch block.props.first(where: { $0.key == "level" })?.value {
@@ -539,19 +547,10 @@ enum AttributedDocumentProjection {
             spec = DocsTypographySpec.code
         }
         let monospaced = block.node == "codeBlock" || marks.contains("code")
-        let weight: UIFont.Weight = spec.weight == .bold ? .bold : (spec.weight == .semibold ? .semibold : .regular)
-        var font =
-            monospaced
-            ? UIFont.monospacedSystemFont(ofSize: spec.size, weight: weight)
-            : DocsDocumentFont.face(spec)
-        var symbolic = font.fontDescriptor.symbolicTraits
-        if marks.contains("bold") { symbolic.insert(.traitBold) }
         // A quote is italic prose, as on the classic surfaces.
-        if marks.contains("italic") || block.node == "quote" { symbolic.insert(.traitItalic) }
-        if let descriptor = font.fontDescriptor.withSymbolicTraits(symbolic) {
-            font = UIFont(descriptor: descriptor, size: spec.size)
-        }
-        return UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle))
-            .scaledFont(for: font, compatibleWith: traits)
+        let italic = marks.contains("italic") || block.node == "quote"
+        let bold = baseBold || marks.contains("bold")
+        return DocsDocumentFont.uiFont(
+            spec, design: monospaced ? .monospaced : nil, italic: italic, bold: bold, compatibleWith: traits)
     }
 }

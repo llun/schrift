@@ -4,7 +4,24 @@ import UIKit
 /// trait collections carry other traits and need not have stable identity.
 struct NativeTextPresentation: Equatable {
     let contentSize: UIContentSizeCategory
+    let legibilityWeight: UILegibilityWeight
     let labels: NativeEditorLabels
+
+    init(
+        contentSize: UIContentSizeCategory,
+        legibilityWeight: UILegibilityWeight = .regular,
+        labels: NativeEditorLabels
+    ) {
+        self.contentSize = contentSize
+        // Normalize `.unspecified` and `.regular` together so a size-only trait collection
+        // matches an ambient regular one without triggering a spurious full rebuild.
+        self.legibilityWeight = legibilityWeight == .bold ? .bold : .regular
+        self.labels = labels
+    }
+
+    var traits: UITraitCollection {
+        uiTraitCollection(contentSize: contentSize, legibilityWeight: legibilityWeight)
+    }
 }
 
 /// The display of one replica session's deliveries: all origins apply, and
@@ -157,7 +174,8 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
         self.reprojectBlock = reprojectBlock
         self.rangeIndex = ProjectionRangeIndex(blocks: blocks)
         self.presentation = NativeTextPresentation(
-            contentSize: traits.preferredContentSizeCategory, labels: NativeEditorLabels())
+            contentSize: traits.preferredContentSizeCategory, legibilityWeight: traits.legibilityWeight,
+            labels: NativeEditorLabels())
         storage.setAttributedString(
             AttributedDocumentProjection.attributedString(
                 blocks: blocks, traits: traits, labels: labels, geometry: attachmentGeometry))
@@ -738,7 +756,9 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
     /// Returns true when presentation changed (applied now or queued for composition end).
     @discardableResult
     func updatePresentation(traits: UITraitCollection, labels: NativeEditorLabels) -> Bool {
-        let next = NativeTextPresentation(contentSize: traits.preferredContentSizeCategory, labels: labels)
+        let next = NativeTextPresentation(
+            contentSize: traits.preferredContentSizeCategory, legibilityWeight: traits.legibilityWeight,
+            labels: labels)
         // Keep this ahead of every mutation, including replacing cached inputs:
         // selection-driven SwiftUI updates must leave TextKit interactions alone.
         guard presentation != next else { return false }
@@ -754,7 +774,9 @@ final class NativeTextSurface: @preconcurrency EditorSurface {
     private func applyPresentation(_ traits: UITraitCollection, labels: NativeEditorLabels) {
         let seq = sessionSeq
         NativeEditorDiagnosticsStore.shared.measure(.storageApply, sessionSeq: seq, itemCount: blocks.count) {
-            presentation = NativeTextPresentation(contentSize: traits.preferredContentSizeCategory, labels: labels)
+            presentation = NativeTextPresentation(
+                contentSize: traits.preferredContentSizeCategory, legibilityWeight: traits.legibilityWeight,
+                labels: labels)
             self.traits = traits
             attachmentGeometry = geometry(width: attachmentGeometry.width)
             rangeIndex = ProjectionRangeIndex(blocks: blocks, labels: labels)

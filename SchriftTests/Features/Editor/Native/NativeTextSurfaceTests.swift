@@ -626,6 +626,117 @@ final class NativeTextSurfaceTests: DocumentEngineTestCase {
         XCTAssertFalse(session.surface.checklistSummary.allBlocksHidden)
         XCTAssertEqual(session.surface.hidden, [false, false, false])
     }
+
+    /// Equal attachments share a view, so a card whose size Bold Text leaves alone must not be equal.
+    func testBoldTextMakesACardADifferentAttachment() {
+        let file = BlockSnapshot(
+            id: "f1", node: "file", props: [ProjectedProp(key: "name", value: .string("Notes.pdf"))], runs: [])
+        let card = { weight in
+            AttributedDocumentProjection.attachment(
+                for: file, traits: uiTraitCollection(contentSize: .large, legibilityWeight: weight),
+                labels: NativeEditorLabels(), geometry: NativeAttachmentGeometry(width: 350))
+        }
+        XCTAssertEqual(card(.regular), card(.regular))
+        XCTAssertNotEqual(card(.regular), card(.bold))
+    }
+
+    func testBoldTextPresentationRestylesSurfaceAttachmentsChipsAndEmptyHintWithoutTouchingModel() throws {
+        let regularTraits = uiTraitCollection(contentSize: .large, legibilityWeight: .regular)
+        let boldTraits = uiTraitCollection(contentSize: .large, legibilityWeight: .bold)
+        let blocks = [
+            BlockSnapshot(
+                id: "p1", node: "paragraph", props: [],
+                runs: [
+                    InlineRun("plain"),
+                    InlineRun("bold", marks: [("bold", "{}")]),
+                    InlineRun("ital", marks: [("italic", "{}")]),
+                    InlineRun("both", marks: [("bold", "{}"), ("italic", "{}")]),
+                    InlineRun("code", marks: [("code", "{}")]),
+                    InlineRun("bcode", marks: [("code", "{}"), ("bold", "{}")]),
+                    InlineRun(inlineObject: .math(source: "x^2")),
+                ]),
+            BlockSnapshot(
+                id: "h1", node: "heading", props: [ProjectedProp(key: "level", value: .int(1))],
+                runs: [InlineRun("Heading")]),
+            BlockSnapshot(id: "c1", node: "codeBlock", props: [], runs: [InlineRun("let x = 1")]),
+        ]
+        let storage = NSTextStorage()
+        let surface = NativeTextSurface(blocks: blocks, storage: storage, traits: regularTraits)
+
+        let regularCodeFont = try XCTUnwrap(storage.attribute(.font, at: 17, effectiveRange: nil) as? UIFont)
+        let regularBoldCodeFont = try XCTUnwrap(storage.attribute(.font, at: 21, effectiveRange: nil) as? UIFont)
+        let regularChip = try XCTUnwrap(
+            storage.attribute(.attachment, at: 26, effectiveRange: nil) as? NativeInlineChipAttachment)
+
+        // Turning Bold Text on must invalidate presentation and restyle every run in place.
+        XCTAssertTrue(surface.updatePresentation(traits: boldTraits, labels: surface.labels))
+        XCTAssertFalse(
+            surface.updatePresentation(traits: boldTraits, labels: surface.labels),
+            "repeating the same legibilityWeight must not rebuild storage again")
+
+        let expectedBlack = UIFont(name: "Charter-Black", size: 17) != nil ? "Charter-Black" : "Charter-Bold"
+        let expectedBlackItalic =
+            UIFont(name: "Charter-BlackItalic", size: 17) != nil ? "Charter-BlackItalic" : "Charter-BoldItalic"
+
+        XCTAssertEqual(
+            (try XCTUnwrap(storage.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)).fontName, "Charter-Bold")
+        XCTAssertEqual(
+            (try XCTUnwrap(storage.attribute(.font, at: 5, effectiveRange: nil) as? UIFont)).fontName, expectedBlack)
+        XCTAssertEqual(
+            (try XCTUnwrap(storage.attribute(.font, at: 9, effectiveRange: nil) as? UIFont)).fontName,
+            "Charter-BoldItalic")
+        XCTAssertEqual(
+            (try XCTUnwrap(storage.attribute(.font, at: 13, effectiveRange: nil) as? UIFont)).fontName,
+            expectedBlackItalic)
+
+        let boldTextCodeFont = try XCTUnwrap(storage.attribute(.font, at: 17, effectiveRange: nil) as? UIFont)
+        let boldTextBoldCodeFont = try XCTUnwrap(storage.attribute(.font, at: 21, effectiveRange: nil) as? UIFont)
+        let weight: (UIFont) -> CGFloat = {
+            ($0.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any])?[.weight] as? CGFloat ?? 0
+        }
+        XCTAssertGreaterThan(weight(boldTextCodeFont), weight(regularCodeFont))
+        XCTAssertGreaterThan(weight(boldTextBoldCodeFont), weight(regularBoldCodeFont))
+
+        let boldChip = try XCTUnwrap(
+            storage.attribute(.attachment, at: 26, effectiveRange: nil) as? NativeInlineChipAttachment)
+        XCTAssertNotEqual(boldChip.content.fontName, regularChip.content.fontName)
+
+        let headingLoc = try XCTUnwrap(surface.rangeIndex.entry(for: "h1")).range.location
+        XCTAssertEqual(
+            (try XCTUnwrap(storage.attribute(.font, at: headingLoc, effectiveRange: nil) as? UIFont)).fontName,
+            expectedBlack)
+
+        let codeBlockLoc = try XCTUnwrap(surface.rangeIndex.entry(for: "c1")).range.location
+        let codeBlockFont = try XCTUnwrap(storage.attribute(.font, at: codeBlockLoc, effectiveRange: nil) as? UIFont)
+        XCTAssertGreaterThan(weight(codeBlockFont), 0)
+
+        // Plain run in the document model still carries no bold mark (never inferred from the font).
+        XCTAssertTrue(surface.blocks[0].runs[0].marks.isEmpty)
+
+        // Block attachments, source preview cards, and the empty hint all respond to Bold Text.
+        XCTAssertEqual(NativeAttachmentLayout.titleFont(boldTraits).fontName, "Charter-Bold")
+        XCTAssertEqual(NativeAttachmentLayout.detailFont(boldTraits).fontName, "Charter-Bold")
+        XCTAssertEqual(NativeAttachmentLayout.detailBoldFont(boldTraits).fontName, expectedBlack)
+        XCTAssertGreaterThan(
+            weight(NativeAttachmentLayout.sourceFont(boldTraits)),
+            weight(NativeAttachmentLayout.sourceFont(regularTraits)))
+
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 200))
+        defer { window.isHidden = true }
+        let emptyView = NativeTextView(isMac: false)
+        emptyView.isEditable = true
+        emptyView.frame = window.bounds
+        window.addSubview(emptyView)
+        window.isHidden = false
+        emptyView.traitOverrides.legibilityWeight = .regular
+        emptyView.updateTraitsIfNeeded()
+        emptyView.layoutIfNeeded()
+        XCTAssertEqual(emptyView.emptyHintLabel.font.fontName, "Charter-Roman")
+        emptyView.traitOverrides.legibilityWeight = .bold
+        emptyView.updateTraitsIfNeeded()
+        emptyView.layoutIfNeeded()
+        XCTAssertEqual(emptyView.emptyHintLabel.font.fontName, "Charter-Bold")
+    }
 }
 
 @MainActor

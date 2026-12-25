@@ -102,65 +102,104 @@ enum DocsFont {
 /// built from text styles mixed two scales and its title came out smaller than its own H1. App
 /// chrome (sidebar, sheets, toolbars) keeps `DocsFont`, which stays SF Pro.
 enum DocsDocumentFont {
-    /// The document face. Charter's faces are `Charter-Roman`, `-Bold`, `-Italic` and `-BoldItalic`.
+    /// The document face. Charter's faces are `Charter-Roman`, `-Bold`, `-Italic`, `-BoldItalic`,
+    /// and under Bold Text `-Black` and `-BlackItalic` (falling back to Bold when unavailable).
     static let familyName = "Charter"
 
-    /// The size is an argument, as in `scaledUIFont`, so the reading page grows with the editor's
-    /// prose at a larger text size; views pass the environment's via `.documentFont`.
+    /// The size and legibility weight are arguments, as in `scaledUIFont`, so the reading page
+    /// tracks Dynamic Type and Bold Text alongside the editor's prose; views pass the
+    /// environment's via `.documentFont`.
     static func font(
-        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false,
-        dynamicTypeSize: DynamicTypeSize = .large, mac: Bool = DocsPlatform.isMac
+        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false, bold: Bool = false,
+        dynamicTypeSize: DynamicTypeSize = .large, legibilityWeight: LegibilityWeight? = nil,
+        mac: Bool = DocsPlatform.isMac
     ) -> Font {
-        let traits = UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
-        // Code and inline code stay monospaced, on the system's monospaced face. Italic is a
-        // symbolic trait `.system` cannot express, so those runs go through `uiFont`.
+        let traits = uiTraitCollection(dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
+        // Code and inline code stay monospaced, on the system's monospaced face. Italic and the
+        // stepped-up Bold Text weights go through `uiFont` so SwiftUI and UIKit stay identical.
         if design != nil {
-            if italic { return Font(uiFont(spec, design: design, italic: true, compatibleWith: traits)) }
-            guard mac else { return .system(spec.textStyle, design: design, weight: spec.weight) }
+            if italic || legibilityWeight == .bold {
+                return Font(uiFont(spec, design: design, italic: italic, bold: bold, compatibleWith: traits))
+            }
+            let weight: Font.Weight = bold ? .bold : spec.weight
+            guard mac else { return .system(spec.textStyle, design: design, weight: weight) }
             return .system(
                 size: UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle)).scaledValue(
                     for: spec.size, compatibleWith: traits),
-                weight: spec.weight, design: design)
+                weight: weight, design: design)
         }
-        return Font(uiFont(spec, italic: italic, compatibleWith: traits))
+        return Font(uiFont(spec, italic: italic, bold: bold, compatibleWith: traits))
     }
 
     /// The UIKit twin, scaled through the token's text style.
     static func uiFont(
-        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false,
+        _ spec: TypographySpec, design: Font.Design? = nil, italic: Bool = false, bold: Bool = false,
         compatibleWith traits: UITraitCollection? = nil
     ) -> UIFont {
+        let legibilityWeight = traits?.legibilityWeight ?? .regular
         let base: UIFont
         if design == .monospaced {
-            let mono = UIFont.monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
-            base = italic ? italicised(mono) : mono
+            let weight = bold ? UIFont.Weight.bold : uiFontWeight(spec.weight)
+            base = monospacedFace(
+                ofSize: spec.size, weight: weight, italic: italic, legibilityWeight: legibilityWeight)
         } else {
-            base = face(spec, italic: italic)
+            base = face(spec, italic: italic, bold: bold, legibilityWeight: legibilityWeight)
         }
         return UIFontMetrics(forTextStyle: uiFontTextStyle(for: spec.textStyle))
             .scaledFont(for: base, compatibleWith: traits)
     }
 
+    /// Monospaced face at an explicit point size, stepped heavier under Bold Text
+    /// (regular → semibold, bold → heavy).
+    static func monospacedFace(
+        ofSize size: CGFloat, weight authored: UIFont.Weight = .regular, italic: Bool = false,
+        legibilityWeight: UILegibilityWeight = .regular
+    ) -> UIFont {
+        let weight: UIFont.Weight =
+            legibilityWeight == .bold
+            ? ((authored == .bold || authored == .semibold) ? .heavy : .semibold)
+            : authored
+        let mono = UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+        return italic ? italicised(mono) : mono
+    }
+
     /// The document face at a token's reference size: Charter, or the system font when the family
     /// is unavailable. Bold and italic resolve to Charter's own faces through the descriptor, so a
-    /// bold or italic run never gets a synthesised slant.
-    static func face(_ spec: TypographySpec, italic: Bool = false, family: String = familyName) -> UIFont {
-        let weight = uiFontWeight(spec.weight)
+    /// bold or italic run never gets a synthesised slant. With Bold Text on, regular steps to Bold
+    /// and Bold/headings step to Black (falling back to Bold when a family has no Black face).
+    static func face(
+        _ spec: TypographySpec, italic: Bool = false, bold: Bool = false,
+        legibilityWeight: UILegibilityWeight = .regular, family: String = familyName
+    ) -> UIFont {
+        let authoredWeight = bold ? UIFont.Weight.bold : uiFontWeight(spec.weight)
+        let authoredBold = authoredWeight == .bold || authoredWeight == .semibold
+        let boldText = legibilityWeight == .bold
+        if authoredBold, boldText {
+            let blackName = "\(family)-\(italic ? "BlackItalic" : "Black")"
+            if let black = UIFont(name: blackName, size: spec.size), black.familyName == family {
+                return black
+            }
+        }
         var traits: UIFontDescriptor.SymbolicTraits = []
-        if weight == .bold || weight == .semibold { traits.insert(.traitBold) }
+        if authoredBold || boldText { traits.insert(.traitBold) }
         if italic { traits.insert(.traitItalic) }
         let base = UIFontDescriptor(fontAttributes: [.family: family])
         if let descriptor = traits.isEmpty ? base : base.withSymbolicTraits(traits) {
             let font = UIFont(descriptor: descriptor, size: spec.size)
             if font.familyName == family { return font }
         }
-        return systemFace(spec, weight: weight, italic: italic)
+        let fallbackWeight: UIFont.Weight = boldText ? (authoredBold ? .heavy : .bold) : authoredWeight
+        return systemFace(spec, weight: fallbackWeight, italic: italic)
     }
 
     /// Regular document face at an explicit point size, with tabular figures requested through the
     /// descriptor when supported so numbered-list markers stay in Charter at the same size.
-    static func monospacedDigitFace(ofSize size: CGFloat, family: String = familyName) -> UIFont {
-        let base = face(TypographySpec(size: size, weight: .regular, textStyle: .body), family: family)
+    static func monospacedDigitFace(
+        ofSize size: CGFloat, legibilityWeight: UILegibilityWeight = .regular, family: String = familyName
+    ) -> UIFont {
+        let base = face(
+            TypographySpec(size: size, weight: .regular, textStyle: .body),
+            legibilityWeight: legibilityWeight, family: family)
         let tabular = base.fontDescriptor.addingAttributes([
             .featureSettings: [
                 [
@@ -242,6 +281,30 @@ func uiContentSizeCategory(for dynamicTypeSize: DynamicTypeSize) -> UIContentSiz
     }
 }
 
+/// The UIKit twin of a SwiftUI `LegibilityWeight`.
+func uiLegibilityWeight(for legibilityWeight: LegibilityWeight?) -> UILegibilityWeight {
+    legibilityWeight == .bold ? .bold : .regular
+}
+
+/// Builds a `UITraitCollection` carrying both Dynamic Type size and Bold Text weight.
+func uiTraitCollection(
+    contentSize: UIContentSizeCategory, legibilityWeight: UILegibilityWeight = .regular
+) -> UITraitCollection {
+    UITraitCollection {
+        $0.preferredContentSizeCategory = contentSize
+        $0.legibilityWeight = legibilityWeight
+    }
+}
+
+/// Builds a `UITraitCollection` carrying SwiftUI's Dynamic Type size and Bold Text weight.
+func uiTraitCollection(
+    dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil
+) -> UITraitCollection {
+    uiTraitCollection(
+        contentSize: uiContentSizeCategory(for: dynamicTypeSize),
+        legibilityWeight: uiLegibilityWeight(for: legibilityWeight))
+}
+
 /// Scales a UIKit font built at a token's reference size to the given text size,
 /// so text in the block editor tracks Dynamic Type like every SwiftUI label does.
 ///
@@ -314,8 +377,11 @@ private struct DocumentFontModifier: ViewModifier {
     let spec: TypographySpec
     let design: Font.Design?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     func body(content: Content) -> some View {
-        content.font(DocsDocumentFont.font(spec, design: design, dynamicTypeSize: dynamicTypeSize))
+        content.font(
+            DocsDocumentFont.font(
+                spec, design: design, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight))
     }
 }

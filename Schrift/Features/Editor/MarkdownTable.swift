@@ -131,6 +131,7 @@ private struct MarkdownTableLayout: Layout {
 struct MarkdownTableView: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     let table: MarkdownTable
     let serverOrigin: String
 
@@ -165,7 +166,7 @@ struct MarkdownTableView: View {
         return Text(
             markdownInlineText(
                 text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin),
-                spec: spec, dynamicTypeSize: dynamicTypeSize)
+                spec: spec, dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
         )
         .documentFont(spec)
         .foregroundStyle(theme.colors.textPrimary)

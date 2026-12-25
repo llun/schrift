@@ -83,15 +83,15 @@ enum NativeSourcePreview {
     /// monospaced face scaled with `lineFont` so source text is visually
     /// distinct from prose while staying inside `DocumentLinkChipIconBand(font: lineFont)`.
     static func inlineChipFont(
-        for kind: NativeInlineChipContent.Kind, isPlaceholder: Bool, lineFont: UIFont
+        for kind: NativeInlineChipContent.Kind, isPlaceholder: Bool, lineFont: UIFont,
+        bold: Bool? = nil, italic: Bool? = nil, traits: UITraitCollection? = nil
     ) -> UIFont {
         guard kind == .math, !isPlaceholder else { return lineFont }
         let scaledSize = max(11, (lineFont.pointSize * 0.92).rounded())
-        var font = UIFont.monospacedSystemFont(ofSize: scaledSize, weight: .regular)
-        let traits = lineFont.fontDescriptor.symbolicTraits.intersection([.traitBold, .traitItalic])
-        if !traits.isEmpty, let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
-            font = UIFont(descriptor: descriptor, size: scaledSize)
-        }
-        return font
+        let isBold = bold ?? lineFont.fontDescriptor.symbolicTraits.contains(.traitBold)
+        let isItalic = italic ?? lineFont.fontDescriptor.symbolicTraits.contains(.traitItalic)
+        return DocsDocumentFont.monospacedFace(
+            ofSize: scaledSize, weight: isBold ? .bold : .regular, italic: isItalic,
+            legibilityWeight: traits?.legibilityWeight ?? .regular)
     }
 }

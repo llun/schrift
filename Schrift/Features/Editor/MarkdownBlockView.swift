@@ -18,24 +18,28 @@ import SwiftUI
 ///
 /// The reading surface builds every row on every redraw, so results are memoized in a
 /// bounded `NSCache`. The output is a pure function of `(text, theme, serverHost, spec,
-/// isItalic, dynamicTypeSize)` — the theme tints links (dynamic light/dark pair), the host
-/// decides which links are chips, and the block's spec and italic face set the size and
-/// weight of inline-code runs — so that is the whole key.
+/// isItalic, dynamicTypeSize, legibilityWeight)` — the theme tints links (dynamic light/dark
+/// pair), the host decides which links are chips, and the rest set the size and weight of
+/// inline-code runs and, with Bold Text on, bold ones — so that is the whole key.
 func markdownInlineText(
     _ text: String, theme: AppTheme = .white, serverHost: String = "",
     spec: TypographySpec = DocsTypographySpec.body, isItalic: Bool = false,
-    dynamicTypeSize: DynamicTypeSize = .large
+    dynamicTypeSize: DynamicTypeSize = .large, legibilityWeight: LegibilityWeight? = nil
 ) -> AttributedString {
     let sizeKey = uiContentSizeCategory(for: dynamicTypeSize).rawValue
+    let weightKey = uiLegibilityWeight(for: legibilityWeight).rawValue
     let specKey = "\(spec.size)\u{0}\(spec.weight)\u{0}\(spec.textStyle)\u{0}\(isItalic)"
-    let key = "\(theme.rawValue)\u{0}\(serverHost)\u{0}\(sizeKey)\u{0}\(specKey)\u{0}\(text)" as NSString
+    let key =
+        "\(theme.rawValue)\u{0}\(serverHost)\u{0}\(sizeKey)\u{0}\(weightKey)\u{0}\(specKey)\u{0}\(text)" as NSString
     if let cached = inlineTextCache.object(forKey: key) { return cached.value }
     var attributed =
         (try? AttributedString(markdown: text, options: inlineMarkdownOptions)) ?? AttributedString(text)
     markDocumentLinks(in: &attributed, serverHost: serverHost)
     autolinkBareURLs(in: &attributed)
     styleLinks(in: &attributed, theme: theme)
-    styleInlineCode(in: &attributed, spec: spec, isItalic: isItalic, dynamicTypeSize: dynamicTypeSize)
+    styleInlineFonts(
+        in: &attributed, spec: spec, isItalic: isItalic, dynamicTypeSize: dynamicTypeSize,
+        legibilityWeight: legibilityWeight)
     inlineTextCache.setObject(InlineTextCacheEntry(attributed), forKey: key)
     return attributed
 }
@@ -142,22 +146,24 @@ private func styleLinks(in attributed: inout AttributedString, theme: AppTheme) 
 /// monospaced face on a system-font base; with a `Font(UIFont)` Charter base it would
 /// otherwise draw in Charter — and a fixed code token would draw a heading's inline code at
 /// body size. Bold and italic come from the run's own intents, so a bold code run stays bold.
-private func styleInlineCode(
+/// With Bold Text on, the whole line is already bold, so bold runs get the next heavier face.
+private func styleInlineFonts(
     in attributed: inout AttributedString, spec: TypographySpec, isItalic: Bool,
-    dynamicTypeSize: DynamicTypeSize
+    dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight?
 ) {
-    let codeRuns = attributed.runs.filter { $0.inlinePresentationIntent?.contains(.code) == true }.map { run in
-        let intent = run.inlinePresentationIntent
-        return (
-            range: run.range,
-            weight: intent?.contains(.stronglyEmphasized) == true ? Font.Weight.bold : spec.weight,
-            italic: isItalic || intent?.contains(.emphasized) == true
-        )
+    let styledRuns = attributed.runs.compactMap {
+        run -> (range: Range<AttributedString.Index>, isCode: Bool, bold: Bool, italic: Bool)? in
+        guard let intent = run.inlinePresentationIntent else { return nil }
+        let isCode = intent.contains(.code)
+        let bold = intent.contains(.stronglyEmphasized)
+        let italic = isItalic || intent.contains(.emphasized)
+        guard isCode || (legibilityWeight == .bold && bold) else { return nil }
+        return (run.range, isCode, bold, italic)
     }
-    for run in codeRuns {
-        let codeSpec = TypographySpec(size: spec.size, weight: run.weight, textStyle: spec.textStyle)
+    for run in styledRuns {
         attributed[run.range].swiftUI.font = DocsDocumentFont.font(
-            codeSpec, design: .monospaced, italic: run.italic, dynamicTypeSize: dynamicTypeSize)
+            spec, design: run.isCode ? .monospaced : nil, italic: run.italic, bold: run.bold,
+            dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
     }
 }
 
@@ -222,6 +228,7 @@ struct MarkdownBlockView: View {
 
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         switch block.kind {
@@ -261,9 +268,13 @@ struct MarkdownBlockView: View {
                 if let display = parseAttachmentLink("[\(name)](\(url))", serverOrigin: serverOrigin) {
                     AttachmentCardView(display: display, isOffline: isOffline)
                 } else {
-                    Text(markdownInlineText("[\(name)](\(url))", theme: theme, dynamicTypeSize: dynamicTypeSize))
-                        .documentFont(DocsTypographySpec.body)
-                        .foregroundStyle(theme.colors.textPrimary)
+                    Text(
+                        markdownInlineText(
+                            "[\(name)](\(url))", theme: theme, dynamicTypeSize: dynamicTypeSize,
+                            legibilityWeight: legibilityWeight)
+                    )
+                    .documentFont(DocsTypographySpec.body)
+                    .foregroundStyle(theme.colors.textPrimary)
                 }
             }
             .padding(.leading, EditorBlockMetrics.listIndentInset(block.indent))
@@ -314,7 +325,8 @@ struct MarkdownBlockView: View {
     private var leading: CGFloat {
         let appearance = blockTextAppearance(for: block.kind, text: block.text, theme: theme)
         return EditorBlockMetrics.leading(
-            for: appearance.uiFont(dynamicTypeSize: dynamicTypeSize), multiple: appearance.lineHeightMultiple)
+            for: appearance.uiFont(dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight),
+            multiple: appearance.lineHeightMultiple)
     }
 
     @ViewBuilder private var blockText: some View {
@@ -328,20 +340,22 @@ struct MarkdownBlockView: View {
             ? AttributedString(block.text)
             : markdownInlineText(
                 block.text, theme: theme, serverHost: documentLinkHost(forOrigin: serverOrigin),
-                spec: appearance.spec, isItalic: appearance.isItalic, dynamicTypeSize: textSize)
+                spec: appearance.spec, isItalic: appearance.isItalic, dynamicTypeSize: textSize,
+                legibilityWeight: legibilityWeight)
         let segments = isVerbatim ? [] : inlineTextSegments(content)
         let chips = segments.contains(where: \.isDocumentLink) ? chipRendering(appearance: appearance) : nil
         let text =
             (chips.map { chip in
                 documentLinkChipText(segments, icon: chip.icon, band: chip.band, iconColor: theme.colors.textBrand)
             } ?? Text(content))
-            .font(appearance.font(dynamicTypeSize: textSize))
+            .font(appearance.font(dynamicTypeSize: textSize, legibilityWeight: legibilityWeight))
             .lineSpacing(leading)
             .foregroundStyle(appearance.color)
             .strikethrough(appearance.isStruckThrough)
             .modifier(DocumentLinkChipRendering(renderer: chips?.renderer))
             .alignmentGuide(.checklistFirstLine) { dimensions in
-                EditorChecklistAlignment.reading(in: dimensions, dynamicTypeSize: textSize)
+                EditorChecklistAlignment.reading(
+                    in: dimensions, dynamicTypeSize: textSize, legibilityWeight: legibilityWeight)
             }
 
         // Branched rather than handing every kind an empty value: VoiceOver
@@ -362,7 +376,7 @@ struct MarkdownBlockView: View {
     private func chipRendering(
         appearance: BlockTextAppearance
     ) -> (icon: Image, band: DocumentLinkChipIconBand, renderer: DocumentLinkChipRenderer)? {
-        let font = appearance.uiFont(dynamicTypeSize: dynamicTypeSize)
+        let font = appearance.uiFont(dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
         let metrics = DocumentLinkChipMetrics(fontSize: font.pointSize)
         let band = DocumentLinkChipIconBand(font: font)
         let image = DocumentLinkChipIconCache.image(metrics: metrics, band: band)

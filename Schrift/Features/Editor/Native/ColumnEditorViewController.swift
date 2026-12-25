@@ -424,6 +424,7 @@ struct ColumnEditorScreen: View {
     @Environment(LocalizationStore.self) private var loc
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(ImageLoader.self) private var images: ImageLoader?
     @Environment(VideoPosterLoader.self) private var posters: VideoPosterLoader?
@@ -501,7 +502,8 @@ struct ColumnEditorScreen: View {
                 .accessibilityIdentifier("nativeEditor.columns.picker")
             }
             ColumnTextHost(
-                model: model, contentSize: uiContentSizeCategory(for: dynamicTypeSize), labels: .document(loc),
+                model: model, contentSize: uiContentSizeCategory(for: dynamicTypeSize),
+                legibilityWeight: uiLegibilityWeight(for: legibilityWeight), labels: .document(loc),
                 slashTitle: { loc[$0] },
                 theme: theme, images: images, posters: posters, attachments: attachments, serverOrigin: serverOrigin,
                 isOffline: isOffline, uploads: uploads,
@@ -650,6 +652,7 @@ struct ColumnEditorScreen: View {
 private struct ColumnTextHost: UIViewRepresentable {
     let model: ColumnEditorModel
     let contentSize: UIContentSizeCategory
+    let legibilityWeight: UILegibilityWeight
     let labels: NativeEditorLabels
     let slashTitle: @MainActor (L10nKey) -> String
     let theme: AppTheme
@@ -705,11 +708,11 @@ private struct ColumnTextHost: UIViewRepresentable {
                 if let session { model?.activate(session: session) }
                 onOpenSource?(request)
             }
-            let presentation = NativeTextPresentation(contentSize: contentSize, labels: labels)
+            let presentation = NativeTextPresentation(
+                contentSize: contentSize, legibilityWeight: legibilityWeight, labels: labels)
             if container.presentations[ObjectIdentifier(session)] != presentation {
                 container.presentations[ObjectIdentifier(session)] = presentation
-                session.surface.updatePresentation(
-                    traits: UITraitCollection(preferredContentSizeCategory: contentSize), labels: labels)
+                session.surface.updatePresentation(traits: presentation.traits, labels: labels)
             }
         }
         container.takesFocusOnOpen = model.target == nil

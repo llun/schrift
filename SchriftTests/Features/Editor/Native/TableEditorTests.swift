@@ -1588,6 +1588,112 @@ extension TableEditorTests {
         XCTAssertGreaterThan(try XCTUnwrap(editor.frame(of: last)).height, before)
     }
 
+    func testBoldTextRestylesTableCellsAndHeaderCells() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        let headerRef = TableGrid.CellRef(row: 0, index: 1)
+        let boldBodyRef = TableGrid.CellRef(row: 1, index: 0)
+        let plainBodyRef = TableGrid.CellRef(row: 1, index: 1)
+        editor.traitOverrides.legibilityWeight = .regular
+        editor.updateTraitsIfNeeded()
+        editor.view.layoutIfNeeded()
+
+        let headerBefore = try XCTUnwrap(editor.cellViews[headerRef]?.label.attributedText)
+        let boldBodyBefore = try XCTUnwrap(editor.cellViews[boldBodyRef]?.label.attributedText)
+        let plainBodyBefore = try XCTUnwrap(editor.cellViews[plainBodyRef]?.label.attributedText)
+        XCTAssertEqual(
+            (headerBefore.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, "Charter-Bold")
+        XCTAssertEqual(
+            (boldBodyBefore.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, "Charter-Bold")
+        XCTAssertEqual(
+            (plainBodyBefore.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, "Charter-Roman")
+
+        editor.traitOverrides.legibilityWeight = .bold
+        editor.updateTraitsIfNeeded()
+        editor.view.layoutIfNeeded()
+
+        let expectedBlack = UIFont(name: "Charter-Black", size: 17) != nil ? "Charter-Black" : "Charter-Bold"
+        let headerAfter = try XCTUnwrap(editor.cellViews[headerRef]?.label.attributedText)
+        let boldBodyAfter = try XCTUnwrap(editor.cellViews[boldBodyRef]?.label.attributedText)
+        let plainBodyAfter = try XCTUnwrap(editor.cellViews[plainBodyRef]?.label.attributedText)
+        XCTAssertEqual(
+            (headerAfter.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, expectedBlack)
+        XCTAssertEqual(
+            (boldBodyAfter.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, expectedBlack)
+        XCTAssertEqual(
+            (plainBodyAfter.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.fontName, "Charter-Bold")
+        XCTAssertEqual(editor.cellSession?.surface.traits.legibilityWeight, .bold)
+    }
+
+    func testTableControlsReflowToTwoRowsOfTwoWithFullNamesAtAccessibilitySizes() async throws {
+        let harness = try await makeHarness(state: try fixture("styled"))
+        addTeardownBlock { await harness.close() }
+        let editor = try await editor(harness)
+        editor.traitOverrides.preferredContentSizeCategory = .large
+        editor.updateTraitsIfNeeded()
+        editor.view.layoutIfNeeded()
+
+        let expectedIDs = [
+            "nativeEditor.table.menu.row",
+            "nativeEditor.table.menu.column",
+            "nativeEditor.table.menu.cell",
+            "nativeEditor.table.menu.format",
+        ]
+        XCTAssertEqual(editor.controlButtons.map(\.accessibilityIdentifier), expectedIDs)
+        XCTAssertEqual(editor.controls.axis, .horizontal)
+        XCTAssertEqual(editor.controls.arrangedSubviews.count, 4)
+
+        let defaultFrames = editor.controlButtons.map { $0.convert($0.bounds, to: editor.view) }
+        for frame in defaultFrames {
+            XCTAssertEqual(frame.minY, defaultFrames[0].minY, accuracy: 1, "one row at regular sizes")
+            XCTAssertGreaterThanOrEqual(frame.height, DocsSpacing.rowMinHeight)
+        }
+
+        // At accessibility sizes, the four buttons lay out as two rows of two with full names.
+        editor.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        editor.updateTraitsIfNeeded()
+        editor.view.layoutIfNeeded()
+
+        XCTAssertEqual(editor.controls.axis, .vertical)
+        XCTAssertEqual(editor.controls.arrangedSubviews.count, 2)
+        XCTAssertEqual(editor.controlButtons.map(\.accessibilityIdentifier), expectedIDs)
+        let axFrames = editor.controlButtons.map { $0.convert($0.bounds, to: editor.view) }
+        XCTAssertEqual(axFrames[0].minY, axFrames[1].minY, accuracy: 1, "Row and Column share the top row")
+        XCTAssertEqual(axFrames[2].minY, axFrames[3].minY, accuracy: 1, "Cell and Format share the bottom row")
+        XCTAssertGreaterThanOrEqual(
+            axFrames[2].minY, axFrames[0].maxY, "second row sits strictly below the first row")
+        for (button, frame) in zip(editor.controlButtons, axFrames) {
+            XCTAssertEqual(frame.width, axFrames[0].width, accuracy: 1, "equal button widths in 2×2 layout")
+            XCTAssertGreaterThanOrEqual(frame.height, DocsSpacing.rowMinHeight)
+            XCTAssertEqual(button.configuration?.titleLineBreakMode, .byWordWrapping)
+            XCTAssertEqual(button.titleLabel?.text, button.configuration?.title)
+        }
+
+        // On the narrowest phone (320 pt) half a row is 140 pt: no name breaks mid-word, and the two
+        // rows leave the cell being typed in its room.
+        let loc = LocalizationStore(userDefaults: UserDefaults(suiteName: #function)!)
+        let keys: [L10nKey] = [
+            .native_editor_table_row, .native_editor_table_column, .native_editor_table_cell_menu,
+            .native_editor_table_format,
+        ]
+        for language in AppLanguage.allCases {
+            loc.language = language
+            for (button, key) in zip(editor.controlButtons, keys) {
+                button.configuration?.title = loc[key]
+                XCTAssertLessThanOrEqual(button.intrinsicContentSize.width, 140, "\(loc[key]) (\(language.code))")
+            }
+        }
+        XCTAssertLessThanOrEqual(axFrames[2].maxY - axFrames[0].minY, 130)
+
+        // Returning to a regular size restores the single horizontal row.
+        editor.traitOverrides.preferredContentSizeCategory = .large
+        editor.updateTraitsIfNeeded()
+        editor.view.layoutIfNeeded()
+        XCTAssertEqual(editor.controls.axis, .horizontal)
+        XCTAssertEqual(editor.controls.arrangedSubviews.count, 4)
+    }
+
     func testActivatePostsLayoutChangedWithLabelledTextViewAndHeaderTrait() async throws {
         let harness = try await makeHarness(state: try fixture("styled"))
         addTeardownBlock { await harness.close() }

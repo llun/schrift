@@ -2033,13 +2033,17 @@ title a Conventional Commit; PR review loop run and threads resolved.
 > `DocsFont`. `DocsDocumentFont` resolves the face in one place: a
 > `UIFontDescriptor` for the `Charter` family with the token's weight and italic
 > traits, so bold and italic runs pick `Charter-Bold` / `Charter-Italic` /
-> `Charter-BoldItalic` rather than a synthesised slant, and the editor's
-> `withSymbolicTraits` on a run stays inside the family. Sizes are unchanged —
+> `Charter-BoldItalic` rather than a synthesised slant, and with Bold Text on
+> (`legibilityWeight == .bold`) every document face steps one weight heavier
+> (`Charter-Roman` → `Charter-Bold`, headings and bold runs → `Charter-Black`,
+> italic → `Charter-BoldItalic`, bold italic → `Charter-BlackItalic`, monospaced
+> regular → semibold and bold → heavy, falling back to bold when a face is
+> missing). Sizes are unchanged —
 > the same `spec.size`, `UIFontMetrics` scaling and Mac ×1.15 step — and code and
 > inline code stay on the system monospaced face. If the family is unavailable at
 > runtime the helper falls back to the system font, so a missing Charter never
 > breaks the page. `DocsTypographySpecTests` pins the family, the bold/italic
-> faces, the monospaced code face and the unchanged sizes.
+> and Bold Text faces, the monospaced code face and the unchanged sizes.
 
 > **Revised: 2026-12-12 (reading rhythm).** Page text gets more breathing room on
 > both the native editor and the read-only page across iPhone, iPad and Mac,

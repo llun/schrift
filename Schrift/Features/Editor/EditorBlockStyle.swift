@@ -264,8 +264,10 @@ private func headingSpec(level: Int) -> TypographySpec {
 
 extension BlockTextAppearance {
     /// The SwiftUI font the reading surface draws with, at the given text size.
-    func font(dynamicTypeSize: DynamicTypeSize) -> Font {
-        DocsDocumentFont.font(spec, design: design, italic: isItalic, dynamicTypeSize: dynamicTypeSize)
+    func font(dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil) -> Font {
+        DocsDocumentFont.font(
+            spec, design: design, italic: isItalic, dynamicTypeSize: dynamicTypeSize,
+            legibilityWeight: legibilityWeight)
     }
 
     var color: Color {
@@ -279,14 +281,10 @@ extension BlockTextAppearance {
     /// labels around it. Scaling changes only the rendered size — never the
     /// buffer — so every `NSRange` in the editor stays the source offset it
     /// always was.
-    func uiFont(dynamicTypeSize: DynamicTypeSize) -> UIFont {
-        let base: UIFont
-        if design == .monospaced {
-            base = .monospacedSystemFont(ofSize: spec.size, weight: uiFontWeight(spec.weight))
-        } else {
-            base = DocsDocumentFont.face(spec, italic: isItalic)
-        }
-        return scaledUIFont(base, for: spec, dynamicTypeSize: dynamicTypeSize)
+    func uiFont(dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil) -> UIFont {
+        DocsDocumentFont.uiFont(
+            spec, design: design, italic: isItalic,
+            compatibleWith: uiTraitCollection(dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight))
     }
 
     var uiColor: UIColor { UIColor(color) }
@@ -393,10 +391,12 @@ enum EditorChecklistAlignment {
     /// SwiftUI's system text-style font includes its optical-size metrics;
     /// UIKit's custom scaled editor font has its own metrics. Use each actual
     /// font's cap height, keeping the checkbox's common ink center unchanged.
-    static func reading(in dimensions: ViewDimensions, dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+    static func reading(
+        in dimensions: ViewDimensions, dynamicTypeSize: DynamicTypeSize, legibilityWeight: LegibilityWeight? = nil
+    ) -> CGFloat {
         let font = DocsDocumentFont.uiFont(
             DocsTypographySpec.body,
-            compatibleWith: UITraitCollection(preferredContentSizeCategory: uiContentSizeCategory(for: dynamicTypeSize))
+            compatibleWith: uiTraitCollection(dynamicTypeSize: dynamicTypeSize, legibilityWeight: legibilityWeight)
         )
         return dimensions[.firstTextBaseline] - font.capHeight / 2
     }

@@ -32,6 +32,9 @@ struct NativeAttachmentContent: Equatable, Sendable {
     var size: CGSize
     /// The separator font's descent, under the attachment's baseline.
     var descent: CGFloat
+    /// Drawn with Bold Text on. It can leave the size as it was, and an equal attachment keeps the
+    /// view that was built with the old fonts.
+    var isBoldText = false
 
     var lineHeight: CGFloat { size.height + descent }
 }
@@ -114,8 +117,13 @@ enum NativeAttachmentLayout {
         DocsDocumentFont.uiFont(DocsTypographySpec.footnote, compatibleWith: traits)
     }
 
+    static func detailBoldFont(_ traits: UITraitCollection) -> UIFont {
+        DocsDocumentFont.uiFont(DocsTypographySpec.footnote, bold: true, compatibleWith: traits)
+    }
+
     static func sourceFont(_ traits: UITraitCollection) -> UIFont {
-        let base = UIFont.monospacedSystemFont(ofSize: DocsTypographySpec.code.size, weight: .regular)
+        let base = DocsDocumentFont.monospacedFace(
+            ofSize: DocsTypographySpec.code.size, legibilityWeight: traits.legibilityWeight)
         return UIFontMetrics(forTextStyle: .footnote).scaledFont(for: base, compatibleWith: traits)
     }
 
@@ -190,7 +198,9 @@ final class NativeAttachmentView: UIView {
     let content: NativeAttachmentContent
     private weak var controls: NativeBlockControls?
     private var labels: NativeEditorLabels { controls?.labels ?? NativeEditorLabels() }
-    private var traits: UITraitCollection { controls?.traits ?? traitCollection }
+    /// The surface's own first: the text around the card is drawn with them, and the view's can
+    /// still be the old ones when Bold Text or the text size changes.
+    private var traits: UITraitCollection { controls?.surface?.traits ?? controls?.traits ?? traitCollection }
     private let stack = UIStackView()
     private(set) var imageView: UIImageView?
     private(set) var imageStatus: UILabel?
@@ -366,7 +376,7 @@ final class NativeAttachmentView: UIView {
         line.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(line)
         cellLines.append(line)
-        let hairline = 1 / max(1, traits.displayScale)
+        let hairline = 1 / max(1, traitCollection.displayScale)
         NSLayoutConstraint.activate([
             line.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
             line.topAnchor.constraint(equalTo: cell.topAnchor),
@@ -456,6 +466,7 @@ final class NativeAttachmentView: UIView {
             pin(0)
             stack.spacing = 0
             let font = NativeAttachmentLayout.detailFont(traits)
+            let headerFont = NativeAttachmentLayout.detailBoldFont(traits)
             let height = NativeAttachmentLayout.line(font) + 2 * NativeAttachmentLayout.cellPadding
             // A new table has nothing to show: without its lines it is a blank box.
             let isBlank = cells.allSatisfy { $0.allSatisfy(\.isEmpty) }
@@ -470,7 +481,7 @@ final class NativeAttachmentView: UIView {
                         repeating: "", count: max(0, min(columnCount, NativeBlockPreview.Limits.maxColumns) - row.count)
                     )
                 for (column, cell) in filled.enumerated() {
-                    let text = label(cell, primary: true, font: index == 0 ? font.bold : font)
+                    let text = label(cell, primary: true, font: index == 0 ? headerFont : font)
                     let cellView = UIView()
                     cellView.addSubview(text)
                     text.translatesAutoresizingMaskIntoConstraints = false
@@ -908,12 +919,6 @@ extension NativeBlockPreview {
     fileprivate var isSource: Bool {
         if case .source = self { return true }
         return false
-    }
-}
-
-extension UIFont {
-    fileprivate var bold: UIFont {
-        fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: pointSize) } ?? self
     }
 }
 

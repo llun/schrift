@@ -22,6 +22,7 @@ struct NativeInlineChipContent: Equatable, Hashable, Sendable {
     var fontSize: CGFloat
     var metricsFontSize: CGFloat
     var fontDescriptorTraits: UInt32
+    var fontName: String = ""
     var band: DocumentLinkChipIconBand
     var size: CGSize
 }
@@ -88,7 +89,8 @@ final class NativeInlineChipAttachment: NSTextAttachment {
 
     @MainActor
     static func content(
-        for object: NativeInlineObject, font: UIFont, labels: NativeEditorLabels, geometry: NativeAttachmentGeometry
+        for object: NativeInlineObject, font: UIFont, bold: Bool? = nil, italic: Bool? = nil,
+        traits: UITraitCollection? = nil, labels: NativeEditorLabels, geometry: NativeAttachmentGeometry
     ) -> NativeInlineChipContent {
         let kind: NativeInlineChipContent.Kind
         let displayLabel: String
@@ -131,7 +133,8 @@ final class NativeInlineChipAttachment: NSTextAttachment {
             isPlaceholder = resolved.isEmpty
         }
 
-        let chipFont = NativeSourcePreview.inlineChipFont(for: kind, isPlaceholder: isPlaceholder, lineFont: font)
+        let chipFont = NativeSourcePreview.inlineChipFont(
+            for: kind, isPlaceholder: isPlaceholder, lineFont: font, bold: bold, italic: italic, traits: traits)
         let metrics = DocumentLinkChipMetrics(fontSize: font.pointSize)
         let band = DocumentLinkChipIconBand(font: font)
         let leading = hasIcon ? metrics.slotWidth : metrics.leadingPadding
@@ -150,18 +153,22 @@ final class NativeInlineChipAttachment: NSTextAttachment {
             fontSize: chipFont.pointSize,
             metricsFontSize: font.pointSize,
             fontDescriptorTraits: chipFont.fontDescriptor.symbolicTraits.rawValue,
+            fontName: chipFont.fontName,
             band: band,
             size: CGSize(width: width, height: band.height))
     }
 
     @MainActor
     static func attachment(
-        for object: NativeInlineObject, font: UIFont, traits: UITraitCollection, labels: NativeEditorLabels,
+        for object: NativeInlineObject, font: UIFont, bold: Bool? = nil, italic: Bool? = nil,
+        traits: UITraitCollection, labels: NativeEditorLabels,
         geometry: NativeAttachmentGeometry
     ) -> NativeInlineChipAttachment {
-        let chipContent = content(for: object, font: font, labels: labels, geometry: geometry)
+        let chipContent = content(
+            for: object, font: font, bold: bold, italic: italic, traits: traits, labels: labels, geometry: geometry)
         let chipFont = NativeSourcePreview.inlineChipFont(
-            for: chipContent.kind, isPlaceholder: chipContent.isPlaceholder, lineFont: font)
+            for: chipContent.kind, isPlaceholder: chipContent.isPlaceholder, lineFont: font, bold: bold,
+            italic: italic, traits: traits)
         return NativeInlineChipAttachment(
             content: chipContent,
             font: chipFont,
@@ -183,6 +190,7 @@ enum NativeInlineChipImageCache {
         let fontSize: CGFloat
         let metricsFontSize: CGFloat
         let fontDescriptorTraits: UInt32
+        let fontName: String
         let band: DocumentLinkChipIconBand
         let size: CGSize
 
@@ -194,6 +202,7 @@ enum NativeInlineChipImageCache {
             fontSize = content.fontSize
             metricsFontSize = content.metricsFontSize
             fontDescriptorTraits = content.fontDescriptorTraits
+            fontName = content.fontName
             band = content.band
             size = content.size
         }

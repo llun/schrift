@@ -769,6 +769,7 @@ final class NativeBlockDragPreviewView: UIView {
 @MainActor
 final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
     weak var textView: NativeTextView?
+    let isMac: Bool
     let handleView = NativeBlockDragHandleView()
     let handleLongPressRecognizer = UILongPressGestureRecognizer()
     let cardLongPressRecognizer = UILongPressGestureRecognizer()
@@ -816,8 +817,9 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
     var sourceDimFrame: CGRect? { sourceDimView.isHidden ? nil : sourceDimView.frame }
     var dropLineFrame: CGRect? { dropLineView.isHidden ? nil : dropLineView.frame }
 
-    init(textView: NativeTextView) {
+    init(textView: NativeTextView, isMac: Bool = DocsPlatform.isMac) {
         self.textView = textView
+        self.isMac = isMac
         super.init()
 
         handleView.isHidden = true
@@ -834,7 +836,13 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
         handleLongPressRecognizer.numberOfTouchesRequired = 1
         handleLongPressRecognizer.delegate = self
         handleLongPressRecognizer.addTarget(self, action: #selector(handleLongPress(_:)))
-        handleView.addGestureRecognizer(handleLongPressRecognizer)
+        if isMac {
+            handleView.addGestureRecognizer(handleLongPressRecognizer)
+        } else {
+            // Quick taps inside the hold zone must reach the text view without delay.
+            handleLongPressRecognizer.delaysTouchesEnded = false
+            textView.addGestureRecognizer(handleLongPressRecognizer)
+        }
 
         cardLongPressRecognizer.minimumPressDuration = NativeBlockDragMetrics.cardPressDuration
         cardLongPressRecognizer.allowableMovement = 14
@@ -1554,6 +1562,41 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
         return blockID(at: point, in: textView, surface: surface, cardsOnly: true)
     }
 
+    /// True when `point` (in `textView` coordinates) falls inside the handle's hold-to-drag area:
+    /// `handleView`'s own hit target on every platform, plus on iPhone and iPad 44 pt from the
+    /// handle's outer edge (mirrored in RTL), over the line's first letters but never over a
+    /// checkbox, a fold triangle or another control there.
+    func canBeginHandleLongPress(at point: CGPoint) -> Bool {
+        guard !isTornDown,
+            let textView,
+            let surface = textView.blockControls.surface,
+            textView.isEditable,
+            textView.inputCoordinator?.canReorderBlocks == true,
+            !isDragging,
+            !handleView.isHidden,
+            let id = handleBlockID,
+            NativeBlockReorder.canDrag(
+                id, in: surface.blocks, expanded: surface.expanded, hidden: surface.hidden)
+        else { return false }
+        if handleView.point(inside: textView.convert(point, to: handleView), with: nil) {
+            return true
+        }
+        guard !isMac else { return false }
+        let dy = max(0, (DocsSpacing.rowMinHeight - handleView.frame.height) / 2)
+        let y = handleView.frame.minY - dy
+        let height = handleView.frame.height + 2 * dy
+        let width = DocsSpacing.rowMinHeight
+        let isRTL = textView.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let x = isRTL ? min(textView.bounds.width, handleView.frame.maxX) - width : max(0, handleView.frame.minX)
+        guard CGRect(x: x, y: y, width: width, height: height).contains(point) else { return false }
+        var view = textView.hitTest(point, with: nil)
+        while let current = view, current !== textView {
+            if current is UIControl { return false }
+            view = current.superview
+        }
+        return true
+    }
+
     func canBeginCardLongPress(at point: CGPoint) -> Bool {
         guard !isTornDown,
             let textView,
@@ -1562,7 +1605,7 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
             textView.inputCoordinator?.canReorderBlocks == true,
             !isDragging
         else { return false }
-        if !handleView.isHidden, handleView.point(inside: textView.convert(point, to: handleView), with: nil) {
+        if canBeginHandleLongPress(at: point) {
             return false
         }
         guard let id = blockID(at: point, in: textView, surface: surface, cardsOnly: true),
@@ -1625,6 +1668,18 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: - UIGestureRecognizerDelegate
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === handleLongPressRecognizer, !isMac {
+            guard let textView else { return false }
+            // A pointer is exact and brings the handle to whatever it hovers, so over the text it selects.
+            if touch.type == .indirectPointer, !handleView.point(inside: touch.location(in: handleView), with: nil) {
+                return false
+            }
+            return canBeginHandleLongPress(at: touch.location(in: textView))
+        }
+        return true
+    }
+
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard !isTornDown,
             let textView,
@@ -1635,13 +1690,35 @@ final class NativeBlockDragController: NSObject, UIGestureRecognizerDelegate {
         else { return false }
 
         if gestureRecognizer === handleLongPressRecognizer {
-            guard let id = handleBlockID else { return false }
-            return NativeBlockReorder.canDrag(
-                id, in: surface.blocks, expanded: surface.expanded, hidden: surface.hidden)
+            guard let id = handleBlockID,
+                NativeBlockReorder.canDrag(
+                    id, in: surface.blocks, expanded: surface.expanded, hidden: surface.hidden)
+            else { return false }
+            if !isMac, gestureRecognizer.numberOfTouches > 0 {
+                return canBeginHandleLongPress(at: gestureRecognizer.location(in: textView))
+            }
+            return true
         }
         if gestureRecognizer === cardLongPressRecognizer {
             return canBeginCardLongPress(at: gestureRecognizer.location(in: textView))
         }
+        return true
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        // A touch the drag hold took (`shouldReceive`: only in its zone) is its own before the text
+        // view's long presses (magnifier, selection). Any other touch never waits for it.
+        guard !isMac,
+            gestureRecognizer === handleLongPressRecognizer,
+            handleLongPressRecognizer.numberOfTouches > 0,
+            otherGestureRecognizer !== handleLongPressRecognizer,
+            otherGestureRecognizer is UILongPressGestureRecognizer,
+            let textView,
+            otherGestureRecognizer.view?.isDescendant(of: textView) == true
+        else { return false }
         return true
     }
 

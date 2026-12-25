@@ -113,7 +113,9 @@ final class NativeBlockFragment: NSTextLayoutFragment {
                 in: CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter))
         case "numberedListItem":
             guard let line = firstLineMetrics, let number: Int = attribute(.nativeListNumber) else { return }
-            let digits = DocsDocumentFont.monospacedDigitFace(ofSize: font.pointSize)
+            let digits = DocsDocumentFont.monospacedDigitFace(
+                ofSize: font.pointSize, legibilityWeight: (controls.surface?.traits ?? controls.traits).legibilityWeight
+            )
             let label = NSAttributedString(
                 string: "\(number).", attributes: [.font: digits, .foregroundColor: controls.color(\.textPrimary)])
             let size = label.size()
