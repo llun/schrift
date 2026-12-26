@@ -1134,14 +1134,17 @@ final class NativeAttachmentLayoutTests: NativeEditingTestCase {
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 700)
         window.traitOverrides.horizontalSizeClass = .compact
         let containerView = ColumnTextContainer(frame: window.bounds)
+        // Opening the keyboard would queue ahead of the image's load, for seconds on a busy runner.
+        containerView.takesFocusOnOpen = false
         window.addSubview(containerView)
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         containerView.show(
             model.columns.map(\.textView), widths: model.group?.columns.map { $0.width ?? 1 } ?? [], active: 0)
-        for _ in 0..<3 { containerView.layoutIfNeeded() }
-
-        await waitUntil { gate.started }
+        await waitUntil(timeout: 10) {
+            containerView.layoutIfNeeded()
+            return gate.started
+        }
         let initialAttachment = try attachment(column, "c1-img")
         let imgFrameBefore = try fragmentFrame(column, "c1-img")
         XCTAssertEqual(initialAttachment.content.size.height, NativeAttachmentLayout.placeholderImageHeight)

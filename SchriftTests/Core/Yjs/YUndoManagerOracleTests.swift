@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Differential test against yjs 13.6.33's `Y.UndoManager`: replays every

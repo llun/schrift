@@ -142,7 +142,7 @@ SchriftTests/             — XCTest suite mirroring the source tree by director
                             (sibling of Schrift/ at the repo root)
 ```
 
-The UI-free core — Yjs, networking, collaboration, auth, localization, the editor model and its engine — is a local Swift package, `Packages/SchriftCore` (module and library `SchriftCore`). The app sees it through one `@_exported import SchriftCore` in `Schrift/App/SchriftCoreImport.swift`; what the app uses is `public`. The package never imports UIKit or SwiftUI, and its WebKit code sits behind `#if canImport(WebKit)` (watchOS has none). Core unit tests stay in `SchriftTests/Core` — they need the app host — and reach internals with `@testable import SchriftCore`.
+The UI-free core — Yjs, networking, collaboration, auth, localization, the editor model and its engine — is a local Swift package, `Packages/SchriftCore` (module and library `SchriftCore`). The app sees it through one `@_exported import SchriftCore` in `Schrift/App/SchriftCoreImport.swift`; what the app uses is `public`. The package never imports UIKit or SwiftUI, and its WebKit code sits behind `#if canImport(WebKit)` (watchOS has none). Core unit tests stay in `SchriftTests/Core` and reach internals with `@testable import SchriftCore`; `swift test` in the package runs those that don't need the app.
 
 ### Why no third-party CRDT/networking dependencies
 

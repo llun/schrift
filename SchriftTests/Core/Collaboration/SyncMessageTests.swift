@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Byte-exact tests for the Yjs sync-protocol payload codec. Golden hex is

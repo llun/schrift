@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 final class FakeKeychainStore: KeychainStoring {

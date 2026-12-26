@@ -13,8 +13,8 @@ name: PR Checks
 #
 # The final job surfaces as the status check "Build & Test", intended as the
 # required check guarding merges to `main` (a repo admin enables the ruleset
-# once — see docs/ci.md). It passes only when the build, every test shard and
-# the Mac tests pass: the products are built once, then the unit tests, three UI
+# once — see docs/ci.md). It passes only when the build, every test shard, the
+# Mac tests and the core tests pass: the products are built once, then the unit tests, three UI
 # shards and the iPad shard run in parallel on their own runners, so wall time is
 # the build plus the slowest shard instead of every test in a row.
 on:
@@ -441,10 +441,28 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # SchriftTests/Core on the runner's own macOS, with no simulator or app build: a broken
+  # Yjs, networking or sync rule fails here in minutes. The `unit` shard still runs these too.
+  test-core:
+    name: Test (core)
+    # Same image as the other jobs; see the Build job's comment.
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: latest-stable
+
+      - name: Test
+        working-directory: Packages/SchriftCore
+        run: swift test
+
   build-and-test:
     name: Build & Test
     if: always()
-    needs: [build, test, test-mac]
+    needs: [build, test, test-mac, test-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -453,6 +471,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           TEST_RESULT: ${{ needs.test.result }}
           MAC_RESULT: ${{ needs.test-mac.result }}
+          CORE_RESULT: ${{ needs.test-core.result }}
         run: |
-          echo "build: $BUILD_RESULT, tests: $TEST_RESULT, mac tests: $MAC_RESULT"
-          test "$BUILD_RESULT" = success && test "$TEST_RESULT" = success && test "$MAC_RESULT" = success
+          echo "build: $BUILD_RESULT, tests: $TEST_RESULT, mac tests: $MAC_RESULT, core tests: $CORE_RESULT"
+          test "$BUILD_RESULT" = success && test "$TEST_RESULT" = success && test "$MAC_RESULT" = success && test "$CORE_RESULT" = success

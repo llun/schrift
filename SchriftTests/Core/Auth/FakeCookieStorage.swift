@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Shared in-memory `CookieStoring` fake: `cookies(for:)` matches by domain

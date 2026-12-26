@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Tests for `YBlockProjection.editorBlock`/`projectedMarkdown` — B5 Task 4:

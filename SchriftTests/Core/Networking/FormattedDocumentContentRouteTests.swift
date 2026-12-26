@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Older docs releases have no `formatted-content/` route; the client detects that, confirms it

@@ -1,7 +1,6 @@
 import Foundation
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 final class AppLanguageTests: XCTestCase {

@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The Docs 6 save must leave a server block the markdown cannot spell (a table, a callout, a

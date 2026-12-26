@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The delete and gc cascades (`YItem.delete → ContentType.delete →

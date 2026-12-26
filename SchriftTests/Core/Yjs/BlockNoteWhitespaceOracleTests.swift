@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Edge whitespace against real BlockNote 0.56 (`BlockNoteWhitespaceCaptures`):

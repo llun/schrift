@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 // Fixture values are obviously fake — never anything resembling a real

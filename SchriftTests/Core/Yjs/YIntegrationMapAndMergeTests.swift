@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Part of the golden-fixture suite; see `YIntegrationTestCase` for provenance and regeneration.

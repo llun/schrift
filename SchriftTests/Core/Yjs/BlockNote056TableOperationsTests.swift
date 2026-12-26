@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Creating and editing a table, adding rows and columns, and toggling its header.

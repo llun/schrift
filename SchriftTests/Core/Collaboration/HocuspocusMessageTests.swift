@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Byte-exact tests for the Hocuspocus frame codec. Golden hex is captured from

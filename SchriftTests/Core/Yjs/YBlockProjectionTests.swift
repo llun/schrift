@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Tests for `YBlockProjection.project` — the structural walk that projects a

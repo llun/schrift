@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Unit tests for the live store's mutable content model (`YContent.swift`) — the
@@ -180,7 +179,14 @@ final class YContentTests: XCTestCase {
 
 // MARK: - Helpers
 
-extension YContent: @retroactive Equatable {
+// `swift test` builds these tests in the package that declares `YContent`, the app's bundle outside it.
+#if SWIFT_PACKAGE
+    extension YContent: Equatable {}
+#else
+    extension YContent: @retroactive Equatable {}
+#endif
+
+extension YContent {
     /// Structural equality for tests only. `YContent` is deliberately not `Equatable`
     /// in the app: `.type` wraps a reference whose identity — not its contents — is
     /// what the store compares.

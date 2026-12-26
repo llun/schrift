@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The **live** reconcile (`BlockNoteWrite.applyEdit`, the writer path) against

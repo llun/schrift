@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 // `bodyData(from:)` now lives in SchriftTests/Support/RequestBodyHelpers.swift —

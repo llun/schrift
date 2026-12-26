@@ -203,8 +203,8 @@ Some environments (for example a Linux container) have **no Xcode**, no
   the **source of truth for build and test results** — push the branch and
   read the check, don't try to reproduce it locally on Linux.
 - **No Linux-testable targets yet.** The UI-free core is a local Swift package
-  (`Packages/SchriftCore`), but its tests need the app host, so `swift test`
-  cannot run them; everything else builds with XcodeGen + `xcodebuild` on macOS.
+  (`Packages/SchriftCore`), but its `swift test`
+  needs a Mac (Apple frameworks); everything else builds with XcodeGen + `xcodebuild` on macOS.
 - **Before every push, do what Linux allows:**
   - Formatting: if a Swift 6 toolchain is available, run
     `swift format --recursive --in-place Schrift SchriftTests SchriftUITests Packages` and commit the

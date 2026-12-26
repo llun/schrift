@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// The token is what lets a view model discard a response that crossed an offline/reconnect

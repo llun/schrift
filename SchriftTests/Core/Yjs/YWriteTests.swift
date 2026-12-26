@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// Tests for the first local mutation primitive, `YWrite` (B6). Two layers:

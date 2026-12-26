@@ -1,6 +1,5 @@
 import Foundation
 
-@testable import Schrift
 @testable import SchriftCore
 
 /// In-memory `WebSocketConnecting` double. `MockURLProtocol` can't fake a
