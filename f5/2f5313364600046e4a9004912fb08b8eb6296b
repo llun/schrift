@@ -1,0 +1,34 @@
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocumentContentCacheStore.swift
+  s_184ca441c1acb3::t_28feeb158c431a 409-411,429-432
+  s_184ca441c1acb3::t_a003ff250049a6 433-434
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_184ca441c1acb3::t_28feeb158c431a 4677,4687,4804,4861
+Schrift/Features/Profile/OfflineDownloader.swift
+  s_184ca441c1acb3::t_28feeb158c431a 27,76,88-90,145-146,164,188,192,256,258,279-280,282-285,293,302-303,317-320,322,337-338,352-353,355-370,373,375-376,381-389,414
+SchriftTests/Features/Profile/OfflineDownloaderTests.swift
+  s_184ca441c1acb3::t_28feeb158c431a 26,40-41,92-95,256-297,309,463
+Packages/SchriftCore/Sources/SchriftCore/Editor/OfflineLibrary.swift
+  s_184ca441c1acb3::t_28feeb158c431a 44-47,49-51,55-74
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_184ca441c1acb3::t_28feeb158c431a 109,111
+Schrift/Features/Home/MainTabView.swift
+  s_184ca441c1acb3::t_28feeb158c431a 53,60,64,68-75,85-87
+docs/offline-and-sync.md
+  s_184ca441c1acb3::t_28feeb158c431a 871-874
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f52f5313364600046e4a9004912fb08b8eb6296b",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
