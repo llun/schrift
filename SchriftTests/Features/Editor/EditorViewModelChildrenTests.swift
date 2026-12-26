@@ -812,4 +812,45 @@ final class EditorViewModelChildrenTests: XCTestCase {
         XCTAssertEqual(viewModel.listCache.serverOrigin, "https://other.example.org")
         XCTAssertEqual(viewModel.childrenCache.serverOrigin, "https://other.example.org")
     }
+
+    func testLoadChildrenLoadsAll45SubpagesAcrossPagesAndCachesThem() async {
+        let viewModel = makeViewModel()
+        let pages: [Int: Data] = [
+            1: documentPageFixture(Array(1...20), count: 45, hasNext: true),
+            2: documentPageFixture(Array(21...40), count: 45, hasNext: true),
+            3: documentPageFixture(Array(41...45), count: 45, hasNext: false),
+        ]
+        MockURLProtocol.stubHandler = { request in
+            let page = requestedPage(request) ?? 1
+            return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+        }
+
+        await viewModel.loadChildren()
+
+        XCTAssertEqual(viewModel.subpages?.map { $0.title ?? "" }, pagedTitles(1...45))
+        XCTAssertEqual(childrenCache.children(for: documentID)?.map { $0.title ?? "" }, pagedTitles(1...45))
+    }
+
+    func testLoadChildrenFailureOnPage2KeepsOldSubpagesAndCache() async {
+        let viewModel = makeViewModel()
+        let initial = documentPageFixture([1, 2], count: 2, hasNext: false)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: initial, error: nil) }
+        await viewModel.loadChildren()
+        XCTAssertEqual(viewModel.subpages?.map(\.title), ["Doc 1", "Doc 2"], "precondition")
+
+        let page1 = documentPageFixture(Array(1...20), count: 45, hasNext: true)
+        MockURLProtocol.stubHandler = { request in
+            if requestedPage(request) == nil {
+                return .init(statusCode: 200, headers: [:], body: page1, error: nil)
+            }
+            return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+
+        await viewModel.loadChildren()
+
+        XCTAssertEqual(viewModel.subpages?.map(\.title), ["Doc 1", "Doc 2"], "keeps previous rows")
+        XCTAssertEqual(
+            childrenCache.children(for: documentID)?.map(\.title), ["Doc 1", "Doc 2"],
+            "never caches a partial list")
+    }
 }

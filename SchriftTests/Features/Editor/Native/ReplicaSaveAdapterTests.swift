@@ -248,14 +248,31 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertNil(f.drafts.draft(for: documentID))
     }
 
-    func testPartialBatchFailureRetainsEverySequenceForIdempotentReplay() async throws {
-        let f = try fixture()
-        let second = try appendSecond(f)
-        let log = RequestRecorder()
-        let counter = Counter()
+    /// Inserts `text` at the start of the block, on top of everything journaled so far.
+    private func append(_ text: String, to f: Fixture) throws -> Data {
+        let restored = try XCTUnwrap(f.store.restore(for: f.scope))
+        let doc = YDoc(clientID: 2)
+        defer { doc.destroy() }
+        try doc.applyUpdate(YUpdateDecoder.decode(restored.checkpoint), origin: .remote)
+        for update in restored.updates { try doc.applyUpdate(YUpdateDecoder.decode(update), origin: .remote) }
+        let update = try BlockNoteWriter(doc: doc).replaceText(block: "one", range: 0..<0, with: text)
+        try f.adapter.record(
+            NativeEditCommand(
+                id: UUID(), baseRevision: restored.manifest.revision, blockID: "one", range: 0..<0, replacement: text),
+            update: update)
+        return update
+    }
+
+    /// Answers the ydoc PATCHes with `statuses` in order (then 204) and records what each carried.
+    /// `body` is what the server's document reads as when a replay asks.
+    private func stubBodies(_ statuses: [Int], sent: SentUpdates, body: String = "One") {
         let ownerID = owner.uuidString
+        let formatted = Data(
+            """
+            {"id":"\(documentID.uuidString)","title":"Doc","content":"\(body)",
+             "created_at":"2026-01-15T10:30:00Z","updated_at":"2026-01-15T10:30:00Z"}
+            """.utf8)
         MockURLProtocol.stubHandler = { request in
-            log.record(request)
             let path = request.url?.absoluteString ?? ""  // `URL.path` drops the trailing slash
             if path.hasSuffix("/config/") {
                 return .init(
@@ -264,12 +281,110 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
             if path.hasSuffix("/users/me/") {
                 return .init(statusCode: 200, headers: [:], body: Data("{\"id\":\"\(ownerID)\"}".utf8), error: nil)
             }
-            return .init(statusCode: counter.next() == 1 ? 204 : 503, headers: [:], body: Data(), error: nil)
+            if path.contains("formatted-content") {
+                return .init(statusCode: 200, headers: [:], body: formatted, error: nil)
+            }
+            guard request.httpMethod == "PATCH", path.contains("/collaboration/ydoc/") else {
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
+            }
+            let json = try? JSONSerialization.jsonObject(with: bodyData(from: request) ?? Data()) as? [String: String]
+            let index = sent.append(json?["update"].flatMap { Data(base64Encoded: $0) } ?? Data())
+            return .init(
+                statusCode: index < statuses.count ? statuses[index] : 204, headers: [:], body: Data(), error: nil)
         }
+    }
+
+    private final class SentUpdates: @unchecked Sendable {
+        private let lock = NSLock()
+        private var updates: [Data] = []
+        var all: [Data] { lock.withLock { updates } }
+        func append(_ update: Data) -> Int {
+            lock.withLock {
+                updates.append(update)
+                return updates.count - 1
+            }
+        }
+    }
+
+    func testACaptureCarriesTheUnsentEditsInOrder() throws {
+        let f = try fixture()
+        let adapter = ReplicaSaveAdapter(store: f.store, scope: f.scope)
+        try f.store.acknowledge(try XCTUnwrap(f.store.outbox(for: f.scope)))
+        let updates = [try append("y", to: f), try append("z", to: f)]
+        let batch = try XCTUnwrap(adapter.prepare().request.batch)
+        XCTAssertEqual(batch.sequences, [2, 3], "the acknowledged edit stays out")
+        XCTAssertEqual(batch.updates, updates)
+        try f.store.acknowledge(batch)
+        XCTAssertNil(try adapter.prepare().request.batch)
+    }
+
+    func testADamagedConfirmedEditIsNeverCurrent() throws {
+        let f = try fixture()
+        let request = try f.adapter.prepare().request
+        XCTAssertFalse(f.adapter.isCurrent(request), "an unsent edit remains")
+        try f.store.acknowledge(try XCTUnwrap(request.batch))
+        XCTAssertTrue(f.adapter.isCurrent(request))
+        let file = try XCTUnwrap(f.store.manifest(for: f.scope)).journal[0].file.name
+        try Data([0xff]).write(
+            to: cacheDirectory.appendingPathComponent("ReplicaDrafts")
+                .appendingPathComponent(try f.scope.directoryName()).appendingPathComponent(file))
+        XCTAssertFalse(f.adapter.isCurrent(request), "so its draft is kept")
+    }
+
+    func testManyOfflineEditsTravelInOneRequest() async throws {
+        let f = try fixture()
+        var expected = [f.update]
+        for _ in 0..<60 { expected.append(try append("y", to: f)) }
+        let sent = SentUpdates()
+        stubBodies([], sent: sent)
+        try enqueue(f)
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertNil(try f.store.outbox(for: f.scope))
+        XCTAssertEqual(sent.all.count, 1)
+
+        func state(_ updates: [Data]) throws -> Data {
+            let doc = YDoc(clientID: 9)
+            defer { doc.destroy() }
+            for update in [f.checkpoint] + updates {
+                try doc.applyUpdate(YUpdateDecoder.decode(update), origin: .remote)
+            }
+            return try YStateEncoder.encodeStateAsUpdate(doc)
+        }
+        XCTAssertEqual(try state(sent.all), try state(expected), "the server ends with every edit")
+    }
+
+    func testAFailurePartwayKeepsOnlyWhatTheServerDidNotConfirm() async throws {
+        let f = try fixture()
+        // Too large to share a request with what came before.
+        let large = try append(String(repeating: "y", count: ReplicaSaveAdapter.requestByteLimit), to: f)
+        let sent = SentUpdates()
+        // After the first request the server reads as neither the draft nor its baseline.
+        stubBodies([204, 503], sent: sent, body: "xOne")
         try enqueue(f)
         await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
-        XCTAssertEqual(try f.store.outbox(for: f.scope)?.updates, [f.update, second])
-        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertEqual(sent.all, [f.update, large])
+        XCTAssertEqual(try f.store.outbox(for: f.scope)?.updates, [large])
+        XCTAssertNotNil(f.drafts.draft(for: documentID)?.replica)
+
+        await f.coordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertEqual(sent.all, [f.update, large, large], "the confirmed edit is not sent again")
+        XCTAssertNil(try f.store.outbox(for: f.scope))
+        XCTAssertNil(f.drafts.draft(for: documentID))
+    }
+
+    func testAFailurePartwayStillAsksWhenSomeoneElseWroteMeanwhile() async throws {
+        let f = try fixture()
+        let large = try append(String(repeating: "y", count: ReplicaSaveAdapter.requestByteLimit), to: f)
+        let sent = SentUpdates()
+        stubBodies([204, 503], sent: sent, body: "Someone else's words")
+        try enqueue(f)
+        await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
+
+        await f.coordinator.syncPendingDrafts()
+        XCTAssertNotNil(f.coordinator.conflict(for: documentID))
+        XCTAssertEqual(sent.all, [f.update, large], "nothing more is sent before the user chooses")
+        XCTAssertEqual(try f.store.outbox(for: f.scope)?.updates, [large])
     }
 
     func testSameMarkdownDoesNotAcknowledgeANewerRichRevision() async throws {

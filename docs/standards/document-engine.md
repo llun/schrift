@@ -112,8 +112,9 @@ classic-editor fallback.
   stamps, title half-land result, permission errors and background-task lifetime.
   It verifies Docs 6 config/org and the current account before sending the existing
   collaboration-ydoc PATCH; it never takes the legacy snapshot route or a Markdown
-  diff. A whole captured body batch is acknowledged durably before title is tried.
-  Partial batches retain all bytes for idempotent retry. Later journal revisions
+  diff. The captured edits are joined into as few PATCHes as `requestByteLimit` allows
+  (`YUpdateBatch`), each acknowledged durably once confirmed and all of them before title is
+  tried. A failure keeps only the unconfirmed edits for the next try. Later journal revisions
   retain the draft and `.pendingSync`, even if they share a Markdown shadow; the next
   replay re-stamps that reference and shadow from the current raw revision (same
   scope/format/generation, matching shadow, revision not ahead of the journal) and

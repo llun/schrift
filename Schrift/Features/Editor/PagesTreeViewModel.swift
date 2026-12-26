@@ -560,7 +560,7 @@ final class PagesTreeViewModel {
         let pinRevision = saveCoordinator?.pins.revision ?? -1
         let pinOwner = signedInUser.userID
         do {
-            let fetched = try await client.listChildren(documentID: parentID).results
+            let fetched = try await client.listChildren(documentID: parentID)
             // A create landed while this was in flight, so this snapshot
             // predates the new child: dropping it keeps the child on screen.
             guard mutation == mutations[parentID] ?? 0 else { return }

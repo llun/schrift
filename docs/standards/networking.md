@@ -50,11 +50,15 @@
   shrinks, and `HomeSplitView` when the selection switches from one document to another (a deletion reloads
   through `onDeleted`), by calling `HomeViewModel.markListStale()` and then `loadIfStale()` — one fetch even if
   another passive trigger also fires — so a rename made in the editor shows at once. `HomeSplitView` also calls
-  `load()` when the open page's new title reaches the server (`listsMissRename`), since its lists stay on screen. First appearance and tab switches stay on `loadIfStale()`.
+  `load()` when the open page's new title reaches the server (`listsMissRename`), since its lists stay on screen. First appearance, tab switches and returning to the foreground (`RootView`'s `scenePhase` active edge, after `syncPendingDrafts()`) stay on `loadIfStale()`.
 - **Paged lists ask for `page=N` themselves.** Home's Recent, Home's inline search, Shared and Search load
   the server's next page (20, its default; `page_size` is never sent) when their end row scrolls into view,
   through `listDocuments(page:)` / `searchDocuments(query:page:)` (`page` is added only past page 1, so the
-  first request's path is unchanged). The response's `next` is read only as "there is more" (`PageCursor`):
+  first request's path is unchanged). Endpoints that must return every row up front — `listChildren(documentID:)`
+  and `favoriteDocuments()` — share `DocsAPIClient.allDocumentPages(at:firstPage:maxPages:)`: they send
+  `page_size=200` (and `page=N` past page 1), walk pages until `next` is nil or an empty page arrives (capped at
+  100 pages), drop repeated ids across pages, and throw on any page failure so callers keep their previous rows
+  and never cache a partial list. In both shapes the response's `next` is read only as "there is more":
   it is a server-supplied URL and is **never** requested.
 - **Decode** with the shared `JSONDecoder.docsAPI` (snake_case + dual ISO8601 date
   handling) — never a bare `JSONDecoder` for API responses. **Encoding** uses a
@@ -275,8 +279,9 @@
   config 401 still propagates and raises reauthentication. A collection GET's
   JSON or HTML 404 permits **one** attempt at the alternate action, including
   backported/custom servers. No other favorites error qualifies. Cache only a
-  route that returned a decoded page, scoped to the client; a later 404 clears
-  it and tries the alternate so an in-session upgrade can recover. Do not replace
+  route that returned a decoded page, scoped to the client; once page 1 resolves the
+  route, later pages walk that same route through `allDocumentPages` without re-probing,
+  and a later page-1 404 clears it and tries the alternate so an in-session upgrade can recover. Do not replace
   the action with `documents/?is_favorite=true`: the generic list keeps only
   highest ancestors and can omit pinned subpages that the favorites action includes.
   Home awaits this list before applying Recent, so a wrong action also blanks Recent

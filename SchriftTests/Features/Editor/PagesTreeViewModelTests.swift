@@ -1491,4 +1491,57 @@ final class PagesTreeViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.cache.serverOrigin, "https://other.example.org")
     }
+
+    func testLoadRootLoadsAll45SubpagesAcrossPagesAndCachesThem() async {
+        let (viewModel, cache) = makeViewModel()
+        let pages: [Int: Data] = [
+            1: documentPageFixture(Array(1...20), count: 45, hasNext: true),
+            2: documentPageFixture(Array(21...40), count: 45, hasNext: true),
+            3: documentPageFixture(Array(41...45), count: 45, hasNext: false),
+        ]
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.absoluteString.hasSuffix("/tree/") == true {
+                return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+            }
+            let page = requestedPage(request) ?? 1
+            return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+        }
+
+        await viewModel.loadRoot()
+
+        XCTAssertEqual(viewModel.children[rootID]?.map { $0.title ?? "" }, pagedTitles(1...45))
+        XCTAssertEqual(cache.children(for: rootID)?.map { $0.title ?? "" }, pagedTitles(1...45))
+    }
+
+    func testReloadFailureOnPage2KeepsOldLevelAndCache() async {
+        let (viewModel, cache) = makeViewModel()
+        let initial = documentPageFixture([1, 2], count: 2, hasNext: false)
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.absoluteString.hasSuffix("/tree/") == true {
+                return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: initial, error: nil)
+        }
+        await viewModel.loadRoot()
+        XCTAssertEqual(viewModel.children[rootID]?.map(\.title), ["Doc 1", "Doc 2"], "precondition")
+
+        let page1 = documentPageFixture(Array(1...20), count: 45, hasNext: true)
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.absoluteString.hasSuffix("/tree/") == true {
+                return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+            }
+            if requestedPage(request) == nil {
+                return .init(statusCode: 200, headers: [:], body: page1, error: nil)
+            }
+            return .init(statusCode: 503, headers: [:], body: Data(), error: nil)
+        }
+
+        await viewModel.reload(parentID: rootID)
+
+        XCTAssertEqual(viewModel.children[rootID]?.map(\.title), ["Doc 1", "Doc 2"], "keeps previous rows")
+        XCTAssertEqual(
+            cache.children(for: rootID)?.map(\.title), ["Doc 1", "Doc 2"],
+            "never caches a partial list")
+        XCTAssertNil(viewModel.errorKey)
+    }
 }

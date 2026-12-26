@@ -108,9 +108,9 @@ final class FavoriteOverlayTests: XCTestCase {
         XCTAssertEqual(recents, [recent[0], recent[2]])
     }
 
-    /// **Membership, never the flag.** The two genuinely disagree because `favorite_list/` is
-    /// paginated and Home consumes only `.results`: a favorite past its first page is flagged
-    /// `true` in the recents feed and simply absent from `pinnedDocuments`. Filtering on the
+    /// **Membership, never the flag.** The two can disagree because Pinned and Recent are fetched
+    /// separately (a pin can land between them, or Pinned can hit its page cap): a favorite absent
+    /// from `pinnedDocuments` may still be flagged `true` in the recents feed. Filtering on the
     /// flag would hide such a document from *both* sections; filtering on what the Pinned
     /// section actually renders can only ever move a row, never make it disappear from the
     /// screen. (Not, as an earlier draft said, because a cold start can leave the pinned cache

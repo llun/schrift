@@ -5164,15 +5164,24 @@ final class DocumentSaveCoordinator {
                 conflicts[draft.documentID] == nil,
                 draftStore.draft(for: draft.documentID) == draft
             else { return nil }
-            let decision = draftSyncDecision(
-                baseline: draft.baseline,
-                lastPushedMarkdown: draft.lastPushedMarkdown,
-                localMarkdown: draft.markdown,
-                draftTitle: draft.title,
-                draftUpdatedAt: draft.updatedAt,
-                serverTitle: formatted.title,
-                serverUpdatedAt: formatted.updatedAt,
-                serverMarkdown: formatted.content ?? "")
+            func decide(lastPushed: String?) -> DraftSyncDecision {
+                draftSyncDecision(
+                    baseline: draft.baseline,
+                    lastPushedMarkdown: lastPushed,
+                    localMarkdown: draft.markdown,
+                    draftTitle: draft.title,
+                    draftUpdatedAt: draft.updatedAt,
+                    serverTitle: formatted.title,
+                    serverUpdatedAt: formatted.updatedAt,
+                    serverMarkdown: formatted.content ?? "")
+            }
+            var decision = decide(lastPushed: draft.lastPushedMarkdown)
+            // A save that failed partway left some of these edits on the server: not a co-author's.
+            if decision == .conflict, let reference = draft.replica,
+                let confirmed = ReplicaSaveAdapter(store: replicaStore, scope: reference.scope).confirmedMarkdown()
+            {
+                decision = decide(lastPushed: confirmed)
+            }
             switch decision {
             case .push(let title, _):
                 // `title` — never `draft.title`. A save PATCHes the title too, so a replay

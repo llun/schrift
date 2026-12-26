@@ -55,9 +55,9 @@ final class HomePinnedRecentSectionsTests: HomeViewModelTestCase {
     }
 
     /// The filter is on **membership of the rendered Pinned section**, never on `isFavorite`.
-    /// The two can disagree: `favorite_list/` is paginated, so a favorite beyond its first page
-    /// is flagged `true` in the recents feed and simply absent from `pinnedDocuments`. Filtering
-    /// on the flag would hide such a document from *both* sections.
+    /// The two can disagree when Pinned and Recent are fetched separately (or Pinned hits its
+    /// page cap): a document flagged `true` in the recents feed can still be absent from
+    /// `pinnedDocuments`, and filtering on the flag would hide it from *both* sections.
     func testAFavoriteRowStillShowsUnderRecentWhenNothingIsPinned() {
         let cache = makeCache()
         let favorite = documentFixture(UUID(uuidString: "44444444-4444-4444-8444-444444444444")!)

@@ -498,4 +498,53 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.childrenCache.serverOrigin, "https://other.example.org")
         XCTAssertEqual(viewModel.contentCache.serverOrigin, "https://other.example.org")
     }
+
+    func testLoadQuickAccessFetchesAll45PinnedDocumentsAcrossPages() async {
+        let viewModel = makeViewModel()
+        let pages: [Int: Data] = [
+            1: documentPageFixture(Array(1...20), count: 45, hasNext: true, favorites: Set(1...20)),
+            2: documentPageFixture(Array(21...40), count: 45, hasNext: true, favorites: Set(21...40)),
+            3: documentPageFixture(Array(41...45), count: 45, hasNext: false, favorites: Set(41...45)),
+        ]
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.path.hasSuffix("/config") == true {
+                return .init(
+                    statusCode: 200, headers: [:], body: Data(#"{"RELEASE_VERSION":"5.7.0"}"#.utf8), error: nil)
+            }
+            let page = requestedPage(request) ?? 1
+            return .init(statusCode: 200, headers: [:], body: pages[page] ?? Data(), error: nil)
+        }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertEqual(viewModel.quickAccess.map(\.title), pagedTitles(1...45))
+        XCTAssertNil(viewModel.errorKey)
+    }
+
+    func testLoadQuickAccessFailureOnPage2KeepsOldRows() async {
+        let viewModel = makeViewModel()
+        let initial = documentPageFixture([1, 2], count: 2, hasNext: false, favorites: [1, 2])
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.path.hasSuffix("/config") == true {
+                return .init(
+                    statusCode: 200, headers: [:], body: Data(#"{"RELEASE_VERSION":"5.7.0"}"#.utf8), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: initial, error: nil)
+        }
+        await viewModel.loadQuickAccess()
+        XCTAssertEqual(viewModel.quickAccess.map(\.title), ["Doc 1", "Doc 2"], "precondition")
+
+        let page1 = documentPageFixture(Array(1...20), count: 45, hasNext: true, favorites: Set(1...20))
+        MockURLProtocol.stubHandler = { request in
+            if requestedPage(request) == nil {
+                return .init(statusCode: 200, headers: [:], body: page1, error: nil)
+            }
+            return .init(statusCode: 503, headers: [:], body: Data(), error: nil)
+        }
+
+        await viewModel.loadQuickAccess()
+
+        XCTAssertEqual(viewModel.quickAccess.map(\.title), ["Doc 1", "Doc 2"], "keeps previous rows")
+        XCTAssertEqual(viewModel.errorKey, .search_error_quick)
+    }
 }

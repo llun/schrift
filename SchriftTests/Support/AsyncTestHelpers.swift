@@ -18,6 +18,12 @@ final class RequestRecorder: @unchecked Sendable {
         return entries.map(\.method)
     }
 
+    var urls: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries.map(\.url)
+    }
+
     func count(ofMethod method: String) -> Int {
         lock.lock()
         defer { lock.unlock() }

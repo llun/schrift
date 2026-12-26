@@ -137,15 +137,19 @@ owner assignment at the first launch of the account-scoping build, which quarant
 unreadable live blob so the blobs it records are exactly the ones retained.
 
 The save adapter captures a verified outbox and enters the coordinator's existing
-serialized slots. It validates server/config/org/account, sends each stored update
-through the existing collaboration-ydoc PATCH and acknowledges the entire captured
-batch only after every PATCH confirms. Title is attempted afterward. A title-only
+serialized slots. It validates server/config/org/account, sends the stored updates
+through the existing collaboration-ydoc PATCH, joined into requests of up to
+`requestByteLimit`, and acknowledges each request's updates once it confirms. Title is
+attempted after the last. A title-only
 retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
 A newer journal revision keeps the draft and pending state; canonical Markdown
 equality alone never proves a rich revision saved. The next replay re-stamps such a
 draft from the current raw revision (same scope, format and generation, a matching
 shadow, a revision not ahead of the journal) and sends the newer bytes; anything else
-is refused. Partial batches retain every sequence for idempotent retry. No legacy
+is refused. A failed batch keeps every unconfirmed sequence for idempotent retry; the replay
+compares the server's body with the confirmed part too (`confirmedMarkdown`), so a save that
+failed partway is not mistaken for a co-author's edit (unless a compaction in between folded
+the unsent rest into the checkpoint: then it asks). No legacy
 route, live socket or Markdown diff is used. When a native save confirms cleanly,
 `DocumentSaveCoordinator.finish` writes its title and Markdown shadow (`save.markdown`,
 with `serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and the
@@ -1536,8 +1540,8 @@ the network; but it lands in the mode where offline-created documents matter mos
 registers no SwiftUI dependency — learning the answer un-hides this device's local rows in
 `recentDocuments` without invalidating anything that would draw them, and
 `syncPendingDrafts` mutates no observable state of its own. This is the same trap that
-function's own comment already records for a migrated row ("the reconnect and foreground
-edges call this and not `load()`"), and it takes the same answer. The load is gated on
+function's own comment already records for a migrated row (the reconnect edge calls this and
+not `load()`, and foreground's `loadIfStale()` can skip), and it takes the same answer. The load is gated on
 having actually *learned* something rather than on having asked, so an ordinary reconnect
 costs nothing. `refresh()` needs no such gate: it calls `load()` next anyway.
 
@@ -1800,8 +1804,8 @@ recorded below rather than fixed here.
 **And a migrated document must not vanish from a live Home.** The replay drops the record,
 so the local row is correctly withheld the instant it migrates — but the *real* row exists
 only in the fetched array, which still holds the list from before the document was created.
-Nothing else reloads: `insertIntoListCaches` writes only the cache, and the list's own
-`.task` does not re-run on pop-back.
+Nothing else is sure to reload: `insertIntoListCaches` writes only the cache, the list's own
+`.task` does not re-run on pop-back, and a foreground return reloads only a stale list.
 
 **The refetch hangs off the migration, not off the triggers.** Pinning it to
 `HomeViewModel.syncPendingDrafts()` covered only two of the four things that start a create
@@ -2845,8 +2849,9 @@ Fresh Search, Shared and children reads reconcile changed flags for older Option
 They capture both account and pin revision before the read; old responses and account
 changes cannot replace newer scoped observations. All projections observe identity
 invalidation even if the account was unknown at their first render.
-Fresh favorites-page membership stays independent of metadata flags: a favorite beyond
-page one can remain in Recent, while absence from both pages cannot prove an unpin.
+Fresh pinned-list membership stays independent of metadata flags: the list and the feed are
+separate requests, so a favorite missing from the list can remain in Recent, and its absence
+cannot prove an unpin.
 A landed move records whether synthetic Recent fallback is allowed in the pin record,
 so an unpin cannot reinsert a filed row even after relaunch or an in-flight settlement.
 Real future feed rows remain authoritative, including servers that list subpages.

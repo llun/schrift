@@ -73,6 +73,8 @@ public struct ReplicaRestore: Sendable {
     public let checkpoint: Data
     /// Ordered updates after the checkpoint; applying Yjs updates twice is safe.
     public let updates: [Data]
+    /// The unsent batch, from the same verified read; nil when everything is acknowledged.
+    var outbox: ReplicaOutboxBatch? = nil
 }
 
 /// A captured, durable HTTP batch. Acknowledgment cannot accidentally include a
@@ -93,6 +95,21 @@ public struct ReplicaOutboxBatch: Equatable, Sendable {
 
     static func capture(manifest: ReplicaManifest, updates: [Data]) -> Self {
         Self(scope: manifest.scope, generation: manifest.generation, sequences: manifest.outbox, updates: updates)
+    }
+
+    /// The sequences after `acknowledged`, split into the requests that send them. Each part
+    /// can be acknowledged on its own, in order.
+    func requests(after acknowledged: UInt64, byteLimit: Int) -> [(part: Self, update: Data)] {
+        let sent = sequences.prefix { $0 <= acknowledged }.count
+        var start = sent
+        return YUpdateBatch.groups(Array(updates.dropFirst(sent)), byteLimit: byteLimit).map { group in
+            let range = start..<(start + group.count)
+            start = range.upperBound
+            let part = Self(
+                scope: scope, generation: generation, sequences: Array(sequences[range]),
+                updates: Array(updates[range]))
+            return (part, group.update)
+        }
     }
 }
 
