@@ -740,7 +740,7 @@ final class DocumentSaveCoordinator {
     }
 
     /// A writer of `contentCache` other than this one (an editor's fetch of a page it opened, a
-    /// native conflict resolution) reports its write here, so every body that lands reaches
+    /// native conflict resolution) reports its write or removal here, so every change reaches
     /// `contentCacheWrites` and the watch is told once.
     func noteContentCached() {
         contentCacheWrites &+= 1
@@ -951,6 +951,19 @@ final class DocumentSaveCoordinator {
     /// account's sign-in may file it here).
     func hasDraftOnThisServerOrWaiting(documentID: UUID) -> Bool {
         draftStore.allDraftsOnThisServerOrWaiting().contains { $0.documentID == documentID }
+    }
+
+    /// Nothing unsent names this page (any account's work counts), and every store that could name
+    /// it can be read: its cached copies may be replaced or removed. A native replica's own unsent
+    /// edits are the caller's to rule out.
+    func hasNoUnsentWork(documentID: UUID) -> Bool {
+        !hasPendingDeleteOnAnyServer(documentID: documentID)
+            && canSafelyRemoveCleanReplicas
+            && !hasCheckpointedCreate(forServerID: documentID)
+            && !hasDraftOnThisServerOrWaiting(documentID: documentID)
+            && pendingSave(documentID: documentID) == nil
+            && !hasSaveInFlight(documentID: documentID)
+            && !hasPendingAttachments(documentID: documentID)
     }
 
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
@@ -4661,6 +4674,7 @@ final class DocumentSaveCoordinator {
         // can sit in, and it runs **before** the insert below so it can never strip the row
         // that was just filed under the new parent.
         childrenCache.removeDocument(documentID)
+        contentCache.moveInOfflineLibrary(documentID, under: newParentID)
         if let newParentID, let row, var siblings = childrenCache.children(for: newParentID),
             // Unreachable as the two lines stand — the sweep above strips this id from *every*
             // level, this one included — and kept only so that narrowing that sweep later
@@ -4670,7 +4684,7 @@ final class DocumentSaveCoordinator {
             // Only into a level that has actually been fetched — `insertIntoListCaches`' rule,
             // and for its reason: nil (never fetched) and `[]` (fetched, empty) are read as
             // different everywhere. The row's `depth`/`path` are stale from this moment;
-            // neither is read anywhere, and `numchild` is still right because the subtree
+            // neither is read from a cached level, and `numchild` is still right because the subtree
             // travelled with it. The next `listChildren` replaces the level wholesale.
             siblings.append(row)
             childrenCache.save(siblings, for: newParentID)
@@ -4787,6 +4801,7 @@ final class DocumentSaveCoordinator {
             // The server copy really is gone, so its id-keyed caches are stale. The *local*
             // id's are untouched, which is where this record's content lives.
             contentCache.remove(documentID: documentID)
+            noteContentCached()
             childrenCache.remove(parentID: documentID)
             childrenCache.removeDocument(documentID)
             listCache.removeDocument(documentID)
@@ -4843,6 +4858,7 @@ final class DocumentSaveCoordinator {
         pins.remove(documentID: documentID, ownerUserID: ownerUserID)
         discardPendingWork(documentID: documentID)
         contentCache.remove(documentID: documentID)
+        noteContentCached()
         childrenCache.remove(parentID: documentID)
         childrenCache.removeDocument(documentID)
         listCache.removeDocument(documentID)

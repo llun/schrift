@@ -1581,7 +1581,8 @@ markdown write endpoint**. Understand this before touching the save path:
   makes a reconcile call two titles a conflict rather than a merge.
 - Content is cached on-device in **`DocumentContentCacheStore`** (one JSON per
   document in the signed-in account's folder under Application Support, backup-excluded,
-  ≤50 entries per account by most-recent `syncedAt` via file mtime): the cached copy
+  ≤50 entries per account by most-recent `syncedAt` via file mtime, not counting pages
+  downloaded for offline): the cached copy
   backs the reading surface and the native baseline, and the deferred offline-cache
   refresh revalidates silently — content equality (never re-serialized blocks) decides
   whether the fetched body counts as a change at all.

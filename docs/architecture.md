@@ -17,7 +17,8 @@ Notable behavior that post-dates the original v1 scope and is reflected below:
 - **Offline reading, editing, and lists.** Previously-opened documents and every
   document list are cached on-device and render instantly with silent background
   revalidation; a **Work Offline** toggle (`schrift.workOffline`, Profile) serves
-  those caches without touching the network. Since 2026-08-01 a cached document
+  those caches without touching the network, and **Download all pages** beside it
+  caches every page's text ([offline-and-sync.md](offline-and-sync.md#download-all-pages)). A cached document
   is also **editable** offline: the edit is written to `PendingDraftStore` before
   any network attempt, parks at `.pendingSync` ("Saved on this device · syncs
   when online"), and replays on reconnect/foreground/launch. Offline *creation*
@@ -2301,7 +2302,7 @@ already holds: `AttachmentsViewModel` reads every `DocumentContentCacheStore`
 entry and `attachmentLibraryGroups` runs each body through
 `parseEditorBlocks(_:serverOrigin:)`, keeping the `.attachment` blocks. The read,
 decode and parse run **off the main actor** (a detached task over
-`allContentsReader()`, which captures only the directory) — up to 50 files decoded
+`allContentsReader()`, which captures only the directory) — 50 files, or every downloaded page, decoded
 and parsed on the main actor stalled the push into the screen — and the newest
 `load()` alone applies its result (`loadGeneration`). It uses
 the same classifier the editor does, so the list can never show a link the
@@ -2317,12 +2318,11 @@ would realize — and start downloading — every card of a document at once. Ro
 ids are scoped by document, since one file linked from two documents appears
 under both. Loading issues no request and runs on every appearance, so
 documents opened since the last visit show up. Limits that follow from the
-source: a document never opened on this device is absent; the content cache's
-50-entry eviction and sign-out clear apply to the list too; and, like Home's
+source: a document neither opened nor downloaded on this device is absent; the content cache's
+eviction and sign-out clear apply to the list too; and, like Home's
 metadata caches, the content cache is not cleared when a *different* account
 signs in through the re-login sheet, so until the next sign-out the list can
-show the previous account's cached documents. The read and parse run on the
-main actor at each appearance — bounded by those 50 entries.
+show the previous account's cached documents.
 
 **Not yet.** Modelling `file`/`pdf` nodes in `YBlockProjection` (they project
 `.opaque` today, which correctly keeps a document holding one out of live

@@ -343,6 +343,17 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(log.methods.count, 0, "no request may be issued while working offline")
     }
 
+    /// No list of this level was ever fetched for the drawer; the offline download named it.
+    func testWorkOfflineShowsTheDownloadedPages() async {
+        defaults.set(true, forKey: "schrift.workOffline")
+        let (viewModel, coordinator, _) = makeServerRootViewModel()
+        coordinator.contentCache.saveOfflineLibrary(offlineLibrary(root: rootID, child: childID))
+
+        await viewModel.loadRoot()
+
+        XCTAssertEqual(viewModel.rows.map(\.document.id), [childID])
+    }
+
     func testAFailedFetchKeepsTheCachedLevelAndStaysSilent() async {
         let (viewModel, cache) = makeViewModel()
         cache.save([document(childID, title: "Cached page")], for: rootID)

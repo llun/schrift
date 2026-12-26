@@ -540,7 +540,10 @@ final class PagesTreeViewModel {
     }
 
     private func fetchLevel(parentID: UUID) async {
-        if children[parentID] == nil, let cached = cache.children(for: parentID) {
+        if children[parentID] == nil,
+            let cached = cache.children(for: parentID)
+                ?? saveCoordinator?.contentCache.offlineLibrary?.children(of: parentID)
+        {
             children[parentID] = cached
         }
         // A client-minted id 404s, which would land this level in `failedLoads` — a retry

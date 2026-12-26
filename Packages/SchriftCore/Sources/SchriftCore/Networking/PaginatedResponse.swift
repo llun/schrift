@@ -57,3 +57,12 @@ extension DocsAPIClient {
         return rows
     }
 }
+
+extension DocsAPIClient {
+    /// One page of a document list, for a caller that paces its requests: the subpages of
+    /// `parentID`, or the topmost pages the account can see.
+    public func documentListPage(under parentID: UUID?, page: Int) async throws -> PaginatedResponse<Document> {
+        let path = parentID.map { "documents/\($0.uuidString.lowercased())/children/" } ?? "documents/"
+        return try await get(paginatedCollectionPath(path, page: page, pageSize: Self.fullListPageSize))
+    }
+}

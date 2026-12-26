@@ -181,6 +181,21 @@ final class EditorViewModelLinkTests: XCTestCase {
         XCTAssertEqual(viewModel.errorKey, .editor_error_open_link)
     }
 
+    /// Offline is found out by this very request, so the availability cannot say so beforehand.
+    func testALinkToADownloadedPageOpensWithoutAConnection() async {
+        let viewModel = makeViewModel()
+        DocumentContentCacheStore(directory: cacheDirectory)
+            .saveOfflineLibrary(offlineLibrary(root: pagedID(1), child: linkedID))
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 0, headers: [:], body: Data(), error: URLError(.notConnectedToInternet))
+        }
+
+        let document = await viewModel.openLinkedDocument(linkedID)
+
+        XCTAssertEqual(document?.id, linkedID)
+        XCTAssertNil(viewModel.errorKey)
+    }
+
     /// The shared client's `onSessionExpired` hook already raised the re-login sheet;
     /// a competing error banner would only tell the user to "try again" at a document
     /// they cannot reach until they sign back in.
