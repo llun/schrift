@@ -1,0 +1,21 @@
+Packages/SchriftCore/Package.swift
+  s_184ca441c1acb3::t_3a02cb696b31a6 31
+SchriftTests/Support/PagedServer.swift
+  s_184ca441c1acb3::t_0ae5b79b6a97f5 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48f0f7bca4b3d174535fe621f9b9a81b57456ffb",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
