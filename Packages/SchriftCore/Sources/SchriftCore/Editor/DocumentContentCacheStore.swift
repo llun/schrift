@@ -378,7 +378,7 @@ public final class DocumentContentCacheStore {
     }
 
     /// `allContents()` as a closure that may run on any thread, for a caller that
-    /// must keep the whole-directory read and decode — up to `limit` files — off
+    /// must keep the whole-directory read and decode — `limit` files, or every downloaded page — off
     /// the main actor (the Attachments list). It captures only the directory, which
     /// is `Sendable`, and builds its own decoder at call time; it reads through
     /// `FileManager.default`, which is what every production store uses. The store
@@ -406,6 +406,33 @@ public final class DocumentContentCacheStore {
     public func remove(documentID: UUID) {
         guard let url = fileURL(for: documentID) else { return }
         try? fileManager.removeItem(at: url)
+        if var library = offlineLibrary, library.pages.contains(where: { $0.id == documentID }) {
+            library.remove(documentID)
+            saveOfflineLibrary(library)
+        }
+    }
+
+    // MARK: - Offline library
+
+    /// Not `.json`: everything that walks the folder takes those for bodies.
+    private static let offlineLibraryName = "library.offline"
+    /// Shared by every instance, as `DocumentChildrenCacheStore.memo` is.
+    private static let offlineLibraryMemo = DecodedBlobMemo<OfflineLibrary>()
+
+    /// The signed-in account's downloaded pages on this server, nil when it never started a download.
+    public var offlineLibrary: OfflineLibrary? {
+        guard let directory,
+            let data = try? Data(contentsOf: directory.appendingPathComponent(Self.offlineLibraryName))
+        else { return nil }
+        return Self.offlineLibraryMemo.value(for: data) { try? decoder.decode(OfflineLibrary.self, from: $0) }
+    }
+
+    /// `session` as in `save(_:during:)`: another account's list is never written here.
+    public func saveOfflineLibrary(_ library: OfflineLibrary, during session: SignedInSession? = nil) {
+        if let session, pinnedDirectory == nil, !session.isStill(signedInUser.session) { return }
+        guard let directory, let data = try? encoder.encode(library) else { return }
+        ensureDirectory(directory)
+        try? data.write(to: directory.appendingPathComponent(Self.offlineLibraryName), options: .atomic)
     }
 
     /// Every account's bodies, not only the signed-in one's: this is the sign-out wipe.
@@ -469,8 +496,11 @@ public final class DocumentContentCacheStore {
                 includingPropertiesForKeys: [.contentModificationDateKey]
             )
         else { return }
+        // Downloaded pages stay until an update no longer lists them; `limit` caps the others.
+        let downloaded = Set(offlineLibrary?.pages.map(\.id) ?? [])
         let index = urls.compactMap { url -> ContentCacheIndexEntry? in
-            guard let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent) else { return nil }
+            guard let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent), !downloaded.contains(id)
+            else { return nil }
             let date =
                 (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
                 ?? .distantPast

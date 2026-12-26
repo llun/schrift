@@ -1,0 +1,377 @@
+import XCTest
+
+@testable import Schrift
+@testable import SchriftCore
+
+/// The download on real stores, over a server `MockURLProtocol` plays.
+@MainActor
+final class OfflineDownloaderTests: XCTestCase {
+    private let origin = "https://docs.example.org"
+    private let owner = pagedID(900)
+    private var directory: URL!
+    private var suite: String!
+    private var defaults: UserDefaults!
+    private var log: RequestRecorder!
+    private var server: Server!
+    private var network: FakeNetworkPath!
+    private var coordinator: DocumentSaveCoordinator!
+    private var registry: NativeSessionRegistry!
+
+    /// Pages 1 and 5 at the top; 2 and 3 under 1; 4 under 2.
+    private final class Server: @unchecked Sendable {
+        private let lock = NSLock()
+        private var statuses: [Int: [Int]] = [:]
+        private var updated: [Int: String] = [:]
+        private var states: [Int: Data] = [:]
+        static let paths = [
+            1: "0000001", 2: "00000010000001", 3: "00000010000002", 4: "000000100000010000001", 5: "0000002",
+        ]
+        static let children = [0: [1, 5], 1: [2, 3], 2: [4]]
+
+        /// The statuses page `number`'s body answers with, one per request, before 200s.
+        func answer(_ number: Int, with codes: [Int]) { lock.withLock { statuses[number] = codes } }
+        func edit(_ number: Int) { lock.withLock { updated[number] = "2026-02-15T10:30:00Z" } }
+        func setState(_ number: Int, _ state: Data) { lock.withLock { states[number] = state } }
+
+        private func date(_ number: Int) -> String { updated[number] ?? "2026-01-15T10:30:00Z" }
+
+        private func row(_ number: Int) -> String {
+            let path = Self.paths[number]!
+            return """
+                {"id": "\(pagedID(number).uuidString.lowercased())", "title": "Doc \(number)", "excerpt": null,
+                 "abilities": {}, "created_at": "2026-01-15T10:30:00Z", "creator": null,
+                 "depth": \(path.count / 7), "link_role": "reader", "link_reach": "restricted",
+                 "numchild": \(Self.children[number]?.count ?? 0), "path": "\(path)",
+                 "updated_at": "\(date(number))", "user_role": "owner", "is_favorite": false}
+                """
+        }
+
+        func respond(_ request: URLRequest) -> MockURLProtocol.Stub {
+            lock.withLock {
+                let path = request.url!.path
+                let number = Self.paths.keys.first { path.contains(pagedID($0).uuidString.lowercased()) } ?? 0
+                func json(_ body: String, _ status: Int = 200, _ headers: [String: String] = [:])
+                    -> MockURLProtocol.Stub
+                {
+                    .init(
+                        statusCode: status, headers: ["Content-Type": "application/json"].merging(headers) { $1 },
+                        body: Data(body.utf8), error: nil)
+                }
+                if path.contains("formatted-content") {
+                    if let code = statuses[number]?.first {
+                        statuses[number]?.removeFirst()
+                        return json("{}", code, code == 429 ? ["Retry-After": "7"] : [:])
+                    }
+                    return json(
+                        """
+                        {"id": "\(pagedID(number).uuidString.lowercased())", "title": "Doc \(number)",
+                         "content": "Text \(number) of \(date(number))", "created_at": "2026-01-15T10:30:00Z",
+                         "updated_at": "\(date(number))"}
+                        """)
+                }
+                if let state = states[number], path.contains("ydoc") {
+                    return json(#"{"doc": "\#(state.base64EncodedString())"}"#)
+                }
+                let rows = (Self.children[number] ?? []).map(row).joined(separator: ",")
+                return json(#"{"count": 9, "next": null, "previous": null, "results": [\#(rows)]}"#)
+            }
+        }
+    }
+
+    /// The network the download asks about before it uses it.
+    private final class Costly: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+        var isOn: Bool {
+            get { lock.withLock { value } }
+            set { lock.withLock { value = newValue } }
+        }
+    }
+    private let costly = Costly()
+    private var gate: SleepGate!
+    private var holdsSleeps = false
+
+    override func setUp() async throws {
+        try await super.setUp()
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("OfflineDownloader-\(UUID())")
+        suite = "OfflineDownloader.\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        SignedInUserStore(userDefaults: defaults).remember(owner)
+        let log = RequestRecorder()
+        let server = Server()
+        self.log = log
+        self.server = server
+        gate = SleepGate()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return server.respond(request)
+        }
+        network = FakeNetworkPath(userDefaults: defaults)
+        let client = makeClient()
+        coordinator = DocumentSaveCoordinator(
+            client: client, draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            replicaStore: ReplicaStore(
+                directory: directory.appendingPathComponent("replicas"),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            contentCache: DocumentContentCacheStore(
+                root: directory.appendingPathComponent("cache"), serverOrigin: client.serverOrigin,
+                userDefaults: defaults),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: client.serverOrigin),
+            serverOrigin: client.serverOrigin, sleep: neverSleep)
+        registry = NativeSessionRegistry()
+        coordinator.nativeSessions = registry
+    }
+
+    override func tearDown() async throws {
+        MockURLProtocol.reset()
+        try? FileManager.default.removeItem(at: directory)
+        defaults.removePersistentDomain(forName: suite)
+        try await super.tearDown()
+    }
+
+    private func makeClient() -> DocsAPIClient {
+        DocsAPIClient(
+            baseURL: URL(string: origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(), cookieProvider: { [] }
+        )
+    }
+
+    private func makeDownloader() -> OfflineDownloader {
+        let costly = costly
+        let gate: SleepGate? = holdsSleeps ? self.gate : nil
+        let downloader = OfflineDownloader(
+            client: makeClient(), saveCoordinator: coordinator, availability: network.availability,
+            signedInUser: SignedInUserStore(userDefaults: defaults), isCostlyNetwork: { costly.isOn },
+            sleep: { duration in
+                if let gate { try await gate.sleep(duration) }
+            })
+        downloader.update(isActive: true, signInGeneration: 0)
+        return downloader
+    }
+
+    private var cache: DocumentContentCacheStore { coordinator.contentCache }
+
+    private func isDone(_ downloader: OfflineDownloader) -> Bool {
+        if case .downloaded = downloader.status { true } else { false }
+    }
+
+    private func isPaused(_ downloader: OfflineDownloader) -> Bool {
+        if case .paused = downloader.status { true } else { false }
+    }
+
+    private func bodyRequests(_ number: Int) -> Int {
+        log.count(ofMethod: "GET", urlContaining: "\(pagedID(number).uuidString.lowercased())/formatted-content")
+    }
+
+    func testItDownloadsEveryPageAndSubpageAndSearchFindsTheirText() async throws {
+        let downloader = makeDownloader()
+        XCTAssertEqual(downloader.status, .never)
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+
+        guard case .downloaded(5, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
+        for n in 1...5 { XCTAssertTrue(cache.hasContent(for: pagedID(n)), "page \(n)") }
+        XCTAssertEqual(cache.offlineLibrary?.children(of: pagedID(1))?.map(\.id), [pagedID(2), pagedID(3)])
+
+        // Offline, a subpage no list on this device names is found by its text.
+        network.setSatisfied(false)
+        await waitUntil { self.network.availability.isOffline }
+        let search = SearchViewModel(
+            client: makeClient(), store: RecentSearchesStore(userDefaults: defaults), saveCoordinator: coordinator,
+            signedInUser: SignedInUserStore(userDefaults: defaults), availability: network.availability,
+            listCache: DocumentCacheStore(userDefaults: defaults), childrenCache: coordinator.childrenCache,
+            contentCache: cache)
+        search.query = "Text 4"
+        await search.search()
+        XCTAssertEqual(search.resultSet.all.map(\.id), [pagedID(4)])
+    }
+
+    func testUpdateFetchesOnlyWhatChanged() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        server.edit(3)
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual((1...5).map(bodyRequests), [1, 1, 2, 1, 1])
+        XCTAssertEqual(cache.content(for: pagedID(3))?.markdown, "Text 3 of 2026-02-15T10:30:00Z")
+    }
+
+    func testMobileDataIsAskedAboutFirst() async throws {
+        costly.isOn = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        XCTAssertTrue(downloader.asksAboutCostlyNetwork)
+        XCTAssertEqual(downloader.status, .never)
+        XCTAssertTrue(log.urls.isEmpty)
+        downloader.startOnCostlyNetwork()
+        await waitUntil { self.isDone(downloader) }
+    }
+
+    func testLeavingWiFiMidwayPausesInsteadOfUsingMobileData() async throws {
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.gate.pendingCount == 1 }
+        let sent = log.urls.count
+        costly.isOn = true
+        gate.releaseAll()
+        await waitUntil { self.isPaused(downloader) }
+        XCTAssertEqual(log.urls.count, sent)
+        await downloader.start()
+        XCTAssertTrue(downloader.asksAboutCostlyNetwork)
+    }
+
+    func testItWaitsAsLongAsTheServersRateLimitSays() async throws {
+        server.answer(1, with: [429])
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        while !gate.durations.contains(.seconds(7)) {
+            await waitUntil { self.gate.pendingCount == 1 }
+            if gate.durations.last != .seconds(7) { gate.releaseAll() }
+        }
+        XCTAssertEqual(bodyRequests(1), 1)
+        while !isDone(downloader) {
+            gate.releaseAll()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertTrue(cache.hasContent(for: pagedID(1)))
+        XCTAssertTrue(gate.durations.allSatisfy { $0 == .seconds(7) || $0 <= .seconds(1) })
+    }
+
+    func testItGoesOnWhereItStoppedAfterThePauseAndAfterARelaunch() async throws {
+        holdsSleeps = true
+        var downloader = makeDownloader()
+        await downloader.start()
+        while bodyRequests(1) == 0 || !cache.hasContent(for: pagedID(1)) {
+            gate.releaseAll()
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        downloader.update(isActive: false, signInGeneration: 0)
+        guard case .paused(_, 5) = downloader.status else { return XCTFail("\(downloader.status)") }
+
+        holdsSleeps = false
+        downloader = makeDownloader()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual(bodyRequests(1), 1, "a page already here is not fetched again")
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/children/"), 2, "nor listed again")
+    }
+
+    func testStopStaysStoppedUntilContinue() async throws {
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.gate.pendingCount == 1 }
+        downloader.stop()
+        downloader.update(isActive: false, signInGeneration: 0)
+        downloader.update(isActive: true, signInGeneration: 0)
+        XCTAssertTrue(isPaused(downloader))
+        await downloader.start()
+        XCTAssertFalse(isPaused(downloader))
+        downloader.stop()
+    }
+
+    func testAPageTheServerCannotSendIsCountedAndADeletedOneIsDropped() async throws {
+        server.answer(3, with: [500])
+        server.answer(5, with: [404])
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        guard case .downloaded(4, 1, _) = downloader.status else { return XCTFail("\(downloader.status)") }
+        XCTAssertNil(cache.content(for: pagedID(3)))
+    }
+
+    func testAServerThatKeepsFailingPausesTheDownload() async throws {
+        for n in 1...5 { server.answer(n, with: [503]) }
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isPaused(downloader) }
+        XCTAssertEqual((1...5).map(bodyRequests).reduce(0, +), 3)
+        XCTAssertEqual(cache.offlineLibrary?.state, .running, "it tries again by itself")
+    }
+
+    func testAnotherAccountSeesNothingOfTheDownload() async throws {
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.gate.pendingCount == 1 }
+        let user = SignedInUserStore(userDefaults: defaults)
+        user.clear()
+        user.remember(pagedID(901))
+        downloader.update(isActive: true, signInGeneration: 1)
+        XCTAssertEqual(downloader.status, .never)
+        XCTAssertNil(cache.offlineLibrary)
+    }
+
+    func testUnsentWorkIsLeftAsItIs() async throws {
+        coordinator.contentCache.save(
+            CachedDocumentContent(documentID: pagedID(1), title: "Mine", markdown: "Before", syncedAt: Date()))
+        PendingDraftStore(userDefaults: defaults, serverOrigin: origin).save(
+            PendingDraft(documentID: pagedID(1), title: "Mine", markdown: "Typed offline", updatedAt: Date()))
+        XCTAssertNotNil(coordinator.storedDraft(documentID: pagedID(1)))
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual(bodyRequests(1), 0)
+        XCTAssertEqual(cache.content(for: pagedID(1))?.markdown, "Before")
+    }
+
+    // MARK: - Pages opened before (they have a replica)
+
+    private func state(_ texts: [String], after earlier: Data? = nil) throws -> Data {
+        let markdown = texts.joined(separator: "\n\n")
+        let blocks = MarkdownYjs.blockNoteBlocks(from: markdown, serverOrigin: origin)
+        guard let earlier else { return BlockNoteYjs.encode(blocks, clientID: 1) }
+        let doc = YDoc(clientID: 2)
+        defer { doc.destroy() }
+        try doc.applyUpdate(YUpdateDecoder.decode(earlier), origin: .remote)
+        let update = try XCTUnwrap(
+            BlockNoteIncrementalSave.update(
+                serverState: earlier, newBlocks: blocks, baseBlocks: nil, serverOrigin: origin))
+        try doc.applyUpdate(YUpdateDecoder.decode(update), origin: .remote)
+        return try YStateEncoder.encodeStateAsUpdate(doc, since: [:])
+    }
+
+    private func replicaText(_ scope: ReplicaScope) throws -> String {
+        let restored = try XCTUnwrap(coordinator.replicaStore.restore(for: scope))
+        let doc = YDoc(clientID: 99)
+        defer { doc.destroy() }
+        for update in [restored.checkpoint] + restored.updates {
+            try doc.applyUpdate(YUpdateDecoder.decode(update), origin: .remote)
+        }
+        return String(describing: NativeBlockProjection.project(doc).blocks.map(BlockSnapshot.init))
+    }
+
+    private func makeReplica(_ state: Data) throws -> ReplicaScope {
+        coordinator.noteServerConfig(ServerConfig(releaseVersion: "6.1.1"))
+        let scope = ReplicaScope(serverOrigin: origin, ownerUserID: owner, org: "docs", documentID: pagedID(5))
+        _ = try coordinator.replicaStore.create(for: scope, checkpoint: state)
+        return scope
+    }
+
+    func testAPageOpenedBeforeShowsTheUpdateOffline() async throws {
+        let old = try state(["First words"])
+        let scope = try makeReplica(old)
+        server.setState(5, try state(["First words", "Added on the web"], after: old))
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertTrue(try replicaText(scope).contains("Added on the web"))
+        XCTAssertTrue(cache.hasContent(for: pagedID(5)))
+        XCTAssertTrue(coordinator.mayRemoveCleanNativeReplica(scope: scope), "nothing is waiting to be sent")
+    }
+
+    func testTheCachedCopyNeverGetsAheadOfTheReplica() async throws {
+        // The server has no state to give: the replica stays, so the cached copy must too.
+        let scope = try makeReplica(try state(["First words"]))
+        server.setState(5, Data())
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertFalse(cache.hasContent(for: pagedID(5)))
+        XCTAssertTrue(try replicaText(scope).contains("First words"))
+    }
+}

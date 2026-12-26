@@ -1009,6 +1009,12 @@ final class EditorViewModel {
         // listing. That `Document` is exactly what tapping its `SubpageRow` would push, so
         // reuse it: the tap is instant, and it is the only way the link works offline.
         if let listed = subpages?.first(where: { $0.id == linkedID }) { return listed }
+        // A downloaded page opens without a connection too.
+        if availability.showsOfflineStatus,
+            let downloaded = contentCache.offlineLibrary?.pages.first(where: { $0.id == linkedID })
+        {
+            return downloaded
+        }
         do {
             return try await client.document(documentID: linkedID)
         } catch DocsAPIError.sessionExpired {
@@ -1191,12 +1197,17 @@ final class EditorViewModel {
 
     // MARK: - Native title & shell metadata
 
+    /// The subpages this device knows: the last fetched list, else the offline download's.
+    private var cachedSubpages: [Document]? {
+        childrenCache.children(for: documentID) ?? contentCache.offlineLibrary?.children(of: documentID)
+    }
+
     /// Authoritative title for native replica saves.
     ///
     /// Precedence for the authoritative title:
     /// pending save -> stored draft -> coordinator's known server title -> cached content -> row title.
     func seedNativeMetadataIfNeeded(includeLocalDrafts: Bool = true) {
-        if subpages == nil, let cachedChildren = childrenCache.children(for: documentID) {
+        if subpages == nil, let cachedChildren = cachedSubpages {
             subpages = cachedChildren
         }
         hasLocalCopy = true
@@ -1241,7 +1252,7 @@ final class EditorViewModel {
     /// waiting-classic route from the waiting classic draft / queued save / checkpointed create
     /// without invoking classic content loading or weakening `seedNativeMetadataIfNeeded`.
     func seedWaitingClassicMetadataIfNeeded() {
-        if subpages == nil, let cachedChildren = childrenCache.children(for: documentID) {
+        if subpages == nil, let cachedChildren = cachedSubpages {
             subpages = cachedChildren
         }
         hasLocalCopy = true

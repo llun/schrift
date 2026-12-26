@@ -861,8 +861,8 @@ final class HomeViewModel {
     }
 
     /// The documents this device holds that `owner` is known to see — Home's cached lists for
-    /// that account, their cached sub-pages, their cached bodies, and the documents it created
-    /// here that are still waiting to sync — as the entries the on-device matcher ranks. The same
+    /// that account, their cached sub-pages, the pages it downloaded for offline, their cached
+    /// bodies, and the documents it created here that are still waiting to sync — as the entries the on-device matcher ranks. The same
     /// set the pushed Search screen searches, plus those unsynced documents, which no server
     /// search can return. The cache is not cleared on sign-out, so it is only ever read through the
     /// account-scoped accessors.
@@ -882,8 +882,9 @@ final class HomeViewModel {
         let children = saveCoordinator.childrenCache.children(ofParents: Set(documents.map(\.id)))
         // Reading every cached body is file work: off the main actor, as the Search screen does.
         let readContents = saveCoordinator.contentCache.allContentsReader()
+        let downloaded = saveCoordinator.contentCache.offlineLibrary?.pages ?? []
         let entries = await Task.detached(priority: .userInitiated) {
-            localSearchEntries(documents: documents + children, contents: readContents())
+            localSearchEntries(documents: documents + children + downloaded, contents: readContents())
         }.value
         onDeviceSearchIndex = (owner, token, creates, entries)
         return entries

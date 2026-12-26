@@ -57,3 +57,11 @@ extension DocsAPIClient {
         return rows
     }
 }
+
+extension DocsAPIClient {
+    /// Every document the account's own list holds: the topmost pages it can see, without their
+    /// subpages (`listChildren` names those).
+    public func allListedDocuments() async throws -> [Document] {
+        try await allDocumentPages(at: "documents/")
+    }
+}

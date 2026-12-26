@@ -48,6 +48,37 @@ extension [ProfileRoute] {
     }
 }
 
+/// Tells the downloader when to pause and when to go on. A view of its own, so none of these
+/// changes redraws the shell.
+private struct OfflineDownloadUpdates: View {
+    let downloader: OfflineDownloader
+    let availability: OnlineAvailability
+    let pins: DocumentPinCoordinator
+    let signInGeneration: Int
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Conditions: Equatable {
+        let isActive: Bool
+        let isOffline: Bool
+        /// A server that answers again after failures ends a pause too.
+        let showsOffline: Bool
+        /// Moves when the signed-in account is learned, which `SignedInUserStore` does not announce.
+        let identity: Int
+        let signInGeneration: Int
+    }
+
+    var body: some View {
+        let conditions = Conditions(
+            isActive: scenePhase != .background, isOffline: availability.isOffline,
+            showsOffline: availability.showsOfflineStatus, identity: pins.revision,
+            signInGeneration: signInGeneration)
+        Color.clear
+            .onChange(of: conditions, initial: true) { _, now in
+                downloader.update(isActive: now.isActive, signInGeneration: now.signInGeneration)
+            }
+    }
+}
+
 /// A native system tab shell with independent navigation state per primary destination.
 /// Home owns compact-width Search, so opening a result and going back preserves the query.
 /// Regular-width Home keeps its split view and inline sidebar search.
@@ -86,6 +117,7 @@ struct MainTabView: View {
     @State private var sharedViewModel: SharedViewModel
     @State private var profileViewModel: ProfileViewModel
     @State private var attachmentsViewModel: AttachmentsViewModel
+    @State private var offlineDownloader: OfflineDownloader
 
     init(
         viewModel: HomeViewModel, serverHost: String, serverOrigin: String, signInGeneration: Int,
@@ -126,13 +158,24 @@ struct MainTabView: View {
                 isPendingDelete: { [saveCoordinator = viewModel.saveCoordinator, user = viewModel.signedInUser] in
                     saveCoordinator.isListablePendingDelete(documentID: $0, currentUserID: user.userID)
                 }))
+        _offlineDownloader = State(
+            initialValue: OfflineDownloader(
+                client: viewModel.client, saveCoordinator: viewModel.saveCoordinator,
+                availability: viewModel.availability, signedInUser: viewModel.signedInUser))
     }
 
     var body: some View {
-        if DocsPlatform.isMac {
-            macShell
-        } else {
-            tabShell
+        Group {
+            if DocsPlatform.isMac {
+                macShell
+            } else {
+                tabShell
+            }
+        }
+        .background {
+            OfflineDownloadUpdates(
+                downloader: offlineDownloader, availability: viewModel.availability,
+                pins: viewModel.saveCoordinator.pins, signInGeneration: signInGeneration)
         }
     }
 
@@ -330,9 +373,14 @@ struct MainTabView: View {
             serverHost: serverHost,
             isOffline: viewModel.isOffline,
             signInGeneration: signInGeneration,
-            onSignOut: onSignOut,
+            onSignOut: {
+                // Before the cached pages are wiped, so nothing is written after them.
+                offlineDownloader.stop()
+                onSignOut()
+            },
             onWorkOfflineChanged: { viewModel.availability.preferencesChanged() },
             saveCoordinator: viewModel.saveCoordinator,
+            offlineDownloader: offlineDownloader,
             selection: selection
         )
         .navigationDestination(for: ProfileRoute.self) { profileDestination($0) }
