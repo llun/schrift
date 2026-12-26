@@ -227,12 +227,27 @@ final class OfflineDownloader {
             listing?.parents += new.filter { $0.numchild > 0 }
         }
         let pages = listing?.pages ?? []
+        let unlisted = (contentCache.offlineLibrary?.pages ?? []).filter { !seen.contains($0.id) }
         change(during: session) {
             $0.pages = pages
             $0.isListed = true
             $0.done = 0
         }
         listing = nil
+        for page in unlisted { purge(page.id) }
+    }
+
+    /// The account can no longer read this page (deleted, or access taken away), so its copies leave
+    /// this device, as when opening it is refused. Unsent work keeps them, and an open page closes
+    /// itself. Call once the library no longer names it, or its subpages leave the library too.
+    private func purge(_ documentID: UUID) {
+        guard mayReplaceLocalCopy(of: documentID), !isOpen(documentID) else { return }
+        if case .owned(let scope) = saveCoordinator.nativeOwnership(documentID: documentID) {
+            saveCoordinator.removeCleanNativeReplica(scope: scope)
+        }
+        contentCache.remove(documentID: documentID)
+        saveCoordinator.childrenCache.remove(parentID: documentID)
+        saveCoordinator.childrenCache.removeDocument(documentID)
     }
 
     private enum PageResult { case kept, gone, failed }
@@ -264,6 +279,7 @@ final class OfflineDownloader {
             case .gone:
                 failuresInARow = 0
                 change(during: session) { $0.pages.removeAll { $0.id == page.id } }
+                purge(page.id)
             case .failed:
                 failuresInARow += 1
                 if failuresInARow == Self.failuresBeforePausing { throw CancellationError() }

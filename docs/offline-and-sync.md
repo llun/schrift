@@ -868,8 +868,8 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
 - **Bodies are ordinary content-cache entries**, so opening, the offline marks, search, the
   backup exclusion and the sign-out wipe need nothing new. `OfflineLibrary` (`library.offline`,
   in the same account and server folder) keeps the rows, the state and the last finish. Its pages
-  are exempt from the store's 50-entry limit; a page an update no longer lists becomes an ordinary
-  entry again. `remove(documentID:)` drops a deleted page and its subpages from it.
+  are exempt from the store's 50-entry limit; a page an update no longer lists, or that
+  answers 403/404, is purged with its clean replica, as opening it would. `remove(documentID:)` drops a deleted page and its subpages from it.
 - **The library is a source of rows as well.** Search matches its pages, and the Subpages row, the
   Pages drawer and a tapped page link fall back to it when nothing fresher is on the device.
 - **A page opened here before keeps its replica, which moves first.** Offline the replica is what

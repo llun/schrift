@@ -23,6 +23,7 @@ final class OfflineDownloaderTests: XCTestCase {
         private var statuses: [Int: [Int]] = [:]
         private var updated: [Int: String] = [:]
         private var states: [Int: Data] = [:]
+        private var hidden: Set<Int> = []
         static let paths = [
             1: "0000001", 2: "00000010000001", 3: "00000010000002", 4: "000000100000010000001", 5: "0000002",
         ]
@@ -31,6 +32,8 @@ final class OfflineDownloaderTests: XCTestCase {
         /// The statuses page `number`'s body answers with, one per request, before 200s.
         func answer(_ number: Int, with codes: [Int]) { lock.withLock { statuses[number] = codes } }
         func edit(_ number: Int) { lock.withLock { updated[number] = "2026-02-15T10:30:00Z" } }
+        /// The account lost page `number`: no list names it any more.
+        func hide(_ number: Int) { lock.withLock { _ = hidden.insert(number) } }
         func setState(_ number: Int, _ state: Data) { lock.withLock { states[number] = state } }
 
         private func date(_ number: Int) -> String { updated[number] ?? "2026-01-15T10:30:00Z" }
@@ -72,7 +75,7 @@ final class OfflineDownloaderTests: XCTestCase {
                 if let state = states[number], path.contains("ydoc") {
                     return json(#"{"doc": "\#(state.base64EncodedString())"}"#)
                 }
-                let rows = (Self.children[number] ?? []).map(row).joined(separator: ",")
+                let rows = (Self.children[number] ?? []).filter { !hidden.contains($0) }.map(row).joined(separator: ",")
                 return json(#"{"count": 9, "next": null, "previous": null, "results": [\#(rows)]}"#)
             }
         }
@@ -197,6 +200,19 @@ final class OfflineDownloaderTests: XCTestCase {
         await waitUntil { self.isDone(downloader) }
         XCTAssertEqual((1...5).map(bodyRequests), [1, 1, 2, 1, 1])
         XCTAssertEqual(cache.content(for: pagedID(3))?.markdown, "Text 3 of 2026-02-15T10:30:00Z")
+    }
+
+    func testPagesTheAccountLostLeaveTheDevice() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        server.hide(2)  // and page 4 under it
+        server.edit(5)
+        server.answer(5, with: [403])
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual((1...5).filter { cache.hasContent(for: pagedID($0)) }, [1, 3])
+        XCTAssertEqual(cache.offlineLibrary?.pages.map(\.id), [pagedID(1), pagedID(3)])
     }
 
     func testMobileDataIsAskedAboutFirst() async throws {
@@ -373,5 +389,14 @@ final class OfflineDownloaderTests: XCTestCase {
         await waitUntil { self.isDone(downloader) }
         XCTAssertFalse(cache.hasContent(for: pagedID(5)))
         XCTAssertTrue(try replicaText(scope).contains("First words"))
+    }
+
+    func testALostPagesReplicaLeavesToo() async throws {
+        let scope = try makeReplica(try state(["First words"]))
+        server.answer(5, with: [403])
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertNil(try coordinator.replicaStore.restore(for: scope))
     }
 }
