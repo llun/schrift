@@ -871,7 +871,8 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
   are exempt from the store's 50-entry limit; a page an update no longer lists, that
   answers 403/404 or that was deleted in the app goes to `dropped` with its subpages. Their bodies
   and clean replicas are purged at once, or, when a page is open or has unsent work, the next time
-  the app or the connection comes or goes.
+  the app or the connection comes or goes or Profile opens. A page deleted or moved in the app
+  while the pages are being listed starts the listing over.
 - **The library is a source of rows as well.** Search matches its pages, and the Subpages row, the
   Pages drawer and a tapped page link fall back to it when nothing fresher is on the device.
 - **A page opened here before keeps its replica, which moves first.** Offline the replica is what
@@ -883,7 +884,7 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
   for the whole app. A 429 is waited out.
 - **It pauses** in the background, offline, under Work Offline, when the session ends and after
   three failures in a row, and goes on where it stopped (also after a relaunch) until the user
-  taps Stop. A single page the server cannot send is skipped and counted.
+  taps Stop; after failures it tries again a minute later. A single page the server cannot send is skipped and counted.
 - **Mobile data and Low Data Mode are asked about first**, and the answer lasts for that
   download. Moving to such a network midway without an answer pauses it.
 

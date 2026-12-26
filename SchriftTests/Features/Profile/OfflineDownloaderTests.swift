@@ -283,17 +283,6 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(cache.offlineLibrary?.children(of: pagedID(2))?.map(\.id), [pagedID(4)])
     }
 
-    func testAServerThatStopsAnsweringDoesNotStartTheDownloadAgain() {
-        func conditions(isActive: Bool = true, showsOffline: Bool) -> OfflineDownloadUpdates.Conditions {
-            .init(isActive: isActive, isOffline: false, showsOffline: showsOffline, identity: 0, signInGeneration: 0)
-        }
-        let online = conditions(showsOffline: false)
-        let failing = conditions(showsOffline: true)
-        XCTAssertTrue(failing.onlyLostTheServer(since: online))
-        XCTAssertFalse(online.onlyLostTheServer(since: failing), "it answers again")
-        XCTAssertFalse(conditions(isActive: false, showsOffline: true).onlyLostTheServer(since: online))
-    }
-
     func testALostPageThatIsOpenLeavesOnceItIsClosed() async throws {
         let downloader = makeDownloader()
         await downloader.start()
@@ -310,22 +299,40 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertFalse(cache.hasContent(for: pagedID(5)))
     }
 
-    /// The listing under way still names the page the user just deleted.
-    func testAPageDeletedInTheAppWhileListingDoesNotComeBack() async throws {
-        let first = makeDownloader()
-        await first.start()
-        await waitUntil { self.isDone(first) }
+    /// The listing under way already has the page and its subpage, so it starts over.
+    func testAPageDeletedInTheAppDuringTheFirstListingIsNotListed() async throws {
         holdsSleeps = true
         let downloader = makeDownloader()
         await downloader.start()
         await release(until: {
-            self.log.count(ofMethod: "GET", urlContaining: "\(pagedID(1).uuidString.lowercased())/children") == 2
-                && self.gate.pendingCount == 1
+            self.log.count(ofMethod: "GET", urlContaining: "/children") == 1 && self.gate.pendingCount == 1
         })
-        cache.remove(documentID: pagedID(2))
+        server.hide(2)
+        coordinator.completeImmediateDelete(documentID: pagedID(2))
         await release(until: { self.isDone(downloader) })
         XCTAssertEqual(cache.offlineLibrary?.pages.map(\.id), [pagedID(1), pagedID(5), pagedID(3)])
-        XCTAssertFalse(cache.hasContent(for: pagedID(4)))
+        XCTAssertEqual(bodyRequests(4), 0)
+    }
+
+    func testAMoveDuringTheListingStartsItOver() async throws {
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.gate.pendingCount == 1 }
+        coordinator.completeDocumentMove(documentID: pagedID(5), row: nil, newParentID: nil)
+        await release(until: { self.isDone(downloader) })
+        XCTAssertEqual(
+            log.count(ofMethod: "GET", urlContaining: "\(pagedID(1).uuidString.lowercased())/children"), 2)
+    }
+
+    /// A page made after the download is no page of the library, but what moved below it is.
+    func testDeletingANewParentTakesThePagesMovedUnderIt() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        coordinator.completeDocumentMove(documentID: pagedID(2), row: nil, newParentID: pagedID(77))
+        coordinator.completeImmediateDelete(documentID: pagedID(77))
+        XCTAssertEqual((1...5).filter { cache.hasContent(for: pagedID($0)) }, [1, 3, 5])
     }
 
     func testMobileDataIsAskedAboutFirst() async throws {
@@ -409,13 +416,15 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertNil(cache.content(for: pagedID(3)))
     }
 
-    func testAServerThatKeepsFailingPausesTheDownload() async throws {
+    func testAServerThatKeepsFailingPausesTheDownloadForAMinute() async throws {
         for n in 1...5 { server.answer(n, with: [503]) }
+        holdsSleeps = true
         let downloader = makeDownloader()
         await downloader.start()
-        await waitUntil { self.isPaused(downloader) }
+        await release(until: { self.isPaused(downloader) && self.gate.pendingCount == 1 })
         XCTAssertEqual((1...5).map(bodyRequests).reduce(0, +), 3)
-        XCTAssertEqual(cache.offlineLibrary?.state, .running, "it tries again by itself")
+        XCTAssertEqual(gate.durations.last, .seconds(60))
+        await release(until: { self.isDone(downloader) })
     }
 
     func testAnotherAccountSeesNothingOfTheDownload() async throws {
@@ -464,8 +473,7 @@ final class OfflineDownloaderTests: XCTestCase {
         let downloader = makeDownloader()
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
-        cache.remove(documentID: pagedID(2))
-        XCTAssertTrue(cache.hasContent(for: pagedID(4)))
+        coordinator.completeImmediateDelete(documentID: pagedID(2))
         downloader.reload()
         guard case .downloaded(3, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
         XCTAssertFalse(cache.hasContent(for: pagedID(4)))

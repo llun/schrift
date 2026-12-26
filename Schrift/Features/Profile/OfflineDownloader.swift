@@ -25,9 +25,10 @@ final class OfflineDownloader {
     private var library: OfflineLibrary?
     private var task: Task<Void, Never>?
     private var progress: Int?
+    @ObservationIgnored private var retry: Task<Void, Never>?
 
     /// Pages found so far, kept across a pause so listing goes on where it stopped.
-    @ObservationIgnored private var listing: (pages: [Document], parents: [Document], droppedBefore: Set<UUID>)?
+    @ObservationIgnored private var listing: (pages: [Document], parents: [Document], changes: Int?)?
     @ObservationIgnored private var owner: UUID?
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var signInGeneration: Int?
@@ -46,6 +47,8 @@ final class OfflineDownloader {
     private static let requestInterval: Duration = .seconds(1)
     /// Pages that fail in a row before the server, not the page, is taken to be the trouble.
     private static let failuresBeforePausing = 3
+    /// How long a download that could not go on waits before it tries again by itself.
+    private static let retryInterval: Duration = .seconds(60)
     /// As `DocsAPIClient.maxFullListPages`: a server whose list never ends cannot loop this forever.
     private static let maxListPages = 100
 
@@ -61,6 +64,8 @@ final class OfflineDownloader {
         self.signedInUser = signedInUser
         self.isCostlyNetwork = isCostlyNetwork
         self.sleep = sleep
+        // Its subpages' copies go as well.
+        saveCoordinator.observeDocumentDeleted(self) { [weak self] _ in self?.purgeDropped() }
     }
 
     @Sendable static func currentPathIsCostly() async -> Bool {
@@ -149,11 +154,13 @@ final class OfflineDownloader {
 
     private func resume() {
         guard task == nil, library?.state == .running, signedInUser.userID != nil else { return }
+        retry?.cancel()
         let session = signedInUser.session
         task = Task { [weak self] in await self?.run(session) }
     }
 
     private func cancel() {
+        retry?.cancel()
         guard let task else { return }
         task.cancel()
         park()
@@ -192,9 +199,15 @@ final class OfflineDownloader {
             purgeDropped()
             saveCoordinator.noteContentCached()
         } catch {
-            // Cancelled: whoever cancelled it has settled the state. Anything else (no connection,
-            // an ended session, mobile data nobody agreed to) waits for `update` or Continue.
-            if !Task.isCancelled { park() }
+            // Cancelled: whoever cancelled it has settled the state.
+            guard !Task.isCancelled else { return }
+            park()
+            // A sign-in ends this pause, through `update`.
+            if case DocsAPIError.sessionExpired = error { return }
+            retry = Task { [weak self, sleep] in
+                try? await sleep(Self.retryInterval)
+                if !Task.isCancelled { self?.resume() }
+            }
         }
     }
 
@@ -252,40 +265,36 @@ final class OfflineDownloader {
     // shortcut: a parent whose subpages the server never manages to list pauses the download each
     // time; skip it and keep its earlier subpages if that happens on a server that otherwise works.
     private func list(_ session: SignedInSession) async throws {
-        if listing == nil {
-            let droppedBefore = contentCache.offlineLibrary?.dropped ?? []
-            let top = try await documents(under: nil, session)
-            listing = (top, top.filter { $0.numchild > 0 }, droppedBefore)
-        }
-        var seen = Set(listing?.pages.map(\.id) ?? [])
-        while let parent = listing?.parents.first {
-            var children: [Document] = []
-            do {
-                children = try await documents(under: parent.id, session)
-                // The editor and the Pages drawer read this list first, so it must not stay older.
-                if saveCoordinator.childrenCache.children(for: parent.id) != nil {
-                    saveCoordinator.childrenCache.save(children, for: parent.id)
-                }
-            } catch DocsAPIError.notFound, DocsAPIError.forbidden {
-                // Gone since it was listed.
-                listing?.pages.removeAll { $0.id == parent.id }
+        repeat {
+            let changes = contentCache.offlineLibrary?.changesWhileListing
+            if listing?.changes != changes { listing = nil }
+            if listing == nil {
+                let top = try await documents(under: nil, session)
+                listing = (top, top.filter { $0.numchild > 0 }, changes)
             }
-            let new = children.filter { seen.insert($0.id).inserted }
-            listing?.pages += new
-            listing?.parents.removeFirst()
-            listing?.parents += new.filter { $0.numchild > 0 }
-        }
-        let previous = contentCache.offlineLibrary
-        var listed = OfflineLibrary(state: .running)
-        listed.pages = listing?.pages ?? []
-        // Deleted in the app since the listing began, which still names them.
-        for id in (previous?.dropped ?? []).subtracting(listing?.droppedBefore ?? []) { listed.remove(id) }
-        let pages = listed.pages
-        let unlisted = listed.dropped.union(previous?.dropped ?? []).union(previous?.pages.map(\.id) ?? [])
-            .subtracting(pages.map(\.id))
+            var seen = Set(listing?.pages.map(\.id) ?? [])
+            while let parent = listing?.parents.first {
+                var children: [Document] = []
+                do {
+                    children = try await documents(under: parent.id, session)
+                    // The editor and the Pages drawer read this list first, so it must not stay older.
+                    if saveCoordinator.childrenCache.children(for: parent.id) != nil {
+                        saveCoordinator.childrenCache.save(children, for: parent.id)
+                    }
+                } catch DocsAPIError.notFound, DocsAPIError.forbidden {
+                    // Gone since it was listed.
+                    listing?.pages.removeAll { $0.id == parent.id }
+                }
+                let new = children.filter { seen.insert($0.id).inserted }
+                listing?.pages += new
+                listing?.parents.removeFirst()
+                listing?.parents += new.filter { $0.numchild > 0 }
+            }
+        } while listing?.changes != contentCache.offlineLibrary?.changesWhileListing
+        let pages = listing?.pages ?? []
         change(during: session) {
+            $0.dropped = $0.dropped.union($0.pages.map(\.id)).subtracting(pages.map(\.id))
             $0.pages = pages
-            $0.dropped = unlisted
             $0.isListed = true
             $0.done = 0
         }
@@ -314,7 +323,7 @@ final class OfflineDownloader {
         return true
     }
 
-    /// Not while a listing is under way: it needs to know what was deleted since it began.
+    /// Not while a listing is under way: it may name the page again.
     private func purgeDropped() {
         guard owner == signedInUser.userID, let library = contentCache.offlineLibrary, library.isListed else { return }
         let purged = library.dropped.filter(purge)

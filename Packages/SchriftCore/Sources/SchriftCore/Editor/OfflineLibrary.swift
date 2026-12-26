@@ -17,6 +17,8 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
     /// still listing (`isListed` false) these are the previous download's.
     public var pages: [Document] = []
     public var isListed = false
+    /// Pages deleted or moved in the app before the listing under way was done: it starts over then.
+    public private(set) var changesWhileListing = 0
     /// How many of `pages` were settled when the download last paused.
     public var done = 0
     /// The pages the last finished download could not get.
@@ -41,12 +43,13 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
             .sorted { $0.path < $1.path }
     }
 
-    /// Moves a deleted page and everything under it to `dropped`. The page is noted even when it is
-    /// not one of `pages`: a listing under way may have seen it already.
+    /// Moves a deleted page and everything under it to `dropped`.
     // shortcut: a subpage shared with the account on its own goes too; the next update brings it
     // back, and only the server could tell it apart sooner.
     public mutating func remove(_ documentID: UUID) {
-        let gone = subtree(of: documentID).union([documentID])
+        if !isListed { changesWhileListing += 1 }
+        let gone = subtree(of: documentID)
+        guard !gone.isEmpty else { return }
         pages.removeAll { gone.contains($0.id) }
         dropped.formUnion(gone)
         done = min(done, pages.count)
@@ -56,9 +59,10 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
     /// Files a page and everything under it below `parentID` (nil: at the top), so deleting its old
     /// parent leaves it alone. The next update brings the server's own paths.
     public mutating func move(_ documentID: UUID, under parentID: UUID?) {
+        if !isListed { changesWhileListing += 1 }
         guard let page = pages.first(where: { $0.id == documentID }) else { return }
         let parent = pages.first { $0.id == parentID }
-        let path = (parent?.path ?? "") + documentID.uuidString
+        let path = "\(parent?.path ?? parentID?.uuidString ?? "")-\(documentID.uuidString)"
         let deeper = (parent?.depth ?? 0) + 1 - page.depth
         let moved = subtree(of: documentID)
         for index in pages.indices where moved.contains(pages[index].id) {
@@ -67,9 +71,9 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
         }
     }
 
-    /// The page and everything under it.
+    /// The page and everything under it. A parent newer than `pages` is found by its id (`move`).
     private func subtree(of documentID: UUID) -> Set<UUID> {
-        guard let page = pages.first(where: { $0.id == documentID }) else { return [] }
-        return Set(pages.filter { $0.path.hasPrefix(page.path) }.map(\.id))
+        let path = pages.first { $0.id == documentID }?.path ?? documentID.uuidString
+        return Set(pages.filter { $0.path.hasPrefix(path) }.map(\.id))
     }
 }
