@@ -27,8 +27,8 @@ let needsTheApp = [
     "Core/Yjs/BlockNoteTreeOracleTests.swift",
     "Core/Yjs/NativeMarkOracleTests.swift",
     "Support/ColorContrast.swift",
-    "Support/DocumentPageFixtures.swift",
     "Support/ListCacheTestServer.swift",
+    "Support/PagedServer.swift",
     "Support/TestWindow.swift",
 ]
 
