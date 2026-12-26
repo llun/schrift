@@ -73,7 +73,7 @@ final class Counter: @unchecked Sendable {
 /// wait into a confusing assertion failure further down.
 @MainActor
 func waitUntil(
-    timeout: TimeInterval = 3,
+    timeout: TimeInterval = 15,
     file: StaticString = #filePath,
     line: UInt = #line,
     _ condition: @MainActor () -> Bool

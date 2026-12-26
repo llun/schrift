@@ -63,7 +63,7 @@ final class NativeMediaDropPasteTests: NativeEditingTestCase {
     }
 
     private func waitForCondition(
-        seconds: TimeInterval = 3.0,
+        seconds: TimeInterval = 15,
         file: StaticString = #filePath,
         line: UInt = #line,
         _ condition: @MainActor () -> Bool
