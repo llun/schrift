@@ -50,21 +50,29 @@ extension [ProfileRoute] {
 
 /// Tells the downloader when to pause and when to go on. A view of its own, so none of these
 /// changes redraws the shell.
-private struct OfflineDownloadUpdates: View {
+struct OfflineDownloadUpdates: View {
     let downloader: OfflineDownloader
     let availability: OnlineAvailability
     let pins: DocumentPinCoordinator
     let signInGeneration: Int
     @Environment(\.scenePhase) private var scenePhase
 
-    private struct Conditions: Equatable {
+    struct Conditions: Equatable {
         let isActive: Bool
         let isOffline: Bool
         /// A server that answers again after failures ends a pause too.
-        let showsOffline: Bool
+        var showsOffline: Bool
         /// Moves when the signed-in account is learned, which `SignedInUserStore` does not announce.
         let identity: Int
         let signInGeneration: Int
+
+        /// A server that stops answering is no reason to go on: the download that just found that out
+        /// would start again at once, for as long as only some requests fail.
+        func onlyLostTheServer(since earlier: Self) -> Bool {
+            var expected = earlier
+            expected.showsOffline = true
+            return self == expected
+        }
     }
 
     var body: some View {
@@ -74,7 +82,9 @@ private struct OfflineDownloadUpdates: View {
             signInGeneration: signInGeneration)
         Color.clear
             .onAppear { update(conditions) }
-            .onChange(of: conditions) { _, now in update(now) }
+            .onChange(of: conditions) { earlier, now in
+                if !now.onlyLostTheServer(since: earlier) { update(now) }
+            }
             // The shell can go without a sign-out (`UnsupportedServerView`).
             .onDisappear { downloader.update(isActive: false, signInGeneration: signInGeneration) }
     }

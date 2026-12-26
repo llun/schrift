@@ -4674,6 +4674,7 @@ final class DocumentSaveCoordinator {
         // can sit in, and it runs **before** the insert below so it can never strip the row
         // that was just filed under the new parent.
         childrenCache.removeDocument(documentID)
+        contentCache.moveInOfflineLibrary(documentID, under: newParentID)
         if let newParentID, let row, var siblings = childrenCache.children(for: newParentID),
             // Unreachable as the two lines stand — the sweep above strips this id from *every*
             // level, this one included — and kept only so that narrowing that sweep later
@@ -4683,7 +4684,7 @@ final class DocumentSaveCoordinator {
             // Only into a level that has actually been fetched — `insertIntoListCaches`' rule,
             // and for its reason: nil (never fetched) and `[]` (fetched, empty) are read as
             // different everywhere. The row's `depth`/`path` are stale from this moment;
-            // neither is read anywhere, and `numchild` is still right because the subtree
+            // neither is read from a cached level, and `numchild` is still right because the subtree
             // travelled with it. The next `listChildren` replaces the level wholesale.
             siblings.append(row)
             childrenCache.save(siblings, for: newParentID)
@@ -4800,6 +4801,7 @@ final class DocumentSaveCoordinator {
             // The server copy really is gone, so its id-keyed caches are stale. The *local*
             // id's are untouched, which is where this record's content lives.
             contentCache.remove(documentID: documentID)
+            noteContentCached()
             childrenCache.remove(parentID: documentID)
             childrenCache.removeDocument(documentID)
             listCache.removeDocument(documentID)
@@ -4856,6 +4858,7 @@ final class DocumentSaveCoordinator {
         pins.remove(documentID: documentID, ownerUserID: ownerUserID)
         discardPendingWork(documentID: documentID)
         contentCache.remove(documentID: documentID)
+        noteContentCached()
         childrenCache.remove(parentID: documentID)
         childrenCache.removeDocument(documentID)
         listCache.removeDocument(documentID)

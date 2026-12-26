@@ -41,14 +41,35 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
             .sorted { $0.path < $1.path }
     }
 
-    /// Moves a deleted page and everything under it to `dropped`.
+    /// Moves a deleted page and everything under it to `dropped`. The page is noted even when it is
+    /// not one of `pages`: a listing under way may have seen it already.
+    // shortcut: a subpage shared with the account on its own goes too; the next update brings it
+    // back, and only the server could tell it apart sooner.
     public mutating func remove(_ documentID: UUID) {
-        guard let page = pages.first(where: { $0.id == documentID }) else { return }
-        let subpages = Set(
-            pages.filter { $0.depth > page.depth && $0.path.hasPrefix(page.path) }.map(\.id))
-        pages.removeAll { $0.id == documentID || subpages.contains($0.id) }
-        dropped.formUnion(subpages.union([documentID]))
+        let gone = subtree(of: documentID).union([documentID])
+        pages.removeAll { gone.contains($0.id) }
+        dropped.formUnion(gone)
         done = min(done, pages.count)
         missing = min(missing, pages.count)
+    }
+
+    /// Files a page and everything under it below `parentID` (nil: at the top), so deleting its old
+    /// parent leaves it alone. The next update brings the server's own paths.
+    public mutating func move(_ documentID: UUID, under parentID: UUID?) {
+        guard let page = pages.first(where: { $0.id == documentID }) else { return }
+        let parent = pages.first { $0.id == parentID }
+        let path = (parent?.path ?? "") + documentID.uuidString
+        let deeper = (parent?.depth ?? 0) + 1 - page.depth
+        let moved = subtree(of: documentID)
+        for index in pages.indices where moved.contains(pages[index].id) {
+            pages[index].path = path + pages[index].path.dropFirst(page.path.count)
+            pages[index].depth += deeper
+        }
+    }
+
+    /// The page and everything under it.
+    private func subtree(of documentID: UUID) -> Set<UUID> {
+        guard let page = pages.first(where: { $0.id == documentID }) else { return [] }
+        return Set(pages.filter { $0.path.hasPrefix(page.path) }.map(\.id))
     }
 }

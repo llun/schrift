@@ -406,10 +406,9 @@ public final class DocumentContentCacheStore {
     public func remove(documentID: UUID) {
         guard let url = fileURL(for: documentID) else { return }
         try? fileManager.removeItem(at: url)
-        if var library = offlineLibrary, library.pages.contains(where: { $0.id == documentID }) {
-            library.remove(documentID)
-            saveOfflineLibrary(library)
-        }
+        guard var library = offlineLibrary else { return }
+        library.remove(documentID)
+        saveOfflineLibrary(library)
     }
 
     // MARK: - Offline library
@@ -425,6 +424,12 @@ public final class DocumentContentCacheStore {
             let data = try? Data(contentsOf: directory.appendingPathComponent(Self.offlineLibraryName))
         else { return nil }
         return Self.offlineLibraryMemo.value(for: data) { try? decoder.decode(OfflineLibrary.self, from: $0) }
+    }
+
+    public func moveInOfflineLibrary(_ documentID: UUID, under parentID: UUID?) {
+        guard var library = offlineLibrary else { return }
+        library.move(documentID, under: parentID)
+        saveOfflineLibrary(library)
     }
 
     /// `session` as in `save(_:during:)`: another account's list is never written here.

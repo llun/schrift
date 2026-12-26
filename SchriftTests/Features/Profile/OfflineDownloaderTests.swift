@@ -23,6 +23,7 @@ final class OfflineDownloaderTests: XCTestCase {
         private var updated: [Int: String] = [:]
         private var states: [Int: Data] = [:]
         private var hidden: Set<Int> = []
+        private var shortened: Int?
         private var held: (number: Int, gate: MockURLProtocol.ResponseGate)?
         static let paths = [
             1: "0000001", 2: "00000010000001", 3: "00000010000002", 4: "000000100000010000001", 5: "0000002",
@@ -36,6 +37,8 @@ final class OfflineDownloaderTests: XCTestCase {
         func hold(under number: Int, until gate: MockURLProtocol.ResponseGate) {
             lock.withLock { held = (number, gate) }
         }
+        /// The list under `number` names a second page, which is gone when asked for.
+        func cutShort(under number: Int) { lock.withLock { shortened = number } }
         /// The account lost page `number`: no list names it any more.
         func hide(_ number: Int) { lock.withLock { _ = hidden.insert(number) } }
         func setState(_ number: Int, _ state: Data) { lock.withLock { states[number] = state } }
@@ -86,7 +89,10 @@ final class OfflineDownloaderTests: XCTestCase {
                         error: nil, releasedBy: gate)
                 }
                 let rows = (Self.children[number] ?? []).filter { !hidden.contains($0) }.map(row).joined(separator: ",")
-                return json(#"{"count": 9, "next": null, "previous": null, "results": [\#(rows)]}"#)
+                let isShortened = shortened == number
+                if isShortened, (requestedPage(request) ?? 1) > 1 { return json("{}", 404) }
+                let next = isShortened ? #""https://elsewhere.example/?page=2""# : "null"
+                return json(#"{"count": 9, "next": \#(next), "previous": null, "results": [\#(rows)]}"#)
             }
         }
     }
@@ -247,7 +253,48 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(cache.offlineLibrary?.dropped, [])
     }
 
-    func testALostPageThatIsOpenLeavesWithALaterUpdate() async throws {
+    /// The first download asks for every page, so the lost parent's subpage is still waiting.
+    func testASubpageIsNotAskedForAfterItsParentIsLost() async throws {
+        server.answer(2, with: [403])
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual(bodyRequests(4), 0)
+        guard case .downloaded(3, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
+    }
+
+    /// The list got shorter between two of its pages: that says nothing about the parent.
+    func testAMissingLaterPageOfAListKeepsItsParent() async throws {
+        server.cutShort(under: 1)
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        guard case .downloaded(5, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
+    }
+
+    func testAMovedPageStaysWhenItsOldParentIsDeleted() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        coordinator.completeDocumentMove(documentID: pagedID(2), row: nil, newParentID: pagedID(5))
+        cache.remove(documentID: pagedID(1))
+        XCTAssertEqual(cache.offlineLibrary?.pages.map(\.id), [pagedID(5), pagedID(2), pagedID(4)])
+        XCTAssertEqual(cache.offlineLibrary?.children(of: pagedID(5))?.map(\.id), [pagedID(2)])
+        XCTAssertEqual(cache.offlineLibrary?.children(of: pagedID(2))?.map(\.id), [pagedID(4)])
+    }
+
+    func testAServerThatStopsAnsweringDoesNotStartTheDownloadAgain() {
+        func conditions(isActive: Bool = true, showsOffline: Bool) -> OfflineDownloadUpdates.Conditions {
+            .init(isActive: isActive, isOffline: false, showsOffline: showsOffline, identity: 0, signInGeneration: 0)
+        }
+        let online = conditions(showsOffline: false)
+        let failing = conditions(showsOffline: true)
+        XCTAssertTrue(failing.onlyLostTheServer(since: online))
+        XCTAssertFalse(online.onlyLostTheServer(since: failing), "it answers again")
+        XCTAssertFalse(conditions(isActive: false, showsOffline: true).onlyLostTheServer(since: online))
+    }
+
+    func testALostPageThatIsOpenLeavesOnceItIsClosed() async throws {
         let downloader = makeDownloader()
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
@@ -259,8 +306,7 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(cache.offlineLibrary?.pages.count, 4)
 
         coordinator.releaseOpenEditor(documentID: pagedID(5))
-        await downloader.start()
-        await waitUntil { self.isDone(downloader) }
+        downloader.update(isActive: false, signInGeneration: 0)
         XCTAssertFalse(cache.hasContent(for: pagedID(5)))
     }
 
@@ -414,7 +460,7 @@ final class OfflineDownloaderTests: XCTestCase {
     }
 
     /// Its subpages' text would stay otherwise: nothing names them any more.
-    func testAnUpdateRemovesWhatADeletedPagesSubpagesLeft() async throws {
+    func testADeletedPagesSubpagesLeaveTheDeviceToo() async throws {
         let downloader = makeDownloader()
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
@@ -422,10 +468,6 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertTrue(cache.hasContent(for: pagedID(4)))
         downloader.reload()
         guard case .downloaded(3, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
-
-        server.hide(2)
-        await downloader.start()
-        await waitUntil { self.isDone(downloader) }
         XCTAssertFalse(cache.hasContent(for: pagedID(4)))
     }
 
