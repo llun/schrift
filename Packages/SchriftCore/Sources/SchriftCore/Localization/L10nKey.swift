@@ -445,7 +445,6 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case settings_title = "settings.title"  // "Settings" — the Mac Settings sheet and its ⌘, menu item
     case profile_user = "profile.user"  // "User"
     case profile_prefs = "profile.prefs"  // "Preferences"
-    // "When on, documents you've opened stay readable on this device without a connection."
     case profile_theme = "profile.theme"
     case theme_white = "theme.white"
     case theme_mist = "theme.mist"

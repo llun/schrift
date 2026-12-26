@@ -869,7 +869,8 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
   backup exclusion and the sign-out wipe need nothing new. `OfflineLibrary` (`library.offline`,
   in the same account and server folder) keeps the rows, the state and the last finish. Its pages
   are exempt from the store's 50-entry limit; a page an update no longer lists, or that
-  answers 403/404, is purged with its clean replica, as opening it would. `remove(documentID:)` drops a deleted page and its subpages from it.
+  answers 403/404, is purged with its clean replica, as opening it would. `remove(documentID:)` drops a deleted page and its subpages from
+  it, and the next update deletes what those subpages left behind.
 - **The library is a source of rows as well.** Search matches its pages, and the Subpages row, the
   Pages drawer and a tapped page link fall back to it when nothing fresher is on the device.
 - **A page opened here before keeps its replica, which moves first.** Offline the replica is what
@@ -877,7 +878,8 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
   replica would hide a web edit from the conflict check, so the server state is merged into the
   clean replica through a lease of the registry and only then is the body cached. A page with
   unsent work, or open on screen, is left alone.
-- **One request a second.** The server allows 80 a minute for the whole app. A 429 is waited out.
+- **One request a second**, list pages and replica states included. The server allows 80 a minute
+  for the whole app. A 429 is waited out.
 - **It pauses** in the background, offline, under Work Offline, when the session ends and after
   three failures in a row, and goes on where it stopped (also after a relaunch) until the user
   taps Stop. A single page the server cannot send is skipped and counted.

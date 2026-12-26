@@ -73,9 +73,14 @@ private struct OfflineDownloadUpdates: View {
             showsOffline: availability.showsOfflineStatus, identity: pins.revision,
             signInGeneration: signInGeneration)
         Color.clear
-            .onChange(of: conditions, initial: true) { _, now in
-                downloader.update(isActive: now.isActive, signInGeneration: now.signInGeneration)
-            }
+            .onAppear { update(conditions) }
+            .onChange(of: conditions) { _, now in update(now) }
+            // The shell can go without a sign-out (`UnsupportedServerView`).
+            .onDisappear { downloader.update(isActive: false, signInGeneration: signInGeneration) }
+    }
+
+    private func update(_ now: Conditions) {
+        downloader.update(isActive: now.isActive, signInGeneration: now.signInGeneration)
     }
 }
 

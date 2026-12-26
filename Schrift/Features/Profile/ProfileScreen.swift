@@ -376,7 +376,7 @@ struct ProfileScreen: View {
                         }))
             }
             if let offlineDownloader {
-                OfflineDownloadRow(downloader: offlineDownloader, isOffline: isOfflineOrForced)
+                OfflineDownloadRow(downloader: offlineDownloader)
             }
         }
     }

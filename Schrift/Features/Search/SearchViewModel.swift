@@ -523,6 +523,14 @@ final class SearchViewModel {
     private struct LocalIndexKey: Equatable {
         let owner: UUID?
         let availability: OnlineAvailability.Token
+        /// A body was cached, or a download removed pages, since.
+        let contentWrites: Int
+    }
+
+    private func localIndexKey(for owner: UUID?) -> LocalIndexKey {
+        LocalIndexKey(
+            owner: owner, availability: availability.token,
+            contentWrites: saveCoordinator?.contentCacheWrites ?? 0)
     }
 
     private struct LocalIndexBuild {
@@ -535,7 +543,7 @@ final class SearchViewModel {
     /// started again), or a new build. nil when another account signed in meanwhile, or when
     /// the session was reset under a search that is no longer current.
     private func localIndex(for owner: UUID?, generation: Int) async -> [LocalSearchEntry]? {
-        let key = LocalIndexKey(owner: owner, availability: availability.token)
+        let key = localIndexKey(for: owner)
         if let localEntries, localEntriesKey == key { return localEntries }
         let session = localIndexSession
         let build: Task<[LocalSearchEntry], Never>
@@ -559,7 +567,7 @@ final class SearchViewModel {
         // while it was building: what it read may be out of date, so it is not kept and the caches
         // are read again — unless this search was abandoned or superseded meanwhile, when the
         // search that replaced it builds its own.
-        guard session == localIndexSession, key == LocalIndexKey(owner: owner, availability: availability.token)
+        guard session == localIndexSession, key == localIndexKey(for: owner)
         else {
             if Task.isCancelled || generation != searchGeneration { return nil }
             return await localIndex(for: owner, generation: generation)

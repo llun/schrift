@@ -59,9 +59,10 @@ extension DocsAPIClient {
 }
 
 extension DocsAPIClient {
-    /// Every document the account's own list holds: the topmost pages it can see, without their
-    /// subpages (`listChildren` names those).
-    public func allListedDocuments() async throws -> [Document] {
-        try await allDocumentPages(at: "documents/")
+    /// One page of a document list, for a caller that paces its requests: the subpages of
+    /// `parentID`, or the topmost pages the account can see.
+    public func documentListPage(under parentID: UUID?, page: Int) async throws -> PaginatedResponse<Document> {
+        let path = parentID.map { "documents/\($0.uuidString.lowercased())/children/" } ?? "documents/"
+        return try await get(paginatedCollectionPath(path, page: page, pageSize: Self.fullListPageSize))
     }
 }

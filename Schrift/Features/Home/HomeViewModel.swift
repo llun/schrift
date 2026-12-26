@@ -236,9 +236,9 @@ final class HomeViewModel {
     /// are still waiting to sync. Kept for one search session — a scan of memory per keystroke
     /// instead of a read of the caches — and dropped when the query clears or availability
     /// changes, as `SearchViewModel`'s is, or when a create is queued, since that is a document no
-    /// earlier build of the index knows.
+    /// earlier build of the index knows, or a body was cached or a download removed pages.
     @ObservationIgnored private var onDeviceSearchIndex:
-        (owner: UUID?, token: OnlineAvailability.Token, creates: Int, entries: [LocalSearchEntry])?
+        (owner: UUID?, token: OnlineAvailability.Token, creates: Int, writes: Int, entries: [LocalSearchEntry])?
     /// Documents whose deletion landed while a fetch was in flight. That fetch was issued
     /// before the DELETE and still names them, so its results are filtered through this before
     /// being applied or cached — invariant 0b, without cancelling the fetch (which would throw
@@ -862,7 +862,8 @@ final class HomeViewModel {
 
     /// The documents this device holds that `owner` is known to see — Home's cached lists for
     /// that account, their cached sub-pages, the pages it downloaded for offline, their cached
-    /// bodies, and the documents it created here that are still waiting to sync — as the entries the on-device matcher ranks. The same
+    /// bodies, and the documents it created here that are still waiting to sync — as the entries
+    /// the on-device matcher ranks. The same
     /// set the pushed Search screen searches, plus those unsynced documents, which no server
     /// search can return. The cache is not cleared on sign-out, so it is only ever read through the
     /// account-scoped accessors.
@@ -870,8 +871,9 @@ final class HomeViewModel {
         guard let owner else { return [] }
         let token = availability.token
         let creates = saveCoordinator.pendingCreatesVersion
+        let writes = saveCoordinator.contentCacheWrites
         if let onDeviceSearchIndex, onDeviceSearchIndex.owner == owner, onDeviceSearchIndex.token == token,
-            onDeviceSearchIndex.creates == creates
+            onDeviceSearchIndex.creates == creates, onDeviceSearchIndex.writes == writes
         {
             return onDeviceSearchIndex.entries
         }
@@ -886,7 +888,7 @@ final class HomeViewModel {
         let entries = await Task.detached(priority: .userInitiated) {
             localSearchEntries(documents: documents + children + downloaded, contents: readContents())
         }.value
-        onDeviceSearchIndex = (owner, token, creates, entries)
+        onDeviceSearchIndex = (owner, token, creates, writes, entries)
         return entries
     }
 

@@ -1389,19 +1389,18 @@ Final Profile structure (matches the screenshot exactly):
    - **Theme** (`contrast`) → value = current theme → opens Theme sheet.
    - **Language** (`translate`) → value = current language autonym → opens
      Language sheet.
-
-   **OFFLINE** (footer: what Work offline uses) —
+3. **OFFLINE** (footer: what Work offline uses) —
    - **Work offline** (`cloud_off`) → `Switch` (`schrift.workOffline`).
    - **Download all pages** (`OfflineDownloadRow`) → one row whose title, count and trailing word
      follow the download: nothing yet, Stop with a progress bar, Continue, Update.
-3. **SERVER** (footer: web-session explainer) —
+4. **SERVER** (footer: web-session explainer) —
    - Server row: `dns` + host + `Connected`/`Offline` `Badge`. **Plain information** —
      no chevron and nothing to tap: it used to raise the sign-out alert, which
      reads as a screen to open and then asks to sign you out.
    - **Server version** row: `deployed_code`-equivalent + version (from `GET
      /config/`, §7). Hidden if unavailable.
-4. **ABOUT** — `Version` row (app short version string).
-5. **Sign out** — destructive row → the sign-out confirmation: it signs out of Schrift and of
+5. **ABOUT** — `Version` row (app short version string).
+6. **Sign out** — destructive row → the sign-out confirmation: it signs out of Schrift and of
    the server's web session (**Sign out in both places**).
 
 **Deletions (confirmed with user):**

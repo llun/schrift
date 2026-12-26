@@ -535,13 +535,7 @@ final class EditorViewModel {
     /// as that work can still be sent. Nor while a store of unsent work cannot be read.
     func mayForgetPageAfterRefusal(hasUnsentNativeWork: Bool = false) -> Bool {
         loadedSessionIsCurrent && !hasUnsentNativeWork && !isLocalDocument
-            && !saveCoordinator.hasPendingDeleteOnAnyServer(documentID: documentID)
-            && saveCoordinator.canSafelyRemoveCleanReplicas
-            && !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
-            && !saveCoordinator.hasDraftOnThisServerOrWaiting(documentID: documentID)
-            && saveCoordinator.pendingSave(documentID: documentID) == nil
-            && !saveCoordinator.hasSaveInFlight(documentID: documentID)
-            && !saveCoordinator.hasPendingAttachments(documentID: documentID)
+            && saveCoordinator.hasNoUnsentWork(documentID: documentID)
     }
 
     /// Refreshes the offline cache for a native reader without touching the on-screen
@@ -1010,11 +1004,7 @@ final class EditorViewModel {
         // reuse it: the tap is instant, and it is the only way the link works offline.
         if let listed = subpages?.first(where: { $0.id == linkedID }) { return listed }
         // A downloaded page opens without a connection too.
-        if availability.showsOfflineStatus,
-            let downloaded = contentCache.offlineLibrary?.pages.first(where: { $0.id == linkedID })
-        {
-            return downloaded
-        }
+        if availability.showsOfflineStatus, let downloaded = downloadedPage(linkedID) { return downloaded }
         do {
             return try await client.document(documentID: linkedID)
         } catch DocsAPIError.sessionExpired {
@@ -1022,6 +1012,8 @@ final class EditorViewModel {
             // sheet. A second banner telling the user to "try again" would compete with it.
             return nil
         } catch {
+            // The first request to find out that the connection is gone.
+            if case DocsAPIError.network = error, let downloaded = downloadedPage(linkedID) { return downloaded }
             // Deliberately not `becomeUnavailable()`, unlike the load/refresh paths: a
             // 404/403 here is about the *linked* document and says nothing about the one on
             // screen. Tearing that down would discard it — and any unsaved edit — over a
@@ -1029,6 +1021,10 @@ final class EditorViewModel {
             showError(.editor_error_open_link)
             return nil
         }
+    }
+
+    private func downloadedPage(_ documentID: UUID) -> Document? {
+        contentCache.offlineLibrary?.pages.first { $0.id == documentID }
     }
 
     // MARK: - Editing session

@@ -54,6 +54,19 @@ func pagedDocuments(_ numbers: [Int]) -> [Document] {
     ).results
 }
 
+/// A finished offline download of two pages: `root`, and "Downloaded child" under it.
+func offlineLibrary(root: UUID, child: UUID) -> OfflineLibrary {
+    func page(_ id: UUID, _ title: String, path: String) -> Document {
+        Document(
+            id: id, title: title, abilities: DocumentAbilities(), linkReach: .restricted, linkRole: .reader,
+            isFavorite: false, depth: path.count / 7, numchild: 0, path: path, createdAt: .distantPast,
+            updatedAt: .distantPast, userRole: nil, creator: nil)
+    }
+    var library = OfflineLibrary(state: .finished)
+    library.pages = [page(root, "Root", path: "0000001"), page(child, "Downloaded child", path: "00000010000001")]
+    return library
+}
+
 /// The `page` query item a request asked for: nil when it named none (page 1).
 func requestedPage(_ request: URLRequest) -> Int? {
     guard let url = request.url, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems

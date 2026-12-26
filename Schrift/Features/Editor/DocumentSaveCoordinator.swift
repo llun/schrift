@@ -953,6 +953,19 @@ final class DocumentSaveCoordinator {
         draftStore.allDraftsOnThisServerOrWaiting().contains { $0.documentID == documentID }
     }
 
+    /// Nothing unsent names this page (any account's work counts), and every store that could name
+    /// it can be read: its cached copies may be replaced or removed. A native replica's own unsent
+    /// edits are the caller's to rule out.
+    func hasNoUnsentWork(documentID: UUID) -> Bool {
+        !hasPendingDeleteOnAnyServer(documentID: documentID)
+            && canSafelyRemoveCleanReplicas
+            && !hasCheckpointedCreate(forServerID: documentID)
+            && !hasDraftOnThisServerOrWaiting(documentID: documentID)
+            && pendingSave(documentID: documentID) == nil
+            && !hasSaveInFlight(documentID: documentID)
+            && !hasPendingAttachments(documentID: documentID)
+    }
+
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
     /// dirty, provisional, conflicted, active, or unreadable replica untouched.
     func purgeCleanNativeReplicasOnSignOut(ownerUserID: UUID? = nil) {

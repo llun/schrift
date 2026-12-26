@@ -29,6 +29,7 @@ final class OfflineDownloader {
     /// Pages found so far, kept across a pause so listing goes on where it stopped.
     @ObservationIgnored private var listing: (pages: [Document], parents: [Document])?
     @ObservationIgnored private var owner: UUID?
+    @ObservationIgnored private var isActive = false
     @ObservationIgnored private var signInGeneration: Int?
     @ObservationIgnored private var lastRequest: ContinuousClock.Instant?
 
@@ -45,6 +46,8 @@ final class OfflineDownloader {
     private static let requestInterval: Duration = .seconds(1)
     /// Pages that fail in a row before the server, not the page, is taken to be the trouble.
     private static let failuresBeforePausing = 3
+    /// As `DocsAPIClient.maxFullListPages`: a server whose list never ends cannot loop this forever.
+    private static let maxListPages = 100
 
     init(
         client: DocsAPIClient, saveCoordinator: DocumentSaveCoordinator, availability: OnlineAvailability,
@@ -77,11 +80,18 @@ final class OfflineDownloader {
         return .paused(done: library.done, total: library.isListed ? library.pages.count : 0)
     }
 
+    var isOffline: Bool { availability.isOffline }
+
+    /// A page deleted elsewhere in the app has left the stored library.
+    func reload() {
+        if task == nil, owner == signedInUser.userID { library = contentCache.offlineLibrary }
+    }
+
     // MARK: - The row's actions
 
     /// Download, Update and Continue.
     func start() async {
-        guard task == nil, !availability.isOffline, signedInUser.userID != nil else { return }
+        guard task == nil, !availability.isOffline else { return }
         if await isCostlyNetwork() {
             asksAboutCostlyNetwork = true
         } else {
@@ -97,8 +107,9 @@ final class OfflineDownloader {
     }
 
     private func begin(allowsCostlyNetwork: Bool) {
-        guard task == nil else { return }
-        owner = signedInUser.userID
+        // The connection, the app or the account may have gone while the network was asked about.
+        guard task == nil, isActive, !availability.isOffline, let userID = signedInUser.userID, userID == owner
+        else { return }
         var next = contentCache.offlineLibrary ?? OfflineLibrary(state: .running)
         if next.state == .finished {
             next.isListed = false
@@ -117,6 +128,7 @@ final class OfflineDownloader {
     /// Called whenever the app comes or goes, the connection or Work Offline changes, or a sign-in
     /// lands: a download under way pauses, or goes on where it stopped.
     func update(isActive: Bool, signInGeneration: Int) {
+        self.isActive = isActive
         if self.signInGeneration != signInGeneration || owner != signedInUser.userID {
             cancel()
             if owner != signedInUser.userID { listing = nil }
@@ -177,6 +189,8 @@ final class OfflineDownloader {
         }
     }
 
+    /// Throws once this run is over. Every step after an `await` starts with it, since a newer run,
+    /// or another account's, may have taken over meanwhile.
     private func check(_ session: SignedInSession) throws {
         guard !Task.isCancelled, signedInUser.session == session, !availability.isOffline else {
             throw CancellationError()
@@ -199,27 +213,48 @@ final class OfflineDownloader {
                 try check(session)
                 return answer
             } catch DocsAPIError.rateLimited(let retryAfter) {
-                try await sleep(.seconds(min(max(retryAfter ?? 60, 1), 300)))
+                let wait = retryAfter.flatMap { $0.isFinite ? $0 : nil } ?? 60
+                try await sleep(.seconds(min(max(wait, 1), 300)))
+            } catch {
+                try check(session)
+                throw error
             }
         }
     }
 
+    private func documents(under parentID: UUID?, _ session: SignedInSession) async throws -> [Document] {
+        var rows: [Document] = []
+        for number in 1...Self.maxListPages {
+            let page = try await request(session) {
+                try await client.documentListPage(under: parentID, page: number)
+            }
+            rows += page.results
+            if page.next == nil || page.results.isEmpty { break }
+        }
+        var seen = Set<UUID>()
+        return rows.filter { seen.insert($0.id).inserted }
+    }
+
+    // shortcut: a parent whose subpages the server never manages to list pauses the download each
+    // time; skip it and keep its earlier subpages if that happens on a server that otherwise works.
     private func list(_ session: SignedInSession) async throws {
         if listing == nil {
-            let top = try await request(session) { try await client.allListedDocuments() }
+            let top = try await documents(under: nil, session)
             listing = (top, top.filter { $0.numchild > 0 })
         }
         var seen = Set(listing?.pages.map(\.id) ?? [])
         while let parent = listing?.parents.first {
             var children: [Document] = []
             do {
-                children = try await request(session) { try await client.listChildren(documentID: parent.id) }
+                children = try await documents(under: parent.id, session)
                 // The editor and the Pages drawer read this list first, so it must not stay older.
                 if saveCoordinator.childrenCache.children(for: parent.id) != nil {
                     saveCoordinator.childrenCache.save(children, for: parent.id)
                 }
             } catch DocsAPIError.notFound, DocsAPIError.forbidden {
-                // Gone since it was listed; its own request settles it below.
+                // Gone since it was listed.
+                seen.remove(parent.id)
+                listing?.pages.removeAll { $0.id == parent.id }
             }
             let new = children.filter { seen.insert($0.id).inserted }
             listing?.pages += new
@@ -227,14 +262,21 @@ final class OfflineDownloader {
             listing?.parents += new.filter { $0.numchild > 0 }
         }
         let pages = listing?.pages ?? []
-        let unlisted = (contentCache.offlineLibrary?.pages ?? []).filter { !seen.contains($0.id) }
+        let previous = contentCache.offlineLibrary
+        let unlisted = Set(previous?.pages.map(\.id) ?? []).union(previous?.dropped ?? []).subtracting(seen)
         change(during: session) {
             $0.pages = pages
+            $0.dropped = []
             $0.isListed = true
             $0.done = 0
         }
         listing = nil
-        for page in unlisted { purge(page.id) }
+        for id in unlisted { purge(id) }
+        // A parent whose last subpage moved away is asked for no list above.
+        let childrenCache = saveCoordinator.childrenCache
+        for page in pages where page.numchild == 0 && childrenCache.children(for: page.id)?.isEmpty == false {
+            childrenCache.save([], for: page.id)
+        }
     }
 
     /// The account can no longer read this page (deleted, or access taken away), so its copies leave
@@ -242,7 +284,9 @@ final class OfflineDownloader {
     /// itself. Call once the library no longer names it, or its subpages leave the library too.
     private func purge(_ documentID: UUID) {
         guard mayReplaceLocalCopy(of: documentID), !isOpen(documentID) else { return }
-        if case .owned(let scope) = saveCoordinator.nativeOwnership(documentID: documentID) {
+        if case .owned(let scope) = saveCoordinator.nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID
+        {
             saveCoordinator.removeCleanNativeReplica(scope: scope)
         }
         contentCache.remove(documentID: documentID)
@@ -250,7 +294,15 @@ final class OfflineDownloader {
         saveCoordinator.childrenCache.removeDocument(documentID)
     }
 
-    private enum PageResult { case kept, gone, failed }
+    private enum PageResult {
+        /// Downloaded, or left as it is for unsent work or because it is open.
+        case kept
+        case gone
+        /// The server gave no usable answer; several in a row pause the download.
+        case failed
+        /// Its replica here could not take the server's state, so the older copy stays.
+        case outdated
+    }
 
     /// Returns how many pages could not be downloaded.
     private func downloadBodies(_ session: SignedInSession) async throws -> Int {
@@ -274,7 +326,7 @@ final class OfflineDownloader {
         for page in changed {
             let result = try await download(page, session)
             switch result {
-            case .kept:
+            case .kept, .outdated:
                 failuresInARow = 0
             case .gone:
                 failuresInARow = 0
@@ -287,7 +339,7 @@ final class OfflineDownloader {
             if result != .gone {
                 let isHere =
                     contentCache.hasContent(for: page.id) || saveCoordinator.hasLocalReplica(documentID: page.id)
-                if result == .failed || !isHere { missing += 1 }
+                if result != .kept || !isHere { missing += 1 }
                 done += 1
             }
             progress = (done, pages.count)
@@ -305,16 +357,18 @@ final class OfflineDownloader {
             fetched = try await request(session) { try await client.formattedContent(documentID: page.id) }
         } catch DocsAPIError.notFound, DocsAPIError.forbidden {
             return .gone
-        } catch DocsAPIError.server, DocsAPIError.decoding, DocsAPIError.routeNotFound, DocsAPIError.network {
-            // A cancelled request fails as a network error too.
-            try check(session)
+        } catch DocsAPIError.sessionExpired {
+            throw DocsAPIError.sessionExpired
+        } catch is DocsAPIError {
             return .failed
         }
         // A page opened here before shows its replica offline, and later edits build on it, so the
         // replica moves first: a cached copy newer than it would hide a web change from the
         // conflict check.
-        if case .owned(let scope) = ownership {
-            guard try await refreshReplica(scope, session) else { return .kept }
+        if case .owned(let scope) = ownership, scope.ownerUserID == signedInUser.userID {
+            let refreshed = try await refreshReplica(scope, session)
+            try check(session)
+            guard refreshed == .kept else { return refreshed }
         }
         let cached = contentCache.content(for: page.id)
         guard mayReplaceLocalCopy(of: page.id), saveCoordinator.nativeOwnership(documentID: page.id) == ownership,
@@ -333,50 +387,50 @@ final class OfflineDownloader {
     }
 
     private func mayReplaceLocalCopy(of documentID: UUID) -> Bool {
-        guard saveCoordinator.pendingSave(documentID: documentID) == nil,
-            !saveCoordinator.hasSaveInFlight(documentID: documentID),
-            saveCoordinator.storedDraft(documentID: documentID) == nil,
-            !saveCoordinator.isPendingDelete(documentID: documentID),
-            !saveCoordinator.isPendingCreate(documentID: documentID),
-            !saveCoordinator.hasCheckpointedCreate(forServerID: documentID)
-        else { return false }
+        guard saveCoordinator.hasNoUnsentWork(documentID: documentID) else { return false }
         switch saveCoordinator.nativeOwnership(documentID: documentID) {
         case .none: return true
         case .unreadable: return false
         case .owned(let scope):
-            return scope.ownerUserID == signedInUser.userID
-                && saveCoordinator.mayRemoveCleanNativeReplica(scope: scope)
+            // Another account's replica says nothing about this account's own cached copy.
+            return scope.ownerUserID != signedInUser.userID
+                || saveCoordinator.mayRemoveCleanNativeReplica(scope: scope)
         }
     }
 
     private func isOpen(_ documentID: UUID) -> Bool {
+        if saveCoordinator.openEditorCount(documentID: documentID) > 0 { return true }
         guard case .owned(let scope) = saveCoordinator.nativeOwnership(documentID: documentID) else { return false }
         return saveCoordinator.nativeSessions?.busyScopes.contains(scope) == true
     }
 
     /// Merges the server's state into a replica that has nothing unsent, as opening its page would.
-    private func refreshReplica(_ scope: ReplicaScope, _ session: SignedInSession) async throws -> Bool {
+    private func refreshReplica(_ scope: ReplicaScope, _ session: SignedInSession) async throws -> PageResult {
         // A server whose organisation moved answers the old one with an empty page.
         guard let registry = saveCoordinator.nativeSessions,
             saveCoordinator.cachedServerConfig()?.collaborationOrg == scope.org
-        else { return false }
+        else { return .outdated }
         do {
-            let state = try await DocsAPIClient.refusalRead(signIn: saveCoordinator.signInIsCurrent?()) {
+            let state = try await request(session) {
                 try await client.collaborationYDocState(documentID: scope.documentID, org: scope.org)
             }
-            try check(session)
             guard !state.isEmpty, mayReplaceLocalCopy(of: scope.documentID), !isOpen(scope.documentID),
                 let replica = try await registry.open(store: saveCoordinator.replicaStore, scope: scope)
-            else { return false }
+            else { return .outdated }
             var merged = false
             if !Task.isCancelled, signedInUser.session == session {
                 merged = (try? await replica.integrateServerState(state)) != nil
             }
             await replica.close().value
-            return merged
+            return merged ? .kept : .outdated
+        } catch DocsAPIError.sessionExpired {
+            throw DocsAPIError.sessionExpired
+        } catch is DocsAPIError {
+            return .failed
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
-            try check(session)
-            return false
+            return .outdated  // the replica could not be opened
         }
     }
 }

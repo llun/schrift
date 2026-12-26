@@ -86,7 +86,8 @@
     known account), the pages created here that have not synced yet
     (`saveCoordinator.pendingLocalDocuments` — Home merges them in at read time, and no
     server search can return them), and `DocumentChildrenCacheStore.children(ofParents:)`
-    of those documents, with `DocumentContentCacheStore` body text attached only to
+    of those documents, and the pages downloaded for offline (`OfflineLibrary`, kept per
+    account), with `DocumentContentCacheStore` body text attached only to
     documents so listed; entries are deduped by id. Matching is
     `searchQueryTerms`/`searchTextContains` from
     `DocHighlight.swift` (every term must appear in the title, excerpt or body), ranked

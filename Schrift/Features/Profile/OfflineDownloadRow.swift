@@ -7,12 +7,11 @@ struct OfflineDownloadRow: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc
     @Bindable var downloader: OfflineDownloader
-    let isOffline: Bool
 
     var body: some View {
         let status = downloader.status
         let isRunning = status.isRunning
-        let isDisabled = isOffline && !isRunning
+        let isDisabled = downloader.isOffline && !isRunning
         VStack(spacing: 0) {
             ListRow(
                 icon: status.isDownloaded ? .cloud_done : .download,
@@ -34,6 +33,7 @@ struct OfflineDownloadRow: View {
                     .accessibilityHidden(true)
             }
         }
+        .onAppear { downloader.reload() }
         .alert(loc[.offline_mobile_title], isPresented: $downloader.asksAboutCostlyNetwork) {
             Button(loc[.common_cancel], role: .cancel) {}
             Button(loc[.offline_mobile_confirm]) { downloader.startOnCostlyNetwork() }
@@ -44,18 +44,18 @@ struct OfflineDownloadRow: View {
 }
 
 extension OfflineDownloader.Status {
-    fileprivate var isRunning: Bool {
+    var isRunning: Bool {
         switch self {
         case .finding, .downloading: true
         case .never, .paused, .downloaded: false
         }
     }
 
-    fileprivate var isDownloaded: Bool {
+    var isDownloaded: Bool {
         if case .downloaded = self { true } else { false }
     }
 
-    fileprivate var titleKey: L10nKey {
+    var titleKey: L10nKey {
         switch self {
         case .never: .offline_download
         case .finding, .downloading: .offline_downloading
@@ -65,7 +65,7 @@ extension OfflineDownloader.Status {
     }
 
     /// nil for the first download: the title says what the row does.
-    fileprivate var actionKey: L10nKey? {
+    var actionKey: L10nKey? {
         switch self {
         case .never: nil
         case .finding, .downloading: .offline_stop

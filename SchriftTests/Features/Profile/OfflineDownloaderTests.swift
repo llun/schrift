@@ -9,7 +9,6 @@ final class OfflineDownloaderTests: XCTestCase {
     private let origin = "https://docs.example.org"
     private let owner = pagedID(900)
     private var directory: URL!
-    private var suite: String!
     private var defaults: UserDefaults!
     private var log: RequestRecorder!
     private var server: Server!
@@ -24,6 +23,7 @@ final class OfflineDownloaderTests: XCTestCase {
         private var updated: [Int: String] = [:]
         private var states: [Int: Data] = [:]
         private var hidden: Set<Int> = []
+        private var held: (number: Int, gate: MockURLProtocol.ResponseGate)?
         static let paths = [
             1: "0000001", 2: "00000010000001", 3: "00000010000002", 4: "000000100000010000001", 5: "0000002",
         ]
@@ -32,6 +32,10 @@ final class OfflineDownloaderTests: XCTestCase {
         /// The statuses page `number`'s body answers with, one per request, before 200s.
         func answer(_ number: Int, with codes: [Int]) { lock.withLock { statuses[number] = codes } }
         func edit(_ number: Int) { lock.withLock { updated[number] = "2026-02-15T10:30:00Z" } }
+        /// The next answer about the subpages of `number` is a 404 that waits for `gate`.
+        func hold(under number: Int, until gate: MockURLProtocol.ResponseGate) {
+            lock.withLock { held = (number, gate) }
+        }
         /// The account lost page `number`: no list names it any more.
         func hide(_ number: Int) { lock.withLock { _ = hidden.insert(number) } }
         func setState(_ number: Int, _ state: Data) { lock.withLock { states[number] = state } }
@@ -75,6 +79,12 @@ final class OfflineDownloaderTests: XCTestCase {
                 if let state = states[number], path.contains("ydoc") {
                     return json(#"{"doc": "\#(state.base64EncodedString())"}"#)
                 }
+                if let (parent, gate) = held, parent == number, path.contains("children") {
+                    held = nil
+                    return .init(
+                        statusCode: 404, headers: ["Content-Type": "application/json"], body: Data("{}".utf8),
+                        error: nil, releasedBy: gate)
+                }
                 let rows = (Self.children[number] ?? []).filter { !hidden.contains($0) }.map(row).joined(separator: ",")
                 return json(#"{"count": 9, "next": null, "previous": null, "results": [\#(rows)]}"#)
             }
@@ -97,8 +107,7 @@ final class OfflineDownloaderTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         directory = FileManager.default.temporaryDirectory.appendingPathComponent("OfflineDownloader-\(UUID())")
-        suite = "OfflineDownloader.\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults = InMemoryUserDefaults()
         SignedInUserStore(userDefaults: defaults).remember(owner)
         let log = RequestRecorder()
         let server = Server()
@@ -131,7 +140,6 @@ final class OfflineDownloaderTests: XCTestCase {
     override func tearDown() async throws {
         MockURLProtocol.reset()
         try? FileManager.default.removeItem(at: directory)
-        defaults.removePersistentDomain(forName: suite)
         try await super.tearDown()
     }
 
@@ -162,6 +170,17 @@ final class OfflineDownloaderTests: XCTestCase {
 
     private func isPaused(_ downloader: OfflineDownloader) -> Bool {
         if case .paused = downloader.status { true } else { false }
+    }
+
+    /// Lets every paced request go until `condition` holds.
+    private func release(
+        until condition: @escaping @MainActor () -> Bool, file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        await waitUntil(file: file, line: line) {
+            if condition() { return true }
+            self.gate.releaseAll()
+            return false
+        }
     }
 
     private func bodyRequests(_ number: Int) -> Int {
@@ -245,29 +264,23 @@ final class OfflineDownloaderTests: XCTestCase {
         holdsSleeps = true
         let downloader = makeDownloader()
         await downloader.start()
-        while !gate.durations.contains(.seconds(7)) {
-            await waitUntil { self.gate.pendingCount == 1 }
-            if gate.durations.last != .seconds(7) { gate.releaseAll() }
-        }
+        await release(until: { self.gate.durations.last == .seconds(7) })
         XCTAssertEqual(bodyRequests(1), 1)
-        while !isDone(downloader) {
-            gate.releaseAll()
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        await release(until: { self.isDone(downloader) })
         XCTAssertTrue(cache.hasContent(for: pagedID(1)))
-        XCTAssertTrue(gate.durations.allSatisfy { $0 == .seconds(7) || $0 <= .seconds(1) })
+        XCTAssertEqual(
+            gate.durations.count, log.urls.count, "every request after the first waits, and so does the retry")
     }
 
     func testItGoesOnWhereItStoppedAfterThePauseAndAfterARelaunch() async throws {
         holdsSleeps = true
         var downloader = makeDownloader()
         await downloader.start()
-        while bodyRequests(1) == 0 || !cache.hasContent(for: pagedID(1)) {
-            gate.releaseAll()
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        XCTAssertEqual(downloader.status, .finding)
+        await release(until: { self.cache.hasContent(for: pagedID(1)) && self.gate.pendingCount == 1 })
+        XCTAssertEqual(downloader.status, .downloading(done: 1, total: 5))
         downloader.update(isActive: false, signInGeneration: 0)
-        guard case .paused(_, 5) = downloader.status else { return XCTFail("\(downloader.status)") }
+        XCTAssertEqual(downloader.status, .paused(done: 1, total: 5))
 
         holdsSleeps = false
         downloader = makeDownloader()
@@ -320,6 +333,82 @@ final class OfflineDownloaderTests: XCTestCase {
         downloader.update(isActive: true, signInGeneration: 1)
         XCTAssertEqual(downloader.status, .never)
         XCTAssertNil(cache.offlineLibrary)
+    }
+
+    /// The answer to a request of a run that was stopped must not end the run that replaced it.
+    func testALateRefusalOfAStoppedRunChangesNothing() async throws {
+        let first = makeDownloader()
+        await first.start()
+        await waitUntil { self.isDone(first) }
+
+        let held = MockURLProtocol.ResponseGate()
+        server.hold(under: 2, until: held)
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        downloader.stop()
+        await downloader.start()
+        held.open()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual(cache.offlineLibrary?.pages.count, 5)
+        XCTAssertEqual((1...5).filter { cache.hasContent(for: pagedID($0)) }, [1, 2, 3, 4, 5])
+    }
+
+    func testAPageWaitingToBeDeletedIsLeftAlone() async throws {
+        coordinator.recordPendingDelete(documentID: pagedID(1), ownerUserID: owner)
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual(bodyRequests(1), 0)
+        XCTAssertFalse(cache.hasContent(for: pagedID(1)))
+    }
+
+    /// Its subpages' text would stay otherwise: nothing names them any more.
+    func testAnUpdateRemovesWhatADeletedPagesSubpagesLeft() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        cache.remove(documentID: pagedID(2))
+        XCTAssertTrue(cache.hasContent(for: pagedID(4)))
+        downloader.reload()
+        guard case .downloaded(3, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
+
+        server.hide(2)
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertFalse(cache.hasContent(for: pagedID(4)))
+    }
+
+    func testARefusedConnectionAfterTheMobileDataQuestionStartsNothing() async throws {
+        let first = makeDownloader()
+        await first.start()
+        await waitUntil { self.isDone(first) }
+        costly.isOn = true
+        await first.start()
+        network.setSatisfied(false)
+        await waitUntil { self.network.availability.isOffline }
+        first.startOnCostlyNetwork()
+        XCTAssertTrue(isDone(first), "the finished download stays finished")
+    }
+
+    func testTheRowSaysWhatTheDownloadIsDoing() {
+        let loc = LocalizationStore(userDefaults: defaults)
+        loc.language = .english
+        let now = Date()
+        let rows: [(OfflineDownloader.Status, title: L10nKey, action: L10nKey?, subtitle: String)] = [
+            (.never, .offline_download, nil, "Open and search them without a connection"),
+            (.finding, .offline_downloading, .offline_stop, "Finding pages"),
+            (.downloading(done: 128, total: 342), .offline_downloading, .offline_stop, "128 of 342"),
+            (.paused(done: 128, total: 342), .offline_paused, .offline_continue, "128 of 342"),
+            (.downloaded(pages: 342, missing: 0, at: now), .offline_downloaded, .offline_update, "342 pages · Today"),
+            (.downloaded(pages: 342, missing: 3, at: now), .offline_downloaded, .offline_update, "339 of 342 · Today"),
+        ]
+        for row in rows {
+            XCTAssertEqual(row.0.titleKey, row.title)
+            XCTAssertEqual(row.0.actionKey, row.action)
+            let subtitle = offlineDownloadSubtitle(row.0, loc: loc) ?? ""
+            XCTAssertTrue(subtitle.hasPrefix(row.subtitle), subtitle)
+        }
     }
 
     func testUnsentWorkIsLeftAsItIs() async throws {
