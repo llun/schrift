@@ -398,6 +398,7 @@ enum Strings_zhHans {
         .offline_downloading: "正在下载页面",
         .offline_paused: "下载已暂停",
         .offline_downloaded: "已下载供离线使用",
+        .offline_page_count: "%d / %d 页",
         .offline_stop: "停止",
         .offline_continue: "继续",
         .offline_update: "更新",

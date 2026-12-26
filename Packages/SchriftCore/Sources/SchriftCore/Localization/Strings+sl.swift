@@ -418,6 +418,7 @@ enum Strings_sl {
         .offline_downloading: "Prenašanje strani",
         .offline_paused: "Prenos je začasno ustavljen",
         .offline_downloaded: "Preneseno za uporabo brez povezave",
+        .offline_page_count: "%d od %d",
         .offline_stop: "Ustavi",
         .offline_continue: "Nadaljuj",
         .offline_update: "Posodobi",

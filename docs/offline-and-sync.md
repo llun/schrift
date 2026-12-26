@@ -799,7 +799,7 @@ Design decisions:
   inject a temp `directory` (one pinned folder, no account) or a temp `root` with the
   `userDefaults` their `SignedInUserStore` reads. All reads use `try?` and return
   safe defaults; the store never throws to callers.
-- **Eviction:** keep the N most-recently-synced documents (start at **50**),
+- **Eviction:** keep the N most-recently-synced documents (start at **50**, downloaded pages aside),
   evict the oldest by `syncedAt`. Per the repo's persistence conventions, the
   selection logic is a **top-level pure free function** over `Equatable` values
   (mirroring `addingRecentServer`/`addingRecentSearch`):

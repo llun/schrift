@@ -417,6 +417,7 @@ public enum Strings_en {
         .offline_downloading: "Downloading pages",
         .offline_paused: "Download paused",
         .offline_downloaded: "Downloaded for offline",
+        .offline_page_count: "%d of %d",
         .offline_stop: "Stop",
         .offline_continue: "Continue",
         .offline_update: "Update",

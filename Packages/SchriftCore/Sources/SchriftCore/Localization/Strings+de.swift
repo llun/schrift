@@ -411,6 +411,7 @@ enum Strings_de {
         .offline_downloading: "Seiten werden geladen",
         .offline_paused: "Download angehalten",
         .offline_downloaded: "Offline verfügbar",
+        .offline_page_count: "%d von %d",
         .offline_stop: "Stoppen",
         .offline_continue: "Fortfahren",
         .offline_update: "Aktualisieren",

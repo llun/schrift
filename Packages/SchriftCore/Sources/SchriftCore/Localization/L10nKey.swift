@@ -465,6 +465,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case offline_downloading = "offline.downloading"
     case offline_paused = "offline.paused"
     case offline_downloaded = "offline.downloaded"
+    case offline_page_count = "offline.page_count"  // "128 of 342" (pages here, total)
     case offline_stop = "offline.stop"
     case offline_continue = "offline.continue"
     case offline_update = "offline.update"

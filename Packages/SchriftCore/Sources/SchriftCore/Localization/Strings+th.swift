@@ -400,6 +400,7 @@ enum Strings_th {
         .offline_downloading: "กำลังดาวน์โหลดหน้า",
         .offline_paused: "หยุดดาวน์โหลดชั่วคราว",
         .offline_downloaded: "ดาวน์โหลดไว้ใช้แบบออฟไลน์แล้ว",
+        .offline_page_count: "%d จาก %d",
         .offline_stop: "หยุด",
         .offline_continue: "ดำเนินการต่อ",
         .offline_update: "อัปเดต",

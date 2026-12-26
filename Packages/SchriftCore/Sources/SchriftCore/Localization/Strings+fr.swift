@@ -408,6 +408,7 @@ enum Strings_fr {
         .offline_downloading: "Téléchargement des pages",
         .offline_paused: "Téléchargement en pause",
         .offline_downloaded: "Téléchargées pour le hors ligne",
+        .offline_page_count: "%d sur %d",
         .offline_stop: "Arrêter",
         .offline_continue: "Continuer",
         .offline_update: "Mettre à jour",

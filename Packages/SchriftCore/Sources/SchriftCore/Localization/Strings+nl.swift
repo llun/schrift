@@ -409,6 +409,7 @@ enum Strings_nl {
         .offline_downloading: "Pagina's downloaden",
         .offline_paused: "Download gepauzeerd",
         .offline_downloaded: "Gedownload voor offline gebruik",
+        .offline_page_count: "%d van %d",
         .offline_stop: "Stoppen",
         .offline_continue: "Doorgaan",
         .offline_update: "Bijwerken",

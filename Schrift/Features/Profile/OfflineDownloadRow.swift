@@ -83,9 +83,9 @@ func offlineDownloadSubtitle(_ status: OfflineDownloader.Status, loc: Localizati
     case .finding:
         return loc[.offline_finding]
     case .downloading(let done, let total):
-        return loc.format(.outline_match_position, done, total)
+        return loc.format(.offline_page_count, done, total)
     case .paused(let done, let total):
-        return total > 0 ? loc.format(.outline_match_position, done, total) : nil
+        return total > 0 ? loc.format(.offline_page_count, done, total) : nil
     case .downloaded(let pages, let missing, let date):
         let formatter = DateFormatter()
         formatter.locale = loc.locale
@@ -94,7 +94,7 @@ func offlineDownloadSubtitle(_ status: OfflineDownloader.Status, loc: Localizati
         formatter.doesRelativeDateFormatting = true
         let count =
             missing > 0
-            ? loc.format(.outline_match_position, pages - missing, pages)
+            ? loc.format(.offline_page_count, pages - missing, pages)
             : loc.plural(pages, one: .docrow_pages_one, other: .docrow_pages_other)
         return "\(count) · \(formatter.string(from: date))"
     }

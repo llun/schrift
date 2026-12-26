@@ -410,6 +410,7 @@ enum Strings_es {
         .offline_downloading: "Descargando páginas",
         .offline_paused: "Descarga en pausa",
         .offline_downloaded: "Descargadas para usar sin conexión",
+        .offline_page_count: "%d de %d",
         .offline_stop: "Detener",
         .offline_continue: "Continuar",
         .offline_update: "Actualizar",

@@ -398,6 +398,7 @@ enum Strings_zhHant {
         .offline_downloading: "正在下載頁面",
         .offline_paused: "下載已暫停",
         .offline_downloaded: "已下載供離線使用",
+        .offline_page_count: "%d / %d 頁",
         .offline_stop: "停止",
         .offline_continue: "繼續",
         .offline_update: "更新",
