@@ -740,7 +740,7 @@ final class DocumentSaveCoordinator {
     }
 
     /// A writer of `contentCache` other than this one (an editor's fetch of a page it opened, a
-    /// native conflict resolution) reports its write here, so every body that lands reaches
+    /// native conflict resolution) reports its write or removal here, so every change reaches
     /// `contentCacheWrites` and the watch is told once.
     func noteContentCached() {
         contentCacheWrites &+= 1

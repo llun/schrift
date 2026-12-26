@@ -18,7 +18,7 @@ Notable behavior that post-dates the original v1 scope and is reflected below:
   document list are cached on-device and render instantly with silent background
   revalidation; a **Work Offline** toggle (`schrift.workOffline`, Profile) serves
   those caches without touching the network, and **Download all pages** beside it
-  caches every page's text ([offline-and-sync.md](offline-and-sync.md#download-all-pages)). Since 2026-08-01 a cached document
+  caches every page's text ([offline-and-sync.md](offline-and-sync.md#download-all-pages)). A cached document
   is also **editable** offline: the edit is written to `PendingDraftStore` before
   any network attempt, parks at `.pendingSync` ("Saved on this device · syncs
   when online"), and replays on reconnect/foreground/launch. Offline *creation*

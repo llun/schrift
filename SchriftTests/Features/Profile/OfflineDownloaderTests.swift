@@ -234,6 +234,54 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(cache.offlineLibrary?.pages.map(\.id), [pagedID(1), pagedID(3)])
     }
 
+    /// Its unchanged subpage goes too: nothing would ask for it, since its date did not move.
+    func testAPageLostAfterItWasListedTakesItsSubpages() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        server.edit(2)
+        server.answer(2, with: [403])
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertEqual((1...5).filter { cache.hasContent(for: pagedID($0)) }, [1, 3, 5])
+        XCTAssertEqual(cache.offlineLibrary?.dropped, [])
+    }
+
+    func testALostPageThatIsOpenLeavesWithALaterUpdate() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        server.hide(5)
+        coordinator.retainOpenEditor(documentID: pagedID(5))
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertTrue(cache.hasContent(for: pagedID(5)))
+        XCTAssertEqual(cache.offlineLibrary?.pages.count, 4)
+
+        coordinator.releaseOpenEditor(documentID: pagedID(5))
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+        XCTAssertFalse(cache.hasContent(for: pagedID(5)))
+    }
+
+    /// The listing under way still names the page the user just deleted.
+    func testAPageDeletedInTheAppWhileListingDoesNotComeBack() async throws {
+        let first = makeDownloader()
+        await first.start()
+        await waitUntil { self.isDone(first) }
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await release(until: {
+            self.log.count(ofMethod: "GET", urlContaining: "\(pagedID(1).uuidString.lowercased())/children") == 2
+                && self.gate.pendingCount == 1
+        })
+        cache.remove(documentID: pagedID(2))
+        await release(until: { self.isDone(downloader) })
+        XCTAssertEqual(cache.offlineLibrary?.pages.map(\.id), [pagedID(1), pagedID(5), pagedID(3)])
+        XCTAssertFalse(cache.hasContent(for: pagedID(4)))
+    }
+
     func testMobileDataIsAskedAboutFirst() async throws {
         costly.isOn = true
         let downloader = makeDownloader()
@@ -268,8 +316,10 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(bodyRequests(1), 1)
         await release(until: { self.isDone(downloader) })
         XCTAssertTrue(cache.hasContent(for: pagedID(1)))
-        XCTAssertEqual(
-            gate.durations.count, log.urls.count, "every request after the first waits, and so does the retry")
+        // Shorter than a second by the time since the last request; none at all on a very slow machine.
+        let paces = gate.durations.filter { $0 != .seconds(7) }
+        XCTAssertTrue(paces.allSatisfy { $0 <= .seconds(1) })
+        XCTAssertFalse(paces.isEmpty, "requests are paced")
     }
 
     func testItGoesOnWhereItStoppedAfterThePauseAndAfterARelaunch() async throws {
@@ -395,17 +445,17 @@ final class OfflineDownloaderTests: XCTestCase {
         let loc = LocalizationStore(userDefaults: defaults)
         loc.language = .english
         let now = Date()
-        let rows: [(OfflineDownloader.Status, title: L10nKey, action: L10nKey?, subtitle: String)] = [
-            (.never, .offline_download, nil, "Open and search them without a connection"),
-            (.finding, .offline_downloading, .offline_stop, "Finding pages"),
-            (.downloading(done: 128, total: 342), .offline_downloading, .offline_stop, "128 of 342"),
-            (.paused(done: 128, total: 342), .offline_paused, .offline_continue, "128 of 342"),
-            (.downloaded(pages: 342, missing: 0, at: now), .offline_downloaded, .offline_update, "342 pages · Today"),
-            (.downloaded(pages: 342, missing: 3, at: now), .offline_downloaded, .offline_update, "339 of 342 · Today"),
+        let rows: [(OfflineDownloader.Status, title: String, action: String?, subtitle: String)] = [
+            (.never, "Download all pages", nil, "Open and search them without a connection"),
+            (.finding, "Downloading pages", "Stop", "Finding pages"),
+            (.downloading(done: 128, total: 342), "Downloading pages", "Stop", "128 of 342"),
+            (.paused(done: 128, total: 342), "Download paused", "Continue", "128 of 342"),
+            (.downloaded(pages: 342, missing: 0, at: now), "Downloaded for offline", "Update", "342 pages · Today"),
+            (.downloaded(pages: 342, missing: 3, at: now), "Downloaded for offline", "Update", "339 of 342 · Today"),
         ]
         for row in rows {
-            XCTAssertEqual(row.0.titleKey, row.title)
-            XCTAssertEqual(row.0.actionKey, row.action)
+            XCTAssertEqual(loc[row.0.titleKey], row.title)
+            XCTAssertEqual(row.0.actionKey.map { loc[$0] }, row.action)
             let subtitle = offlineDownloadSubtitle(row.0, loc: loc) ?? ""
             XCTAssertTrue(subtitle.hasPrefix(row.subtitle), subtitle)
         }

@@ -522,6 +522,7 @@ final class EditorViewModel {
         // Discard any in-flight children snapshot — landing after the purge,
         // it would re-cache the list for a deleted or revoked document.
         childrenGeneration += 1
+        saveCoordinator.noteContentCached()
     }
 
     /// Opening this page got a confirmed 404 or 403 about the page itself: may its cached copies

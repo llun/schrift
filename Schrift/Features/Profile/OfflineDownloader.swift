@@ -27,7 +27,7 @@ final class OfflineDownloader {
     private var progress: (done: Int, total: Int)?
 
     /// Pages found so far, kept across a pause so listing goes on where it stopped.
-    @ObservationIgnored private var listing: (pages: [Document], parents: [Document])?
+    @ObservationIgnored private var listing: (pages: [Document], parents: [Document], droppedBefore: Set<UUID>)?
     @ObservationIgnored private var owner: UUID?
     @ObservationIgnored private var isActive = false
     @ObservationIgnored private var signInGeneration: Int?
@@ -72,7 +72,8 @@ final class OfflineDownloader {
         guard let library else { return .never }
         if task != nil {
             guard library.isListed else { return .finding }
-            return .downloading(done: progress?.done ?? library.done, total: library.pages.count)
+            let total = library.pages.count
+            return .downloading(done: min(progress?.done ?? library.done, total), total: total)
         }
         if library.state == .finished, let finishedAt = library.finishedAt {
             return .downloaded(pages: library.pages.count, missing: library.missing, at: finishedAt)
@@ -228,8 +229,13 @@ final class OfflineDownloader {
     private func documents(under parentID: UUID?, _ session: SignedInSession) async throws -> [Document] {
         var rows: [Document] = []
         for number in 1...Self.maxListPages {
-            let page = try await request(session) {
-                try await client.documentListPage(under: parentID, page: number)
+            let page: PaginatedResponse<Document>
+            do {
+                page = try await request(session) {
+                    try await client.documentListPage(under: parentID, page: number)
+                }
+            } catch DocsAPIError.notFound where number > 1 {
+                break  // the list got shorter meanwhile; this says nothing about `parentID`
             }
             rows += page.results
             if page.next == nil || page.results.isEmpty { break }
@@ -243,7 +249,7 @@ final class OfflineDownloader {
     private func list(_ session: SignedInSession) async throws {
         if listing == nil {
             let top = try await documents(under: nil, session)
-            listing = (top, top.filter { $0.numchild > 0 })
+            listing = (top, top.filter { $0.numchild > 0 }, contentCache.offlineLibrary?.dropped ?? [])
         }
         var seen = Set(listing?.pages.map(\.id) ?? [])
         while let parent = listing?.parents.first {
@@ -264,17 +270,19 @@ final class OfflineDownloader {
             listing?.parents.removeFirst()
             listing?.parents += new.filter { $0.numchild > 0 }
         }
-        let pages = listing?.pages ?? []
         let previous = contentCache.offlineLibrary
+        // Deleted in the app since the listing began, which still names them.
+        seen.subtract((previous?.dropped ?? []).subtracting(listing?.droppedBefore ?? []))
+        let pages = (listing?.pages ?? []).filter { seen.contains($0.id) }
         let unlisted = Set(previous?.pages.map(\.id) ?? []).union(previous?.dropped ?? []).subtracting(seen)
         change(during: session) {
             $0.pages = pages
-            $0.dropped = []
+            $0.dropped = unlisted
             $0.isListed = true
             $0.done = 0
         }
         listing = nil
-        for id in unlisted { purge(id) }
+        purgeDropped(session)
         // A parent whose last subpage moved away is asked for no list above.
         let childrenCache = saveCoordinator.childrenCache
         for page in pages where page.numchild == 0 && childrenCache.children(for: page.id)?.isEmpty == false {
@@ -284,9 +292,9 @@ final class OfflineDownloader {
 
     /// The account can no longer read this page (deleted, or access taken away), so its copies leave
     /// this device, as when opening it is refused. Unsent work keeps them, and an open page closes
-    /// itself. Call once the library no longer names it, or its subpages leave the library too.
-    private func purge(_ documentID: UUID) {
-        guard mayReplaceLocalCopy(of: documentID), !isOpen(documentID) else { return }
+    /// itself: false then, and a later update tries again.
+    private func purge(_ documentID: UUID) -> Bool {
+        guard mayReplaceLocalCopy(of: documentID), !isOpen(documentID) else { return false }
         if case .owned(let scope) = saveCoordinator.nativeOwnership(documentID: documentID),
             scope.ownerUserID == signedInUser.userID
         {
@@ -295,6 +303,15 @@ final class OfflineDownloader {
         contentCache.remove(documentID: documentID)
         saveCoordinator.childrenCache.remove(parentID: documentID)
         saveCoordinator.childrenCache.removeDocument(documentID)
+        return true
+    }
+
+    private func purgeDropped(_ session: SignedInSession) {
+        let purged = (library?.dropped ?? []).filter(purge)
+        guard !purged.isEmpty else { return }
+        change(during: session) { $0.dropped.subtract(purged) }
+        // The search indexes in memory hold their text.
+        saveCoordinator.noteContentCached()
     }
 
     private enum PageResult {
@@ -326,15 +343,16 @@ final class OfflineDownloader {
         var missing = 0
         var failuresInARow = 0
         progress = (done, pages.count)
-        for page in changed {
+        // A page can leave with its parent on the way.
+        for page in changed where library?.dropped.contains(page.id) != true {
             let result = try await download(page, session)
             switch result {
             case .kept, .outdated:
                 failuresInARow = 0
             case .gone:
                 failuresInARow = 0
-                change(during: session) { $0.pages.removeAll { $0.id == page.id } }
-                purge(page.id)
+                change(during: session) { $0.remove(page.id) }
+                purgeDropped(session)
             case .failed:
                 failuresInARow += 1
                 if failuresInARow == Self.failuresBeforePausing { throw CancellationError() }
