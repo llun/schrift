@@ -306,6 +306,31 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         }
     }
 
+    func testACaptureCarriesTheUnsentEditsInOrder() throws {
+        let f = try fixture()
+        let adapter = ReplicaSaveAdapter(store: f.store, scope: f.scope)
+        try f.store.acknowledge(try XCTUnwrap(f.store.outbox(for: f.scope)))
+        let updates = [try append("y", to: f), try append("z", to: f)]
+        let batch = try XCTUnwrap(adapter.prepare().request.batch)
+        XCTAssertEqual(batch.sequences, [2, 3], "the acknowledged edit stays out")
+        XCTAssertEqual(batch.updates, updates)
+        try f.store.acknowledge(batch)
+        XCTAssertNil(try adapter.prepare().request.batch)
+    }
+
+    func testADamagedConfirmedEditIsNeverCurrent() throws {
+        let f = try fixture()
+        let request = try f.adapter.prepare().request
+        XCTAssertFalse(f.adapter.isCurrent(request), "an unsent edit remains")
+        try f.store.acknowledge(try XCTUnwrap(request.batch))
+        XCTAssertTrue(f.adapter.isCurrent(request))
+        let file = try XCTUnwrap(f.store.manifest(for: f.scope)).journal[0].file.name
+        try Data([0xff]).write(
+            to: cacheDirectory.appendingPathComponent("ReplicaDrafts")
+                .appendingPathComponent(try f.scope.directoryName()).appendingPathComponent(file))
+        XCTAssertFalse(f.adapter.isCurrent(request), "so its draft is kept")
+    }
+
     func testManyOfflineEditsTravelInOneRequest() async throws {
         let f = try fixture()
         var expected = [f.update]

@@ -73,6 +73,8 @@ public struct ReplicaRestore: Sendable {
     public let checkpoint: Data
     /// Ordered updates after the checkpoint; applying Yjs updates twice is safe.
     public let updates: [Data]
+    /// The unsent batch, from the same verified read; nil when everything is acknowledged.
+    var outbox: ReplicaOutboxBatch? = nil
 }
 
 /// A captured, durable HTTP batch. Acknowledgment cannot accidentally include a
