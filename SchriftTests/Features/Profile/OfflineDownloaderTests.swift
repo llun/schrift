@@ -358,6 +358,7 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertEqual(log.urls.count, sent)
         await downloader.start()
         XCTAssertTrue(downloader.asksAboutCostlyNetwork)
+        XCTAssertFalse(gate.durations.contains(.seconds(60)), "it waits for the user, not for a minute")
     }
 
     func testItWaitsAsLongAsTheServersRateLimitSays() async throws {
@@ -424,6 +425,10 @@ final class OfflineDownloaderTests: XCTestCase {
         await release(until: { self.isPaused(downloader) && self.gate.pendingCount == 1 })
         XCTAssertEqual((1...5).map(bodyRequests).reduce(0, +), 3)
         XCTAssertEqual(gate.durations.last, .seconds(60))
+        downloader.stop()
+        await waitUntil { self.gate.pendingCount == 0 }
+        XCTAssertTrue(isPaused(downloader), "Stop ends the wait too")
+        await downloader.start()
         await release(until: { self.isDone(downloader) })
     }
 
@@ -474,7 +479,6 @@ final class OfflineDownloaderTests: XCTestCase {
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
         coordinator.completeImmediateDelete(documentID: pagedID(2))
-        downloader.reload()
         guard case .downloaded(3, 0, _) = downloader.status else { return XCTFail("\(downloader.status)") }
         XCTAssertFalse(cache.hasContent(for: pagedID(4)))
     }

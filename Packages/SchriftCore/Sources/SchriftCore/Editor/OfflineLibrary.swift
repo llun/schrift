@@ -58,6 +58,9 @@ public struct OfflineLibrary: Codable, Equatable, Sendable {
 
     /// Files a page and everything under it below `parentID` (nil: at the top), so deleting its old
     /// parent leaves it alone. The next update brings the server's own paths.
+    // shortcut: a parent newer than `pages` is known by its id alone, so what moved under it stays
+    // here, as after a deletion on the web, when a page further up is deleted before the next
+    // update; keep rows for new pages if that matters.
     public mutating func move(_ documentID: UUID, under parentID: UUID?) {
         if !isListed { changesWhileListing += 1 }
         guard let page = pages.first(where: { $0.id == documentID }) else { return }

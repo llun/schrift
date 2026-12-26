@@ -104,6 +104,7 @@ final class OfflineDownloader {
     /// Download, Update and Continue.
     func start() async {
         guard canStart else { return }
+        retry?.cancel()  // it must not start the download behind the question
         if await isCostlyNetwork() {
             asksAboutCostlyNetwork = canStart
         } else {
@@ -153,7 +154,7 @@ final class OfflineDownloader {
     }
 
     private func resume() {
-        guard task == nil, library?.state == .running, signedInUser.userID != nil else { return }
+        guard canStart, library?.state == .running else { return }
         retry?.cancel()
         let session = signedInUser.session
         task = Task { [weak self] in await self?.run(session) }
@@ -202,7 +203,9 @@ final class OfflineDownloader {
             // Cancelled: whoever cancelled it has settled the state.
             guard !Task.isCancelled else { return }
             park()
-            // A sign-in ends this pause, through `update`.
+            // Only the server's trouble passes by itself. A sign-in ends the pause of an ended
+            // session, through `update`, and mobile data waits for the user.
+            if error is CancellationError { return }
             if case DocsAPIError.sessionExpired = error { return }
             retry = Task { [weak self, sleep] in
                 try? await sleep(Self.retryInterval)
@@ -333,6 +336,8 @@ final class OfflineDownloader {
         saveCoordinator.noteContentCached()
     }
 
+    private struct KeepsFailing: Error {}
+
     private enum PageResult {
         /// Downloaded, or left as it is for unsent work or because it is open.
         case kept
@@ -375,7 +380,7 @@ final class OfflineDownloader {
                     purgeDropped()
                 case .failed:
                     failuresInARow += 1
-                    if failuresInARow == Self.failuresBeforePausing { throw CancellationError() }
+                    if failuresInARow == Self.failuresBeforePausing { throw KeepsFailing() }
                 }
                 let isHere =
                     contentCache.hasContent(for: page.id) || saveCoordinator.hasLocalReplica(documentID: page.id)
