@@ -417,6 +417,17 @@ final class OfflineDownloaderTests: XCTestCase {
         XCTAssertNil(cache.content(for: pagedID(3)))
     }
 
+    func testStopEndsTheWaitAfterFailures() async throws {
+        for n in 1...5 { server.answer(n, with: [503]) }
+        holdsSleeps = true
+        let downloader = makeDownloader()
+        await downloader.start()
+        await release(until: { self.isPaused(downloader) && self.gate.pendingCount == 1 })
+        downloader.stop()
+        await waitUntil { self.gate.pendingCount == 0 }
+        XCTAssertTrue(isPaused(downloader))
+    }
+
     func testAServerThatKeepsFailingPausesTheDownloadForAMinute() async throws {
         for n in 1...5 { server.answer(n, with: [503]) }
         holdsSleeps = true
@@ -425,10 +436,6 @@ final class OfflineDownloaderTests: XCTestCase {
         await release(until: { self.isPaused(downloader) && self.gate.pendingCount == 1 })
         XCTAssertEqual((1...5).map(bodyRequests).reduce(0, +), 3)
         XCTAssertEqual(gate.durations.last, .seconds(60))
-        downloader.stop()
-        await waitUntil { self.gate.pendingCount == 0 }
-        XCTAssertTrue(isPaused(downloader), "Stop ends the wait too")
-        await downloader.start()
         await release(until: { self.isDone(downloader) })
     }
 

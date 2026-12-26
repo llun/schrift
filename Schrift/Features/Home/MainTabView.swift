@@ -59,7 +59,8 @@ private struct OfflineDownloadUpdates: View {
 
     private struct Conditions: Equatable {
         let isActive: Bool
-        let isOffline: Bool
+        /// Not `isOffline`: a drop shorter than a frame pauses the download as well.
+        let availability: OnlineAvailability.Token
         /// Moves when the signed-in account is learned, which `SignedInUserStore` does not announce.
         let identity: Int
         let signInGeneration: Int
@@ -67,7 +68,7 @@ private struct OfflineDownloadUpdates: View {
 
     var body: some View {
         let conditions = Conditions(
-            isActive: scenePhase != .background, isOffline: availability.isOffline,
+            isActive: scenePhase != .background, availability: availability.token,
             identity: pins.revision,
             signInGeneration: signInGeneration)
         Color.clear
