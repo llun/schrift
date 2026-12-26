@@ -89,11 +89,15 @@ final class OfflineDownloader {
 
     // MARK: - The row's actions
 
+    private var canStart: Bool {
+        task == nil && isActive && !availability.isOffline && owner != nil && owner == signedInUser.userID
+    }
+
     /// Download, Update and Continue.
     func start() async {
-        guard task == nil, !availability.isOffline else { return }
+        guard canStart else { return }
         if await isCostlyNetwork() {
-            asksAboutCostlyNetwork = true
+            asksAboutCostlyNetwork = canStart
         } else {
             begin(allowsCostlyNetwork: false)
         }
@@ -108,8 +112,7 @@ final class OfflineDownloader {
 
     private func begin(allowsCostlyNetwork: Bool) {
         // The connection, the app or the account may have gone while the network was asked about.
-        guard task == nil, isActive, !availability.isOffline, let userID = signedInUser.userID, userID == owner
-        else { return }
+        guard canStart else { return }
         var next = contentCache.offlineLibrary ?? OfflineLibrary(state: .running)
         if next.state == .finished {
             next.isListed = false
@@ -153,7 +156,7 @@ final class OfflineDownloader {
 
     private func park() {
         task = nil
-        if let progress { change { $0.done = progress.done } }
+        if let progress { change { $0.done = min(progress.done, $0.pages.count) } }
         progress = nil
         saveCoordinator.noteContentCached()
     }
@@ -371,7 +374,8 @@ final class OfflineDownloader {
             guard refreshed == .kept else { return refreshed }
         }
         let cached = contentCache.content(for: page.id)
-        guard mayReplaceLocalCopy(of: page.id), saveCoordinator.nativeOwnership(documentID: page.id) == ownership,
+        guard mayReplaceLocalCopy(of: page.id), !isOpen(page.id),
+            saveCoordinator.nativeOwnership(documentID: page.id) == ownership,
             !saveCoordinator.mayPredateSave(marker), (cached?.serverUpdatedAt ?? .distantPast) <= fetched.updatedAt
         else { return .kept }
         // shortcut: the flat export loses blocks nested in lists unless the cached copy has them; read
@@ -414,7 +418,8 @@ final class OfflineDownloader {
             let state = try await request(session) {
                 try await client.collaborationYDocState(documentID: scope.documentID, org: scope.org)
             }
-            guard !state.isEmpty, mayReplaceLocalCopy(of: scope.documentID), !isOpen(scope.documentID),
+            guard mayReplaceLocalCopy(of: scope.documentID), !isOpen(scope.documentID) else { return .kept }
+            guard !state.isEmpty,
                 let replica = try await registry.open(store: saveCoordinator.replicaStore, scope: scope)
             else { return .outdated }
             var merged = false
