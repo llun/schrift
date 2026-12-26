@@ -200,6 +200,17 @@ final class HomeViewModelSearchTests: HomeViewModelTestCase {
 
     /// The iPad and Mac sidebar field is not a dead control offline: it matches the documents this
     /// device holds, as the pushed Search screen does, and it asks the server nothing.
+    func testTheInlineFieldFindsDownloadedPagesWhileOffline() async {
+        preferences.set(true, forKey: "schrift.workOffline")
+        let viewModel = makeViewModel(cache: makeCache(), signedInUser: makeSignedInUser(userID: owner))
+        viewModel.saveCoordinator.contentCache.saveOfflineLibrary(offlineLibrary(root: pagedID(1), child: pagedID(2)))
+
+        viewModel.searchQuery = "downloaded child"
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [pagedID(2)])
+    }
+
     func testTheInlineFieldSearchesThisDeviceWhileOffline() async {
         let cache = makeCache()
         cache.saveRecentDocuments(

@@ -771,7 +771,7 @@ Design decisions:
   folder a sign-out wiped. A view model that outlives a re-login (Attachments) asks for the
   reader on every load and drops a read that began under another account.
 - **Not SQLite or Core Data** (considered and rejected). The access pattern is a
-  pure key-value store — ≤50 entries, whole-blob reads, single `@MainActor`
+  pure key-value store — whole-blob reads, single `@MainActor`
   writer — which a directory of files already is, with no schema/migration
   machinery. Core Data/SwiftData would add a managed model artifact (touching
   `project.yml`/XcodeGen) and context machinery that clashes with the repo's
@@ -799,7 +799,7 @@ Design decisions:
   inject a temp `directory` (one pinned folder, no account) or a temp `root` with the
   `userDefaults` their `SignedInUserStore` reads. All reads use `try?` and return
   safe defaults; the store never throws to callers.
-- **Eviction:** keep the N most-recently-synced documents (start at **50**),
+- **Eviction:** keep the N most-recently-synced documents (start at **50**, downloaded pages aside),
   evict the oldest by `syncedAt`. Per the repo's persistence conventions, the
   selection logic is a **top-level pure free function** over `Equatable` values
   (mirroring `addingRecentServer`/`addingRecentSearch`):
@@ -856,6 +856,37 @@ see the caption precedence in §4.)
   `PendingDraftStore` (unsaved work) are retained across sign-out — a recorded
   decision, not an accident. Drafts are account-scoped instead (see
   [Drafts belong to an account](#drafts-belong-to-an-account)).
+
+### Download all pages
+
+Profile → Offline can put every page and subpage the account can see on the device.
+`OfflineDownloader` (owned by `MainTabView`) lists the account's top pages (`documents/`), asks
+`children/` for each page that has some, then fetches the Markdown of every page that is new or
+whose `updated_at` is later than its cached copy's. **Update** is the same run again, so it
+fetches only what changed. Text only: pictures come from `ImageCacheStore` as before.
+
+- **Bodies are ordinary content-cache entries**, so opening, the offline marks, search, the
+  backup exclusion and the sign-out wipe need nothing new. `OfflineLibrary` (`library.offline`,
+  in the same account and server folder) keeps the rows, the state and the last finish. Its pages
+  are exempt from the store's 50-entry limit; a page an update no longer lists, that
+  answers 403/404 or that was deleted in the app goes to `dropped` with its subpages. Their bodies
+  and clean replicas are purged at once, or, when a page is open or has unsent work, the next time
+  the app or the connection comes or goes or Profile opens. A page deleted or moved in the app
+  while the pages are being listed starts the listing over.
+- **The library is a source of rows as well.** Search matches its pages, and the Subpages row, the
+  Pages drawer and a tapped page link fall back to it when nothing fresher is on the device.
+- **A page opened here before keeps its replica, which moves first.** Offline the replica is what
+  shows, and the next edit's baseline comes from the cached body. A cached body newer than the
+  replica would hide a web edit from the conflict check, so the server state is merged into the
+  clean replica through a lease of the registry and only then is the body cached. A page with
+  unsent work, or open on screen, is left alone.
+- **One request a second**, list pages and replica states included. The server allows 80 a minute
+  for the whole app. A 429 is waited out.
+- **It pauses** in the background, offline, under Work Offline, when the session ends and after
+  three failures in a row, and goes on where it stopped (also after a relaunch) until the user
+  taps Stop; after failures it tries again a minute later. A single page the server cannot send is skipped and counted.
+- **Mobile data and Low Data Mode are asked about first**, and the answer lasts for that
+  download. Moving to such a network midway without an answer pauses it.
 
 ### 2. Open flow: the native route and the content cache
 
@@ -3091,6 +3122,8 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
 
 XCTest, mirroring the source tree. New/updated:
 
+- `OfflineDownloaderTests` — the whole download over a stubbed server: listing, update, pauses,
+  the rate limit, mobile data, unsent work and pages with a replica.
 - `DocumentContentCacheStoreTests` — save/load round-trip, `remove`, `removeAll`,
   eviction applied on save, corrupt/missing file returns nil; injected temp
   directory. Plus **pure, filesystem-free** `contentCacheEvictions` tests: keeps

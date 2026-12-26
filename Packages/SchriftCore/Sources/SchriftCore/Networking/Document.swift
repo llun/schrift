@@ -106,9 +106,9 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     var computedLinkReach: LinkReach?
     var computedLinkRole: LinkRole?
     public var isFavorite: Bool
-    public let depth: Int
+    public internal(set) var depth: Int
     public let numchild: Int
-    public let path: String
+    public internal(set) var path: String
     public let createdAt: Date
     public let updatedAt: Date
     /// The signed-in account's own role on this document, when the server names one: only an

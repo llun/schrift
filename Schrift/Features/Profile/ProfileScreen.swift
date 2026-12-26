@@ -17,6 +17,8 @@ struct ProfileScreen: View {
     /// tests can render the screen without one; the recovery row only appears
     /// when a coordinator reports quarantined drafts.
     var saveCoordinator: DocumentSaveCoordinator? = nil
+    /// Nil in previews and tests, which then show no download row.
+    var offlineDownloader: OfflineDownloader? = nil
     /// Beside its pages (an unfolded iPhone Duo): the page showing there, which a row changes
     /// instead of pushing. Nil where the rows push.
     var selection: Binding<ProfileRoute>? = nil
@@ -59,6 +61,7 @@ struct ProfileScreen: View {
                     userSection
                     filesSection
                     preferencesSection
+                    offlineSection
                     serverSection
                     aboutSection
                     signOutSection
@@ -317,10 +320,7 @@ struct ProfileScreen: View {
     }
 
     private var preferencesSection: some View {
-        ListSection(
-            header: loc[.profile_prefs],
-            footer: loc[.profile_prefs_footer]
-        ) {
+        ListSection(header: loc[.profile_prefs]) {
             if DocsPlatform.isMac {
                 macPopUpRows
             } else {
@@ -347,15 +347,6 @@ struct ProfileScreen: View {
                     action: { showLanguageSheet = true }
                 )
             }
-            ProfileTrailingRow(icon: .cloud_off, title: loc[.profile_work_offline]) {
-                Switch(
-                    isOn: Binding(
-                        get: { workOffline },
-                        set: {
-                            workOffline = $0
-                            onWorkOfflineChanged?()
-                        }))
-            }
             #if DEBUG
                 ListRow(
                     icon: .content_copy,
@@ -368,6 +359,25 @@ struct ProfileScreen: View {
                 )
                 .accessibilityIdentifier("profile.nativeEditor.diagnostics")
             #endif
+        }
+    }
+
+    // MARK: - Offline
+
+    private var offlineSection: some View {
+        ListSection(header: loc[.profile_offline], footer: loc[.profile_offline_footer]) {
+            ProfileTrailingRow(icon: .cloud_off, title: loc[.profile_work_offline]) {
+                Switch(
+                    isOn: Binding(
+                        get: { workOffline },
+                        set: {
+                            workOffline = $0
+                            onWorkOfflineChanged?()
+                        }))
+            }
+            if let offlineDownloader {
+                OfflineDownloadRow(downloader: offlineDownloader)
+            }
         }
     }
 

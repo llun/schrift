@@ -21,6 +21,11 @@ final class ProfileSignOutTests: XCTestCase {
             .matching(NSPredicate(format: "label == %@", "Notifications")).firstMatch
         XCTAssertFalse(notifications.exists)
 
+        // Work offline has a section of its own, with the download below it (disabled offline).
+        let download = app.buttons["profile.offlineDownload"]
+        XCTAssertTrue(download.exists)
+        XCTAssertFalse(download.isEnabled)
+
         let signOut = app.buttons["Sign out"]
         for _ in 0..<4 where !signOut.isHittable { app.swipeUp() }
         signOut.tap()

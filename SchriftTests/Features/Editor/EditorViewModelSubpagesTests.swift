@@ -5,6 +5,15 @@ import XCTest
 
 @MainActor
 final class EditorViewModelSubpagesTests: EditorViewModelTestCase {
+    func testDownloadedSubpagesShowWhenNoListOfThemWasFetched() async {
+        let (viewModel, _, _, contentCache) = makeEnvironment()
+        contentCache.saveOfflineLibrary(offlineLibrary(root: viewModel.documentID, child: pagedID(2)))
+
+        viewModel.seedNativeMetadataIfNeeded()
+
+        XCTAssertEqual(viewModel.subpages?.map(\.id), [pagedID(2)])
+    }
+
     func testHandleDidDeletePurgesCacheAndDrafts() async {
         let (viewModel, _, draftStore, contentCache) = makeEnvironment()
         contentCache.save(cachedEntry())

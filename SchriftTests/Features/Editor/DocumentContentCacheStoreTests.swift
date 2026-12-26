@@ -76,6 +76,74 @@ final class DocumentContentCacheStoreTests: XCTestCase {
         )
     }
 
+    // MARK: - Offline library
+
+    private func page(_ n: Int, path: String, updated: Int = 0) -> Document {
+        let date = Date(timeIntervalSince1970: 1_000_000 + TimeInterval(updated))
+        return Document(
+            id: pagedID(n), title: "Doc \(n)", abilities: DocumentAbilities(), linkReach: .restricted,
+            linkRole: .reader, isFavorite: false, depth: path.count / 7, numchild: 0, path: path, createdAt: date,
+            updatedAt: date, userRole: nil, creator: nil)
+    }
+
+    private func library(_ pages: [Document]) -> OfflineLibrary {
+        var library = OfflineLibrary(state: .finished)
+        library.pages = pages
+        return library
+    }
+
+    func testDownloadedPagesAreNeverEvictedAndDoNotCountTowardsTheLimit() {
+        let store = makeStore(limit: 1)
+        store.saveOfflineLibrary(library([page(1, path: "0000001"), page(2, path: "0000002")]))
+        for n in 1...4 { store.save(makeEntry(id: pagedID(n))) }
+        XCTAssertTrue(store.hasContent(for: pagedID(1)))
+        XCTAssertTrue(store.hasContent(for: pagedID(2)))
+        XCTAssertEqual([3, 4].filter { store.hasContent(for: pagedID($0)) }.count, 1)
+        XCTAssertEqual(store.allContents().count, 3, "the library itself is no page")
+    }
+
+    func testTheLibraryNamesEachPagesChildrenInTreeOrder() {
+        let pages = [
+            page(1, path: "0000001"), page(3, path: "00000010000002"), page(2, path: "00000010000001"),
+            page(4, path: "000000100000010000001"), page(5, path: "0000002"),
+        ]
+        let library = library(pages)
+        XCTAssertEqual(library.children(of: pagedID(1))?.map(\.id), [pagedID(2), pagedID(3)])
+        XCTAssertEqual(library.children(of: pagedID(5)), [])
+        XCTAssertNil(library.children(of: pagedID(9)))
+    }
+
+    func testRemovingAPageDropsItAndItsSubpagesFromTheLibrary() {
+        let store = makeStore()
+        store.saveOfflineLibrary(
+            library([page(1, path: "0000001"), page(2, path: "00000010000001"), page(3, path: "0000002")]))
+        store.remove(documentID: pagedID(1))
+        XCTAssertEqual(store.offlineLibrary?.pages.map(\.id), [pagedID(3)])
+    }
+
+    func testTheLibraryBelongsToItsAccountAndGoesAtSignOut() throws {
+        let suite = "DocumentContentCacheStoreTests.\(UUID().uuidString)"
+        suiteNames.append(suite)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let user = SignedInUserStore(userDefaults: defaults)
+        let store = DocumentContentCacheStore(
+            root: directory, serverOrigin: "https://docs.example.org", userDefaults: defaults)
+        user.remember(pagedID(100))
+        let session = user.session
+        store.saveOfflineLibrary(library([page(1, path: "0000001")]), during: session)
+        XCTAssertEqual(store.offlineLibrary?.pages.count, 1)
+
+        user.clear()
+        user.remember(pagedID(200))
+        XCTAssertNil(store.offlineLibrary)
+        store.saveOfflineLibrary(library([page(1, path: "0000001")]), during: session)
+        XCTAssertNil(store.offlineLibrary, "a download of the previous account writes nothing here")
+
+        user.remember(pagedID(100))
+        store.removeAll()
+        XCTAssertNil(store.offlineLibrary)
+    }
+
     // MARK: - CRUD
 
     func testSaveThenContentRoundTrips() {
