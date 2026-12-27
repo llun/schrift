@@ -1,0 +1,40 @@
+Packages/SchriftCore/Sources/SchriftCore/Editor/PendingDraftStore.swift
+  s_184ca441c1acb3::t_228770bfba7bca 77-79
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_184ca441c1acb3::t_228770bfba7bca 2420,5257,5327,5336,6164-6168
+  s_184ca441c1acb3::t_0ef2033ccbcd37 5191-5192
+docs/standards/editor-save.md
+  s_184ca441c1acb3::t_0ef2033ccbcd37 1585-1587
+Schrift/Features/Editor/Native/NativeEditorOpen.swift
+  s_184ca441c1acb3::t_228770bfba7bca 1055,1065
+SchriftTests/Features/Watch/WatchTickApplierTests.swift
+  s_184ca441c1acb3::t_0ef2033ccbcd37 66-68,73-76,187-196
+  s_184ca441c1acb3::t_23fcca4449361e 197-198
+Packages/SchriftCore/Sources/SchriftCore/Editor/DraftSyncDecision.swift
+  s_184ca441c1acb3::t_0ef2033ccbcd37 53-59
+Schrift/Features/Editor/EditorViewModel.swift
+  s_184ca441c1acb3::t_228770bfba7bca 52-53,1207-1208,1242,1272,1283,1287,1292,1298-1302
+docs/standards/document-engine.md
+  s_184ca441c1acb3::t_0ef2033ccbcd37 2039-2040
+SchriftTests/Features/Editor/Native/NativeEditorActivationTests.swift
+  s_184ca441c1acb3::t_2bec465fe05161 2113-2114
+  s_184ca441c1acb3::t_0ef2033ccbcd37 2101-2112,2115-2133
+SchriftTests/Features/Editor/Native/ReplicaSaveAdapterTests.swift
+  s_184ca441c1acb3::t_0ef2033ccbcd37 719-762
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62495ef0f69e0a76073f220fdbc711b4ec903a9d",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
