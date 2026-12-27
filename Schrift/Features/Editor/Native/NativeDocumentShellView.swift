@@ -554,6 +554,15 @@ struct NativeDocumentShellView: View {
             .onChange(of: canEditNative) { _, _ in
                 syncNativeEditingForCurrentRoute()
             }
+            .onChange(
+                of: viewModel.saveCoordinator.hasMergedNotice(documentID: viewModel.documentID), initial: true
+            ) { _, merged in
+                guard merged else { return }
+                viewModel.saveCoordinator.clearMergedNotice(documentID: viewModel.documentID)
+                toastMessage = ToastMessage(loc[.editor_merged_notice])
+                // An open page may not hold the other text yet; one still opening fetches it itself.
+                if case .native = route { nativeOpen.refreshInBackground(viewModel: viewModel, isOffline: isOffline) }
+            }
             .onChange(of: viewModel.availability.token) { _, _ in
                 if viewModel.availability.isOffline {
                     isPresentingShareSheet = false
@@ -601,6 +610,8 @@ struct NativeDocumentShellView: View {
             .sheet(item: heldForOutline($conflictToResolve)) { conflict in
                 ConflictSheetView(
                     conflict: conflict.value,
+                    mergesText: viewModel.saveCoordinator.storedDraft(documentID: viewModel.documentID)?.replica
+                        != nil,
                     onKeepMine: { nativeOpen.resolveConflictKeepingMine(viewModel: viewModel) },
                     onKeepServer: {
                         Task {

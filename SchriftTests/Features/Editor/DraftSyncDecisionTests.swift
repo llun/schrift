@@ -859,6 +859,56 @@ final class DraftSyncDecisionTests: XCTestCase {
             withoutServerTitle, .push(title: "Stale List Title", evidence: .clockToleranceOnly))
     }
 
+    // MARK: - A replica save merges into the server's text
+
+    private func mergingDecision(
+        baseline: DraftBaseline?, draftTitle: String, serverTitle: String?, checksTitle: Bool = true,
+        serverMarkdown: String = "# Theirs"
+    ) -> DraftSyncDecision {
+        draftSyncDecision(
+            baseline: baseline, lastPushedMarkdown: nil, localMarkdown: "# Mine", draftTitle: draftTitle,
+            draftUpdatedAt: base, serverTitle: serverTitle, serverUpdatedAt: base.addingTimeInterval(3600),
+            serverMarkdown: serverMarkdown, checksTitle: checksTitle, mergesBody: true)
+    }
+
+    func testMergingBodyPushesTextThatChangedOnBothSides() {
+        let baseline = DraftBaseline(serverUpdatedAt: base, markdown: "# Base", title: "Title")
+        XCTAssertEqual(
+            mergingDecision(baseline: baseline, draftTitle: "Title", serverTitle: "Title"),
+            .push(title: "Title", evidence: .mergesWithServer))
+        XCTAssertEqual(
+            mergingDecision(baseline: baseline, draftTitle: "Title", serverTitle: "Web rename"),
+            .push(title: "Web rename", evidence: .mergesWithServer), "one rename is adopted, not asked about")
+        XCTAssertEqual(
+            mergingDecision(baseline: baseline, draftTitle: "My rename", serverTitle: "Title"),
+            .push(title: "My rename", evidence: .mergesWithServer))
+    }
+
+    func testMergingBodyStillAsksWhenBothSidesRenamed() {
+        let baseline = DraftBaseline(serverUpdatedAt: base, markdown: "# Base", title: "Title")
+        XCTAssertEqual(
+            mergingDecision(baseline: baseline, draftTitle: "My rename", serverTitle: "Web rename"), .conflict)
+    }
+
+    func testMergingBodyWithoutABaselineAsksOnlyAboutDifferentTitles() {
+        XCTAssertEqual(
+            mergingDecision(baseline: nil, draftTitle: "Title", serverTitle: "Title"),
+            .push(title: "Title", evidence: .mergesWithServer))
+        XCTAssertEqual(mergingDecision(baseline: nil, draftTitle: "Mine", serverTitle: "Theirs"), .conflict)
+        XCTAssertEqual(
+            mergingDecision(baseline: nil, draftTitle: "Mine", serverTitle: "Theirs", checksTitle: false),
+            .push(title: "Theirs", evidence: .mergesWithServer), "a body-only draft never asks about titles")
+    }
+
+    func testMergingBodyReportsNoMergeWhenTheServerTextDidNotMove() {
+        let baseline = DraftBaseline(serverUpdatedAt: base, markdown: "# Base", title: "Title")
+        guard
+            case .push(_, let evidence) = mergingDecision(
+                baseline: baseline, draftTitle: "Title", serverTitle: "Title", serverMarkdown: "# Base")
+        else { return XCTFail("expected a push") }
+        XCTAssertNotEqual(evidence, .mergesWithServer)
+    }
+
     // MARK: - retryableSaveFailure
 
     func testRetryableFailures() {

@@ -284,6 +284,8 @@ public enum Strings_en {
         .editor_conflict_server_changed: "The server copy changed %@.",
         .editor_conflict_keep_mine: "Keep my version",
         .editor_conflict_keep_mine_detail: "Overwrites the server copy",
+        .editor_conflict_keep_mine_merged_detail: "Keeps your title and adds your text to the page",
+        .editor_merged_notice: "Changes made elsewhere were added",
         .editor_conflict_keep_server: "Keep the server version",
         .editor_conflict_keep_server_detail: "Discards the changes on this device",
         .editor_conflict_restore_hint: "Overwritten versions can be restored from version history on the web.",

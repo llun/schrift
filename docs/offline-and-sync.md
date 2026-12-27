@@ -165,11 +165,11 @@ spell whole (an opaque/rich block) gets a deterministic lossy shadow — the blo
 Markdown can spell, in order, and nothing for the rest (or every block's plain
 text, when even that subset cannot be rendered). That shadow is only a
 fingerprint, a display/search string for confirmed saves, and never sent as content or
-used as a reason to drop a replica draft (the sync pass keeps such a
-draft and its unsent outbox, asking the user rather than discarding). Because a lossy
+used as a reason to drop a replica draft (the sync pass sends such a
+draft's unsent outbox rather than discarding it). Because a lossy
 shadow usually differs from the server's export, rule 1 (our own last push) may not recognise a
-later replay of such a document, which may then ask about a conflict with the user's own
-save. A manual retry
+later replay of such a document, which may then say that changes made elsewhere were added
+when they were the user's own. A manual retry
 (`saveNow`) of a raw draft re-runs the raw capture
 (`retryReplicaDraft`). A failed raw capture after "Keep mine"
 reports `.failed` instead of a silent no-op.
@@ -178,8 +178,8 @@ reports `.failed` instead of a silent no-op.
 either preserve scope/format/generation/revision/shadow provenance or explicitly hold
 operations that cannot update it losslessly (pending-create migration and attachment
 rewrites). Old Markdown drafts cannot be silently adopted. Classic enqueue
-cannot erase raw ownership. Raw replay retains the existing conflict/title logic
-and A5 guards and never discards raw work on a legacy discard decision or 403/404.
+cannot erase raw ownership. Raw replay retains the existing title logic
+and A5 guards, merges the text, and never discards raw work on a legacy discard decision or 403/404.
 
 Component restoration replays checkpoint+journal into a fresh non-colliding client,
 restores engine revision, and merges/journals fetched remote state before any display
@@ -557,7 +557,7 @@ revalidation finds a newer server copy while the user is viewing **clean**
 content, the fresh body is **installed directly**: there is
 no local work to protect, so remote edits simply appear. A revalidation that lands
 while the native editor holds unsaved work caches the body silently and leaves the
-edits untouched; a diverged server records a conflict rather than overwriting it.
+edits untouched; the next save merges into a diverged server (see *Conflict hold*).
 
 As a direct consequence, previously-opened documents become **readable offline**
 for the first time, and the editor's offline chrome is gated on an actual local
@@ -965,7 +965,17 @@ on disk, and its save still reads the cached title and baseline.
 
 #### Conflict hold
 
-A conflict is detected and asked about, never auto-merged. `draftSyncDecision` returns
+**A native draft's text is merged, not asked about.** Its save sends Yjs updates the server
+combines with whatever is there, so when the server's text moved on `draftSyncDecision`
+(`mergesBody`) answers `.push` with `.mergesWithServer`. Once that text has landed,
+`hasMergedNotice` turns true and an open page shows the toast "Changes made elsewhere were
+added" once and fetches the server state, so both edits are on screen; a closed page shows
+it when next opened. The mark is in memory only. A conflict is still recorded when both
+sides renamed the page, when the titles differ and no baseline says who renamed, and by the
+create migration. A conflict recorded earlier keeps waiting for the user's choice.
+
+A **classic** draft would overwrite the server's text, so its conflict is asked about, never
+merged. `draftSyncDecision` returns
 `.conflict` when the server body moved past the draft's `DraftBaseline`; the coordinator
 records a `SyncConflict` (the server's `updated_at` only, so "keep the server" must
 re-fetch) and `enqueue` **holds** the push: it writes the draft and the queued slot but
@@ -985,8 +995,8 @@ including the invariant that a conflict is only recorded with no save in flight,
 `syncPendingDrafts()` is the repeatable funnel for the reconnect, foreground and launch
 triggers (`recoverDrafts()` is the once-per-process launch wrapper). An overlapping
 trigger is coalesced, not dropped. It skips a `.failed` draft (the user's retry owns it),
-records a conflict for a `.pendingSync` draft beyond the clock window and for a legacy
-baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
+records a conflict for a diverged `.pendingSync` draft (a classic one, or one renamed on both
+sides) and for a legacy baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
 than deleting it. A baseline-carrying draft is never silently discarded.
 
 #### Subpages
@@ -1080,7 +1090,9 @@ unchanged.
   the flush writes the draft, so "Saved on this device" would be a lie there — and
   the tap still persists them (held, but safe). Tapping the pill presents
   `ConflictSheetView` — a flat `SheetHeader` list (per the design system) offering
-  **Keep my version** (`resolveConflictKeepingMine()`) and a destructive,
+  **Keep my version** (`resolveConflictKeepingMine()`; the line under it says the title is
+  kept and the text added for a native draft, and that the server copy is overwritten for a
+  classic one) and a destructive,
   confirmation-gated **Keep the server version** (`resolveConflictKeepingServer()`),
   plus a footnote that overwritten versions are restorable from the web's version
   history. See *Conflict hold* above.

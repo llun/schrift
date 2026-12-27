@@ -2524,8 +2524,9 @@ Static assets (logo, illustrations, doc-type icons) are copied from the handoff'
   reconnect/foreground/launch replay, which is what makes editing offline safe
   (2026-08-01). Creating one offline landed 2026-08-02: it is minted with a client-side
   id and POSTed by the replay on reconnect.
-- Save conflicts *are* detected and asked about (`draftSyncDecision` + the conflict pill,
-  #72–#78); they are never auto-merged, and never silently swallowed.
+- Save conflicts *are* detected (`draftSyncDecision`): a native draft's text is merged and the
+  person told; two different renames, and any classic draft, are asked about (the conflict
+  pill). None is silently swallowed.
 
 ## Testing
 

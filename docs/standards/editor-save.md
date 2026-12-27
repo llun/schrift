@@ -1446,7 +1446,7 @@ markdown write endpoint**. Understand this before touching the save path:
   lost until the next foreground cycle). Because it now runs on documents the user is
   *looking at*, three things follow: it **skips a `.failed` draft** (a retry candidate
   whose "Couldn't save" affordance is on screen); a beyond-window **`.pendingSync`** draft
-  is never discarded but **recorded as a conflict** (skipping it silently stranded it —
+  is never discarded: a native one is merged, a classic one **recorded as a conflict** (skipping it silently stranded it —
   never pushed, never discarded, no pill, so the only escape was a retry tap that
   overwrote the newer server copy unasked); and a stale **legacy** (baseline-less) draft
   is never deleted by `runSyncPass` — `.discardServerWins` records a conflict on both
@@ -1466,11 +1466,16 @@ markdown write endpoint**. Understand this before touching the save path:
   content) ⇒ `.push`, otherwise ⇒ **`.conflict`**; (3) no baseline (a legacy draft) ⇒ fall
   back to `pendingDraftClockTolerance` (120 s added to the draft's client timestamp;
   within the window the draft wins, beyond it `.discardServerWins` is returned, which
-  `runSyncPass` records as a conflict rather than deleting the draft). **A
+  `runSyncPass` records as a conflict rather than deleting the draft). A native draft
+  (`mergesBody`) never gets that or a body `.conflict`: both become a merging `.push`. **A
   baseline-carrying draft is never silently discarded** — the tolerance rule is only the
   legacy path.
-- **A conflict is detected and *asked about*, never auto-merged** (there is no on-device
-  Yjs decoder and no CRDT). `.conflict` records a `SyncConflict` (the server's
+- **A native draft's text conflict is merged and told; every other conflict is *asked
+  about*.** A replica save sends Yjs updates, so `draftSyncDecision(mergesBody: true)` pushes
+  on `.mergesWithServer` and `hasMergedNotice` drives one toast after the text lands. That
+  evidence says nothing about content: never release a recorded conflict on it. Two different
+  renames, and any classic draft (whose save overwrites), still conflict.
+- **A recorded conflict holds every save.** `.conflict` records a `SyncConflict` (the server's
   `updated_at` only — no server markdown, so "keep the server" must re-fetch), which
   makes `enqueue` **hold** the push: it writes the draft and the queued slot but starts
   no save, so an autosave can never overwrite the conflicting server copy unasked. Both
@@ -1749,8 +1754,8 @@ markdown write endpoint**. Understand this before touching the save path:
      is why it outranks the offline wording. **Waiting drafts are never discarded
      automatically.** A draft whose save failed *this* session or is queued for
      sync is owned by the on-screen retry/pending affordance, so `syncPendingDrafts`
-     skips a `.failed` draft and records a conflict rather than discarding a
-     beyond-window `.pendingSync` one. The comparison mixes clocks —
+     skips a `.failed` draft and merges (native) or records a conflict (classic) rather than
+     discarding a beyond-window `.pendingSync` one. The comparison mixes clocks —
      `draft.updatedAt` is the device's, `formatted.updatedAt` the server's **last
      write** — so a slow device shrinks the window from the draft's side, and even
      the user's own partially-landed save (content PATCH applied, title PATCH
