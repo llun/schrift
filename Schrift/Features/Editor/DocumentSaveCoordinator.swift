@@ -989,6 +989,9 @@ final class DocumentSaveCoordinator {
     /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's draft and an
     /// unreadable store do not count, since waiting would never clear them.
     func holdsUnsentEdits(documentID: UUID) -> Bool {
+        // A page created here that the server has, but not yet all of its text, which is still filed
+        // under its local id.
+        if anyCheckpointedRecord(forServerID: documentID) != nil { return true }
         if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
             || storedDraft(documentID: documentID) != nil || conflict(for: documentID) != nil
             || pendingAttachments.values.contains(where: { $0.documentID == documentID && isForThisSession($0) })
@@ -1027,7 +1030,8 @@ final class DocumentSaveCoordinator {
     }
 
     private func isForThisSession(_ attachment: PendingAttachment) -> Bool {
-        attachment.ownerUserID == signedInUser.userID && attachment.serverOrigin == client.serverOrigin
+        attachment.ownerUserID == signedInUser.userID
+            && (attachment.serverOrigin == serverOrigin || attachment.serverOrigin == client.serverOrigin)
     }
 
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every

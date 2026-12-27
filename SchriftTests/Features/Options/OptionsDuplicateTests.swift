@@ -269,6 +269,8 @@ final class OptionsDuplicateTests: XCTestCase {
 
         XCTAssertEqual(env.coordinator.serverPagesWithUnsentEdits(), [serverID])
 
+        XCTAssertTrue(env.coordinator.holdsUnsentEdits(documentID: serverID), "nor can it be copied alone")
+
         _ = stubTree([documentID: "0001", serverID: "00010002"])
         await env.viewModel.duplicate(withDescendants: true)
         XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)

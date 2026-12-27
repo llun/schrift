@@ -142,6 +142,7 @@ final class RecentlyDeletedViewModel {
         // it would land on the restored page, or take it for a dead one.
         if let saveCoordinator, saveCoordinator.isPendingDelete(documentID: row.id) {
             await saveCoordinator.syncPendingDraftsAndAwaitCompletion()
+            guard isCurrent?() != false else { return }
             // Unsettled still (no answer, or its page is open): the restore replaces it.
             saveCoordinator.cancelPendingDelete(documentID: row.id)
         }
