@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// One row of the content-cache eviction index. Kept `Equatable` so the
 /// selection logic below is a top-level pure function testable without the
@@ -415,6 +416,10 @@ public final class DocumentContentCacheStore {
     private static let offlineLibraryName = "library.offline"
     /// Shared by every instance, as `DocumentChildrenCacheStore.memo` is.
     private static let offlineLibraryMemo = DecodedBlobMemo<OfflineLibrary>()
+    /// Monotonic counter bumped when `library.offline` is written or wiped, so open editors
+    /// refresh page-link chips only when the downloaded library changes.
+    private static let offlineLibraryWriteRevision = Mutex<UInt64>(0)
+    public static var offlineLibraryRevision: UInt64 { offlineLibraryWriteRevision.withLock { $0 } }
 
     /// The signed-in account's downloaded pages on this server, nil when it never started a download.
     public var offlineLibrary: OfflineLibrary? {
@@ -441,11 +446,13 @@ public final class DocumentContentCacheStore {
         guard let directory, let data = try? encoder.encode(library) else { return }
         ensureDirectory(directory)
         try? data.write(to: directory.appendingPathComponent(Self.offlineLibraryName), options: .atomic)
+        Self.offlineLibraryWriteRevision.withLock { $0 &+= 1 }
     }
 
     /// Every account's bodies, not only the signed-in one's: this is the sign-out wipe.
     public func removeAll() {
         try? fileManager.removeItem(at: pinnedDirectory ?? root)
+        Self.offlineLibraryWriteRevision.withLock { $0 &+= 1 }
     }
 
     // MARK: - Private
