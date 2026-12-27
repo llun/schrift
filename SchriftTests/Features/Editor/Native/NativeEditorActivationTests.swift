@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Schrift
@@ -2241,10 +2242,17 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
         let coordinator = env.model.saveCoordinator
 
-        server.isOffline = true
         session.textView.selectedRange = NSRange(location: 0, length: 0)
         session.input?.textViewDidChangeSelection(session.textView)
         session.textView.insertText("Local ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { server.patchedUpdates.count == 1 }
+        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
+        XCTAssertFalse(coordinator.hasMergedNotice(documentID: env.documentID), "an ordinary save says nothing")
+
+        server.isOffline = true
+        session.textView.insertText("again ")
         await session.settle()
         open.flushPendingSave()
         await waitUntil { self.isPendingSync(coordinator.state(for: env.documentID)) }
@@ -2258,17 +2266,21 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await coordinator.syncPendingDrafts()
         XCTAssertNil(env.model.syncConflict)
         await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
-        XCTAssertEqual(server.patchedUpdates.count, 1)
+        XCTAssertEqual(server.patchedUpdates.count, 2)
         XCTAssertTrue(text(session, block: 0).hasPrefix("Local "))
         XCTAssertTrue(coordinator.hasMergedNotice(documentID: env.documentID))
 
-        coordinator.clearMergedNotice(documentID: env.documentID)
-        session.textView.insertText("again ")
-        await session.settle()
-        open.flushPendingSave()
-        await waitUntil { server.patchedUpdates.count == 2 }
-        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
-        XCTAssertFalse(coordinator.hasMergedNotice(documentID: env.documentID), "an ordinary save says nothing")
+        // The page on screen takes the notice and fetches the other text.
+        let remote = YDoc(clientID: 9)
+        defer { remote.destroy() }
+        try remote.applyUpdate(YUpdateDecoder.decode(seedState()), origin: .remote)
+        _ = try BlockNoteWriter(doc: remote).replaceText(block: Self.firstID, range: 0..<0, with: "Remote ")
+        server.mutableState = try YStateEncoder.encodeStateAsUpdate(remote)
+        let window = try showShell(env, open: open)
+        defer { window.isHidden = true }
+        await waitUntil { !coordinator.hasMergedNotice(documentID: env.documentID) }
+        await waitUntil { self.text(session, block: 0).contains("Remote ") }
+        XCTAssertTrue(text(session, block: 0).contains("Local "), "both edits are on the page")
     }
 
     func testNativeConflictKeepMineAdvancesBaselineAndPushesLocalTitleAndBody() async throws {
@@ -3016,6 +3028,34 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         socket.sentFrames.filter { frame in
             frame.first == 0 && (try? SyncMessage(decodingPayload: Data(frame.dropFirst())))?.step == .update
         }.count
+    }
+
+    private func showShell(_ env: Environment, open: NativeEditorOpen) throws -> UIWindow {
+        let loc = LocalizationStore(userDefaults: env.defaults)
+        loc.language = .english
+        let documentID = env.documentID
+        let shell = NativeDocumentShellView(
+            route: open.route, nativeOpen: open, viewModel: env.model, reach: .restricted,
+            serverOrigin: "https://docs.example.org", childrenCache: env.model.childrenCache, linkRole: nil,
+            initialIsFavorite: false, pinRow: nil, isOffline: false, onDeleted: nil, onOpenDocument: nil,
+            onCreatedDocument: nil,
+            makeInlinePickerSource: {
+                NativeInlinePickerSource(
+                    canInsertPageLink: { false }, pageLinkCandidates: { [] }, excludedDocumentID: documentID,
+                    onRecordDocumentTitle: { _, _ in }, canMention: { false }, mentionState: { .idle },
+                    requestMentions: { _ in })
+            },
+            onReopenAfterUndo: {}, copyTextToPasteboard: { _ in })
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: NavigationStack { shell }
+                .environment(loc)
+                .environment(AppearanceStore(userDefaults: env.defaults))
+                .environment(ThemeStore(userDefaults: env.defaults))
+                .environment(AttachmentLoader.inert()))
+        window.isHidden = false
+        return window
     }
 
     private func seedState() -> Data { BlockNoteYjs.encode(Self.seedBlocks(), clientID: Self.seedClientID) }

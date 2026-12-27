@@ -165,8 +165,8 @@ spell whole (an opaque/rich block) gets a deterministic lossy shadow — the blo
 Markdown can spell, in order, and nothing for the rest (or every block's plain
 text, when even that subset cannot be rendered). That shadow is only a
 fingerprint, a display/search string for confirmed saves, and never sent as content or
-used as a reason to drop a replica draft (the sync pass keeps such a
-draft and its unsent outbox, asking the user rather than discarding). Because a lossy
+used as a reason to drop a replica draft (the sync pass sends such a
+draft's unsent outbox rather than discarding it). Because a lossy
 shadow usually differs from the server's export, rule 1 (our own last push) may not recognise a
 later replay of such a document, which may then say that changes made elsewhere were added
 when they were the user's own. A manual retry
@@ -557,7 +557,7 @@ revalidation finds a newer server copy while the user is viewing **clean**
 content, the fresh body is **installed directly**: there is
 no local work to protect, so remote edits simply appear. A revalidation that lands
 while the native editor holds unsaved work caches the body silently and leaves the
-edits untouched; a diverged server records a conflict rather than overwriting it.
+edits untouched; the next save merges into a diverged server (see *Conflict hold*).
 
 As a direct consequence, previously-opened documents become **readable offline**
 for the first time, and the editor's offline chrome is gated on an actual local
@@ -993,8 +993,8 @@ including the invariant that a conflict is only recorded with no save in flight,
 `syncPendingDrafts()` is the repeatable funnel for the reconnect, foreground and launch
 triggers (`recoverDrafts()` is the once-per-process launch wrapper). An overlapping
 trigger is coalesced, not dropped. It skips a `.failed` draft (the user's retry owns it),
-records a conflict for a `.pendingSync` draft beyond the clock window and for a legacy
-baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
+records a conflict for a diverged `.pendingSync` draft (a classic one, or one renamed on both
+sides) and for a legacy baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
 than deleting it. A baseline-carrying draft is never silently discarded.
 
 #### Subpages

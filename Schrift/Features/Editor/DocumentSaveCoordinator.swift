@@ -5273,14 +5273,15 @@ final class DocumentSaveCoordinator {
                         adoptServerTitle(documentID: draft.documentID, title: title)
                         replayed = draftStore.draft(for: draft.documentID) ?? draft
                     }
-                    if evidence == .mergesWithServer, !hasMergedNotice(documentID: draft.documentID) {
-                        mergedNotices[draft.documentID] = false
-                    }
                     try enqueueReplica(
                         adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope),
                         title: title, baseline: baseline,
                         titleEdited: shouldSendTitle,
                         resetRetryBackoff: false)
+                    // Settled by each replay, so a merge that never landed leaves no mark behind.
+                    if !hasMergedNotice(documentID: draft.documentID) {
+                        mergedNotices[draft.documentID] = evidence == .mergesWithServer ? false : nil
+                    }
                 } else {
                     enqueue(
                         documentID: draft.documentID, title: title, markdown: draft.markdown, baseline: baseline)
@@ -6302,8 +6303,8 @@ final class DocumentSaveCoordinator {
         if let observed, !contentLanded, owner == signedInSession.userID,
             let draft = draftStore.draft(for: documentID, owner: owner)
         {
-            // A **body-only** conflict check — it acts on `.conflict`/`.discardServerWins` and
-            // does nothing on `.push`. The observed copy carries no title, so `serverTitle` is
+            // A **body-only** conflict check — it acts on `.conflict`/`.discardServerWins` (a
+            // classic draft only: a replica draft merges) and does nothing on `.push`. The observed copy carries no title, so `serverTitle` is
             // nil (unknown): the title rule stays inert and cannot turn a body `.push` into a
             // title `.conflict` here. Detection of a *title* divergence is the editor's job, on
             // a fetch that actually carries the server's title.

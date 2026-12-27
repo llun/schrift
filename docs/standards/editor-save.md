@@ -1473,7 +1473,8 @@ markdown write endpoint**. Understand this before touching the save path:
   about*.** A replica save sends Yjs updates, so `draftSyncDecision(mergesBody: true)` pushes
   on `.mergesWithServer` and `hasMergedNotice` drives one toast after the text lands. That
   evidence says nothing about content: never release a recorded conflict on it. Two different
-  renames, and any classic draft (whose save overwrites), still conflict. `.conflict` records a `SyncConflict` (the server's
+  renames, and any classic draft (whose save overwrites), still conflict.
+- **A recorded conflict holds every save.** `.conflict` records a `SyncConflict` (the server's
   `updated_at` only — no server markdown, so "keep the server" must re-fetch), which
   makes `enqueue` **hold** the push: it writes the draft and the queued slot but starts
   no save, so an autosave can never overwrite the conflicting server copy unasked. Both

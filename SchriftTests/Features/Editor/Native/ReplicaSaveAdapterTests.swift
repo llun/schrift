@@ -916,7 +916,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let log = RequestRecorder()
         stub(log: log, bodyError: URLError(.notConnectedToInternet))
         // No baseline: rule 3's clock tolerance is the only body rule left, and
-        // a server that moved on answers `.discardServerWins`.
+        // a server that moved on is merged into.
         try f.coordinator.enqueueReplica(adapter: f.adapter, title: "Doc")
         await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
         let draft = try XCTUnwrap(f.drafts.draft(for: documentID))
