@@ -17,6 +17,8 @@ struct OptionsSheetView: View {
     /// Called when the link reached the pasteboard, so the presenter can
     /// confirm it after this sheet closes.
     var onLinkCopied: (() -> Void)? = nil
+    /// Called with the copy the server made, so the presenter opens it once this sheet closes.
+    var onDuplicated: (@MainActor (Document) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(LocalizationStore.self) private var loc
@@ -32,6 +34,7 @@ struct OptionsSheetView: View {
         signedInUser: SignedInUserStore = SignedInUserStore(),
         availability: OnlineAvailability = OnlineAvailability(),
         onLinkCopied: (() -> Void)? = nil,
+        onDuplicated: (@MainActor (Document) -> Void)? = nil,
         onShare: (() -> Void)? = nil,
         onOutline: (() -> Void)? = nil,
         onDeleted: ((_ queued: Bool) -> Void)? = nil
@@ -40,6 +43,7 @@ struct OptionsSheetView: View {
         self.availability = availability
         self.shareURL = shareURL
         self.onLinkCopied = onLinkCopied
+        self.onDuplicated = onDuplicated
         self.onShare = onShare
         self.onOutline = onOutline
         self.onDeleted = onDeleted
@@ -93,7 +97,11 @@ struct OptionsSheetView: View {
                     dismiss()
                     onDeleted?(queued)
                 },
-                onMoved: { dismiss() }
+                onMoved: { dismiss() },
+                onDuplicated: { copy in
+                    dismiss()
+                    onDuplicated?(copy)
+                }
             ))
     }
 
@@ -145,10 +153,38 @@ struct OptionsSheetView: View {
             )
             .disabled(!action.isEnabled)
             .accessibilityHint(action.isEnabled ? "" : loc[.move_offline_explanation])
+        case .duplicate:
+            ListRow(
+                icon: .content_copy, title: loc[.options_duplicate],
+                subtitle: action.isEnabled ? nil : loc[.options_duplicate_offline_explanation],
+                value: viewModel.isDuplicating ? loc[.options_duplicate_in_progress] : nil,
+                showsChevron: action.isEnabled,
+                action: { requestDuplicate() }
+            )
+            .disabled(!action.isEnabled || viewModel.isDuplicating)
+            .accessibilityHint(action.isEnabled ? "" : loc[.options_duplicate_offline_explanation])
         case .delete:
             ListRow(
                 icon: .delete, title: loc[.options_delete_document], isDestructive: true,
                 action: { presentations.isConfirmingDelete = true })
+        }
+    }
+
+    /// A page with sub-pages asks which of them to take; one without them is copied on the tap.
+    private func requestDuplicate() {
+        guard !viewModel.isDuplicating else { return }
+        if viewModel.hasServerSubpages {
+            presentations.isConfirmingDuplicate = true
+            return
+        }
+        Task {
+            await viewModel.duplicate(withDescendants: false, isOffline: availability.isOffline)
+            // A failure stays here, in the sheet's own error slot, so the row is still there to
+            // try again.
+            if let copy = viewModel.duplicatedDocument {
+                dismiss()
+                onDuplicated?(copy)
+            }
         }
     }
 

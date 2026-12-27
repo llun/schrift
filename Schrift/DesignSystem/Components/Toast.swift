@@ -5,24 +5,42 @@ import SwiftUI
 ///
 /// One of the handoff's four feedback registers, and the narrowest: a toast
 /// only ever *confirms*, never asks or warns. Anything the user must act on is
-/// an alert, anything persistent is a callout or a banner. It carries no
-/// button, because a message you must dismiss is not transient.
+/// an alert, anything persistent is a callout or a banner. Its optional action
+/// is the one exception, and it is still only a confirmation: the thing already
+/// happened, and the button merely goes there.
 ///
 /// Presented with `.toast(_:)` rather than constructed directly.
 struct Toast: View {
     @Environment(\.docsTheme) private var theme
     let message: String
+    var actionLabel: String? = nil
+    var action: (@MainActor () -> Void)? = nil
 
     var body: some View {
-        Text(message)
-            .font(DocsFont.footnote.weight(.semibold))
-            .foregroundStyle(theme.colors.textPrimary)
-            .padding(.horizontal, DocsSpacing.spaceBase)
-            .padding(.vertical, DocsSpacing.spaceSM)
-            // Floats over content, so it is glass — same rule as the editor's
-            // formatting bar.
-            .glassEffect(.regular, in: Capsule())
-            .accessibilityAddTraits(.isStaticText)
+        HStack(spacing: DocsSpacing.spaceSM) {
+            Text(message)
+                .font(DocsFont.footnote.weight(.semibold))
+                .foregroundStyle(theme.colors.textPrimary)
+            if let actionLabel, let action {
+                // A closure literal, not the stored value: it inherits this view's isolation,
+                // where handing over a `@MainActor` function as `() -> Void` does not.
+                Button(actionLabel) { action() }
+                    .font(DocsFont.footnote.weight(.semibold))
+                    .foregroundStyle(theme.colors.textBrand)
+                    // A 44 pt target inside a pill that is shorter than that.
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+        .padding(.horizontal, DocsSpacing.spaceBase)
+        .padding(.vertical, action == nil ? DocsSpacing.spaceSM : DocsSpacing.space3xs)
+        // Floats over content, so it is glass — same rule as the editor's
+        // formatting bar.
+        .glassEffect(.regular, in: Capsule())
+        // The button is the only thing here to reach, and a container that swallowed it would
+        // make a toast nobody can act on.
+        .accessibilityElement(children: action == nil ? .combine : .contain)
+        .accessibilityAddTraits(action == nil ? .isStaticText : [])
     }
 }
 
@@ -34,10 +52,19 @@ struct Toast: View {
 struct ToastMessage: Equatable, Identifiable {
     let id = UUID()
     let text: String
+    /// A toast that offers to go somewhere keeps itself on screen long enough to press.
+    var actionLabel: String? = nil
+    var action: (@MainActor () -> Void)? = nil
 
-    init(_ text: String) {
+    init(_ text: String, actionLabel: String? = nil, action: (@MainActor () -> Void)? = nil) {
         self.text = text
+        self.actionLabel = actionLabel
+        self.action = action
     }
+
+    /// Identity, not contents: every toast is a new presentation, even when it repeats the last
+    /// one's words.
+    static func == (lhs: ToastMessage, rhs: ToastMessage) -> Bool { lhs.id == rhs.id }
 }
 
 extension View {
@@ -61,8 +88,10 @@ private struct ToastPresenter: ViewModifier {
     let bottomInset: CGFloat
 
     /// Long enough to read four or five words, short enough not to sit in the
-    /// way. The handoff specifies ~2s.
-    private static let duration: Duration = .seconds(2)
+    /// way. The handoff specifies ~2s; a toast with an action has to wait for the finger.
+    private static func duration(hasAction: Bool) -> Duration {
+        hasAction ? .seconds(5) : .seconds(2)
+    }
 
     func body(content: Content) -> some View {
         content
@@ -72,22 +101,24 @@ private struct ToastPresenter: ViewModifier {
                 // already gone when it is removed, so neither would animate.
                 ZStack {
                     if let message {
-                        Toast(message: message.text)
-                            .padding(.bottom, DocsSpacing.spaceLG + bottomInset)
-                            // Slides up normally; under Reduce Motion it only crossfades.
-                            .transition(DocsMotion.toastTransition(reduceMotion: reduceMotion))
-                            .id(message.id)
-                            .task(id: message.id) {
-                                // Spoken, not just labelled: the toast dismisses
-                                // itself in two seconds and never takes focus, so a
-                                // VoiceOver user would otherwise never learn the
-                                // copy happened at all. Re-posted per message id, so
-                                // a repeated copy is announced again.
-                                AccessibilityNotification.Announcement(message.text).post()
-                                try? await Task.sleep(for: Self.duration)
-                                guard !Task.isCancelled else { return }
-                                self.message = nil
-                            }
+                        Toast(
+                            message: message.text, actionLabel: message.actionLabel, action: message.action
+                        )
+                        .padding(.bottom, DocsSpacing.spaceLG + bottomInset)
+                        // Slides up normally; under Reduce Motion it only crossfades.
+                        .transition(DocsMotion.toastTransition(reduceMotion: reduceMotion))
+                        .id(message.id)
+                        .task(id: message.id) {
+                            // Spoken, not just labelled: the toast dismisses
+                            // itself in two seconds and never takes focus, so a
+                            // VoiceOver user would otherwise never learn the
+                            // copy happened at all. Re-posted per message id, so
+                            // a repeated copy is announced again.
+                            AccessibilityNotification.Announcement(message.text).post()
+                            try? await Task.sleep(for: Self.duration(hasAction: message.action != nil))
+                            guard !Task.isCancelled else { return }
+                            self.message = nil
+                        }
                     }
                 }
                 .animation(DocsMotion.toastAnimation(reduceMotion: reduceMotion), value: message?.id)

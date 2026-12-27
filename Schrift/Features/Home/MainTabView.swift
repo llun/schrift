@@ -121,6 +121,7 @@ struct MainTabView: View {
     @State private var sharedViewModel: SharedViewModel
     @State private var profileViewModel: ProfileViewModel
     @State private var attachmentsViewModel: AttachmentsViewModel
+    @State private var recentlyDeletedViewModel: RecentlyDeletedViewModel
     @State private var offlineDownloader: OfflineDownloader
 
     init(
@@ -162,6 +163,10 @@ struct MainTabView: View {
                 isPendingDelete: { [saveCoordinator = viewModel.saveCoordinator, user = viewModel.signedInUser] in
                     saveCoordinator.isListablePendingDelete(documentID: $0, currentUserID: user.userID)
                 }))
+        _recentlyDeletedViewModel = State(
+            initialValue: RecentlyDeletedViewModel(
+                client: viewModel.client, availability: viewModel.availability,
+                saveCoordinator: viewModel.saveCoordinator))
         _offlineDownloader = State(
             initialValue: OfflineDownloader(
                 client: viewModel.client, saveCoordinator: viewModel.saveCoordinator,
@@ -406,7 +411,21 @@ struct MainTabView: View {
             AttachmentsScreen(
                 viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
                 signInGeneration: signInGeneration)
+        case .recentlyDeleted:
+            RecentlyDeletedScreen(
+                viewModel: recentlyDeletedViewModel, isOffline: viewModel.availability.isOffline,
+                signInGeneration: signInGeneration,
+                onOpenDocument: openDocumentFromProfile)
         }
+    }
+
+    /// A restored page opens on the Documents tab: Profile's own stack has no editor on it, and
+    /// the page belongs beside its siblings anyway. On the Mac the Settings sheet closes first,
+    /// so the page is not opened under it.
+    private func openDocumentFromProfile(_ document: Document) {
+        showsSettings = false
+        selectedTab = .docs
+        docsPath.append(.document(DocumentEditorRoute(document: document)))
     }
 
     // MARK: - Shared pieces

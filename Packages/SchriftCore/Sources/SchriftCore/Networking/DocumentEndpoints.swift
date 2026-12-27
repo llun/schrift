@@ -131,4 +131,37 @@ extension DocsAPIClient {
         let path = "documents/\(documentID.uuidString.lowercased())/favorite/"
         try await sendVoid(path: path, method: isFavorite ? "POST" : "DELETE", body: nil)
     }
+
+    /// The pages the account owns that were deleted within the server's cutoff. The server
+    /// promises no order, so callers sort.
+    /// `deletedAt` on a row is the earliest deletion among the page and the pages above it.
+    public func deletedDocuments() async throws -> [Document] {
+        try await allDocumentPages(at: "documents/trashbin/")
+    }
+
+    /// 400 when the page is not deleted, or its time is over; 404/403 when it is gone. A page
+    /// whose ancestor is still deleted is restored but unreachable — see `Document.isInTrash`.
+    public func restoreDocument(documentID: UUID) async throws {
+        try await sendVoid(
+            path: "documents/\(documentID.uuidString.lowercased())/restore/", method: "POST", body: nil)
+    }
+
+    /// The server sets the copy's title (already ending in "(copy)") and never copies who the
+    /// page is shared with.
+    public func duplicateDocument(documentID: UUID, withDescendants: Bool) async throws -> Document {
+        let body = try JSONEncoder().encode(
+            DuplicateRequest(withAccesses: false, withDescendants: withDescendants))
+        return try await send(
+            path: "documents/\(documentID.uuidString.lowercased())/duplicate/", method: "POST", body: body)
+    }
+}
+
+private struct DuplicateRequest: Encodable {
+    let withAccesses: Bool
+    let withDescendants: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case withAccesses = "with_accesses"
+        case withDescendants = "with_descendants"
+    }
 }

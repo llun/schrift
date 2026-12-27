@@ -1,0 +1,185 @@
+import XCTest
+
+@testable import Schrift
+@testable import SchriftCore
+
+/// Duplicate: the copy the server makes, and the rule that it is never made from a body the
+/// server has not seen yet.
+@MainActor
+final class OptionsDuplicateTests: XCTestCase {
+    private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!
+    private let documentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+    private let copyID = UUID(uuidString: "22222222-2222-4222-8222-222222222222")!
+    private let signedInUserID = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+
+    private var suiteNames: [String] = []
+    private var directories: [URL] = []
+
+    override func tearDown() async throws {
+        for name in suiteNames { UserDefaults(suiteName: name)?.removePersistentDomain(forName: name) }
+        suiteNames.removeAll()
+        for directory in directories { try? FileManager.default.removeItem(at: directory) }
+        directories.removeAll()
+        MockURLProtocol.reset()
+        try await super.tearDown()
+    }
+
+    private var copyResponse: Data {
+        """
+        {
+            "id": "\(copyID.uuidString.lowercased())",
+            "title": "Plan (copy)",
+            "abilities": {},
+            "link_reach": "restricted",
+            "link_role": "reader",
+            "created_at": "2026-01-15T10:30:00Z",
+            "depth": 1,
+            "numchild": 0,
+            "path": "0002",
+            "updated_at": "2026-01-15T10:30:00Z",
+            "user_role": "owner"
+        }
+        """.data(using: .utf8)!
+    }
+
+    private struct Environment {
+        let client: DocsAPIClient
+        let coordinator: DocumentSaveCoordinator
+        let drafts: PendingDraftStore
+        let viewModel: OptionsViewModel
+    }
+
+    /// Every store on this test's own suite, so nothing lands in the shared domain and a later
+    /// pass cannot issue a genuine request that escapes `MockURLProtocol`.
+    private func makeEnvironment(pinRow: Document? = nil) -> Environment {
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let suiteName = "OptionsDuplicateTests.\(UUID().uuidString)"
+        suiteNames.append(suiteName)
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
+        let replicaDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OptionsDuplicateTests.\(UUID().uuidString)", isDirectory: true)
+        directories.append(replicaDirectory)
+        let coordinator = DocumentSaveCoordinator(
+            client: client, draftStore: drafts,
+            replicaStore: ReplicaStore(
+                directory: replicaDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true),
+                ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(signedInUserID)
+        let viewModel = OptionsViewModel(
+            client: client, documentID: documentID, isFavorite: false, saveCoordinator: coordinator,
+            signedInUser: signedIn, pinRow: pinRow)
+        return Environment(client: client, coordinator: coordinator, drafts: drafts, viewModel: viewModel)
+    }
+
+    private func row(numchild: Int, duplicate: Bool = true) -> Document {
+        var abilities = DocumentAbilities()
+        abilities.update = true
+        abilities.duplicate = duplicate
+        abilities.destroy = true
+        return Document(
+            id: documentID, title: "Plan", abilities: abilities, linkReach: .restricted,
+            linkRole: .reader, isFavorite: false, depth: 1, numchild: numchild, path: "0001",
+            createdAt: .now, updatedAt: .now, userRole: .owner, creator: nil)
+    }
+
+    private func stubCopy(recorder: RequestRecorder = RequestRecorder(), gate: MockURLProtocol.ResponseGate? = nil)
+        -> RequestRecorder
+    {
+        let body = copyResponse
+        MockURLProtocol.stubHandler = { request in
+            recorder.record(request)
+            return .init(statusCode: 201, headers: [:], body: body, error: nil, releasedBy: gate)
+        }
+        return recorder
+    }
+
+    /// The copy opens for reading, so the caller only needs the row the server answered with.
+    func testACopyOfAPageWithoutSubpagesIsMadeOnTheTap() async {
+        let env = makeEnvironment(pinRow: row(numchild: 0))
+        let recorder = stubCopy()
+
+        await env.viewModel.duplicate(withDescendants: false)
+
+        XCTAssertEqual(env.viewModel.duplicatedDocument?.id, copyID)
+        XCTAssertNil(env.viewModel.errorKey)
+        XCTAssertFalse(env.viewModel.isDuplicating)
+        XCTAssertEqual(recorder.count(ofMethod: "POST", urlContaining: "/duplicate/"), 1)
+    }
+
+    func testACopyOfAPageWithSubpagesAsksTheServerForThem() async throws {
+        let env = makeEnvironment(pinRow: row(numchild: 2))
+        XCTAssertTrue(env.viewModel.hasServerSubpages)
+        _ = stubCopy()
+
+        await env.viewModel.duplicate(withDescendants: true)
+
+        let json = try XCTUnwrap(
+            MockURLProtocol.lastRequest.flatMap(bodyData(from:))
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        XCTAssertEqual(json["with_descendants"] as? Bool, true)
+    }
+
+    /// A draft is a body the server does not have. Copying now would silently leave it out of the
+    /// copy, so the copy is refused instead and the sheet says why.
+    func testUnsentEditsBlockTheCopy() async {
+        let env = makeEnvironment()
+        env.drafts.save(
+            PendingDraft(
+                documentID: documentID, title: "Plan", markdown: "Unsent body", updatedAt: .now,
+                ownerUserID: signedInUserID, serverOrigin: "https://docs.example.org"))
+        let recorder = stubCopy()
+
+        await env.viewModel.duplicate(withDescendants: false)
+
+        XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
+        XCTAssertNil(env.viewModel.duplicatedDocument)
+        XCTAssertEqual(recorder.count(ofMethod: "POST"), 0)
+    }
+
+    func testAFailedCopyReportsItAndOpensNothing() async {
+        let env = makeEnvironment()
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 403, headers: [:], body: Data(), error: nil) }
+
+        await env.viewModel.duplicate(withDescendants: false)
+
+        XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate)
+        XCTAssertNil(env.viewModel.duplicatedDocument)
+        XCTAssertFalse(env.viewModel.isDuplicating)
+    }
+
+    /// The row says it is working, so the second tap has nothing to do.
+    func testASecondTapWhileCopyingSendsNothing() async {
+        let env = makeEnvironment()
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        _ = stubCopy(recorder: recorder, gate: gate)
+
+        let first = Task { await env.viewModel.duplicate(withDescendants: false) }
+        await waitUntil { env.viewModel.isDuplicating }
+        await env.viewModel.duplicate(withDescendants: false)
+        gate.open()
+        await first.value
+
+        XCTAssertEqual(recorder.count(ofMethod: "POST"), 1)
+    }
+
+    /// The row is disabled offline, and nothing is queued for a later replay either: a copy is a
+    /// single request the server makes now, or not at all.
+    func testOfflineCopiesNothing() async {
+        let env = makeEnvironment()
+        let recorder = stubCopy()
+
+        await env.viewModel.duplicate(withDescendants: false, isOffline: true)
+
+        XCTAssertEqual(recorder.count(ofMethod: "POST"), 0)
+        XCTAssertNil(env.viewModel.duplicatedDocument)
+        XCTAssertNil(env.viewModel.errorKey)
+    }
+}

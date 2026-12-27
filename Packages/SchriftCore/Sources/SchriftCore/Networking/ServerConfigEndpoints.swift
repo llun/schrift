@@ -13,9 +13,18 @@ public struct ServerConfig: Codable, Equatable, Sendable {
     /// The backend's `DOCUMENT_IMAGE_MAX_SIZE` (snake_case-converted): the upload cap this
     /// deployment enforces, in bytes. Nil when it does not advertise one.
     public let documentImageMaxSize: Int?
+    /// The backend's `TRASHBIN_CUTOFF_DAYS`: how long a deleted page stays restorable. Nil when
+    /// it does not advertise one.
+    public let trashbinCutoffDays: Int?
 
     /// The Docs default when a deployment does not advertise `DOCUMENT_IMAGE_MAX_SIZE`.
     public static let defaultDocumentImageMaxSize = 10 * 1024 * 1024
+
+    /// The Docs default when a deployment does not advertise `TRASHBIN_CUTOFF_DAYS`.
+    public static let defaultTrashbinCutoffDays = 30
+
+    /// How many days a deleted page stays restorable on this server.
+    public var trashbinCutoff: Int { trashbinCutoffDays ?? Self.defaultTrashbinCutoffDays }
 
     /// Convenience alias for the Profile row.
     public var version: String? { releaseVersion }
@@ -60,10 +69,14 @@ public struct ServerConfig: Codable, Equatable, Sendable {
         return components[components.count - 1]
     }
 
-    init(releaseVersion: String? = nil, collaborationWsUrl: String? = nil, documentImageMaxSize: Int? = nil) {
+    init(
+        releaseVersion: String? = nil, collaborationWsUrl: String? = nil, documentImageMaxSize: Int? = nil,
+        trashbinCutoffDays: Int? = nil
+    ) {
         self.releaseVersion = releaseVersion
         self.collaborationWsUrl = collaborationWsUrl
         self.documentImageMaxSize = documentImageMaxSize
+        self.trashbinCutoffDays = trashbinCutoffDays
     }
 }
 

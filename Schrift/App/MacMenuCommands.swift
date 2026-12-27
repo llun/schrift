@@ -135,6 +135,8 @@ struct MacMenuCommands: Commands {
                 .disabled(!enabled(.pin))
             Button(loc[.options_move]) { documentActions?.run(.move) }
                 .disabled(!enabled(.move))
+            Button(loc[.options_duplicate]) { documentActions?.run(.duplicate) }
+                .disabled(!enabled(.duplicate))
             Button(loc[.options_delete_document], role: .destructive) { documentActions?.run(.delete) }
                 .disabled(!enabled(.delete))
         }

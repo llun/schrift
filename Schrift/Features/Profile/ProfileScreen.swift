@@ -222,6 +222,19 @@ struct ProfileScreen: View {
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("profile.attachments")
+            // Unlike Attachments this list lives on the server, so offline it stays in place and
+            // says why it cannot be opened — the same rule Options' Move follows.
+            pageRow(.recentlyDeleted) {
+                ListRow(
+                    icon: .delete, title: loc[.profile_recently_deleted],
+                    subtitle: isOfflineOrForced ? loc[.recently_deleted_offline_explanation] : nil,
+                    showsChevron: !isOfflineOrForced
+                )
+                .contentShape(Rectangle())
+            }
+            .disabled(isOfflineOrForced)
+            .accessibilityHint(isOfflineOrForced ? loc[.recently_deleted_offline_explanation] : "")
+            .accessibilityIdentifier("profile.recentlyDeleted")
             if holdsUnreadableDrafts {
                 ListRow(
                     icon: .history, title: loc[.profile_recover_drafts],
