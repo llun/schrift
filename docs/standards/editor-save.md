@@ -1446,7 +1446,7 @@ markdown write endpoint**. Understand this before touching the save path:
   lost until the next foreground cycle). Because it now runs on documents the user is
   *looking at*, three things follow: it **skips a `.failed` draft** (a retry candidate
   whose "Couldn't save" affordance is on screen); a beyond-window **`.pendingSync`** draft
-  is never discarded but **recorded as a conflict** (skipping it silently stranded it —
+  is never discarded: a native one is merged, a classic one **recorded as a conflict** (skipping it silently stranded it —
   never pushed, never discarded, no pill, so the only escape was a retry tap that
   overwrote the newer server copy unasked); and a stale **legacy** (baseline-less) draft
   is never deleted by `runSyncPass` — `.discardServerWins` records a conflict on both
@@ -1753,8 +1753,8 @@ markdown write endpoint**. Understand this before touching the save path:
      is why it outranks the offline wording. **Waiting drafts are never discarded
      automatically.** A draft whose save failed *this* session or is queued for
      sync is owned by the on-screen retry/pending affordance, so `syncPendingDrafts`
-     skips a `.failed` draft and records a conflict rather than discarding a
-     beyond-window `.pendingSync` one. The comparison mixes clocks —
+     skips a `.failed` draft and merges (native) or records a conflict (classic) rather than
+     discarding a beyond-window `.pendingSync` one. The comparison mixes clocks —
      `draft.updatedAt` is the device's, `formatted.updatedAt` the server's **last
      write** — so a slow device shrinks the window from the draft's side, and even
      the user's own partially-landed save (content PATCH applied, title PATCH

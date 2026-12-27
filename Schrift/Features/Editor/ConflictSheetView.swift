@@ -25,7 +25,7 @@ struct IdentifiedSyncConflict: Identifiable {
 
 /// The sync-conflict resolution sheet. Presented when a document changed on the server
 /// while the user's offline edits were queued, and the two cannot simply be combined: both
-/// sides renamed it, or the queued save would overwrite the server's text.
+/// sides may have renamed it, or the queued save would overwrite the server's text.
 ///
 /// Flat, boxless `SheetHeader` chrome per the design system (see `docs/standards/design-system.md`): the
 /// two choices are `ListRow`s drawn directly on `theme.colors.surfacePage`, no

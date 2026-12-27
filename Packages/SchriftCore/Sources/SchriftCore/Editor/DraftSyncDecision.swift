@@ -63,9 +63,10 @@ public struct DraftBaseline: Codable, Equatable, Sendable {
     }
 }
 
-/// *Why* a replay is safe. The distinction is load-bearing: three of the four rules prove
-/// something about **content** (the server holds our body, or ours descends from it), but rule
-/// 3 proves nothing at all — it only says the draft's *client* clock is within tolerance of the
+/// *Why* a replay is safe. The distinction is load-bearing: rules 0 to 2 prove
+/// something about **content** (the server holds our body, or ours descends from it).
+/// `mergesWithServer` proves only that the save cannot overwrite. Rule 3
+/// proves nothing at all — it only says the draft's *client* clock is within tolerance of the
 /// server's `updated_at`. Releasing an already-surfaced conflict on that basis pushed a full
 /// overwrite over the co-author with no prompt, because the user typing *after* the conflict
 /// landed bumps the draft's clock past the server's and rule 3 then starts answering `.push`.
@@ -86,7 +87,7 @@ public enum PushEvidence: Equatable, Sendable {
 
 /// What to do with a queued draft when reconciling it against the current server copy.
 public enum DraftSyncDecision: Equatable {
-    /// Replay the draft over the server (full-overwrite save), PATCHing `title`, and *why*
+    /// Replay the draft (a full-overwrite save, or a merging one for a replica draft), PATCHing `title`, and *why*
     /// that replay is safe (`evidence`).
     ///
     /// The title is part of the decision — not the caller's to choose — because a save

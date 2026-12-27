@@ -5278,7 +5278,7 @@ final class DocumentSaveCoordinator {
                         title: title, baseline: baseline,
                         titleEdited: shouldSendTitle,
                         resetRetryBackoff: false)
-                    // Settled by each replay, so a merge that never landed leaves no mark behind.
+                    // Settled again by each replay, for a merge that has not landed yet.
                     if !hasMergedNotice(documentID: draft.documentID) {
                         mergedNotices[draft.documentID] = evidence == .mergesWithServer ? false : nil
                     }
@@ -6304,8 +6304,8 @@ final class DocumentSaveCoordinator {
             let draft = draftStore.draft(for: documentID, owner: owner)
         {
             // A **body-only** conflict check — it acts on `.conflict`/`.discardServerWins` (a
-            // classic draft only: a replica draft merges) and does nothing on `.push`. The observed copy carries no title, so `serverTitle` is
-            // nil (unknown): the title rule stays inert and cannot turn a body `.push` into a
+            // classic draft only: a replica draft merges) and does nothing on `.push`. The
+            // observed copy carries no title, so `serverTitle` is nil (unknown): the title rule stays inert and cannot turn a body `.push` into a
             // title `.conflict` here. Detection of a *title* divergence is the editor's job, on
             // a fetch that actually carries the server's title.
             switch draftSyncDecision(
