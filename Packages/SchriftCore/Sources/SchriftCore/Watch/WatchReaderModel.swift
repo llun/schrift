@@ -1,20 +1,69 @@
 import Foundation
 
 /// The localized words a reader line needs that are not document content: the
-/// fallback names for an image or attachment with no alt/name, and the two
-/// checklist states VoiceOver announces.
+/// fallback names for an image or attachment with no alt/name, the two
+/// checklist states VoiceOver announces, the pending-tick marker and the
+/// read-only hint for checklists that cannot be ticked on the watch.
 public struct WatchReaderLabels: Sendable {
     public let image: String
     public let attachment: String
     public let checked: String
     public let unchecked: String
+    public let pending: String
+    public let readOnly: String
 
-    public init(image: String, attachment: String, checked: String, unchecked: String) {
+    public init(
+        image: String, attachment: String, checked: String, unchecked: String,
+        pending: String, readOnly: String
+    ) {
         self.image = image
         self.attachment = attachment
         self.checked = checked
         self.unchecked = unchecked
+        self.pending = pending
+        self.readOnly = readOnly
     }
+}
+
+/// Visual and VoiceOver state for one checklist row in the watch reader.
+public struct WatchChecklistPresentation: Equatable, Sendable {
+    public enum CheckboxStyle: Equatable, Sendable {
+        /// Tickable checked box: accent colour (`WatchPalette.glyph`).
+        case interactiveChecked
+        /// Tickable unchecked box: secondary ink (`WatchPalette.age`).
+        case interactiveUnchecked
+        /// Read-only checked box: quieter ink (`WatchPalette.age`, no accent).
+        case readOnlyChecked
+        /// Read-only unchecked box: dimmer quieter ink, distinct from both a
+        /// tickable unchecked box and a read-only checked box.
+        case readOnlyUnchecked
+    }
+
+    public let checkboxStyle: CheckboxStyle
+    public let accessibilityLabel: String
+}
+
+/// Decides how one checklist row looks and speaks to VoiceOver on the watch.
+public func watchChecklistPresentation(
+    text: String,
+    checked: Bool,
+    canTick: Bool,
+    isPending: Bool,
+    labels: WatchReaderLabels
+) -> WatchChecklistPresentation {
+    let state = checked ? labels.checked : labels.unchecked
+    let suffix = !canTick ? ", \(labels.readOnly)" : isPending ? ", \(labels.pending)" : ""
+    let label = "\(text), \(state)\(suffix)"
+    let checkboxStyle: WatchChecklistPresentation.CheckboxStyle =
+        switch (canTick, checked) {
+        case (true, true): .interactiveChecked
+        case (true, false): .interactiveUnchecked
+        case (false, true): .readOnlyChecked
+        case (false, false): .readOnlyUnchecked
+        }
+    return WatchChecklistPresentation(
+        checkboxStyle: checkboxStyle,
+        accessibilityLabel: label)
 }
 
 /// One line the watch reader draws, derived from an `EditorBlock`. The view only
