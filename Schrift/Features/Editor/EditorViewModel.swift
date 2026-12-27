@@ -1052,9 +1052,10 @@ final class EditorViewModel {
         initialTitleFocusPending = false
     }
 
-    /// Account-scoped page candidates (`subpages`, signed-in Home lists, and their
-    /// cached children) for the native `[[` and slash `"Link a page"` pickers,
-    /// excluding this document and pending creates/deletes.
+    /// Account-scoped page candidates (`subpages`, signed-in Home lists, their
+    /// cached children, and the signed-in account's downloaded offline library)
+    /// for the native `[[` and slash `"Link a page"` pickers, excluding this
+    /// document and pending creates/deletes, without duplicates.
     func nativePageLinkCandidates() -> [Document] {
         filterAvailablePageLinkCandidates(cached: accountScopedCachedDocuments()).filter { $0.id != documentID }
     }
@@ -1062,14 +1063,19 @@ final class EditorViewModel {
     private func accountScopedCachedDocuments() -> [Document] {
         let homeLists = signedInUser.userID.map { listCache.documents(fetchedFor: $0) } ?? []
         let parents = Set([documentID] + (subpages ?? []).map(\.id) + homeLists.map(\.id))
-        return homeLists + childrenCache.children(ofParents: parents)
+        let downloaded = signedInUser.userID == nil ? [] : (contentCache.offlineLibrary?.pages ?? [])
+        return homeLists + childrenCache.children(ofParents: parents) + downloaded
     }
 
     private func filterAvailablePageLinkCandidates(cached: [Document]) -> [Document] {
         // `subpages` is live state, so it is merged on every read rather than memoized, and
-        // first: it is the freshest copy of the documents it holds.
+        // first: it is the freshest copy of the documents it holds. First copy wins per id,
+        // so fresher list rows beat the offline library snapshot without duplicates.
+        var seen = Set<UUID>()
         return ((subpages ?? []) + cached).filter {
-            !saveCoordinator.isPendingCreate(documentID: $0.id) && !saveCoordinator.isPendingDelete(documentID: $0.id)
+            !saveCoordinator.isPendingCreate(documentID: $0.id)
+                && !saveCoordinator.isPendingDelete(documentID: $0.id)
+                && seen.insert($0.id).inserted
         }
     }
 
@@ -1087,9 +1093,12 @@ final class EditorViewModel {
         let recordedTitlesRevision: Int
         let listCacheRevision: UInt64
         let childrenCacheRevision: UInt64
+        let offlineLibraryRevision: UInt64
     }
 
     var documentTitleVersion: DocumentTitleVersion {
+        // Observed only, so a finished download reaches this view: the revisions below are not.
+        _ = saveCoordinator.contentCacheWrites
         _ = DocumentListCacheObserver.shared.revision
         return DocumentTitleVersion(
             documentTitle: title,
@@ -1097,7 +1106,8 @@ final class EditorViewModel {
             signedInUserID: signedInUserID,
             recordedTitlesRevision: recordedNativeDocumentTitlesRevision,
             listCacheRevision: DocumentCacheStore.changeRevision,
-            childrenCacheRevision: DocumentChildrenCacheStore.changeRevision)
+            childrenCacheRevision: DocumentChildrenCacheStore.changeRevision,
+            offlineLibraryRevision: DocumentContentCacheStore.offlineLibraryRevision)
     }
 
     /// Primes an in-memory title for a page picked in the native `[[` or slash
@@ -1114,7 +1124,8 @@ final class EditorViewModel {
     }
 
     /// Cached title for a linked document within this account's known scope
-    /// (current document, subpages, signed-in Home lists, and their cached children).
+    /// (current document, subpages, signed-in Home lists, their cached children,
+    /// and the signed-in account's downloaded offline library).
     func cachedDocumentTitle(for targetID: UUID) -> String? {
         if targetID == documentID { return title.isEmpty ? nil : title }
         if let subpage = subpages?.first(where: { $0.id == targetID }),
@@ -1131,6 +1142,12 @@ final class EditorViewModel {
         let parents = Set([documentID] + (subpages ?? []).map(\.id) + homeLists.map(\.id))
         if let child = childrenCache.children(ofParents: parents).first(where: { $0.id == targetID }),
             let title = child.title, !title.isEmpty
+        {
+            return title
+        }
+        if signedInUser.userID != nil,
+            let downloaded = contentCache.offlineLibrary?.pages.first(where: { $0.id == targetID }),
+            let title = downloaded.title, !title.isEmpty
         {
             return title
         }

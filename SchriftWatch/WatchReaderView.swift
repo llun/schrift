@@ -52,7 +52,9 @@ struct WatchReaderView: View {
             image: localization[.editor_image_a11y],
             attachment: localization[.watch_reader_attachment],
             checked: localization[.editor_checklist_state_done_a11y],
-            unchecked: localization[.editor_checklist_state_not_done_a11y])
+            unchecked: localization[.editor_checklist_state_not_done_a11y],
+            pending: localization[.watch_reader_pending],
+            readOnlyHint: localization[.watch_reader_checklist_read_only])
     }
 
     private var syncedText: String {
@@ -144,23 +146,26 @@ struct WatchReaderView: View {
     /// A checklist line: tappable across the whole row when the iPhone holds a
     /// replica it can write, so a tap flips the shown state at once and queues the
     /// tick; a pending tick shows a small schedule glyph and says so to VoiceOver.
-    /// A done item is struck through.
+    /// A row that cannot be ticked draws a quieter box, is not a button, and tells
+    /// VoiceOver it is read-only. A done item is struck through.
     @ViewBuilder
     private func checklistLine(_ parsed: WatchParsedLine, checked: Bool, itemCount: Int) -> some View {
         let text = parsed.spokenText
         let ordinal = parsed.checklistOrdinal
-        let pending = ordinal.flatMap { pendingTick(ordinal: $0, text: text) }
+        let tickTarget: (ordinal: Int, owner: UUID)? =
+            document?.canTick == true
+            ? ordinal.flatMap { ord in store.snapshot?.ownerUserID.map { (ord, $0) } }
+            : nil
+        let pending = tickTarget.flatMap { pendingTick(ordinal: $0.ordinal, text: text) }
         let shown = pending?.checked ?? checked
-        let state = shown ? labels.checked : labels.unchecked
-        let label =
-            "\(text), \(state)"
-            + (pending == nil ? "" : ", \(localization[.watch_reader_pending])")
+        let presentation = watchChecklistPresentation(
+            text: text, checked: shown, canTick: tickTarget != nil, isPending: pending != nil, labels: labels)
         let row = HStack(alignment: .firstTextBaseline, spacing: 4) {
             WatchGlyph(
                 codepoint: shown ? WatchGlyph.checkBox : WatchGlyph.checkBoxOutlineBlank,
                 size: 18, scales: true
             )
-            .foregroundStyle(shown ? WatchPalette.glyph : WatchPalette.age)
+            .foregroundStyle(checkboxColor(for: presentation.checkboxStyle))
             Text(parsed.attributedText)
                 .font(.body)
                 .foregroundStyle(WatchPalette.title)
@@ -173,19 +178,31 @@ struct WatchReaderView: View {
         // The whole row is the target, not just the box and the words.
         .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        if document?.canTick == true, let ordinal, let owner = store.snapshot?.ownerUserID {
+        if let tickTarget {
             WatchChecklistRow(
                 action: {
                     store.addTick(
                         WatchTick(
-                            id: UUID(), documentID: documentID, ownerUserID: owner, ordinal: ordinal,
-                            text: text, itemCount: itemCount, checked: !shown, madeAt: Date()))
+                            id: UUID(), documentID: documentID, ownerUserID: tickTarget.owner,
+                            ordinal: tickTarget.ordinal, text: text, itemCount: itemCount, checked: !shown,
+                            madeAt: Date()))
                 },
-                content: { row })
+                content: { row }
+            )
+            .accessibilityLabel(presentation.accessibilityLabel)
         } else {
             row
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(presentation.accessibilityLabel)
+                .accessibilityHint(presentation.accessibilityHint ?? "")
+        }
+    }
+
+    private func checkboxColor(for style: WatchChecklistPresentation.CheckboxStyle) -> Color {
+        switch style {
+        case .interactiveChecked: WatchPalette.glyph
+        case .interactiveUnchecked, .readOnlyChecked: WatchPalette.age
+        case .readOnlyUnchecked: WatchPalette.age.opacity(0.6)
         }
     }
 

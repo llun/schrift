@@ -599,4 +599,31 @@ final class OfflineDownloaderTests: XCTestCase {
         await waitUntil { self.isDone(downloader) }
         XCTAssertNil(try coordinator.replicaStore.restore(for: scope))
     }
+
+    func testRefreshingAReplicaCompactsOnceCoveredEntriesReachThreshold() async throws {
+        let base = try state(["First words"])
+        let scope = try makeReplica(base)
+        let peer = YDoc(clientID: 77)
+        defer { peer.destroy() }
+        try peer.applyUpdate(YUpdateDecoder.decode(base), origin: .remote)
+        let blocks = NativeBlockProjection.project(peer).blocks
+        let blockID = try XCTUnwrap(blocks.first?.id)
+        let writer = BlockNoteWriter(doc: peer)
+        let threshold = ReplicaSaveAdapter.compactionJournalThreshold
+        for index in 0..<(threshold - 1) {
+            let update = try writer.replaceText(block: blockID, range: index..<index, with: "a")
+            _ = try coordinator.replicaStore.append(
+                update, for: scope, commandID: UUID(), baseRevision: UInt64(index), origin: .remote)
+        }
+        _ = try writer.replaceText(block: blockID, range: 0..<0, with: "Refreshed ")
+        server.setState(5, try YStateEncoder.encodeStateAsUpdate(peer, since: [:]))
+
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+
+        let manifest = try XCTUnwrap(coordinator.replicaStore.manifest(for: scope))
+        XCTAssertTrue(manifest.journal.isEmpty, "refreshReplica should compact once covered segments hit the threshold")
+        XCTAssertTrue(try replicaText(scope).contains("Refreshed "))
+    }
 }

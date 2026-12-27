@@ -96,7 +96,8 @@ actor DocumentReplicaSession {
     }
     private var engine: DocumentEngine
     private var sink: ReplicaPatchSink
-    /// Remote entries journaled since the last compaction (PR09a).
+    /// Covered (non-outbox) journal entries since the last compaction, seeded from
+    /// disk on restore so short read-only visits compact cumulatively.
     private var remoteAppends = 0
     private var history: ReplicaHistory? {
         get { live.history }
@@ -172,7 +173,8 @@ actor DocumentReplicaSession {
     /// `makeReplica` creates the graph (tests pass fixed client ids).
     private init(
         state: Data, updates: [Data], revision: UInt64, store: ReplicaStore?, scope: ReplicaScope?,
-        freshClientID: Bool, interlinkingOrigin: String? = nil, makeReplica: @Sendable () -> YDoc, hooks: Hooks
+        coveredJournalEntries: Int = 0, freshClientID: Bool, interlinkingOrigin: String? = nil,
+        makeReplica: @Sendable () -> YDoc, hooks: Hooks
     ) throws {
         let resolvedOrigin = interlinkingOrigin ?? scope?.serverOrigin
         let seq = NativeEditorDiagnosticsStore.shared.beginSession()
@@ -186,6 +188,7 @@ actor DocumentReplicaSession {
             self.live = LiveReplica(doc: graph.doc)
             self.sink = graph.sink
             self.engine = graph.engine
+            self.remoteAppends = coveredJournalEntries
             self.store = store
             self.scope = scope
             self.interlinkingOrigin = resolvedOrigin
@@ -327,9 +330,10 @@ actor DocumentReplicaSession {
         store: ReplicaStore, scope: ReplicaScope, editable: Bool = false, hooks: Hooks = Hooks()
     ) async throws -> DocumentReplicaSession? {
         guard let restored = try store.restore(for: scope) else { return nil }
+        let covered = max(0, restored.manifest.journal.count - restored.manifest.outbox.count)
         let session = try DocumentReplicaSession(
             state: restored.checkpoint, updates: restored.updates, revision: restored.manifest.revision,
-            store: store, scope: scope, freshClientID: true,
+            store: store, scope: scope, coveredJournalEntries: covered, freshClientID: true,
             makeReplica: { YDoc(clientID: UInt.random(in: 1...UInt(UInt32.max))) }, hooks: hooks)
         if editable { session.mailbox.post(.setWritable(journal(store: store, scope: scope))) }
         return session
@@ -906,6 +910,15 @@ actor DocumentReplicaSession {
         guard let store, let scope, remoteAppends >= ReplicaSaveAdapter.compactionJournalThreshold,
             !engine.nativeWriteFailed
         else { return }
+        guard let manifest = try? store.manifest(for: scope) else {
+            remoteAppends = 0
+            return
+        }
+        let covered = max(0, manifest.journal.count - manifest.outbox.count)
+        guard covered >= ReplicaSaveAdapter.compactionJournalThreshold else {
+            remoteAppends = covered
+            return
+        }
         let token = NativeEditorDiagnosticsStore.shared.beginInterval(.checkpointCompact)
         var byteCount = 0
         defer {

@@ -4,7 +4,8 @@ import XCTest
 
 final class WatchReaderTests: XCTestCase {
     private let labels = WatchReaderLabels(
-        image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done")
+        image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done",
+        pending: "Pending", readOnlyHint: "Read-only. Open this page on your iPhone to change.")
 
     private func lines(_ markdown: String) -> [WatchReaderLine] {
         watchReaderLines(parseEditorBlocks(markdown), labels: labels)
@@ -105,5 +106,48 @@ final class WatchReaderTests: XCTestCase {
 
         _ = cache.document(markdown: markdown + "\n- [ ] Third", language: .french, labels: frenchLabels)
         XCTAssertEqual(cache.parseCount, 3, "changing markdown re-parses")
+    }
+
+    func testChecklistPresentationDistinguishesTickableAndReadOnlyRows() {
+        let tickableChecked = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: true, isPending: false, labels: labels)
+        let tickableUnchecked = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: true, isPending: false, labels: labels)
+        let tickablePending = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: true, isPending: true, labels: labels)
+        let readOnlyChecked = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: false, isPending: false, labels: labels)
+        let readOnlyUnchecked = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: false, isPending: false, labels: labels)
+        let readOnlyIgnoringPending = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: false, isPending: true, labels: labels)
+
+        XCTAssertTrue(tickableChecked.isInteractive)
+        XCTAssertEqual(tickableChecked.checkboxStyle, .interactiveChecked)
+        XCTAssertEqual(tickableChecked.accessibilityLabel, "Buy milk, Done")
+        XCTAssertNil(tickableChecked.accessibilityHint)
+
+        XCTAssertTrue(tickableUnchecked.isInteractive)
+        XCTAssertEqual(tickableUnchecked.checkboxStyle, .interactiveUnchecked)
+        XCTAssertEqual(tickableUnchecked.accessibilityLabel, "Buy milk, Not done")
+        XCTAssertNil(tickableUnchecked.accessibilityHint)
+
+        XCTAssertEqual(tickablePending.accessibilityLabel, "Buy milk, Done, Pending")
+        XCTAssertNil(tickablePending.accessibilityHint)
+
+        XCTAssertFalse(readOnlyChecked.isInteractive)
+        XCTAssertEqual(readOnlyChecked.checkboxStyle, .readOnlyChecked)
+        XCTAssertNotEqual(readOnlyChecked.checkboxStyle, tickableChecked.checkboxStyle)
+        XCTAssertEqual(readOnlyChecked.accessibilityLabel, "Buy milk, Done")
+        XCTAssertEqual(readOnlyChecked.accessibilityHint, labels.readOnlyHint)
+
+        XCTAssertFalse(readOnlyUnchecked.isInteractive)
+        XCTAssertEqual(readOnlyUnchecked.checkboxStyle, .readOnlyUnchecked)
+        XCTAssertNotEqual(readOnlyUnchecked.checkboxStyle, tickableUnchecked.checkboxStyle)
+        XCTAssertNotEqual(readOnlyChecked.checkboxStyle, readOnlyUnchecked.checkboxStyle)
+        XCTAssertEqual(readOnlyUnchecked.accessibilityLabel, "Buy milk, Not done")
+        XCTAssertEqual(readOnlyUnchecked.accessibilityHint, labels.readOnlyHint)
+
+        XCTAssertEqual(readOnlyIgnoringPending, readOnlyUnchecked)
     }
 }

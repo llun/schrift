@@ -1,20 +1,75 @@
 import Foundation
 
 /// The localized words a reader line needs that are not document content: the
-/// fallback names for an image or attachment with no alt/name, and the two
-/// checklist states VoiceOver announces.
+/// fallback names for an image or attachment with no alt/name, the two
+/// checklist states VoiceOver announces, the pending-tick marker and the
+/// read-only hint for checklists that cannot be ticked on the watch.
 public struct WatchReaderLabels: Sendable {
     public let image: String
     public let attachment: String
     public let checked: String
     public let unchecked: String
+    public let pending: String
+    public let readOnlyHint: String
 
-    public init(image: String, attachment: String, checked: String, unchecked: String) {
+    public init(
+        image: String, attachment: String, checked: String, unchecked: String,
+        pending: String = "", readOnlyHint: String = ""
+    ) {
         self.image = image
         self.attachment = attachment
         self.checked = checked
         self.unchecked = unchecked
+        self.pending = pending
+        self.readOnlyHint = readOnlyHint
     }
+}
+
+/// Visual and VoiceOver state for one checklist row in the watch reader.
+public struct WatchChecklistPresentation: Equatable, Sendable {
+    public enum CheckboxStyle: Equatable, Sendable {
+        /// Tickable checked box: accent colour (`WatchPalette.glyph`).
+        case interactiveChecked
+        /// Tickable unchecked box: secondary ink (`WatchPalette.age`).
+        case interactiveUnchecked
+        /// Read-only checked box: quieter ink (`WatchPalette.age`, no accent).
+        case readOnlyChecked
+        /// Read-only unchecked box: dimmer quieter ink, distinct from both a
+        /// tickable unchecked box and a read-only checked box.
+        case readOnlyUnchecked
+    }
+
+    public let checkboxStyle: CheckboxStyle
+    /// True only when the row should render as an interactive button.
+    public let isInteractive: Bool
+    public let accessibilityLabel: String
+    /// Non-nil for read-only rows, telling VoiceOver to open the page on the iPhone.
+    public let accessibilityHint: String?
+}
+
+/// Decides how one checklist row looks and speaks to VoiceOver on the watch.
+public func watchChecklistPresentation(
+    text: String,
+    checked: Bool,
+    canTick: Bool,
+    isPending: Bool,
+    labels: WatchReaderLabels
+) -> WatchChecklistPresentation {
+    let state = checked ? labels.checked : labels.unchecked
+    let pendingSuffix = isPending && canTick && !labels.pending.isEmpty ? ", \(labels.pending)" : ""
+    let label = "\(text), \(state)\(pendingSuffix)"
+    let checkboxStyle: WatchChecklistPresentation.CheckboxStyle =
+        switch (canTick, checked) {
+        case (true, true): .interactiveChecked
+        case (true, false): .interactiveUnchecked
+        case (false, true): .readOnlyChecked
+        case (false, false): .readOnlyUnchecked
+        }
+    return WatchChecklistPresentation(
+        checkboxStyle: checkboxStyle,
+        isInteractive: canTick,
+        accessibilityLabel: label,
+        accessibilityHint: canTick || labels.readOnlyHint.isEmpty ? nil : labels.readOnlyHint)
 }
 
 /// One line the watch reader draws, derived from an `EditorBlock`. The view only
