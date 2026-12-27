@@ -21,8 +21,9 @@ struct Toast: View {
             Text(message)
                 .font(DocsFont.footnote.weight(.semibold))
                 .foregroundStyle(theme.colors.textPrimary)
-                // A page title can be any length; what happened to it is at the end.
-                .lineLimit(2)
+                // Beside a button the message holds a page title, which can be any length; what
+                // happened to it is at the end.
+                .lineLimit(action == nil ? nil : 2)
                 .truncationMode(.middle)
             if let actionLabel, let action {
                 // A closure literal, not the stored value: it inherits this view's isolation,
@@ -113,7 +114,7 @@ private struct ToastPresenter: ViewModifier {
                         .id(message.id)
                         .task(id: message.id) {
                             // Spoken, not just labelled: the toast dismisses
-                            // itself in two seconds and never takes focus, so a
+                            // itself in seconds and never takes focus, so a
                             // VoiceOver user would otherwise never learn the
                             // copy happened at all. Re-posted per message id, so
                             // a repeated copy is announced again.

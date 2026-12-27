@@ -2832,7 +2832,8 @@ old one still point at something gone.
   while identity is known, never locks this session's editor. Where the gate holds but Undo
   cannot act (identity unknown, nil owner) the banner shows without one, and
   `cancelPendingDelete` only cancels the signed-in account's tombstone on the current
-  server. Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect replicas,
+  server (a restore from the trash names its own account, so its tombstone goes even if
+  the sign-in changes meanwhile). Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect replicas,
   open-editor sync kicks, and refusal cache clears across servers and accounts.
 - **Deleting a server parent still re-roots its local sub-pages.** Unchanged, and already
   recorded as owed above: the cascade only runs for a *local* subtree.
