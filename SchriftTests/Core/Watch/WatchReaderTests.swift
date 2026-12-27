@@ -5,7 +5,7 @@ import XCTest
 final class WatchReaderTests: XCTestCase {
     private let labels = WatchReaderLabels(
         image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done",
-        pending: "Pending", readOnly: "Read-only", readOnlyHint: "Open this page on your iPhone to change it.")
+        pending: "Pending", readOnly: "Read-only")
 
     private func lines(_ markdown: String) -> [WatchReaderLine] {
         watchReaderLines(parseEditorBlocks(markdown), labels: labels)
@@ -101,7 +101,7 @@ final class WatchReaderTests: XCTestCase {
 
         let frenchLabels = WatchReaderLabels(
             image: "Image", attachment: "Pièce jointe", checked: "Fait", unchecked: "À faire",
-            pending: "En attente", readOnly: "Lecture seule", readOnlyHint: "Ouvrez")
+            pending: "En attente", readOnly: "Lecture seule")
         _ = cache.document(markdown: markdown, language: .french, labels: frenchLabels)
         XCTAssertEqual(cache.parseCount, 2, "changing language re-parses with the new labels")
 
@@ -125,25 +125,20 @@ final class WatchReaderTests: XCTestCase {
 
         XCTAssertEqual(tickableChecked.checkboxStyle, .interactiveChecked)
         XCTAssertEqual(tickableChecked.accessibilityLabel, "Buy milk, Done")
-        XCTAssertNil(tickableChecked.accessibilityHint)
 
         XCTAssertEqual(tickableUnchecked.checkboxStyle, .interactiveUnchecked)
         XCTAssertEqual(tickableUnchecked.accessibilityLabel, "Buy milk, Not done")
-        XCTAssertNil(tickableUnchecked.accessibilityHint)
 
         XCTAssertEqual(tickablePending.accessibilityLabel, "Buy milk, Done, Pending")
-        XCTAssertNil(tickablePending.accessibilityHint)
 
         XCTAssertEqual(readOnlyChecked.checkboxStyle, .readOnlyChecked)
         XCTAssertNotEqual(readOnlyChecked.checkboxStyle, tickableChecked.checkboxStyle)
         XCTAssertEqual(readOnlyChecked.accessibilityLabel, "Buy milk, Done, Read-only")
-        XCTAssertEqual(readOnlyChecked.accessibilityHint, labels.readOnlyHint)
 
         XCTAssertEqual(readOnlyUnchecked.checkboxStyle, .readOnlyUnchecked)
         XCTAssertNotEqual(readOnlyUnchecked.checkboxStyle, tickableUnchecked.checkboxStyle)
         XCTAssertNotEqual(readOnlyChecked.checkboxStyle, readOnlyUnchecked.checkboxStyle)
         XCTAssertEqual(readOnlyUnchecked.accessibilityLabel, "Buy milk, Not done, Read-only")
-        XCTAssertEqual(readOnlyUnchecked.accessibilityHint, labels.readOnlyHint)
 
         XCTAssertEqual(readOnlyIgnoringPending, readOnlyUnchecked)
     }

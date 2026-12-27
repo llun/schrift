@@ -71,7 +71,6 @@ public enum Strings_en {
         .watch_reader_attachment: "Attachment",
         .watch_reader_pending: "Pending",
         .watch_reader_read_only: "Read-only",
-        .watch_reader_read_only_hint: "Open this page on your iPhone to change it.",
         .home_newdoc: "New document",
         .home_dismiss_error: "Dismiss error",
         .home_select_document: "Select a document",

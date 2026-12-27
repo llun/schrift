@@ -11,11 +11,10 @@ public struct WatchReaderLabels: Sendable {
     public let unchecked: String
     public let pending: String
     public let readOnly: String
-    public let readOnlyHint: String
 
     public init(
         image: String, attachment: String, checked: String, unchecked: String,
-        pending: String, readOnly: String, readOnlyHint: String
+        pending: String, readOnly: String
     ) {
         self.image = image
         self.attachment = attachment
@@ -23,7 +22,6 @@ public struct WatchReaderLabels: Sendable {
         self.unchecked = unchecked
         self.pending = pending
         self.readOnly = readOnly
-        self.readOnlyHint = readOnlyHint
     }
 }
 
@@ -43,8 +41,6 @@ public struct WatchChecklistPresentation: Equatable, Sendable {
 
     public let checkboxStyle: CheckboxStyle
     public let accessibilityLabel: String
-    /// Non-nil for read-only rows, telling VoiceOver to open the page on the iPhone.
-    public let accessibilityHint: String?
 }
 
 /// Decides how one checklist row looks and speaks to VoiceOver on the watch.
@@ -56,7 +52,6 @@ public func watchChecklistPresentation(
     labels: WatchReaderLabels
 ) -> WatchChecklistPresentation {
     let state = checked ? labels.checked : labels.unchecked
-    // In the label too: VoiceOver can be set not to speak hints.
     let suffix = !canTick ? ", \(labels.readOnly)" : isPending ? ", \(labels.pending)" : ""
     let label = "\(text), \(state)\(suffix)"
     let checkboxStyle: WatchChecklistPresentation.CheckboxStyle =
@@ -68,8 +63,7 @@ public func watchChecklistPresentation(
         }
     return WatchChecklistPresentation(
         checkboxStyle: checkboxStyle,
-        accessibilityLabel: label,
-        accessibilityHint: canTick ? nil : labels.readOnlyHint)
+        accessibilityLabel: label)
 }
 
 /// One line the watch reader draws, derived from an `EditorBlock`. The view only
