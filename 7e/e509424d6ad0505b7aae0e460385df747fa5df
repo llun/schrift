@@ -1,0 +1,48 @@
+Schrift/Features/Editor/EditorViewModel.swift
+  s_184ca441c1acb3::t_57caf5b4640a59 1100-1101,1109-1110
+  s_184ca441c1acb3::t_a7a58918651479 1055-1058,1066-1067,1072-1074,1076-1078,1096,1127-1128,1148-1153
+Packages/SchriftCore/Sources/SchriftCore/Editor/DocumentContentCacheStore.swift
+  s_184ca441c1acb3::t_ea2addacec2bbd 2,419-422,449,455
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_184ca441c1acb3::t_50d9ed3460e60c 45
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_184ca441c1acb3::t_1b486f8350d64c 73
+Packages/SchriftCore/Sources/SchriftCore/Watch/WatchReaderModel.swift
+  s_184ca441c1acb3::t_dab3c2679787d2 4-6,12-13,15-18,23-24,28-74
+Schrift/Features/Editor/Native/DocumentReplicaSession.swift
+  s_184ca441c1acb3::t_07b7b6c9b5bcc0 99-100,176-177,191,333,336,913-921
+SchriftTests/Core/Localization/StringsCompletenessTests.swift
+  s_184ca441c1acb3::t_fa8ad564dfdb8a 9
+SchriftTests/Core/Watch/WatchReaderTests.swift
+  s_184ca441c1acb3::t_daaa6924698a47 7-8,110-152
+SchriftTests/Features/Editor/Native/NativeEditorInlinePickerViewTests.swift
+  s_184ca441c1acb3::t_64e8acf0b6abab 64,81-82,94-97,131-132,136-137,142,313-393
+SchriftTests/Features/Editor/Native/NativeLiveSyncTests.swift
+  s_184ca441c1acb3::t_cd97754ff9226f 535-638
+SchriftTests/Features/Profile/OfflineDownloaderTests.swift
+  s_184ca441c1acb3::t_b7caff4bf03dba 602-628
+SchriftWatch/WatchReaderView.swift
+  s_184ca441c1acb3::t_8622e2fb279870 55-57,149-150,155-159,161-162,168,181,186-188,190-192,195-205
+docs/offline-and-sync.md
+  s_184ca441c1acb3::t_f7721d31d8299f 876-879,3059
+docs/standards/document-engine.md
+  s_184ca441c1acb3::t_eb2abaaaaa0298 1033-1036
+docs/standards/editor-save.md
+  s_184ca441c1acb3::t_7917917ff85117 1953-1959
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7ee509424d6ad0505b7aae0e460385df747fa5df",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
