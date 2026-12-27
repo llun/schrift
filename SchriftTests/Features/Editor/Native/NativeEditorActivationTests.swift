@@ -2131,6 +2131,65 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(server.titles, ["Renamed", "Original Title"])
     }
 
+    func testRenamingBackAfterATextEditOnTopOfALandedRenameReachesTheServer() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+        let coordinator = env.model.saveCoordinator
+        // Until the page's text has arrived, a changed server copy rightly asks.
+        await waitUntil { env.model.contentCache.content(for: env.documentID)?.markdown == "First paragraph." }
+
+        open.updateTitle("Renamed", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { server.titles == ["Renamed"] && self.isSaved(coordinator.state(for: env.documentID)) }
+        server.serverTitle = "Renamed"
+        server.serverUpdatedAt = ISO8601DateFormatter().string(from: Date())
+
+        server.isOffline = true
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("Offline ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(coordinator.state(for: env.documentID)) }
+        open.updateTitle("Original Title", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(coordinator.state(for: env.documentID)) }
+        server.isOffline = false
+        await coordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
+
+        XCTAssertNil(env.model.syncConflict)
+        XCTAssertEqual(server.titles, ["Renamed", "Original Title"])
+    }
+
+    func testAWaitingDraftWithNoTitleNeverBlanksThePagesTitle() throws {
+        let env = makeEnvironment(serverOrigin: "https://docs.example.org")
+        defer { env.clean() }
+        let scope = try seedReplica(env, typed: "Offline ")
+        let store = env.model.saveCoordinator.replicaStore
+        let restored = try XCTUnwrap(store.restore(for: scope))
+        env.drafts.save(
+            PendingDraft(
+                documentID: env.documentID, title: "", markdown: "Offline First paragraph.\n", updatedAt: Date(),
+                replica: ReplicaDraftReference(manifest: restored.manifest, markdown: "Offline First paragraph.\n"),
+                ownerUserID: owner, serverOrigin: "https://docs.example.org", hasPendingTitleEdit: false))
+        let model = env.relaunch()
+        let title = model.title
+        XCTAssertFalse(title.isEmpty)
+
+        model.seedNativeMetadataIfNeeded()
+
+        XCTAssertEqual(model.title, title)
+    }
+
     func testRenameDuringInFlightBodySaveIsNotMarkedConfirmedAndSendsTitle() async throws {
         let env = makeEnvironment(autosaveInterval: .seconds(30))
         defer { env.clean() }

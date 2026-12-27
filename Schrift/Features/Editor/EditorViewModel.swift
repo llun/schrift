@@ -1244,8 +1244,8 @@ final class EditorViewModel {
             let seededTitle = pendingRenameTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
-                ?? pendingSave?.title
-                ?? storedDraft?.title
+                ?? unlessEmpty(pendingSave?.title)
+                ?? unlessEmpty(storedDraft?.title)
         {
             title = seededTitle
         }
@@ -1287,7 +1287,7 @@ final class EditorViewModel {
             : (draft?.pendingTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
-                ?? draft?.title
+                ?? unlessEmpty(draft?.title)
                 ?? (title.isEmpty ? fallbackTitle : title))
         var baseline =
             draft?.baseline
@@ -1297,10 +1297,18 @@ final class EditorViewModel {
             }
         // An earlier rename may have landed since the baseline was taken: without this, renaming
         // back to the first title reads as "not renamed" and the replay drops it.
-        if draft == nil, hasPendingNativeTitleEdit, let before = titleBeforeNativeEdit {
-            baseline = baseline?.titled(before)
+        if draft == nil,
+            let serverTitle = hasPendingNativeTitleEdit
+                ? titleBeforeNativeEdit : saveCoordinator.knownServerTitle(documentID: documentID)
+        {
+            baseline = baseline?.titled(serverTitle)
         }
         return (effectiveTitle, baseline, titleEdited)
+    }
+
+    /// A save made without the page open may not know its title and then stores "": never a title to show.
+    private func unlessEmpty(_ title: String?) -> String? {
+        title.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Clears `hasPendingNativeTitleEdit` once `enqueuedTitle` has been persisted to the

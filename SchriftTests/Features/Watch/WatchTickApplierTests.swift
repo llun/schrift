@@ -190,7 +190,11 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         let outcome = await app.coordinator.applyWatchTick(tick(ordinal: 0, text: "Buy milk", checked: true))
 
         XCTAssertEqual(outcome, .applied)
-        await waitUntil { app.log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") == 1 }
+        await waitUntil {
+            if case .saved = app.coordinator.state(for: Self.documentID) { return true }
+            return false
+        }
+        XCTAssertEqual(self.patches(app), 1)
         XCTAssertEqual(
             app.log.count(ofMethod: "PATCH", urlContaining: "/documents/\(Self.documentID.uuidString.lowercased())/"), 0
         )
