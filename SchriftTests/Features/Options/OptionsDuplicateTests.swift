@@ -183,34 +183,59 @@ final class OptionsDuplicateTests: XCTestCase {
         XCTAssertNil(env.viewModel.errorKey)
     }
 
-    /// The server copies the sub-pages it holds, so a sub-page's unsent edits would be left out just
-    /// as silently as the page's own. A copy of the page alone does not touch them.
-    func testASubpagesUnsentEditsBlockOnlyTheCopyThatTakesIt() async {
-        let env = makeEnvironment(pinRow: row(numchild: 1))
-        let child = UUID()
-        let grandchild = UUID()
-        env.coordinator.childrenCache.save([page(child)], for: documentID)
-        env.coordinator.childrenCache.save([page(grandchild)], for: child)
+    /// Answers a detail read with the page's place in the tree, and the copy to a POST.
+    private func stubTree(_ paths: [UUID: String]) -> RequestRecorder {
+        let recorder = RequestRecorder()
+        let copy = copyResponse
+        MockURLProtocol.stubHandler = { request in
+            recorder.record(request)
+            if request.httpMethod == "POST" { return .init(statusCode: 201, headers: [:], body: copy, error: nil) }
+            guard let id = request.url.flatMap({ UUID(uuidString: $0.lastPathComponent) }), let path = paths[id] else {
+                return .init(statusCode: 404, headers: [:], body: Data(), error: nil)
+            }
+            let body = String(decoding: copy, as: UTF8.self).replacingOccurrences(of: "\"0002\"", with: "\"\(path)\"")
+            return .init(statusCode: 200, headers: [:], body: Data(body.utf8), error: nil)
+        }
+        return recorder
+    }
+
+    private func saveDraft(_ id: UUID, in env: Environment) {
         env.drafts.save(
             PendingDraft(
-                documentID: grandchild, title: "Deep", markdown: "Unsent body", updatedAt: .now,
+                documentID: id, title: "Other", markdown: "Unsent body", updatedAt: .now,
                 ownerUserID: signedInUserID, serverOrigin: "https://docs.example.org"))
-        let recorder = stubCopy()
+    }
+
+    /// The server copies the sub-pages it holds, so a sub-page's unsent edits would be left out just
+    /// as silently as the page's own, however deep it sits and whether or not this device listed it.
+    /// A copy of the page alone does not touch them.
+    func testASubpagesUnsentEditsBlockOnlyTheCopyThatTakesIt() async {
+        let env = makeEnvironment(pinRow: row(numchild: 1))
+        let grandchild = UUID()
+        saveDraft(grandchild, in: env)
+        let recorder = stubTree([documentID: "0001", grandchild: "000100030007"])
 
         await env.viewModel.duplicate(withDescendants: true)
 
         XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
-        XCTAssertEqual(recorder.count(ofMethod: "POST", urlContaining: "/duplicate/"), 0)
+        XCTAssertEqual(recorder.count(ofMethod: "POST"), 0)
 
         await env.viewModel.duplicate(withDescendants: false)
 
         XCTAssertEqual(env.viewModel.duplicatedDocument?.id, copyID)
     }
 
-    private func page(_ id: UUID) -> Document {
-        Document(
-            id: id, title: "Sub", abilities: DocumentAbilities(), linkReach: .restricted, linkRole: .reader,
-            isFavorite: false, depth: 2, numchild: 0, path: "00010001", createdAt: .now, updatedAt: .now,
-            userRole: .owner, creator: nil)
+    /// Edits waiting on a page outside the subtree, or on one that is gone, are not in the copy.
+    func testUnsentEditsElsewhereDoNotBlockACopyWithSubpages() async {
+        let env = makeEnvironment(pinRow: row(numchild: 1))
+        let elsewhere = UUID()
+        saveDraft(elsewhere, in: env)
+        saveDraft(UUID(), in: env)
+        _ = stubTree([documentID: "0001", elsewhere: "00020001"])
+
+        await env.viewModel.duplicate(withDescendants: true)
+
+        XCTAssertNil(env.viewModel.errorKey)
+        XCTAssertEqual(env.viewModel.duplicatedDocument?.id, copyID)
     }
 }

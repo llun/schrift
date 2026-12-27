@@ -112,10 +112,18 @@ final class OptionsViewModel {
         (pinRow?.numchild ?? 0) > 0 || knownServerSubpages() || actions.hasReceivedSubpages(documentID)
     }
 
+    /// Whether Duplicate asks which pages to take. A sub-page created here and not sent yet counts:
+    /// the page shows it, so a copy without it must be the user's choice.
+    var asksAboutSubpages: Bool {
+        hasServerSubpages
+            || saveCoordinator?.pendingLocalDocuments(parentID: documentID, currentUserID: signedInUser.userID)
+                .isEmpty == false
+    }
+
     /// Copies the page on the server, and only once everything this device holds for it is
     /// there too: a copy made from a stale body silently misses the edits that are still here.
     ///
-    /// A page with sub-pages asks first (`hasServerSubpages`), so `withDescendants` is the
+    /// A page with sub-pages asks first (`asksAboutSubpages`), so `withDescendants` is the
     /// answer to that question; one without them is copied on the tap. Offline, and with work
     /// that would not land, nothing is sent and `errorKey` says why.
     func duplicate(withDescendants: Bool, isOffline: Bool = false) async {
@@ -128,9 +136,7 @@ final class OptionsViewModel {
         if let saveCoordinator {
             // Bounded: a save that never settles is refused rather than waited on forever.
             await saveCoordinator.awaitSaveSettled(documentID: documentID, timeout: .seconds(3))
-            // Sub-pages are copied from the server too, so their unsent edits count as well.
-            let copied = withDescendants ? saveCoordinator.knownSubpageIDs(under: documentID) : []
-            guard !copied.union([documentID]).contains(where: saveCoordinator.holdsUnsentEdits) else {
+            guard !saveCoordinator.holdsUnsentEdits(documentID: documentID) else {
                 errorKey = .options_error_duplicate_unsaved
                 return
             }
@@ -138,14 +144,37 @@ final class OptionsViewModel {
         let isCurrent = saveCoordinator?.signInIsCurrent?()
         do {
             let copy = try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
-                try await client.duplicateDocument(documentID: documentID, withDescendants: withDescendants)
+                // Sub-pages are copied from the server too, so their unsent edits count as well.
+                if withDescendants, try await subtreeHoldsUnsentEdits() { return nil as Document? }
+                return try await client.duplicateDocument(
+                    documentID: documentID, withDescendants: withDescendants)
             }
             guard isCurrent?() != false else { return }
+            if copy == nil { errorKey = .options_error_duplicate_unsaved }
             duplicatedDocument = copy
         } catch {
             guard isCurrent?() != false else { return }
             errorKey = .options_error_duplicate
         }
+    }
+
+    /// Asks the server where each page with unsent edits sits, since this device may never have
+    /// listed the level it is on. Usually there is none, and nothing is asked.
+    private func subtreeHoldsUnsentEdits() async throws -> Bool {
+        let pages = saveCoordinator?.serverPagesWithUnsentEdits() ?? []
+        guard !pages.isEmpty else { return false }
+        // A page created here under this one: the server has nothing of it to copy.
+        guard !pages.contains(documentID) else { return true }
+        let root = try await client.document(documentID: documentID).path
+        for page in pages {
+            do {
+                // A page's path starts with the path of every page above it.
+                if try await client.document(documentID: page).path.hasPrefix(root) { return true }
+            } catch DocsAPIError.notFound, DocsAPIError.forbidden {
+                continue  // Not a page this account can copy.
+            }
+        }
+        return false
     }
 
     func delete() async {

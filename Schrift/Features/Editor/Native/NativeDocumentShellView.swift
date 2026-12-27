@@ -1293,7 +1293,7 @@ struct NativeDocumentShellView: View {
         /// A page with sub-pages asks which of them to take; one without them is copied on the tap.
         private func requestDuplicate() {
             guard !optionsViewModel.isDuplicating else { return }
-            if optionsViewModel.hasServerSubpages {
+            if optionsViewModel.asksAboutSubpages {
                 optionsPresentations.isConfirmingDuplicate = true
                 return
             }

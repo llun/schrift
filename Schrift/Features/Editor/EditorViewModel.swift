@@ -189,7 +189,11 @@ final class EditorViewModel {
         // observer below, which captures `self`.
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
-        saveCoordinator.observeDocumentDeleted(self) { [weak self] documentID in
+        saveCoordinator.observeDocumentDeleted(
+            self,
+            // Restored from the trash while this page stayed open beside it: its row is back too.
+            restored: { [weak self] _ in Task { await self?.loadChildren() } }
+        ) { [weak self] documentID in
             self?.noteDocumentDeleted(documentID)
         }
         saveCoordinator.observeDocumentMoved(self) { [weak self] event in

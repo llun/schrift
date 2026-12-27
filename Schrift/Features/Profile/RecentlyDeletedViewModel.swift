@@ -138,6 +138,11 @@ final class RecentlyDeletedViewModel {
         // Only a sign-in change makes the answer someone else's: a reload or a dropped connection
         // while it was on the wire does not undo what the server did.
         let isCurrent = saveCoordinator?.signInIsCurrent?()
+        // This device's own deletion may still be waiting for its answer. It has to settle first:
+        // it would land on the restored page, or take it for a dead one.
+        if let saveCoordinator, saveCoordinator.isPendingDelete(documentID: row.id) {
+            await saveCoordinator.syncPendingDraftsAndAwaitCompletion()
+        }
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
                 try await client.restoreDocument(documentID: row.id)

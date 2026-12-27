@@ -427,4 +427,45 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
 
         XCTAssertFalse(viewModel.isLoading)
     }
+
+    /// This device's own DELETE may still be unanswered when its page is already in the trash. Sent
+    /// after the restore it would delete the page again, so it settles first.
+    func testADeletionStillQueuedHereSettlesBeforeTheRestore() async {
+        let owner = UUID()
+        let defaults = UserDefaults(suiteName: "RecentlyDeletedViewModelTests.\(UUID().uuidString)")!
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(owner)
+        let coordinator = DocumentSaveCoordinator(
+            client: makeClient(),
+            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        stubTrash([document(id: newerID, title: "A page", deletedAt: now)])
+        let viewModel = RecentlyDeletedViewModel(
+            client: makeClient(), availability: makeAvailability(), saveCoordinator: coordinator)
+        await viewModel.load()
+        coordinator.recordPendingDelete(documentID: newerID, ownerUserID: owner)
+        XCTAssertTrue(coordinator.isPendingDelete(documentID: newerID), "precondition")
+        let recorder = RequestRecorder()
+        let restored = detail(canUpdate: true)
+        let me = Data(
+            #"{"id":"\#(owner.uuidString.lowercased())","email":"a@example.org","full_name":"A","short_name":"A","language":"en-us"}"#
+                .utf8)
+        MockURLProtocol.stubHandler = { request in
+            recorder.record(request)
+            if request.httpMethod == "DELETE" { return .init(statusCode: 204, headers: [:], body: Data(), error: nil) }
+            let isMe = request.url?.absoluteString.contains("users/me") == true
+            return .init(statusCode: 200, headers: [:], body: isMe ? me : restored, error: nil)
+        }
+
+        await viewModel.restore(viewModel.rows[0])
+
+        let writes = recorder.methods.filter { $0 != "GET" }
+        XCTAssertEqual(writes, ["DELETE", "POST"])
+        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
+        XCTAssertEqual(viewModel.restoredDocument?.id, newerID)
+    }
 }

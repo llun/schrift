@@ -185,16 +185,16 @@ final class HomeViewModelDeletionTests: HomeViewModelTestCase {
         let user = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
         let viewModel = makeViewModel(signedInUser: makeSignedInUser(userID: user))
         let page = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
-        let body = Self.paginatedFixture(id: page.uuidString.lowercased(), title: "Back", isFavorite: false)
+        let body = Self.paginatedFixture(id: page.uuidString.lowercased(), title: "Back", isFavorite: true)
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
         viewModel.saveCoordinator.announceDocumentDeletedForTesting(page)
         await viewModel.load()
-        XCTAssertTrue(viewModel.recentDocuments.isEmpty)
+        XCTAssertTrue(viewModel.pinnedDocuments.isEmpty)
 
         viewModel.saveCoordinator.documentWasRestored(page)
         await viewModel.load()
 
-        XCTAssertEqual(viewModel.recentDocuments.map(\.id), [page])
+        XCTAssertEqual(viewModel.pinnedDocuments.map(\.id), [page])
         XCTAssertFalse(viewModel.deletedDocumentIDs.contains(page))
     }
 }

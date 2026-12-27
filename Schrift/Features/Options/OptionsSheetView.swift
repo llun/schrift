@@ -173,7 +173,7 @@ struct OptionsSheetView: View {
     /// A page with sub-pages asks which of them to take; one without them is copied on the tap.
     private func requestDuplicate() {
         guard !viewModel.isDuplicating else { return }
-        if viewModel.hasServerSubpages {
+        if viewModel.asksAboutSubpages {
             presentations.isConfirmingDuplicate = true
             return
         }

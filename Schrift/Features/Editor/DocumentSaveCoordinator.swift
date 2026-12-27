@@ -986,7 +986,7 @@ final class DocumentSaveCoordinator {
     }
 
     /// Whether the signed-in account has edits of this page the server does not hold: what a copy
-    /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's work and an
+    /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's draft and an
     /// unreadable store do not count, since waiting would never clear them.
     func holdsUnsentEdits(documentID: UUID) -> Bool {
         if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
@@ -1002,15 +1002,18 @@ final class DocumentSaveCoordinator {
         return (try? replicaStore.manifest(for: scope))?.outbox.isEmpty == false
     }
 
-    /// The pages this device knows to be under `documentID`, at any depth.
-    func knownSubpageIDs(under documentID: UUID) -> Set<UUID> {
-        var found: Set<UUID> = []
-        var level: Set<UUID> = [documentID]
-        while !level.isEmpty {
-            level = Set(childrenCache.children(ofParents: level).map(\.id)).subtracting(found).subtracting([documentID])
-            found.formUnion(level)
-        }
-        return found
+    /// The server pages a copy made now would be missing something of: every page with this
+    /// account's unsent edits, and for a page created here and not sent yet, the server page it
+    /// sits under. The caller finds out which of them are inside the subtree it copies.
+    func serverPagesWithUnsentEdits() -> Set<UUID> {
+        let creates = pendingCreates.values.filter { belongsToSession($0, currentUserID: signedInUser.userID) }
+        let localIDs = Set(creates.map(\.localID))
+        var pages = Set(draftStore.allDrafts().map(\.documentID))
+        pages.formUnion(pendingAttachments.values.map(\.documentID))
+        pages.formUnion(inFlight.keys)
+        // A create under another unsent create is covered by that one's own parent.
+        pages.formUnion(creates.compactMap(\.parentID))
+        return pages.subtracting(localIDs)
     }
 
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
