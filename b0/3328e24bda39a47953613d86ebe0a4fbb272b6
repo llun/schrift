@@ -1,0 +1,51 @@
+SchriftTests/Features/Home/HomeViewModelDeletionTests.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 181-199
+SchriftTests/Features/Options/OptionsDuplicateTests.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 185-215
+Schrift/Features/Profile/RecentlyDeletedViewModel.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 108,152
+Schrift/DesignSystem/Components/Toast.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 34
+SchriftTests/Features/Search/SearchViewModelTests.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 342-349
+docs/architecture.md
+  s_184ca441c1acb3::t_aa38db0c24a38c 2342-2345
+SchriftTests/App/MacReloadCommandTests.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 30-32
+Schrift/Features/Home/FavoriteOverlay.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 74-76
+SchriftTests/Features/Profile/RecentlyDeletedViewModelTests.swift
+  s_184ca441c1acb3::t_092a26b7f3cbc2 409-429
+SchriftTests/Features/Shared/SharedViewModelLoadMoreTests.swift
+  s_184ca441c1acb3::t_aa38db0c24a38c 224-237
+Schrift/Features/Options/OptionsViewModel.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 131-133
+Schrift/Features/Shared/SharedViewModel.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 133-139
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 347-353,360-368,988-1015,6437
+Schrift/App/MacMenuCommands.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 87-88
+Schrift/Features/Profile/RecentlyDeletedScreen.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 148
+Schrift/Features/Home/HomeViewModel.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 248-251,350-356
+Schrift/Features/Search/SearchViewModel.swift
+  s_184ca441c1acb3::t_9cb74e1f13c18c 182-185,210-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b03328e24bda39a47953613d86ebe0a4fbb272b6",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
