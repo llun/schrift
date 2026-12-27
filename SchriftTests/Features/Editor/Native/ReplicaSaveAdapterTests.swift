@@ -96,10 +96,11 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         }
     }
 
-    private func enqueue(_ f: Fixture, title: String = "Doc") throws {
+    private func enqueue(_ f: Fixture, title: String = "Doc", titleEdited: Bool = false) throws {
         try f.coordinator.enqueueReplica(
             adapter: f.adapter, title: title,
-            baseline: DraftBaseline(serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Doc"))
+            baseline: DraftBaseline(serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Doc"),
+            titleEdited: titleEdited)
     }
 
     private func appendSecond(_ f: Fixture) throws -> Data {
@@ -139,7 +140,8 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertNil(try f.store.outbox(for: f.scope))
         XCTAssertNil(f.drafts.draft(for: documentID))
         XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/content/"), 0)
-        XCTAssertEqual(log.count(ofMethod: "PATCH"), 2)
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertEqual(log.count(ofMethod: "PATCH"), 1)
     }
 
     /// Review X1: a cookie handover after `/users/me/` answered, before the
@@ -174,7 +176,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let log = RequestRecorder()
         let body = MockURLProtocol.ResponseGate()
         stub(log: log, bodyGate: body)
-        try enqueue(f)
+        try enqueue(f, titleEdited: true)
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") == 1 }
         clock.beginSwitch()
         body.open()
@@ -234,7 +236,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let gate = MockURLProtocol.ResponseGate()
         defer { gate.open() }
         stub(log: log, titleGate: gate)
-        try enqueue(f)
+        try enqueue(f, titleEdited: true)
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 1 }
         XCTAssertNil(try f.store.outbox(for: f.scope), "body is acknowledged before title")
         let second = try appendSecond(f)
@@ -393,7 +395,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let gate = MockURLProtocol.ResponseGate()
         defer { gate.open() }
         stub(log: log, titleGate: gate)
-        try enqueue(f)
+        try enqueue(f, titleEdited: true)
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 1 }
         let peer = YDoc(clientID: 3)
         defer { peer.destroy() }
@@ -421,7 +423,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let f = try fixture()
         let log = RequestRecorder()
         stub(log: log, titleStatus: 500)
-        try enqueue(f, title: "Typed")
+        try enqueue(f, title: "Typed", titleEdited: true)
         await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
         XCTAssertNil(try f.store.outbox(for: f.scope))
         XCTAssertEqual(f.drafts.draft(for: documentID)?.lastPushedMarkdown, "xOne\n")
@@ -512,7 +514,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let gate = MockURLProtocol.ResponseGate()
         defer { gate.open() }
         stub(log: log, titleGate: gate)
-        try enqueue(f)
+        try enqueue(f, titleEdited: true)
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 1 }
         let second = try appendSecond(f)
         gate.open()
@@ -594,7 +596,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         let f = try fixture()
         let log = RequestRecorder()
         stub(log: log)
-        try enqueue(f, title: "Updated Native Doc")
+        try enqueue(f, title: "Updated Native Doc", titleEdited: true)
         await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
         let cached = try XCTUnwrap(f.contentCache.content(for: documentID))
         XCTAssertEqual(cached.title, "Updated Native Doc")
@@ -603,6 +605,188 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertGreaterThanOrEqual(
             f.coordinator.contentCacheWrites, 1,
             "the body a save lands with is what the watch's next send follows")
+    }
+
+    func testBodyOnlySaveDoesNotClaimUnconfirmedTitleInCacheOrKnownServerTitles() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        stub(log: log)
+        try enqueue(f, title: "Stale Draft Title", titleEdited: false)
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertNil(
+            f.coordinator.knownServerTitle(documentID: documentID),
+            "body-only save must not record its unsent title as the server's")
+        let cachedWithoutServerTitle = try XCTUnwrap(f.contentCache.content(for: documentID))
+        XCTAssertNil(
+            cachedWithoutServerTitle.title,
+            "body-only save must not write an unconfirmed title into the content cache")
+
+        // When a real server title IS known, a body-only save keeps that title in the cache.
+        f.coordinator.noteServerTitle(documentID: documentID, title: "Confirmed Server Title")
+        _ = try appendSecond(f)
+        try enqueue(f, title: "Stale Draft Title", titleEdited: false)
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") == 2
+                && self.isSaved(f.coordinator.state(for: self.documentID))
+        }
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Confirmed Server Title")
+        XCTAssertEqual(f.contentCache.content(for: documentID)?.title, "Confirmed Server Title")
+    }
+
+    func testLegacyReplicaDraftWithoutHasPendingTitleEditDecodesAndSendsTitle() async throws {
+        let f = try fixture()
+        let restored = try XCTUnwrap(f.store.restore(for: f.scope))
+        let reference = ReplicaDraftReference(manifest: restored.manifest, markdown: "xOne\n")
+        // Encode a draft with `hasPendingTitleEdit == nil` (the exact shape written by older builds).
+        let legacyDraft = PendingDraft(
+            documentID: documentID, title: "Legacy Unsent Rename", markdown: "xOne\n",
+            updatedAt: Date(),
+            baseline: DraftBaseline(serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Doc"),
+            replica: reference, ownerUserID: owner, serverOrigin: "https://docs.example.org",
+            hasPendingTitleEdit: nil)
+        f.drafts.save(legacyDraft)
+        XCTAssertNil(f.drafts.draft(for: documentID)?.hasPendingTitleEdit)
+
+        let log = RequestRecorder()
+        stub(log: log)
+        let relaunched = DocumentSaveCoordinator(
+            client: f.client, draftStore: f.drafts, replicaStore: f.store,
+            contentCache: f.contentCache, listCache: f.listCache, backgroundTasks: .noop, sleep: neverSleep)
+        await relaunched.syncPendingDrafts()
+        await waitUntil { self.isSaved(relaunched.state(for: self.documentID)) }
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 1)
+        XCTAssertEqual(
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 1,
+            "a legacy replica draft without hasPendingTitleEdit must still send its title")
+        XCTAssertEqual(relaunched.knownServerTitle(documentID: documentID), "Legacy Unsent Rename")
+    }
+
+    func testRenameStaysStickyAcrossHalfLandBodyEditAndKeepMine() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        stub(log: log, titleStatus: 500)
+        try enqueue(f, title: "Sticky Rename", titleEdited: true)
+        await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
+        XCTAssertNil(try f.store.outbox(for: f.scope), "body landed")
+        XCTAssertEqual(f.drafts.draft(for: documentID)?.hasPendingTitleEdit, true)
+
+        // A later body-only edit under a conflict hold must keep the unconfirmed rename sticky.
+        f.coordinator.recordConflict(documentID: documentID, serverUpdatedAt: Date(timeIntervalSince1970: 500))
+        _ = try appendSecond(f)
+        try enqueue(f, title: "Doc", titleEdited: false)
+        let heldDraft = try XCTUnwrap(f.drafts.draft(for: documentID))
+        XCTAssertEqual(heldDraft.title, "Sticky Rename")
+        XCTAssertEqual(heldDraft.hasPendingTitleEdit, true)
+
+        // Resolving conflict with Keep Mine sends both the new body edit and the sticky rename.
+        stub(log: log)
+        f.coordinator.resolveConflictKeepingLocal(documentID: documentID)
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 2)
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Sticky Rename")
+    }
+
+    func testNewerRenameDuringInFlightTitleSaveIsNotMarkedConfirmed() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        let titleGate = MockURLProtocol.ResponseGate()
+        defer { titleGate.open() }
+        stub(log: log, titleGate: titleGate)
+
+        try enqueue(f, title: "First Rename", titleEdited: true)
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 1
+                && MockURLProtocol.deferredDeliveryCount == 1
+        }
+
+        // A second rename arrives while the first title PATCH is still in flight.
+        try enqueue(f, title: "Second Rename", titleEdited: true)
+        XCTAssertEqual(f.drafts.draft(for: documentID)?.title, "Second Rename")
+        XCTAssertEqual(f.drafts.draft(for: documentID)?.hasPendingTitleEdit, true)
+
+        // Release the first title PATCH; the second rename must follow and land.
+        titleGate.open()
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 2
+                && self.isSaved(f.coordinator.state(for: self.documentID))
+        }
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Second Rename")
+        XCTAssertNil(f.drafts.draft(for: documentID))
+    }
+
+    func testRenamingBackWhileTheFirstRenameIsInFlightSurvivesAFailedSend() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        let titleGate = MockURLProtocol.ResponseGate()
+        defer { titleGate.open() }
+        stub(log: log, titleGate: titleGate)
+        try enqueue(f, title: "Renamed", titleEdited: true)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+
+        try enqueue(f, title: "Doc", titleEdited: true)
+        stub(log: log, titleStatus: 500)
+        titleGate.open()
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 2
+                && self.isPendingSync(f.coordinator.state(for: self.documentID))
+        }
+
+        let draft = try XCTUnwrap(f.drafts.draft(for: documentID))
+        XCTAssertEqual(draft.title, "Doc")
+        XCTAssertEqual(draft.hasPendingTitleEdit, true)
+        XCTAssertEqual(draft.baseline?.title, "Renamed", "the server holds the first rename now")
+    }
+
+    func testReplayKeepsAWebRenameWhenAnEarlierDraftNeverRenamed() async throws {
+        let f = try fixture()
+        let restored = try XCTUnwrap(f.store.restore(for: f.scope))
+        f.drafts.save(
+            PendingDraft(
+                documentID: documentID, title: "Before", markdown: "xOne\n", updatedAt: Date(),
+                baseline: DraftBaseline(
+                    serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Before"),
+                replica: ReplicaDraftReference(manifest: restored.manifest, markdown: "xOne\n"), ownerUserID: owner,
+                serverOrigin: "https://docs.example.org", hasPendingTitleEdit: nil))
+        let log = RequestRecorder()
+        stub(log: log)
+
+        await f.coordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 1)
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Doc")
+    }
+
+    func testBodyOnlyEditQueuedDuringInFlightTitleSaveDoesNotReSendConfirmedTitle() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        let titleGate = MockURLProtocol.ResponseGate()
+        defer { titleGate.open() }
+        stub(log: log, titleGate: titleGate)
+
+        try enqueue(f, title: "Confirmed Once", titleEdited: true)
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 1
+                && MockURLProtocol.deferredDeliveryCount == 1
+        }
+
+        // While the title PATCH is in flight, a body-only edit queues behind it.
+        _ = try appendSecond(f)
+        try enqueue(f, title: "Confirmed Once", titleEdited: false)
+
+        // Once the first save confirms the title, the queued follow-up sends only the body.
+        titleGate.open()
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") == 2
+                && self.isSaved(f.coordinator.state(for: self.documentID))
+        }
+        XCTAssertEqual(
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 1,
+            "the follow-up body edit must not re-send a title the preceding save already confirmed")
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Confirmed Once")
     }
 
     func testKeepMineUnderAnotherAccountLeavesTheNativeDraftAndConflictUntouched() async throws {

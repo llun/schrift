@@ -2036,8 +2036,8 @@ classic-editor fallback.
   `.stale` and a same-slot refusal (a composition) retried `nativeCommitAttempts` × interval, then
   `schedule` + `flush`. A refused commit re-reads the slot: changed → `.gone`, same → `.unavailable`.
   Visible editors get the change by fan-out. The headless save (`enqueueNativeReplica`) is
-  `installTyping`'s without a view model; the title is the cached server title or the draft's,
-  never guessed (none known: the journal waits for the next open). **Kill and relaunch:** before
+  `installTyping`'s without a view model; it sends no title unless the draft holds an unsent
+  rename. **Kill and relaunch:** before
   the checkpoint the record uploads again (no idempotency key; the old upload is an orphan on the
   server), after it only commits, and a commit that landed before the record went is refused by
   its own slot (url no longer ""), so a block never gets two photos and no photo is lost.

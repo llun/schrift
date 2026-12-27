@@ -715,10 +715,10 @@ the marker first) and restored (with typing and live collaboration enabled only 
 writable; otherwise read-only with no journal and no live socket, so it restores offline
 next time and gains typing if later promoted to writer). Only a signed-out open (no
 account/scope) keeps the in-memory read-only view without a marker; legacy servers, pending local work, and local documents are unchanged. Confirmed native
-saves also write their title and Markdown shadow (`save.markdown`, `serverUpdatedAt: nil`)
+saves also write the confirmed or known server title (never an unsent draft title) and Markdown shadow (`save.markdown`, `serverUpdatedAt: nil`)
 into `DocumentContentCacheStore` so offline Search and Attachments stay current. Each persisted command schedules `NativeReplicaSaveScheduler`, which uses the
 existing autosave cadence (trailing interval, 30 s cap) and hands the verified outbox
-to `enqueueReplica` with the cached server title/baseline. Close and backgrounding
+to `enqueueReplica` with whether the title holds an unconfirmed rename (body-only saves send no title PATCH). Close and backgrounding
 flush it; reopening a replica whose outbox has no draft (a process that ended inside
 the debounce) schedules it. The native view reuses `SaveStatusIndicator`: debounced
 journal bytes show a tappable "Save" while online ("Saved on this device" offline), then the

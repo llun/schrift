@@ -49,6 +49,8 @@ final class EditorViewModel {
     private(set) var hasPendingNativeTitleEdit = false
     /// Server baseline recorded for native saves before any stored draft exists.
     @ObservationIgnored private var nativeServerBaseline: DraftBaseline?
+    /// The title on screen when the pending rename began: what the rename started from.
+    @ObservationIgnored private var titleBeforeNativeEdit: String?
     /// Titles primed by native page-link picks, keyed by signed-in owner so one
     /// account's primed titles are never visible after switching accounts.
     @ObservationIgnored private var recordedNativeDocumentTitles: [UUID: [UUID: String]] = [:]
@@ -1202,7 +1204,8 @@ final class EditorViewModel {
     /// Authoritative title for native replica saves.
     ///
     /// Precedence for the authoritative title:
-    /// pending save -> stored draft -> coordinator's known server title -> cached content -> row title.
+    /// an unconfirmed rename (pending save, then stored draft) -> coordinator's known server title
+    /// -> cached content -> any other pending save or draft title -> row title.
     func seedNativeMetadataIfNeeded(includeLocalDrafts: Bool = true) {
         if subpages == nil, let cachedChildren = cachedSubpages {
             subpages = cachedChildren
@@ -1235,11 +1238,14 @@ final class EditorViewModel {
             nativeServerBaseline = DraftBaseline(
                 serverUpdatedAt: cached.serverUpdatedAt, markdown: cached.markdown, title: cached.title)
         }
+        let pendingRenameTitle: String? =
+            if let pendingSave, pendingSave.sendsTitle { pendingSave.title } else { storedDraft?.pendingTitle }
         if !hasPendingNativeTitleEdit,
-            let seededTitle = pendingSave?.title
-                ?? storedDraft?.title
+            let seededTitle = pendingRenameTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? unlessEmpty(pendingSave?.title)
+                ?? unlessEmpty(storedDraft?.title)
         {
             title = seededTitle
         }
@@ -1263,30 +1269,46 @@ final class EditorViewModel {
     func updateNativeTitle(_ text: String, scheduleSave: () -> Void) {
         guard !isDocumentDiscarded, !isDocumentPendingDelete else { return }
         guard title != text else { return }
+        if !hasPendingNativeTitleEdit { titleBeforeNativeEdit = title }
         title = text
         hasPendingNativeTitleEdit = true
         scheduleSave()
     }
 
-    /// Title and baseline handed to `DocumentSaveCoordinator.enqueueReplica` when the native
-    /// debounce fires or flushes.
+    /// Title, baseline, and whether the title holds an unconfirmed rename handed to
+    /// `DocumentSaveCoordinator.enqueueReplica` when the native debounce fires or flushes.
     func nativeEnqueueInputs(
         cached: CachedDocumentContent?, draft: PendingDraft?, fallbackTitle: String
-    ) -> (title: String, baseline: DraftBaseline?) {
+    ) -> (title: String, baseline: DraftBaseline?, titleEdited: Bool) {
+        let titleEdited = hasPendingNativeTitleEdit || draft?.pendingTitle != nil
         let effectiveTitle =
             hasPendingNativeTitleEdit
             ? title
-            : (draft?.title
+            : (draft?.pendingTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? unlessEmpty(draft?.title)
                 ?? (title.isEmpty ? fallbackTitle : title))
-        let baseline =
+        var baseline =
             draft?.baseline
             ?? nativeServerBaseline
             ?? cached.map {
                 DraftBaseline(serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
             }
-        return (effectiveTitle, baseline)
+        // An earlier rename may have landed since the baseline was taken: without this, renaming
+        // back to the first title reads as "not renamed" and the replay drops it.
+        if draft == nil,
+            let serverTitle = hasPendingNativeTitleEdit
+                ? titleBeforeNativeEdit : saveCoordinator.knownServerTitle(documentID: documentID)
+        {
+            baseline = baseline?.titled(serverTitle)
+        }
+        return (effectiveTitle, baseline, titleEdited)
+    }
+
+    /// A save made without the page open may not know its title and then stores "": never a title to show.
+    private func unlessEmpty(_ title: String?) -> String? {
+        title.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Clears `hasPendingNativeTitleEdit` once `enqueuedTitle` has been persisted to the

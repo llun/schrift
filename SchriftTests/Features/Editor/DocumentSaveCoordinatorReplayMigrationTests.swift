@@ -1081,7 +1081,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             update: imgUpdate)
 
         let versionBefore = offlineCoord.pendingCreatesVersion
-        try offlineCoord.enqueueReplica(adapter: localAdapter, title: "Typed Native Title")
+        try offlineCoord.enqueueReplica(adapter: localAdapter, title: "Typed Native Title", titleEdited: true)
         XCTAssertGreaterThan(offlineCoord.pendingCreatesVersion, versionBefore)
 
         // Create a child pending create pointing at localDoc.id and queue a native media attachment on localScope.
@@ -1254,7 +1254,7 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             NativeEditCommand(
                 id: UUID(), baseRevision: 0, blockID: firstID, range: 0..<0, replacement: "Local phone edit"),
             update: update)
-        try coord.enqueueReplica(adapter: adapter, title: "Phone Title")
+        try coord.enqueueReplica(adapter: adapter, title: "Phone Title", titleEdited: true)
 
         var record = creates.create(for: local.id)!
         record.syncedServerID = serverID
@@ -1293,6 +1293,10 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
         let migrated = try XCTUnwrap(try store.restore(for: serverScope))
         XCTAssertFalse(migrated.updates.isEmpty, "user's local replica edits must survive under serverScope")
         XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: serverID.uuidString.lowercased()), 0)
+        XCTAssertEqual(drafts.draft(for: serverID)?.title, "Phone Title")
+        XCTAssertEqual(
+            drafts.draft(for: serverID)?.hasPendingTitleEdit, true,
+            "a local rename made after checkpointing must stay pending through migration")
     }
 
     func testNativeLocalCreateEmptyBodyAdoptsServerAndRemovesLocalReplica() async throws {
@@ -1511,6 +1515,84 @@ final class DocumentSaveCoordinatorReplayMigrationTests: DocumentSaveCoordinator
             "empty server YDoc must project offline typed text, got: \(projectedText)")
         let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
         XCTAssertNil(try store.restore(for: localScope))
+    }
+
+    func testNativeOfflineCreateMigrationSendsTitleWhenPostOmitsTitle() async throws {
+        let defaultsSuite = "NativeOfflineTitle.\(UUID().uuidString)"
+        suiteNames.append(defaultsSuite)
+        let defaults = UserDefaults(suiteName: defaultsSuite)!
+        SignedInUserStore(userDefaults: defaults).remember(user)
+        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        ServerConfigStore(userDefaults: defaults).remember(
+            ServerConfig(releaseVersion: "6.0.0", collaborationWsUrl: nil),
+            forServerOrigin: client.serverOrigin)
+
+        let replicaDir = cacheDirectory.appendingPathComponent("ReplicaDrafts", isDirectory: true)
+        let ownership = ReplicaOwnershipStore(userDefaults: defaults)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
+        let creates = PendingDocumentCreateStore(userDefaults: defaults)
+        let store = ReplicaStore(directory: replicaDir, ownershipStore: ownership)
+        let coord = DocumentSaveCoordinator(
+            client: client,
+            draftStore: drafts,
+            replicaStore: store,
+            contentCache: DocumentContentCacheStore(directory: cacheDirectory),
+            createStore: creates,
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            backgroundTasks: .noop, sleep: neverSleep)
+
+        let localDoc = coord.createLocalDocument(
+            title: "Offline Created Title", parentID: nil, ownerUserID: user, seedMarkdown: "Seed body")
+        let serverIDLower = serverID.uuidString.lowercased()
+        let userLower = user.uuidString.lowercased()
+        let patchedTitles = Locked<[String]>([])
+
+        MockURLProtocol.stubHandler = { request in
+            let url = request.url?.absoluteString ?? ""
+            let method = request.httpMethod ?? "GET"
+            if url.hasSuffix("users/me/") {
+                return .init(
+                    statusCode: 200, headers: [:], body: Data("{\"id\":\"\(userLower)\"}".utf8), error: nil)
+            }
+            if url.hasSuffix("/config/") {
+                return .init(
+                    statusCode: 200, headers: [:], body: Data(#"{"RELEASE_VERSION":"6.0.0"}"#.utf8), error: nil)
+            }
+            if method == "POST", url.hasSuffix("/documents/") {
+                let body = Data(
+                    """
+                    {"id":"\(serverIDLower)","title":null,
+                     "abilities":{"update":true},"link_reach":"restricted","link_role":"reader",
+                     "depth":1,"numchild":0,"path":"0001",
+                     "created_at":"2026-03-01T12:00:00Z","updated_at":"2026-03-01T12:00:00Z"}
+                    """.utf8)
+                return .init(statusCode: 201, headers: [:], body: body, error: nil)
+            }
+            if method == "PATCH", url.contains("/collaboration/ydoc/") && url.contains(serverIDLower) {
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
+            }
+            if method == "PATCH", url.contains("/documents/\(serverIDLower)/") {
+                if let body = bodyData(from: request),
+                    let json = try? JSONSerialization.jsonObject(with: body) as? [String: String],
+                    let title = json["title"]
+                {
+                    patchedTitles.update { $0.append(title) }
+                }
+                return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+        }
+
+        await coord.syncPendingDrafts()
+        await waitUntil {
+            creates.create(for: localDoc.id) == nil && drafts.draft(for: self.serverID) == nil
+        }
+
+        XCTAssertEqual(
+            patchedTitles.value, ["Offline Created Title"],
+            "a migrated offline document whose POST omitted the title must still PATCH its title")
+        XCTAssertEqual(coord.knownServerTitle(documentID: serverID), "Offline Created Title")
     }
 
     func testNativeRevivedLocalDocumentWithSeedMarkdownSendsFullYjsStateWithoutEdits() async throws {

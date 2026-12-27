@@ -263,7 +263,8 @@ iPhone/iPad) using a Release/TestFlight build before a release:
   (unreadable props, an invalid heading level) and an auxiliary Yjs root still keep the whole
   surface in preserved read-only mode (`!session.canType`), backed by a read-only durable
   replica (subject to the 100 MB clean-replica LRU cap) so it restores offline read-only.
-- **Native saves and content cache:** Confirmed native saves write their saved title and Markdown
+- **Native saves and content cache:** Confirmed native saves write the confirmed or known server
+  title (never an unsent draft title) and Markdown
   shadow (`serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and
   Attachments stay current without an extra fetch; native ownership and `serverUpdatedAt: nil`
   prevent the legacy save path from treating that entry as an authoritative server baseline.

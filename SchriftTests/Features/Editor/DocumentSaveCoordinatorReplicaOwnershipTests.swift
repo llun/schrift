@@ -445,7 +445,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             PendingDraft(
                 documentID: serverDocID, title: "Title Only", markdown: "Hello", updatedAt: Date(),
                 replica: ReplicaDraftReference(manifest: cleanManifest, markdown: "Hello")))
-        try coordinator.enqueueReplica(adapter: adapter, title: "Title Only")
+        try coordinator.enqueueReplica(adapter: adapter, title: "Title Only", titleEdited: true)
         // Also simulate clearing provisional files on an outbox-empty replica while draft stays queued/saved.
         try store.writeProvisionalRecoveries([], for: serverScope)
         XCTAssertNotEqual(
@@ -495,7 +495,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
         }
 
-        try coordinator.enqueueReplica(adapter: halfAdapter, title: "Updated Title")
+        try coordinator.enqueueReplica(adapter: halfAdapter, title: "Updated Title", titleEdited: true)
         await waitUntil {
             if case .failed = coordinator.state(for: halfDocID) { return true }
             return false
@@ -701,7 +701,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
             return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
         }
 
-        try coordinator.enqueueReplica(adapter: adapter, title: "Saved Native Title")
+        try coordinator.enqueueReplica(adapter: adapter, title: "Saved Native Title", titleEdited: true)
         await waitUntil {
             if case .saved = coordinator.state(for: savedScope.documentID) { return true }
             return false
