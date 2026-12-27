@@ -344,14 +344,28 @@ final class DocumentSaveCoordinator {
     /// can never be called.
     ///
     /// Keyed on identity, so re-registering replaces rather than duplicates.
-    func observeDocumentDeleted(_ owner: AnyObject, _ handler: @escaping @MainActor (UUID) -> Void) {
+    ///
+    /// `restored` hears that the page came back from the server's trash under the same id: a list
+    /// that filters its fetches by the ids it saw deleted has to stop filtering this one.
+    func observeDocumentDeleted(
+        _ owner: AnyObject, restored: (@MainActor (UUID) -> Void)? = nil,
+        _ handler: @escaping @MainActor (UUID) -> Void
+    ) {
         // Prune here as well as on announce: in a session where no queued deletion ever lands
         // — the common case — announcing never happens, and both `EditorViewModel` and
         // `PagesTreeViewModel` register from `init`, which SwiftUI re-evaluates on every
         // re-creation of the destination closures.
         documentDeletedObservers = documentDeletedObservers.filter { $0.value.owner != nil }
         documentDeletedObservers[ObjectIdentifier(owner)] = DocumentDeletedObserver(
-            owner: owner, handler: handler)
+            owner: owner, handler: handler, restored: restored)
+    }
+
+    /// A page came back from the server's trash: drops its queued deletion here, which would take
+    /// it away again on its next replay, and has every list show it once more.
+    func documentWasRestored(_ documentID: UUID) {
+        cancelPendingDelete(documentID: documentID)
+        for observer in documentDeletedObservers.values where observer.owner != nil { observer.restored?(documentID) }
+        announceListsOutdatedByLandedSave()
     }
 
     /// Test seam: drive the announcement directly, for subscribers whose own reaction is the
@@ -969,6 +983,34 @@ final class DocumentSaveCoordinator {
             && pendingSave(documentID: documentID) == nil
             && !hasSaveInFlight(documentID: documentID)
             && !hasPendingAttachments(documentID: documentID)
+    }
+
+    /// Whether the signed-in account has edits of this page the server does not hold: what a copy
+    /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's work and an
+    /// unreadable store do not count, since waiting would never clear them.
+    func holdsUnsentEdits(documentID: UUID) -> Bool {
+        if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
+            || storedDraft(documentID: documentID) != nil || conflict(for: documentID) != nil
+            || hasPendingAttachments(documentID: documentID)
+        {
+            return true
+        }
+        if case .failed = state(for: documentID) { return true }
+        guard case .owned(let scope) = nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
+        else { return false }
+        return (try? replicaStore.manifest(for: scope))?.outbox.isEmpty == false
+    }
+
+    /// The pages this device knows to be under `documentID`, at any depth.
+    func knownSubpageIDs(under documentID: UUID) -> Set<UUID> {
+        var found: Set<UUID> = []
+        var level: Set<UUID> = [documentID]
+        while !level.isEmpty {
+            level = Set(childrenCache.children(ofParents: level).map(\.id)).subtracting(found).subtracting([documentID])
+            found.formUnion(level)
+        }
+        return found
     }
 
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
@@ -6392,6 +6434,7 @@ struct AccountScoped<Value> {
 private struct DocumentDeletedObserver {
     weak var owner: AnyObject?
     let handler: @MainActor (UUID) -> Void
+    let restored: (@MainActor (UUID) -> Void)?
 }
 
 /// A weakly-held subscriber to landed saves a list can be stale for — see

@@ -406,4 +406,25 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.rows.isEmpty, "the previous account's deleted pages were shown")
         XCTAssertFalse(viewModel.hasLoaded)
     }
+
+    /// Losing the connection mid-load reloads nothing, so nothing else would end the skeleton.
+    func testGoingOfflineDuringALoadEndsTheLoadingState() async {
+        let gate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: Data(), error: nil, releasedBy: gate)
+        }
+        let defaults = UserDefaults(suiteName: "RecentlyDeletedViewModelTests.\(UUID().uuidString)")!
+        let availability = OnlineAvailability(userDefaults: defaults)
+        let viewModel = RecentlyDeletedViewModel(client: makeClient(), availability: availability)
+
+        let first = Task { await viewModel.load() }
+        await waitUntil { viewModel.isLoading }
+        defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
+        availability.preferencesChanged()
+        await viewModel.load()
+        gate.open()
+        await first.value
+
+        XCTAssertFalse(viewModel.isLoading)
+    }
 }

@@ -128,7 +128,9 @@ final class OptionsViewModel {
         if let saveCoordinator {
             // Bounded: a save that never settles is refused rather than waited on forever.
             await saveCoordinator.awaitSaveSettled(documentID: documentID, timeout: .seconds(3))
-            guard !unsentWork(saveCoordinator) else {
+            // Sub-pages are copied from the server too, so their unsent edits count as well.
+            let copied = withDescendants ? saveCoordinator.knownSubpageIDs(under: documentID) : []
+            guard !copied.union([documentID]).contains(where: saveCoordinator.holdsUnsentEdits) else {
                 errorKey = .options_error_duplicate_unsaved
                 return
             }
@@ -144,16 +146,6 @@ final class OptionsViewModel {
             guard isCurrent?() != false else { return }
             errorKey = .options_error_duplicate
         }
-    }
-
-    /// Whether this device still holds a body the server does not: a save still queued (a
-    /// conflict hold, an unfinished upload), a draft, a recorded conflict or a failed save.
-    private func unsentWork(_ coordinator: DocumentSaveCoordinator) -> Bool {
-        if coordinator.pendingSave(documentID: documentID) != nil { return true }
-        if coordinator.storedDraft(documentID: documentID) != nil { return true }
-        if coordinator.conflict(for: documentID) != nil { return true }
-        if case .failed = coordinator.state(for: documentID) { return true }
-        return false
     }
 
     func delete() async {

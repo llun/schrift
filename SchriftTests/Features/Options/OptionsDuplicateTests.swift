@@ -182,4 +182,35 @@ final class OptionsDuplicateTests: XCTestCase {
         XCTAssertNil(env.viewModel.duplicatedDocument)
         XCTAssertNil(env.viewModel.errorKey)
     }
+
+    /// The server copies the sub-pages it holds, so a sub-page's unsent edits would be left out just
+    /// as silently as the page's own. A copy of the page alone does not touch them.
+    func testASubpagesUnsentEditsBlockOnlyTheCopyThatTakesIt() async {
+        let env = makeEnvironment(pinRow: row(numchild: 1))
+        let child = UUID()
+        let grandchild = UUID()
+        env.coordinator.childrenCache.save([page(child)], for: documentID)
+        env.coordinator.childrenCache.save([page(grandchild)], for: child)
+        env.drafts.save(
+            PendingDraft(
+                documentID: grandchild, title: "Deep", markdown: "Unsent body", updatedAt: .now,
+                ownerUserID: signedInUserID, serverOrigin: "https://docs.example.org"))
+        let recorder = stubCopy()
+
+        await env.viewModel.duplicate(withDescendants: true)
+
+        XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
+        XCTAssertEqual(recorder.count(ofMethod: "POST", urlContaining: "/duplicate/"), 0)
+
+        await env.viewModel.duplicate(withDescendants: false)
+
+        XCTAssertEqual(env.viewModel.duplicatedDocument?.id, copyID)
+    }
+
+    private func page(_ id: UUID) -> Document {
+        Document(
+            id: id, title: "Sub", abilities: DocumentAbilities(), linkReach: .restricted, linkRole: .reader,
+            isFavorite: false, depth: 2, numchild: 0, path: "00010001", createdAt: .now, updatedAt: .now,
+            userRole: .owner, creator: nil)
+    }
 }

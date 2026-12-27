@@ -130,7 +130,13 @@ final class SharedViewModel {
         // purged by the coordinator, but these are its own — and leaving the row does worse
         // than linger, since the tombstone is gone and it would **un-strike** back into
         // looking like a live document.
-        saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
+        saveCoordinator?.observeDocumentDeleted(
+            self,
+            restored: { [weak self] in
+                self?.deletedSinceLoad.remove($0)
+                self?.deletedListedRows.remove($0)
+            }
+        ) { [weak self] documentID in
             self?.dropDeletedDocument(documentID)
         }
         // A save landed that this list cannot see for itself — a replayed push, a rename that

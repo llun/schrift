@@ -145,7 +145,7 @@ struct RecentlyDeletedScreen: View {
                 )
                 .accessibilityLabel(loc.format(.recently_deleted_restore_a11y, title))
                 // A 44 pt target whatever the pill's own height works out to.
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight)
                 .contentShape(Rectangle())
             }
         }

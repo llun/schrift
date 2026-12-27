@@ -71,9 +71,9 @@ func recentsExcludingPinned(recent: [Document], pinned: [Document]) -> [Document
 /// leaving the list stale, `isOffline` unset and `isLoading` stuck true because the guarded
 /// early return skips the line that clears it.
 ///
-/// **Why this differs from `deletedSinceLoad`, which is never cleared.** That set is safe to
-/// keep forever because server ids are never reused, so a deleted id can never name a live
-/// document again. A favorite has no such property: it is a bit that can be flipped back from
+/// **Why this differs from `deletedSinceLoad`, which no fetch clears.** That set is safe to
+/// keep because a deleted id names a live document again only through a restore, which takes it
+/// out. A favorite has no such property: it is a bit that can be flipped back from
 /// anywhere. An override kept past the point the server agrees with it would veto the *next*
 /// change made from another client for the life of the process — unpin on the web, and the
 /// app would keep re-pinning it on every fetch. So the overlay reports `confirmed`, and the

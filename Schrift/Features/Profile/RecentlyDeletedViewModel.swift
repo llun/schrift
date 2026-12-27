@@ -105,6 +105,7 @@ final class RecentlyDeletedViewModel {
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        isLoading = false
         guard !availability.isOffline else { return }
         let token = availability.token
         isLoading = true
@@ -148,10 +149,7 @@ final class RecentlyDeletedViewModel {
         }
         guard isCurrent?() != false else { return }
         errorKey = nil
-        // A deletion queued on this device would take the page away again on its next replay, and
-        // every list strikes the row through until it does.
-        saveCoordinator?.cancelPendingDelete(documentID: row.id)
-        saveCoordinator?.announceListsOutdatedByLandedSave()
+        saveCoordinator?.documentWasRestored(row.id)
         // The restore has landed, so a failure from here on is not a failed restore: the row
         // leaves, and there is only nothing to open.
         let document = try? await client.document(documentID: row.id)

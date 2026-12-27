@@ -2339,10 +2339,10 @@ cannot be tapped twice, and a response that lands after the sign-in changed is
 dropped (a reload meanwhile does not drop it: the server has already acted). The restored document is then fetched, because the server's `200` does not
 mean the page is reachable — one whose ancestor is still deleted answers its owner a
 `200` with `abilities.update` false (`Document.isInTrash`), so the
-list is read again and the screen says the page above it has to be restored first. Otherwise the row leaves, a
-deletion queued for that page on this device is dropped (`cancelPendingDelete`, or
-its next replay would take the page away again), the lists are announced outdated
-(`announceListsOutdatedByLandedSave`), and a toast offers to open the page — a toast
+list is read again and the screen says the page above it has to be restored first. Otherwise the row leaves,
+`DocumentSaveCoordinator.documentWasRestored` drops a deletion queued here for the page
+(its next replay would take the page away again) and has every list show it once more
+(they filter fetches by the ids they saw deleted), and a toast offers to open the page — a toast
 that carries an action, so it stays long enough to press and its button is its own
 VoiceOver element. A failed restore keeps the row and says so.
 

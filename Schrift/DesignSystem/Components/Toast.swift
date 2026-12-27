@@ -31,7 +31,7 @@ struct Toast: View {
                     .font(DocsFont.footnote.weight(.semibold))
                     .foregroundStyle(theme.colors.textBrand)
                     // A 44 pt target inside a pill that is shorter than that.
-                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(minWidth: DocsSpacing.rowMinHeight, minHeight: DocsSpacing.rowMinHeight)
                     .contentShape(Rectangle())
             }
         }
