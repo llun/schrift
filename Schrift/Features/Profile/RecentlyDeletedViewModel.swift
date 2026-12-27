@@ -144,7 +144,11 @@ final class RecentlyDeletedViewModel {
         let queuedDeletion = saveCoordinator?.pendingDelete(documentID: row.id)
         if queuedDeletion != nil { saveCoordinator?.retainOpenEditor(documentID: row.id, isWritable: false) }
         defer {
-            if queuedDeletion != nil {
+            if let queuedDeletion {
+                // However this ends, and whoever is signed in by then: the page was in the trash
+                // already, so the deletion has nothing left to do, and after a lost answer it would
+                // take the restored page again.
+                saveCoordinator?.cancelPendingDelete(documentID: row.id, owner: queuedDeletion.ownerUserID)
                 saveCoordinator?.releaseOpenEditor(documentID: row.id, wasWritable: false)
                 Task { [saveCoordinator] in await saveCoordinator?.syncPendingDrafts() }
             }
@@ -160,11 +164,6 @@ final class RecentlyDeletedViewModel {
             }
         } catch {
             isRestored = false
-        }
-        // Whatever the answer, and whoever is signed in by now: the page was in the trash already, so
-        // the deletion has nothing left to do, and after a lost answer it would take the page again.
-        if let queuedDeletion {
-            saveCoordinator?.cancelPendingDelete(documentID: row.id, owner: queuedDeletion.ownerUserID)
         }
         guard isCurrent?() != false else { return }
         guard isRestored else {

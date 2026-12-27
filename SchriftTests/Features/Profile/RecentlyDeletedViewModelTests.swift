@@ -565,4 +565,30 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
         XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
     }
+
+    /// The same when the sign-in changes while an earlier DELETE is still being answered: the restore
+    /// is not sent for the new session, and the old one's edits stay.
+    func testASignInChangeBeforeTheRestoreIsSentKeepsTheUnsentEdits() async throws {
+        let (viewModel, coordinator, drafts) = await queuedDeletionSetup()
+        let owner = try XCTUnwrap(drafts.allDrafts().first?.ownerUserID)
+        let clock = SignInGenerationClock()
+        coordinator.signInIsCurrent = { clock.isCurrent() }
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        stubRestore(of: owner, recorder: recorder, deleteGate: gate)
+        let sync = Task { await coordinator.syncPendingDrafts() }
+        await waitUntil { recorder.count(ofMethod: "DELETE") == 1 }
+
+        let restore = Task { await viewModel.restore(viewModel.rows[0]) }
+        await waitUntil { coordinator.hasOpenEditorForTesting(documentID: self.newerID) }
+        clock.advance()
+        gate.open()
+        await restore.value
+        await sync.value
+        await coordinator.syncPendingDraftsAndAwaitCompletion()
+
+        XCTAssertFalse(recorder.urls.contains { $0.contains("/restore/") })
+        XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 1)
+        XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
+    }
 }
