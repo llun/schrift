@@ -716,6 +716,50 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertNil(f.drafts.draft(for: documentID))
     }
 
+    func testRenamingBackWhileTheFirstRenameIsInFlightSurvivesAFailedSend() async throws {
+        let f = try fixture()
+        let log = RequestRecorder()
+        let titleGate = MockURLProtocol.ResponseGate()
+        defer { titleGate.open() }
+        stub(log: log, titleGate: titleGate)
+        try enqueue(f, title: "Renamed", titleEdited: true)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+
+        try enqueue(f, title: "Doc", titleEdited: true)
+        stub(log: log, titleStatus: 500)
+        titleGate.open()
+        await waitUntil {
+            log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/") == 2
+                && self.isPendingSync(f.coordinator.state(for: self.documentID))
+        }
+
+        let draft = try XCTUnwrap(f.drafts.draft(for: documentID))
+        XCTAssertEqual(draft.title, "Doc")
+        XCTAssertEqual(draft.hasPendingTitleEdit, true)
+        XCTAssertEqual(draft.baseline?.title, "Renamed", "the server holds the first rename now")
+    }
+
+    func testReplayKeepsAWebRenameWhenAnEarlierDraftNeverRenamed() async throws {
+        let f = try fixture()
+        let restored = try XCTUnwrap(f.store.restore(for: f.scope))
+        f.drafts.save(
+            PendingDraft(
+                documentID: documentID, title: "Before", markdown: "xOne\n", updatedAt: Date(),
+                baseline: DraftBaseline(
+                    serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Before"),
+                replica: ReplicaDraftReference(manifest: restored.manifest, markdown: "xOne\n"), ownerUserID: owner,
+                serverOrigin: "https://docs.example.org", hasPendingTitleEdit: nil))
+        let log = RequestRecorder()
+        stub(log: log)
+
+        await f.coordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/"), 1)
+        XCTAssertEqual(log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0)
+        XCTAssertEqual(f.coordinator.knownServerTitle(documentID: documentID), "Doc")
+    }
+
     func testBodyOnlyEditQueuedDuringInFlightTitleSaveDoesNotReSendConfirmedTitle() async throws {
         let f = try fixture()
         let log = RequestRecorder()

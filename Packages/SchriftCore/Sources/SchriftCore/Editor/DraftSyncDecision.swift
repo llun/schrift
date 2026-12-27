@@ -50,6 +50,13 @@ public struct DraftBaseline: Codable, Equatable, Sendable {
         self.bodyIsUnknown = bodyIsUnknown
     }
 
+    /// The same ancestor, once the server is known to hold `title`.
+    public func titled(_ title: String) -> DraftBaseline {
+        DraftBaseline(
+            serverUpdatedAt: serverUpdatedAt, markdown: markdown, title: title, markdownIsLocal: markdownIsLocal,
+            bodyIsUnknown: bodyIsUnknown)
+    }
+
     /// `markdown` when it is the server copy the edit descends from, else `nil`.
     public var serverMarkdown: String? {
         (markdownIsLocal == true || bodyIsUnknown == true) ? nil : markdown

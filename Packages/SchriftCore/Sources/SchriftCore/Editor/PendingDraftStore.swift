@@ -74,6 +74,9 @@ public struct PendingDraft: Codable, Equatable, Sendable {
         self.hasPendingTitleEdit = hasPendingTitleEdit
     }
 
+    /// The title a native save must still send, or nil when the server's title stands.
+    public var pendingTitle: String? { hasPendingTitleEdit == false ? nil : title }
+
     /// A native draft's account is its replica's, whatever the stamp says.
     public var owner: UUID? { replica?.scope.ownerUserID ?? ownerUserID }
 

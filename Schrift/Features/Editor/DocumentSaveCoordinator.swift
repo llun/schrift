@@ -2417,7 +2417,7 @@ final class DocumentSaveCoordinator {
         guard signedInUser.userID == scope.ownerUserID else { return false }
         let cached = contentCache.content(for: scope.documentID)
         let draft = draftStore.draft(for: scope.documentID)
-        guard let title = draft?.title ?? cached?.title ?? knownServerTitles[scope.documentID] else { return false }
+        let title = knownServerTitles[scope.documentID] ?? cached?.title ?? draft?.title ?? ""
         try enqueueReplica(
             adapter: ReplicaSaveAdapter(store: replicaStore, scope: scope), title: title,
             baseline: draft?.baseline
@@ -5188,6 +5188,8 @@ final class DocumentSaveCoordinator {
         // A recorded conflict waits for the user's explicit choice — never push
         // over it and never discard it here.
         if conflicts[draft.documentID] != nil { return nil }
+        // The stored draft this replay stands on; adopting the server's title rewrites it.
+        var replayed = draft
         do {
             if let reference = draft.replica {
                 guard try await client.currentUser().id == reference.scope.ownerUserID else { return nil }
@@ -5252,6 +5254,7 @@ final class DocumentSaveCoordinator {
                     let shouldSendTitle = checksTitle && !adoptedServerTitle
                     if adoptedServerTitle {
                         adoptServerTitle(documentID: draft.documentID, title: title)
+                        replayed = draftStore.draft(for: draft.documentID) ?? draft
                     }
                     try enqueueReplica(
                         adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope),
@@ -5321,7 +5324,7 @@ final class DocumentSaveCoordinator {
             // Leave the draft for a later sync (offline, expired session, missing route, or
             // cancellation).
             if isDeferredReplayFailure(error) {
-                if draft.replica != nil, draftStore.draft(for: draft.documentID) == draft {
+                if draft.replica != nil, draftStore.draft(for: draft.documentID) == replayed {
                     states[draft.documentID] = .pendingSync
                     if let docsError = error as? DocsAPIError, retryableSaveFailure(docsError) {
                         return docsError
@@ -5330,7 +5333,7 @@ final class DocumentSaveCoordinator {
             } else if draft.replica != nil {
                 guard inFlight[draft.documentID] == nil,
                     queued[draft.documentID] == nil,
-                    draftStore.draft(for: draft.documentID) == draft
+                    draftStore.draft(for: draft.documentID) == replayed
                 else { return nil }
                 markFailed(draft.documentID, reason: "Draft sync failed: \(safeErrorSummary(error))")
             } else {
@@ -6158,15 +6161,11 @@ final class DocumentSaveCoordinator {
                     } else {
                         draft.hasPendingTitleEdit
                     }
-                let updatedBaseline: DraftBaseline? =
-                    if confirmedThisTitle, let baseline = draft.baseline {
-                        DraftBaseline(
-                            serverUpdatedAt: baseline.serverUpdatedAt, markdown: baseline.markdown,
-                            title: save.title, markdownIsLocal: baseline.markdownIsLocal,
-                            bodyIsUnknown: baseline.bodyIsUnknown)
-                    } else {
-                        draft.baseline
-                    }
+                // Also when a newer rename waits: the server holds this one now, and a rename back to
+                // the old title must not read as "not renamed".
+                let updatedBaseline =
+                    error == nil && save.replicaRequest != nil && save.sendsTitle
+                    ? draft.baseline?.titled(save.title) : draft.baseline
                 saveDraft(
                     PendingDraft(
                         documentID: documentID, title: draft.title, markdown: draft.markdown,

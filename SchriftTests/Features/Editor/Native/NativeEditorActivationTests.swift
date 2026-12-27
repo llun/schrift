@@ -2098,6 +2098,39 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(server.titles, ["Renamed Offline"])
     }
 
+    func testRenamingBackOfflineAfterALandedRenameReachesTheServer() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native = open.route else { return XCTFail("expected a native session") }
+        let coordinator = env.model.saveCoordinator
+        // Until the page's text has arrived, a changed server copy rightly asks.
+        await waitUntil { env.model.contentCache.content(for: env.documentID)?.markdown == "First paragraph." }
+
+        open.updateTitle("Renamed", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { server.titles == ["Renamed"] && self.isSaved(coordinator.state(for: env.documentID)) }
+        server.serverTitle = "Renamed"
+        server.serverUpdatedAt = ISO8601DateFormatter().string(from: Date())
+
+        server.isOffline = true
+        open.updateTitle("Original Title", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(coordinator.state(for: env.documentID)) }
+        server.isOffline = false
+        await coordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
+
+        XCTAssertNil(env.model.syncConflict)
+        XCTAssertEqual(server.titles, ["Renamed", "Original Title"])
+    }
+
     func testRenameDuringInFlightBodySaveIsNotMarkedConfirmedAndSendsTitle() async throws {
         let env = makeEnvironment(autosaveInterval: .seconds(30))
         defer { env.clean() }

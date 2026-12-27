@@ -1582,8 +1582,9 @@ markdown write endpoint**. Understand this before touching the save path:
   stored draft (`adoptServerTitle`, which rewrites the draft without starting a save) in
   `applyNativeServerContent` and `applyNativeOpenMetadata`; the coordinator tracks
   `knownServerTitles` (a landed save, plus every fetch that clears `mayPredateSave`, via
-  `noteServerTitle`); and `nativeEnqueueInputs` prefers the pending title, then the draft's,
-  then the known server title — unsaved local work holds a title the server doesn't have yet.
+  `noteServerTitle`); and `nativeEnqueueInputs` prefers an unconfirmed rename on the draft,
+  then the known server title. A landed rename advances the baseline's title even while a newer
+  one waits, so renaming back to the first title is still a rename.
   An **unflushed local rename** (`hasPendingNativeTitleEdit`) outranks all of them; it is what
   makes a reconcile call two titles a conflict rather than a merge.
 - Content is cached on-device in **`DocumentContentCacheStore`** (one JSON per

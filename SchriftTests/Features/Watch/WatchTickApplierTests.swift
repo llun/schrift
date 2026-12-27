@@ -63,14 +63,17 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         return device
     }
 
-    private func launch(_ device: Device, canUpdate: Bool = true, documentStatus: Int = 200) -> App {
+    private func launch(_ device: Device, canUpdate: Bool = true, documentStatus: Int = 200, cachesPage: Bool = true)
+        -> App
+    {
         let client = DocsAPIClient(
             baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
         let contentCache = DocumentContentCacheStore(directory: device.directory.appendingPathComponent("cache"))
-        // The headless save needs a known title or draft to enqueue, and sends no title PATCH.
-        contentCache.save(
-            CachedDocumentContent(documentID: Self.documentID, title: "Doc", markdown: "", syncedAt: Date()))
+        if cachesPage {
+            contentCache.save(
+                CachedDocumentContent(documentID: Self.documentID, title: "Doc", markdown: "", syncedAt: Date()))
+        }
         let coordinator = DocumentSaveCoordinator(
             client: client,
             draftStore: PendingDraftStore(userDefaults: device.defaults, serverOrigin: client.serverOrigin),
@@ -179,6 +182,18 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         XCTAssertEqual(
             app.log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0,
             "a watch checklist tick must not send a title PATCH")
+    }
+
+    func testATickOnAPageWithNoKnownTitleStillReachesTheServer() async throws {
+        let app = launch(try makeDevice(), cachesPage: false)
+
+        let outcome = await app.coordinator.applyWatchTick(tick(ordinal: 0, text: "Buy milk", checked: true))
+
+        XCTAssertEqual(outcome, .applied)
+        await waitUntil { app.log.count(ofMethod: "PATCH", urlContaining: "/collaboration/ydoc/") == 1 }
+        XCTAssertEqual(
+            app.log.count(ofMethod: "PATCH", urlContaining: "/documents/\(Self.documentID.uuidString.lowercased())/"), 0
+        )
     }
 
     func testAShiftedOrdinalStillAppliesByItsText() async throws {
