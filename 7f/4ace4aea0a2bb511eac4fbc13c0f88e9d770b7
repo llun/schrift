@@ -1,0 +1,95 @@
+Packages/SchriftCore/Sources/SchriftCore/Networking/APIDiagnosticsLog.swift
+  s_d0e917becd7d45::t_2be625ba8b87d9 93-102
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_d0e917becd7d45::t_e7fe24a3e39376 41,43-49,65-66,78-84,95-96,104,128-130,139-140,156,163-167,198
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentMove.swift
+  s_d0e917becd7d45::t_5fe07e6095c40b 44-46
+Packages/SchriftCore/Sources/SchriftCore/Networking/PaginatedResponse.swift
+  s_d0e917becd7d45::t_7edd764f06789d 64-66,68-73
+Packages/SchriftCore/Sources/SchriftCore/Networking/RequestFailure.swift
+  s_d0e917becd7d45::t_e56d4b5334ed22 42-47,64-97,99,102
+Schrift/Features/Documents/MoveDocumentSheetView.swift
+  s_d0e917becd7d45::t_e05dd21af248ec 58,60-70
+Schrift/Features/Documents/MoveDocumentViewModel.swift
+  s_d0e917becd7d45::t_d57622c2ab92f8 28-30,50,63-64,73,142,166,196,264,273,280,286-288
+Schrift/Features/Editor/DocumentSaveCoordinator.swift
+  s_d0e917becd7d45::t_fc263ebc7e1099 154
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_d0e917becd7d45::t_11881c4cc1fdea 459-460,1343-1346
+Schrift/Features/Editor/PageLinkPicker.swift
+  s_d0e917becd7d45::t_d5f0a11fc0159b 57-59
+Schrift/Features/Home/FavoriteOverlay.swift
+  s_d0e917becd7d45::t_681b8c9a250cc2 51,137
+Schrift/Features/Home/HomeViewModel.swift
+  s_d0e917becd7d45::t_97440c0d7d8e69 495,518,636,1123-1124
+Schrift/Features/Home/MainTabView.swift
+  s_d0e917becd7d45::t_047424eb5ac670 3-4
+Schrift/Features/Search/LocalSearch.swift
+  s_d0e917becd7d45::t_cec3a76b413ecc 91-93
+Schrift/Features/Share/ShareSheetView.swift
+  s_d0e917becd7d45::t_a0f7c00d6c9869 96-102,186-188,223,251-253,709-710
+Schrift/Features/Share/ShareViewModel.swift
+  s_d0e917becd7d45::t_f911affb562194 38-41,79-82,87,110-123
+Schrift/Features/Shared/SharedViewModel.swift
+  s_d0e917becd7d45::t_ab7b13dfdd6a8a 329,377,453
+SchriftTests/Core/Networking/APIDiagnosticsLogTests.swift
+  s_d0e917becd7d45::t_623afc27cc89cd 86-112
+SchriftTests/Core/Networking/DocumentDecodingTests.swift
+  s_d0e917becd7d45::t_56b6b087eeaf75 247-335
+SchriftTests/Core/Networking/DocumentEndpointsTests.swift
+  s_d0e917becd7d45::t_e6404dc110dd54 174-250
+SchriftTests/Core/Networking/RequestFailureTests.swift
+  s_d0e917becd7d45::t_7494ed5450c651 77-113
+SchriftTests/Features/Home/FavoriteOverlayTests.swift
+  s_d0e917becd7d45::t_214afff2ab938a 139,144-146,162-188
+SchriftTests/Features/Home/HomeViewModelMigrationTests.swift
+  s_d0e917becd7d45::t_389237ee6ee75d 68
+SchriftTests/Features/Home/HomeViewModelPinSwipeTests.swift
+  s_d0e917becd7d45::t_9c70dc589cdb42 126
+SchriftTests/Features/Home/HomeViewModelReplayReloadTests.swift
+  s_d0e917becd7d45::t_1cb9b33bdf2cf0 30,48,53,63,82,97,115
+SchriftTests/Support/AsyncTestHelpers.swift
+  s_d0e917becd7d45::t_7515ba446f4440 39-44
+SchriftTests/Features/Documents/MoveDocumentViewModelTests.swift
+  s_d0e917becd7d45::t_ca77257a433352 33,37-40,59-60,63-65,503-549
+SchriftTests/Features/Home/DocumentCacheStoreTests.swift
+  s_d0e917becd7d45::t_fe808588d9d5cc 427-463
+SchriftTests/Features/Home/HomeViewModelLoadMoreTests.swift
+  s_d0e917becd7d45::t_e05bdc3b96d35c 45-49,78,81,84-85,531,533
+SchriftTests/Features/Home/HomeViewModelLoadTests.swift
+  s_d0e917becd7d45::t_a2f78bb726b0ef 118-120,123-124
+SchriftTests/Features/Profile/OfflineDownloaderTests.swift
+  s_d0e917becd7d45::t_3c4df7d0035f84 24,37-38,53,59,228-230,237-251
+SchriftTests/Features/Search/LocalSearchTests.swift
+  s_d0e917becd7d45::t_fab85e819c827b 10-11,18,107,111
+SchriftTests/Features/Share/ShareSheetChromeTests.swift
+  s_d0e917becd7d45::t_92b53b4570b839 134-153
+SchriftTests/Features/Share/ShareViewModelTests.swift
+  s_d0e917becd7d45::t_76c5481c3ec48f 16-18,20-22,238-287
+SchriftTests/Features/Shared/SharedViewModelLoadMoreTests.swift
+  s_d0e917becd7d45::t_9182270eec3978 90
+SchriftTests/Features/Shared/SharedViewModelTests.swift
+  s_d0e917becd7d45::t_3c06724fca5a17 146-147,150
+docs/architecture.md
+  s_d0e917becd7d45::t_f76f6acfc3f150 103,1829,1898,2439
+docs/offline-and-sync.md
+  s_d0e917becd7d45::t_a493bc2f2c63d5 863-864
+docs/standards/editor-save.md
+  s_d0e917becd7d45::t_79da8344a7ad89 1114-1117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f4ace4aea0a2bb511eac4fbc13c0f88e9d770b7",
+  "prompts": {},
+  "sessions": {
+    "s_d0e917becd7d45": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e488500d-9d2d-444b-866b-142cee552720",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
