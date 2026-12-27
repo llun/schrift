@@ -7,6 +7,7 @@ final class StringsCompletenessTests: XCTestCase {
     /// New UI copy lands in reviewed English first, per the localization convention: its key is
     /// listed here until a translation pass fills the other ten tables.
     private static let englishOnlyKeys: Set<L10nKey> = [
+        .watch_reader_read_only,
         .options_duplicate,
         .options_duplicate_offline_explanation,
         .options_duplicate_confirm_title,

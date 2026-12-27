@@ -61,6 +61,7 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let directory: URL
         let ownership: ReplicaOwnershipStore
         let replicaStore: ReplicaStore
+        let contentCache: DocumentContentCacheStore
         let listCache: DocumentCacheStore
         let childrenCache: DocumentChildrenCacheStore
         let signedInUser: SignedInUserStore
@@ -77,7 +78,8 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         documentID: UUID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!,
         userID: UUID? = nil,
         isOffline: Bool = false,
-        isLocalDocument: Bool = false
+        isLocalDocument: Bool = false,
+        accountScopedContentCache: Bool = false
     ) -> Env {
         MockURLProtocol.reset()
         let suite = "NativeEditorInlinePickerViewTests.\(UUID())"
@@ -89,7 +91,10 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
         let client = DocsAPIClient(
             baseURL: URL(string: "\(origin)/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
-        let content = DocumentContentCacheStore(directory: directory)
+        let content =
+            accountScopedContentCache
+            ? DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults)
+            : DocumentContentCacheStore(directory: directory)
         let children = DocumentChildrenCacheStore(userDefaults: defaults)
         let listCache = DocumentCacheStore(userDefaults: defaults)
         let ownership = ReplicaOwnershipStore(userDefaults: defaults)
@@ -123,17 +128,18 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
             listCache: listCache, availability: availability)
         return Env(
             model: model, coordinator: coordinator, defaults: defaults, suite: suite, directory: directory,
-            ownership: ownership, replicaStore: replicaStore, listCache: listCache, childrenCache: children,
-            signedInUser: signedIn, client: client)
+            ownership: ownership, replicaStore: replicaStore, contentCache: content, listCache: listCache,
+            childrenCache: children, signedInUser: signedIn, client: client)
     }
 
     private func makeDocument(
-        id: UUID, title: String?, updatedAt: Date = Date(timeIntervalSince1970: 1_000)
+        id: UUID, title: String?, updatedAt: Date = Date(timeIntervalSince1970: 1_000),
+        depth: Int = 1, path: String = "0001"
     ) -> Schrift.Document {
         Schrift.Document(
             id: id, title: title, excerpt: nil, abilities: DocumentAbilities(),
             linkReach: .restricted, linkRole: .reader, isFavorite: false,
-            depth: 1, numchild: 0, path: "0001",
+            depth: depth, numchild: 0, path: path,
             createdAt: updatedAt, updatedAt: updatedAt, userRole: nil, creator: nil)
     }
 
@@ -303,6 +309,87 @@ final class NativeEditorInlinePickerViewTests: NativeEditingTestCase {
 
         let candidateIDs = Set(env.model.nativePageLinkCandidates().map(\.id))
         XCTAssertEqual(candidateIDs, [subpageID, homeID, childID])
+    }
+
+    func testNativePageLinkCandidatesAndTitlesFindDeepOfflineLibraryPagesWithoutDuplicates() {
+        let env = makeEnv(userID: owner, isOffline: true, accountScopedContentCache: true)
+        defer { env.clean() }
+        let docID = env.model.documentID
+
+        let rootID = UUID(uuidString: "aaaa0010-0000-4000-8000-000000000010")!
+        let level1ID = UUID(uuidString: "aaaa0011-0000-4000-8000-000000000011")!
+        let level2ID = UUID(uuidString: "aaaa0012-0000-4000-8000-000000000012")!
+        let level3ID = UUID(uuidString: "aaaa0013-0000-4000-8000-000000000013")!
+        let pendingDeleteID = UUID(uuidString: "aaaa0014-0000-4000-8000-000000000014")!
+
+        env.coordinator.recordPendingDelete(documentID: pendingDeleteID, ownerUserID: owner)
+        let localOnly = env.coordinator.createLocalDocument(title: "Pending Create", parentID: nil, ownerUserID: owner)
+
+        env.listCache.saveRecentDocuments(
+            [makeDocument(id: rootID, title: "Root Fresh", updatedAt: Date(timeIntervalSince1970: 2_000))],
+            fetchedFor: owner)
+
+        var library = OfflineLibrary(state: .finished)
+        library.isListed = true
+        library.pages = [
+            makeDocument(id: docID, title: "Self Library", depth: 1, path: "0000"),
+            makeDocument(
+                id: rootID, title: "Root Stale", updatedAt: Date(timeIntervalSince1970: 1_000), depth: 1, path: "0001"),
+            makeDocument(id: level1ID, title: "Level 1", depth: 2, path: "00010001"),
+            makeDocument(id: level2ID, title: "Level 2", depth: 3, path: "000100010001"),
+            makeDocument(id: level3ID, title: "Deep Leaf", depth: 4, path: "0001000100010001"),
+            makeDocument(id: pendingDeleteID, title: "Deleted Deep", depth: 4, path: "0001000100010002"),
+            localOnly,
+        ]
+        env.contentCache.saveOfflineLibrary(library)
+
+        let candidates = env.model.nativePageLinkCandidates()
+        let ids = candidates.map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count, "candidates must contain no duplicates")
+        XCTAssertEqual(Set(ids), [rootID, level1ID, level2ID, level3ID])
+        XCTAssertEqual(
+            candidates.first(where: { $0.id == rootID })?.title, "Root Fresh",
+            "fresher list row must win over the offline library row for the same id")
+        XCTAssertEqual(env.model.cachedDocumentTitle(for: level3ID), "Deep Leaf")
+        XCTAssertEqual(env.model.cachedDocumentTitle(for: rootID), "Root Fresh")
+    }
+
+    func testNativePageLinkCandidatesAndTitlesIgnoreAnotherAccountsOfflineLibrary() {
+        let env = makeEnv(userID: owner, isOffline: true, accountScopedContentCache: true)
+        defer { env.clean() }
+
+        let ownerDeepID = UUID(uuidString: "aaaa0020-0000-4000-8000-000000000020")!
+        let otherDeepID = UUID(uuidString: "bbbb0020-0000-4000-8000-000000000020")!
+
+        var ownerLibrary = OfflineLibrary(state: .finished)
+        ownerLibrary.isListed = true
+        ownerLibrary.pages = [makeDocument(id: ownerDeepID, title: "Owner Deep Secret", depth: 4, path: "000100010001")]
+        env.contentCache.saveOfflineLibrary(ownerLibrary)
+
+        XCTAssertTrue(env.model.nativePageLinkCandidates().contains { $0.id == ownerDeepID })
+        XCTAssertEqual(env.model.cachedDocumentTitle(for: ownerDeepID), "Owner Deep Secret")
+
+        // Signed out: no offline library pages may show.
+        env.signedInUser.clear()
+        XCTAssertFalse(env.model.nativePageLinkCandidates().contains { $0.id == ownerDeepID })
+        XCTAssertNil(env.model.cachedDocumentTitle(for: ownerDeepID))
+
+        // Another account signed in: first account's offline library stays invisible.
+        env.signedInUser.remember(otherOwner)
+        XCTAssertFalse(env.model.nativePageLinkCandidates().contains { $0.id == ownerDeepID })
+        XCTAssertNil(env.model.cachedDocumentTitle(for: ownerDeepID))
+
+        var otherLibrary = OfflineLibrary(state: .finished)
+        otherLibrary.isListed = true
+        otherLibrary.pages = [
+            makeDocument(id: otherDeepID, title: "Other Account Deep", depth: 4, path: "000100010001")
+        ]
+        env.contentCache.saveOfflineLibrary(otherLibrary)
+
+        let otherCandidates = env.model.nativePageLinkCandidates().map(\.id)
+        XCTAssertEqual(Set(otherCandidates), [otherDeepID])
+        XCTAssertEqual(env.model.cachedDocumentTitle(for: otherDeepID), "Other Account Deep")
+        XCTAssertNil(env.model.cachedDocumentTitle(for: ownerDeepID))
     }
 
     // MARK: - NativeMentionPickerView hosting

@@ -1958,9 +1958,13 @@ markdown write endpoint**. Understand this before touching the save path:
   `documents(fetchedFor:)`. A Home load captures the owner when it *starts*, so a load
   started before the signed-in id is known saves both lists unstamped; therefore
   `HomeViewModel.refreshSignedInUser()` runs `load()` whenever the id changes (`refresh()`
-  and `reauthenticated()` then pay one redundant fetch). And the cached children
-  (`children(ofParents:)`) of exactly those pages plus this document. No children list
-  under any other parent is read. It works offline and makes no request. The current
+  and `reauthenticated()` then pay one redundant fetch), the cached children
+  (`children(ofParents:)`) of those pages plus this document, and the signed-in account's
+  downloaded offline library (`contentCache.offlineLibrary?.pages`), deduplicated so fresher
+  subpages, list rows and cached children win over the library snapshot. No children list
+  under any other parent is read, and nothing from another account's library or while signed
+  out is ever offered. `cachedDocumentTitle(for:)` searches the same sources in the same order.
+  It works offline and makes no request. The current
   document, pending creates (their id is re-keyed when the create syncs, so a link would
   dangle) and pending deletes are never offered. An **untitled** page has no words to match,
   so it is offered only while nothing is typed — where a page just created sits — and its row

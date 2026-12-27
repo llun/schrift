@@ -70,6 +70,7 @@ public enum Strings_en {
         .watch_reader_not_synced: "This document hasn't synced to your watch yet.",
         .watch_reader_attachment: "Attachment",
         .watch_reader_pending: "Pending",
+        .watch_reader_read_only: "Read-only",
         .home_newdoc: "New document",
         .home_dismiss_error: "Dismiss error",
         .home_select_document: "Select a document",
