@@ -21,6 +21,9 @@ struct Toast: View {
             Text(message)
                 .font(DocsFont.footnote.weight(.semibold))
                 .foregroundStyle(theme.colors.textPrimary)
+                // A page title can be any length; what happened to it is at the end.
+                .lineLimit(2)
+                .truncationMode(.middle)
             if let actionLabel, let action {
                 // A closure literal, not the stored value: it inherits this view's isolation,
                 // where handing over a `@MainActor` function as `() -> Void` does not.

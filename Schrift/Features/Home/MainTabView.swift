@@ -186,6 +186,7 @@ struct MainTabView: View {
                 downloader: offlineDownloader, availability: viewModel.availability,
                 pins: viewModel.saveCoordinator.pins, signInGeneration: signInGeneration)
         }
+        .onChange(of: signInGeneration) { recentlyDeletedViewModel.signInChanged() }
     }
 
     /// The Mac has no tab bar: one split view whose sidebar leads with Documents and Shared, and

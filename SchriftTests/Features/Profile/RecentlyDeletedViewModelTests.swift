@@ -386,4 +386,24 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.rows.isEmpty)
         XCTAssertFalse(viewModel.hasLoaded)
     }
+
+    /// The view model outlives the screen, so a list asked for by the previous account must not
+    /// land in the next one's.
+    func testAListThatLandsAfterASignInChangeIsDropped() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let list = trashPage(rows: [document(id: newerID, title: "A page", deletedAt: now)])
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: list, error: nil, releasedBy: gate)
+        }
+        let viewModel = makeViewModel()
+
+        let load = Task { await viewModel.load() }
+        await waitUntil { viewModel.isLoading }
+        viewModel.signInChanged()
+        gate.open()
+        await load.value
+
+        XCTAssertTrue(viewModel.rows.isEmpty, "the previous account's deleted pages were shown")
+        XCTAssertFalse(viewModel.hasLoaded)
+    }
 }

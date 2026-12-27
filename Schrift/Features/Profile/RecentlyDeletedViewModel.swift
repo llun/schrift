@@ -168,8 +168,11 @@ final class RecentlyDeletedViewModel {
         restoredDocument = document
     }
 
-    /// A re-login may be another account, whose trash this is not.
+    /// A re-login may be another account, whose trash this is not. The shell calls it, because the
+    /// rows outlive the screen; a list still on the wire belongs to the old sign-in too.
     func signInChanged() {
+        loadGeneration += 1
+        isLoading = false
         rows = []
         hasLoaded = false
         restoredDocument = nil

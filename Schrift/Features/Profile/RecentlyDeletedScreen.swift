@@ -85,7 +85,6 @@ struct RecentlyDeletedScreen: View {
         .navigationTitle(loc[.profile_recently_deleted])
         .navigationBarTitleDisplayMode(.inline)
         .task(id: LoadKey(signInGeneration: signInGeneration, isOffline: isOffline)) { await viewModel.load() }
-        .onChange(of: signInGeneration) { viewModel.signInChanged() }
         .onChange(of: viewModel.restoredDocument) { _, document in
             guard let document else { return }
             // A toast, not an alert: the page is back, and this only offers to go there.
@@ -141,14 +140,13 @@ struct RecentlyDeletedScreen: View {
             } else {
                 DocsButton(
                     title: loc[.recently_deleted_restore], variant: .secondary, color: .brand, size: .small,
-                    pill: true,
+                    pill: true, isDisabled: isOffline || viewModel.restoringID != nil,
                     action: { Task { await viewModel.restore(row) } }
                 )
                 .accessibilityLabel(loc.format(.recently_deleted_restore_a11y, title))
                 // A 44 pt target whatever the pill's own height works out to.
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
-                .disabled(isOffline || viewModel.restoringID != nil)
             }
         }
         .padding(.vertical, DocsSpacing.space2xs)
