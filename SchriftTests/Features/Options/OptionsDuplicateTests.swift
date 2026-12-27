@@ -256,4 +256,21 @@ final class OptionsDuplicateTests: XCTestCase {
         XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
         XCTAssertEqual(recorder.count(ofMethod: "POST", urlContaining: "/duplicate/"), 0)
     }
+
+    /// A page created here whose record the server has, but not yet its text: the copy would take
+    /// the empty page. Its text is filed under the local id, so the server's id has to stand in.
+    func testAPageTheServerHasWithoutItsTextBlocksTheFullCopy() async {
+        let env = makeEnvironment(pinRow: row(numchild: 1))
+        let serverID = UUID()
+        env.coordinator.savePendingCreateForTesting(
+            PendingDocumentCreate(
+                localID: UUID(), title: "New", parentID: documentID, createdAt: .now,
+                serverOrigin: "https://docs.example.org", ownerUserID: signedInUserID, syncedServerID: serverID))
+
+        XCTAssertEqual(env.coordinator.serverPagesWithUnsentEdits(), [serverID])
+
+        _ = stubTree([documentID: "0001", serverID: "00010002"])
+        await env.viewModel.duplicate(withDescendants: true)
+        XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
+    }
 }

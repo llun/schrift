@@ -991,7 +991,7 @@ final class DocumentSaveCoordinator {
     func holdsUnsentEdits(documentID: UUID) -> Bool {
         if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
             || storedDraft(documentID: documentID) != nil || conflict(for: documentID) != nil
-            || hasPendingAttachments(documentID: documentID)
+            || pendingAttachments.values.contains(where: { $0.documentID == documentID && isForThisSession($0) })
         {
             return true
         }
@@ -1006,20 +1006,28 @@ final class DocumentSaveCoordinator {
     /// account's unsent edits, and for a page created here and not sent yet, the server page it
     /// sits under. The caller finds out which of them are inside the subtree it copies.
     func serverPagesWithUnsentEdits() -> Set<UUID> {
-        let creates = pendingCreates.values.filter { belongsToSession($0, currentUserID: signedInUser.userID) }
-        let localIDs = Set(creates.map(\.localID))
         var pages = Set(draftStore.allDrafts().map(\.documentID))
-        pages.formUnion(pendingAttachments.values.map(\.documentID))
         pages.formUnion(inFlight.keys)
+        pages.formUnion(pendingAttachments.values.filter(isForThisSession).map(\.documentID))
         // Typing that no save has picked up yet is only in its replica.
         pages.formUnion(
             (replicaStore.unsentScopes() ?? [])
                 .filter { $0.ownerUserID == signedInUser.userID && $0.serverOrigin == client.serverOrigin }
                 .map(\.documentID))
-        // A create under another unsent create is covered by that one's own parent, and one the
-        // server already has is a page like any other.
-        pages.formUnion(creates.filter { $0.syncedServerID == nil }.compactMap(\.parentID))
-        return pages.subtracting(localIDs)
+        let creates = pendingCreates.values.filter { belongsToSession($0, currentUserID: signedInUser.userID) }
+        for create in creates {
+            // One the server has, but not all of its text yet: its own page there is behind.
+            if let page = create.syncedServerID ?? create.parentID { pages.insert(page) }
+        }
+        // Local ids go: as a parent, one is covered by its own record's page.
+        for create in creates where pages.remove(create.localID) != nil {
+            if let page = create.syncedServerID { pages.insert(page) }
+        }
+        return pages
+    }
+
+    private func isForThisSession(_ attachment: PendingAttachment) -> Bool {
+        attachment.ownerUserID == signedInUser.userID && attachment.serverOrigin == client.serverOrigin
     }
 
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every

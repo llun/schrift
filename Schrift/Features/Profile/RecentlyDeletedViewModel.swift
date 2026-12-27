@@ -52,7 +52,7 @@ func recentlyDeletedSubtitle(
     deletedAt: Date?, now: Date, cutoffDays: Int, loc: LocalizationStore, calendar: Calendar = .current
 ) -> String {
     let days = recentlyDeletedWholeDays(deletedAt, now: now, calendar: calendar)
-    let left = max(0, cutoffDays - days)
+    let left = recentlyDeletedDaysLeft(deletedAt: deletedAt, now: now, cutoffDays: cutoffDays, calendar: calendar)
     let leftText = loc.plural(
         left, one: .recently_deleted_days_left_one, other: .recently_deleted_days_left_other)
     guard deletedAt != nil else { return leftText }
@@ -142,6 +142,8 @@ final class RecentlyDeletedViewModel {
         // it would land on the restored page, or take it for a dead one.
         if let saveCoordinator, saveCoordinator.isPendingDelete(documentID: row.id) {
             await saveCoordinator.syncPendingDraftsAndAwaitCompletion()
+            // Unsettled still (no answer, or its page is open): the restore replaces it.
+            saveCoordinator.cancelPendingDelete(documentID: row.id)
         }
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
