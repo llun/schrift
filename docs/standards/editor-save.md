@@ -1466,7 +1466,8 @@ markdown write endpoint**. Understand this before touching the save path:
   content) ⇒ `.push`, otherwise ⇒ **`.conflict`**; (3) no baseline (a legacy draft) ⇒ fall
   back to `pendingDraftClockTolerance` (120 s added to the draft's client timestamp;
   within the window the draft wins, beyond it `.discardServerWins` is returned, which
-  `runSyncPass` records as a conflict rather than deleting the draft). **A
+  `runSyncPass` records as a conflict rather than deleting the draft). A native draft
+  (`mergesBody`) never gets that or a body `.conflict`: both become a merging `.push`. **A
   baseline-carrying draft is never silently discarded** — the tolerance rule is only the
   legacy path.
 - **A native draft's text conflict is merged and told; every other conflict is *asked
