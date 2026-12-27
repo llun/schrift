@@ -2335,8 +2335,8 @@ from that cutoff, in whole days and through the app's plural forms. Nothing here
 written to disk: offline its Profile row stays visible and is turned off, the way
 Move is, rather than showing a stale list a Restore could be pressed against. A
 restore is one tap (`POST documents/{id}/restore/`): the row shows progress and
-cannot be tapped twice, a deletion of the page still queued on this device settles
-first (it would land on the restored page), and a response that lands after the sign-in
+cannot be tapped twice, a deletion of the page still queued on this device is held
+back (one already on the wire is answered first) so the edits kept for its undo survive, and a response that lands after the sign-in
 changed is dropped (a reload meanwhile does not drop it: the server has already acted).
 `DocumentSaveCoordinator.documentWasRestored` then drops what is left of that queued
 deletion and has every list and open tree show the page once more (the lists filter

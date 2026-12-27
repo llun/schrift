@@ -138,13 +138,20 @@ final class RecentlyDeletedViewModel {
         // Only a sign-in change makes the answer someone else's: a reload or a dropped connection
         // while it was on the wire does not undo what the server did.
         let isCurrent = saveCoordinator?.signInIsCurrent?()
-        // This device's own deletion may still be waiting for its answer. It has to settle first:
-        // it would land on the restored page, or take it for a dead one.
-        if let saveCoordinator, saveCoordinator.isPendingDelete(documentID: row.id) {
-            await saveCoordinator.syncPendingDraftsAndAwaitCompletion()
+        // This device's own deletion may still be queued, with unsent edits kept for its undo. Held
+        // like an open page, it is not sent and those edits are not cleared; one already on the wire
+        // has to be answered first, or it would land on the restored page.
+        let queuedDeletion = saveCoordinator?.isPendingDelete(documentID: row.id) == true
+        if queuedDeletion { saveCoordinator?.retainOpenEditor(documentID: row.id, isWritable: false) }
+        defer {
+            if queuedDeletion {
+                saveCoordinator?.releaseOpenEditor(documentID: row.id, wasWritable: false)
+                Task { [saveCoordinator] in await saveCoordinator?.syncPendingDrafts() }
+            }
+        }
+        if queuedDeletion {
+            await saveCoordinator?.syncPendingDraftsAndAwaitCompletion()
             guard isCurrent?() != false else { return }
-            // Unsettled still (no answer, or its page is open): the restore replaces it.
-            saveCoordinator.cancelPendingDelete(documentID: row.id)
         }
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {

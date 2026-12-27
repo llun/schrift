@@ -428,16 +428,15 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isLoading)
     }
 
-    /// This device's own DELETE may still be unanswered when its page is already in the trash. Sent
-    /// after the restore it would delete the page again, so it settles first.
-    func testADeletionStillQueuedHereSettlesBeforeTheRestore() async {
+    /// A page whose deletion is still queued here, with edits kept for its undo.
+    private func queuedDeletionSetup() async -> (RecentlyDeletedViewModel, DocumentSaveCoordinator, PendingDraftStore) {
         let owner = UUID()
         let defaults = UserDefaults(suiteName: "RecentlyDeletedViewModelTests.\(UUID().uuidString)")!
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(owner)
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
         let coordinator = DocumentSaveCoordinator(
-            client: makeClient(),
-            draftStore: PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org"),
+            client: makeClient(), draftStore: drafts,
             createStore: PendingDocumentCreateStore(userDefaults: defaults),
             deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
             listCache: DocumentCacheStore(userDefaults: defaults),
@@ -447,25 +446,77 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         let viewModel = RecentlyDeletedViewModel(
             client: makeClient(), availability: makeAvailability(), saveCoordinator: coordinator)
         await viewModel.load()
+        drafts.save(
+            PendingDraft(
+                documentID: newerID, title: "A page", markdown: "Unsent body", updatedAt: .now,
+                ownerUserID: owner, serverOrigin: "https://docs.example.org"))
         coordinator.recordPendingDelete(documentID: newerID, ownerUserID: owner)
         XCTAssertTrue(coordinator.isPendingDelete(documentID: newerID), "precondition")
-        let recorder = RequestRecorder()
+        return (viewModel, coordinator, drafts)
+    }
+
+    /// Deletes land, restores work, and no save does, so a draft that is gone was thrown away.
+    private func stubRestore(
+        of signedInID: UUID, recorder: RequestRecorder, deleteGate: MockURLProtocol.ResponseGate? = nil
+    ) {
         let restored = detail(canUpdate: true)
         let me = Data(
-            #"{"id":"\#(owner.uuidString.lowercased())","email":"a@example.org","full_name":"A","short_name":"A","language":"en-us"}"#
+            #"{"id":"\#(signedInID.uuidString.lowercased())","email":"a@example.org","full_name":"A","short_name":"A","language":"en-us"}"#
                 .utf8)
         MockURLProtocol.stubHandler = { request in
             recorder.record(request)
-            if request.httpMethod == "DELETE" { return .init(statusCode: 204, headers: [:], body: Data(), error: nil) }
-            let isMe = request.url?.absoluteString.contains("users/me") == true
-            return .init(statusCode: 200, headers: [:], body: isMe ? me : restored, error: nil)
+            let url = request.url?.absoluteString ?? ""
+            switch request.httpMethod {
+            case "DELETE":
+                return .init(statusCode: 204, headers: [:], body: Data(), error: nil, releasedBy: deleteGate)
+            case "GET":
+                return .init(statusCode: 200, headers: [:], body: url.contains("users/me") ? me : restored, error: nil)
+            default:
+                return .init(
+                    statusCode: url.contains("/restore/") ? 200 : 500, headers: [:], body: restored, error: nil)
+            }
         }
+    }
+
+    /// The server already holds the page in its trash, so sending the queued DELETE again would
+    /// only clear the edits kept here for its undo.
+    func testRestoringAPageWithAQueuedDeletionKeepsItsUnsentEdits() async throws {
+        let (viewModel, coordinator, drafts) = await queuedDeletionSetup()
+        let owner = try XCTUnwrap(drafts.allDrafts().first?.ownerUserID)
+        let recorder = RequestRecorder()
+        stubRestore(of: owner, recorder: recorder)
 
         await viewModel.restore(viewModel.rows[0])
 
-        let writes = recorder.methods.filter { $0 != "GET" }
-        XCTAssertEqual(writes, ["DELETE", "POST"])
-        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
         XCTAssertEqual(viewModel.restoredDocument?.id, newerID)
+        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
+        await coordinator.syncPendingDraftsAndAwaitCompletion()
+        XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 0)
+        XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
+        XCTAssertFalse(coordinator.hasOpenEditorForTesting(documentID: newerID), "the hold is released")
+    }
+
+    /// A DELETE already on the wire is answered before the restore is sent, or it could take the
+    /// restored page away again. Its answer clears nothing either.
+    func testADeletionOnTheWireIsAnsweredBeforeTheRestore() async throws {
+        let (viewModel, coordinator, drafts) = await queuedDeletionSetup()
+        let owner = try XCTUnwrap(drafts.allDrafts().first?.ownerUserID)
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        stubRestore(of: owner, recorder: recorder, deleteGate: gate)
+        let sync = Task { await coordinator.syncPendingDrafts() }
+        await waitUntil { recorder.count(ofMethod: "DELETE") == 1 }
+
+        let restore = Task { await viewModel.restore(viewModel.rows[0]) }
+        await waitUntil { coordinator.hasOpenEditorForTesting(documentID: self.newerID) }
+        XCTAssertFalse(recorder.urls.contains { $0.contains("/restore/") })
+        gate.open()
+        await restore.value
+        await sync.value
+
+        XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 1)
+        XCTAssertEqual(viewModel.restoredDocument?.id, newerID)
+        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
+        XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
     }
 }
