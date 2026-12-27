@@ -153,18 +153,22 @@ final class RecentlyDeletedViewModel {
             await saveCoordinator?.syncPendingDraftsAndAwaitCompletion()
             guard isCurrent?() != false else { return }
         }
+        var isRestored = true
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
                 try await client.restoreDocument(documentID: row.id)
             }
         } catch {
-            guard isCurrent?() != false else { return }
-            errorKey = .recently_deleted_error_restore
-            return
+            isRestored = false
         }
-        guard isCurrent?() != false else {
-            // The page is back all the same: left queued, that account's deletion would take it again.
-            if let queuedDeletion { saveCoordinator?.dropPendingDelete(queuedDeletion) }
+        // Whatever the answer, and whoever is signed in by now: the page was in the trash already, so
+        // the deletion has nothing left to do, and after a lost answer it would take the page again.
+        if let queuedDeletion {
+            saveCoordinator?.cancelPendingDelete(documentID: row.id, owner: queuedDeletion.ownerUserID)
+        }
+        guard isCurrent?() != false else { return }
+        guard isRestored else {
+            errorKey = .recently_deleted_error_restore
             return
         }
         errorKey = nil

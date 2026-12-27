@@ -2336,10 +2336,11 @@ written to disk: offline its Profile row stays visible and is turned off, the wa
 Move is, rather than showing a stale list a Restore could be pressed against. A
 restore is one tap (`POST documents/{id}/restore/`): the row shows progress and
 cannot be tapped twice, a deletion of the page still queued on this device is held
-back (one already on the wire is answered first) so the edits kept for its undo survive, and a response that lands after the sign-in
-changed is dropped (a reload meanwhile does not drop it: the server has already acted).
-`DocumentSaveCoordinator.documentWasRestored` then drops what is left of that queued
-deletion and has every list and open tree show the page once more (the lists filter
+back (one already on the wire is answered first) and dropped whatever the answer, so
+it cannot take the page again or clear the edits kept for its undo, and a
+response that lands after the sign-in changed is not drawn (a reload meanwhile does not
+matter: the server has already acted). `DocumentSaveCoordinator.documentWasRestored`
+then has every list and open tree show the page once more (the lists filter
 fetches by the ids they saw deleted). The restored document is fetched, because the
 server's `200` does not mean the page is reachable — one whose ancestor is still deleted
 answers its owner a `200` with `abilities.update` false (`Document.isInTrash`), so the

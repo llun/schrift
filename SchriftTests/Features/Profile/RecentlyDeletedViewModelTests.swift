@@ -458,7 +458,8 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
     /// Deletes land, restores work, and no save does, so a draft that is gone was thrown away.
     private func stubRestore(
         of signedInID: UUID, recorder: RequestRecorder, deleteGate: MockURLProtocol.ResponseGate? = nil,
-        restoreGate: MockURLProtocol.ResponseGate? = nil
+        restoreGate: MockURLProtocol.ResponseGate? = nil,
+        restoreStatus: Int = 200
     ) {
         let restored = detail(canUpdate: true)
         let me = Data(
@@ -475,7 +476,7 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
             default:
                 let isRestore = url.contains("/restore/")
                 return .init(
-                    statusCode: isRestore ? 200 : 500, headers: [:], body: restored, error: nil,
+                    statusCode: isRestore ? restoreStatus : 500, headers: [:], body: restored, error: nil,
                     releasedBy: isRestore ? restoreGate : nil)
             }
         }
@@ -544,6 +545,24 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
         await coordinator.syncPendingDraftsAndAwaitCompletion()
         XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 0)
+        XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
+    }
+
+    /// A restore whose answer was lost may have landed all the same, and the page was in the trash
+    /// before it: the deletion queued here is never sent again, and the unsent edits stay.
+    func testAFailedRestoreDropsTheQueuedDeletionAndKeepsTheUnsentEdits() async throws {
+        let (viewModel, coordinator, drafts) = await queuedDeletionSetup()
+        let owner = try XCTUnwrap(drafts.allDrafts().first?.ownerUserID)
+        let recorder = RequestRecorder()
+        stubRestore(of: owner, recorder: recorder, restoreStatus: 502)
+
+        await viewModel.restore(viewModel.rows[0])
+
+        XCTAssertEqual(viewModel.errorKey, .recently_deleted_error_restore)
+        XCTAssertEqual(viewModel.rows.count, 1)
+        await coordinator.syncPendingDraftsAndAwaitCompletion()
+        XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 0)
+        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
         XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
     }
 }
