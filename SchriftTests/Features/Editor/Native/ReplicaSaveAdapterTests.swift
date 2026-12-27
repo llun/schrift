@@ -375,7 +375,7 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         XCTAssertNil(f.drafts.draft(for: documentID))
     }
 
-    func testAFailurePartwayStillAsksWhenSomeoneElseWroteMeanwhile() async throws {
+    func testAFailurePartwaySendsTheRestIntoWhatSomeoneElseWroteMeanwhile() async throws {
         let f = try fixture()
         let large = try append(String(repeating: "y", count: ReplicaSaveAdapter.requestByteLimit), to: f)
         let sent = SentUpdates()
@@ -384,9 +384,11 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
         await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) }
 
         await f.coordinator.syncPendingDrafts()
-        XCTAssertNotNil(f.coordinator.conflict(for: documentID))
-        XCTAssertEqual(sent.all, [f.update, large], "nothing more is sent before the user chooses")
-        XCTAssertEqual(try f.store.outbox(for: f.scope)?.updates, [large])
+        XCTAssertNil(f.coordinator.conflict(for: documentID))
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertEqual(sent.all, [f.update, large, large], "only the unconfirmed edit is sent again")
+        XCTAssertTrue(f.coordinator.hasMergedNotice(documentID: documentID))
+        XCTAssertNil(try f.store.outbox(for: f.scope))
     }
 
     func testSameMarkdownDoesNotAcknowledgeANewerRichRevision() async throws {
@@ -946,12 +948,11 @@ final class ReplicaSaveAdapterTests: DocumentSaveCoordinatorTestCase {
             return .init(statusCode: 204, headers: [:], body: Data(), error: nil)
         }
         await f.coordinator.syncPendingDrafts()
-        let kept = try XCTUnwrap(f.drafts.draft(for: documentID), "the draft is kept")
-        XCTAssertEqual(kept.markdown, draft.markdown)
-        XCTAssertEqual(kept.replica, draft.replica)
-        XCTAssertNotNil(kept.conflictServerUpdatedAt, "the user is asked, not silently discarded")
-        XCTAssertEqual(try f.store.outbox(for: f.scope)?.updates, [f.update], "its bytes are still unsent")
-        XCTAssertEqual(log.count(ofMethod: "PATCH"), patchesBefore, "the sync pass sends nothing")
+        XCTAssertNil(f.coordinator.conflict(for: documentID))
+        await waitUntil { self.isSaved(f.coordinator.state(for: self.documentID)) }
+        XCTAssertEqual(log.count(ofMethod: "PATCH"), patchesBefore + 1, "its bytes are sent, not dropped")
+        XCTAssertNil(try f.store.outbox(for: f.scope))
+        XCTAssertTrue(f.coordinator.hasMergedNotice(documentID: documentID))
     }
 
     /// The dangerous half of the same rule: a server body equal to the lossy

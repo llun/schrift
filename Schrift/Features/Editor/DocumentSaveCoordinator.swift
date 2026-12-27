@@ -316,6 +316,15 @@ final class DocumentSaveCoordinator {
     /// (success or not, so a stale entry cannot make a later autosave look like a replay).
     private var replayedPushes: Set<UUID> = []
 
+    /// Pages whose replay sends text into a copy that also changed elsewhere: `false` until that
+    /// text has landed, then `true` until the person was told (`clearMergedNotice`).
+    private var mergedNotices: AccountScoped<Bool>
+
+    /// Whether the person still has to be told that changes made elsewhere joined their own.
+    func hasMergedNotice(documentID: UUID) -> Bool { mergedNotices[documentID] == true }
+
+    func clearMergedNotice(documentID: UUID) { mergedNotices[documentID] = nil }
+
     /// Fired when a queued deletion has actually landed on the server, so a list holding the
     /// row in memory can drop it.
     ///
@@ -545,6 +554,7 @@ final class DocumentSaveCoordinator {
         self.failureReasons = AccountScoped(draftStore)
         self.failuresWithoutRetry = AccountScoped(draftStore)
         self.knownServerTitles = AccountScoped(draftStore)
+        self.mergedNotices = AccountScoped(draftStore)
         self.replicaStore =
             replicaStore ?? ReplicaStore(ownershipStore: ReplicaOwnershipStore(userDefaults: listCache.userDefaults))
         self.replicaAccessStore = replicaAccessStore ?? ReplicaAccessStore(userDefaults: listCache.userDefaults)
@@ -5228,17 +5238,24 @@ final class DocumentSaveCoordinator {
                     serverTitle: formatted.title,
                     serverUpdatedAt: formatted.updatedAt,
                     serverMarkdown: formatted.content ?? "",
-                    checksTitle: checksTitle)
+                    checksTitle: checksTitle,
+                    mergesBody: draft.replica != nil)
+            }
+            func serverTextMoved(_ decision: DraftSyncDecision) -> Bool {
+                switch decision {
+                case .conflict, .push(_, .mergesWithServer): true
+                case .push, .discardServerWins: false
+                }
             }
             var decision = decide(lastPushed: draft.lastPushedMarkdown)
             // A save that failed partway left some of these edits on the server: not a co-author's.
-            if decision == .conflict, let reference = draft.replica,
+            if serverTextMoved(decision), let reference = draft.replica,
                 let confirmed = ReplicaSaveAdapter(store: replicaStore, scope: reference.scope).confirmedMarkdown()
             {
                 decision = decide(lastPushed: confirmed)
             }
             switch decision {
-            case .push(let title, _):
+            case .push(let title, let evidence):
                 if let serverTitle = formatted.title {
                     knownServerTitles[draft.documentID] = serverTitle
                 }
@@ -5255,6 +5272,9 @@ final class DocumentSaveCoordinator {
                     if adoptedServerTitle {
                         adoptServerTitle(documentID: draft.documentID, title: title)
                         replayed = draftStore.draft(for: draft.documentID) ?? draft
+                    }
+                    if evidence == .mergesWithServer, !hasMergedNotice(documentID: draft.documentID) {
+                        mergedNotices[draft.documentID] = false
                     }
                     try enqueueReplica(
                         adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope),
@@ -5278,10 +5298,6 @@ final class DocumentSaveCoordinator {
                 // mirror, so the hold it established silently died at the next relaunch.
                 recordConflict(documentID: draft.documentID, serverUpdatedAt: formatted.updatedAt)
             case .discardServerWins:
-                if draft.replica != nil {
-                    recordConflict(documentID: draft.documentID, serverUpdatedAt: formatted.updatedAt)
-                    return nil
-                }
                 // Legacy (baseline-less) classic drafts — rule 3's tolerance fallback.
                 // Skip drafts that may belong to pending creates, checkpointed migrations, or
                 // pending deletes (and whenever either store is unreadable) so we never
@@ -5645,6 +5661,7 @@ final class DocumentSaveCoordinator {
         // that work must be thrown away, not sent.
         queued[documentID] = nil
         resetNativeSaveRetry(documentID: documentID)
+        clearMergedNotice(documentID: documentID)
         removeDraft(documentID: documentID)
         // Both bodies that could have named a queued photo are now gone, so nothing would ever
         // collect its record — and the server body the user chose does not reference it either.
@@ -5841,6 +5858,7 @@ final class DocumentSaveCoordinator {
         }
         queued[documentID] = nil
         replayedPushes.remove(documentID)
+        clearMergedNotice(documentID: documentID)
         removeDraft(documentID: documentID)
         discardPendingAttachments(documentID: documentID)
         clearResolvedConflict(documentID: documentID)
@@ -5862,6 +5880,7 @@ final class DocumentSaveCoordinator {
         let mayRemoveDraft = discardNativeReplica(documentID: documentID)
         queued[documentID] = nil
         replayedPushes.remove(documentID)
+        clearMergedNotice(documentID: documentID)
         // The draft that named them is about to go, so nothing would ever collect these — and an
         // uncollected record keeps a photo's bytes alive for a document that no longer exists.
         discardPendingAttachments(documentID: documentID)
@@ -6145,6 +6164,10 @@ final class DocumentSaveCoordinator {
         // survives the discarded branch below and must carry the stamp too. Doing this after
         // that branch's `return` left exactly that draft unstamped.
         if contentLanded {
+            if mergedNotices[documentID, in: session] == false {
+                // A title alone joined no text, so there is nothing to tell.
+                mergedNotices[documentID, in: session] = save.replicaRequest?.sendsText == true ? true : nil
+            }
             lastConfirmedPushMarkdown[documentID, owner: owner] = save.markdown
             // Stamp whatever draft is on disk: its content descends from what this save just
             // landed, whether it is a *newer* draft (the user kept typing) or the save's own
@@ -6292,7 +6315,8 @@ final class DocumentSaveCoordinator {
                 draftUpdatedAt: draft.updatedAt,
                 serverTitle: nil,
                 serverUpdatedAt: observed.serverUpdatedAt,
-                serverMarkdown: observed.markdown)
+                serverMarkdown: observed.markdown,
+                mergesBody: draft.replica != nil)
             {
             case .conflict, .discardServerWins:
                 recordConflict(documentID: documentID, serverUpdatedAt: observed.serverUpdatedAt)

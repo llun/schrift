@@ -50,7 +50,7 @@ Schrift/
 │                        the "In this document" outline + find sheet for the OPEN document
 │                        (DocumentOutline: pure outline/find/section counts/stepping;
 │                        DocumentOutlineSheet; opened from Options or Command-F),
-│                        offline sync + detect-and-ask conflicts (ConflictSheetView),
+│                        offline sync + merged or asked conflicts (ConflictSheetView),
 │                        documents created on-device (the replay; Home/editor create UI),
 │                        documents deleted on-device (runDeletePass, strikethrough rows +
 │                        PendingDeleteUndo), photo insert (ImagePreparation),

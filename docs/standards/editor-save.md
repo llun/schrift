@@ -1469,8 +1469,11 @@ markdown write endpoint**. Understand this before touching the save path:
   `runSyncPass` records as a conflict rather than deleting the draft). **A
   baseline-carrying draft is never silently discarded** — the tolerance rule is only the
   legacy path.
-- **A conflict is detected and *asked about*, never auto-merged** (there is no on-device
-  Yjs decoder and no CRDT). `.conflict` records a `SyncConflict` (the server's
+- **A native draft's text conflict is merged and told; every other conflict is *asked
+  about*.** A replica save sends Yjs updates, so `draftSyncDecision(mergesBody: true)` pushes
+  on `.mergesWithServer` and `hasMergedNotice` drives one toast after the text lands. That
+  evidence says nothing about content: never release a recorded conflict on it. Two different
+  renames, and any classic draft (whose save overwrites), still conflict. `.conflict` records a `SyncConflict` (the server's
   `updated_at` only — no server markdown, so "keep the server" must re-fetch), which
   makes `enqueue` **hold** the push: it writes the draft and the queued slot but starts
   no save, so an autosave can never overwrite the conflicting server copy unasked. Both

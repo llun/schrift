@@ -15,6 +15,8 @@ public struct ReplicaSaveRequest: Equatable, Sendable {
     public let adapter: ReplicaSaveAdapter
     public let reference: ReplicaDraftReference
     let batch: ReplicaOutboxBatch?
+    /// Whether the save sends text, or only a title.
+    public var sendsText: Bool { batch != nil }
 
     fileprivate init(adapter: ReplicaSaveAdapter, reference: ReplicaDraftReference, batch: ReplicaOutboxBatch?) {
         self.adapter = adapter

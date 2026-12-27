@@ -236,8 +236,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
                 || f.gate.pendingCount > 0
         }
 
-        // Second: a server change observed while a failing save is in flight records a conflict
-        // during finish and never schedules a retry.
+        // Second: a server change observed while a failing save is in flight is no question for a
+        // save that merges, so the save is retried like any other.
         f.coordinator.clearResolvedConflict(documentID: documentID)
         let bodyGate = MockURLProtocol.ResponseGate()
         defer { bodyGate.open() }
@@ -263,8 +263,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         f.coordinator.noteServerObservedDuringSave(
             documentID: documentID, serverUpdatedAt: Date(timeIntervalSince1970: 2000), markdown: "Co-author edit")
         bodyGate.open()
-        await waitUntil { f.coordinator.conflict(for: self.documentID) != nil }
-        await waitAndConfirmNever { f.gate.durations.count > sleepsBeforeObserved }
+        await waitUntil { f.gate.durations.count > sleepsBeforeObserved }
+        XCTAssertNil(f.coordinator.conflict(for: documentID))
     }
 
     func testGoingOfflineStopsRetries() async throws {

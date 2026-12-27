@@ -496,7 +496,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             env.model.lastSyncedAt, syncedBefore,
             "late refresh must not advance lastSyncedAt while native edits pending")
 
-        // Flush offline and replay against the newer server: baseline was not advanced, so conflict is detected.
+        // Flush offline and replay against the newer server: baseline was not advanced, so the web edit is noticed.
         server.isOffline = true
         open.flushPendingSave()
         await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID)) }
@@ -506,10 +506,13 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         server.contentGate = nil
         server.isOffline = false
         await env.model.saveCoordinator.syncPendingDrafts()
-        XCTAssertNotNil(
-            env.model.syncConflict,
-            "baseline must stay at the open timestamp so replay detects the concurrent web edit")
-        XCTAssertTrue(server.patchedUpdates.isEmpty, "conflict hold must prevent pushing over the web edit")
+        XCTAssertNil(env.model.syncConflict)
+        await waitUntil { self.isSaved(env.model.saveCoordinator.state(for: env.documentID)) }
+        XCTAssertEqual(server.patchedUpdates.count, 1)
+        XCTAssertTrue(
+            env.model.saveCoordinator.hasMergedNotice(documentID: env.documentID),
+            "baseline must stay at the open timestamp so replay notices the concurrent web edit")
+        XCTAssertFalse(server.titles.contains("Base Title"), "the web's rename is not reverted")
     }
 
     func testDeferredRefreshSkipsCacheWriteWhileSaveIsInFlight() async throws {
@@ -2226,6 +2229,48 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertNil(env.model.saveCoordinator.storedDraft(documentID: env.documentID))
     }
 
+    func testTextChangedOnBothSidesIsSentAndToldOnceWithoutAsking() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+        let coordinator = env.model.saveCoordinator
+
+        server.isOffline = true
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("Local ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(coordinator.state(for: env.documentID)) }
+
+        server.serverUpdatedAt = "2026-11-08T12:00:00Z"
+        server.serverContent = "Remote edit"
+        await coordinator.syncPendingDrafts()
+        XCTAssertFalse(coordinator.hasMergedNotice(documentID: env.documentID), "nothing was combined while offline")
+
+        server.isOffline = false
+        await coordinator.syncPendingDrafts()
+        XCTAssertNil(env.model.syncConflict)
+        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
+        XCTAssertEqual(server.patchedUpdates.count, 1)
+        XCTAssertTrue(text(session, block: 0).hasPrefix("Local "))
+        XCTAssertTrue(coordinator.hasMergedNotice(documentID: env.documentID))
+
+        coordinator.clearMergedNotice(documentID: env.documentID)
+        session.textView.insertText("again ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { server.patchedUpdates.count == 2 }
+        await waitUntil { self.isSaved(coordinator.state(for: env.documentID)) }
+        XCTAssertFalse(coordinator.hasMergedNotice(documentID: env.documentID), "an ordinary save says nothing")
+    }
+
     func testNativeConflictKeepMineAdvancesBaselineAndPushesLocalTitleAndBody() async throws {
         let env = makeEnvironment(autosaveInterval: .seconds(30))
         defer { env.clean() }
@@ -2606,10 +2651,12 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         session.input?.textViewDidChangeSelection(session.textView)
         session.textView.insertText("Account A ")
         await session.settle()
+        open.updateTitle("Account A Title", viewModel: env.model)
         open.flushPendingSave()
         await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID)) }
 
         server.serverUpdatedAt = "2026-11-08T12:00:00Z"
+        server.serverTitle = "Remote Title"
         server.serverContent = "Remote edit"
         server.isOffline = false
         await env.model.saveCoordinator.syncPendingDrafts()

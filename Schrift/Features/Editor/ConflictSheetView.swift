@@ -23,9 +23,9 @@ struct IdentifiedSyncConflict: Identifiable {
     }
 }
 
-/// The sync-conflict resolution sheet. Presented when a document was changed on
-/// the server while the user's offline edits were still queued to sync: the app
-/// **detects and asks** rather than merging, so the user picks a single winner.
+/// The sync-conflict resolution sheet. Presented when a document changed on the server
+/// while the user's offline edits were queued, and the two cannot simply be combined: both
+/// sides renamed it, or the queued save would overwrite the server's text.
 ///
 /// Flat, boxless `SheetHeader` chrome per the design system (see `docs/standards/design-system.md`): the
 /// two choices are `ListRow`s drawn directly on `theme.colors.surfacePage`, no
@@ -38,7 +38,9 @@ struct ConflictSheetView: View {
     /// copy changed, which is the one fact they need to choose a winner. It carries
     /// no server markdown by design: "keep the server version" re-fetches.
     let conflict: DocumentSaveCoordinator.SyncConflict
-    /// Overwrite the server copy with the queued local edit (resumes the save).
+    /// The queued save merges its text into the server's (a native draft) instead of replacing it.
+    var mergesText = false
+    /// Send the queued local edit (resumes the save).
     var onKeepMine: () -> Void
     /// Discard the queued local edit and re-render the server's copy.
     var onKeepServer: () -> Void
@@ -79,7 +81,8 @@ struct ConflictSheetView: View {
 
                     ListRow(
                         icon: .cloud, title: loc[.editor_conflict_keep_mine],
-                        subtitle: loc[.editor_conflict_keep_mine_detail],
+                        subtitle: loc[
+                            mergesText ? .editor_conflict_keep_mine_merged_detail : .editor_conflict_keep_mine_detail],
                         action: {
                             dismiss()
                             onKeepMine()
