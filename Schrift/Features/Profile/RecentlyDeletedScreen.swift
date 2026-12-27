@@ -3,9 +3,8 @@ import SwiftUI
 /// The pages the server's trash still keeps, newest deletion first, each restorable in one tap.
 /// Opened from Profile, under Attachments.
 ///
-/// Nothing here is read from disk: an offline visit says the list needs a connection rather than
-/// showing a stale one, so a Restore can never be pressed against a page the server has since
-/// dropped for good.
+/// Nothing here is read from disk, and offline the screen says it needs a connection and turns
+/// Restore off, so it is never pressed against a page the server may have dropped for good.
 struct RecentlyDeletedScreen: View {
     @Environment(\.docsTheme) private var theme
     @Environment(LocalizationStore.self) private var loc

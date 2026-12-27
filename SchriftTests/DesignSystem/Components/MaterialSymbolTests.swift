@@ -6,9 +6,14 @@ import XCTest
 @MainActor
 final class MaterialSymbolTests: XCTestCase {
     /// A symbol grows with the text size; a frame that does not must never cut the glyph off.
-    func testAGlyphLargerThanItsFrameIsDrawnWhole() throws {
+    func testAGlyphLargerThanItsFrameIsDrawnWhole() async throws {
         for icon in [MaterialIcon.schedule, .chevron_right] {
-            let whole = try ink { MaterialSymbol(icon, size: 20) }
+            // The first drawing on a cold simulator can come out blank, before the icon font is ready.
+            var whole = 0
+            await waitUntil {
+                whole = (try? ink { MaterialSymbol(icon, size: 20) }) ?? 0
+                return whole > 0
+            }
             let framed = try ink { MaterialSymbol(icon, size: 20).frame(width: 16, height: 22) }
             XCTAssertGreaterThan(whole, 0)
             XCTAssertEqual(framed, whole, accuracy: whole / 50, "\(icon) is cut off by its frame")
