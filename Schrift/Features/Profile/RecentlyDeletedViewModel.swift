@@ -157,19 +157,16 @@ final class RecentlyDeletedViewModel {
             await saveCoordinator?.syncPendingDraftsAndAwaitCompletion()
             guard isCurrent?() != false else { return }
         }
-        var isRestored = true
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
                 try await client.restoreDocument(documentID: row.id)
             }
         } catch {
-            isRestored = false
-        }
-        guard isCurrent?() != false else { return }
-        guard isRestored else {
+            guard isCurrent?() != false else { return }
             errorKey = .recently_deleted_error_restore
             return
         }
+        guard isCurrent?() != false else { return }
         errorKey = nil
         saveCoordinator?.documentWasRestored(row.id)
         // The restore has landed, so a failure from here on is not a failed restore: the row
