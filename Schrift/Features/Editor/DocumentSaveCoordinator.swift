@@ -1213,6 +1213,13 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// The deletion of this page the signed-in account has queued here, if any.
+    func pendingDelete(documentID: UUID) -> PendingDocumentDelete? {
+        guard let owner = signedInUser.userID else { return nil }
+        return pendingDeletes[
+            PendingDocumentDelete.key(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)]
+    }
+
     /// Whether any server or account on this device has a queued deletion for this document id.
     /// Only for device-wide protections (replica keep-sets, open-editor sync kicks, refusal
     /// cache guards); never for a read that decides what to show or allow for this session.
@@ -4999,7 +5006,7 @@ final class DocumentSaveCoordinator {
 
     /// Drop a tombstone without touching anything else — the shared tail of a completed
     /// deletion and of the `.forbidden` refusal, which must *not* clean up.
-    private func dropPendingDelete(_ tombstone: PendingDocumentDelete) {
+    func dropPendingDelete(_ tombstone: PendingDocumentDelete) {
         deleteStore.remove(
             documentID: tombstone.documentID, serverOrigin: tombstone.serverOrigin,
             ownerUserID: tombstone.ownerUserID)

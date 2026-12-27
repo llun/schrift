@@ -457,7 +457,8 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
 
     /// Deletes land, restores work, and no save does, so a draft that is gone was thrown away.
     private func stubRestore(
-        of signedInID: UUID, recorder: RequestRecorder, deleteGate: MockURLProtocol.ResponseGate? = nil
+        of signedInID: UUID, recorder: RequestRecorder, deleteGate: MockURLProtocol.ResponseGate? = nil,
+        restoreGate: MockURLProtocol.ResponseGate? = nil
     ) {
         let restored = detail(canUpdate: true)
         let me = Data(
@@ -472,8 +473,10 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
             case "GET":
                 return .init(statusCode: 200, headers: [:], body: url.contains("users/me") ? me : restored, error: nil)
             default:
+                let isRestore = url.contains("/restore/")
                 return .init(
-                    statusCode: url.contains("/restore/") ? 200 : 500, headers: [:], body: restored, error: nil)
+                    statusCode: isRestore ? 200 : 500, headers: [:], body: restored, error: nil,
+                    releasedBy: isRestore ? restoreGate : nil)
             }
         }
     }
@@ -517,6 +520,30 @@ final class RecentlyDeletedViewModelTests: XCTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 1)
         XCTAssertEqual(viewModel.restoredDocument?.id, newerID)
         XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
+        XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
+    }
+
+    /// The server restored the page although the answer came after a re-login. The deletion queued
+    /// here must not stay, or the same account's next sync would delete the page again.
+    func testASignInChangeDuringARestoreStillDropsTheQueuedDeletion() async throws {
+        let (viewModel, coordinator, drafts) = await queuedDeletionSetup()
+        let owner = try XCTUnwrap(drafts.allDrafts().first?.ownerUserID)
+        let clock = SignInGenerationClock()
+        coordinator.signInIsCurrent = { clock.isCurrent() }
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        stubRestore(of: owner, recorder: recorder, restoreGate: gate)
+
+        let restore = Task { await viewModel.restore(viewModel.rows[0]) }
+        await waitUntil { recorder.urls.contains { $0.contains("/restore/") } }
+        clock.advance()
+        gate.open()
+        await restore.value
+
+        XCTAssertNil(viewModel.restoredDocument)
+        XCTAssertFalse(coordinator.isPendingDelete(documentID: newerID))
+        await coordinator.syncPendingDraftsAndAwaitCompletion()
+        XCTAssertEqual(recorder.count(ofMethod: "DELETE"), 0)
         XCTAssertEqual(drafts.draft(for: newerID)?.markdown, "Unsent body")
     }
 }

@@ -141,15 +141,15 @@ final class RecentlyDeletedViewModel {
         // This device's own deletion may still be queued, with unsent edits kept for its undo. Held
         // like an open page, it is not sent and those edits are not cleared; one already on the wire
         // has to be answered first, or it would land on the restored page.
-        let queuedDeletion = saveCoordinator?.isPendingDelete(documentID: row.id) == true
-        if queuedDeletion { saveCoordinator?.retainOpenEditor(documentID: row.id, isWritable: false) }
+        let queuedDeletion = saveCoordinator?.pendingDelete(documentID: row.id)
+        if queuedDeletion != nil { saveCoordinator?.retainOpenEditor(documentID: row.id, isWritable: false) }
         defer {
-            if queuedDeletion {
+            if queuedDeletion != nil {
                 saveCoordinator?.releaseOpenEditor(documentID: row.id, wasWritable: false)
                 Task { [saveCoordinator] in await saveCoordinator?.syncPendingDrafts() }
             }
         }
-        if queuedDeletion {
+        if queuedDeletion != nil {
             await saveCoordinator?.syncPendingDraftsAndAwaitCompletion()
             guard isCurrent?() != false else { return }
         }
@@ -162,7 +162,11 @@ final class RecentlyDeletedViewModel {
             errorKey = .recently_deleted_error_restore
             return
         }
-        guard isCurrent?() != false else { return }
+        guard isCurrent?() != false else {
+            // The page is back all the same: left queued, that account's deletion would take it again.
+            if let queuedDeletion { saveCoordinator?.dropPendingDelete(queuedDeletion) }
+            return
+        }
         errorKey = nil
         saveCoordinator?.documentWasRestored(row.id)
         // The restore has landed, so a failure from here on is not a failed restore: the row
