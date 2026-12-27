@@ -1,0 +1,84 @@
+Packages/SchriftCore/Sources/SchriftCore/Networking/DocumentEndpoints.swift
+  s_184ca441c1acb3::t_2c336d61724366 135-136
+  s_184ca441c1acb3::t_ca0c2481bf393a 134,137-166
+Schrift/DesignSystem/Components/Toast.swift
+  s_184ca441c1acb3::t_2c336d61724366 42
+  s_184ca441c1acb3::t_a41a1b24452a99 8-10,16-17,20-41,43,55-57,59,61-62,64-67,91-94,104-121
+Schrift/Features/Profile/RecentlyDeletedViewModel.swift
+  s_184ca441c1acb3::t_2c336d61724366 17,30-31,102,106,111,128-129,131-178
+  s_184ca441c1acb3::t_78e02cf37ff231 1-16,18-29,32-101,103-105,107-110,112-127,130,179
+Schrift/Features/Options/OptionsViewModel.swift
+  s_184ca441c1acb3::t_2c336d61724366 134,136-144
+  s_184ca441c1acb3::t_a09db231d785a5 40,47-56,68-69,71,78,115-133,135,145-158
+Schrift/Features/Profile/RecentlyDeletedScreen.swift
+  s_184ca441c1acb3::t_2c336d61724366 22-88,108,120,157,166
+  s_184ca441c1acb3::t_48bf4806e4c0b7 1-21,89-107,109-119,121-156,158-165,167-168
+SchriftTests/Core/Networking/DocumentTrashClientTests.swift
+  s_9293be3adfe73b::t_cdc3b66c5b4ebd 1-159
+SchriftTests/Features/Profile/RecentlyDeletedViewModelTests.swift
+  s_184ca441c1acb3::t_aea5dd4b0881ca 1-389
+docs/architecture.md
+  s_184ca441c1acb3::t_6b8ba6f463c2eb 2327-2348,2462
+Packages/SchriftCore/Sources/SchriftCore/Localization/L10nKey.swift
+  s_184ca441c1acb3::t_0ec3c5850ca6ac 177-192,654-680
+Packages/SchriftCore/Sources/SchriftCore/Localization/Strings+en.swift
+  s_184ca441c1acb3::t_70ab464c1c1a3e 97,174-182,554-575
+Packages/SchriftCore/Sources/SchriftCore/Networking/Document.swift
+  s_184ca441c1acb3::t_b079854240fe31 45-46,119-121,127,145,182
+Packages/SchriftCore/Sources/SchriftCore/Networking/ServerConfigEndpoints.swift
+  s_184ca441c1acb3::t_4ef418ca652da6 16-18,23-28,72-75,79
+Schrift/App/MacMenuCommands.swift
+  s_184ca441c1acb3::t_de88c4d79b48b0 138-139
+Schrift/Features/Editor/Native/NativeDocumentShellView.swift
+  s_184ca441c1acb3::t_17a6794e941830 456-462,1268-1278,1293-1309,1322,1337,1345-1351,1406,1423
+Schrift/Features/Home/MainTabView.swift
+  s_184ca441c1acb3::t_907cd5c1b52c85 124,166-169,414-418,422-430
+Schrift/Features/Options/OptionsActions.swift
+  s_184ca441c1acb3::t_26cfe71b8a56b3 6,22-26,57-61
+Schrift/Features/Options/OptionsPresentations.swift
+  s_184ca441c1acb3::t_a9726202dd88a3 3-5,12-13,49-50,84-90,92-95,124-141
+Schrift/Features/Options/OptionsSheetView.swift
+  s_184ca441c1acb3::t_44ee0e25633ab0 20-21,37,46,100-104,156-165,173-190
+Schrift/Features/Profile/AccountScreen.swift
+  s_184ca441c1acb3::t_9968b88855dc3a 3,7
+Schrift/Features/Profile/ProfileScreen.swift
+  s_184ca441c1acb3::t_71ed305641bb87 225-237
+SchriftTests/Core/Localization/StringsCompletenessTests.swift
+  s_184ca441c1acb3::t_96381407eec006 9-38
+SchriftTests/Core/Networking/ServerConfigClientTests.swift
+  s_184ca441c1acb3::t_e3c445c2ea9836 82-104
+SchriftTests/Features/Options/OptionsActionsTests.swift
+  s_184ca441c1acb3::t_204e1ccfbc29bb 11-13,17,36-37,41-43,46-48,66,71,73,82,85,88,92-102,106,134-135
+SchriftTests/Features/Options/OptionsDuplicateTests.swift
+  s_184ca441c1acb3::t_cbd9aa23a3110a 1-185
+docs/design-system.md
+  s_184ca441c1acb3::t_4fbaefe3c9c57f 947-952
+docs/repository-layout.md
+  s_184ca441c1acb3::t_f8715722cf8735 39,42-45
+docs/standards/networking.md
+  s_184ca441c1acb3::t_d037e369456664 274-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd085db85ec6a88b5dbcc8c9c8c42aa57684c8ee",
+  "prompts": {},
+  "sessions": {
+    "s_184ca441c1acb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "385db5e3-139c-4622-b55b-2cb996e2bde6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    },
+    "s_9293be3adfe73b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "069ef69f-c24b-4a51-91f7-a714b836b4c3",
+        "model": "unknown"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
