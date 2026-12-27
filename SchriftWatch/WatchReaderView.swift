@@ -54,7 +54,8 @@ struct WatchReaderView: View {
             checked: localization[.editor_checklist_state_done_a11y],
             unchecked: localization[.editor_checklist_state_not_done_a11y],
             pending: localization[.watch_reader_pending],
-            readOnlyHint: localization[.watch_reader_checklist_read_only])
+            readOnly: localization[.watch_reader_read_only],
+            readOnlyHint: localization[.watch_reader_read_only_hint])
     }
 
     private var syncedText: String {

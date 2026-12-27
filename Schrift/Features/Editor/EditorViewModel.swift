@@ -1063,9 +1063,20 @@ final class EditorViewModel {
     private func accountScopedCachedDocuments() -> [Document] {
         let homeLists = signedInUser.userID.map { listCache.documents(fetchedFor: $0) } ?? []
         let parents = Set([documentID] + (subpages ?? []).map(\.id) + homeLists.map(\.id))
-        let downloaded = signedInUser.userID == nil ? [] : (contentCache.offlineLibrary?.pages ?? [])
-        return homeLists + childrenCache.children(ofParents: parents) + downloaded
+        return homeLists + childrenCache.children(ofParents: parents) + downloadedPages
     }
+
+    /// The signed-in account's downloaded pages. Kept in memory: the pickers ask on every
+    /// keystroke, and each read of the library fetches its whole file.
+    private var downloadedPages: [Document] {
+        guard let owner = signedInUser.userID else { return [] }
+        let revision = DocumentContentCacheStore.offlineLibraryRevision
+        if let memo = downloadedPagesMemo, memo.owner == owner, memo.revision == revision { return memo.pages }
+        let pages = contentCache.offlineLibrary?.pages ?? []
+        downloadedPagesMemo = (owner, revision, pages)
+        return pages
+    }
+    @ObservationIgnored private var downloadedPagesMemo: (owner: UUID, revision: UInt64, pages: [Document])?
 
     private func filterAvailablePageLinkCandidates(cached: [Document]) -> [Document] {
         // `subpages` is live state, so it is merged on every read rather than memoized, and
@@ -1145,10 +1156,7 @@ final class EditorViewModel {
         {
             return title
         }
-        if signedInUser.userID != nil,
-            let downloaded = contentCache.offlineLibrary?.pages.first(where: { $0.id == targetID }),
-            let title = downloaded.title, !title.isEmpty
-        {
+        if let title = downloadedPages.first(where: { $0.id == targetID })?.title, !title.isEmpty {
             return title
         }
         if let ownerUserID = signedInUser.userID,

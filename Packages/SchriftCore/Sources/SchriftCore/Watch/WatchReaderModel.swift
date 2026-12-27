@@ -10,17 +10,19 @@ public struct WatchReaderLabels: Sendable {
     public let checked: String
     public let unchecked: String
     public let pending: String
+    public let readOnly: String
     public let readOnlyHint: String
 
     public init(
         image: String, attachment: String, checked: String, unchecked: String,
-        pending: String = "", readOnlyHint: String = ""
+        pending: String, readOnly: String, readOnlyHint: String
     ) {
         self.image = image
         self.attachment = attachment
         self.checked = checked
         self.unchecked = unchecked
         self.pending = pending
+        self.readOnly = readOnly
         self.readOnlyHint = readOnlyHint
     }
 }
@@ -40,8 +42,6 @@ public struct WatchChecklistPresentation: Equatable, Sendable {
     }
 
     public let checkboxStyle: CheckboxStyle
-    /// True only when the row should render as an interactive button.
-    public let isInteractive: Bool
     public let accessibilityLabel: String
     /// Non-nil for read-only rows, telling VoiceOver to open the page on the iPhone.
     public let accessibilityHint: String?
@@ -56,8 +56,9 @@ public func watchChecklistPresentation(
     labels: WatchReaderLabels
 ) -> WatchChecklistPresentation {
     let state = checked ? labels.checked : labels.unchecked
-    let pendingSuffix = isPending && canTick && !labels.pending.isEmpty ? ", \(labels.pending)" : ""
-    let label = "\(text), \(state)\(pendingSuffix)"
+    // In the label too: VoiceOver can be set not to speak hints.
+    let suffix = !canTick ? ", \(labels.readOnly)" : isPending ? ", \(labels.pending)" : ""
+    let label = "\(text), \(state)\(suffix)"
     let checkboxStyle: WatchChecklistPresentation.CheckboxStyle =
         switch (canTick, checked) {
         case (true, true): .interactiveChecked
@@ -67,9 +68,8 @@ public func watchChecklistPresentation(
         }
     return WatchChecklistPresentation(
         checkboxStyle: checkboxStyle,
-        isInteractive: canTick,
         accessibilityLabel: label,
-        accessibilityHint: canTick || labels.readOnlyHint.isEmpty ? nil : labels.readOnlyHint)
+        accessibilityHint: canTick ? nil : labels.readOnlyHint)
 }
 
 /// One line the watch reader draws, derived from an `EditorBlock`. The view only
