@@ -291,6 +291,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // "The server copy changed %@."
     case editor_conflict_keep_mine = "editor.conflict.keep_mine"  // "Keep my version"
     case editor_conflict_keep_mine_detail = "editor.conflict.keep_mine_detail"  // "Overwrites the server copy"
+    case editor_conflict_keep_mine_merged_detail = "editor.conflict.keep_mine.merged_detail"  // "Keeps your title and adds your text to the page"
+    case editor_merged_notice = "editor.merged_notice"  // "Changes made elsewhere were added"
     case editor_conflict_keep_server = "editor.conflict.keep_server"  // "Keep the server version"
     case editor_conflict_keep_server_detail = "editor.conflict.keep_server_detail"
     // "Discards the changes on this device"

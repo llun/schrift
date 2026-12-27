@@ -221,7 +221,9 @@ iPhone/iPad) using a Release/TestFlight build before a release:
    - While offline, create a root document, a nested subpage, edit titles/bodies, attach a photo,
      kill and relaunch the app, then reconnect: verify `localID` migrates cleanly to `serverID`,
      subpage hierarchy and uploaded photo URL survive, and no duplicate/empty docs appear.
-   - Trigger a remote conflict, verify the conflict pill and `ConflictSheetView`, and test both
+   - Change a page's text both offline and on the web, reconnect: verify both edits are on
+     screen and on the web, and the "Changes made elsewhere were added" notice shows once.
+   - Rename a page in both places, verify the conflict pill and `ConflictSheetView`, and test both
      **Keep my version** and **Keep the server version**.
    - Test a read-only / downgraded permission document (verifying it gets a read-only durable
      replica and restores offline read-only), an unmigrated Docs 6 cached document while
