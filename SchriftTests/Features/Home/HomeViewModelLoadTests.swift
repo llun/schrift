@@ -115,10 +115,13 @@ final class HomeViewModelLoadTests: HomeViewModelTestCase {
 
         await viewModel.load()
 
-        // No request carries a filter query param: the recent list is the
-        // unfiltered feed and the pinned list uses its own favorite endpoint.
+        // No request carries a filter or explicit ordering query param: the recent list uses the
+        // server's default recency order (`-subtree_updated_at` on Docs 6.2.0, `-updated_at` on
+        // 6.1.1) and the pinned list uses its own favorite endpoint.
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "is_creator_me"), 0)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "is_favorite"), 0)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "ordering="), 0)
+        XCTAssertEqual(recorder.count(ofMethod: "GET") { $0.hasSuffix("/documents/") }, 1)
     }
 
     func testShowsPinnedSectionReflectsWhetherPinnedDocumentsExist() {

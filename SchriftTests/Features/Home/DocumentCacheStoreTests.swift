@@ -424,4 +424,41 @@ final class DocumentCacheStoreTests: XCTestCase {
         XCTAssertGreaterThan(DocumentListCacheObserver.shared.revision, before)
         wait(for: [remade], timeout: 0.1)
     }
+
+    /// Docs 6.2.0 fields (`subtreeUpdatedAt` and an explicit `accessesCreate: false` alongside
+    /// `accessesManage: true`) survive a round trip through `DocumentCacheStore`.
+    func testRoundTripsSubtreeUpdatedAtAndAccessesCreateThroughTheListCache() throws {
+        let store = makeStore()
+        let json = """
+            {
+                "id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b",
+                "title": "Subpage",
+                "excerpt": null,
+                "abilities": {"accesses_manage": true, "accesses_create": false},
+                "computed_link_reach": "restricted",
+                "computed_link_role": null,
+                "created_at": "2026-01-15T10:30:00Z",
+                "creator": null,
+                "depth": 2,
+                "link_role": "reader",
+                "link_reach": "restricted",
+                "numchild": 1,
+                "path": "00010001",
+                "updated_at": "2026-01-16T11:00:00Z",
+                "subtree_updated_at": "2026-02-01T14:45:00Z",
+                "user_role": "owner",
+                "is_favorite": false
+            }
+            """.data(using: .utf8)!
+        let document = try JSONDecoder.docsAPI.decode(Document.self, from: json)
+
+        store.saveRecentDocuments([document])
+        let loaded = try XCTUnwrap(store.loadRecentDocuments()?.first)
+
+        XCTAssertEqual(loaded, document)
+        XCTAssertEqual(loaded.subtreeUpdatedAt, document.subtreeUpdatedAt)
+        XCTAssertTrue(loaded.abilities.accessesManage)
+        XCTAssertFalse(loaded.abilities.accessesCreate)
+        XCTAssertTrue(loaded.abilities.statesAccessesCreate)
+    }
 }

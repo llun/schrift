@@ -1111,10 +1111,10 @@ markdown write endpoint**. Understand this before touching the save path:
   asymmetric — the endpoint has no "no parent" target, so promoting a document to the top
   level is expressed as filing it *beside* an existing root (`.root(siblingRootID:)`,
   `last-sibling`), while `.under(parentID:)` is `last-child`. A **local** document needs no
-  target: `.root(siblingRootID: nil)` re-parents its pending record on the device. Every
-  rejection — no permission on the target, unknown target, a move into the document's own
-  descendant — is a **400**, so it arrives as `.server(statusCode: 400)` and surfaces as
-  `move_error`; there is no branch to write against it. A `.notFound` is a plain failure,
+  target: `.root(siblingRootID: nil)` re-parents its pending record on the device. Server
+  refusals answer **400** (`{"target_document_id": …}`) or **403** (`{"detail": …}`): the picker
+  always shows `move_error`, and quotes the structured reason underneath via `APIDiagnosticsLog`
+  (`requestFailureReason`, never raw JSON or HTML). A `.notFound` is a plain failure,
   deliberately unlike `delete`'s: "already deleted" is a coherent reading of a 404, but no
   state of the world makes an unmade move already done. The ladder's three states mirror
   `delete`'s, and the middle one matters for the same reason: a **checkpointed** record is

@@ -55,11 +55,19 @@ struct MoveDocumentSheetView: View {
             SheetHeader(title: loc[.move_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 
             if let errorKey = viewModel.errorKey {
+                let announcement = viewModel.errorDetail.map { "\(loc[errorKey]). \($0)" } ?? loc[errorKey]
                 HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
-                    Text(loc[errorKey])
-                        .font(DocsFont.footnote)
-                        .foregroundStyle(theme.colors.danger)
-                        .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
+                    VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
+                        Text(loc[errorKey])
+                            .font(DocsFont.footnote)
+                            .foregroundStyle(theme.colors.danger)
+                        if let errorDetail = viewModel.errorDetail {
+                            Text(errorDetail)
+                                .font(DocsFont.footnote)
+                                .foregroundStyle(theme.colors.textSecondary)
+                        }
+                    }
+                    .announcedToVoiceOver(announcement, repeatInterval: 1)
                     Spacer(minLength: 0)
                     // Only a failed load has a load to repeat: a refused move is retried by
                     // picking another destination, which the list below still offers.

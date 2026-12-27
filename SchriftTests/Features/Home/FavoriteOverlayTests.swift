@@ -136,12 +136,14 @@ final class FavoriteOverlayTests: XCTestCase {
 
     // MARK: - stablePinnedOrder
 
-    private func pinned(_ id: UUID, updatedAt: TimeInterval) -> Document {
+    private func pinned(_ id: UUID, updatedAt: TimeInterval, subtreeUpdatedAt: TimeInterval? = nil) -> Document {
         Document(
             id: id, title: "Doc", excerpt: nil, abilities: DocumentAbilities(),
             linkReach: .restricted, linkRole: .reader, isFavorite: true, depth: 1,
             numchild: 0, path: "0001", createdAt: Date(timeIntervalSince1970: 0),
-            updatedAt: Date(timeIntervalSince1970: updatedAt), userRole: nil, creator: nil)
+            updatedAt: Date(timeIntervalSince1970: updatedAt),
+            subtreeUpdatedAt: subtreeUpdatedAt.map { Date(timeIntervalSince1970: $0) },
+            userRole: nil, creator: nil)
     }
 
     /// The server's favorites order is unspecified, so the same set arriving in two orders must
@@ -156,5 +158,32 @@ final class FavoriteOverlayTests: XCTestCase {
         let docs = [pinned(b, updatedAt: 100), pinned(a, updatedAt: 100)]
         XCTAssertEqual(stablePinnedOrder(docs).map(\.id), [a, b])
         XCTAssertEqual(stablePinnedOrder(docs.reversed()).map(\.id), [a, b])
+    }
+
+    /// On Docs 6.2.0 a pinned project moves up when one of its subpages changes
+    /// (`subtreeUpdatedAt`); on Docs 6.1.1 (`subtreeUpdatedAt == nil`) order stays on `updatedAt`.
+    func testPinnedOrderUsesSubtreeUpdatedAtWhenPresentAndFallsBackToUpdatedAt() {
+        let projectWithRecentSubpage = pinned(a, updatedAt: 100, subtreeUpdatedAt: 300)
+        let newerStandalonePage = pinned(b, updatedAt: 200, subtreeUpdatedAt: nil)
+        XCTAssertEqual(stablePinnedOrder([newerStandalonePage, projectWithRecentSubpage]).map(\.id), [a, b])
+
+        let docs61A = pinned(a, updatedAt: 100, subtreeUpdatedAt: nil)
+        let docs61B = pinned(b, updatedAt: 200, subtreeUpdatedAt: nil)
+        XCTAssertEqual(stablePinnedOrder([docs61A, docs61B]).map(\.id), [b, a])
+    }
+
+    func testDocumentRowDateShowsSubtreeUpdatedAtWhenPresentAndUpdatedAtWhenAbsent() {
+        let en = Locale(identifier: "en_US")
+        let now = Date(timeIntervalSince1970: 10_000)
+        let withSubtree = pinned(a, updatedAt: 1_000, subtreeUpdatedAt: 9_940)  // 1 min ago vs ~2.5 hr ago
+        let withoutSubtree = pinned(b, updatedAt: 1_000, subtreeUpdatedAt: nil)
+        let atSubtreeDate = pinned(a, updatedAt: 9_940, subtreeUpdatedAt: nil)
+
+        XCTAssertEqual(
+            documentRowDate(withSubtree, locale: en, relativeTo: now),
+            documentRowDate(atSubtreeDate, locale: en, relativeTo: now))
+        XCTAssertNotEqual(
+            documentRowDate(withSubtree, locale: en, relativeTo: now),
+            documentRowDate(withoutSubtree, locale: en, relativeTo: now))
     }
 }

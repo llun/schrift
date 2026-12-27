@@ -48,7 +48,7 @@ func applyingFavoriteFlag(_ documents: [Document], documentID: UUID, isFavorite:
 /// (`favoriteDocuments`); Recent loads its next page as its end row scrolls into view (`HomeViewModel.loadMoreRecent`),
 /// and while a next page exists its section stands with only that row, so a user whose whole
 /// first page is pinned can still reach the documents after it. Related and deliberate: Recent no longer holds
-/// the pinned document edited two minutes ago, so the `-updated_at` section no longer shows
+/// the pinned document edited two minutes ago, so the Recent section no longer shows
 /// every recently-touched document. (Home's *top row* is `pinnedDocuments[0]` whenever anything
 /// is pinned. Pinned is ordered client-side by `stablePinnedOrder` (most recently edited first,
 /// id tie-break), and pending local pins stay in front until the server confirms them.
@@ -134,7 +134,7 @@ func applyFavoriteOverrides(
 /// ("most recently pinned first") and must stay there until the server has caught up.
 func stablePinnedOrder(_ documents: [Document]) -> [Document] {
     documents.sorted { lhs, rhs in
-        if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+        if lhs.listUpdatedAt != rhs.listUpdatedAt { return lhs.listUpdatedAt > rhs.listUpdatedAt }
         return lhs.id.uuidString < rhs.id.uuidString
     }
 }

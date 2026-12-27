@@ -41,10 +41,9 @@ extension DocsAPIClient {
     /// instead, and every root is a sibling of every other).
     ///
     /// The response is a `{"message": …}` acknowledgement with nothing worth decoding, so this
-    /// goes through `sendVoid`. Every rejection — no permission on the target, a target that
-    /// does not exist, a move into the document's own descendant — is a **400**, so it arrives
-    /// as `DocsAPIError.server(statusCode: 400)` rather than as a `.forbidden`/`.notFound` a
-    /// caller could branch on.
+    /// goes through `sendVoid`. Refusals answer 403 (`{"detail": …}`) or 400
+    /// (`{"target_document_id": …}`), recorded in `APIDiagnosticsLog` so the picker can quote the
+    /// server's explanation.
     public func moveDocument(
         documentID: UUID, targetDocumentID: UUID, position: DocumentMovePosition
     ) async throws {

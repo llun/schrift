@@ -13,9 +13,13 @@ final class ShareViewModelTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeViewModel(linkReach: LinkReach = .restricted, linkRole: LinkRole? = nil) -> ShareViewModel {
+    private func makeViewModel(
+        linkReach: LinkReach = .restricted, linkRole: LinkRole? = nil, canCreateAccesses: Bool = false
+    ) -> ShareViewModel {
         let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
-        return ShareViewModel(client: client, documentID: documentID, linkReach: linkReach, linkRole: linkRole)
+        return ShareViewModel(
+            client: client, documentID: documentID, linkReach: linkReach, linkRole: linkRole,
+            canCreateAccesses: canCreateAccesses)
     }
 
     // The accesses `list` action is not paginated — the backend returns a bare
@@ -229,6 +233,56 @@ final class ShareViewModelTests: XCTestCase {
                 XCTAssertEqual(viewModel.linkReach, .public)
             }
         }
+    }
+
+    /// A sheet opened from an older cached row may believe it can invite on a Docs 6.2.0 subpage
+    /// until `load()` re-reads the document; conversely, a row without abilities learns from `load()`.
+    func testLoadRefreshesCanCreateAccessesFromTheDocument() async {
+        let accesses = Self.accessesFixture
+        let invitations = Self.invitationsFixture
+        func detailBody(abilities: String) -> Data {
+            Data(
+                #"""
+                {"id": "11111111-1111-4111-8111-111111111111", "title": "Subpage", "excerpt": null,
+                 "abilities": \#(abilities), "computed_link_reach": "restricted", "computed_link_role": null,
+                 "created_at": "2026-01-15T10:30:00Z", "creator": null, "depth": 2, "link_role": "reader",
+                 "link_reach": "restricted", "numchild": 0, "path": "00010001",
+                 "updated_at": "2026-01-15T10:30:00Z", "user_role": "owner"}
+                """#.utf8)
+        }
+        func stub(detailStatus: Int, abilities: String) {
+            let body = detailBody(abilities: abilities)
+            MockURLProtocol.stubHandler = { request in
+                let path = request.url?.path ?? ""
+                if path.contains("invitations") {
+                    return .init(statusCode: 200, headers: [:], body: invitations, error: nil)
+                }
+                if path.contains("accesses") {
+                    return .init(statusCode: 200, headers: [:], body: accesses, error: nil)
+                }
+                return .init(statusCode: detailStatus, headers: [:], body: body, error: nil)
+            }
+        }
+
+        // Opened from a pre-6.2 cached row (canCreateAccesses=true) on a Docs 6.2 subpage: hides invite.
+        let subpageVM = makeViewModel(canCreateAccesses: true)
+        subpageVM.searchQuery = "alice"
+        stub(detailStatus: 200, abilities: #"{"accesses_manage": true, "accesses_create": false}"#)
+        await subpageVM.load()
+        XCTAssertFalse(subpageVM.canCreateAccesses)
+        XCTAssertEqual(subpageVM.searchQuery, "", "hiding the field clears any typed search")
+
+        // Docs 6.1.1 omits `accesses_create`: falls back to `accesses_manage=true`.
+        let legacyVM = makeViewModel(canCreateAccesses: false)
+        stub(detailStatus: 200, abilities: #"{"accesses_manage": true}"#)
+        await legacyVM.load()
+        XCTAssertTrue(legacyVM.canCreateAccesses)
+
+        // When the document fetch fails, the seeded value stays rather than flipping.
+        let failingVM = makeViewModel(canCreateAccesses: true)
+        stub(detailStatus: 500, abilities: #"{}"#)
+        await failingVM.load()
+        XCTAssertTrue(failingVM.canCreateAccesses)
     }
 
     func testCancelledLoadDoesNotClaimTheMembersFailedToLoad() async {

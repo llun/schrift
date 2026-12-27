@@ -90,3 +90,13 @@ public func requestFailureDetail(after marker: Int?, in log: APIDiagnosticsLog?)
     guard let marker, let failure = log?.failure(after: marker) else { return nil }
     return failure.displayText
 }
+
+/// The server's own plain-text refusal reason for the request that just failed, or nil when the
+/// response carried no structured reason — never raw JSON, HTML, or a bare status code.
+public func requestFailureReason(
+    after marker: Int?, in log: APIDiagnosticsLog?,
+    where isRelevant: (RequestFailure) -> Bool = { _ in true }
+) -> String? {
+    guard let marker, let failure = log?.failure(after: marker, where: isRelevant) else { return nil }
+    return failure.serverMessage
+}

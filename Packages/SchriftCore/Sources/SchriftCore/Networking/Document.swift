@@ -38,9 +38,15 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     public var destroy: Bool = false
     /// May change this document's link access and link role.
     public var linkConfiguration: Bool = false
-    /// May manage this document's accesses — what the Share sheet's role pickers and invite
-    /// are offered behind.
+    /// May manage this document's existing accesses (and pending invitations).
     public var accessesManage: Bool = false
+    /// May invite new members to this document (owner or admin on a top-level document in Docs
+    /// 6.2+). Falls back to `accessesManage` when absent (Docs 6.1.1 and older caches).
+    public var accessesCreate: Bool = false { didSet { statesAccessesCreate = true } }
+    /// Whether the response actually named `accessesCreate`. Kept alongside `accessesCreate` so a
+    /// cached row still distinguishes silence (Docs 6.1.1) from an explicit refusal (a subpage on
+    /// Docs 6.2+).
+    public private(set) var statesAccessesCreate = false
     var favorite: Bool = false
     var duplicate: Bool = false
     /// May file a sub-page under this document.
@@ -56,8 +62,8 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     public var move: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case update, partialUpdate, destroy, linkConfiguration, accessesManage, favorite, duplicate, childrenCreate,
-            mention, move
+        case update, partialUpdate, destroy, linkConfiguration, accessesManage, accessesCreate, favorite, duplicate,
+            childrenCreate, mention, move
     }
 
     public init() {}
@@ -69,6 +75,13 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         destroy = try container.decodeIfPresent(Bool.self, forKey: .destroy) ?? false
         linkConfiguration = try container.decodeIfPresent(Bool.self, forKey: .linkConfiguration) ?? false
         accessesManage = try container.decodeIfPresent(Bool.self, forKey: .accessesManage) ?? false
+        if let explicitAccessesCreate = try container.decodeIfPresent(Bool.self, forKey: .accessesCreate) {
+            accessesCreate = explicitAccessesCreate
+            statesAccessesCreate = true
+        } else {
+            accessesCreate = accessesManage
+            statesAccessesCreate = false
+        }
         favorite = try container.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
         duplicate = try container.decodeIfPresent(Bool.self, forKey: .duplicate) ?? false
         childrenCreate = try container.decodeIfPresent(Bool.self, forKey: .childrenCreate) ?? false
@@ -79,8 +92,8 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? accessesManage
     }
 
-    /// `childrenCreate` is written only when it was stated, so a cached row still tells silence
-    /// from a refusal.
+    /// `childrenCreate` and `accessesCreate` are written only when they were stated, so a cached
+    /// row still tells silence from a refusal.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(update, forKey: .update)
@@ -88,6 +101,7 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         try container.encode(destroy, forKey: .destroy)
         try container.encode(linkConfiguration, forKey: .linkConfiguration)
         try container.encode(accessesManage, forKey: .accessesManage)
+        if statesAccessesCreate { try container.encode(accessesCreate, forKey: .accessesCreate) }
         try container.encode(favorite, forKey: .favorite)
         try container.encode(duplicate, forKey: .duplicate)
         if statesChildrenCreate { try container.encode(childrenCreate, forKey: .childrenCreate) }
@@ -111,6 +125,9 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     public internal(set) var path: String
     public let createdAt: Date
     public let updatedAt: Date
+    /// Latest update of this document or any of its descendants (Docs 6.2+); nil on Docs 6.1.1 and
+    /// older caches.
+    public let subtreeUpdatedAt: Date?
     /// The signed-in account's own role on this document, when the server names one: only an
     /// owner may grant ownership, which is what gates the invite picker's Owner role.
     public let userRole: DocumentRole?
@@ -119,8 +136,8 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     public init(
         id: UUID, title: String? = nil, excerpt: String? = nil, abilities: DocumentAbilities, linkReach: LinkReach,
         linkRole: LinkRole, computedLinkReach: LinkReach? = nil, computedLinkRole: LinkRole? = nil, isFavorite: Bool,
-        depth: Int, numchild: Int, path: String, createdAt: Date, updatedAt: Date, userRole: DocumentRole?,
-        creator: UUID?
+        depth: Int, numchild: Int, path: String, createdAt: Date, updatedAt: Date, subtreeUpdatedAt: Date? = nil,
+        userRole: DocumentRole?, creator: UUID?
     ) {
         self.id = id
         self.title = title
@@ -136,12 +153,18 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
         self.path = path
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.subtreeUpdatedAt = subtreeUpdatedAt
         self.userRole = userRole
         self.creator = creator
     }
 }
 
 extension Document {
+    /// The timestamp lists order by and rows display: `subtreeUpdatedAt` when the server sends it
+    /// (Docs 6.2+), else `updatedAt` (Docs 6.1.1 and older caches). Freshness, sync and conflict
+    /// checks of this page's own content keep reading `updatedAt`.
+    public var listUpdatedAt: Date { subtreeUpdatedAt ?? updatedAt }
+
     /// Whether the page, or a page above it, is in the trash. The server answers its owner with a
     /// 200 for as long as it can be restored, and only then is an owner refused `update`; everyone
     /// else gets a 404.
@@ -172,6 +195,7 @@ extension Document {
         path = try container.decode(String.self, forKey: .path)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        subtreeUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .subtreeUpdatedAt)
         userRole = try container.decodeIfPresent(DocumentRole.self, forKey: .userRole)
         creator = try container.decodeIfPresent(UUID.self, forKey: .creator)
     }

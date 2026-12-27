@@ -35,6 +35,10 @@ final class ShareViewModel {
     var members: [ShareMember] = []
     var linkReach: LinkReach
     var linkRole: LinkRole?
+    /// Whether this account may invite new members (`DocumentAbilities.accessesCreate`). Seeded
+    /// from the row the sheet opened with and refreshed on `load()`, because an older cached row
+    /// may predate Docs 6.2's `accesses_create` key.
+    var canCreateAccesses: Bool
     var searchQuery: String = ""
     var searchResults: [UserSearchResult] = []
     var isLoading = false
@@ -72,11 +76,15 @@ final class ShareViewModel {
     private let client: DocsAPIClient
     private let documentID: UUID
 
-    init(client: DocsAPIClient, documentID: UUID, linkReach: LinkReach, linkRole: LinkRole?) {
+    init(
+        client: DocsAPIClient, documentID: UUID, linkReach: LinkReach, linkRole: LinkRole?,
+        canCreateAccesses: Bool = false
+    ) {
         self.client = client
         self.documentID = documentID
         self.linkReach = linkReach
         self.linkRole = linkRole
+        self.canCreateAccesses = canCreateAccesses
     }
 
     func load() async {
@@ -99,11 +107,20 @@ final class ShareViewModel {
             if !Task.isCancelled { errorKey = .share_error_load }
         }
         isLoading = false
-        // Unlike `adoptServerLink`, only a change made while this was asked wins: the sheet is loaded
-        // again long after one, and must not keep it over what the server says now.
-        if let document = await document, changesBefore == linkChanges {
-            linkReach = document.linkReach
-            linkRole = document.linkRole
+        // Unlike `adoptServerLink`, only a change made while this was asked wins for link settings:
+        // the sheet is loaded again long after one, and must not keep it over what the server says
+        // now. `canCreateAccesses` always refreshes from the server's answer.
+        if let document = await document {
+            canCreateAccesses = document.abilities.accessesCreate
+            if !canCreateAccesses {
+                searchQuery = ""
+                searchResults = []
+                completedSearchQuery = nil
+            }
+            if changesBefore == linkChanges {
+                linkReach = document.linkReach
+                linkRole = document.linkRole
+            }
         }
     }
 

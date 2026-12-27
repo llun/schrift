@@ -61,8 +61,15 @@ extension DocsAPIClient {
 extension DocsAPIClient {
     /// One page of a document list, for a caller that paces its requests: the subpages of
     /// `parentID`, or the topmost pages the account can see.
+    ///
+    /// The top-level list requests `ordering=created_at` so edits landing mid-listing cannot shift
+    /// rows across page boundaries. Sub-pages keep their server `path` order and send no `ordering`.
     public func documentListPage(under parentID: UUID?, page: Int) async throws -> PaginatedResponse<Document> {
-        let path = parentID.map { "documents/\($0.uuidString.lowercased())/children/" } ?? "documents/"
-        return try await get(paginatedCollectionPath(path, page: page, pageSize: Self.fullListPageSize))
+        if let parentID {
+            let path = "documents/\(parentID.uuidString.lowercased())/children/"
+            return try await get(paginatedCollectionPath(path, page: page, pageSize: Self.fullListPageSize))
+        }
+        return try await get(
+            documentsListPath(ordering: "created_at", page: page > 1 ? page : nil, pageSize: Self.fullListPageSize))
     }
 }

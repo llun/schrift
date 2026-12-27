@@ -860,8 +860,8 @@ see the caption precedence in §4.)
 ### Download all pages
 
 Profile → Offline can put every page and subpage the account can see on the device.
-`OfflineDownloader` (owned by `MainTabView`) lists the account's top pages (`documents/`), asks
-`children/` for each page that has some, then fetches the Markdown of every page that is new or
+`OfflineDownloader` (owned by `MainTabView`) lists the account's top pages (`documents/?ordering=created_at`, so edits landing mid-listing cannot shift rows between pages), asks
+`children/` (in server `path` order, with no `ordering`) for each page that has some, then fetches the Markdown of every page that is new or
 whose `updated_at` is later than its cached copy's. **Update** is the same run again, so it
 fetches only what changed. Text only: pictures come from `ImageCacheStore` as before.
 

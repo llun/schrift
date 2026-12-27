@@ -93,6 +93,13 @@ func shareShowsLinkRole(reach: LinkReach, canConfigureLink: Bool) -> Bool {
     canConfigureLink && reach != .restricted
 }
 
+/// Whether this account may invite new members (`DocumentAbilities.accessesCreate`, which falls
+/// back to `accessesManage` when absent on Docs 6.1.1). Unknown (no document detail yet) reads as
+/// no.
+func shareCanInvite(abilities: DocumentAbilities?) -> Bool {
+    abilities?.accessesCreate == true
+}
+
 /// Whether this account may change link access. Unknown (no document detail yet) reads as no, as
 /// the role controls do.
 func shareCanConfigureLink(abilities: DocumentAbilities?) -> Bool {
@@ -176,9 +183,9 @@ struct ShareSheetView: View {
     /// Called when this account removed **its own** access and the page is no longer readable at
     /// all: the presenter leaves the page the way a deletion does, so the lists forget it too.
     var onAccessLost: ((_ pageIsStillReadable: Bool) -> Void)? = nil
-    /// The document's `accessesManage`. Someone who may only read the page can open this sheet
-    /// to see who it is shared with, but is offered no invite and no role — the server would
-    /// refuse both, and offering them was the bug.
+    /// The document's `accessesManage`, governing management of existing accesses and pending
+    /// invitations. Inviting new members is gated separately on `viewModel.canCreateAccesses`
+    /// (`DocumentAbilities.accessesCreate`).
     var canManageAccesses: Bool = false
     /// The document's `linkConfiguration`. Someone without it sees the current reach as plain,
     /// non-interactive text rather than a control whose choices fail with an error.
@@ -213,7 +220,7 @@ struct ShareSheetView: View {
                     }
                 }
 
-            if canManageAccesses {
+            if viewModel.canCreateAccesses {
                 DocsTextField(
                     text: $viewModel.searchQuery, placeholder: loc[.share_invite_placeholder],
                     icon: .person_add
@@ -241,7 +248,9 @@ struct ShareSheetView: View {
             }
 
             ScrollView {
-                if !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if viewModel.canCreateAccesses,
+                    !viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                {
                     searchResultsSection
                 } else {
                     VStack(alignment: .leading, spacing: DocsSpacing.spaceBase) {
@@ -697,7 +706,8 @@ private struct ShareMembersSkeleton: View {
             client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!),
             documentID: UUID(),
             linkReach: .restricted,
-            linkRole: nil
+            linkRole: nil,
+            canCreateAccesses: true
         ),
         canManageAccesses: true,
         canConfigureLink: true,

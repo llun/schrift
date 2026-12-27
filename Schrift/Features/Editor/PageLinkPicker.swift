@@ -54,7 +54,9 @@ func rankedPageLinkCandidates(
     }
     ranked.sort { lhs, rhs in
         if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-        if lhs.document.updatedAt != rhs.document.updatedAt { return lhs.document.updatedAt > rhs.document.updatedAt }
+        if lhs.document.listUpdatedAt != rhs.document.listUpdatedAt {
+            return lhs.document.listUpdatedAt > rhs.document.listUpdatedAt
+        }
         return lhs.title < rhs.title
     }
     return ranked.prefix(max(0, limit)).map { $0.document }
