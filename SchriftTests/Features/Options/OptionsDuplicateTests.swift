@@ -238,4 +238,22 @@ final class OptionsDuplicateTests: XCTestCase {
         XCTAssertNil(env.viewModel.errorKey)
         XCTAssertEqual(env.viewModel.duplicatedDocument?.id, copyID)
     }
+
+    /// A page made here under this one exists nowhere else, so the copy cannot have it: the app asks
+    /// which pages to take, and refuses the answer it cannot give in full.
+    func testASubpageOnlyOnThisDeviceIsAskedAboutAndBlocksTheFullCopy() async {
+        let env = makeEnvironment(pinRow: row(numchild: 0))
+        XCTAssertFalse(env.viewModel.asksAboutSubpages)
+        env.coordinator.savePendingCreateForTesting(
+            PendingDocumentCreate(
+                localID: UUID(), title: "New", parentID: documentID, createdAt: .now,
+                serverOrigin: "https://docs.example.org", ownerUserID: signedInUserID))
+        let recorder = stubTree([documentID: "0001"])
+
+        XCTAssertTrue(env.viewModel.asksAboutSubpages)
+        await env.viewModel.duplicate(withDescendants: true)
+
+        XCTAssertEqual(env.viewModel.errorKey, .options_error_duplicate_unsaved)
+        XCTAssertEqual(recorder.count(ofMethod: "POST", urlContaining: "/duplicate/"), 0)
+    }
 }

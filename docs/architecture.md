@@ -2335,15 +2335,17 @@ from that cutoff, in whole days and through the app's plural forms. Nothing here
 written to disk: offline its Profile row stays visible and is turned off, the way
 Move is, rather than showing a stale list a Restore could be pressed against. A
 restore is one tap (`POST documents/{id}/restore/`): the row shows progress and
-cannot be tapped twice, and a response that lands after the sign-in changed is
-dropped (a reload meanwhile does not drop it: the server has already acted). The restored document is then fetched, because the server's `200` does not
-mean the page is reachable — one whose ancestor is still deleted answers its owner a
-`200` with `abilities.update` false (`Document.isInTrash`), so the
-list is read again and the screen says the page above it has to be restored first; otherwise the row leaves. Either way
-`DocumentSaveCoordinator.documentWasRestored` drops a deletion queued here for the page
-(its next replay would take the page away again) and has every list show it once more
-(they filter fetches by the ids they saw deleted). A toast then offers to open the page — a toast
-that carries an action, so it stays long enough to press and its button is its own
+cannot be tapped twice, a deletion of the page still queued on this device settles
+first (it would land on the restored page), and a response that lands after the sign-in
+changed is dropped (a reload meanwhile does not drop it: the server has already acted).
+`DocumentSaveCoordinator.documentWasRestored` then drops what is left of that queued
+deletion and has every list and open tree show the page once more (the lists filter
+fetches by the ids they saw deleted). The restored document is fetched, because the
+server's `200` does not mean the page is reachable — one whose ancestor is still deleted
+answers its owner a `200` with `abilities.update` false (`Document.isInTrash`), so the
+list is read again and the screen says the page above it has to be restored first.
+Otherwise the row leaves and a toast offers to open the page — a toast that carries an
+action, so it stays long enough to press and its button is its own
 VoiceOver element. A failed restore keeps the row and says so.
 
 **Not yet.** Modelling `file`/`pdf` nodes in `YBlockProjection` (they project

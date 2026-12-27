@@ -1011,8 +1011,14 @@ final class DocumentSaveCoordinator {
         var pages = Set(draftStore.allDrafts().map(\.documentID))
         pages.formUnion(pendingAttachments.values.map(\.documentID))
         pages.formUnion(inFlight.keys)
-        // A create under another unsent create is covered by that one's own parent.
-        pages.formUnion(creates.compactMap(\.parentID))
+        // Typing that no save has picked up yet is only in its replica.
+        pages.formUnion(
+            (replicaStore.unsentScopes() ?? [])
+                .filter { $0.ownerUserID == signedInUser.userID && $0.serverOrigin == client.serverOrigin }
+                .map(\.documentID))
+        // A create under another unsent create is covered by that one's own parent, and one the
+        // server already has is a page like any other.
+        pages.formUnion(creates.filter { $0.syncedServerID == nil }.compactMap(\.parentID))
         return pages.subtracting(localIDs)
     }
 
