@@ -752,10 +752,12 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         await env.model.saveCoordinator.syncPendingDrafts()
         await waitUntil { self.isSaved(env.model.saveCoordinator.state(for: env.documentID)) }
 
-        // Body matches the filled-in ancestor baseline, and draftTitleOutcome adopts the web rename.
+        // Body matches the filled-in ancestor baseline, and a body-only save sends no title PATCH.
         XCTAssertNil(env.model.syncConflict, "a web title-only rename must not raise a body conflict")
         XCTAssertEqual(server.patchedUpdates.count, 1)
-        XCTAssertEqual(server.titles, ["Web Renamed Title"])
+        XCTAssertTrue(server.titles.isEmpty, "a body-only native save must not send a title PATCH")
+        XCTAssertEqual(env.model.saveCoordinator.knownServerTitle(documentID: env.documentID), "Web Renamed Title")
+        XCTAssertEqual(env.model.contentCache.content(for: env.documentID)?.title, "Web Renamed Title")
     }
 
     /// A page created on this device before the switch was on is still a classic draft. Opening
@@ -1028,7 +1030,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertNil(try env.replicaStore.outbox(for: scope), "the server's confirmation is acknowledged durably")
         XCTAssertNil(env.model.saveCoordinator.storedDraft(documentID: env.model.documentID))
         XCTAssertEqual(server.log.count(ofMethod: "PATCH", urlContaining: "/content/"), 0)
-        XCTAssertEqual(server.titles, ["Fresh server title"], "the title native saves send is the server's")
+        XCTAssertTrue(server.titles.isEmpty, "a body-only native save must not send a title request")
     }
 
     func testCloseFlushesTheDebouncedSave() async throws {
@@ -2008,6 +2010,128 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         await waitUntil { !server.patchedUpdates.isEmpty && server.titles.contains("Combined Title") }
         await waitUntil { self.isSaved(env.model.saveCoordinator.state(for: env.documentID)) }
+    }
+
+    func testOfflineBodyEditWithNoCachedBodyPreservesWebRename() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        server.install()
+        _ = try seedReplica(env, typed: nil)
+        // Ensure no content cache exists, so the offline edit has a nil baseline.
+        env.model.contentCache.remove(documentID: env.documentID)
+        env.model.title = "Stale List Title"
+
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: true, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+
+        server.isOffline = true
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("Offline ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID)) }
+        let draft = try XCTUnwrap(env.model.saveCoordinator.storedDraft(documentID: env.documentID))
+        XCTAssertNil(draft.baseline, "no cached copy means a nil baseline")
+        XCTAssertEqual(draft.hasPendingTitleEdit, false)
+
+        // Meanwhile on the web, the page was renamed (within the clock tolerance window).
+        let nowISO = ISO8601DateFormatter().string(from: Date())
+        server.serverTitle = "Web Renamed Title"
+        server.serverUpdatedAt = nowISO
+        server.serverContent = "First paragraph."
+        server.isOffline = false
+
+        await env.model.saveCoordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(env.model.saveCoordinator.state(for: env.documentID)) }
+        XCTAssertNil(env.model.syncConflict)
+        XCTAssertEqual(server.patchedUpdates.count, 1)
+        XCTAssertTrue(server.titles.isEmpty, "an offline body edit with no cached copy must not overwrite a web rename")
+        XCTAssertEqual(env.model.saveCoordinator.knownServerTitle(documentID: env.documentID), "Web Renamed Title")
+        XCTAssertEqual(env.model.contentCache.content(for: env.documentID)?.title, "Web Renamed Title")
+    }
+
+    func testOfflineRenameStaysStickyAcrossBodyOnlyEditAndRelaunch() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        server.install()
+        let open = NativeEditorOpen()
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+
+        // 1. Rename offline and flush.
+        server.isOffline = true
+        open.updateTitle("Renamed Offline", viewModel: env.model)
+        open.flushPendingSave()
+        await waitUntil { self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID)) }
+        XCTAssertEqual(env.model.saveCoordinator.storedDraft(documentID: env.documentID)?.hasPendingTitleEdit, true)
+
+        // 2. Make a later body-only edit offline and flush: the rename must stay sticky.
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("After rename ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil {
+            self.isPendingSync(env.model.saveCoordinator.state(for: env.documentID))
+                && env.model.saveCoordinator.storedDraft(documentID: env.documentID)?.markdown.contains("After rename")
+                    == true
+        }
+        let draft = try XCTUnwrap(env.model.saveCoordinator.storedDraft(documentID: env.documentID))
+        XCTAssertEqual(draft.title, "Renamed Offline")
+        XCTAssertEqual(draft.hasPendingTitleEdit, true)
+        open.close()
+
+        // 3. Relaunch and reconnect: both body and rename must reach the server.
+        let relaunched = env.relaunch()
+        server.isOffline = false
+        await relaunched.saveCoordinator.syncPendingDrafts()
+        await waitUntil { self.isSaved(relaunched.saveCoordinator.state(for: env.documentID)) }
+        XCTAssertEqual(server.patchedUpdates.count, 1)
+        XCTAssertEqual(server.titles, ["Renamed Offline"])
+    }
+
+    func testRenameDuringInFlightBodySaveIsNotMarkedConfirmedAndSendsTitle() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        let patchGate = MockURLProtocol.ResponseGate()
+        defer { patchGate.open() }
+        server.patchGate = patchGate
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        env.model.seedNativeMetadataIfNeeded()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a native session") }
+
+        // Start a body-only save and hold its ydoc PATCH in flight.
+        session.textView.selectedRange = NSRange(location: 0, length: 0)
+        session.input?.textViewDidChangeSelection(session.textView)
+        session.textView.insertText("Body ")
+        await session.settle()
+        open.flushPendingSave()
+        await waitUntil { server.patchedUpdates.count == 1 && MockURLProtocol.deferredDeliveryCount == 1 }
+
+        // Rename while the body-only save is in flight and flush it into the queued slot.
+        open.updateTitle("Renamed Mid-Flight", viewModel: env.model)
+        open.flushPendingSave()
+
+        // Release the body save; the queued rename must follow and PATCH the title.
+        server.patchGate = nil
+        patchGate.open()
+        await waitUntil { server.titles == ["Renamed Mid-Flight"] }
+        await waitUntil { self.isSaved(env.model.saveCoordinator.state(for: env.documentID)) }
+        XCTAssertEqual(server.patchedUpdates.count, 1, "already-acked body bytes must not be re-sent")
+        XCTAssertNil(env.model.saveCoordinator.storedDraft(documentID: env.documentID))
     }
 
     func testNativeConflictKeepMineAdvancesBaselineAndPushesLocalTitleAndBody() async throws {

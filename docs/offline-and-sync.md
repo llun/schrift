@@ -140,8 +140,9 @@ The save adapter captures a verified outbox and enters the coordinator's existin
 serialized slots. It validates server/config/org/account, sends the stored updates
 through the existing collaboration-ydoc PATCH, joined into requests of up to
 `requestByteLimit`, and acknowledges each request's updates once it confirms. Title is
-attempted after the last. A title-only
-retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
+attempted after the last only when the save carries an unconfirmed user rename (or a
+legacy draft without `hasPendingTitleEdit`); body-only replica saves send no title PATCH.
+A title-only retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
 A newer journal revision keeps the draft and pending state; canonical Markdown
 equality alone never proves a rich revision saved. The next replay re-stamps such a
 draft from the current raw revision (same scope, format and generation, a matching
@@ -151,7 +152,8 @@ compares the server's body with the confirmed part too (`confirmedMarkdown`), so
 failed partway is not mistaken for a co-author's edit (unless a compaction in between folded
 the unsent rest into the checkpoint: then it asks). No legacy
 route, live socket or Markdown diff is used. When a native save confirms cleanly,
-`DocumentSaveCoordinator.finish` writes its title and Markdown shadow (`save.markdown`,
+`DocumentSaveCoordinator.finish` writes the confirmed or known server title (never an
+unsent draft title) and Markdown shadow (`save.markdown`,
 with `serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and the
 Attachments list stay up to date without an extra fetch; native ownership and
 `serverUpdatedAt: nil` ensure classic never treats that entry as a newer server
@@ -388,11 +390,17 @@ stays classic and syncs through the classic replay.
 
 - **Native title saves (`batch == nil`).** Authoritative `title` lives on `EditorViewModel`;
   editing the shared `EditorDocumentHeader` title on a native-owned document updates
-  `viewModel.title` and schedules `NativeReplicaSaveScheduler`, which passes
-  `viewModel.currentNativeTitle` (never a stale content-cache title) to `enqueueReplica`.
-  When the journal outbox is empty, `ReplicaSaveAdapter.prepare` produces a verified
-  `ReplicaSaveRequest` with `batch == nil`, allowing `DocumentSaveCoordinator` to PATCH the
-  title with half-land and baseline protection without touching body bytes.
+  `viewModel.title`, marks `hasPendingNativeTitleEdit`, and schedules
+  `NativeReplicaSaveScheduler`, which passes `nativeEnqueueInputs` (`titleEdited: true`) to
+  `enqueueReplica`. The rename flag is persisted as `PendingDraft.hasPendingTitleEdit` (optional
+  on decode so older drafts without it still send their title) and stays sticky across later
+  body-only edits, coalesced saves, half-landed retries, relaunches, and conflict holds until a
+  title PATCH succeeds. Body-only replica saves pass `titleEdited: false`, send no title PATCH,
+  skip title-conflict checks on replay, and never claim an unsent draft title in
+  `knownServerTitles` or `DocumentContentCacheStore`. When the journal outbox is empty,
+  `ReplicaSaveAdapter.prepare` produces a verified `ReplicaSaveRequest` with `batch == nil`,
+  allowing `DocumentSaveCoordinator` to PATCH the title with half-land and baseline protection
+  without touching body bytes.
 - **Native conflict resolution.** `.native` and `.preservedUnavailable` routes surface the
   conflict pill and `ConflictSheetView` via `NativeDocumentShellView`. **"Keep my version"**
   flushes pending saves (`nativeOpen.flushPendingSave()`), ensures a `ReplicaSaveRequest` is

@@ -799,6 +799,66 @@ final class DraftSyncDecisionTests: XCTestCase {
             "a markdownIsLocal keep-mine baseline must still match a newer server holding our landed push")
     }
 
+    // MARK: - Body-only replica drafts (`checksTitle: false`)
+
+    func testChecksTitleFalseNeverRaisesTitleConflictAndPrefersServerTitle() {
+        let baseline = DraftBaseline(serverUpdatedAt: base, markdown: "# Base", title: "Original")
+        let withTitleCheck = draftSyncDecision(
+            baseline: baseline,
+            lastPushedMarkdown: nil,
+            localMarkdown: "# Local edit",
+            draftTitle: "Stale Local Title",
+            draftUpdatedAt: base.addingTimeInterval(60),
+            serverTitle: "Web Renamed",
+            serverUpdatedAt: base.addingTimeInterval(3600),
+            serverMarkdown: "# Base",
+            checksTitle: true)
+        XCTAssertEqual(withTitleCheck, .conflict, "two-sided rename conflicts when checksTitle is true")
+
+        let withoutTitleCheck = draftSyncDecision(
+            baseline: baseline,
+            lastPushedMarkdown: nil,
+            localMarkdown: "# Local edit",
+            draftTitle: "Stale Local Title",
+            draftUpdatedAt: base.addingTimeInterval(60),
+            serverTitle: "Web Renamed",
+            serverUpdatedAt: base.addingTimeInterval(3600),
+            serverMarkdown: "# Base",
+            checksTitle: false)
+        XCTAssertEqual(
+            withoutTitleCheck, .push(title: "Web Renamed", evidence: .descendsFromBaseline),
+            "body-only replica draft must never raise a title conflict or override the server title")
+    }
+
+    func testChecksTitleFalseWithNilBaselinePreservesServerTitle() {
+        let withServerTitle = draftSyncDecision(
+            baseline: nil,
+            lastPushedMarkdown: nil,
+            localMarkdown: "# Local edit",
+            draftTitle: "Stale List Title",
+            draftUpdatedAt: base.addingTimeInterval(60),
+            serverTitle: "Web Renamed",
+            serverUpdatedAt: base.addingTimeInterval(90),
+            serverMarkdown: "# Base",
+            checksTitle: false)
+        XCTAssertEqual(
+            withServerTitle, .push(title: "Web Renamed", evidence: .clockToleranceOnly),
+            "without a cached baseline, a body-only replica draft must not keep its stale title")
+
+        let withoutServerTitle = draftSyncDecision(
+            baseline: nil,
+            lastPushedMarkdown: nil,
+            localMarkdown: "# Local edit",
+            draftTitle: "Stale List Title",
+            draftUpdatedAt: base.addingTimeInterval(60),
+            serverTitle: nil,
+            serverUpdatedAt: base.addingTimeInterval(90),
+            serverMarkdown: "# Base",
+            checksTitle: false)
+        XCTAssertEqual(
+            withoutServerTitle, .push(title: "Stale List Title", evidence: .clockToleranceOnly))
+    }
+
     // MARK: - retryableSaveFailure
 
     func testRetryableFailures() {

@@ -1235,11 +1235,20 @@ final class EditorViewModel {
             nativeServerBaseline = DraftBaseline(
                 serverUpdatedAt: cached.serverUpdatedAt, markdown: cached.markdown, title: cached.title)
         }
+        let pendingRenameTitle: String? =
+            if let pendingSave, pendingSave.sendsTitle {
+                pendingSave.title
+            } else if let storedDraft, storedDraft.hasPendingTitleEdit != false {
+                storedDraft.title
+            } else {
+                nil
+            }
         if !hasPendingNativeTitleEdit,
-            let seededTitle = pendingSave?.title
-                ?? storedDraft?.title
+            let seededTitle = pendingRenameTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? pendingSave?.title
+                ?? storedDraft?.title
         {
             title = seededTitle
         }
@@ -1268,17 +1277,21 @@ final class EditorViewModel {
         scheduleSave()
     }
 
-    /// Title and baseline handed to `DocumentSaveCoordinator.enqueueReplica` when the native
-    /// debounce fires or flushes.
+    /// Title, baseline, and whether the title holds an unconfirmed rename handed to
+    /// `DocumentSaveCoordinator.enqueueReplica` when the native debounce fires or flushes.
     func nativeEnqueueInputs(
         cached: CachedDocumentContent?, draft: PendingDraft?, fallbackTitle: String
-    ) -> (title: String, baseline: DraftBaseline?) {
+    ) -> (title: String, baseline: DraftBaseline?, titleEdited: Bool) {
+        let draftRenameTitle: String? =
+            if let draft, draft.hasPendingTitleEdit != false { draft.title } else { nil }
+        let titleEdited = hasPendingNativeTitleEdit || draftRenameTitle != nil
         let effectiveTitle =
             hasPendingNativeTitleEdit
             ? title
-            : (draft?.title
+            : (draftRenameTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? draft?.title
                 ?? (title.isEmpty ? fallbackTitle : title))
         let baseline =
             draft?.baseline
@@ -1286,7 +1299,7 @@ final class EditorViewModel {
             ?? cached.map {
                 DraftBaseline(serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
             }
-        return (effectiveTitle, baseline)
+        return (effectiveTitle, baseline, titleEdited)
     }
 
     /// Clears `hasPendingNativeTitleEdit` once `enqueuedTitle` has been persisted to the

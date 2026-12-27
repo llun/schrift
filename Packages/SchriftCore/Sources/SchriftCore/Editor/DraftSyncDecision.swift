@@ -209,9 +209,12 @@ public func syncCanonicalMarkdown(_ markdown: String) -> String {
 ///    the device-vs-server clock tolerance — within the window replay, beyond it
 ///    return `.discardServerWins`, which callers record as a conflict rather than
 ///    deleting the waiting draft.
-/// 4. Every `.push` then resolves **which title** it carries (`draftTitleOutcome`):
-///    title and body are independent fields, so a one-sided rename is merged, not
-///    dialogued — but two different renames escalate the push to a `.conflict`. A
+/// 4. Every `.push` then resolves **which title** it carries (`draftTitleOutcome`) when
+///    `checksTitle` is `true` (classic drafts, renamed replica drafts, and legacy drafts
+///    without the rename flag): title and body are independent fields, so a one-sided rename
+///    is merged, not dialogued — but two different renames escalate the push to a `.conflict`.
+///    When `checksTitle` is `false` (a body-only replica draft that will not PATCH a title),
+///    no title conflict is raised and the server's title is preferred over the draft's. A
 ///    `.conflict` or `.discardServerWins` from the body rules is never revisited: a
 ///    body conflict is a conflict whatever the titles do, and a baseline-less draft
 ///    has no baseline title to compare against anyway.
@@ -224,7 +227,8 @@ public func draftSyncDecision(
     serverTitle: String?,
     serverUpdatedAt: Date,
     serverMarkdown: String,
-    tolerance: TimeInterval = pendingDraftClockTolerance
+    tolerance: TimeInterval = pendingDraftClockTolerance,
+    checksTitle: Bool = true
 ) -> DraftSyncDecision {
     switch draftSyncBodyDecision(
         baseline: baseline,
@@ -240,6 +244,11 @@ public func draftSyncDecision(
     case .discardServerWins:
         return .discardServerWins
     case .push(let evidence):
+        // A body-only replica draft sends no title PATCH, so title rules never conflict and
+        // never overwrite the server's title.
+        guard checksTitle else {
+            return .push(title: serverTitle ?? draftTitle, evidence: evidence)
+        }
         // The body rules proved the push safe and *why* (`evidence`); the title rule decides
         // which title it carries. The evidence rides through unchanged — it is a fact about
         // the body, and a one-sided rename does not weaken it.

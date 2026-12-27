@@ -68,8 +68,7 @@ final class WatchTickApplierTests: NativeEditingTestCase {
             baseURL: URL(string: Self.origin + "/api/v1.0/")!, session: MockURLProtocol.makeSession(),
             cookieProvider: { [] })
         let contentCache = DocumentContentCacheStore(directory: device.directory.appendingPathComponent("cache"))
-        // The headless save PATCHes the title it knows: without one the journal
-        // stays on the device and nothing is handed over.
+        // The headless save needs a known title or draft to enqueue, and sends no title PATCH.
         contentCache.save(
             CachedDocumentContent(documentID: Self.documentID, title: "Doc", markdown: "", syncedAt: Date()))
         let coordinator = DocumentSaveCoordinator(
@@ -173,6 +172,13 @@ final class WatchTickApplierTests: NativeEditingTestCase {
         XCTAssertTrue(checked(blocks, Self.shipID))
         XCTAssertEqual(try localCommits(app.device), 1)
         await waitUntil { self.patches(app) == 1 }
+        await waitUntil {
+            if case .saved = app.coordinator.state(for: Self.documentID) { return true }
+            return false
+        }
+        XCTAssertEqual(
+            app.log.count(ofMethod: "PATCH", urlContaining: "/api/v1.0/documents/"), 0,
+            "a watch checklist tick must not send a title PATCH")
     }
 
     func testAShiftedOrdinalStillAppliesByItsText() async throws {

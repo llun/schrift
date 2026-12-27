@@ -42,6 +42,11 @@ public struct PendingDraft: Codable, Equatable, Sendable {
     /// replays it. Stamped by `PendingDraftStore.save`; nil on a draft from before servers were
     /// recorded that `assignServersToEarlierDrafts` could not place.
     public let serverOrigin: String?
+    /// Whether `title` is an unconfirmed rename made in the app. Set on new replica drafts (`true`
+    /// sends the title PATCH and reconciles title conflicts; `false` skips both). `nil` on older
+    /// stored drafts decoded from before this field existed (treated as `true` so an unsent rename
+    /// is never dropped) and on classic drafts.
+    public let hasPendingTitleEdit: Bool?
 
     public init(
         documentID: UUID,
@@ -53,7 +58,8 @@ public struct PendingDraft: Codable, Equatable, Sendable {
         conflictServerUpdatedAt: Date? = nil,
         replica: ReplicaDraftReference? = nil,
         ownerUserID: UUID? = nil,
-        serverOrigin: String? = nil
+        serverOrigin: String? = nil,
+        hasPendingTitleEdit: Bool? = nil
     ) {
         self.documentID = documentID
         self.title = title
@@ -65,6 +71,7 @@ public struct PendingDraft: Codable, Equatable, Sendable {
         self.replica = replica
         self.ownerUserID = ownerUserID
         self.serverOrigin = serverOrigin
+        self.hasPendingTitleEdit = hasPendingTitleEdit
     }
 
     /// A native draft's account is its replica's, whatever the stamp says.
@@ -77,14 +84,16 @@ public struct PendingDraft: Codable, Equatable, Sendable {
         PendingDraft(
             documentID: documentID, title: title, markdown: markdown, updatedAt: updatedAt, baseline: baseline,
             lastPushedMarkdown: lastPushedMarkdown, conflictServerUpdatedAt: conflictServerUpdatedAt,
-            replica: replica, ownerUserID: owner, serverOrigin: serverOrigin)
+            replica: replica, ownerUserID: owner, serverOrigin: serverOrigin,
+            hasPendingTitleEdit: hasPendingTitleEdit)
     }
 
     func on(server: String?) -> PendingDraft {
         PendingDraft(
             documentID: documentID, title: title, markdown: markdown, updatedAt: updatedAt, baseline: baseline,
             lastPushedMarkdown: lastPushedMarkdown, conflictServerUpdatedAt: conflictServerUpdatedAt,
-            replica: replica, ownerUserID: ownerUserID, serverOrigin: server)
+            replica: replica, ownerUserID: ownerUserID, serverOrigin: server,
+            hasPendingTitleEdit: hasPendingTitleEdit)
     }
 }
 

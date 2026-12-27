@@ -1551,8 +1551,17 @@ markdown write endpoint**. Understand this before touching the save path:
   route's own unsent-edits case: journaled edits the debounce has not handed over yet
   offer the tap that sends them now while online, and read as saved on this device
   offline.
-- **A save PATCHes the title too, so the title gets its own rule — a *merge*, not a
-  dialog.** Title and body are independent fields, so `DraftBaseline` carries the server's
+- **Only saves that carry a title PATCH it, and title reconciliation follows that rule.**
+  Classic saves always PATCH the title; native replica saves PATCH the title only when
+  `PendingDraft.hasPendingTitleEdit` is `true` (a rename made in the app that the server has not
+  confirmed yet) or `nil` (an older stored draft decoded without the field). The flag is sticky
+  across later body-only saves, queued saves, half-landed retries, relaunches, conflict holds and
+  "keep mine" until a title PATCH succeeds; a rename made while an older save is in flight is not
+  marked confirmed by that save. Body-only replica saves (`false`) send no title PATCH, pass
+  `checksTitle: false` to `draftSyncDecision` (never raising a title conflict and preserving any
+  web rename even with a `nil` baseline), and never write an unsent draft title into
+  `knownServerTitles` or `DocumentContentCacheStore`. Where a title is checked (`checksTitle:
+  true`), title and body stay independent fields: `DraftBaseline` carries the server's
   **`title`** next to its `markdown`, and `draftSyncDecision` returns
   **`.push(title:evidence:)`** — the title the replay must PATCH, resolved by
   `draftTitleOutcome`, never the caller's to pick (the `evidence` is the body half, from
@@ -1560,9 +1569,7 @@ markdown write endpoint**. Understand this before touching the save path:
   `d`, the server's `s`: `d == b` (only the server renamed) ⇒ **adopt `s`**; `s == b` or
   `s == d` ⇒ push `d`; all three differ (two renames) ⇒ **`.conflict`**; `b`/`s` unknown, or
   the server no newer than the baseline, ⇒ push `d` (so a **titleless legacy baseline behaves
-  exactly as before** — nothing adopted, no conflict invented). Before this, a web rename left
-  the body untouched, so it *was* rule 2's body-equality `.push` — correctly — and the replay's
-  title PATCH then silently reverted the co-author's rename with no prompt. Adopting a title
+  exactly as before** — nothing adopted, no conflict invented). Adopting a title
   advances the baseline's **title** with it (`adoptedBaseline`) — otherwise a *second* remote
   rename reads as "both renamed" — and the date short-circuit is what makes **"keep mine"
   stick**: `resolveConflictKeepingLocal` advances the baseline's timestamp, so a failed push's

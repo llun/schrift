@@ -1048,21 +1048,27 @@ final class NativeEditorOpen {
                     guard signedInUser.userID != nil else { return false }
                     let cached = contentCache.content(for: documentID)
                     let draft = coordinator.storedDraft(documentID: documentID)
+                    let draftRenameTitle: String? =
+                        if let draft, draft.hasPendingTitleEdit != false { draft.title } else { nil }
                     let inputs =
                         viewModel?.nativeEnqueueInputs(
                             cached: cached, draft: draft, fallbackTitle: listTitle)
                         ?? (
-                            title: draft?.title
+                            title: draftRenameTitle
                                 ?? coordinator.knownServerTitle(documentID: documentID)
                                 ?? cached?.title
+                                ?? draft?.title
                                 ?? listTitle,
                             baseline: draft?.baseline
                                 ?? cached.map {
                                     DraftBaseline(
                                         serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
-                                }
+                                },
+                            titleEdited: draftRenameTitle != nil
                         )
-                    try coordinator.enqueueReplica(adapter: adapter, title: inputs.title, baseline: inputs.baseline)
+                    try coordinator.enqueueReplica(
+                        adapter: adapter, title: inputs.title, baseline: inputs.baseline,
+                        titleEdited: inputs.titleEdited)
                     viewModel?.markNativeTitleEnqueued(title: inputs.title)
                     return true
                 },
