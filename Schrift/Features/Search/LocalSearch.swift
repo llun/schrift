@@ -88,9 +88,7 @@ func localSearchResults(
     }
     ranked.sort { lhs, rhs in
         if lhs.rank != rhs.rank { return lhs.rank < rhs.rank }
-        if lhs.document.listUpdatedAt != rhs.document.listUpdatedAt {
-            return lhs.document.listUpdatedAt > rhs.document.listUpdatedAt
-        }
+        if lhs.document.updatedAt != rhs.document.updatedAt { return lhs.document.updatedAt > rhs.document.updatedAt }
         let lhsTitle = (lhs.document.title ?? "").lowercased()
         let rhsTitle = (rhs.document.title ?? "").lowercased()
         if lhsTitle != rhsTitle { return lhsTitle < rhsTitle }

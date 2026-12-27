@@ -7,15 +7,13 @@ final class LocalSearchTests: XCTestCase {
     private let en = Locale(identifier: "en_US")
 
     private func document(
-        _ id: Int, title: String?, excerpt: String? = nil, updatedAt: TimeInterval = 1_000,
-        subtreeUpdatedAt: TimeInterval? = nil
+        _ id: Int, title: String?, excerpt: String? = nil, updatedAt: TimeInterval = 1_000
     ) -> Document {
         Document(
             id: UUID(uuidString: "00000000-0000-4000-8000-\(String(format: "%012d", id))")!, title: title,
             excerpt: excerpt, abilities: DocumentAbilities(), linkReach: .restricted, linkRole: .reader,
             isFavorite: false, depth: 1, numchild: 0, path: String(format: "%04d", id),
             createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date(timeIntervalSince1970: updatedAt),
-            subtreeUpdatedAt: subtreeUpdatedAt.map { Date(timeIntervalSince1970: $0) },
             userRole: nil, creator: nil)
     }
 
@@ -104,11 +102,10 @@ final class LocalSearchTests: XCTestCase {
             document(1, title: "Beta hotel", updatedAt: 1_000),
             document(2, title: "Alpha hotel", updatedAt: 1_000),
             document(3, title: "Gamma hotel", updatedAt: 5_000),
-            document(4, title: "Delta hotel", updatedAt: 500, subtreeUpdatedAt: 9_000),
         ]
         XCTAssertEqual(
             titles(localSearchResults(query: "hotel", entries: entries(docs), locale: en)),
-            ["Delta hotel", "Gamma hotel", "Alpha hotel", "Beta hotel"])
+            ["Gamma hotel", "Alpha hotel", "Beta hotel"])
     }
 
     func testAllTermsInTheTitleOutranksTermsSplitAcrossTitleAndText() {
