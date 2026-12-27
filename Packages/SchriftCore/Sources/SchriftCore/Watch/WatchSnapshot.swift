@@ -8,7 +8,7 @@ import Foundation
 public struct WatchDocument: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
     public let title: String?
-    /// The document's server update time (`Document.updatedAt`), not the
+    /// The document's server update time (`Document.listUpdatedAt`), not the
     /// snapshot's own send time.
     public let updatedAt: Date?
     /// `Document.abilities.update`: whether the signed-in account may edit it.
@@ -95,7 +95,7 @@ public func makeWatchSnapshot(
         WatchDocument(
             id: document.id,
             title: document.title,
-            updatedAt: document.updatedAt,
+            updatedAt: document.listUpdatedAt,
             canEdit: document.abilities.update,
             canTick: document.abilities.update && hasReplica(document.id),
             markdown: content(document.id)?.markdown

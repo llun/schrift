@@ -8,7 +8,7 @@ final class WatchSnapshotTests: XCTestCase {
 
     private func makeDocument(
         id: UUID, title: String? = "Doc", updatedAt: Date = Date(timeIntervalSince1970: 900),
-        canEdit: Bool = false
+        subtreeUpdatedAt: Date? = nil, canEdit: Bool = false
     ) -> Document {
         var abilities = DocumentAbilities()
         abilities.update = canEdit
@@ -16,7 +16,8 @@ final class WatchSnapshotTests: XCTestCase {
             id: id, title: title, excerpt: nil, abilities: abilities,
             linkReach: .restricted, linkRole: .reader, computedLinkReach: nil, computedLinkRole: nil,
             isFavorite: false, depth: 1, numchild: 0, path: "0001",
-            createdAt: Date(timeIntervalSince1970: 0), updatedAt: updatedAt, userRole: .owner, creator: nil)
+            createdAt: Date(timeIntervalSince1970: 0), updatedAt: updatedAt,
+            subtreeUpdatedAt: subtreeUpdatedAt, userRole: .owner, creator: nil)
     }
 
     private func id(_ n: Int) -> UUID {
@@ -40,6 +41,16 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertEqual(built.pinned.first?.title, "Plans")
         XCTAssertEqual(built.pinned.first?.updatedAt, Date(timeIntervalSince1970: 500))
         XCTAssertEqual(built.syncedAt, now)
+    }
+
+    func testBuilderShowsTheDateOfTheLatestChangeInAnySubpage() {
+        let document = makeDocument(id: id(1), subtreeUpdatedAt: Date(timeIntervalSince1970: 950))
+
+        let built = makeWatchSnapshot(
+            pinned: [document], recent: [], content: { _ in nil }, hasReplica: { _ in false }, ownerUserID: owner,
+            now: now)
+
+        XCTAssertEqual(built.pinned.first?.updatedAt, Date(timeIntervalSince1970: 950))
     }
 
     func testBuilderKeepsPinnedOrderAndRemovesPinnedFromRecent() {
