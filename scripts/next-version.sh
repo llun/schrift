@@ -3,7 +3,8 @@
 # Print the next semantic version (X.Y.Z, no leading "v") for an automated
 # TestFlight release, derived from Conventional Commits.
 #
-# The current version is the most recent `v*` tag (or 0.0.0 if none exists).
+# The current version is the most recent `vX.Y.Z` tag (or 0.0.0 if none exists);
+# any other `v*` tag is ignored.
 # The bump level is inferred from the commits since that tag:
 #
 #   major : a commit whose body contains `BREAKING CHANGE` / `BREAKING-CHANGE`,
@@ -18,7 +19,7 @@
 # Used by .github/workflows/testflight.yml. Prints exactly one line to stdout.
 set -euo pipefail
 
-latest_tag="$(git tag --list 'v*' --sort=-v:refname | head -n1 || true)"
+latest_tag="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)"
 
 if [ -n "$latest_tag" ]; then
   base="${latest_tag#v}"

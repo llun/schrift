@@ -179,6 +179,40 @@ final class PagesTreeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["Attendees"])
     }
 
+    /// A level fetched for the previous account is neither shown nor cached; it is fetched again
+    /// for the account now signed in.
+    func testALevelLandingAfterAnotherAccountSignedInIsFetchedAgain() async {
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(UUID())
+        let cache = DocumentChildrenCacheStore(userDefaults: defaults)
+        let viewModel = PagesTreeViewModel(
+            rootID: rootID,
+            client: DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] }),
+            cache: cache, userDefaults: defaults, signedInUser: signedIn)
+        let gate = MockURLProtocol.ResponseGate()
+        let log = RequestRecorder()
+        let previous = Self.listFixture([(createdID, "Previous account's page")])
+        let current = Self.listFixture([(createdID, "This account's page")])
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return log.methods.count == 1
+                ? .init(statusCode: 200, headers: [:], body: previous, error: nil, releasedBy: gate)
+                : .init(statusCode: 200, headers: [:], body: current, error: nil)
+        }
+
+        let parent = document(childID, title: "Meeting notes", numchild: 1)
+        async let expand: Void = viewModel.toggle(parent)
+        await waitUntil { MockURLProtocol.deferredDeliveryCount > 0 }
+        signedIn.clear()
+        signedIn.remember(UUID())
+        gate.open()
+        await expand
+
+        XCTAssertEqual(log.methods.count, 2)
+        XCTAssertEqual(viewModel.rows(under: childID).map(\.document.title), ["This account's page"])
+        XCTAssertEqual(cache.children(for: childID)?.map(\.title), ["This account's page"])
+    }
+
     /// The stale answer is not installed, so a refetch that then fails says so instead of
     /// showing an expanded, empty level.
     func testAFailedRefetchAfterAStaleFetchShowsTheLoadError() async {
