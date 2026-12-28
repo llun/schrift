@@ -79,7 +79,7 @@ struct AttachmentsScreen: View {
             opening = Task {
                 if let page = await viewModel.page(for: documentID) {
                     onOpenDocument(page)
-                } else if let errorKey = viewModel.openErrorKey {
+                } else if !Task.isCancelled, let errorKey = viewModel.openErrorKey {
                     toastMessage = ToastMessage(loc[errorKey])
                 }
             }

@@ -113,8 +113,9 @@ struct PageLinkPickerView: View {
     /// The title with the part the query matched in bold, as the mockup shows it.
     private func highlightedTitle(_ parts: DocTitleParts) -> AttributedString {
         var attributed = AttributedString(parts.title)
-        // The emoji typed first is the row's icon by now, so it is not looked for in the title.
-        let query = parts.emoji == nil ? picker.query : docTitleParts(picker.query).title
+        // An emoji typed first that is the row's icon is no longer in the title to be found.
+        let typed = docTitleParts(picker.query)
+        let query = typed.emoji == parts.emoji ? typed.title : picker.query
         if let match = pageLinkMatchRange(in: parts.title, query: query),
             let range = Range<AttributedString.Index>(match, in: attributed)
         {
