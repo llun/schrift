@@ -122,6 +122,10 @@ public enum InlineMarkdown {
         private let chars: [Character]
         /// `utf16[i]` is the UTF-16 offset at which `chars[i]` begins.
         private let utf16: [Int]
+        /// `matchLink`'s closers, looked up rather than searched: every `[` asks, so a search to the
+        /// end of the text per `[` made a long run of them quadratic.
+        private let nextCloseBracket: [Int]
+        private let nextCloseParen: [Int]
         private var spans: [InlineSpan] = []
         private var links: [InlineLinkSpan] = []
         /// The content run being accumulated, in `Character` indices.
@@ -136,6 +140,20 @@ public enum InlineMarkdown {
             self.source = source as NSString
             self.chars = chars
             self.utf16 = offsets
+            let hasLinkOpener = chars.contains("[")
+            self.nextCloseBracket = hasLinkOpener ? Self.nextUnescaped("]", in: chars) : []
+            self.nextCloseParen = hasLinkOpener ? Self.nextUnescaped(")", in: chars) : []
+        }
+
+        /// For each index, the first `ch` at or after it that no backslash escapes when reading from
+        /// that index; `chars.count` when there is none.
+        private static func nextUnescaped(_ ch: Character, in chars: [Character]) -> [Int] {
+            // Two past the end, for a backslash in the last position.
+            var next = [Int](repeating: chars.count, count: chars.count + 2)
+            for i in chars.indices.reversed() {
+                next[i] = chars[i] == ch ? i : chars[i] == "\\" ? next[i + 2] : next[i + 1]
+            }
+            return next
         }
 
         mutating func scanAll() {
@@ -170,7 +188,7 @@ public enum InlineMarkdown {
                 // Inline code span: content is literal — no nested parsing and no
                 // backslash escapes (backslash is a literal character inside code).
                 // Require non-empty content so adjacent backticks stay literal.
-                if c == "`", let close = indexOf("`", from: i + 1, limit: n, honoringEscapes: false), close > i + 1 {
+                if c == "`", let close = indexOf("`", from: i + 1, limit: n), close > i + 1 {
                     emit(i + 1..<close, marks: adding(.code, to: marks))
                     i = close + 1
                     continue
@@ -298,20 +316,10 @@ public enum InlineMarkdown {
             "\\`*_{}[]()#+-.!~>|".contains(c)
         }
 
-        /// Finds `ch` at or after `from`, before `limit`. When `honoringEscapes`
-        /// is true a backslash escapes the following character (used for link
-        /// `]`/`)` scanning); code spans pass false because their content is literal.
-        private func indexOf(_ ch: Character, from: Int, limit: Int, honoringEscapes: Bool = true) -> Int? {
-            var i = from
-            while i < limit {
-                if honoringEscapes, chars[i] == "\\" {
-                    i += 2
-                    continue
-                }  // skip escaped char
-                if chars[i] == ch { return i }
-                i += 1
-            }
-            return nil
+        /// Finds `ch` at or after `from`, before `limit`, ignoring backslashes: a code span's
+        /// content is literal.
+        private func indexOf(_ ch: Character, from: Int, limit: Int) -> Int? {
+            (from..<max(from, limit)).first { chars[$0] == ch }
         }
 
         /// Finds the matching closing `delimiter` (length 1 or 2) for an opening
@@ -376,7 +384,7 @@ public enum InlineMarkdown {
                     i += 2
                     continue
                 }
-                if chars[i] == "`", let close = indexOf("`", from: i + 1, limit: limit, honoringEscapes: false),
+                if chars[i] == "`", let close = indexOf("`", from: i + 1, limit: limit),
                     close > i + 1
                 {
                     i = close + 1
@@ -402,10 +410,12 @@ public enum InlineMarkdown {
         /// Matches `[text](url)` starting at `open` (a `[`).
         private func matchLink(from open: Int, limit: Int) -> (labelRange: Range<Int>, urlRange: Range<Int>, next: Int)?
         {
-            guard let closeBracket = indexOf("]", from: open + 1, limit: limit) else { return nil }
+            let closeBracket = nextCloseBracket[open + 1]
+            guard closeBracket < limit else { return nil }
             let parenOpen = closeBracket + 1
             guard parenOpen < limit, chars[parenOpen] == "(" else { return nil }
-            guard let closeParen = indexOf(")", from: parenOpen + 1, limit: limit) else { return nil }
+            let closeParen = nextCloseParen[parenOpen + 1]
+            guard closeParen < limit else { return nil }
             let labelRange = (open + 1)..<closeBracket
             let urlRange = (parenOpen + 1)..<closeParen
             if labelRange.isEmpty || urlRange.isEmpty { return nil }
