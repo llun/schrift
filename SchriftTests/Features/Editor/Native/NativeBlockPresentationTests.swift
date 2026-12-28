@@ -280,6 +280,29 @@ final class NativeBlockPresentationTests: NativeEditingTestCase {
         try await assertConsistent(harness, localCommands: 2)
     }
 
+    /// UIKit re-wraps the text only once a width animation has ended (the iPad's sidebar opening),
+    /// after the layout pass that placed the boxes, and asks for no other.
+    func testCheckboxFollowsItsLineWhenTheTextRewrapsAfterAnAnimation() async throws {
+        let intro = String(repeating: "A line long enough to wrap when the page narrows. ", count: 6)
+        let harness = try await makeHarness([paragraph("p", intro), check("task", "Buy milk")])
+        addTeardownBlock { await harness.close() }
+        let window = try host(harness)
+        defer { window.isHidden = true }
+        let view = harness.view
+        let before = try XCTUnwrap(view.blockControls.checkboxes["task"]).frame.midY
+        let wide = view.textContainer.size.width
+
+        UIView.animate(withDuration: 0.1) {
+            view.frame.size.width = 250
+            view.layoutIfNeeded()
+        }
+        for _ in 0..<50 where view.textContainer.size.width == wide { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertLessThan(view.textContainer.size.width, wide, "the text takes its new width")
+        view.layoutIfNeeded()  // Does nothing unless the new width asked for a pass.
+
+        XCTAssertGreaterThan(try XCTUnwrap(view.blockControls.checkboxes["task"]).frame.midY, before + 50)
+    }
+
     /// The same attribute struct BlockNote's `updateBlock` writes for a tick.
     func testCheckboxToggleMatchesTheNodeCapture() async throws {
         let capture = try XCTUnwrap(BlockNoteWriterCaptures.captures["check-toggle"])
