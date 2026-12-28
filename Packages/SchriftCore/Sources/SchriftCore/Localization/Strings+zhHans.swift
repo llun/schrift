@@ -368,6 +368,7 @@ enum Strings_zhHans {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "分隔线",
         .editor_checklist_hide_completed: "隐藏已完成项",
+        .editor_checklist_hidden_count_one: "已隐藏的完成项：%d",
         .editor_checklist_hidden_count: "已隐藏的完成项：%d",
         .editor_checklist_show_completed: "显示已完成项",
         .editor_checklist_done_a11y: "标记为已完成",
@@ -502,7 +503,7 @@ enum Strings_zhHans {
         .native_editor_preserved_title: "文档已保留",
         .native_editor_preserved_body: "此文档包含 Schrift 暂无法显示的结构，原始内容已保留。",
         .profile_server: "服务器",
-        .profile_server_footer: "该应用会使用您现有的网页会话连接到任意 Schrift 服务器。",
+        .profile_server_footer: "该应用会使用您现有的网页会话连接到任意 Docs 服务器。",
         .profile_connected: "已连接",
         .profile_offline: "离线",
         .profile_server_version: "服务器版本",
@@ -524,10 +525,8 @@ enum Strings_zhHans {
         // Account screen
         .account_title: "账号",
         .account_section_profile: "个人资料",
-        .account_full_name: "全名",
         .account_section_signin: "登录",
         .account_signin_footer: "您已通过服务器的登录页面登录。Schrift 绝不会看到或存储您的密码。",
-        .account_email: "电子邮件",
         .account_manage_on_web: "在网页上管理账号",
         .account_unavailable_title: "账号不可用",
         .account_unavailable_body: "无法加载您的账号详情。请检查网络连接后重试。",

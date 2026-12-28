@@ -319,9 +319,9 @@ final class NativeNavigationTests: NativeEditingTestCase {
     /// Hosted for real: a page opened from a search result starts at the match, marked, rather than
     /// where it was left; one opened for a word it does not hold is left where it was.
     func testAPageOpenedFromSearchStartsAtItsMatch() async throws {
-        for (query, block) in [("needle", "p50"), ("elsewhere", "p20")] {
+        for (query, block) in [("needle", "p40"), ("elsewhere", "p20")] {
             var blocks = long()
-            blocks[50] = paragraph("p50", "A needle in here")
+            blocks[40] = paragraph("p40", "Needle in here")
             let documentID = UUID()
             let store = ReadingPositionStore(userDefaults: defaults)
             let harness = try await makeHarness(blocks)

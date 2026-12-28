@@ -368,6 +368,7 @@ enum Strings_zhHant {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "分隔線",
         .editor_checklist_hide_completed: "隱藏已完成項",
+        .editor_checklist_hidden_count_one: "已隱藏的完成項：%d",
         .editor_checklist_hidden_count: "已隱藏的完成項：%d",
         .editor_checklist_show_completed: "顯示已完成項",
         .editor_checklist_done_a11y: "標示為完成",
@@ -502,7 +503,7 @@ enum Strings_zhHant {
         .native_editor_preserved_title: "文件已保留",
         .native_editor_preserved_body: "此文件包含 Schrift 暫時無法顯示的結構，原始內容已保留。",
         .profile_server: "伺服器",
-        .profile_server_footer: "該應用程式會使用您現有的網頁工作階段連線至任何 Schrift 伺服器。",
+        .profile_server_footer: "該應用程式會使用您現有的網頁工作階段連線至任何 Docs 伺服器。",
         .profile_connected: "已連線",
         .profile_offline: "離線",
         .profile_server_version: "伺服器版本",
@@ -524,10 +525,8 @@ enum Strings_zhHant {
         // Account screen
         .account_title: "帳號",
         .account_section_profile: "個人檔案",
-        .account_full_name: "全名",
         .account_section_signin: "登入",
         .account_signin_footer: "您已透過伺服器的登入頁面登入。Schrift 絕不會看到或儲存您的密碼。",
-        .account_email: "電子郵件",
         .account_manage_on_web: "在網頁上管理帳號",
         .account_unavailable_title: "帳號無法使用",
         .account_unavailable_body: "無法載入您的帳號詳細資料。請檢查您的連線並再試一次。",

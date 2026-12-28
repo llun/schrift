@@ -381,6 +381,7 @@ enum Strings_de {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Trennlinie",
         .editor_checklist_hide_completed: "Erledigte ausblenden",
+        .editor_checklist_hidden_count_one: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_hidden_count: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_show_completed: "Erledigte anzeigen",
         .editor_checklist_done_a11y: "Als erledigt markieren",
@@ -522,7 +523,7 @@ enum Strings_de {
         .native_editor_preserved_body:
             "Dieses Dokument hat eine Struktur, die Schrift noch nicht anzeigen kann. Der ursprüngliche Inhalt bleibt erhalten.",
         .profile_server: "Server",
-        .profile_server_footer: "Die App verbindet sich mit jedem Schrift-Server über Ihre bestehende Web-Sitzung.",
+        .profile_server_footer: "Die App verbindet sich mit jedem Docs-Server über Ihre bestehende Web-Sitzung.",
         .profile_connected: "Verbunden",
         .profile_offline: "Offline",
         .profile_server_version: "Serverversion",
@@ -544,11 +545,9 @@ enum Strings_de {
         // Account screen
         .account_title: "Konto",
         .account_section_profile: "Profil",
-        .account_full_name: "Vollständiger Name",
         .account_section_signin: "Anmeldung",
         .account_signin_footer:
             "Du bist über die Anmeldeseite deines Servers angemeldet. Schrift sieht und speichert dein Passwort nie.",
-        .account_email: "E-Mail",
         .account_manage_on_web: "Konto im Web verwalten",
         .account_unavailable_title: "Konto nicht verfügbar",
         .account_unavailable_body:

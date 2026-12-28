@@ -377,6 +377,7 @@ enum Strings_pt {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Divisor",
         .editor_checklist_hide_completed: "Ocultar concluídos",
+        .editor_checklist_hidden_count_one: "Itens concluídos ocultos: %d",
         .editor_checklist_hidden_count: "Itens concluídos ocultos: %d",
         .editor_checklist_show_completed: "Mostrar concluídos",
         .editor_checklist_done_a11y: "Marcar como concluído",
@@ -515,7 +516,7 @@ enum Strings_pt {
         .native_editor_preserved_body:
             "Este documento tem uma estrutura que o Schrift ainda não consegue apresentar. O conteúdo original está preservado.",
         .profile_server: "Servidor",
-        .profile_server_footer: "O aplicativo se conecta a qualquer servidor Schrift usando sua sessão web existente.",
+        .profile_server_footer: "O aplicativo se conecta a qualquer servidor Docs usando sua sessão web existente.",
         .profile_connected: "Conectado",
         .profile_offline: "Offline",
         .profile_server_version: "Versão do servidor",
@@ -537,11 +538,9 @@ enum Strings_pt {
         // Account screen
         .account_title: "Conta",
         .account_section_profile: "Perfil",
-        .account_full_name: "Nome completo",
         .account_section_signin: "Login",
         .account_signin_footer:
             "Você entrou pela página de login do seu servidor. O Schrift nunca vê nem armazena sua senha.",
-        .account_email: "E-mail",
         .account_manage_on_web: "Gerenciar conta na web",
         .account_unavailable_title: "Conta indisponível",
         .account_unavailable_body:

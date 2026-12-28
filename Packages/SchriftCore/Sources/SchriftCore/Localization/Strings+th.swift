@@ -370,6 +370,7 @@ enum Strings_th {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "เส้นแบ่ง",
         .editor_checklist_hide_completed: "ซ่อนรายการที่เสร็จแล้ว",
+        .editor_checklist_hidden_count_one: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_hidden_count: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_show_completed: "แสดงรายการที่เสร็จแล้ว",
         .editor_checklist_done_a11y: "ทำเครื่องหมายว่าเสร็จ",
@@ -505,7 +506,7 @@ enum Strings_th {
         .native_editor_preserved_body:
             "เอกสารนี้มีโครงสร้างที่ Schrift ยังไม่สามารถแสดงได้ เนื้อหาต้นฉบับยังคงถูกเก็บรักษาไว้",
         .profile_server: "เซิร์ฟเวอร์",
-        .profile_server_footer: "แอปเชื่อมต่อกับเซิร์ฟเวอร์ Schrift ใดก็ได้โดยใช้เซสชันเว็บที่มีอยู่ของคุณ",
+        .profile_server_footer: "แอปเชื่อมต่อกับเซิร์ฟเวอร์ Docs ใดก็ได้โดยใช้เซสชันเว็บที่มีอยู่ของคุณ",
         .profile_connected: "เชื่อมต่อแล้ว",
         .profile_offline: "ออฟไลน์",
         .profile_server_version: "เวอร์ชันเซิร์ฟเวอร์",
@@ -527,11 +528,9 @@ enum Strings_th {
         // Account screen
         .account_title: "บัญชี",
         .account_section_profile: "โปรไฟล์",
-        .account_full_name: "ชื่อเต็ม",
         .account_section_signin: "การลงชื่อเข้าใช้",
         .account_signin_footer:
             "คุณลงชื่อเข้าใช้ผ่านหน้าลงชื่อเข้าใช้ของเซิร์ฟเวอร์ Schrift ไม่เห็นและไม่เก็บรหัสผ่านของคุณ",
-        .account_email: "อีเมล",
         .account_manage_on_web: "จัดการบัญชีบนเว็บ",
         .account_unavailable_title: "บัญชีไม่พร้อมใช้งาน",
         .account_unavailable_body: "โหลดรายละเอียดบัญชีของคุณไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",

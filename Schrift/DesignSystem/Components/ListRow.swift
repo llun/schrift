@@ -18,6 +18,8 @@ struct ListRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     var icon: MaterialIcon? = nil
+    /// A document's own leading emoji, shown in the icon slot instead of `icon`.
+    var emoji: String? = nil
     let title: String
     var subtitle: String? = nil
     var value: String? = nil
@@ -47,7 +49,14 @@ struct ListRow: View {
 
     private var rowContent: some View {
         HStack(spacing: DocsSpacing.spaceSM) {
-            if let icon {
+            if let emoji {
+                // Sized from the scaled slot, at `DocIcon`'s emoji-to-glyph ratio, so it fills
+                // the place the glyph it replaces would.
+                Text(emoji)
+                    .font(.system(size: iconWidth * 0.9))
+                    .frame(width: iconWidth)
+                    .accessibilityHidden(true)
+            } else if let icon {
                 MaterialSymbol(icon, size: 24)
                     .foregroundStyle(isDestructive ? theme.colors.danger : theme.colors.textSecondary)
                     .frame(width: iconWidth)
@@ -95,6 +104,7 @@ struct ListRow: View {
     VStack(spacing: 0) {
         ListRow(icon: .push_pin, title: "Pin", value: "Pinned", showsChevron: false, action: {})
         ListRow(icon: .link, title: "Copy link", action: {})
+        ListRow(emoji: "🚀", title: "Release checklist", action: {})
         ListRow(title: "Delete document", isDestructive: true, action: {})
     }
 }

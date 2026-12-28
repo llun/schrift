@@ -5,6 +5,7 @@ import SwiftUI
 /// targets remain governed entirely by EditorBlockStyle.
 struct ChecklistReadingControls: View {
     @Environment(\.docsTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let hiddenCount: Int
     var revealFocusRequest = 0
     let onShow: () -> Void
@@ -12,27 +13,37 @@ struct ChecklistReadingControls: View {
     @AccessibilityFocusState(for: .voiceOver) private var revealFocused: Bool
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DocsSpacing.spaceXS) {
-                count
-                Spacer(minLength: 0)
-                show
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                count
-                show
+        Group {
+            if rowUsesStackedLayout(dynamicTypeSize) {
+                VStack(alignment: .leading, spacing: 0) {
+                    count
+                    show
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: DocsSpacing.spaceXS) {
+                    count
+                    Spacer(minLength: 0)
+                    show
+                }
             }
         }
-        .font(DocsFont.footnote)
-        .onChange(of: revealFocusRequest) { _, _ in
+        .task(id: revealFocusRequest) {
             // A completion can remove the VoiceOver-focused row. Give its newly
-            // hidden content a reachable destination rather than leaving focus lost.
+            // hidden content a reachable destination rather than leaving focus lost. That
+            // completion may be what brought this line in, so it is given time to be there.
+            guard revealFocusRequest > 0, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             revealFocused = true
         }
     }
 
+    private var countText: String {
+        loc.plural(hiddenCount, one: .editor_checklist_hidden_count_one, other: .editor_checklist_hidden_count)
+    }
+
     private var count: some View {
-        Text(loc.format(.editor_checklist_hidden_count, hiddenCount))
+        Text(countText)
+            .font(DocsFont.footnote)
             .foregroundStyle(theme.colors.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -40,7 +51,7 @@ struct ChecklistReadingControls: View {
     private var show: some View {
         Button(action: onShow) {
             Text(loc[.editor_checklist_show_completed])
-                .fontWeight(.semibold)
+                .font(DocsFont.footnote.weight(.semibold))
                 .foregroundStyle(theme.colors.textBrand)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: DocsSpacing.rowMinHeight)
@@ -49,7 +60,7 @@ struct ChecklistReadingControls: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("checklist.showCompleted")
         .accessibilityLabel(
-            loc.format(.editor_checklist_hidden_count, hiddenCount) + ". " + loc[.editor_checklist_show_completed]
+            countText + ". " + loc[.editor_checklist_show_completed]
         )
         .accessibilityFocused($revealFocused)
     }

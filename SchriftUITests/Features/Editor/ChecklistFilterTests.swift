@@ -77,8 +77,9 @@ final class ChecklistFilterTests: XCTestCase {
         XCTAssertTrue(text(app).contains("First numbered"))
         XCTAssertTrue(text(app).contains("Second numbered"))
         XCTAssertTrue(text(app).contains("Tail paragraph"))
-        XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
+        XCTAssertTrue(app.staticTexts["2 completed items hidden"].exists)
         capture(app, "mixed-filtered")
+        XCTAssertTrue(app.buttons["Add a subpage"].exists)
         setEditing(true, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
@@ -113,7 +114,7 @@ final class ChecklistFilterTests: XCTestCase {
         // swap has finished laying out; hittability and height are only meaningful once it holds still.
         XCTAssertTrue(reveal.waitForStableFrame(), "The reveal must stop moving before it is measured")
         XCTAssertTrue(reveal.isHittable)
-        XCTAssertEqual(reveal.label, "Completed items hidden: 2. Show completed")
+        XCTAssertEqual(reveal.label, "2 completed items hidden. Show completed")
         XCTAssertGreaterThanOrEqual(reveal.frame.height, 44)
         XCTAssertFalse(app.staticTexts["Empty document"].exists)
         XCTAssertFalse(app.buttons["Start writing"].exists)
@@ -175,7 +176,7 @@ final class ChecklistFilterTests: XCTestCase {
         app.launch()
         let show = app.buttons["checklist.showCompleted"]
         XCTAssertTrue(show.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
+        XCTAssertTrue(app.staticTexts["2 completed items hidden"].exists)
         XCTAssertTrue(show.waitForStableFrame(), "The line must settle before it is audited")
         try audit(app)
         XCTAssertTrue(show.isHittable)

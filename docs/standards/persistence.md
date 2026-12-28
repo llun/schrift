@@ -418,4 +418,6 @@
   from `signIn` and `signOut`, **not** `forgetSignedInIdentity()`, which also runs when the
   same account re-logs in and would empty the list every time.
   The search screen re-reads the list when the session changes, and its Clear button empties the
-  signed-in account's.
+  signed-in account's. A term is recorded by Return in the field and by opening a result (a
+  tap into the undo of a queued deletion is not a search); a blank one records nothing, and
+  nothing is recorded offline.

@@ -184,7 +184,6 @@ struct OptionsSheetView: View {
                 icon: .content_copy, title: loc[.options_duplicate],
                 subtitle: action.isEnabled ? nil : loc[.options_duplicate_offline_explanation],
                 value: viewModel.isDuplicating ? loc[.options_duplicate_in_progress] : nil,
-                showsChevron: action.isEnabled,
                 action: { requestDuplicate() }
             )
             .disabled(!action.isEnabled || viewModel.isDuplicating)

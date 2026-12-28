@@ -377,6 +377,7 @@ enum Strings_it {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Divisore",
         .editor_checklist_hide_completed: "Nascondi completati",
+        .editor_checklist_hidden_count_one: "Elementi completati nascosti: %d",
         .editor_checklist_hidden_count: "Elementi completati nascosti: %d",
         .editor_checklist_show_completed: "Mostra completati",
         .editor_checklist_done_a11y: "Contrassegna come completato",
@@ -517,7 +518,7 @@ enum Strings_it {
         .native_editor_preserved_body:
             "Questo documento ha una struttura che Schrift non può ancora visualizzare. Il contenuto originale è conservato.",
         .profile_server: "Server",
-        .profile_server_footer: "L’app si connette a qualsiasi server Schrift utilizzando la sessione web esistente.",
+        .profile_server_footer: "L’app si connette a qualsiasi server Docs utilizzando la sessione web esistente.",
         .profile_connected: "Connesso",
         .profile_offline: "Offline",
         .profile_server_version: "Versione del server",
@@ -539,11 +540,9 @@ enum Strings_it {
         // Account screen
         .account_title: "Account",
         .account_section_profile: "Profilo",
-        .account_full_name: "Nome completo",
         .account_section_signin: "Accesso",
         .account_signin_footer:
             "Hai eseguito l'accesso dalla pagina di accesso del tuo server. Schrift non vede e non memorizza mai la tua password.",
-        .account_email: "Email",
         .account_manage_on_web: "Gestisci l'account sul web",
         .account_unavailable_title: "Account non disponibile",
         .account_unavailable_body: "Impossibile caricare i dettagli dell'account. Controlla la connessione e riprova.",

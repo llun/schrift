@@ -386,6 +386,7 @@ enum Strings_sl {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Ločilna črta",
         .editor_checklist_hide_completed: "Skrij opravljene",
+        .editor_checklist_hidden_count_one: "Skriti opravljeni elementi: %d",
         .editor_checklist_hidden_count: "Skriti opravljeni elementi: %d",
         .editor_checklist_show_completed: "Prikaži opravljene",
         .editor_checklist_done_a11y: "Označi kot opravljeno",
@@ -526,7 +527,7 @@ enum Strings_sl {
         .native_editor_preserved_body:
             "Ta dokument ima strukturo, ki je Schrift še ne more prikazati. Izvirna vsebina je ohranjena.",
         .profile_server: "Strežnik",
-        .profile_server_footer: "Aplikacija se poveže s katerim koli strežnikom Schrift z vašo obstoječo spletno sejo.",
+        .profile_server_footer: "Aplikacija se poveže s katerim koli strežnikom Docs z vašo obstoječo spletno sejo.",
         .profile_connected: "Povezano",
         .profile_offline: "Brez povezave",
         .profile_server_version: "Različica strežnika",
@@ -548,11 +549,9 @@ enum Strings_sl {
         // Account screen
         .account_title: "Račun",
         .account_section_profile: "Profil",
-        .account_full_name: "Polno ime",
         .account_section_signin: "Prijava",
         .account_signin_footer:
             "Prijavljeni ste prek prijavne strani svojega strežnika. Schrift nikoli ne vidi in ne shrani vašega gesla.",
-        .account_email: "E-pošta",
         .account_manage_on_web: "Upravljajte račun v spletu",
         .account_unavailable_title: "Račun ni na voljo",
         .account_unavailable_body: "Podatkov o računu ni bilo mogoče naložiti. Preverite povezavo in poskusite znova.",
