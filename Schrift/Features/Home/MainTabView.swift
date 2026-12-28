@@ -285,7 +285,7 @@ struct MainTabView: View {
                 signInGeneration: signInGeneration,
                 selectedRoute: $docsPath.openPage)
         } else {
-            NavigationStack(path: $docsPath) {
+            CompactNavigationStack(path: $docsPath) {
                 DocumentListView(
                     viewModel: viewModel,
                     serverHost: serverHost,
@@ -336,7 +336,7 @@ struct MainTabView: View {
                 signInGeneration: signInGeneration, sharedViewModel: sharedViewModel, initialSource: .shared,
                 selectedRoute: $sharedPath.openPage)
         } else {
-            NavigationStack(path: $sharedPath) {
+            CompactNavigationStack(path: $sharedPath) {
                 SharedScreen(
                     viewModel: sharedViewModel, serverHost: serverHost, signInGeneration: signInGeneration,
                     onOpenDocument: { sharedPath.append(DocumentEditorRoute(document: $0)) }
