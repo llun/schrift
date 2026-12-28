@@ -838,6 +838,10 @@ final class FormattingBarLayoutTests: XCTestCase {
         XCTAssertFalse(formattingBarFitsItsButtons(sizeClass: .compact))
     }
 
+    func testDraggingThePageLowersTheKeyboard() {
+        XCTAssertEqual(NativeTextView().keyboardDismissMode, .interactive)
+    }
+
     func testAnUnresolvedWidthKeepsTheFullWidthStrip() {
         XCTAssertFalse(formattingBarFitsItsButtons(sizeClass: nil))
     }
