@@ -127,6 +127,14 @@ func findMatches(
     return matches
 }
 
+/// What to find in a page opened from a search for `query`: the words as typed, else the first of
+/// them the page's text holds (search matches each term on its own). Nil when only the title matched.
+func openingFindQuery(for query: String, in blocks: [EditorBlock], cardBlockIDs: Set<UUID> = []) -> String? {
+    ([query.trimmingCharacters(in: .whitespacesAndNewlines)] + searchQueryTerms(query)).first {
+        !findMatches(in: blocks, query: $0, cardBlockIDs: cardBlockIDs).isEmpty
+    }
+}
+
 private func isCardBlock(_ block: EditorBlock) -> Bool {
     switch block.kind {
     case .attachment, .image, .divider:

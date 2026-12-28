@@ -67,6 +67,11 @@ struct NativeEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPresentingOutline = false
+    /// Looks for what a page opened from search was searched for, while the server's text may still land.
+    @State private var findTask: Task<Void, Never>?
+    /// No restore was offered, so where the reader got to is only kept once they have moved.
+    @State private var openedFromSearch = false
+    @Environment(\.documentFindIntent) private var findIntent
     @State private var outlineFocusesFind = false
     /// The app's image loader; a host without one shows image placeholders.
     @Environment(ImageLoader.self) private var images: ImageLoader?
@@ -314,6 +319,18 @@ struct NativeEditorView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
+                if let find = session.navigation.openedFind {
+                    DocumentFindBar(
+                        query: find.query, blocks: session.navigation.blocks,
+                        cardBlockIDs: session.navigation.cardBlockIDs,
+                        // VoiceOver goes to the match the page opens at, then stays on the bar's
+                        // buttons, which say which match it is.
+                        onScroll: { jump($0, deliberate: $1, movesVoiceOver: !$1) },
+                        onHighlight: { session.navigation.showFindHighlights($0) },
+                        onClose: closeFind
+                    )
+                    .id(find.id)
+                }
                 if let input = session.input, let recovery = input.composition.pendingRecoveries.first {
                     recoveryBanner(recovery, input: input)
                 }
@@ -491,7 +508,9 @@ struct NativeEditorView: View {
             .focusedSceneValue(\.documentCaretStyle, documentCaretStyle)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: hidesCompleted.wrappedValue) { _, hides in hidesCompletedDidChange(hides) }
+            .onChange(of: findIntent) { _, _ in _ = openFind() }
             .onChange(of: isEditing, initial: false) { _, editing in
+                if editing, findTask != nil || session.navigation.openedFind != nil { closeFind() }
                 revealFocusRequest = false
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
@@ -529,6 +548,8 @@ struct NativeEditorView: View {
                     onHighlight: { highlights in session.navigation.showFindHighlights(highlights) })
             )
             .onChange(of: isOutlinePresented) { _, presented in
+                // The outline has find of its own.
+                if presented { closeFind() }
                 session.navigation.isOutlinePresented = presented
                 if presented {
                     Task { await session.navigation.refresh() }
@@ -557,14 +578,16 @@ struct NativeEditorView: View {
                 }
                 session.navigation.documentTitle = documentTitle
                 await session.navigation.refresh()
-                session.navigation.restore()
+                openedFromSearch = openFind()
+                if !openedFromSearch { session.navigation.restore() }
             }
             .onDisappear {
+                findTask?.cancel()
                 linkCoordinator.cancel()
-                session.navigation.persist()
+                persistReadingPosition()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { session.navigation.persist() }
+                if phase != .active { persistReadingPosition() }
             }
             .onChange(of: isOffline) { _, _ in
                 session.input?.refreshInlinePicker()
@@ -793,9 +816,56 @@ extension NativeEditorView {
         Task { await session.navigation.refresh() }
     }
 
+    /// A page opened from a search result starts at its match, or at its top, instead of where it was
+    /// left. False when it was not opened from one.
+    fileprivate func openFind() -> Bool {
+        // Taken even when it cannot be shown, so it does not jump the page later.
+        guard let query = findIntent?.consume(), !isEditing, !isOutlinePresented else { return false }
+        closeFind()
+        let navigation = session.navigation
+        // Navigation follows the page's edits while find is up, as it does for the outline.
+        navigation.isOutlinePresented = true
+        findTask = Task {
+            await navigation.refresh()
+            // This device's copy shows before the server's newer text, which may hold the match: look
+            // again as it lands, unless the reader has moved on.
+            let deadline = ContinuousClock.now + .seconds(10)
+            var searched: [EditorBlock]?
+            while !Task.isCancelled {
+                guard searched == nil || (ContinuousClock.now < deadline && navigation.isAtTop) else {
+                    return closeFind()
+                }
+                if navigation.blocks != searched {
+                    searched = navigation.blocks
+                    if let found = openingFindQuery(
+                        for: query, in: navigation.blocks, cardBlockIDs: navigation.cardBlockIDs)
+                    {
+                        navigation.openedFind = OpenedFind(query: found)
+                        findTask = nil
+                        return
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+        }
+        return true
+    }
+
+    fileprivate func persistReadingPosition() {
+        if openedFromSearch, !session.navigation.isAtTop { session.navigation.noteDeliberateJump() }
+        session.navigation.persist()
+    }
+
+    fileprivate func closeFind() {
+        findTask?.cancel()
+        findTask = nil
+        session.navigation.openedFind = nil
+        session.navigation.isOutlinePresented = false
+    }
+
     /// A heading, a find match or the title: the reader chose where to be.
     fileprivate func jump(
-        _ target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+        _ target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool? = nil
     ) {
         session.navigation.noteDeliberateJump()
         Task {

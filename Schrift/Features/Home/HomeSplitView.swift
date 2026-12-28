@@ -176,6 +176,7 @@ struct HomeSplitView: View {
                     sidebarVisible: columnVisibility != .detailOnly,
                     signInGeneration: signInGeneration
                 )
+                .environment(\.documentFindIntent, selectedRoute.findIntent)
                 .id(selectedDocument.id)
                 // Unfolded, the iPhone Duo's crease can cross the detail even with the sidebar shown.
                 .foldClearance()
@@ -260,7 +261,8 @@ struct HomeSplitView: View {
         DocumentListView(
             viewModel: viewModel,
             serverHost: serverHost,
-            onSelect: { open(DocumentEditorRoute(document: $0)) },
+            // The list shows search results while its field has text.
+            onSelect: { open(DocumentEditorRoute(document: $0, searchQuery: viewModel.searchQuery)) },
             // Creation is owned here, not passed in: a split view opens a
             // document by *selecting* it. Handing this to the tab shell's
             // push-a-path version would create the document on the server

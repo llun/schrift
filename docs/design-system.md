@@ -234,6 +234,13 @@
 > covers only the blocks drawn; in editing, tapping a heading leaves the caret where it was. Matching is case- and
 > diacritic-insensitive over the text a reader sees (inline markdown stripped), counted
 > per occurrence (a card stays one match). No new colour or icon; no animation, so nothing to gate on Reduce Motion.
+> Options and the Mac "…" menu also carry **Find in this document**, which opens the same sheet with
+> its field focused. **A search result opens at its match**: a page opened from a search scrolls to
+> the first match of that query and shows `DocumentFindBar` at the bottom, one glass capsule with
+> the query, "2 of 5", the same previous/next buttons and a close. Closing, or starting to edit,
+> clears the match and leaves the page where it is. A page with no match in its text (only its title
+> matched) opens at the top with no bar, and looks again for ten seconds as newer text lands from the
+> server, unless the reader has scrolled away.
 > Every match in view is tinted over the text and the current match is marked stronger with an outline. Implementation:
 > `Schrift/Features/Editor/DocumentOutline.swift` and `DocumentOutlineSheet.swift`.
 

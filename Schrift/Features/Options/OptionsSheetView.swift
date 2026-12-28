@@ -9,6 +9,8 @@ struct OptionsSheetView: View {
     /// Opens the "In this document" outline. The presenter shows it once this sheet has
     /// dismissed — two sheets are never up at once — so the row dismisses after calling it.
     var onOutline: (() -> Void)? = nil
+    /// The same, with find's keyboard up.
+    var onFind: (() -> Void)? = nil
     /// Whether completed checklist items are hidden; nil on a page with none to hide.
     var hidesCompleted: Binding<Bool>? = nil
     /// Called once the deletion has been made **or queued**, with `queued: true` for the
@@ -39,6 +41,7 @@ struct OptionsSheetView: View {
         onDuplicated: (@MainActor (Document) -> Void)? = nil,
         onShare: (() -> Void)? = nil,
         onOutline: (() -> Void)? = nil,
+        onFind: (() -> Void)? = nil,
         hidesCompleted: Binding<Bool>? = nil,
         onDeleted: ((_ queued: Bool) -> Void)? = nil
     ) {
@@ -49,6 +52,7 @@ struct OptionsSheetView: View {
         self.onDuplicated = onDuplicated
         self.onShare = onShare
         self.onOutline = onOutline
+        self.onFind = onFind
         self.hidesCompleted = hidesCompleted
         self.onDeleted = onDeleted
         _presentations = State(
@@ -118,6 +122,13 @@ struct OptionsSheetView: View {
                 icon: .subject, title: loc[.outline_title], showsChevron: true,
                 action: {
                     onOutline?()
+                    dismiss()
+                })
+        case .findInPage:
+            ListRow(
+                icon: .search, title: loc[.outline_find_placeholder],
+                action: {
+                    onFind?()
                     dismiss()
                 })
         case .hideCompleted:

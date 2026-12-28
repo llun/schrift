@@ -3,7 +3,7 @@ import Foundation
 /// One row of the Options sheet, or one item of the Mac "…" menu.
 struct OptionsAction: Equatable {
     enum Kind: Hashable {
-        case outline, hideCompleted, pin, copyLink, share, versionHistory, move, duplicate, delete
+        case outline, findInPage, hideCompleted, pin, copyLink, share, versionHistory, move, duplicate, delete
     }
 
     let kind: Kind
@@ -39,6 +39,7 @@ func optionsActions(
     var actions: [OptionsAction] = []
     if canOpenOutline {
         actions.append(OptionsAction(kind: .outline))
+        actions.append(OptionsAction(kind: .findInPage))
     }
     if offersHideCompleted {
         actions.append(OptionsAction(kind: .hideCompleted))

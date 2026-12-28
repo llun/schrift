@@ -302,6 +302,7 @@ struct NativeDocumentShellView: View {
     @State private var isPresentingOptionsSheet = false
     @State private var isPresentingOutline = false
     @State private var pendingOutlineAfterOptions = false
+    @State private var pendingFindAfterOptions = false
     @State private var pendingShareAfterOptions = false
     @State private var outlineGate = OutlinePresentationGate()
     @State private var outlineHeldNavigation = OutlineHeldNavigation<EditorNavigation>()
@@ -384,7 +385,10 @@ struct NativeDocumentShellView: View {
     }
 
     private var toastBottomInset: CGFloat {
-        effectiveNativeEditing ? editingToastInset : 0
+        if effectiveNativeEditing { return editingToastInset }
+        // The find bar is as tall as the formatting bar, in the same place.
+        guard case .native(let session) = route, session.navigation.openedFind != nil else { return 0 }
+        return editingToastInset
     }
 
     private var canOpenOutline: Bool {
@@ -588,6 +592,9 @@ struct NativeDocumentShellView: View {
                     } else if pendingOutlineAfterOptions {
                         pendingOutlineAfterOptions = false
                         presentOutline(focusingFind: false)
+                    } else if pendingFindAfterOptions {
+                        pendingFindAfterOptions = false
+                        presentOutline(focusingFind: true)
                     }
                 }
             ) {
@@ -1232,6 +1239,16 @@ struct NativeDocumentShellView: View {
                         MaterialIcon.subject.templateImage(pointSize: 16)
                     }
                 }
+            case .findInPage:
+                Button {
+                    presentOutline(focusingFind: true)
+                } label: {
+                    Label {
+                        Text(loc[.outline_find_placeholder])
+                    } icon: {
+                        MaterialIcon.search.templateImage(pointSize: 16)
+                    }
+                }
             case .hideCompleted:
                 Button {
                     hidesCompleted.toggle()
@@ -1354,7 +1371,7 @@ struct NativeDocumentShellView: View {
             case .duplicate: requestDuplicate()
             case .delete: optionsPresentations.isConfirmingDelete = true
             // Not document actions: these keep their own surfaces.
-            case .outline, .hideCompleted, .copyLink, .versionHistory: break
+            case .outline, .findInPage, .hideCompleted, .copyLink, .versionHistory: break
             }
         }
     #endif
@@ -1439,6 +1456,7 @@ struct NativeDocumentShellView: View {
             onDuplicated: openCopy,
             onShare: { pendingShareAfterOptions = true },
             onOutline: canOpenOutline ? { pendingOutlineAfterOptions = true } : nil,
+            onFind: canOpenOutline ? { pendingFindAfterOptions = true } : nil,
             hidesCompleted: offersHideCompleted ? $hidesCompleted : nil,
             onDeleted: handleOptionsDeleted
         )
