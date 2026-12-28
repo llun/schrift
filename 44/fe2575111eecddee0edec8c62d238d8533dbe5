@@ -1,0 +1,33 @@
+Packages/SchriftCore/Sources/SchriftCore/Yjs/NativeExportMarkdown.swift
+  s_919cb6c37a26c6::t_5fef54814246d8 419-420
+SchriftTests/Core/Yjs/InlineLayoutTests.swift
+  s_919cb6c37a26c6::t_0e342ca7863c84 277-294
+SchriftTests/Core/Yjs/YBlockProjectionTests.swift
+  s_919cb6c37a26c6::t_0e342ca7863c84 380-393
+Packages/SchriftCore/Sources/SchriftCore/Collaboration/AwarenessCodec.swift
+  s_919cb6c37a26c6::t_0e342ca7863c84 45
+Packages/SchriftCore/Sources/SchriftCore/Yjs/YUpdateDecoder.swift
+  s_919cb6c37a26c6::t_4dd4826da7b427 168,174,229,245,272,277,298
+Packages/SchriftCore/Sources/SchriftCore/Yjs/Lib0Decoder.swift
+  s_919cb6c37a26c6::t_4dd4826da7b427 43-48,204,213
+Packages/SchriftCore/Sources/SchriftCore/Yjs/InlineMarkdown.swift
+  s_919cb6c37a26c6::t_5fef54814246d8 125-128,143-156,191,319-322,387,413-414,417-418
+SchriftTests/Core/Yjs/Lib0DecoderTests.swift
+  s_919cb6c37a26c6::t_0e342ca7863c84 376-384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "44fe2575111eecddee0edec8c62d238d8533dbe5",
+  "prompts": {},
+  "sessions": {
+    "s_919cb6c37a26c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd40301b-3331-48a8-a619-a8a1339568b8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
