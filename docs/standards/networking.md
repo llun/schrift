@@ -99,7 +99,7 @@
   documents/{id}/` still work. Content now lives at
   `/collaboration/ydoc/v1/{org}/{id}` on the same origin, authenticated by the same
   session cookie: `GET …?gc=true&awareness=false` with **`Accept:
-  application/json`** (`get(_:accept:)`, the only caller that passes a non-nil
+  application/json`** (`get(_:accept:)`; only the collaboration server's routes pass
   `accept:`) answers `{"doc": "<base64 Yjs v1 update>"}`, and `PATCH`
   with `{"update": "<base64>"}` applies an **incremental** update — so a
   from-scratch document would be *appended* and duplicate everything; see

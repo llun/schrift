@@ -178,8 +178,8 @@ public actor DocsAPIClient {
     }
 
     /// `accept` sets the `Accept` header; nil (the default) sends none, exactly as every
-    /// Django route has always been called. Only the collaboration server's document route
-    /// needs it, to choose its JSON representation over raw bytes.
+    /// Django route has always been called. Only the collaboration server's routes need
+    /// it, to choose their JSON representation over raw bytes.
     public func get<T: Decodable>(_ path: String, accept: String? = nil) async throws -> T {
         try await send(path: path, method: "GET", body: nil, accept: accept)
     }
