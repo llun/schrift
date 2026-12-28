@@ -2126,7 +2126,7 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   sides and the bottom (`pagesDrawerBleedEdges`).
 > - **Undo and Redo are on the format bar, or the iPad's navigation bar.** Those screens have
 >   no menu bar and no ⌘Z, and a block or a table row goes in one command, so both
->   buttons sit at the end of the floating bar, enabled from the editor's own
+>   buttons sit fixed in their own capsule while the rest of the bar scrolls, enabled from the editor's own
 >   history (`NativeUndoManager`, the same two flags UIKit's undo route reads) and
 >   dimmed to 40% when there is nothing to step. Their labels are the bar's usual
 >   icon-only `editor.format.undo` / `editor.format.redo`. No **redo** glyph exists
@@ -2140,6 +2140,8 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   `textSecondary`, with no rule, heading or empty text, and nothing where it may not add one; a
 >   page with some keeps the ruled section and its brand button. While the page is being edited
 >   nothing about subpages is drawn under the text.
+> - **Dragging the page down lowers the keyboard**, as in Notes; editing goes on, and a tap in
+>   the text brings the keyboard back (`keyboardDismissMode` on `NativeTextView`).
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
 >   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)

@@ -1284,6 +1284,7 @@ final class NativeTextView: UITextView {
         isSelectable = true
         isScrollEnabled = true
         alwaysBounceVertical = true
+        keyboardDismissMode = .interactive
         backgroundColor = .clear
         adjustsFontForContentSizeCategory = true
         // The Mac has no keyboard bar for suggestions: it draws them in grey inside the text.
