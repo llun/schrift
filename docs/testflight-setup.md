@@ -123,7 +123,7 @@ installer certificate expires.
 **Just merge to `main`.** Every push to `main` runs the TestFlight workflow,
 which:
 
-1. computes the next version from the latest `v*` tag using Conventional
+1. computes the next version from the latest `vX.Y.Z` tag using Conventional
    Commits ([`scripts/next-version.sh`](../scripts/next-version.sh)) —
    `feat:` → minor, `feat!:` / `BREAKING CHANGE` → major, anything else → patch;
 2. builds a signed Release archive and uploads it to TestFlight (build number =
@@ -290,7 +290,7 @@ the temp directory afterwards.
 
 ## Versioning
 
-- **Marketing version** is computed on CI from the latest `v*` tag via
+- **Marketing version** is computed on CI from the latest `vX.Y.Z` tag via
   Conventional Commits (`scripts/next-version.sh`) and injected into the build
   as a `MARKETING_VERSION` xcarg — `project.yml`'s `MARKETING_VERSION: 0.1.0`
   is only the fallback for local `bundle exec fastlane beta` runs and Xcode

@@ -23,7 +23,6 @@ struct OfflineDownloadRow: View {
                 }
             )
             .disabled(isDisabled)
-            .opacity(isDisabled ? 0.4 : 1)
             .accessibilityIdentifier("profile.offlineDownload")
             if case .downloading(let done, let total) = status {
                 ProgressView(value: Double(min(done, total)), total: Double(max(total, 1)))

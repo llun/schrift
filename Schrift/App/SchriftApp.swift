@@ -47,6 +47,8 @@ struct SchriftApp: App {
         if SessionStore.hasNoSignInMarker() {
             clearWebLoginSiteData(includingCookies: true)
             HTTPCookieStorage.shared.removeCookies(since: .distantPast)  // the login's copies
+            // A clear the sign-out could not deliver (no watch in reach) was lost with that launch.
+            WatchSyncService.shared.send(.cleared(at: Date()))
         }
     }
 
@@ -64,18 +66,5 @@ struct SchriftApp: App {
                 .withoutMacButtonBezel()
         }
         .macMenuCommands(localizationStore)
-    }
-}
-
-extension View {
-    /// The Mac idiom draws a grey bezel behind every `.automatic` button, under the design
-    /// system's own fills (DocsButton, icon buttons). Borderless is what iOS already resolves
-    /// those buttons to, so iOS is untouched; buttons with an explicit style keep it.
-    @ViewBuilder fileprivate func withoutMacButtonBezel() -> some View {
-        #if targetEnvironment(macCatalyst)
-            buttonStyle(.borderless)
-        #else
-            self
-        #endif
     }
 }

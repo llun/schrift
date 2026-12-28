@@ -56,6 +56,21 @@ final class MarkdownBlockViewTests: XCTestCase {
         XCTAssertFalse(String(result.characters).contains("]("))
     }
 
+    /// The editing surface opens web, mail and phone links only; the reading surface agrees.
+    func testOnlyLinksTheEditorOpensAreLinks() {
+        for target in ["javascript:alert(1)", "otherapp://open", "file:///etc/hosts", "/docs/relative"] {
+            let result = markdownInlineText("See [the site](\(target)) and https://b.dev")
+            XCTAssertEqual(result.runs.compactMap { $0.link }, [URL(string: "https://b.dev")!], target)
+            XCTAssertEqual(String(result.characters), "See the site and https://b.dev", target)
+            let label = result.runs.first { String(result[$0.range].characters).contains("the site") }
+            XCTAssertNil(label?.underlineStyle, target)
+        }
+        for target in ["https://a.dev/x", "http://a.dev/x", "mailto:a@b.dev", "tel:+6512345678"] {
+            let result = markdownInlineText("[x](\(target))")
+            XCTAssertEqual(result.runs.compactMap { $0.link }, [URL(string: target)!])
+        }
+    }
+
     // MARK: - Link styling (parity with the editing surface)
 
     /// The reading surface paints a link the way the editing surface paints
