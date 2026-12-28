@@ -314,7 +314,9 @@
 > whitespace collapsed by `docRowExcerptText`) and `pageCount` (`Document.numchild`; a
 > `surfaceMuted` capsule "4 pages" trailing the excerpt line, plural-aware through the
 > `docrow.pages.*` keys including the Slovene dual/few forms). The date stays trailing on the
-> title's first line; the title's line limit is 2 when a second line exists
+> title's first line, except in the iPad sidebar (and the Mac's search results), where the title has the full width and one
+> line under it holds the link access icon, the date and the page count ("3d ago · 4 pages", `docRowSidebarDetail`); the
+> document's text shows there only for a search match. The title's line limit is 2 when a second line exists
 > (`docRowTitleLineLimit`), and 2 in the sidebar whether or not the row has one of its own — its
 > column has the room, and one line there is truncation rather than restraint (`SharedRow` takes
 > the same) — and the accessibility-size layout stacks (excerpt up to two

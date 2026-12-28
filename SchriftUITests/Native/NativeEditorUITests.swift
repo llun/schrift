@@ -339,7 +339,8 @@ final class NativeEditorUITests: XCTestCase {
         caption.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         caption.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "dusk")
-        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        app.scrollViews.containing(.textField, identifier: "nativeMedia.caption").firstMatch
+            .swipeDown(velocity: .fast)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: caption)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "the swipe closed the inspector")
         let swiped = XCTNSPredicateExpectation(

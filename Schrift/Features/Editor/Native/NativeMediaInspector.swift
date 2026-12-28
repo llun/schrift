@@ -29,6 +29,8 @@ struct NativeMediaInspector: View {
     @State private var draft = NativeMediaTextDraft()
     @State private var link = ""
     @State private var linkRefused = false
+    @State private var isLinking = false
+    @FocusState private var linkFocused: Bool
     @State private var photo: PhotosPickerItem?
     @State private var video: PhotosPickerItem?
     @State private var isImporting = false
@@ -52,35 +54,37 @@ struct NativeMediaInspector: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Group {
+        // Flat, as the Options sheet: a pinned header over rows on the page surface.
+        VStack(spacing: 0) {
+            SheetHeader(
+                title: block.map { NativeEditorLabels.document(loc).kind($0.node) } ?? "",
+                closeLabel: loc[.common_close], closeIdentifier: "nativeMedia.done",
+                onClose: {
+                    commitText()
+                    closedByDone = true
+                    onClose()
+                })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
                     if let block {
                         content(block)
                     } else {
                         Text(loc[.native_media_gone]).foregroundStyle(theme.colors.textSecondary)
+                            .padding(.horizontal, DocsSpacing.gutter)
                             .accessibilityIdentifier("nativeMedia.gone")
                     }
                 }
-                .listRowBackground(theme.colors.surfaceRaised)
+                .font(DocsFont.body)
+                .foregroundStyle(theme.colors.textPrimary)
+                .padding(.bottom, DocsSpacing.spaceBase)
             }
-            .scrollContentBackground(.hidden)
-            .background(theme.colors.surfaceSunken)
-            .navigationTitle(block.map { NativeEditorLabels.document(loc).kind($0.node) } ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(loc[.editor_action_done]) {
-                        commitText()
-                        closedByDone = true
-                        onClose()
-                    }
-                    .accessibilityIdentifier("nativeMedia.done")
-                }
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .background(theme.colors.surfacePage)
+        .presentationBackground(theme.colors.surfacePage)
+        .presentationDragIndicator(.visible)
         .onAppear { draft.follow(block?.props ?? []) }
-        // The sheet has no Cancel: a swipe-down keeps what was typed, as Done does.
+        // The sheet has no Cancel: a swipe-down keeps what was typed, as closing it does.
         .onDisappear { if !closedByDone { commitText() } }
         // A peer's or an upload's name or caption reaches every field the user has not touched.
         .onChange(of: session.revision) { _, _ in draft.follow(block?.props ?? []) }
@@ -113,152 +117,191 @@ struct NativeMediaInspector: View {
     @ViewBuilder private func content(_ block: BlockSnapshot) -> some View {
         let props = block.props
         let url = MediaBlock.string("url", in: props)
-        let keys = Set((MediaBlock.schemas[block.node] ?? []).map(\.key))
-        Section {
-            status(block, url: url)
+        status(block, url: url)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.bottom, DocsSpacing.spaceXS)
+        // A failed upload's answer: again, or let it go (the block stays empty).
+        if let record = uploads?.record(blockID), record.failedAt != nil {
+            ListRow(icon: .sync, title: loc[.native_media_retry_upload], action: { uploads?.retry(blockID) })
+                .accessibilityIdentifier("nativeMedia.retryUpload")
+            ListRow(
+                icon: .delete, title: loc[.native_media_discard_upload], isDestructive: true,
+                action: { uploads?.discard(blockID) }
+            )
+            .accessibilityIdentifier("nativeMedia.discardUpload")
         }
+        if isEditable { source(block) }
+        if !url.isEmpty { open(url) }
         if isEditable {
-            Section {
-                // A value longer than a native edit may write (a peer's megabytes) is shown clipped, read-only.
-                if draft.canEditName {
-                    TextField(loc[.native_media_name], text: $draft.name)
-                        .onSubmit(commitText)
-                        .accessibilityIdentifier("nativeMedia.name")
-                } else {
-                    Text(MediaBlock.clipped(draft.name)).lineLimit(3).accessibilityIdentifier("nativeMedia.name")
-                }
-                if draft.canEditCaption {
-                    TextField(loc[.native_media_caption], text: $draft.caption)
-                        .onSubmit(commitText)
-                        .accessibilityIdentifier("nativeMedia.caption")
-                } else {
-                    Text(MediaBlock.clipped(draft.caption)).lineLimit(3)
-                        .accessibilityIdentifier("nativeMedia.caption")
-                }
-            }
-            if keys.contains("previewWidth") || keys.contains("textAlignment") || keys.contains("showPreview") {
-                Section {
-                    if keys.contains("showPreview") {
-                        Toggle(
-                            loc[.native_media_show_preview],
-                            isOn: Binding(
-                                get: { MediaBlock.showsPreview(props) },
-                                set: { set([ProjectedProp(key: "showPreview", value: .bool($0))]) })
-                        )
-                        .accessibilityIdentifier("nativeMedia.preview")
-                    }
-                    if keys.contains("previewWidth") {
-                        Picker(
-                            loc[.native_media_width],
-                            selection: Binding(
-                                get: {
-                                    MediaBlock.displayWidth(props)
-                                },
-                                set: { width in
-                                    set([
-                                        ProjectedProp(key: "previewWidth", value: width.map { .int($0) } ?? .undefined)
-                                    ])
-                                })
-                        ) {
-                            Text(loc[.native_media_width_auto]).tag(Int?.none)
-                            ForEach(widths(current: props), id: \.self) { Text("\($0) pt").tag(Int?.some($0)) }
-                        }
-                        .accessibilityIdentifier("nativeMedia.width")
-                    }
-                    if keys.contains("textAlignment") {
-                        Picker(
-                            loc[.native_media_alignment],
-                            selection: Binding(
-                                get: { MediaBlock.string("textAlignment", in: props).nonEmpty ?? "left" },
-                                set: { set([ProjectedProp(key: "textAlignment", value: .string($0))]) })
-                        ) {
-                            Text(loc[.native_media_align_left]).tag("left")
-                            Text(loc[.native_media_align_center]).tag("center")
-                            Text(loc[.native_media_align_right]).tag("right")
-                        }
-                        .pickerStyle(.segmented)
-                        .accessibilityIdentifier("nativeMedia.alignment")
-                    }
-                }
-            }
-            Section {
-                if block.node == "image" {
-                    let uploadPhotoLabel = loc[.native_media_upload_photo]
-                    PhotosPicker(selection: $photo, matching: .images) {
-                        Label {
-                            Text(uploadPhotoLabel)
-                        } icon: {
-                            // The subset's photo glyph is Material's `image`.
-                            MaterialSymbol(.image, size: 22)
-                        }
-                    }
-                    .disabled(uploads?.canUpload(blockID) != true)
-                    .accessibilityIdentifier("nativeMedia.uploadPhoto")
-                } else if block.node == "video" {
-                    let uploadVideoLabel = loc[.native_media_upload_video]
-                    PhotosPicker(selection: $video, matching: .videos) {
-                        // No bundled Material video glyph yet (`videocam` is the one it needs).
-                        Label(uploadVideoLabel, systemImage: "video")
-                    }
-                    .disabled(uploads?.canUpload(blockID) != true)
-                    .accessibilityIdentifier("nativeMedia.uploadVideo")
-                }
-                Button {
-                    isImporting = true
-                } label: {
-                    Label {
-                        Text(loc[.native_media_upload_file])
-                    } icon: {
-                        MaterialSymbol(.description, size: 22)
-                    }
-                }
-                .disabled(uploads?.canUpload(blockID) != true)
-                .accessibilityIdentifier("nativeMedia.uploadFile")
-                HStack {
-                    TextField(loc[.native_media_link], text: $link)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .onSubmit(applyLink)
-                        .accessibilityIdentifier("nativeMedia.link")
-                    Button(loc[.native_media_link_apply], action: applyLink)
-                        .disabled(link.isEmpty)
-                        .accessibilityIdentifier("nativeMedia.applyLink")
-                }
-                if linkRefused {
-                    Text(loc[.native_media_link_error]).font(.footnote).foregroundStyle(theme.colors.danger)
-                        .announcedToVoiceOver(loc[.native_media_link_error], repeatInterval: 1)
-                }
-            }
-        }
-        if !url.isEmpty {
-            Section {
-                open(url)
-            }
-        }
-        if isEditable {
-            Section {
-                Button(loc[.native_editor_block_delete], role: .destructive) {
+            details(props, keys: Set((MediaBlock.schemas[block.node] ?? []).map(\.key)))
+            ListRow(
+                icon: .delete, title: loc[.native_editor_block_delete], isDestructive: true,
+                action: {
                     // The block's queued upload goes with it.
                     if session.input?.deleteMedia(blockID) == true { uploads?.discard(blockID) }
                     onClose()
                 }
-                .accessibilityIdentifier("nativeMedia.delete")
+            )
+            .accessibilityIdentifier("nativeMedia.delete")
+        }
+    }
+
+    /// Where the file comes from: an upload, or a link.
+    @ViewBuilder private func source(_ block: BlockSnapshot) -> some View {
+        let canUpload = uploads?.canUpload(blockID) == true
+        if block.node == "image" {
+            let title = loc[.native_media_upload_photo]
+            PhotosPicker(selection: $photo, matching: .images) {
+                ListRow(icon: .image, title: title).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canUpload)
+            .accessibilityIdentifier("nativeMedia.uploadPhoto")
+        } else if block.node == "video" {
+            let title = loc[.native_media_upload_video]
+            PhotosPicker(selection: $video, matching: .videos) {
+                ListRow(icon: .photo_camera, title: title).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canUpload)
+            .accessibilityIdentifier("nativeMedia.uploadVideo")
+        }
+        ListRow(icon: .description, title: loc[.native_media_upload_file], action: { isImporting = true })
+            .disabled(!canUpload)
+            .accessibilityIdentifier("nativeMedia.uploadFile")
+        if isLinking {
+            field {
+                TextField(loc[.native_media_link], text: $link)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .focused($linkFocused)
+                    .onSubmit(applyLink)
+                    .accessibilityLabel(loc[.native_media_link])
+                    .accessibilityIdentifier("nativeMedia.link")
+                Button(loc[.editor_link_add], action: applyLink)
+                    .foregroundStyle(link.isEmpty ? theme.colors.textTertiary : theme.colors.textBrand)
+                    .disabled(link.isEmpty)
+                    .accessibilityIdentifier("nativeMedia.applyLink")
+            }
+            .onAppear { linkFocused = true }
+            if linkRefused {
+                Text(loc[.native_media_link_error]).font(DocsFont.footnote).foregroundStyle(theme.colors.danger)
+                    .padding(.horizontal, DocsSpacing.gutter)
+                    .announcedToVoiceOver(loc[.native_media_link_error], repeatInterval: 1)
+            }
+        } else {
+            ListRow(icon: .link, title: loc[.native_media_link_apply], action: { isLinking = true })
+                .accessibilityIdentifier("nativeMedia.useLink")
+        }
+    }
+
+    @ViewBuilder private func details(_ props: [ProjectedProp], keys: Set<String>) -> some View {
+        Text(loc[.native_media_details].uppercased())
+            .font(DocsFont.footnote.weight(.semibold))
+            .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
+            .foregroundStyle(theme.colors.textSecondary)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.top, DocsSpacing.spaceBase)
+            .accessibilityLabel(loc[.native_media_details])
+            .accessibilityAddTraits(.isHeader)
+        field {
+            // A value longer than a native edit may write (a peer's megabytes) is shown clipped, read-only.
+            if draft.canEditName {
+                TextField(loc[.native_media_name], text: $draft.name)
+                    .onSubmit(commitText)
+                    .accessibilityLabel(loc[.native_media_name])
+                    .accessibilityIdentifier("nativeMedia.name")
+            } else {
+                Text(MediaBlock.clipped(draft.name)).lineLimit(3).accessibilityIdentifier("nativeMedia.name")
             }
         }
+        field {
+            if draft.canEditCaption {
+                TextField(loc[.native_media_caption], text: $draft.caption)
+                    .onSubmit(commitText)
+                    .accessibilityLabel(loc[.native_media_caption])
+                    .accessibilityIdentifier("nativeMedia.caption")
+            } else {
+                Text(MediaBlock.clipped(draft.caption)).lineLimit(3)
+                    .accessibilityIdentifier("nativeMedia.caption")
+            }
+        }
+        if keys.contains("showPreview") {
+            Toggle(
+                loc[.native_media_show_preview],
+                isOn: Binding(
+                    get: { MediaBlock.showsPreview(props) },
+                    set: { set([ProjectedProp(key: "showPreview", value: .bool($0))]) })
+            )
+            .tint(theme.colors.brandFill)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.top, DocsSpacing.spaceXS)
+            .frame(minHeight: DocsSpacing.rowMinHeight)
+            .accessibilityIdentifier("nativeMedia.preview")
+        }
+        if keys.contains("previewWidth") {
+            HStack {
+                Text(loc[.native_media_width]).accessibilityHidden(true)
+                Spacer()
+                Picker(
+                    loc[.native_media_width],
+                    selection: Binding(
+                        get: { MediaBlock.displayWidth(props) },
+                        set: { width in
+                            set([ProjectedProp(key: "previewWidth", value: width.map { .int($0) } ?? .undefined)])
+                        })
+                ) {
+                    Text(loc[.native_media_width_auto]).tag(Int?.none)
+                    ForEach(widths(current: props), id: \.self) { Text("\($0) pt").tag(Int?.some($0)) }
+                }
+                .labelsHidden()
+                .tint(theme.colors.textBrand)
+                .accessibilityIdentifier("nativeMedia.width")
+            }
+            .padding(.leading, DocsSpacing.gutter)
+            // The menu button's own inset lines its text up with the switch above.
+            .padding(.trailing, DocsSpacing.space3xs)
+            .frame(minHeight: DocsSpacing.rowMinHeight)
+        }
+        if keys.contains("textAlignment") {
+            Picker(
+                loc[.native_media_alignment],
+                selection: Binding(
+                    get: { MediaBlock.string("textAlignment", in: props).nonEmpty ?? "left" },
+                    set: { set([ProjectedProp(key: "textAlignment", value: .string($0))]) })
+            ) {
+                Text(loc[.native_media_align_left]).tag("left")
+                Text(loc[.native_media_align_center]).tag("center")
+                Text(loc[.native_media_align_right]).tag("right")
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.vertical, DocsSpacing.spaceXS)
+            .accessibilityIdentifier("nativeMedia.alignment")
+        }
+    }
+
+    /// A text field on the sheet's own surface, with a line under it instead of a box.
+    private func field(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: DocsSpacing.spaceXS) { content() }
+            .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+            .overlay(alignment: .bottom) { theme.colors.borderDefault.frame(height: 1) }
+            .padding(.horizontal, DocsSpacing.gutter)
     }
 
     @ViewBuilder private func status(_ block: BlockSnapshot, url: String) -> some View {
         let labels = NativeEditorLabels.document(loc)
         VStack(alignment: .leading, spacing: DocsSpacing.space2xs) {
-            Text(
-                MediaBlock.clipped(
+            // Editing, the Name field says it; a file with no name has the sheet's title.
+            if !isEditable,
+                let name = MediaBlock.clipped(
                     MediaBlock.string(
                         block.node == MediaBlock.uploadLoader ? "blockUploadName" : "name", in: block.props)
-                ).nonEmpty ?? labels.kind(block.node)
-            )
-            .font(.headline)
-            .lineLimit(2)
+                ).nonEmpty
+            {
+                Text(name).font(DocsFont.headline).lineLimit(2)
+            }
             let record = uploads?.record(blockID)
             if let record, record.failedAt != nil {
                 Text(labels.mediaUploadFailed).foregroundStyle(theme.colors.danger)
@@ -309,13 +352,6 @@ struct NativeMediaInspector: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("nativeMedia.status")
-        // A failed upload's answer (PR13b): again, or let it go (the block stays empty).
-        if let record = uploads?.record(blockID), record.failedAt != nil {
-            Button(loc[.native_media_retry_upload]) { uploads?.retry(blockID) }
-                .accessibilityIdentifier("nativeMedia.retryUpload")
-            Button(loc[.native_media_discard_upload], role: .destructive) { uploads?.discard(blockID) }
-                .accessibilityIdentifier("nativeMedia.discardUpload")
-        }
     }
 
     /// A same-origin attachment opens through the attachment loader (its own
@@ -324,21 +360,13 @@ struct NativeMediaInspector: View {
     @ViewBuilder private func open(_ url: String) -> some View {
         if attachments != nil, let display = parseAttachmentLink("[file](\(url))", serverOrigin: serverOrigin) {
             AttachmentCardView(display: display, isOffline: isOffline)
+                .padding(.horizontal, DocsSpacing.gutter)
         } else if let target = Self.openTarget(url) {
-            Button {
-                openURL(target.url)
-            } label: {
-                VStack(alignment: .leading) {
-                    Label {
-                        Text(loc[.native_media_open])
-                    } icon: {
-                        MaterialSymbol(.open_in_new, size: 22)
-                    }
-                    // The host on its own line: what the tap really opens.
-                    Text(target.host).font(.footnote).foregroundStyle(theme.colors.textSecondary)
-                        .accessibilityIdentifier("nativeMedia.openHost")
-                }
-            }
+            // The host under it: what the tap really opens.
+            ListRow(
+                icon: .open_in_new, title: loc[.native_media_open], subtitle: target.host,
+                action: { openURL(target.url) }
+            )
             .accessibilityIdentifier("nativeMedia.open")
         }
     }
@@ -401,7 +429,10 @@ struct NativeMediaInspector: View {
             key: "name", value: .string(String(url.split(separator: "/", omittingEmptySubsequences: false).last ?? "")))
         if MediaBlock.isValidEdit(fileName, on: block.node) { props.append(fileName) }
         // The name field follows the block once the command is delivered (`draft.follow`).
-        if session.input?.setMediaProps(blockID, props) == true { link = "" }
+        if session.input?.setMediaProps(blockID, props) == true {
+            link = ""
+            isLinking = false
+        }
     }
 }
 

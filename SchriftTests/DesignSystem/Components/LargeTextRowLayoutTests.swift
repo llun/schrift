@@ -48,6 +48,19 @@ final class LargeTextRowLayoutTests: XCTestCase {
         assertAddsALine("SubpageRow") { SubpageRow(document: document(subpages: $0 ? 4 : 0)) }
     }
 
+    /// The iPad sidebar: nothing beside the title may cost it a line.
+    func testASidebarTitleHasTheRowsWholeWidth() {
+        func sidebarHeight(_ row: DocRow) -> CGFloat {
+            UIHostingController(rootView: row.environment(store).environment(\.docsCanvasRole, .sidebar))
+                .sizeThatFits(in: CGSize(width: 260, height: 5000)).height
+        }
+        let title = "Complementary mater"
+        XCTAssertEqual(
+            sidebarHeight(
+                DocRow(title: title, reach: .public, date: "3 days ago", offlineAvailable: true, pageCount: 4)),
+            sidebarHeight(DocRow(title: title, date: "3 days ago")), accuracy: 1)
+    }
+
     func testTheHeadersStatusGetsItsOwnLine() {
         assertAddsALine("EditorDocumentHeader") { shown in
             EditorDocumentHeader(title: "Notes", onEditTitle: nil, reach: .public, peers: []) {
