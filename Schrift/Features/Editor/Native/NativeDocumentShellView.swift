@@ -216,7 +216,7 @@ struct EditorSubpagesSection: View {
                     .docsScaledFont(size: 15, weight: quiet ? .regular : .semibold, relativeTo: .subheadline)
             }
             .foregroundStyle(quiet ? theme.colors.textSecondary : theme.colors.textBrand)
-            .padding(.horizontal, DocsSpacing.spaceXS)
+            .padding(.horizontal, quiet ? 0 : DocsSpacing.spaceXS)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
             .contentShape(Rectangle())
