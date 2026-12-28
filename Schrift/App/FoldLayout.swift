@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// The iPhone Duo reports its crease as a `.division` reserved region (iOS 27.1). Folded,
 /// there is none; unfolded, a vertical strip runs down the middle of the inner screen.
-/// Pure geometry so it is unit-testable on any SDK — only `foldAware` touches 27.1 API.
+/// Pure geometry so it is unit-testable on any SDK — only `foldAware` and `foldClearance` touch 27.1 API.
 enum FoldLayout {
     /// A crease as seen by one view: its horizontal span, and the view's width it was measured in.
     struct Fold: Equatable {
