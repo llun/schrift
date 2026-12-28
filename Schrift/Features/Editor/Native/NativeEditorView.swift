@@ -1722,9 +1722,14 @@ final class NativeCanvasViewController: UIViewController {
         container.backgroundColor = .clear
         textView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(textView)
+        // A split view can squeeze the page to nothing while its sidebar slides in. TextKit reads a
+        // text container with no width as unlimited and puts text at infinity, which stops the app.
+        let trailing = textView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        trailing.priority = .required - 1
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            textView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            trailing,
+            textView.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
             textView.topAnchor.constraint(equalTo: container.topAnchor),
             textView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
@@ -1871,7 +1876,7 @@ final class NativeCanvasViewController: UIViewController {
 
     private func layoutAccessoryViews() {
         let width = textView.bounds.width
-        guard width > 0 else { return }
+        guard view.bounds.width > 0, width > 0 else { return }
         // The Mac centres the text in its reading column; the header and footer centre their own
         // content the same way (`readingColumn()`), so the title and subpages line up with it.
         let side = DocsSpacing.spaceBase + DocsSpacing.readingColumnMargin(width: width)

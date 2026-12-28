@@ -57,6 +57,30 @@ final class NativeNavigationTests: NativeEditingTestCase {
 
     // MARK: - Outline and find
 
+    /// An unfolded iPhone Duo lays the page out with no width while its sidebar slides in. TextKit reads
+    /// a container with no width as unlimited and puts text at infinity, which stopped the app.
+    func testAPageSqueezedToNoWidthIsLaidOutAgainOnceItHasSome() async throws {
+        let harness = try await makeHarness()
+        let controller = NativeCanvasViewController(textView: harness.view)
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true }
+        controller.view.layoutIfNeeded()
+
+        for width in [0, 32, 390] as [CGFloat] {
+            controller.view.frame.size.width = width
+            controller.view.layoutIfNeeded()
+            XCTAssertLessThan(harness.view.textContainer.size.width, 390, "laid out at \(width)")
+        }
+
+        XCTAssertEqual(harness.view.bounds.width, 390)
+        let layout = try XCTUnwrap(harness.view.textLayoutManager)
+        let line = try XCTUnwrap(layout.textLayoutFragment(for: layout.documentRange.location))
+        XCTAssertLessThan(line.layoutFragmentFrame.maxX, 390)
+        await harness.close()
+    }
+
     /// Native headings are outlined by level and their literal text: `**` and
     /// `#` are characters here, not markdown, and find matches them.
     func testOutlineAndFindReadNativeHeadingsLiterally() async throws {
