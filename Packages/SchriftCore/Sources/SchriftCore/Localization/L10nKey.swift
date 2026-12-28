@@ -278,9 +278,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_empty_title = "editor.empty_title"  // "Empty document"
     case editor_empty_body = "editor.empty_body"  // "This document doesn't have any content yet."
     case editor_start_writing = "editor.start_writing"  // "Start writing"
-    case editor_subpages_title = "editor.subpages_title"  // "Subpages"
     case editor_subpages_title_count = "editor.subpages_title_count"  // "Subpages · %d"
-    case editor_subpages_empty = "editor.subpages_empty"  // "Organize this document by creating subpages."
     case editor_add_subpage = "editor.add_subpage"  // "Add a subpage"
     case editor_action_done = "editor.action.done"  // "Done"
     case editor_action_edit = "editor.action.edit"  // "Edit"
@@ -440,8 +438,10 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Editor - block canvas accessibility labels
     case editor_divider_a11y = "editor.divider_a11y"  // "Divider"
     case editor_checklist_hide_completed = "editor.checklist.hide_completed"  // "Hide completed"
-    case editor_checklist_hidden_count = "editor.checklist.hidden_count"  // "Completed items hidden: %d"
+    case editor_checklist_hidden_count_one = "editor.checklist.hidden_count_one"  // "%d completed item hidden"
+    case editor_checklist_hidden_count = "editor.checklist.hidden_count"  // "%d completed items hidden"
     case editor_checklist_show_completed = "editor.checklist.show_completed"  // "Show completed"
+    case editor_checklist_show = "editor.checklist.show"  // "Show"
     case editor_checklist_done_a11y = "editor.checklist.done_a11y"  // "Mark as done"
     case editor_checklist_not_done_a11y = "editor.checklist.not_done_a11y"  // "Mark as not done"
     // The two above are *actions* — what tapping the editing checkbox will do.

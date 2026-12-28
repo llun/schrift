@@ -162,73 +162,67 @@ struct EditorSubpagesSection: View {
     let onNavigate: (EditorNavigation) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Rectangle()
-                .fill(theme.colors.borderDefault)
-                .frame(height: 1)
-
+        if let subpages = viewModel.mergedSubpages, !subpages.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: DocsSpacing.space2xs) {
-                    MaterialSymbol(.account_tree, size: 16)
-                        .accessibilityHidden(true)
-                    Text(
-                        (viewModel.mergedSubpages?.isEmpty ?? true)
-                            ? loc[.editor_subpages_title]
-                            : loc.format(.editor_subpages_title_count, viewModel.mergedSubpages?.count ?? 0)
-                    )
-                    .font(DocsFont.footnote.weight(.semibold))
-                    .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
-                }
-                .textCase(.uppercase)
-                .foregroundStyle(theme.colors.textTertiary)
-                .padding(.horizontal, DocsSpacing.spaceXS)
-                .padding(.bottom, DocsSpacing.space3xs)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                Rectangle()
+                    .fill(theme.colors.borderDefault)
+                    .frame(height: 1)
 
-                if let subpages = viewModel.mergedSubpages {
-                    if subpages.isEmpty {
-                        Text(loc[.editor_subpages_empty])
-                            .font(DocsFont.footnote)
-                            .foregroundStyle(theme.colors.textTertiary)
-                            .padding(.horizontal, DocsSpacing.spaceXS)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(subpages) { child in
-                                subpageRow(child)
-                            }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: DocsSpacing.space2xs) {
+                        MaterialSymbol(.account_tree, size: 16)
+                            .accessibilityHidden(true)
+                        Text(loc.format(.editor_subpages_title_count, subpages.count))
+                            .font(DocsFont.footnote.weight(.semibold))
+                            .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
+                    }
+                    .textCase(.uppercase)
+                    .foregroundStyle(theme.colors.textTertiary)
+                    .padding(.horizontal, DocsSpacing.spaceXS)
+                    .padding(.bottom, DocsSpacing.space3xs)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+
+                    VStack(spacing: 0) {
+                        ForEach(subpages) { child in
+                            subpageRow(child)
                         }
                     }
-                }
 
-                if showsAddSubpage {
-                    Button {
-                        Task {
-                            if let child = await viewModel.addSubpage() {
-                                onNavigate(.created(child))
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: DocsSpacing.spaceXS) {
-                            MaterialSymbol(.add, size: 22)
-                            Text(loc[.editor_add_subpage])
-                                .docsScaledFont(size: 15, weight: .semibold, relativeTo: .subheadline)
-                        }
-                        .foregroundStyle(theme.colors.textBrand)
-                        .padding(.horizontal, DocsSpacing.spaceXS)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(viewModel.isAddingSubpage)
+                    if showsAddSubpage { addSubpage(quiet: false) }
+                }
+                .padding(.top, DocsSpacing.spaceBase)
+            }
+            .padding(.top, DocsSpacing.spaceXL - DocsSpacing.spaceMD)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if showsAddSubpage {
+            // A page with none gets the offer alone, without a section around it.
+            addSubpage(quiet: true)
+                .padding(.top, DocsSpacing.spaceXS)
+        }
+    }
+
+    private func addSubpage(quiet: Bool) -> some View {
+        Button {
+            Task {
+                if let child = await viewModel.addSubpage() {
+                    onNavigate(.created(child))
                 }
             }
-            .padding(.top, DocsSpacing.spaceBase)
+        } label: {
+            HStack(spacing: DocsSpacing.spaceXS) {
+                MaterialSymbol(.add, size: quiet ? 20 : 22)
+                Text(loc[.editor_add_subpage])
+                    .docsScaledFont(size: 15, weight: quiet ? .regular : .semibold, relativeTo: .subheadline)
+            }
+            .foregroundStyle(quiet ? theme.colors.textSecondary : theme.colors.textBrand)
+            .padding(.horizontal, quiet ? 0 : DocsSpacing.spaceXS)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(.top, DocsSpacing.spaceXL - DocsSpacing.spaceMD)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
+        .disabled(viewModel.isAddingSubpage)
     }
 
     private func subpageRow(_ child: Document) -> some View {
@@ -312,6 +306,7 @@ struct NativeDocumentShellView: View {
     @State private var outlineGate = OutlinePresentationGate()
     @State private var outlineHeldNavigation = OutlineHeldNavigation<EditorNavigation>()
     @State private var outlineFocusesFind = false
+    @State private var hidesCompleted = false
     @State private var conflictToResolve: IdentifiedSyncConflict?
     @State private var isConfirmingDiscardWaitingEdits = false
     @State private var toastMessage: ToastMessage?
@@ -397,6 +392,13 @@ struct NativeDocumentShellView: View {
             return !session.hasUnsupportedRoot
         }
         return false
+    }
+
+    /// Editing always shows every item, so only a page being read offers to hide them.
+    private var offersHideCompleted: Bool {
+        guard case .native(let session) = route, !effectiveNativeEditing else { return false }
+        let _ = session.presentationRevision
+        return !session.hasUnsupportedRoot && session.surface.checklistSummary.hasChecklists
     }
 
     /// The File menu's document actions: the same rows the Mac "…" menu lists, run by the same
@@ -684,6 +686,7 @@ struct NativeDocumentShellView: View {
                     footerContent: { AnyView(nativeSubpagesFooter) },
                     externalOutlinePresented: $isPresentingOutline,
                     externalOutlineFocusesFind: $outlineFocusesFind,
+                    externalHidesCompleted: $hidesCompleted,
                     outlineShortcutEnabled: !viewModel.isLoading && !hasPendingPresentation,
                     outlineClosesOutline: outlineGate.closesOutline(hasPendingRequest: hasPendingPresentation),
                     onOutlineAppear: { outlineGate.outlineAppeared() },
@@ -982,10 +985,13 @@ struct NativeDocumentShellView: View {
         .padding(.bottom, DocsSpacing.spaceXS)
     }
 
-    private var nativeSubpagesFooter: some View {
-        subpagesSection
-            .padding(.horizontal, EditorBlockMetrics.gutter)
-            .padding(.bottom, DocsSpacing.spaceLG)
+    /// Nothing about subpages while the page is being written.
+    @ViewBuilder private var nativeSubpagesFooter: some View {
+        if !effectiveNativeEditing {
+            subpagesSection
+                .padding(.horizontal, EditorBlockMetrics.gutter)
+                .padding(.bottom, DocsSpacing.spaceLG)
+        }
     }
 
     /// Whether a sub-page may be filed under the open page — the server's `childrenCreate` for
@@ -1195,7 +1201,8 @@ struct NativeDocumentShellView: View {
                         isOffline: isOffline,
                         canOpenOutline: canOpenOutline,
                         canShare: true,
-                        abilities: optionsViewModel.abilities),
+                        abilities: optionsViewModel.abilities,
+                        offersHideCompleted: offersHideCompleted),
                     id: \.kind
                 ) { action in
                     menuItem(for: action)
@@ -1223,6 +1230,19 @@ struct NativeDocumentShellView: View {
                         Text(loc[.outline_title])
                     } icon: {
                         MaterialIcon.subject.templateImage(pointSize: 16)
+                    }
+                }
+            case .hideCompleted:
+                Button {
+                    hidesCompleted.toggle()
+                } label: {
+                    Label {
+                        Text(
+                            loc[
+                                hidesCompleted
+                                    ? .editor_checklist_show_completed : .editor_checklist_hide_completed])
+                    } icon: {
+                        MaterialIcon.checklist.templateImage(pointSize: 16)
                     }
                 }
             case .pin:
@@ -1333,8 +1353,8 @@ struct NativeDocumentShellView: View {
             case .move: optionsPresentations.isPresentingMove = true
             case .duplicate: requestDuplicate()
             case .delete: optionsPresentations.isConfirmingDelete = true
-            // Not document actions: the outline and the link keep their own surfaces.
-            case .outline, .copyLink, .versionHistory: break
+            // Not document actions: these keep their own surfaces.
+            case .outline, .hideCompleted, .copyLink, .versionHistory: break
             }
         }
     #endif
@@ -1419,6 +1439,7 @@ struct NativeDocumentShellView: View {
             onDuplicated: openCopy,
             onShare: { pendingShareAfterOptions = true },
             onOutline: canOpenOutline ? { pendingOutlineAfterOptions = true } : nil,
+            hidesCompleted: offersHideCompleted ? $hidesCompleted : nil,
             onDeleted: handleOptionsDeleted
         )
         .presentationDetents([.medium, .large])
