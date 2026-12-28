@@ -53,7 +53,7 @@ struct ChecklistReadingControls: View {
 
     private var show: some View {
         Button(action: onShow) {
-            Text(loc[.editor_checklist_show_completed])
+            Text(loc[.editor_checklist_show])
                 .font(DocsFont.footnote.weight(.semibold))
                 .foregroundStyle(theme.colors.textBrand)
                 .fixedSize(horizontal: false, vertical: true)

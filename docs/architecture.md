@@ -2069,7 +2069,7 @@ This is the part with no direct backend support, so it's called out explicitly:
    photo to exactly that). A nested leaf after the subtree belongs to another parent
    and stays. The run ends at the first block that is not flat media, a queued photo
    placeholder is never hidden, not even inside a subtree (its card carries
-   Retry/Remove), and the hidden count reports items only. A hidden count and Show completed action remain when every checklist
+   Retry/Remove), and the hidden count reports items only. A hidden count and Show action remain when every checklist
    item is completed. Editing, serialization and drafts always retain the full
    array. Preference changes never enter a dirty/save path, and remote updates
    recompute the projection instead of updating a second

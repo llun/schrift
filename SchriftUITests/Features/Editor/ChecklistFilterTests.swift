@@ -11,6 +11,10 @@ final class ChecklistFilterTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.textViews["nativeEditor.text"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
+        let banner = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Offline'"))
+            .firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        app.absorbFirstTouch(on: banner)
         return app
     }
 

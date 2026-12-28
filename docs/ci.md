@@ -104,7 +104,7 @@ The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8)
    Checklist remote-projection and filtered-scroll fixtures establish and verify
    filtering before the action under test: expected hidden count, reveal available
    and completed rows absent. Mixed/all-completed flows go through the real Options row
-   and Show completed; configured prerequisites do not replace that coverage.
+   and Show; configured prerequisites do not replace that coverage.
    **Known pattern, mechanism confirmed:** every hosted failure of the first press (runs 37349646189,
    37733961599, 37806233826) was in `testAllCompletedHasAccessibleRevealAtAccessibilitySize`,
    alphabetically the first test of the UI bundle and so the first app launch on the
