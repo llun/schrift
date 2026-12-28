@@ -769,7 +769,8 @@ final class NativeEditorUITests: XCTestCase {
         focusFirstParagraph(of: app.textViews["nativeEditor.text"], in: app)
         func item(_ id: String) -> XCUIElement { app.buttons["nativeEditor.format.\(id)"] }
         XCTAssertTrue(item("indent").waitForExistence(timeout: 5))
-        try XCTSkipUnless(item("undo").exists, "a regular-width iPad has the pair beside Done")
+        try XCTSkipUnless(
+            app.windows.firstMatch.horizontalSizeClass == .compact, "a regular-width iPad has the pair beside Done")
         XCTAssertLessThan(item("attach").frame.minX, item("outdent").frame.minX)
         XCTAssertLessThan(item("indent").frame.minX, item("bold").frame.minX)
         let undo = item("undo").frame
