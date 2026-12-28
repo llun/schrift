@@ -7,7 +7,8 @@ struct ChecklistReadingControls: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let hiddenCount: Int
-    var revealFocusRequest = 0
+    /// Cleared once VoiceOver has been sent here, so the line coming back later does not take focus again.
+    var revealFocusRequest: Binding<Bool> = .constant(false)
     let onShow: () -> Void
     @Environment(LocalizationStore.self) private var loc
     @AccessibilityFocusState(for: .voiceOver) private var revealFocused: Bool
@@ -28,12 +29,14 @@ struct ChecklistReadingControls: View {
                 }
             }
         }
-        .task(id: revealFocusRequest) {
+        .task(id: revealFocusRequest.wrappedValue) {
             // A completion can remove the VoiceOver-focused row. Give its newly
             // hidden content a reachable destination rather than leaving focus lost. That
             // completion may be what brought this line in, so it is given time to be there.
-            guard revealFocusRequest > 0, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            guard revealFocusRequest.wrappedValue, (try? await Task.sleep(for: .milliseconds(100))) != nil
+            else { return }
             revealFocused = true
+            revealFocusRequest.wrappedValue = false
         }
     }
 
