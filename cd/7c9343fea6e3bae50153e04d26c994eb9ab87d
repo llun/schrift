@@ -1,0 +1,28 @@
+docs/architecture.md
+  s_91f2c950d8e190::t_e61a4dea49b155 2473
+SchriftTests/Features/Home/CompactNavigationStackTests.swift
+  s_91f2c950d8e190::t_465cf575253953 12-41
+  s_91f2c950d8e190::t_69c6d4d0760f23 1-11,42-46
+Schrift/Features/Home/CompactNavigationStack.swift
+  s_91f2c950d8e190::t_52955933313914 1-47
+Schrift/Features/Home/HomeSplitView.swift
+  s_91f2c950d8e190::t_aba8a72ff024cb 61-62,148-150,194
+Schrift/Features/Home/MainTabView.swift
+  s_91f2c950d8e190::t_5f372b5281ef97 288,339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd7c9343fea6e3bae50153e04d26c994eb9ab87d",
+  "prompts": {},
+  "sessions": {
+    "s_91f2c950d8e190": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "683ec14a-4f49-497d-9596-23addeac36f7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Maythee Anegboonlap <contact@llun.dev>"
+    }
+  }
+}
