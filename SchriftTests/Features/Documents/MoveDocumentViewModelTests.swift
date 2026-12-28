@@ -194,7 +194,9 @@ final class MoveDocumentViewModelTests: XCTestCase {
         // Past the last page there is nothing to request.
         await viewModel.loadMoreDestinations()
 
-        XCTAssertEqual(log.count(ofMethod: "GET"), 2)
+        XCTAssertEqual(
+            log.count(ofMethod: "GET") - log.count(ofMethod: "GET", urlContaining: documentID.uuidString.lowercased()),
+            2, "two pages of the list, beside the one read of the page itself")
     }
 
     /// A page that fails leaves the rows and offers the same page again.

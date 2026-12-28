@@ -106,7 +106,12 @@ final class OptionsDuplicateTests: XCTestCase {
     /// hear of the copy, and an earlier pin that failed does not stand in for the answer.
     func testARowsDuplicateFlushesTheOpenPageAndIsNotAnEarlierPinsFailure() async {
         let env = makeEnvironment(pinRow: row(numchild: 0))
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 403, headers: [:], body: Data(), error: nil) }
+        let me = Data("{\"id\":\"\(signedInUserID.uuidString)\"}".utf8)
+        MockURLProtocol.stubHandler = { request in
+            request.url?.path.contains("users/me") == true
+                ? .init(statusCode: 200, headers: [:], body: me, error: nil)
+                : .init(statusCode: 403, headers: ["Content-Type": "application/json"], body: Data(), error: nil)
+        }
         XCTAssertTrue(
             env.coordinator.pins.queue(
                 documentID: documentID, isPinned: true, row: row(numchild: 0), ownerUserID: signedInUserID))
