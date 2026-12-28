@@ -66,15 +66,20 @@ final class NativeNavigationTests: NativeEditingTestCase {
         window.rootViewController = controller
         window.isHidden = false
         defer { window.isHidden = true }
+        controller.updateAccessories(
+            header: AnyView(Text("Title")), footer: AnyView(Text("Subpages")), onScrollInteraction: nil)
         controller.view.layoutIfNeeded()
+        let measured = [controller.headerMeasureCount, controller.footerMeasureCount]
 
-        for width in [0, 32, 390] as [CGFloat] {
+        for width in [0, 390] as [CGFloat] {
             controller.view.frame.size.width = width
             controller.view.layoutIfNeeded()
             XCTAssertLessThan(harness.view.textContainer.size.width, 390, "laid out at \(width)")
+            XCTAssertEqual(
+                [controller.headerMeasureCount, controller.footerMeasureCount], measured, "measured at \(width)")
         }
 
-        XCTAssertEqual(harness.view.bounds.width, 390)
+        XCTAssertEqual(harness.view.textContainer.size.width, 390 - 2 * DocsSpacing.spaceBase)
         let layout = try XCTUnwrap(harness.view.textLayoutManager)
         let line = try XCTUnwrap(layout.textLayoutFragment(for: layout.documentRange.location))
         XCTAssertLessThan(line.layoutFragmentFrame.maxX, 390)

@@ -62,13 +62,9 @@ extension View {
     /// SDKs before iOS 27.1 (CI's Xcode) and on devices that do not fold.
     func foldAware(_ action: @escaping (FoldLayout.Fold?) -> Void) -> some View {
         #if canImport(SwiftUI, _version: 8.0.85)
-            // shortcut: reads the first division (active or not) only; a device with two creases would need more.
             return onGeometryChange(for: FoldLayout.Fold?.self) { proxy in
                 guard #available(iOS 27.1, *) else { return nil }
-                let width = proxy.size.width
-                // A flat-unfolded Duo reports its crease inactive, and the default query drops inactive regions.
-                let regions = proxy.reservedRegions(kind: .division, options: .includeInactive).map(\.frame)
-                return FoldLayout.verticalFold(in: regions, width: width).map { .init(span: $0, width: width) }
+                return proxy.verticalFold
             } action: {
                 action($0)
             }
@@ -84,11 +80,35 @@ extension View {
 }
 
 private struct FoldClearance: ViewModifier {
-    @State private var fold: FoldLayout.Fold?
-
     func body(content: Content) -> some View {
-        content
-            .safeAreaPadding(fold.map { FoldLayout.clearance(fold: $0.span, width: $0.width) } ?? EdgeInsets())
-            .foldAware { fold = $0 }
+        #if canImport(SwiftUI, _version: 8.0.85)
+            if #available(iOS 27.1, *), UIDevice.current.userInterfaceIdiom == .phone {
+                // Read in the layout pass that uses it. Padding kept from the pass before is as wide as the
+                // whole detail when the sidebar slides in, and leaves the page no room.
+                GeometryReader { proxy in
+                    content
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .safeAreaPadding(
+                            proxy.verticalFold.map { FoldLayout.clearance(fold: $0.span, width: $0.width) }
+                                ?? EdgeInsets())
+                }
+            } else {
+                content
+            }
+        #else
+            content
+        #endif
     }
 }
+
+#if canImport(SwiftUI, _version: 8.0.85)
+    @available(iOS 27.1, *)
+    extension GeometryProxy {
+        // shortcut: reads the first division (active or not) only; a device with two creases would need more.
+        fileprivate var verticalFold: FoldLayout.Fold? {
+            // A flat-unfolded Duo reports its crease inactive, and the default query drops inactive regions.
+            let regions = reservedRegions(kind: .division, options: .includeInactive).map(\.frame)
+            return FoldLayout.verticalFold(in: regions, width: size.width).map { .init(span: $0, width: size.width) }
+        }
+    }
+#endif
