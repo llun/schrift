@@ -760,6 +760,28 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertTrue(app.buttons["nativeEditor.format.indent"].waitForExistence(timeout: 5), "still typeable")
     }
 
+    /// Undo and Redo stay in reach on a phone while the rest of the bar scrolls under them, and
+    /// the block buttons come before the text ones.
+    func testUndoAndRedoStayPutWhileTheBarScrolls() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-open", "--reset", "--native-tree"]
+        app.launch()
+        focusFirstParagraph(of: app.textViews["nativeEditor.text"], in: app)
+        func item(_ id: String) -> XCUIElement { app.buttons["nativeEditor.format.\(id)"] }
+        XCTAssertTrue(item("indent").waitForExistence(timeout: 5))
+        try XCTSkipUnless(item("undo").exists, "a regular-width iPad has the pair beside Done")
+        XCTAssertLessThan(item("attach").frame.minX, item("outdent").frame.minX)
+        XCTAssertLessThan(item("indent").frame.minX, item("bold").frame.minX)
+        let undo = item("undo").frame
+        let redo = item("redo").frame
+        let bold = item("bold").frame
+        XCTAssertLessThan(redo.maxX, app.frame.maxX)
+        item("indent").swipeLeft()
+        XCTAssertLessThan(item("bold").frame.minX, bold.minX, "the row scrolled")
+        XCTAssertEqual(item("undo").frame, undo)
+        XCTAssertEqual(item("redo").frame, redo)
+    }
+
     /// PR06d: the formatting bar's block menu duplicates the caret's block, one
     /// durable command in the production open route; the duplicate is still
     /// there after a relaunch.

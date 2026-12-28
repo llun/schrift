@@ -280,8 +280,8 @@
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
   Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) —
-  style, block menu, attach, bold, italic, underline, strike, code, link, text colour,
-  background colour, outdent, indent — so it scrolls inside the editor's offered width and
+  style, block menu, attach, outdent, indent, bold, italic, underline, strike, code, link,
+  text colour, background colour — so it scrolls inside the editor's offered width and
   keeps every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
   marks a mark that is on. **Style** is the `Aa` circle that opens the style menu
   (`NativeTextStyleMenuContent`): the text `Aa` in the U/S/A letter style, `editor.format.style`
@@ -291,7 +291,8 @@
   items, their tail under **More**), drawn from `NativeInputCoordinator.slashItems` so the two
   menus cannot drift. Attach is a `Menu` of the media blocks the slash menu
   offers; the block menu opens `NativeBlockMenu` in a popover. Off the Mac, at a compact width,
-  the bar ends with **Undo** and **Redo** (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
+  **Undo** and **Redo** stay fixed at the trailing end in a capsule of their own, beside the
+  scrolling row (`editor.format.undo`/`redo`), enabled from `input.canUndo`/
   `canRedo` — the native history's own flags, observable through `NativeUndoManager` — and
   dimmed to 40% with nothing to step; Redo draws the undo arrow mirrored, since the bundled
   subset has no `redo` glyph. On a regular-width iPad the pair moves up to the navigation bar

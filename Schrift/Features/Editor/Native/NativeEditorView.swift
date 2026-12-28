@@ -1032,19 +1032,30 @@ struct NativeFormattingBar: View {
 
     /// The compact width's full-width strip, which scrolls once the buttons pass the screen edge.
     private var scrollingBar: some View {
-        ScrollView(.horizontal) { items }
-            .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: ScrollEdgeFade.self) {
-                ScrollEdgeFade(
-                    offset: $0.contentOffset.x, contentWidth: $0.contentSize.width,
-                    containerWidth: $0.containerSize.width)
-            } action: { _, fade in
-                edgeFade = fade
+        HStack(spacing: DocsSpacing.space2xs) {
+            ScrollView(.horizontal) { items }
+                .scrollIndicators(.hidden)
+                .onScrollGeometryChange(for: ScrollEdgeFade.self) {
+                    ScrollEdgeFade(
+                        offset: $0.contentOffset.x, contentWidth: $0.contentSize.width,
+                        containerWidth: $0.containerSize.width)
+                } action: { _, fade in
+                    edgeFade = fade
+                }
+                .mask { edgeFadeMask }
+                .padding(.horizontal, DocsSpacing.space2xs)
+                .padding(.vertical, DocsSpacing.space3xs)
+                .glassEffect(.regular, in: Capsule())
+            // iPhone and iPad have no menu bar or ⌘Z: a block, a table row or a whole selection
+            // deleted in one command would otherwise have no way back but the shake gesture. The
+            // pair stays put while the rest scrolls; a regular-width iPad has it beside Done.
+            if nativeHistorySurfaces(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass).bar {
+                HStack(spacing: DocsSpacing.space4xs) { history }
+                    .padding(.horizontal, DocsSpacing.space2xs)
+                    .padding(.vertical, DocsSpacing.space3xs)
+                    .glassEffect(.regular, in: Capsule())
             }
-            .mask { edgeFadeMask }
-            .padding(.horizontal, DocsSpacing.space2xs)
-            .padding(.vertical, DocsSpacing.space3xs)
-            .glassEffect(.regular, in: Capsule())
+        }
     }
 
     /// Fades the row where it goes on past the bar, so a half-shown control reads as more to scroll.
@@ -1061,7 +1072,7 @@ struct NativeFormattingBar: View {
     /// The Mac strip's height: a control (32pt on the Mac) plus 6pt above and below.
     static let macStripHeight: CGFloat = DocsSpacing.controlHeight + 12
 
-    /// The Mac strip separates the block, text, colour and indent groups; the floating bar does not.
+    /// The Mac strip separates the block, text and colour groups; the floating bar does not.
     @ViewBuilder private var groupSeparator: some View {
         if DocsPlatform.isMac {
             Divider().frame(height: DocsSpacing.spaceBase).padding(.horizontal, DocsSpacing.space3xs)
@@ -1071,7 +1082,7 @@ struct NativeFormattingBar: View {
     private var items: some View {
         HStack(spacing: DocsSpacing.space4xs) {
             style
-            // The block menu and Attach after it: they act on the block, the rest on text.
+            // The block menu, Attach and the indents after it act on the block, the rest on text.
             button(id: "block", label: loc[.native_editor_block_actions], isOn: false) {
                 showsBlockMenu = true
             } glyph: {
@@ -1082,6 +1093,12 @@ struct NativeFormattingBar: View {
                     .environment(loc)
             }
             attach
+            button(id: "outdent", label: loc[.editor_format_outdent], isOn: false, action: { input.outdent() }) {
+                MaterialSymbol(.format_indent_decrease, size: 20, scales: false)
+            }
+            button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
+                MaterialSymbol(.format_indent_increase, size: 20, scales: false)
+            }
             groupSeparator
             toggle("bold", label: .editor_format_bold) { MaterialSymbol(.format_bold, size: 20, scales: false) }
             toggle("italic", label: .editor_format_italic) {
@@ -1104,19 +1121,6 @@ struct NativeFormattingBar: View {
             }
             colors(NativeMark.backgroundColor, label: .native_editor_format_background_color) {
                 Text(verbatim: "A").padding(.horizontal, 4).background(theme.colors.brandFillSubtle)
-            }
-            groupSeparator
-            button(id: "outdent", label: loc[.editor_format_outdent], isOn: false, action: { input.outdent() }) {
-                MaterialSymbol(.format_indent_decrease, size: 20, scales: false)
-            }
-            button(id: "indent", label: loc[.editor_format_indent], isOn: false, action: { input.indent() }) {
-                MaterialSymbol(.format_indent_increase, size: 20, scales: false)
-            }
-            // iPhone and iPad have no menu bar or ⌘Z: a block, a table row or a whole selection
-            // deleted in one command would otherwise have no way back but the shake gesture. A
-            // regular-width iPad has the room to move them up beside Done instead.
-            if nativeHistorySurfaces(isMac: DocsPlatform.isMac, sizeClass: horizontalSizeClass).bar {
-                history
             }
         }
     }
