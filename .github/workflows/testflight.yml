@@ -2,7 +2,7 @@ name: TestFlight
 
 # Every merge to `main` ships a build to TestFlight, fully automatically:
 #
-#   1. compute the next Conventional-Commits version from the latest `v*` tag
+#   1. compute the next Conventional-Commits version from the latest `vX.Y.Z` tag
 #      (scripts/next-version.sh) — feat: -> minor, feat!/BREAKING -> major,
 #      anything else -> patch, so every merge bumps at least a patch;
 #   2. build a signed Release archive and upload it to TestFlight, using the
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Need full history + tags so scripts/next-version.sh can find the
-          # latest v* tag and the commits since it.
+          # latest vX.Y.Z tag and the commits since it.
           fetch-depth: 0
           # The write token is handed only to the steps that push (below), not left in
           # .git/config for everything the build runs.
@@ -83,8 +83,8 @@ jobs:
           # Without `pipefail` a failing `git tag --list` degrades silently to
           # "no tags", which reads as a never-released repo: whole-history release
           # notes, and a version that marches backwards. The tag lookup below is
-          # therefore written without a pipe at all, so it can neither swallow a
-          # git failure nor trip over SIGPIPE from an early-closing `head`.
+          # therefore piped only into a `sed` that reads to the end, so it can neither
+          # swallow a git failure nor trip over SIGPIPE from an early-closing `head`.
           set -euo pipefail
 
           version="$(bash scripts/next-version.sh)"
@@ -95,7 +95,7 @@ jobs:
           # file that fastlane reads — the (attacker-controllable) commit text
           # is never interpolated into a shell command or a $GITHUB_OUTPUT
           # heredoc, so it can't inject anything.
-          tags="$(git tag --list 'v*' --sort=-v:refname)"
+          tags="$(git tag --list 'v*' --sort=-v:refname | sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p')"
           last_tag="${tags%%$'\n'*}"
           range="${last_tag:+$last_tag..}HEAD"
           {
@@ -198,9 +198,9 @@ jobs:
           TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_GROUPS }}
 
       # Anyone signed in to GitHub can download a public repository's artifacts, so the logs
-      # are kept only to debug a failure and the signed app is never attached.
+      # are kept only for a build that did not finish and the signed app is never attached.
       - name: Upload build logs
-        if: failure()
+        if: failure() || cancelled()  # a job over its time limit is cancelled
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-output
@@ -258,7 +258,7 @@ jobs:
           BUILD_NUMBER_FOR_MAC: ${{ needs.build.outputs.build_number }}
 
       - name: Upload build logs
-        if: failure()
+        if: failure() || cancelled()  # a job over its time limit is cancelled
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-build-output
