@@ -463,10 +463,7 @@ struct NativeDocumentShellView: View {
                 knownServerSubpages: { viewModel.subpages?.isEmpty == false },
                 // A copy made from a body the server has not seen silently misses this device's
                 // edits, so hand them over first — the same two steps a conflict resolution takes.
-                flushPendingSave: {
-                    if viewModel.hasPendingNativeTitleEdit { nativeOpen.scheduleSave() }
-                    nativeOpen.flushPendingSave()
-                }))
+                flushPendingSave: { Self.flushPendingSave(viewModel, nativeOpen) }))
         _shareViewModel = State(
             initialValue: ShareViewModel(
                 client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole,
@@ -530,7 +527,10 @@ struct NativeDocumentShellView: View {
             }
             .background(theme.colors.surfacePage)
             .toast($toastMessage, bottomInset: toastBottomInset)
-            .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator) { navigate(.open($0)) }
+            .documentRowPageActions(
+                pageActions, saveCoordinator: viewModel.saveCoordinator, toastBottomInset: toastBottomInset,
+                gate: heldForOutline
+            ) { navigate(.open($0)) }
             .accessibilityHidden(presentsPagesTree)
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
@@ -556,7 +556,13 @@ struct NativeDocumentShellView: View {
             .focusedSceneValue(\.documentPresentsOverPage, hasPendingPresentation)
             .onAppear {
                 viewModel.noteEditorAppeared()
+                viewModel.saveCoordinator.openEditorFlushes[viewModel.documentID] = {
+                    [weak viewModel, weak nativeOpen] in
+                    guard let viewModel, let nativeOpen else { return }
+                    Self.flushPendingSave(viewModel, nativeOpen)
+                }
             }
+            .onDisappear { viewModel.saveCoordinator.openEditorFlushes[viewModel.documentID] = nil }
             .onChange(of: nativeSessionIdentity, initial: true) { _, _ in
                 syncNativeEditingForCurrentRoute()
             }
@@ -1477,12 +1483,18 @@ struct NativeDocumentShellView: View {
         .presentationDragIndicator(.visible)
     }
 
+    private static func flushPendingSave(_ viewModel: EditorViewModel, _ nativeOpen: NativeEditorOpen) {
+        if viewModel.hasPendingNativeTitleEdit { nativeOpen.scheduleSave() }
+        nativeOpen.flushPendingSave()
+    }
+
     private var hasPendingPresentation: Bool {
         let base =
             isPresentingShareSheet || isPresentingOptionsSheet || isPresentingPagesTree
             || documentPendingMove != nil || subpagePendingDeleteConfirmation != nil
             || drawerPendingDeleteConfirmation != nil || documentPendingUndo != nil || conflictToResolve != nil
             || isConfirmingDiscardWaitingEdits || outlineHeldNavigation.isHolding
+            || pageActions.awaitingAnswer != nil
         #if targetEnvironment(macCatalyst)
             return base || optionsPresentations.isPresentingVersionHistory || optionsPresentations.isPresentingMove
                 || optionsPresentations.isConfirmingDelete || optionsPresentations.isConfirmingDuplicate

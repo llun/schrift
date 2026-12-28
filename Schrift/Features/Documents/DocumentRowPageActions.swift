@@ -31,6 +31,8 @@ final class DocumentRowPageActions {
     fileprivate(set) var awaitingAnswer: OptionsViewModel?
     private(set) var isDuplicating = false
     fileprivate(set) var copy: Document?
+    /// False once the person opened something else while the server copied.
+    fileprivate(set) var opensCopy = true
 
     func menu(
         for document: Document, client: DocsAPIClient, serverOrigin: String,
@@ -54,38 +56,55 @@ final class DocumentRowPageActions {
                 let options = OptionsViewModel(
                     client: client, documentID: document.id, isFavorite: document.isFavorite,
                     saveCoordinator: saveCoordinator, signedInUser: signedInUser, pinRow: document,
-                    knownServerSubpages: { hasServerSubpages })
+                    knownServerSubpages: { hasServerSubpages },
+                    // The page may be open beside this list, holding edits it has not handed over.
+                    flushPendingSave: { saveCoordinator?.openEditorFlushes[document.id]?() })
                 if options.asksAboutSubpages {
                     awaitingAnswer = options
                 } else {
-                    Task { await self.duplicate(options, withDescendants: false, loc: loc) }
+                    Task {
+                        await self.duplicate(
+                            options, withDescendants: false, saveCoordinator: saveCoordinator, loc: loc)
+                    }
                 }
             })
     }
 
-    func duplicate(_ options: OptionsViewModel, withDescendants: Bool, loc: LocalizationStore) async {
+    func duplicate(
+        _ options: OptionsViewModel, withDescendants: Bool, saveCoordinator: DocumentSaveCoordinator?,
+        loc: LocalizationStore
+    ) async {
         guard !isDuplicating else { return }
         isDuplicating = true
         defer { isDuplicating = false }
+        opensCopy = true
         toastMessage = ToastMessage(loc[.options_duplicate_in_progress])
         await options.duplicate(withDescendants: withDescendants)
-        if let errorKey = options.errorKey {
-            toastMessage = ToastMessage(loc[errorKey])
+        // The copy first: `errorKey` also answers with an earlier pin of this page that failed.
+        if let duplicated = options.duplicatedDocument {
+            toastMessage = nil
+            // Here and not on screen: the list or page this began on may be gone.
+            saveCoordinator?.announceListsOutdatedByLandedSave()
+            copy = duplicated
         } else {
-            copy = options.duplicatedDocument
+            toastMessage = options.errorKey.map { ToastMessage(loc[$0]) }
         }
     }
 }
 
 extension View {
     /// The subpages question, the toast, and opening the finished copy, for a screen whose rows
-    /// offer `DocumentRowPageActions.menu`.
+    /// offer `DocumentRowPageActions.menu`. `openDocumentID` is the page open beside a list, and
+    /// `gate` holds the question while something else is presented.
     func documentRowPageActions(
-        _ actions: DocumentRowPageActions, saveCoordinator: DocumentSaveCoordinator?,
+        _ actions: DocumentRowPageActions, saveCoordinator: DocumentSaveCoordinator?, openDocumentID: UUID? = nil,
+        toastBottomInset: CGFloat = 0, gate: @escaping (Binding<Bool>) -> Binding<Bool> = { $0 },
         onOpen: @escaping (Document) -> Void
     ) -> some View {
         modifier(
-            DocumentRowPageActionsPresenter(actions: actions, saveCoordinator: saveCoordinator, onOpen: onOpen))
+            DocumentRowPageActionsPresenter(
+                actions: actions, saveCoordinator: saveCoordinator, openDocumentID: openDocumentID,
+                toastBottomInset: toastBottomInset, gate: gate, onOpen: onOpen))
     }
 }
 
@@ -93,6 +112,9 @@ private struct DocumentRowPageActionsPresenter: ViewModifier {
     @Environment(LocalizationStore.self) private var loc
     @Bindable var actions: DocumentRowPageActions
     let saveCoordinator: DocumentSaveCoordinator?
+    let openDocumentID: UUID?
+    let toastBottomInset: CGFloat
+    let gate: (Binding<Bool>) -> Binding<Bool>
     let onOpen: (Document) -> Void
     @State private var isOnScreen = false
 
@@ -100,8 +122,9 @@ private struct DocumentRowPageActionsPresenter: ViewModifier {
         content
             .alert(
                 loc[.options_duplicate_confirm_title],
-                isPresented: Binding(
-                    get: { actions.awaitingAnswer != nil }, set: { if !$0 { actions.awaitingAnswer = nil } }),
+                isPresented: gate(
+                    Binding(
+                        get: { actions.awaitingAnswer != nil }, set: { if !$0 { actions.awaitingAnswer = nil } })),
                 presenting: actions.awaitingAnswer
             ) { options in
                 Button(loc[.options_duplicate_with_subpages]) { duplicate(options, withDescendants: true) }
@@ -110,20 +133,21 @@ private struct DocumentRowPageActionsPresenter: ViewModifier {
             } message: { _ in
                 Text(loc[.options_duplicate_confirm_message])
             }
-            .toast($actions.toastMessage)
+            .toast($actions.toastMessage, bottomInset: toastBottomInset)
             .onAppear { isOnScreen = true }
             .onDisappear { isOnScreen = false }
+            .onChange(of: openDocumentID) { _, _ in actions.opensCopy = false }
             .onChange(of: actions.copy) { _, copy in
                 guard let copy else { return }
                 actions.copy = nil
-                actions.toastMessage = nil
-                saveCoordinator?.announceListsOutdatedByLandedSave()
-                // The person may have opened something else while the server copied.
-                if isOnScreen { onOpen(copy) }
+                if isOnScreen, actions.opensCopy { onOpen(copy) }
             }
     }
 
     private func duplicate(_ options: OptionsViewModel, withDescendants: Bool) {
-        Task { await actions.duplicate(options, withDescendants: withDescendants, loc: loc) }
+        Task {
+            await actions.duplicate(
+                options, withDescendants: withDescendants, saveCoordinator: saveCoordinator, loc: loc)
+        }
     }
 }

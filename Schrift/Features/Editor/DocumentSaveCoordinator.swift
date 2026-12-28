@@ -304,6 +304,9 @@ final class DocumentSaveCoordinator {
     /// Test seam: that the pruning really prunes.
     var listsOutdatedObserverCountForTesting: Int { listsOutdatedObservers.count }
 
+    /// How each page on screen hands over edits it still holds, for a copy started outside its editor.
+    var openEditorFlushes: [UUID: @MainActor () -> Void] = [:]
+
     func announceListsOutdatedByLandedSave() {
         listsOutdatedObservers = listsOutdatedObservers.filter { $0.value.owner != nil }
         // A snapshot: a handler may re-enter this coordinator, and one that registered or dropped

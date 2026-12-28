@@ -47,6 +47,7 @@ final class OptionsDuplicateTests: XCTestCase {
         let coordinator: DocumentSaveCoordinator
         let drafts: PendingDraftStore
         let viewModel: OptionsViewModel
+        let signedIn: SignedInUserStore
     }
 
     /// Every store on this test's own suite, so nothing lands in the shared domain and a later
@@ -75,7 +76,8 @@ final class OptionsDuplicateTests: XCTestCase {
         let viewModel = OptionsViewModel(
             client: client, documentID: documentID, isFavorite: false, saveCoordinator: coordinator,
             signedInUser: signedIn, pinRow: pinRow)
-        return Environment(client: client, coordinator: coordinator, drafts: drafts, viewModel: viewModel)
+        return Environment(
+            client: client, coordinator: coordinator, drafts: drafts, viewModel: viewModel, signedIn: signedIn)
     }
 
     private func row(numchild: Int, duplicate: Bool = true) -> Document {
@@ -98,6 +100,36 @@ final class OptionsDuplicateTests: XCTestCase {
             return .init(statusCode: 201, headers: [:], body: body, error: nil, releasedBy: gate)
         }
         return recorder
+    }
+
+    /// From a list, beside the page's own editor: that editor hands over its edits first, the lists
+    /// hear of the copy, and an earlier pin that failed does not stand in for the answer.
+    func testARowsDuplicateFlushesTheOpenPageAndIsNotAnEarlierPinsFailure() async {
+        let env = makeEnvironment(pinRow: row(numchild: 0))
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 403, headers: [:], body: Data(), error: nil) }
+        XCTAssertTrue(
+            env.coordinator.pins.queue(
+                documentID: documentID, isPinned: true, row: row(numchild: 0), ownerUserID: signedInUserID))
+        await env.coordinator.pins.sync(isBlocked: { _ in false })
+        XCTAssertNotNil(env.viewModel.errorKey)
+        _ = stubCopy()
+        var flushes = 0
+        var announcements = 0
+        env.coordinator.openEditorFlushes[documentID] = { flushes += 1 }
+        env.coordinator.observeListsOutdatedByLandedSave(self) { announcements += 1 }
+
+        let actions = DocumentRowPageActions()
+        actions.menu(
+            for: row(numchild: 0), client: env.client, serverOrigin: "https://docs.example.org",
+            saveCoordinator: env.coordinator, signedInUser: env.signedIn, availability: OnlineAvailability(),
+            hasServerSubpages: false, loc: LocalizationStore()
+        ).last?.handler()
+        await waitUntil { actions.copy != nil }
+
+        XCTAssertEqual(actions.copy?.id, copyID)
+        XCTAssertNil(actions.toastMessage)
+        XCTAssertEqual(flushes, 1)
+        XCTAssertGreaterThan(announcements, 0)
     }
 
     /// The copy opens for reading, so the caller only needs the row the server answered with.

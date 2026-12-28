@@ -288,7 +288,10 @@ struct SharedScreen: View {
         ) { document in
             Task { await viewModel.deleteDocument(document) }
         }
-        .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator, onOpen: onOpenDocument)
+        .documentRowPageActions(
+            pageActions, saveCoordinator: viewModel.saveCoordinator, openDocumentID: selectedDocumentID,
+            onOpen: onOpenDocument
+        )
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,

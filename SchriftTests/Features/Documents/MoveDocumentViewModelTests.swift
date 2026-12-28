@@ -1058,6 +1058,41 @@ final class MoveDocumentViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID])
     }
 
+    /// A row from a search made before an earlier move still says where the page used to be.
+    func testARowFromBeforeAnEarlierMoveTakesThePagesPlaceFromTheServer() async {
+        let moved = Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001")
+        let below = Self.entry(id: subpageID, title: "Below", depth: 3, path: "000100010001")
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, path: "0001")
+        stubMoveSheet(list: [root], searches: ["q": [below, root]], documentBody: moved)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 1, path: "0009"))
+        await viewModel.loadDestinations()
+        XCTAssertTrue(viewModel.offersHome, "it is a subpage now")
+
+        viewModel.query = "q"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID])
+    }
+
+    func testClearingAFailedSearchKeepsTheErrorOfAFailedList() async {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 1, path: "0001"))
+        await viewModel.loadDestinations()
+        viewModel.query = "deep"
+        await viewModel.search()
+        viewModel.query = ""
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.errorKey, .move_error_load)
+        XCTAssertFalse(viewModel.isEmpty)
+
+        stubMoveSheet(list: [Self.entry(id: rootID, title: "Root", depth: 1, path: "0002")])
+        await viewModel.retryFailedLoad()
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+    }
+
     func testOfflineSendsNothing() async {
         let log = RequestRecorder()
         let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")

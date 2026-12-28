@@ -117,7 +117,7 @@ final class MoveDocumentViewModel {
     var offersHome: Bool {
         if isLocalDocument { return saveCoordinator?.pendingCreateParentID(forLocalID: documentID) != nil }
         guard hasLoaded, siblingRootID != nil else { return false }
-        guard let depth = row?.depth ?? resolvedDepth else { return true }
+        guard let depth = resolvedDepth ?? row?.depth else { return true }
         return depth > 1
     }
 
@@ -135,8 +135,8 @@ final class MoveDocumentViewModel {
         cursor.state(isOffline: isOffline)
     }
 
-    /// The depth learned from the destinations fetch, for a caller that had no row to read it
-    /// from: a document listed among the roots is a root.
+    /// The depth learned from this load, over the row's: the row may be from before an earlier
+    /// move, and some callers have none.
     private var resolvedDepth: Int?
 
     /// A root to file this document beside, which is what a move to Home is. Not one of
@@ -158,7 +158,7 @@ final class MoveDocumentViewModel {
     /// The moved document's materialised path, once something in this load has named it.
     private var movedPath: String?
     /// Which load the sheet's Try again repeats. A refused move is not one of these.
-    private var loadFailure: LoadFailure?
+    private var loadFailures: Set<LoadFailure> = []
     private var searchGeneration = 0
     /// False until the search in flight, if any, has landed. The empty state waits on it.
     private var searchDidLand = false
@@ -166,7 +166,7 @@ final class MoveDocumentViewModel {
     /// Parent id `treeRows` hangs the roots on. Not a document.
     private static let treeRoot = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
 
-    private enum LoadFailure: Equatable {
+    private enum LoadFailure: Hashable {
         case destinations
         case level(UUID)
         case search
@@ -201,9 +201,11 @@ final class MoveDocumentViewModel {
     }
 
     func loadDestinations() async {
-        errorKey = nil
+        // The search's own failure stays: loading the tree again does not answer it.
+        loadFailures.formIntersection([.search])
+        errorKey = loadFailures.isEmpty ? nil : .move_error_load
         errorDetail = nil
-        loadFailure = nil
+        resolvedDepth = nil
         isLoading = true
         loadGeneration += 1
         let generation = loadGeneration
@@ -291,14 +293,12 @@ final class MoveDocumentViewModel {
 
     /// The sheet's Try again. A refused move is retried by picking another row, not here.
     func retryFailedLoad() async {
-        switch loadFailure {
-        case .search:
-            await search()
-        case .level(let parentID):
+        let failures = loadFailures
+        if failures.isEmpty || failures.contains(.destinations) { await loadDestinations() }
+        for case .level(let parentID) in failures where !failures.contains(.destinations) {
             await loadChildren(of: parentID)
-        case .destinations, nil:
-            await loadDestinations()
         }
+        if failures.contains(.search) { await search() }
     }
 
     /// Search hits, after a short pause, newest query wins. Offline filters the local rows and
@@ -311,7 +311,7 @@ final class MoveDocumentViewModel {
             searchResults = []
             searchDidLand = false
             isSearchLoading = false
-            if loadFailure == .search { clearLoadError(.search) }
+            clearLoadError(.search)
             return
         }
         guard !isOffline else {
@@ -320,7 +320,7 @@ final class MoveDocumentViewModel {
             isSearchLoading = false
             return
         }
-        if loadFailure == .search { clearLoadError(.search) }
+        clearLoadError(.search)
         isSearchLoading = true
         searchDidLand = false
         defer { if generation == searchGeneration { isSearchLoading = false } }
@@ -393,13 +393,13 @@ final class MoveDocumentViewModel {
     private func noteMovedDocument(in results: [Document]) {
         guard let mine = results.first(where: { $0.id == documentID }) else { return }
         resolvedDepth = mine.depth
-        if row == nil { movedPath = mine.path }
+        movedPath = mine.path
     }
 
-    /// No row and not in the list: one read for the path and the depth. A failure changes
-    /// nothing — the server still refuses a move into the subtree.
+    /// Not in the list: one read for the path and the depth, since a row can predate an earlier
+    /// move. A failure keeps the row's — the server still refuses a move into the subtree.
     private func resolveMovedDocument(generation: Int) async {
-        guard row == nil, !isLocalDocument, knownMovedPath == nil else { return }
+        guard !isLocalDocument, resolvedDepth == nil else { return }
         let fetched: Document
         do {
             fetched = try await client.document(documentID: documentID)
@@ -408,7 +408,8 @@ final class MoveDocumentViewModel {
         }
         guard generation == loadGeneration else { return }
         movedPath = fetched.path
-        if resolvedDepth == nil { resolvedDepth = fetched.depth }
+        resolvedDepth = fetched.depth
+        searchResults = searchResults.filter(canChoose)
     }
 
     private func loadChildren(of parentID: UUID) async {
@@ -421,7 +422,7 @@ final class MoveDocumentViewModel {
             guard generation == loadGeneration else { return }
             levels[parentID] = children.filter(showsInTree)
             expanded.insert(parentID)
-            if loadFailure == .level(parentID) { clearLoadError(.level(parentID)) }
+            clearLoadError(.level(parentID))
         } catch {
             guard generation == loadGeneration else { return }
             expanded.remove(parentID)
@@ -431,14 +432,13 @@ final class MoveDocumentViewModel {
 
     private func noteLoadFailure(_ failure: LoadFailure) {
         errorKey = .move_error_load
-        loadFailure = failure
+        loadFailures.insert(failure)
     }
 
-    /// Drops a load error only when it is the one `failure` names. A refused move stays.
+    /// Drops the load error once no load is still failed. A refused move stays.
     private func clearLoadError(_ failure: LoadFailure) {
-        guard loadFailure == failure else { return }
-        loadFailure = nil
-        if errorKey == .move_error_load { errorKey = nil }
+        guard loadFailures.remove(failure) != nil else { return }
+        if loadFailures.isEmpty, errorKey == .move_error_load { errorKey = nil }
     }
 
     private func titleMatches(_ document: Document, query: String) -> Bool {

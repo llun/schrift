@@ -208,7 +208,10 @@ struct DocumentListView: View {
         // `.sheet(item:)` keys the picker to the row it was opened from; `MoveDocumentSheet`
         // owns the view model in `@State` so a re-render of this list cannot swap it out from
         // under an open sheet.
-        .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator, onOpen: onSelect)
+        .documentRowPageActions(
+            pageActions, saveCoordinator: viewModel.saveCoordinator, openDocumentID: selectedDocumentID,
+            onOpen: onSelect
+        )
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,

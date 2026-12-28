@@ -158,7 +158,11 @@ struct MoveDocumentSheetView: View {
         }
         .background(theme.colors.surfacePage)
         .presentationBackground(theme.colors.surfacePage)
-        .task { await viewModel.loadDestinations() }
+        .task {
+            // The page's own Options keeps this model between openings.
+            viewModel.query = ""
+            await viewModel.loadDestinations()
+        }
         .task(id: viewModel.query) { await viewModel.search() }
     }
 
