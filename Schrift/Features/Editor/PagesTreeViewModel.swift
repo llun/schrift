@@ -568,8 +568,14 @@ final class PagesTreeViewModel {
         let mutation = mutations[parentID] ?? 0
         let pinRevision = saveCoordinator?.pins.revision ?? -1
         let pinOwner = signedInUser.userID
+        let session = signedInUser.session
         do {
             let fetched = try await client.listChildren(documentID: parentID)
+            // Another account signed in meanwhile: this level is asked for again, as that account.
+            guard session.ownsList(now: signedInUser.session) else {
+                pendingReloads.insert(parentID)
+                return
+            }
             // A create landed while this was in flight, so this snapshot
             // predates the new child: dropping it keeps the child on screen.
             guard mutation == mutations[parentID] ?? 0 else { return }

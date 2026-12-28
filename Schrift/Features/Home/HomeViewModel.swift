@@ -801,6 +801,7 @@ final class HomeViewModel {
             let isCurrent = {
                 generation == self.searchGeneration
                     && self.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed
+                    && searchSession.ownsList(now: self.signedInUser.session)
             }
             // All or nothing, as for Recent: cut short, the rows already shown stay as they were.
             guard

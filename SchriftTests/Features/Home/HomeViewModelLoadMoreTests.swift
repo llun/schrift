@@ -821,6 +821,31 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
             recorder.count(ofMethod: "GET", urlContaining: "documents/search/?q=Road%20map&page=2"), 1)
     }
 
+    func testAnAccountChangeDuringAnInlineSearchDropsItsRows() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        let empty = Self.emptyFixture
+        stub(
+            recents: { _ in ok(empty) },
+            search: { _ in
+                .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture([1, 2], hasNext: false), error: nil,
+                    releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel()
+        viewModel.searchQuery = "Road map"
+
+        let late = Task { await viewModel.search() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "documents/search/") == 1 }
+        signedIn.clear()
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(viewModel.searchResults.count, 0)
+        XCTAssertFalse(viewModel.isSearching)
+    }
+
     /// Going offline replaces the server's rows with this device's: no Load more is left over
     /// them for the old server query's next page.
     func testOfflineSearchLeavesNoServerPageToLoad() async {
