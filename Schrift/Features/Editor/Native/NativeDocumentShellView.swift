@@ -1407,6 +1407,8 @@ struct NativeDocumentShellView: View {
                 viewModel: optionsViewModel,
                 availability: viewModel.availability,
                 onDeleted: handleOptionsDeleted,
+                title: viewModel.title,
+                onRestored: showRestoredVersion,
                 onDuplicated: openCopy,
                 onError: { errorKey in toastMessage = ToastMessage(loc[errorKey]) },
                 gate: heldForOutline)
@@ -1420,6 +1422,13 @@ struct NativeDocumentShellView: View {
     private func openCopy(_ document: Document) {
         viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
         navigate(.open(document))
+    }
+
+    /// The server has undone the later edits: read the page again, and its row in every list.
+    private func showRestoredVersion() {
+        nativeOpen.showRestoredVersion(viewModel: viewModel, isOffline: isOffline)
+        viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
+        toastMessage = ToastMessage(loc[.versions_restored])
     }
 
     private func handleOptionsDeleted(_ queued: Bool) {
@@ -1478,6 +1487,8 @@ struct NativeDocumentShellView: View {
             availability: viewModel.availability,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
             onDuplicated: openCopy,
+            title: viewModel.title,
+            onVersionRestored: showRestoredVersion,
             onShare: { pendingShareAfterOptions = true },
             onOutline: canOpenOutline ? { pendingOutlineAfterOptions = true } : nil,
             onFind: canOpenOutline ? { pendingFindAfterOptions = true } : nil,

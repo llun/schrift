@@ -107,7 +107,7 @@ Packages/SchriftCore/    local Swift package — the app's UI-free core (module 
     │                    per locale)
     ├── Networking/      actor DocsAPIClient + per-feature endpoint extensions
     │                    (incl. AttachmentEndpoints: multipart upload + media-check;
-    │                    VersionEndpoints: read-only version list;
+    │                    PageHistoryEndpoints: a page's versions and restore;
     │                    CollaborationYDocEndpoints: ContentSaveRoute + the Docs 6
     │                    collaboration-server body save), Codable models,
     │                    DocsAPIError, CSRF, ConnectivityMonitor (NWPathMonitor →

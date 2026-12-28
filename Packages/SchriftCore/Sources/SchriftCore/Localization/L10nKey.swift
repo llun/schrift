@@ -396,14 +396,19 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_link_save = "editor.link.save"  // "Save"
     case editor_link_add = "editor.link.add"  // "Add"
 
-    // Editor - version history (VersionHistorySheetView). Read-only: no
-    // in-app restore, hence "Restore on the web" rather than a "Restore" pill.
+    // Editor - version history (VersionHistorySheetView)
     case versions_title = "versions.title"  // "Version history"
     case versions_current = "versions.current"  // "Current version"
-    case versions_restore_web = "versions.restore_web"  // "Restore on the web"
     case versions_error = "versions.error"  // "Couldn't load versions. Please try again."
     case versions_empty = "versions.empty"  // "No earlier versions yet."
-    case versions_web_only = "versions.web_only"  // "This server keeps version history on the web."
+    case versions_restore_confirm_title = "versions.restore_confirm_title"  // "Restore this version?"
+    case versions_restore_confirm_message = "versions.restore_confirm_message"  // "The page goes back to how it was then. What was written since stays in the history."
+    case versions_restored = "versions.restored"  // "Version restored"
+    case versions_error_open = "versions.error_open"  // "Couldn't open this version. Please try again."
+    case versions_error_restore = "versions.error_restore"  // "Couldn't restore this version. Please try again."
+    case versions_error_restore_unsaved = "versions.error_restore_unsaved"  // "Your latest changes are still being saved. Try again in a moment."
+    case versions_author_you = "versions.author_you"  // "You"
+    case versions_author_other = "versions.author_other"  // "Someone else"
 
     // Editor - inline image (MarkdownImageView). The image alt text and the
     // image's host are document content and are never localized; these are the

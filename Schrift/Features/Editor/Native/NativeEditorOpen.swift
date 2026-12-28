@@ -760,6 +760,17 @@ final class NativeEditorOpen {
         }
     }
 
+    /// The server put an old version back. A page open for typing merges it in, keeping its cursor;
+    /// one that is only shown is read again.
+    func showRestoredVersion(viewModel: EditorViewModel, isOffline: Bool) {
+        if case .native(let session) = route, session.scope != nil {
+            refreshInBackground(viewModel: viewModel, isOffline: isOffline)
+        } else {
+            reopen(
+                viewModel: viewModel, isOffline: isOffline, canUpdate: rowCanUpdate, canMention: rowCanMention)
+        }
+    }
+
     /// Coming back online: a cached read-only page or the retryable error reopens natively.
     /// Called from `EditorView`'s connectivity and reachability observers; a no-op on any other
     /// route, so the two observers cannot double-open.

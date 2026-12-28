@@ -17,6 +17,13 @@ public struct ServerConfig: Codable, Equatable, Sendable {
     /// it does not advertise one.
     public let trashbinCutoffDays: Int?
 
+    /// The backend's `COLLABORATION_VERSION_GRANULARITY_MS`: edits closer together than this are one
+    /// version. Nil when it does not advertise one.
+    let collaborationVersionGranularityMs: Int?
+
+    /// How close edits are when they make one version of a page: the web app's own default.
+    var versionGranularity: Int { collaborationVersionGranularityMs.flatMap { $0 > 0 ? $0 : nil } ?? 60_000 }
+
     /// The Docs default when a deployment does not advertise `DOCUMENT_IMAGE_MAX_SIZE`.
     public static let defaultDocumentImageMaxSize = 10 * 1024 * 1024
 
@@ -71,12 +78,13 @@ public struct ServerConfig: Codable, Equatable, Sendable {
 
     init(
         releaseVersion: String? = nil, collaborationWsUrl: String? = nil, documentImageMaxSize: Int? = nil,
-        trashbinCutoffDays: Int? = nil
+        trashbinCutoffDays: Int? = nil, collaborationVersionGranularityMs: Int? = nil
     ) {
         self.releaseVersion = releaseVersion
         self.collaborationWsUrl = collaborationWsUrl
         self.documentImageMaxSize = documentImageMaxSize
         self.trashbinCutoffDays = trashbinCutoffDays
+        self.collaborationVersionGranularityMs = collaborationVersionGranularityMs
     }
 }
 

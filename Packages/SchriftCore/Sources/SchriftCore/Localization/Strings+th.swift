@@ -332,7 +332,6 @@ enum Strings_th {
         // Editor - version history
         .versions_title: "ประวัติเวอร์ชัน",
         .versions_current: "เวอร์ชันปัจจุบัน",
-        .versions_restore_web: "กู้คืนบนเว็บ",
         .versions_error: "โหลดเวอร์ชันไม่ได้ โปรดลองอีกครั้ง",
         .versions_empty: "ยังไม่มีเวอร์ชันก่อนหน้า",
 
@@ -592,7 +591,6 @@ enum Strings_th {
             "ใช้ทั่วทั้ง Schrift ทั้งโทนสีสว่างและสีมืด เอกสารและไฟล์ส่งออกของคุณยังคงเหมือนเดิม",
         .theme_specimen_title: "บันทึกการประชุม",
         .theme_specimen_chip: "แผนงาน",
-        .versions_web_only: "เซิร์ฟเวอร์นี้เก็บประวัติเวอร์ชันไว้บนเว็บ",
         .native_editor_input_busy:
             "ยังกำลังบันทึกข้อความที่พิมพ์ก่อนหน้า ลองกดปุ่มนั้นอีกครั้งในอีกสักครู่",
         .profile_native_editor_diagnostics: "คัดลอกข้อมูลวินิจฉัยตัวแก้ไข",

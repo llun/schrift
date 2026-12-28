@@ -343,7 +343,6 @@ enum Strings_de {
         // Editor - version history
         .versions_title: "Versionsverlauf",
         .versions_current: "Aktuelle Version",
-        .versions_restore_web: "Im Web wiederherstellen",
         .versions_error: "Versionen konnten nicht geladen werden. Bitte versuche es erneut.",
         .versions_empty: "Noch keine früheren Versionen.",
 
@@ -613,7 +612,6 @@ enum Strings_de {
             "Gilt in ganz Schrift, mit heller und dunkler Palette. Deine Dokumente und Exporte bleiben unverändert.",
         .theme_specimen_title: "Besprechungsnotizen",
         .theme_specimen_chip: "Roadmap",
-        .versions_web_only: "Dieser Server speichert den Versionsverlauf im Web.",
         .native_editor_input_busy:
             "Vorherige Eingabe wird noch gespeichert. Drücke diese Taste gleich noch einmal.",
         .profile_native_editor_diagnostics: "Editor-Diagnose kopieren",

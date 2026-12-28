@@ -348,7 +348,6 @@ enum Strings_sl {
         // Editor - version history
         .versions_title: "Zgodovina različic",
         .versions_current: "Trenutna različica",
-        .versions_restore_web: "Obnovi na spletu",
         .versions_error: "Različic ni bilo mogoče naložiti. Poskusite znova.",
         .versions_empty: "Še ni starejših različic.",
 
@@ -615,7 +614,6 @@ enum Strings_sl {
             "Velja po celotnem Schriftu, v svetli in temni paleti. Vaši dokumenti in izvozi ostanejo enaki.",
         .theme_specimen_title: "Zapiski s sestanka",
         .theme_specimen_chip: "Načrt",
-        .versions_web_only: "Ta strežnik hrani zgodovino različic na spletu.",
         .native_editor_input_busy: "Prejšnje tipkanje se še shranjuje. Poskusite to tipko čez trenutek.",
         .profile_native_editor_diagnostics: "Kopiraj diagnostiko urejevalnika",
         .toast_diagnostics_copied: "Diagnostika kopirana",

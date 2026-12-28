@@ -339,7 +339,6 @@ enum Strings_pt {
         // Editor - version history
         .versions_title: "Histórico de versões",
         .versions_current: "Versão atual",
-        .versions_restore_web: "Restaurar na web",
         .versions_error: "Não foi possível carregar as versões. Tente novamente.",
         .versions_empty: "Ainda não há versões anteriores.",
 
@@ -607,7 +606,6 @@ enum Strings_pt {
             "Aplica-se a todo o Schrift, com paletas claras e escuras. Os seus documentos e exportações mantêm-se iguais.",
         .theme_specimen_title: "Notas de reunião",
         .theme_specimen_chip: "Roteiro",
-        .versions_web_only: "Este servidor guarda o histórico de versões na web.",
         .native_editor_input_busy: "Ainda a guardar o que escreveu antes. Tente essa tecla novamente daqui a pouco.",
         .profile_native_editor_diagnostics: "Copiar diagnósticos do editor",
         .toast_diagnostics_copied: "Diagnósticos copiados",

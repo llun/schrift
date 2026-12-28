@@ -5,87 +5,180 @@ import XCTest
 
 @MainActor
 final class VersionHistoryViewModelTests: XCTestCase {
-    private let baseURL = URL(string: "https://docs.example.org/api/v1.0/")!
-    private let documentID = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
+    private let documentID = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+    private let me = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+    private let ana = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+    private let old = PageVersion(from: 1000, to: 1200, authors: [])
+    private var directories: [URL] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
+        for directory in directories { try? FileManager.default.removeItem(at: directory) }
+        directories.removeAll()
         MockURLProtocol.reset()
-        super.tearDown()
+        try await super.tearDown()
     }
 
-    private func makeViewModel() -> VersionHistoryViewModel {
-        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
-        return VersionHistoryViewModel(client: client, documentID: documentID)
+    private struct Environment {
+        let viewModel: VersionHistoryViewModel
+        let coordinator: DocumentSaveCoordinator
+        let drafts: PendingDraftStore
+        let requests: RequestRecorder
     }
 
-    /// Two versions an hour apart read alike as "2 mo. ago"; the time is what tells them apart.
-    func testARowNamesTheDayAndTimeOfItsVersion() throws {
-        func title(_ iso: String) throws -> String {
-            versionRowTitle(
-                DocumentVersion(id: iso, lastModified: try Date(iso, strategy: .iso8601), isCurrent: false),
-                locale: Locale(identifier: "en_US"))
+    /// A Docs 6 server: `answers` by the last word of the route before `/v1/`, or by path suffix.
+    private func makeEnvironment(_ answers: [String: (Int, String)] = [:]) -> Environment {
+        let requests = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            requests.record(request)
+            let path = request.url!.path + "/"
+            let json = ["Content-Type": "application/json"]
+            for (key, answer) in answers where path.contains("/\(key)/") {
+                return .init(statusCode: answer.0, headers: json, body: Data(answer.1.utf8), error: nil)
+            }
+            let isConfig = path.hasSuffix("/config/")
+            return .init(
+                statusCode: isConfig ? 200 : 500, headers: json,
+                body: Data(#"{"RELEASE_VERSION":"6.2.0"}"#.utf8), error: nil)
         }
-        let earlier = try title("2026-07-11T14:32:00Z")
-        XCTAssertTrue(earlier.contains("2026"))
-        XCTAssertTrue(earlier.contains(":32"))
-        XCTAssertNotEqual(earlier, try title("2026-07-11T15:32:00Z"))
+        let client = DocsAPIClient(
+            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let defaults = InMemoryUserDefaults()
+        let drafts = PendingDraftStore(userDefaults: defaults, serverOrigin: "https://docs.example.org")
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VersionHistoryViewModelTests.\(UUID().uuidString)", isDirectory: true)
+        directories.append(directory)
+        let coordinator = DocumentSaveCoordinator(
+            client: client, draftStore: drafts,
+            replicaStore: ReplicaStore(
+                directory: directory, ownershipStore: ReplicaOwnershipStore(userDefaults: defaults)),
+            createStore: PendingDocumentCreateStore(userDefaults: defaults),
+            deleteStore: PendingDocumentDeleteStore(userDefaults: defaults),
+            listCache: DocumentCacheStore(userDefaults: defaults),
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(me)
+        return Environment(
+            viewModel: VersionHistoryViewModel(
+                client: client, documentID: documentID, saveCoordinator: coordinator, signedInUser: signedIn),
+            coordinator: coordinator, drafts: drafts, requests: requests)
     }
 
-    func testLoadSuccessPopulatesVersionsAndClearsError() async {
-        let responseBody = #"""
-            {"versions":[{"version_id":"v1","last_modified":"2026-07-11T15:04:00Z","is_current":true},{"version_id":"v2","last_modified":"2026-07-11T14:32:00Z"}]}
-            """#.data(using: .utf8)!
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: responseBody, error: nil) }
-        let viewModel = makeViewModel()
+    private func authors(_ version: PageVersion, _ viewModel: VersionHistoryViewModel) -> String? {
+        viewModel.authors(of: version, you: "You", someoneElse: "Someone else", locale: Locale(identifier: "en_US"))
+    }
+
+    func testLoadListsTheVersionsAndNamesWhoTheServerNames() async throws {
+        let activity = """
+            {"activity":[{"from":100,"to":200,"by":"\(me)"},{"from":150,"to":300,"by":"\(ana)"},
+            {"from":900000,"to":900100,"by":"anonymous"}]}
+            """
+        let accesses = """
+            [{"id":"\(UUID())","user":{"id":"\(ana)","full_name":"Ana Lima"},"team":"","role":"editor"}]
+            """
+        let viewModel = makeEnvironment(["activity": (200, activity), "accesses": (200, accesses)]).viewModel
 
         await viewModel.load()
 
-        XCTAssertEqual(viewModel.versions.count, 2)
         XCTAssertNil(viewModel.errorKey)
         XCTAssertFalse(viewModel.isLoading)
+        XCTAssertEqual(viewModel.versions.map(\.to), [900_100, 300])
+        XCTAssertEqual(viewModel.versions.map { authors($0, viewModel) }, ["Someone else", "You and Ana Lima"])
     }
 
-    func testLoadFailureSetsErrorKeyAndLeavesVersionsEmpty() async {
-        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
-        let viewModel = makeViewModel()
-
+    func testNamesAreLeftOutWhenTheServerGivesNone() async {
+        let viewModel = makeEnvironment(["activity": (200, #"{"activity":[{"from":1,"to":2,"by":null}]}"#)]).viewModel
         await viewModel.load()
+        XCTAssertEqual(viewModel.versions.count, 1)
+        XCTAssertNil(authors(viewModel.versions[0], viewModel))
+    }
 
+    func testAFailedLoadSaysSo() async {
+        let viewModel = makeEnvironment().viewModel
+        await viewModel.load()
         XCTAssertTrue(viewModel.versions.isEmpty)
         XCTAssertEqual(viewModel.errorKey, .versions_error)
         XCTAssertFalse(viewModel.isLoading)
     }
 
-    /// Docs 6 removed the versions route (Django's HTML 404): that is not a failure to show
-    /// in red, it is "history lives on the web", where the sheet's restore row already leads.
-    func testAMissingVersionsRouteSaysHistoryIsOnTheWebInsteadOfAnError() async {
-        MockURLProtocol.stubHandler = { _ in
-            .init(
-                statusCode: 404, headers: ["Content-Type": "text/html; charset=utf-8"],
-                body: Data("<html><body>Not Found</body></html>".utf8), error: nil)
-        }
-        let viewModel = makeViewModel()
-
-        await viewModel.load()
-
-        XCTAssertTrue(viewModel.isHistoryOnWebOnly)
+    func testOpeningAVersionShowsItsText() async throws {
+        let state = try XCTUnwrap(BlockNoteTableCaptures.fixtures.first?.update)
+        let viewModel = makeEnvironment(["changeset": (200, #"{"ydoc":"\#(state)"}"#)]).viewModel
+        await viewModel.open(old)
         XCTAssertNil(viewModel.errorKey)
-        XCTAssertTrue(viewModel.versions.isEmpty)
-        XCTAssertFalse(viewModel.isLoading)
+        XCTAssertEqual(viewModel.opened?.version, old)
+        XCTAssertNil(viewModel.opened?.session.input, "an old version is only read")
+        XCTAssertFalse(try XCTUnwrap(viewModel.opened).session.surface.blocks.isEmpty)
     }
 
-    /// A JSON 404 is about the document, not the route, so it stays an ordinary error.
-    func testADocumentNotFoundIsStillAnError() async {
-        MockURLProtocol.stubHandler = { _ in
-            .init(
-                statusCode: 404, headers: ["Content-Type": "application/json"],
-                body: Data(#"{"detail":"Not found."}"#.utf8), error: nil)
+    func testAVersionThatCannotBeReadIsNotOpened() async {
+        let viewModel = makeEnvironment(["changeset": (200, #"{"ydoc":null}"#)]).viewModel
+        await viewModel.open(old)
+        XCTAssertNil(viewModel.opened)
+        XCTAssertNil(viewModel.openingID)
+        XCTAssertEqual(viewModel.errorKey, .versions_error_open)
+    }
+
+    func testRestoreHandsOverOpenEditsFirst() async {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        var flushedAfter: Int?
+        let owner = NSObject()
+        environment.coordinator.registerOpenEditor(documentID, owner: owner) {
+            flushedAfter = environment.requests.urls.count
         }
-        let viewModel = makeViewModel()
 
-        await viewModel.load()
+        let restored = await environment.viewModel.restore(old)
 
-        XCTAssertFalse(viewModel.isHistoryOnWebOnly)
-        XCTAssertEqual(viewModel.errorKey, .versions_error)
+        XCTAssertTrue(restored)
+        XCTAssertNil(environment.viewModel.restoreErrorKey)
+        XCTAssertEqual(flushedAfter, 0)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 1)
+    }
+
+    /// Text sent after the server went back would land on top of the restored page.
+    func testRestoreIsRefusedWhileEditsAreNotOnTheServer() async {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        environment.drafts.save(
+            PendingDraft(
+                documentID: documentID, title: "Plan", markdown: "typed", updatedAt: .now, ownerUserID: me,
+                serverOrigin: "https://docs.example.org"))
+
+        let restored = await environment.viewModel.restore(old)
+
+        XCTAssertFalse(restored)
+        XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore_unsaved)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
+    }
+
+    func testARefusedRestoreSaysSoAndCanBeTriedAgain() async {
+        let environment = makeEnvironment(["rollback": (403, #"{"detail":"no"}"#)])
+        let restored = await environment.viewModel.restore(old)
+        XCTAssertFalse(restored)
+        XCTAssertFalse(environment.viewModel.isRestoring)
+        XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore)
+    }
+
+    func testDaysAreNamedAndGroupedNewestFirst() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let locale = Locale(identifier: "en_US")
+        func version(_ iso: String) throws -> PageVersion {
+            let to = Int(try Date(iso, strategy: .iso8601).timeIntervalSince1970 * 1000)
+            return PageVersion(from: to, to: to, authors: [])
+        }
+        let now = try Date("2026-12-28T15:00:00Z", strategy: .iso8601)
+        let versions = try [
+            "2026-12-28T13:19:00Z", "2026-12-28T07:21:00Z", "2026-12-27T17:21:00Z", "2026-12-02T13:21:00Z",
+            "2025-12-02T13:21:00Z",
+        ].map(version)
+
+        let days = versionDays(versions, calendar: calendar)
+
+        XCTAssertEqual(days.map(\.versions.count), [2, 1, 1, 1])
+        XCTAssertEqual(
+            days.map { versionDayTitle($0.day, locale: locale, calendar: calendar, now: now) },
+            ["Today", "Yesterday", "December 2", "December 2, 2025"])
+        XCTAssertTrue(versionTime(versions[0], locale: locale, calendar: calendar).hasPrefix("1:19"))
     }
 }

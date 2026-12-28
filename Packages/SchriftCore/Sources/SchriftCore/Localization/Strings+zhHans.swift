@@ -330,7 +330,6 @@ enum Strings_zhHans {
         // Editor - version history
         .versions_title: "版本历史",
         .versions_current: "当前版本",
-        .versions_restore_web: "在网页端恢复",
         .versions_error: "无法加载版本。请重试。",
         .versions_empty: "暂无早期版本。",
 
@@ -582,7 +581,6 @@ enum Strings_zhHans {
         .theme_footer: "适用于整个 Schrift，支持浅色和深色配色。你的文档和导出内容保持不变。",
         .theme_specimen_title: "会议纪要",
         .theme_specimen_chip: "路线图",
-        .versions_web_only: "此服务器在网页端保存版本历史。",
         .native_editor_input_busy: "仍在保存之前的输入。请稍后再试该按键。",
         .profile_native_editor_diagnostics: "复制编辑器诊断信息",
         .toast_diagnostics_copied: "诊断信息已复制",
