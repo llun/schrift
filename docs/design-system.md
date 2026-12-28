@@ -577,7 +577,7 @@
 > checked checklist blocks together with the images/attachments directly beneath
 > each one (a queued photo stays visible), and only while something is hidden the page says so
 > in one quiet footnote line above the body: **N completed items hidden** and an
-> at-least-44pt **Show completed** button. The line remains visible for
+> at-least-44pt **Show** button. The line remains visible for
 > an all-completed list; the document is never presented as empty. A count-bearing reveal
 > accessibility label, wrapping text and Dynamic Type
 > make the preference reversible without depending on a checkbox that disappeared.

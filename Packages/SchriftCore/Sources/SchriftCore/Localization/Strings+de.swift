@@ -385,6 +385,7 @@ enum Strings_de {
         .editor_checklist_hidden_count_one: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_hidden_count: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_show_completed: "Erledigte anzeigen",
+        .editor_checklist_show: "Anzeigen",
         .editor_checklist_done_a11y: "Als erledigt markieren",
         .editor_checklist_not_done_a11y: "Als nicht erledigt markieren",
         .editor_checklist_state_done_a11y: "Erledigt",

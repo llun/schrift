@@ -381,6 +381,7 @@ enum Strings_pt {
         .editor_checklist_hidden_count_one: "Itens concluídos ocultos: %d",
         .editor_checklist_hidden_count: "Itens concluídos ocultos: %d",
         .editor_checklist_show_completed: "Mostrar concluídos",
+        .editor_checklist_show: "Mostrar",
         .editor_checklist_done_a11y: "Marcar como concluído",
         .editor_checklist_not_done_a11y: "Marcar como não concluído",
         .editor_checklist_state_done_a11y: "Concluído",

@@ -162,7 +162,7 @@ iPhone/iPad) using a Release/TestFlight build before a release:
      header title edits persist across relaunch, and **Done** / `⌘Return` flushes and returns to
      Reading.
    - In Reading mode on a checklist document, turn on **Hide completed** in Options, check the last remaining
-     item, verify the 450 ms settle into the all-hidden empty state, tap **Show completed**, and
+     item, verify the 450 ms settle into the all-hidden empty state, tap **Show**, and
      verify VoiceOver focus and zero unexpected sync writes.
 3. **Rich editing, sheets & hardware keyboard:**
    - Exercise bold/italic/underline/strike/code/link via both formatting bar and `⌘B`/`⌘I`/`⌘U`/`⇧⌘X`/`⌘E`/`⌘K`,

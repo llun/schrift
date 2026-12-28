@@ -382,6 +382,7 @@ enum Strings_fr {
         .editor_checklist_hidden_count_one: "Éléments terminés masqués : %d",
         .editor_checklist_hidden_count: "Éléments terminés masqués : %d",
         .editor_checklist_show_completed: "Afficher les éléments terminés",
+        .editor_checklist_show: "Afficher",
         .editor_checklist_done_a11y: "Marquer comme terminé",
         .editor_checklist_not_done_a11y: "Marquer comme non terminé",
         .editor_checklist_state_done_a11y: "Terminé",
