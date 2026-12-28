@@ -29,6 +29,7 @@ struct Toast: View {
                 // A closure literal, not the stored value: it inherits this view's isolation,
                 // where handing over a `@MainActor` function as `() -> Void` does not.
                 Button(actionLabel) { action() }
+                    .withoutMacButtonBezel()
                     .font(DocsFont.footnote.weight(.semibold))
                     .foregroundStyle(theme.colors.textBrand)
                     // A 44 pt target inside a pill that is shorter than that.
