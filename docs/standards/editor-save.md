@@ -4,9 +4,10 @@
   per document on this device.** `NativeTextSurface.setChecklistPresentation(hidesCompleted:settlingIDs:)`
   hides checked items and everything nested under them presentation-only — no Yjs
   write, no model change — recomputed after a non-text patch or fold change.
-  `ChecklistReadingControls` is the header toggle, the hidden count and "Show
-  completed"; it stays reachable when every item is hidden, and an all-hidden list
-  is not an empty document. A tick made while hiding stays on screen, checked, for a
+  Options holds the switch (`OptionsAction.Kind.hideCompleted`, offered only while a page with a
+  checklist is read); `ChecklistReadingControls` is the header line with the hidden count and "Show
+  completed", drawn only while something is hidden; it stays reachable when every item is, and an
+  all-hidden list is not an empty document. A tick made while hiding stays on screen, checked, for a
   short beat (`ChecklistSettlingStore`, 300 ms, 150 ms under Reduce Motion) and only then
   hides inside the collapse animation — never tick and hide in one transaction, or
   the row animates out still drawn unticked. Editing always exposes every block.

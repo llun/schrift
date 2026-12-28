@@ -388,6 +388,29 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
     }
 
+    /// A list with no second page to fetch checks the account too.
+    func testAnAccountChangeDuringTheFirstPageDropsIt() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        stub(recorder: recorder) { _ in
+            .init(
+                statusCode: 200, headers: [:], body: documentPageFixture([1, 2], hasNext: false), error: nil,
+                releasedBy: gate)
+        }
+        let viewModel = makeViewModel()
+
+        let late = Task { await viewModel.load() }
+        await waitUntil { recorder.count(ofMethod: "GET", urlContaining: "/documents/") == 1 }
+        signedIn.clear()
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(titles(viewModel), [])
+        XCTAssertNil(cache.loadSharedWithMeDocuments(), "nor cached")
+        XCTAssertFalse(viewModel.isLoading)
+    }
+
     func testAnAccountChangeDuringLoadMoreDropsThePage() async {
         let gate = MockURLProtocol.ResponseGate()
         let recorder = RequestRecorder()

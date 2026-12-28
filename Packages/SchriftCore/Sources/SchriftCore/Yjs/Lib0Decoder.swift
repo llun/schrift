@@ -40,6 +40,12 @@ struct Lib0Decoder {
     /// Count of unread bytes.
     var remainingCount: Int { bytes.count - offset }
 
+    /// Capacity to reserve for a list whose length prefix says `count`. Capped low because lists
+    /// nest: each level's reservation is still held while its children make theirs.
+    func reservation(for count: UInt) -> Int {
+        min(Int(exactly: count) ?? 0, remainingCount, 1024)
+    }
+
     /// Reads a single byte.
     mutating func readUInt8() throws -> UInt8 {
         guard offset < bytes.count else { throw Lib0DecodingError.truncated }
@@ -195,7 +201,7 @@ struct Lib0Decoder {
         case 118:  // object: varUint(count) then count × (varString key, any value)
             let count = try readVarUInt()
             var entries: [YAnyObjectEntry] = []
-            entries.reserveCapacity(min(Int(exactly: count) ?? 0, remainingCount))
+            entries.reserveCapacity(reservation(for: count))
             for _ in 0..<count {
                 let key = try readVarString()
                 entries.append(YAnyObjectEntry(key: key, value: try readAny(depth: depth + 1)))
@@ -204,7 +210,7 @@ struct Lib0Decoder {
         case 117:  // array: varUint(count) then count × any value
             let count = try readVarUInt()
             var values: [YAnyValue] = []
-            values.reserveCapacity(min(Int(exactly: count) ?? 0, remainingCount))
+            values.reserveCapacity(reservation(for: count))
             for _ in 0..<count { values.append(try readAny(depth: depth + 1)) }
             return .array(values)
         case 116: return .uint8Array(try readVarUint8Array())

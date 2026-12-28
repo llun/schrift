@@ -102,26 +102,17 @@ The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8)
    URLProtocol responses and a driven path monitor, with screenshots attached.
    Run this class on both iPhone and iPad for offline/reconnect UI verification.
    Checklist remote-projection and filtered-scroll fixtures establish and verify
-   filtering before the action under test: switch enabled, expected hidden count,
-   reveal available and completed rows absent. This avoids attributing an ignored
-   synthesized switch tap to a later projection or scroll-restoration failure.
-   Mixed/all-completed flows still exercise real toggle/reveal interactions;
-   configured prerequisites do not replace that coverage. They use one 200ms stationary press
-   on the native switch and require its off-to-on value transition before testing
-   projection or mode changes. A hosted result captured a correctly targeted 50ms
-   tap that left the native switch off. The tests neither retry the gesture nor bypass
-   the interaction with preset state.
-   When the switch does not turn on, the filter-enable step attaches the switch frame,
-   hittability, a screenshot and the hierarchy so a failure is diagnosable from the `.xcresult`.
-   **Known pattern, mechanism confirmed:** every hosted failure of that press (runs 37349646189,
+   filtering before the action under test: expected hidden count, reveal available
+   and completed rows absent. Mixed/all-completed flows go through the real Options row
+   and Show; configured prerequisites do not replace that coverage.
+   **Known pattern, mechanism confirmed:** every hosted failure of the first press (runs 37349646189,
    37733961599, 37806233826) was in `testAllCompletedHasAccessibleRevealAtAccessibilitySize`,
    alphabetically the first test of the UI bundle and so the first app launch on the
    shard's freshly booted simulator. The CI simulator's system logs (exported from the xcresult with `xcrun
    xcresulttool export diagnostics`, `system.logarchive`) show `apsd` stuck reconnecting
    and starving the simulator. That delays three things: (a) `backboardd` attaches the
    session's first XCUITest virtual digitizer 210-440ms late, flushing a 200ms press as a
-   10-49ms burst, and the iOS 26 switch (a `UILongPressGestureRecognizer` on
-   `_UILiquidLensView`) ignores presses of 0.01s or less; (b) Accessibility lazily loads
+   10-49ms burst; (b) Accessibility lazily loads
    PDFKit on the app's main thread (~0.8s) mid-tap, and a row's `.onTapGesture` gives up on
    holds of ~0.9s or more; (c) the app can stay non-idle ~9s after a correct Edit/Done swap.
    Mitigations: `XCUIApplication.absorbFirstTouch(on:)` (in
@@ -137,7 +128,7 @@ The steps below run in the Build job (1, 2, 3, 6) or in every shard (4, 5, 7, 8)
    The Edit/Done press and `ChecklistHitTests` still wait for the target's frame to hold
    still across two reads (`waitForStableFrame`) as a precondition, but the frame was stable
    in every captured failure.
-   Checklist mode swaps likewise use one 200ms stationary press and require
+   Checklist mode swaps use one 200ms stationary press and require
    the old toolbar action to disappear and the new action to appear before
    checking content or restored scroll position. Offline editor toolbar tests
    drag across the visible toolbar interior to reveal the Attach button (the row's last)

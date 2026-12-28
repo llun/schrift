@@ -82,6 +82,7 @@ struct ChecklistTestHostApp: App {
     private static func pinRow(documentID: UUID) -> Document {
         var abilities = DocumentAbilities()
         abilities.update = true
+        abilities.childrenCreate = true
         return Document(
             id: documentID, title: "Checklist", excerpt: nil, abilities: abilities,
             linkReach: .restricted, linkRole: .editor, isFavorite: false, depth: 1, numchild: 0, path: "0001",
@@ -93,10 +94,8 @@ struct ChecklistTestHostApp: App {
             if ProcessInfo.processInfo.arguments.contains("--offline-controls") {
                 OfflineControlsTestHost()
             } else if ProcessInfo.processInfo.arguments.contains("--reading-controls-audit") {
-                ChecklistReadingControlsAuditHost(
-                    initiallyHidingCompleted: ProcessInfo.processInfo.arguments.contains("--audit-hidden-completed")
-                )
-                .environment(loc)
+                ChecklistReadingControlsAuditHost()
+                    .environment(loc)
             } else {
                 NavigationStack {
                     EditorView(
@@ -122,15 +121,9 @@ struct ChecklistTestHostApp: App {
 /// Isolates the new production chrome for an unfiltered accessibility audit.
 /// Whole-editor flow/scroll tests still use the complete production screen.
 private struct ChecklistReadingControlsAuditHost: View {
-    @State private var hidden: Bool
-
-    init(initiallyHidingCompleted: Bool) {
-        _hidden = State(initialValue: initiallyHidingCompleted)
-    }
-
     var body: some View {
         VStack {
-            ChecklistReadingControls(hidesCompleted: $hidden, hiddenCount: hidden ? 2 : 0)
+            ChecklistReadingControls(hiddenCount: 2) {}
             Spacer()
         }
         .padding()

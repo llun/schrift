@@ -565,17 +565,18 @@
 > (`Schrift/Schrift.sketch` in the `llun/sketch` repo) uses the same control
 > dimensions and shapes.
 
-> **Revised: 2026-10-05 (Hide completed checklist items).** Reading mode offers
-> a native **Hide completed** switch above the body whenever the document contains
-> checklist blocks. It starts off, and is remembered per document on this device once
+> **Hide completed checklist items.** A page with a checklist offers **Hide completed** in its
+> Options (the Mac "…" menu too) while it is being read; the same row reads **Show completed**
+> once it is on. It starts off, and is remembered per document on this device once
 > turned on. Enabled, it hides
 > checked checklist blocks together with the images/attachments directly beneath
-> each one (a queued photo stays visible), and shows **Completed items hidden: N** with a full-width,
-> at-least-44pt **Show completed** button. The notice and reveal remain visible for
-> an all-completed list; the document is never presented as empty. Native switch
-> state, a count-bearing reveal accessibility label, wrapping text and Dynamic Type
+> each one (a queued photo stays visible), and only while something is hidden the page says so
+> in one quiet footnote line above the body: **N completed items hidden** and an
+> at-least-44pt **Show** button. The line remains visible for
+> an all-completed list; the document is never presented as empty. A count-bearing reveal
+> accessibility label, wrapping text and Dynamic Type
 > make the preference reversible without depending on a checkbox that disappeared.
-> Editing shows all blocks and omits these reading controls. The preference survives
+> Editing shows all blocks and omits the line and the Options row. The preference survives
 > the mode swap and derives its rows/count afresh after every remote update.
 >
 > This is presentation only: no sorting, moving, markdown normalization, dirtying,
@@ -2123,6 +2124,10 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   and the bar is a reach away, and the column editor's own navigation bar carries it
 >   too; iPhone and a compact-width iPad keep them in the bar. The Mac keeps its Edit
 >   menu and adds nothing (`nativeHistorySurfaces`).
+> - **The page ends quietly.** A page with no subpages shows only an **Add a subpage** line in
+>   `textSecondary`, with no rule, heading or empty text, and nothing where it may not add one; a
+>   page with some keeps the ruled section and its brand button. While the page is being edited
+>   nothing about subpages is drawn under the text.
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
 >   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)

@@ -9,6 +9,8 @@ struct OptionsSheetView: View {
     /// Opens the "In this document" outline. The presenter shows it once this sheet has
     /// dismissed — two sheets are never up at once — so the row dismisses after calling it.
     var onOutline: (() -> Void)? = nil
+    /// Whether completed checklist items are hidden; nil on a page with none to hide.
+    var hidesCompleted: Binding<Bool>? = nil
     /// Called once the deletion has been made **or queued**, with `queued: true` for the
     /// latter. The presenter needs the distinction: a completed delete purges every local
     /// copy, while a queued one must leave the draft and the record alone — they are what the
@@ -37,6 +39,7 @@ struct OptionsSheetView: View {
         onDuplicated: (@MainActor (Document) -> Void)? = nil,
         onShare: (() -> Void)? = nil,
         onOutline: (() -> Void)? = nil,
+        hidesCompleted: Binding<Bool>? = nil,
         onDeleted: ((_ queued: Bool) -> Void)? = nil
     ) {
         self.viewModel = viewModel
@@ -46,6 +49,7 @@ struct OptionsSheetView: View {
         self.onDuplicated = onDuplicated
         self.onShare = onShare
         self.onOutline = onOutline
+        self.hidesCompleted = hidesCompleted
         self.onDeleted = onDeleted
         _presentations = State(
             initialValue: OptionsPresentations(
@@ -78,7 +82,8 @@ struct OptionsSheetView: View {
                             isOffline: availability.isOffline,
                             canOpenOutline: onOutline != nil,
                             canShare: onShare != nil,
-                            abilities: viewModel.abilities),
+                            abilities: viewModel.abilities,
+                            offersHideCompleted: hidesCompleted != nil),
                         id: \.kind
                     ) { action in
                         row(for: action)
@@ -113,6 +118,16 @@ struct OptionsSheetView: View {
                 icon: .subject, title: loc[.outline_title], showsChevron: true,
                 action: {
                     onOutline?()
+                    dismiss()
+                })
+        case .hideCompleted:
+            ListRow(
+                icon: .checklist,
+                title: loc[
+                    hidesCompleted?.wrappedValue == true
+                        ? .editor_checklist_show_completed : .editor_checklist_hide_completed],
+                action: {
+                    hidesCompleted?.wrappedValue.toggle()
                     dismiss()
                 })
         case .pin:

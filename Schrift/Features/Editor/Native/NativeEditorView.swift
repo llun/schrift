@@ -49,6 +49,8 @@ struct NativeEditorView: View {
     /// Optional shell-owned outline state when hosted inside `EditorView`.
     var externalOutlinePresented: Binding<Bool>? = nil
     var externalOutlineFocusesFind: Binding<Bool>? = nil
+    /// Shell-owned so Options, which holds the switch, can turn it on; the page only offers it off.
+    var externalHidesCompleted: Binding<Bool>? = nil
     var outlineShortcutEnabled = true
     var outlineClosesOutline = false
     var onOutlineAppear: (() -> Void)? = nil
@@ -98,7 +100,7 @@ struct NativeEditorView: View {
     @State private var hidesCompletedChecklists = false
     @State private var checklistSettling = ChecklistSettlingStore<String>()
     @State private var checklistSettleTasks: [String: Task<Void, Never>] = [:]
-    @State private var revealFocusRequest = 0
+    @State private var revealFocusRequest = false
 
     private var canEditDocument: Bool {
         session.input != nil && session.isWritable
@@ -115,7 +117,11 @@ struct NativeEditorView: View {
     }
 
     private var shouldShowReadingChecklistControls: Bool {
-        !isEditing && !session.hasUnsupportedRoot && session.surface.checklistSummary.hasChecklists
+        !isEditing && !session.hasUnsupportedRoot && session.surface.checklistSummary.hiddenCompleted > 0
+    }
+
+    private var hidesCompleted: Binding<Bool> {
+        externalHidesCompleted ?? $hidesCompletedChecklists
     }
 
     private var effectiveHeaderContent: (() -> AnyView)? {
@@ -131,11 +137,9 @@ struct NativeEditorView: View {
                     }
                     if showControls {
                         ChecklistReadingControls(
-                            hidesCompleted: Binding(
-                                get: { hidesCompletedChecklists },
-                                set: { setHidesCompleted($0) }),
                             hiddenCount: hiddenCount,
-                            revealFocusRequest: revealFocusRequest
+                            revealFocusRequest: $revealFocusRequest,
+                            onShow: { hidesCompleted.wrappedValue = false }
                         )
                         .padding(.horizontal, EditorBlockMetrics.gutter)
                     }
@@ -471,7 +475,7 @@ struct NativeEditorView: View {
                 if DocsPlatform.isMac { session.input?.onExit = { onExitEditing?() } }
                 // Before the first frame, so completed items never flash, and before the reading
                 // position is restored, which goes only to a block on the page.
-                hidesCompletedChecklists =
+                hidesCompleted.wrappedValue =
                     documentID.map {
                         (hideCompletedStore ?? HideCompletedStore()).isHidden(
                             serverOrigin: serverOrigin, documentID: $0)
@@ -486,7 +490,9 @@ struct NativeEditorView: View {
             // The Mac's Format menu marks the caret block's own type, where the bar's "Aa" menu can.
             .focusedSceneValue(\.documentCaretStyle, documentCaretStyle)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
+            .onChange(of: hidesCompleted.wrappedValue) { _, hides in hidesCompletedDidChange(hides) }
             .onChange(of: isEditing, initial: false) { _, editing in
+                revealFocusRequest = false
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
             .modifier(
@@ -663,16 +669,19 @@ extension NativeEditorView {
             _ = session.setChecklistPresentation(
                 hidesCompleted: false, settlingIDs: [], keepsReadingPlace: scrollSurvivor)
         } else {
-            applyReadingChecklistPresentation(hidesCompleted: hidesCompletedChecklists, scrollSurvivor: scrollSurvivor)
+            applyReadingChecklistPresentation(
+                hidesCompleted: hidesCompleted.wrappedValue, scrollSurvivor: scrollSurvivor)
         }
     }
 
-    private func setHidesCompleted(_ hides: Bool) {
+    private func hidesCompletedDidChange(_ hides: Bool) {
+        // Reading the stored choice for a document that just opened lands here too, already applied.
+        guard hides != session.surface.hidesCompletedChecklists else { return }
+        revealFocusRequest = false
         if !hides {
             cancelAllSettleTasks()
             checklistSettling.removeAll()
         }
-        hidesCompletedChecklists = hides
         guard !isEditing else { return }
         // Remembered per document on this device; only the on state is stored, so "Show
         // completed" forgets it. After the editing guard: editing never changes the stored
@@ -701,7 +710,7 @@ extension NativeEditorView {
     }
 
     private func handleCheckboxToggle(blockID: String) {
-        guard !isEditing, hidesCompletedChecklists,
+        guard !isEditing, hidesCompleted.wrappedValue,
             let position = session.surface.rangeIndex.position(for: blockID),
             session.surface.blocks.indices.contains(position)
         else {
@@ -733,7 +742,7 @@ extension NativeEditorView {
             checklistSettleTasks.removeValue(forKey: blockID)
             guard !Task.isCancelled, targetSession === session else { return }
             guard checklistSettling.finish(blockID, token: token) else { return }
-            guard !isEditing, hidesCompletedChecklists else { return }
+            guard !isEditing, hidesCompleted.wrappedValue else { return }
             let survivorID = session.textView.readingBlockID().flatMap {
                 session.surface.survivingVisibleBlockID(
                     around: $0, nextHidesCompleted: true, settlingIDs: checklistSettling.ids)
@@ -741,7 +750,7 @@ extension NativeEditorView {
             let changed = session.setChecklistPresentation(
                 hidesCompleted: true, settlingIDs: checklistSettling.ids)
             if changed {
-                revealFocusRequest &+= 1
+                revealFocusRequest = true
                 if let survivorID {
                     session.textView.layoutIfNeeded()
                     _ = session.textView.scroll(toBlock: survivorID, surface: session.surface)
@@ -1722,9 +1731,14 @@ final class NativeCanvasViewController: UIViewController {
         container.backgroundColor = .clear
         textView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(textView)
+        // A split view can squeeze the page to nothing while its sidebar slides in. TextKit reads a
+        // text container with no width as unlimited and puts text at infinity, which stops the app.
+        let trailing = textView.trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        trailing.priority = .required - 1
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            textView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            trailing,
+            textView.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
             textView.topAnchor.constraint(equalTo: container.topAnchor),
             textView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
@@ -1871,7 +1885,7 @@ final class NativeCanvasViewController: UIViewController {
 
     private func layoutAccessoryViews() {
         let width = textView.bounds.width
-        guard width > 0 else { return }
+        guard view.bounds.width > 0, width > 0 else { return }
         // The Mac centres the text in its reading column; the header and footer centre their own
         // content the same way (`readingColumn()`), so the title and subpages line up with it.
         let side = DocsSpacing.spaceBase + DocsSpacing.readingColumnMargin(width: width)

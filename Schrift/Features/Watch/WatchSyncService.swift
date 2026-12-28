@@ -1,5 +1,17 @@
 import Foundation
 
+private let watchSnapshotFilePrefix = "watch-snapshot-"
+
+/// Deletes the snapshot files in `directory` no queued transfer needs. `didFinish` deletes each one
+/// as its transfer ends; this catches a file left when the app was killed before that.
+func removeLeftoverWatchSnapshots(in directory: URL, keeping names: Set<String>) {
+    let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+    for file in files
+    where file.lastPathComponent.hasPrefix(watchSnapshotFilePrefix) && !names.contains(file.lastPathComponent) {
+        try? FileManager.default.removeItem(at: file)
+    }
+}
+
 #if canImport(WatchConnectivity) && !targetEnvironment(macCatalyst)
     import WatchConnectivity
 
@@ -26,7 +38,7 @@ import Foundation
         /// The file of the newest transfer: only its failure means the watch may be stale
         /// (older transfers are cancelled on purpose when a newer one starts).
         private var lastTransferURL: URL?
-        /// Failure resends since the last success, capped so a failure that keeps
+        /// Failure resends since the last success or new content, capped so a failure that keeps
         /// happening (a full watch) does not resend the whole snapshot forever.
         private var failedResends = 0
 
@@ -38,6 +50,8 @@ import Foundation
         }
 
         func send(_ snapshot: WatchSnapshot) {
+            // New content, above all a clear, gets its own tries.
+            if lastSent?.hasSameContent(as: snapshot) != true { failedResends = 0 }
             pending = snapshot
             flush()
         }
@@ -63,7 +77,7 @@ import Foundation
         private func writeTemporary(_ snapshot: WatchSnapshot) -> URL? {
             guard let data = try? WatchSnapshotCodec.encode(snapshot) else { return nil }
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("watch-snapshot-\(UUID().uuidString).json")
+                .appendingPathComponent("\(watchSnapshotFilePrefix)\(UUID().uuidString).json")
             do {
                 try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 return url
@@ -84,7 +98,15 @@ import Foundation
             _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
             error: Error?
         ) {
-            Task { @MainActor in self.resend() }
+            Task { @MainActor in
+                // Before the resend writes its own; what is still queued keeps its file.
+                if let session = self.session, session.activationState == .activated {
+                    removeLeftoverWatchSnapshots(
+                        in: FileManager.default.temporaryDirectory,
+                        keeping: Set(session.outstandingFileTransfers.map(\.file.fileURL.lastPathComponent)))
+                }
+                self.resend()
+            }
         }
 
         nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}

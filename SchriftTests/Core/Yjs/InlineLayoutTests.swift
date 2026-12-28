@@ -274,4 +274,22 @@ final class InlineLayoutTests: XCTestCase {
         XCTAssertEqual(runs[0].marks.map(\.key), ["link", "bold"])
         XCTAssertEqual(runs[0].marks.map(\.valueJSON), ["{\"href\":\"u\"}", "{}"])
     }
+
+    /// Each unmatched `[` once searched the rest of the text for its closers, so the time grew with
+    /// the square of the length: 30,000 of them took over ten seconds.
+    func testLongRunsOfLinkOpenersScanInLinearTime() {
+        for unit in ["[", "[](", "[a](b", "_["] {
+            let source = String(repeating: unit, count: 30_000)
+            var layout = InlineLayout(spans: [], syntax: [], links: [])
+            let elapsed = ContinuousClock().measure { layout = InlineMarkdown.layout(of: source) }
+            XCTAssertTrue(layout.links.isEmpty, unit)
+            XCTAssertLessThan(elapsed, .seconds(5), unit)
+        }
+    }
+
+    func testLinkClosersHonorEscapesAndTheEnclosingSpan() {
+        XCTAssertEqual(InlineMarkdown.layout(of: #"[a\]b](u\)v)"#).links.map(\.url), [#"u\)v"#])
+        XCTAssertTrue(InlineMarkdown.layout(of: #"[a](u\"#).links.isEmpty)
+        XCTAssertTrue(InlineMarkdown.layout(of: "**[a](u**)").links.isEmpty)
+    }
 }
