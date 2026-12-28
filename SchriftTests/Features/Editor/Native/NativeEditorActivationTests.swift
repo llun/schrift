@@ -1053,6 +1053,58 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(server.patchedUpdates.count, 1)
     }
 
+    /// Text sent after the server went back would land on the restored page, so it goes first.
+    func testRestoringAVersionSendsTheOpenEditsFirstThenShowsTheServersPage() async throws {
+        let env = makeEnvironment()  // the production 10 s cadence: only the restore can send
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        guard case .native(let session) = open.route else { return XCTFail("expected a typeable session") }
+        XCTAssertTrue(try XCTUnwrap(session.input).replace(range: NSRange(location: 0, length: 0), with: "x"))
+        await session.settle()
+        env.model.saveCoordinator.registerOpenEditor(env.model.documentID, owner: open) { open.flushPendingSave() }
+        let history = VersionHistoryViewModel(
+            client: env.model.client, documentID: env.model.documentID, saveCoordinator: env.model.saveCoordinator,
+            signedInUser: env.model.signedInUser)
+
+        let restored = await history.restore(PageVersion(from: 1, to: 2, authors: []))
+
+        XCTAssertTrue(restored)
+        let sent = try XCTUnwrap(server.log.indexOfFirstRequest(method: "PATCH", urlContaining: "/ydoc/"))
+        let rolledBack = try XCTUnwrap(server.log.indexOfFirstRequest(method: "POST", urlContaining: "/rollback/"))
+        XCTAssertLessThan(sent, rolledBack)
+
+        let peer = try makeDoc(clientID: 7)
+        defer { peer.destroy() }
+        _ = try BlockNoteWriter(doc: peer).replaceText(block: Self.thirdID, range: 0..<0, with: "restored ")
+        server.mutableState = try YStateEncoder.encodeStateAsUpdate(peer)
+        open.showRestoredVersion(viewModel: env.model, isOffline: false)
+        await waitUntil { self.text(session, block: 2).hasPrefix("restored ") }
+        guard case .native(let shown) = open.route else { return XCTFail("the page stays open") }
+        XCTAssertTrue(shown === session, "a page open for typing keeps its session, and so its cursor")
+    }
+
+    func testAPageThatIsOnlyShownIsReadAgainAfterARestore() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.stateStatus = 503
+        server.install()
+        let open = NativeEditorOpen()
+        defer { open.close() }
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        if case .native = open.route { return XCTFail("the page's state was refused") }
+        server.stateStatus = 200
+        open.showRestoredVersion(viewModel: env.model, isOffline: false)
+        await waitUntil {
+            if case .native = open.route { return true }
+            return false
+        }
+    }
+
     func testOfflineTypingSurvivesRelaunchAndIsSentOnReconnect() async throws {
         let env = makeEnvironment()
         defer { env.clean() }
@@ -3441,6 +3493,9 @@ private final class ServerStub: @unchecked Sendable {
                 let body = try! JSONSerialization.data(withJSONObject: ["doc": doc])
                 return .init(
                     statusCode: stateStatus, headers: stateHeaders, body: body, error: nil, releasedBy: stateGate)
+            }
+            if url.contains("/collaboration/rollback/") {
+                return .init(statusCode: 200, headers: json, body: Data("{}".utf8), error: nil)
             }
             if url.contains("formatted-content") {
                 guard formattedStatus == 200 else {

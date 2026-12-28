@@ -6,7 +6,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class OptionsPresentations {
-    var isPresentingVersionHistory = false
+    var isPresentingVersionHistory = false {
+        didSet { if !isPresentingVersionHistory { versionHistoryViewModel.close() } }
+    }
     var isPresentingMove = false
     var isConfirmingDelete = false
     /// Only a page with sub-pages asks: one without them is copied on the tap.
@@ -102,7 +104,8 @@ struct OptionsPresentationsModifier: ViewModifier {
             .sheet(isPresented: isPresentingVersionHistory) {
                 VersionHistorySheetView(
                     viewModel: presentations.versionHistoryViewModel, title: title,
-                    serverOrigin: presentations.serverOrigin, canRestore: viewModel.abilities?.update == true,
+                    serverOrigin: presentations.serverOrigin,
+                    canRestore: viewModel.abilities?.update == true && !presentations.versionHistoryViewModel.isReader,
                     onRestored: {
                         presentations.isPresentingVersionHistory = false
                         onRestored?()

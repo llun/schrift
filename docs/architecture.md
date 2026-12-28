@@ -7,7 +7,7 @@
 > only summarizes: [`offline-and-sync.md`](offline-and-sync.md) (on-device
 > caching and background revalidation) and
 > [`design-system.md`](design-system.md) (the design-system refresh — adaptive
-> dark theme, in-app localization, and read-only version history).
+> dark theme, in-app localization, and version history).
 
 Notable behavior that post-dates the original v1 scope and is reflected below:
 
@@ -52,9 +52,8 @@ Notable behavior that post-dates the original v1 scope and is reflected below:
   [File attachments](#file-attachments-read-side) below.
 - **Design-system refresh.** A complete adaptive dark theme, in-app localization
   across 11 languages with live switching, a restructured Profile, layout-fidelity
-  work, and read-only version history browsing. In-app version *restore* and
-  document-content translation remain out of scope (restore is a "Restore on the
-  web" link). See [`design-system.md`](design-system.md).
+  work, and version history with restore. Document-content translation remains out
+  of scope. See [`design-system.md`](design-system.md).
 - **Iconography.** The app bundles the exact Material Symbols font (a ~18KB
   Apache-2.0 subset, FILL axis only), rendered via `MaterialIcon`/`MaterialSymbol`.
 
@@ -85,10 +84,7 @@ A native SwiftUI iOS/iPadOS app that acts as a client for [La Suite Numérique D
   such child at the id the server assigns the moment the parent lands.
 - Comments/threads.
 - AI features (proxy/transform/translate endpoints exist server-side but are out of scope).
-- ~~Document version history browsing/restore.~~ **Superseded for browsing**: a
-  read-only version-history list shipped (see the notes at the top of this
-  document). **Restore** remains a non-goal — it hands off to the web app
-  instead.
+- ~~Document version history browsing/restore.~~ **Superseded**: both are in the app.
 - File download/export (PDF/Word/ODT).
 - Multiple simultaneous logged-in accounts/servers.
 

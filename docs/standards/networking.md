@@ -145,7 +145,8 @@
 - **Version history lives in the collaboration server** (`PageHistoryEndpoints.swift`), on the same
   origin and path shape as the document's Yjs state (`collaborationPath`). `activity` lists edits per
   person; `pageVersions(from:granularity:)` sorts them and joins the ones close together, as the
-  Docs web app does, with the server's `COLLABORATION_VERSION_GRANULARITY_MS`. `changeset` answers one
+  Docs web app does, with the server's `COLLABORATION_VERSION_GRANULARITY_MS`; versions the server
+  imported (`system`) stay apart and name nobody. `changeset` answers one
   version's whole state, and one with no content is an error, never an empty page. `rollback` is the
   only write: `VersionHistoryViewModel.restore` sends it once the open editor's edits are saved
   (`flushOpenEditor`, `awaitSaveSettled`, `holdsUnsentEdits`, as Duplicate does) and refuses

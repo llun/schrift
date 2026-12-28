@@ -24,7 +24,8 @@ struct OptionsAction: Equatable {
 /// page is not offered any of them, and an editor — who holds `update` but not `move` — may
 /// edit it without moving it. Nil means the screen holds no server row to ask, and all three
 /// are hidden: failing closed is the only safe reading of "no answer", and the same rule the
-/// swipe actions and Add a subpage follow.
+/// swipe actions and Add a subpage follow. Version history (`versionsList`) is the exception: it
+/// is offered until the server says no, since reading it changes nothing.
 ///
 /// `offersHideCompleted` is true while a page with a checklist is being read: editing always shows
 /// every item.
@@ -57,7 +58,9 @@ func optionsActions(
         if canShare && !isOffline {
             actions.append(OptionsAction(kind: .share))
         }
-        actions.append(OptionsAction(kind: .versionHistory, isEnabled: !isOffline))
+        if abilities?.versionsList != false {
+            actions.append(OptionsAction(kind: .versionHistory, isEnabled: !isOffline))
+        }
     }
     if isLocalDocument || abilities?.move == true {
         // The server does the move, and nothing replays one later.

@@ -67,7 +67,7 @@ Schrift/
 │                        EditorScrollTarget (names a block for the native canvas's jump),
 │                        "continue reading" (ReadingPositionStore, HideCompletedStore, ReadingPositionSession,
 │                        BackToTopPill — see Persistence),
-│                        read-only version history (VersionHistoryViewModel,
+│                        version history with restore (VersionHistoryViewModel,
 │                        VersionHistorySheetView — see Networking)
 ├── Assets.xcassets/
 

@@ -70,6 +70,13 @@ final class OptionsActionsTests: XCTestCase {
         XCTAssertFalse(kinds().contains(.hideCompleted))
     }
 
+    func testVersionHistoryIsHiddenOnlyWhereTheServerRefusesIt() {
+        XCTAssertTrue(kinds(abilities: DocumentAbilities()).contains(.versionHistory))
+        var visitor = DocumentAbilities()
+        visitor.versionsList = false
+        XCTAssertFalse(kinds(abilities: visitor).contains(.versionHistory))
+    }
+
     func testNoOutlineLeavesTheRestInOrder() {
         XCTAssertEqual(
             kinds(canOpenOutline: false),

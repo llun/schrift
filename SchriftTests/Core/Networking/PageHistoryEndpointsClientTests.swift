@@ -116,6 +116,18 @@ final class PageHistoryEndpointsClientTests: XCTestCase {
             ])
     }
 
+    /// Docs replayed older saves about a minute apart when it moved to Docs 6.
+    func testVersionsTheServerImportedStayApart() {
+        let versions = pageVersions(
+            from: [
+                .init(from: 0, to: 0, by: "system"), .init(from: 900, to: 900, by: "system"),
+                .init(from: 1000, to: 1100, by: "a"),
+            ], granularity: 1000)
+
+        XCTAssertEqual(versions.map(\.to), [1100, 900, 0])
+        XCTAssertEqual(versions.map(\.people), [["a"], [], []])
+    }
+
     func testTheGranularityFallsBackWhenTheServerNamesNone() {
         XCTAssertEqual(ServerConfig().versionGranularity, 60_000)
         XCTAssertEqual(ServerConfig(collaborationVersionGranularityMs: 0).versionGranularity, 60_000)

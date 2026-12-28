@@ -47,6 +47,7 @@ struct VersionHistorySheetView: View {
     var onRestored: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(LocalizationStore.self) private var loc
 
     var body: some View {
@@ -119,7 +120,7 @@ struct VersionHistorySheetView: View {
         Text(title.uppercased(with: loc.locale))
             .font(DocsFont.footnote.weight(.semibold))
             .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
-            .foregroundStyle(theme.colors.textSecondary)
+            .foregroundStyle(theme.colors.textTertiary)
             .padding(.horizontal, DocsSpacing.gutter)
             .padding(.top, DocsSpacing.spaceSM)
             .accessibilityLabel(title)
@@ -130,12 +131,17 @@ struct VersionHistorySheetView: View {
         let time = versionTime(version, locale: loc.locale)
         let authors = versionAuthors(version, viewModel: viewModel, loc: loc)
         if version.id == viewModel.versions.first?.id {
-            HStack(spacing: DocsSpacing.spaceSM) {
+            let stacked = rowUsesStackedLayout(dynamicTypeSize)
+            let layout =
+                stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: DocsSpacing.spaceSM))
+            layout {
                 ListRow(icon: .history, title: time, subtitle: authors)
                 Text(loc[.versions_current])
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.success)
-                    .padding(.trailing, DocsSpacing.gutter)
+                    .padding(stacked ? .horizontal : .trailing, DocsSpacing.gutter)
             }
             .accessibilityElement(children: .combine)
         } else {
@@ -160,6 +166,7 @@ private func versionAuthors(
 private struct VersionPreviewScreen: View {
     @Environment(\.docsTheme) private var theme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(LocalizationStore.self) private var loc
     let viewModel: VersionHistoryViewModel
     let opened: VersionHistoryViewModel.OpenedVersion
@@ -208,34 +215,41 @@ private struct VersionPreviewScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: DocsSpacing.spaceSM) {
-            IconButton(icon: .arrow_back_ios_new, label: loc[.history_back], variant: .outline) { dismiss() }
-                .keyboardShortcut(.cancelAction)
-                .disabled(viewModel.isRestoring)
-            VStack(spacing: 0) {
-                Text(when)
-                    .font(DocsFont.body.weight(.semibold))
-                    .foregroundStyle(theme.colors.textPrimary)
-                if let authors = versionAuthors(opened.version, viewModel: viewModel, loc: loc) {
-                    Text(authors)
-                        .font(DocsFont.footnote)
-                        .foregroundStyle(theme.colors.textSecondary)
+        VStack(spacing: DocsSpacing.spaceXS) {
+            HStack(spacing: DocsSpacing.spaceSM) {
+                IconButton(icon: .arrow_back_ios_new, label: loc[.history_back], variant: .outline) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(viewModel.isRestoring)
+                if rowUsesStackedLayout(dynamicTypeSize) { Spacer(minLength: 0) } else { heading }
+                if canRestore {
+                    DocsButton(
+                        title: loc[.recently_deleted_restore], pill: true,
+                        isDisabled: viewModel.isRestoring || viewModel.availability.isOffline
+                    ) { isConfirming = true }
+                    .accessibilityIdentifier("versions.restore")
                 }
             }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            if canRestore {
-                DocsButton(
-                    title: loc[.recently_deleted_restore], pill: true,
-                    isDisabled: viewModel.isRestoring || viewModel.availability.isOffline
-                ) { isConfirming = true }
-                .accessibilityIdentifier("versions.restore")
-            }
+            if rowUsesStackedLayout(dynamicTypeSize) { heading }
         }
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.vertical, DocsSpacing.spaceXS)
+    }
+
+    private var heading: some View {
+        VStack(spacing: 0) {
+            Text(when)
+                .font(DocsFont.body.weight(.semibold))
+                .foregroundStyle(theme.colors.textPrimary)
+            if let authors = versionAuthors(opened.version, viewModel: viewModel, loc: loc) {
+                Text(authors)
+                    .font(DocsFont.footnote)
+                    .foregroundStyle(theme.colors.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private var when: String {

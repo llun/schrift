@@ -8,6 +8,12 @@ public struct PageVersion: Equatable, Sendable, Identifiable {
     /// Who edited: account ids, or whatever else the server writes there.
     public let authors: [String]
 
+    /// What the server writes for its own changes, instead of an account.
+    static let system = "system"
+
+    /// `authors` without the server itself: nobody, for a version it imported.
+    public var people: [String] { authors.filter { $0 != Self.system } }
+
     public var id: Int { to }
     public var date: Date { Date(timeIntervalSince1970: Double(to) / 1000) }
 
@@ -26,13 +32,17 @@ struct PageActivity: Decodable {
 }
 
 /// The server's entries as versions, newest first. It groups per person, so edits that follow
-/// each other closely are joined here, whoever made them, as the Docs web app does.
+/// each other closely are joined here, whoever made them, as the Docs web app does. A `system` entry
+/// (an older version Docs brought along when it moved to Docs 6) is never joined by time: those lie
+/// about a minute apart, and joining them would leave most out of reach.
 func pageVersions(from entries: [PageActivity.Entry], granularity: Int) -> [PageVersion] {
     var versions: [PageVersion] = []
     for entry in entries.sorted(by: { ($0.from, $0.to) < ($1.from, $1.to) }) {
         let authors = entry.by.map { [$0] } ?? []
         if let last = versions.last,
-            entry.to <= last.to || (entry.from - last.to < granularity && entry.to - last.from < granularity)
+            entry.to <= last.to
+                || (entry.by != PageVersion.system && !last.authors.contains(PageVersion.system)
+                    && entry.from - last.to < granularity && entry.to - last.from < granularity)
         {
             versions[versions.count - 1] = PageVersion(
                 from: last.from, to: max(last.to, entry.to),

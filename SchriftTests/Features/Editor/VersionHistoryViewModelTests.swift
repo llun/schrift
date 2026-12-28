@@ -23,17 +23,18 @@ final class VersionHistoryViewModelTests: XCTestCase {
         let coordinator: DocumentSaveCoordinator
         let drafts: PendingDraftStore
         let requests: RequestRecorder
+        let defaults: UserDefaults
     }
 
     /// A Docs 6 server: `answers` by the last word of the route before `/v1/`, or by path suffix.
-    private func makeEnvironment(_ answers: [String: (Int, String)] = [:]) -> Environment {
+    private func makeEnvironment(_ answers: [String: (Int, String)] = [:], gate: MockURLProtocol.ResponseGate? = nil) -> Environment {
         let requests = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
             requests.record(request)
             let path = request.url!.path + "/"
             let json = ["Content-Type": "application/json"]
             for (key, answer) in answers where path.contains("/\(key)/") {
-                return .init(statusCode: answer.0, headers: json, body: Data(answer.1.utf8), error: nil)
+                return .init(statusCode: answer.0, headers: json, body: Data(answer.1.utf8), error: nil, releasedBy: gate)
             }
             let isConfig = path.hasSuffix("/config/")
             return .init(
@@ -61,8 +62,9 @@ final class VersionHistoryViewModelTests: XCTestCase {
         signedIn.remember(me)
         return Environment(
             viewModel: VersionHistoryViewModel(
-                client: client, documentID: documentID, saveCoordinator: coordinator, signedInUser: signedIn),
-            coordinator: coordinator, drafts: drafts, requests: requests)
+                client: client, documentID: documentID, saveCoordinator: coordinator, signedInUser: signedIn,
+                availability: OnlineAvailability(userDefaults: defaults)),
+            coordinator: coordinator, drafts: drafts, requests: requests, defaults: defaults)
     }
 
     private func authors(_ version: PageVersion, _ viewModel: VersionHistoryViewModel) -> String? {
@@ -92,6 +94,34 @@ final class VersionHistoryViewModelTests: XCTestCase {
         await viewModel.load()
         XCTAssertEqual(viewModel.versions.count, 1)
         XCTAssertNil(authors(viewModel.versions[0], viewModel))
+    }
+
+    func testAnImportedVersionIsNobodys() async {
+        let environment = makeEnvironment(["activity": (200, #"{"activity":[{"from":1,"to":2,"by":"system"}]}"#)])
+        await environment.viewModel.load()
+        XCTAssertEqual(environment.viewModel.versions.count, 1)
+        XCTAssertNil(authors(environment.viewModel.versions[0], environment.viewModel))
+        XCTAssertFalse(environment.requests.urls.contains { $0.contains("accesses") }, "there is no name to ask for")
+    }
+
+    /// An old page that arrived late would cover the screen, with Restore on it, at the next look.
+    func testClosingTheHistoryForgetsTheVersionOpenOrOnItsWay() async throws {
+        let state = try XCTUnwrap(BlockNoteTableCaptures.fixtures.first?.update)
+        let gate = MockURLProtocol.ResponseGate()
+        let environment = makeEnvironment(["changeset": (200, #"{"ydoc":"\#(state)"}"#)], gate: gate)
+        let viewModel = environment.viewModel
+        let opening = Task { await viewModel.open(old) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount == 1 }
+        viewModel.close()
+        gate.open()
+        await opening.value
+        XCTAssertNil(viewModel.opened)
+        XCTAssertNil(viewModel.openingID)
+
+        await viewModel.open(old)
+        XCTAssertNotNil(viewModel.opened)
+        viewModel.close()
+        XCTAssertNil(viewModel.opened)
     }
 
     func testAFailedLoadSaysSo() async {
@@ -149,6 +179,35 @@ final class VersionHistoryViewModelTests: XCTestCase {
         XCTAssertFalse(restored)
         XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore_unsaved)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
+    }
+
+    func testRestoreSendsNothingOfflineOrOnceTheSignInChanged() async {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        environment.coordinator.signInIsCurrent = { { false } }
+        let restored = await environment.viewModel.restore(old)
+        XCTAssertFalse(restored)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
+
+        environment.coordinator.signInIsCurrent = nil
+        environment.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
+        let restoredOffline = await environment.viewModel.restore(old)
+        XCTAssertFalse(restoredOffline)
+        XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_offline_explanation)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
+    }
+
+    func testAnAccountTheServerMadeAReaderIsOne() async throws {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        XCTAssertFalse(environment.viewModel.isReader)
+        environment.coordinator.serverConfigStore.remember(
+            ServerConfig(releaseVersion: "6.2.0"), forServerOrigin: "https://docs.example.org")
+        let org = try XCTUnwrap(
+            environment.coordinator.serverConfigStore.config(forServerOrigin: "https://docs.example.org")
+        ).collaborationOrg
+        environment.coordinator.noteNativeReader(
+            ReplicaScope(
+                serverOrigin: "https://docs.example.org", ownerUserID: me, org: org, documentID: documentID))
+        XCTAssertTrue(environment.viewModel.isReader)
     }
 
     func testARefusedRestoreSaysSoAndCanBeTriedAgain() async {

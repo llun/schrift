@@ -603,7 +603,7 @@
 > verify discovery, all-hidden reveal, mode transitions and scrolling.
 
 > **Living design document.** This covers a design-system refresh — the adaptive dark theme,
-> in-app localization, layout-fidelity work, and read-only version history — plus
+> in-app localization, layout-fidelity work, and version history — plus
 > two new user-facing features, all of which shipped. Kept current with the app;
 > update it in place when behavior changes. See also
 > [`architecture.md`](architecture.md) and [`AGENTS.md`](../AGENTS.md).
@@ -787,7 +787,7 @@
 > `Done` toolbar, the `ListSection` cards, and every inter-row divider /
 > section divider. Kept: their section-label eyebrows, Share's **bounded members
 > list** (`ShareSheetLayout.membersMaxHeight`) and confirmation dialogs, and
-> Version-history's pinned **"Restore on the web"** row. This **supersedes**
+> Version-history's pinned "Restore on the web" row (since replaced by Restore on an old version's own page). This **supersedes**
 > §8.3's "inter-row divider stays for Share/Version-history" note (rewritten
 > inline) and §8.4's present-tense description of these sheets as `NavigationStack`
 > + "Done" wrappers. **Every menu/action/picker sheet now uses `SheetHeader`**
