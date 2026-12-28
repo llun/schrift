@@ -79,6 +79,29 @@ final class ServerConfigClientTests: XCTestCase {
         XCTAssertNil(config.documentImageMaxSize)
     }
 
+    /// How long a deleted page stays restorable: the Recently deleted rows count down from it.
+    func testDecodesTrashbinCutoffDays() async throws {
+        let body = #"{"RELEASE_VERSION":"6.1.1","TRASHBIN_CUTOFF_DAYS":7}"#.data(using: .utf8)!
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        let config = try await makeClient().serverConfig()
+
+        XCTAssertEqual(config.trashbinCutoffDays, 7)
+        XCTAssertEqual(config.trashbinCutoff, 7)
+    }
+
+    /// A deployment that leaves the key out keeps pages for the Docs default, not for nothing.
+    func testAbsentTrashbinCutoffFallsBackToThirtyDays() async throws {
+        MockURLProtocol.stubHandler = { _ in
+            .init(statusCode: 200, headers: [:], body: "{}".data(using: .utf8)!, error: nil)
+        }
+
+        let config = try await makeClient().serverConfig()
+
+        XCTAssertNil(config.trashbinCutoffDays)
+        XCTAssertEqual(config.trashbinCutoff, 30)
+    }
+
     // MARK: - Docs 6 (yhub)
 
     /// A Docs 6 release uses yhub even when its advertised URL has the legacy shape;

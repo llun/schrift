@@ -221,6 +221,20 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
         XCTAssertEqual(viewModel.documentCount, 41)
     }
 
+    func testARestoredRowIsListedAndCountedAgain() async {
+        let coordinator = makeCoordinator()
+        stub { _ in ok(documentPageFixture(Array(1...20), count: 42, hasNext: true)) }
+        let viewModel = makeViewModel(coordinator: coordinator)
+        await viewModel.load()
+        coordinator.announceDocumentDeletedForTesting(pagedID(3))
+
+        coordinator.documentWasRestored(pagedID(3))
+        await viewModel.load()
+
+        XCTAssertEqual(titles(viewModel), pagedTitles(1...20))
+        XCTAssertEqual(viewModel.documentCount, 42)
+    }
+
     /// A page in flight was counted by the server before a deletion made here landed: its total
     /// must not count the deleted row again.
     func testADeletionWhileAPageIsInFlightStaysOffTheTotal() async {

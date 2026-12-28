@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// The version-history, move and delete-confirmation presentations the Options sheet and the
-/// Mac toolbar menu both drive. Which actions each surface offers comes from `optionsActions`;
-/// this type only holds the presentations they open.
+/// The version-history, move, delete-confirmation and duplicate-confirmation presentations the
+/// Options sheet and the Mac toolbar menu both drive. Which actions each surface offers comes
+/// from `optionsActions`; this type only holds the presentations they open.
 @MainActor
 @Observable
 final class OptionsPresentations {
     var isPresentingVersionHistory = false
     var isPresentingMove = false
     var isConfirmingDelete = false
+    /// Only a page with sub-pages asks: one without them is copied on the tap.
+    var isConfirmingDuplicate = false
 
     let versionHistoryViewModel: VersionHistoryViewModel
     let moveViewModel: MoveDocumentViewModel
@@ -44,6 +46,8 @@ struct OptionsPresentationsModifier: ViewModifier {
     let onDeleted: @MainActor (Bool) -> Void
     /// Called after a move lands, so a presenter with its own sheet can close behind it.
     var onMoved: (@MainActor () -> Void)? = nil
+    /// Called with the copy the server made, so the presenter can close and open it.
+    var onDuplicated: (@MainActor (Document) -> Void)? = nil
     /// Called when a delete fails, for a presenter with no inline error slot (the Mac menu).
     var onError: (@MainActor (L10nKey) -> Void)? = nil
     /// Holds a presentation back while the outline is on screen, as the shell does for its own.
@@ -77,8 +81,18 @@ struct OptionsPresentationsModifier: ViewModifier {
                     Text(loc[key])
                 }
             }
+            .alert(loc[.options_duplicate_confirm_title], isPresented: isConfirmingDuplicate) {
+                Button(loc[.options_duplicate_with_subpages]) { duplicate(withDescendants: true) }
+                Button(loc[.options_duplicate_this_page]) { duplicate(withDescendants: false) }
+                Button(loc[.common_cancel], role: .cancel) {}
+            } message: {
+                Text(loc[.options_duplicate_confirm_message])
+            }
             .onChange(of: availability.token) { _, _ in
-                if availability.isOffline { presentations.isPresentingVersionHistory = false }
+                if availability.isOffline {
+                    presentations.isPresentingVersionHistory = false
+                    presentations.isConfirmingDuplicate = false
+                }
             }
             .sheet(isPresented: isPresentingVersionHistory) {
                 VersionHistorySheetView(
@@ -105,6 +119,24 @@ struct OptionsPresentationsModifier: ViewModifier {
 
     private var isPresentingMove: Binding<Bool> {
         gated(Binding(get: { presentations.isPresentingMove }, set: { presentations.isPresentingMove = $0 }))
+    }
+
+    private func duplicate(withDescendants: Bool) {
+        Task {
+            await viewModel.duplicate(withDescendants: withDescendants, isOffline: availability.isOffline)
+            if let copy = viewModel.duplicatedDocument {
+                onDuplicated?(copy)
+            } else if let errorKey = viewModel.errorKey {
+                onError?(errorKey)
+            }
+        }
+    }
+
+    private var isConfirmingDuplicate: Binding<Bool> {
+        gated(
+            Binding(
+                get: { presentations.isConfirmingDuplicate },
+                set: { presentations.isConfirmingDuplicate = $0 }))
     }
 
     private var isConfirmingDelete: Binding<Bool> {

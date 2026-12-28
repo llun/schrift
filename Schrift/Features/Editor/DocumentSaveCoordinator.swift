@@ -353,14 +353,28 @@ final class DocumentSaveCoordinator {
     /// can never be called.
     ///
     /// Keyed on identity, so re-registering replaces rather than duplicates.
-    func observeDocumentDeleted(_ owner: AnyObject, _ handler: @escaping @MainActor (UUID) -> Void) {
+    ///
+    /// `restored` hears that the page came back from the server's trash under the same id: a list
+    /// that filters its fetches by the ids it saw deleted has to stop filtering this one.
+    func observeDocumentDeleted(
+        _ owner: AnyObject, restored: (@MainActor (UUID) -> Void)? = nil,
+        _ handler: @escaping @MainActor (UUID) -> Void
+    ) {
         // Prune here as well as on announce: in a session where no queued deletion ever lands
         // — the common case — announcing never happens, and both `EditorViewModel` and
         // `PagesTreeViewModel` register from `init`, which SwiftUI re-evaluates on every
         // re-creation of the destination closures.
         documentDeletedObservers = documentDeletedObservers.filter { $0.value.owner != nil }
         documentDeletedObservers[ObjectIdentifier(owner)] = DocumentDeletedObserver(
-            owner: owner, handler: handler)
+            owner: owner, handler: handler, restored: restored)
+    }
+
+    /// A page came back from the server's trash: drops its queued deletion here, which would take
+    /// it away again on its next replay, and has every list show it once more.
+    func documentWasRestored(_ documentID: UUID) {
+        cancelPendingDelete(documentID: documentID)
+        for observer in documentDeletedObservers.values where observer.owner != nil { observer.restored?(documentID) }
+        announceListsOutdatedByLandedSave()
     }
 
     /// Test seam: drive the announcement directly, for subscribers whose own reaction is the
@@ -981,6 +995,55 @@ final class DocumentSaveCoordinator {
             && !hasPendingAttachments(documentID: documentID)
     }
 
+    /// Whether the signed-in account has edits of this page the server does not hold: what a copy
+    /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's draft and an
+    /// unreadable store do not count, since waiting would never clear them.
+    func holdsUnsentEdits(documentID: UUID) -> Bool {
+        // A page created here that the server has, but not yet all of its text, which is still filed
+        // under its local id.
+        if anyCheckpointedRecord(forServerID: documentID) != nil { return true }
+        if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
+            || storedDraft(documentID: documentID) != nil || conflict(for: documentID) != nil
+            || pendingAttachments.values.contains(where: { $0.documentID == documentID && isForThisSession($0) })
+        {
+            return true
+        }
+        if case .failed = state(for: documentID) { return true }
+        guard case .owned(let scope) = nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
+        else { return false }
+        return (try? replicaStore.manifest(for: scope))?.outbox.isEmpty == false
+    }
+
+    /// The server pages a copy made now would be missing something of: every page with this
+    /// account's unsent edits, and for a page created here and not sent yet, the server page it
+    /// sits under. The caller finds out which of them are inside the subtree it copies.
+    func serverPagesWithUnsentEdits() -> Set<UUID> {
+        var pages = Set(draftStore.allDrafts().map(\.documentID))
+        pages.formUnion(inFlight.keys)
+        pages.formUnion(pendingAttachments.values.filter(isForThisSession).map(\.documentID))
+        // Typing that no save has picked up yet is only in its replica.
+        pages.formUnion(
+            (replicaStore.unsentScopes() ?? [])
+                .filter { $0.ownerUserID == signedInUser.userID && $0.serverOrigin == client.serverOrigin }
+                .map(\.documentID))
+        let creates = pendingCreates.values.filter { belongsToSession($0, currentUserID: signedInUser.userID) }
+        for create in creates {
+            // One the server has, but not all of its text yet: its own page there is behind.
+            if let page = create.syncedServerID ?? create.parentID { pages.insert(page) }
+        }
+        // Local ids go: as a parent, one is covered by its own record's page.
+        for create in creates where pages.remove(create.localID) != nil {
+            if let page = create.syncedServerID { pages.insert(page) }
+        }
+        return pages
+    }
+
+    private func isForThisSession(_ attachment: PendingAttachment) -> Bool {
+        attachment.ownerUserID == signedInUser.userID
+            && (attachment.serverOrigin == serverOrigin || attachment.serverOrigin == client.serverOrigin)
+    }
+
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
     /// dirty, provisional, conflicted, active, or unreadable replica untouched.
     func purgeCleanNativeReplicasOnSignOut(ownerUserID: UUID? = nil) {
@@ -1160,6 +1223,13 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// The deletion of this page the signed-in account has queued here, if any.
+    func pendingDelete(documentID: UUID) -> PendingDocumentDelete? {
+        guard let owner = signedInUser.userID else { return nil }
+        return pendingDeletes[
+            PendingDocumentDelete.key(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)]
+    }
+
     /// Whether any server or account on this device has a queued deletion for this document id.
     /// Only for device-wide protections (replica keep-sets, open-editor sync kicks, refusal
     /// cache guards); never for a read that decides what to show or allow for this session.
@@ -1221,17 +1291,18 @@ final class DocumentSaveCoordinator {
     ///
     /// Deliberately does not kick the sync funnel: the caller does, because it also knows
     /// whether a screen is waiting on the result.
-    func cancelPendingDelete(documentID: UUID) {
+    func cancelPendingDelete(documentID: UUID, owner: UUID? = nil) {
         // Only the signed-in account's tombstone: another account's deletion for the same
-        // document id on this server is that account's unsent work.
-        guard let owner = signedInUser.userID else { return }
+        // document id on this server is that account's unsent work. `owner` is for a caller that
+        // read its own tombstone and then awaited, across which the sign-in can change.
+        guard let owner = owner ?? signedInUser.userID else { return }
         let key = PendingDocumentDelete.key(
             documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
         guard pendingDeletes[key] != nil else { return }
         deleteStore.remove(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
         pendingDeletes[key] = nil
         pendingDeletesVersion += 1
-        unwedgeHeldSave(documentID: documentID)
+        unwedgeHeldSave(documentID: documentID, owner: owner)
     }
 
     /// Mint a document locally: a create record (so it is POSTed even if never typed
@@ -4563,7 +4634,7 @@ final class DocumentSaveCoordinator {
                 // this account's right to delete, and dropping the tombstone is irreversible.
                 guard draftsAreScoped(to: currentUserID) else { return }
                 dropPendingDelete(tombstone)
-                unwedgeHeldSave(documentID: tombstone.documentID)
+                unwedgeHeldSave(documentID: tombstone.documentID, owner: currentUserID)
                 continue
             } catch {
                 // Everything else keeps the tombstone for a later trigger — transport, 5xx,
@@ -4931,14 +5002,14 @@ final class DocumentSaveCoordinator {
     ///
     /// `enqueue` is write-ahead, so the content is already on disk as a draft. Clearing the
     /// slot simply hands it back to `runSyncPass`, which reconciles it like any other.
-    private func unwedgeHeldSave(documentID: UUID) {
+    private func unwedgeHeldSave(documentID: UUID, owner: UUID?) {
         // **Only a slot this hold parked.** With a conflict also recorded the slot belongs to
         // the conflict hold, which is still in force — clearing it there would silently drop
         // the user's pending save while the pill still asks them to choose. The conflict's own
         // resolvers drain it.
-        guard conflicts[documentID] == nil else { return }
-        guard inFlight[documentID] == nil, queued[documentID] != nil else { return }
-        queued[documentID] = nil
+        guard conflicts[documentID, owner: owner] == nil else { return }
+        guard inFlight[documentID] == nil, queued[documentID, owner: owner] != nil else { return }
+        queued[documentID, owner: owner] = nil
         syncBackupExclusion(for: documentID)
         // The state was set to `.pendingSync` by the hold, which is still true — the work is
         // on the device and the replay is what sends it.
@@ -6417,6 +6488,7 @@ struct AccountScoped<Value> {
 private struct DocumentDeletedObserver {
     weak var owner: AnyObject?
     let handler: @MainActor (UUID) -> Void
+    let restored: (@MainActor (UUID) -> Void)?
 }
 
 /// A weakly-held subscriber to landed saves a list can be stale for — see

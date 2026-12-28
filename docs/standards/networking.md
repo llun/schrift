@@ -271,6 +271,24 @@
   one caller treats every failure as "no tree", so nothing here may ever reach a
   teardown catch or put tree data on screen; it only re-levels blocks the markdown
   already has (see the leaf-nesting bullet under [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)).
+- **Trash and duplicate** (`DocumentEndpoints.swift`). `deletedDocuments()` is
+  `GET documents/trashbin/`, paginated, and walks every page through
+  `allDocumentPages` like the favorites list; it holds only the pages the account
+  **owns** that were themselves deleted inside the server's cutoff
+  (`TRASHBIN_CUTOFF_DAYS` in `config/`, decoded as an optional on `ServerConfig` and
+  falling back to Docs' 30). The response orders nothing the app may rely on, and
+  `deleted_at` is the **earliest** deletion among the page and the pages above it, so
+  the sort is the app's (`sortedRecentlyDeleted`). `restoreDocument(documentID:)` is
+  `POST documents/{id}/restore/` with no body: `400` when the page is not deleted or
+  its time is over, `404`/`403` when it is gone. A page whose ancestor is still
+  deleted restores but stays unreachable — the server answers its owner a `200` and
+  refuses `update`, which is `Document.isInTrash` — so the app fetches the document
+  after restoring rather than assuming it worked. `duplicateDocument(documentID:withDescendants:)`
+  is `POST documents/{id}/duplicate/` with `{"with_accesses": false, "with_descendants":
+  Bool}`, answering `201` with the new `Document`: no `is_favorite` (it is not a list
+  annotation), and the title already ends in "(copy)", set by the server. The source
+  row's `duplicate` ability says whether the account may ask at all. Both are mutating
+  and go through `send`/`sendVoid`, so the CSRF handling is the shared one.
 - **Favorites routes are versioned.** Docs **5.7.0** renamed
   `documents/favorite_list/` to `documents/favorites/` (upstream #2540).
   `favoriteDocuments()` checks `config/`'s `RELEASE_VERSION` with a numeric

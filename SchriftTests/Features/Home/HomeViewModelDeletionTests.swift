@@ -178,4 +178,23 @@ final class HomeViewModelDeletionTests: HomeViewModelTestCase {
         XCTAssertEqual(log.count(ofMethod: "DELETE"), 0, "there is nothing on the server to delete")
         XCTAssertTrue(viewModel.recentDocuments.isEmpty)
     }
+
+    /// A restore brings a page back under the id its deletion was recorded with, so the filter that
+    /// keeps a deleted row out of late fetches must not keep the restored one out for good.
+    func testARestoredPageIsListedAgain() async {
+        let user = UUID(uuidString: "11111111-1111-4111-8111-111111111111")!
+        let viewModel = makeViewModel(signedInUser: makeSignedInUser(userID: user))
+        let page = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+        let body = Self.paginatedFixture(id: page.uuidString.lowercased(), title: "Back", isFavorite: true)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+        viewModel.saveCoordinator.announceDocumentDeletedForTesting(page)
+        await viewModel.load()
+        XCTAssertTrue(viewModel.pinnedDocuments.isEmpty)
+
+        viewModel.saveCoordinator.documentWasRestored(page)
+        await viewModel.load()
+
+        XCTAssertEqual(viewModel.pinnedDocuments.map(\.id), [page])
+        XCTAssertFalse(viewModel.deletedDocumentIDs.contains(page))
+    }
 }

@@ -3,7 +3,7 @@ import Foundation
 /// One row of the Options sheet, or one item of the Mac "…" menu.
 struct OptionsAction: Equatable {
     enum Kind: Hashable {
-        case outline, pin, copyLink, share, versionHistory, move, delete
+        case outline, pin, copyLink, share, versionHistory, move, duplicate, delete
     }
 
     let kind: Kind
@@ -19,11 +19,11 @@ struct OptionsAction: Equatable {
 /// comes from and whether they can share at all.
 ///
 /// `abilities` is what the **server** says this document allows, and it decides Move (the
-/// `move` right) and Delete (`destroy`): someone who can only read a page is not offered
-/// either, and an editor — who holds `update` but not `move` — may edit it without moving it.
-/// Nil means the screen holds no server row to ask, and both are hidden: failing closed is the
-/// only safe reading of "no answer", and the same rule the swipe actions and Add a subpage
-/// follow.
+/// `move` right), Duplicate (`duplicate`) and Delete (`destroy`): someone who can only read a
+/// page is not offered any of them, and an editor — who holds `update` but not `move` — may
+/// edit it without moving it. Nil means the screen holds no server row to ask, and all three
+/// are hidden: failing closed is the only safe reading of "no answer", and the same rule the
+/// swipe actions and Add a subpage follow.
 ///
 /// A **locally-created** document claims only `update`/`partialUpdate`, because that dictionary
 /// means what the server would allow for an id it has never seen. Both verbs still work on this
@@ -53,6 +53,11 @@ func optionsActions(
     if isLocalDocument || abilities?.move == true {
         // The server does the move, and nothing replays one later.
         actions.append(OptionsAction(kind: .move, isEnabled: isLocalDocument || !isOffline))
+    }
+    if !isLocalDocument && abilities?.duplicate == true {
+        // Same rule as Move: only the server can copy a page, so the row stays visible offline
+        // and says why it cannot be pressed.
+        actions.append(OptionsAction(kind: .duplicate, isEnabled: !isOffline))
     }
     if isLocalDocument || abilities?.destroy == true {
         actions.append(OptionsAction(kind: .delete))

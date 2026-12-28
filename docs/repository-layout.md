@@ -36,10 +36,13 @@ Schrift/
 │   │                    the same race)
 │   ├── Search/ Shared/  the other tabs; Profile also hosts the Appearance/Language
 │   │   Profile/         picker sheets (AppearancePickerSheet, LanguagePickerSheet),
-│   │                    the server-version row (ServerConfig), and the Attachments
+│   │                    the server-version row (ServerConfig), the Attachments
 │   │                    list (AttachmentsScreen: every file linked from a document
 │   │                    in the content cache, no request of its own — docs has no
-│   │                    attachments listing API)
+│   │                    attachments listing API), and Recently deleted
+│   │                    (RecentlyDeletedScreen + RecentlyDeletedViewModel: the
+│   │                    server's own trash, restored one page at a time — see
+│   │                    Networking for the trashbin and restore routes)
 │   ├── Options/ Share/
 │   └── Editor/          native editor, save coordinator, drafts, content cache,
 │                        file attachments (AttachmentLoader + AttachmentCardView),

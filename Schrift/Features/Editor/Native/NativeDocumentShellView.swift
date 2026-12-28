@@ -453,7 +453,13 @@ struct NativeDocumentShellView: View {
                 client: viewModel.client, documentID: viewModel.documentID, isFavorite: initialIsFavorite,
                 saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser, pinRow: pinRow,
                 // The editor's own fetched sub-page list, when the opening row carries no count.
-                knownServerSubpages: { viewModel.subpages?.isEmpty == false }))
+                knownServerSubpages: { viewModel.subpages?.isEmpty == false },
+                // A copy made from a body the server has not seen silently misses this device's
+                // edits, so hand them over first — the same two steps a conflict resolution takes.
+                flushPendingSave: {
+                    if viewModel.hasPendingNativeTitleEdit { nativeOpen.scheduleSave() }
+                    nativeOpen.flushPendingSave()
+                }))
         _shareViewModel = State(
             initialValue: ShareViewModel(
                 client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole))
@@ -1270,6 +1276,17 @@ struct NativeDocumentShellView: View {
                     }
                 }
                 .disabled(!action.isEnabled)
+            case .duplicate:
+                Button {
+                    runDocumentAction(.duplicate)
+                } label: {
+                    Label {
+                        Text(loc[.options_duplicate])
+                    } icon: {
+                        MaterialIcon.content_copy.templateImage(pointSize: 16)
+                    }
+                }
+                .disabled(!action.isEnabled || optionsViewModel.isDuplicating)
             case .delete:
                 Divider()
                 Button(role: .destructive) {
@@ -1280,6 +1297,23 @@ struct NativeDocumentShellView: View {
                     } icon: {
                         MaterialIcon.delete.templateImage(pointSize: 16)
                     }
+                }
+            }
+        }
+
+        /// A page with sub-pages asks which of them to take; one without them is copied on the tap.
+        private func requestDuplicate() {
+            guard !optionsViewModel.isDuplicating else { return }
+            if optionsViewModel.asksAboutSubpages {
+                optionsPresentations.isConfirmingDuplicate = true
+                return
+            }
+            Task {
+                await optionsViewModel.duplicate(withDescendants: false, isOffline: isOffline)
+                if let copy = optionsViewModel.duplicatedDocument {
+                    openCopy(copy)
+                } else if let errorKey = optionsViewModel.errorKey {
+                    toastMessage = ToastMessage(loc[errorKey])
                 }
             }
         }
@@ -1296,6 +1330,7 @@ struct NativeDocumentShellView: View {
                 }
             case .share: isPresentingShareSheet = true
             case .move: optionsPresentations.isPresentingMove = true
+            case .duplicate: requestDuplicate()
             case .delete: optionsPresentations.isConfirmingDelete = true
             // Not document actions: the outline and the link keep their own surfaces.
             case .outline, .copyLink, .versionHistory: break
@@ -1310,11 +1345,19 @@ struct NativeDocumentShellView: View {
                 viewModel: optionsViewModel,
                 availability: viewModel.availability,
                 onDeleted: handleOptionsDeleted,
+                onDuplicated: openCopy,
                 onError: { errorKey in toastMessage = ToastMessage(loc[errorKey]) },
                 gate: heldForOutline)
         #else
             EmptyModifier()
         #endif
+    }
+
+    /// The server's copy opens for reading, like any other page: not the create path, which puts
+    /// a fresh page into typing mode.
+    private func openCopy(_ document: Document) {
+        viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
+        navigate(.open(document))
     }
 
     private func handleOptionsDeleted(_ queued: Bool) {
@@ -1371,6 +1414,7 @@ struct NativeDocumentShellView: View {
             signedInUser: viewModel.signedInUser,
             availability: viewModel.availability,
             onLinkCopied: { toastMessage = ToastMessage(loc[.toast_link_copied]) },
+            onDuplicated: openCopy,
             onShare: { pendingShareAfterOptions = true },
             onOutline: canOpenOutline ? { pendingOutlineAfterOptions = true } : nil,
             onDeleted: handleOptionsDeleted
@@ -1387,7 +1431,7 @@ struct NativeDocumentShellView: View {
             || isConfirmingDiscardWaitingEdits || outlineHeldNavigation.isHolding
         #if targetEnvironment(macCatalyst)
             return base || optionsPresentations.isPresentingVersionHistory || optionsPresentations.isPresentingMove
-                || optionsPresentations.isConfirmingDelete
+                || optionsPresentations.isConfirmingDelete || optionsPresentations.isConfirmingDuplicate
         #else
             return base
         #endif

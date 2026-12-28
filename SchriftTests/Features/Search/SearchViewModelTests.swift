@@ -339,6 +339,14 @@ final class SearchViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.results.isEmpty)
         XCTAssertTrue(viewModel.quickAccess.isEmpty)
+
+        // Restored from the trash, under the same id: it is found again.
+        coordinator.documentWasRestored(UUID(uuidString: deletedID)!)
+        await viewModel.search()
+        await viewModel.loadQuickAccess()
+
+        XCTAssertEqual(viewModel.results.count, 1)
+        XCTAssertEqual(viewModel.quickAccess.count, 1)
     }
 
     // MARK: - loadQuickAccess / recents

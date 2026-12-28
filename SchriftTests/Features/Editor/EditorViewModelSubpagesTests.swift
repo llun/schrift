@@ -54,4 +54,23 @@ final class EditorViewModelSubpagesTests: EditorViewModelTestCase {
         XCTAssertTrue(env.viewModel.isDocumentDiscarded, "nothing here may write again")
         XCTAssertNil(env.contentCache.content(for: documentID), "and its local copies are gone")
     }
+
+    /// The editor stays open beside Settings on the Mac, so nothing else would read the list again.
+    func testARestoredSubpageComesBackToTheOpenPage() async {
+        let env = makeEnvironment()
+        let child = "77777777-7777-4777-8777-777777777777"
+        let body = Data(
+            """
+            {"count": 1, "next": null, "previous": null, "results": [{
+                "id": "\(child)", "title": "Back", "abilities": {}, "link_reach": "restricted",
+                "link_role": "reader", "created_at": "2026-01-15T10:30:00Z", "depth": 2, "numchild": 0,
+                "path": "00010001", "updated_at": "2026-01-15T10:30:00Z", "user_role": "owner"}]}
+            """.utf8)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: body, error: nil) }
+
+        env.coordinator.documentWasRestored(UUID(uuidString: child)!)
+        await waitUntil { env.viewModel.subpages?.isEmpty == false }
+
+        XCTAssertEqual(env.viewModel.subpages?.map(\.id), [UUID(uuidString: child)!])
+    }
 }
