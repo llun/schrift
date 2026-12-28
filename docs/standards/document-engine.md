@@ -1223,7 +1223,7 @@ classic-editor fallback.
   cost no layout work, painting visible matches with translucent `brandFill` and the current match
   stronger with a `brandFill` outline; a patch, a restyle or a composition never has to
   fight it and nothing it draws can reach Yjs. It clears on the next
-  delivered patch (`documentChanged`), when find closes (`isOutlinePresented` going false covers
+  delivered patch (`documentChanged`; the find bar then paints its matches in the new text), when find closes (`isOutlinePresented` going false covers
   the sheet's dismiss and every navigation) and when the sheet's block list changes — `.empty`, a
   blank query and a query with no match paint nothing, and a match inside a folded toggle paints
   once the jump has unfolded it (`foldDidChange`, which also follows a tapped toggle and "Hide completed"). On the

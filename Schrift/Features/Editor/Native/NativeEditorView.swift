@@ -578,13 +578,18 @@ struct NativeEditorView: View {
                 }
                 session.navigation.documentTitle = documentTitle
                 await session.navigation.refresh()
-                openedFromSearch = openFind()
-                if !openedFromSearch { session.navigation.restore() }
+                if openFind() {
+                    openedFromSearch = true
+                } else if !openedFromSearch {
+                    session.navigation.restore()
+                }
             }
             .onDisappear {
                 findTask?.cancel()
                 linkCoordinator.cancel()
                 persistReadingPosition()
+                // Coming back restores the place just kept; a page never moved from its top stays there.
+                if !session.navigation.isAtTop { openedFromSearch = false }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { persistReadingPosition() }
@@ -832,6 +837,9 @@ extension NativeEditorView {
             let deadline = ContinuousClock.now + .seconds(10)
             var searched: [EditorBlock]?
             while !Task.isCancelled {
+                guard searched == nil || (ContinuousClock.now < deadline && navigation.isAtTop) else {
+                    return closeFind()
+                }
                 if navigation.blocks != searched {
                     searched = navigation.blocks
                     if let found = openingFindQuery(
@@ -842,7 +850,6 @@ extension NativeEditorView {
                         return
                     }
                 }
-                guard ContinuousClock.now < deadline, navigation.isAtTop else { return closeFind() }
                 try? await Task.sleep(for: .milliseconds(300))
             }
         }
