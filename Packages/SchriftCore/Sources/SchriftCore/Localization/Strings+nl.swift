@@ -380,6 +380,7 @@ enum Strings_nl {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Scheidingslijn",
         .editor_checklist_hide_completed: "Voltooide items verbergen",
+        .editor_checklist_hidden_count_one: "Verborgen voltooide items: %d",
         .editor_checklist_hidden_count: "Verborgen voltooide items: %d",
         .editor_checklist_show_completed: "Voltooide items tonen",
         .editor_checklist_done_a11y: "Markeren als voltooid",

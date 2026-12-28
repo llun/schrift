@@ -379,6 +379,7 @@ enum Strings_fr {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Séparateur",
         .editor_checklist_hide_completed: "Masquer les éléments terminés",
+        .editor_checklist_hidden_count_one: "Éléments terminés masqués : %d",
         .editor_checklist_hidden_count: "Éléments terminés masqués : %d",
         .editor_checklist_show_completed: "Afficher les éléments terminés",
         .editor_checklist_done_a11y: "Marquer comme terminé",

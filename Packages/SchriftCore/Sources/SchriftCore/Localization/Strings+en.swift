@@ -390,7 +390,8 @@ public enum Strings_en {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Divider",
         .editor_checklist_hide_completed: "Hide completed",
-        .editor_checklist_hidden_count: "Completed items hidden: %d",
+        .editor_checklist_hidden_count_one: "%d completed item hidden",
+        .editor_checklist_hidden_count: "%d completed items hidden",
         .editor_checklist_show_completed: "Show completed",
         .editor_checklist_done_a11y: "Mark as done",
         .editor_checklist_not_done_a11y: "Mark as not done",
