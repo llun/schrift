@@ -205,7 +205,7 @@ struct DocRow: View {
             if isStacked {
                 VStack(alignment: .leading, spacing: DocsSpacing.space3xs) {
                     titleLine
-                    if let excerptText, canvasRole != .sidebar || activeHighlightQuery != nil {
+                    if let excerptText, !isPadSidebar || activeHighlightQuery != nil {
                         excerptLabel(excerptText, lines: 2)
                     }
                     if hasStateLine {
@@ -218,8 +218,8 @@ struct DocRow: View {
                     pageCountBadge
                 }
                 Spacer(minLength: 0)
-            } else if canvasRole == .sidebar {
-                // The iPad sidebar (and the Mac's, for search results) is narrow: the title has the full width, and the date and page
+            } else if isPadSidebar {
+                // The iPad sidebar is narrow: the title has the full width, and the date and page
                 // count share the line under it. The document's text shows only as a search match.
                 VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
                     titleLine
@@ -306,7 +306,7 @@ struct DocRow: View {
                 )
                 .fixedSize(horizontal: false, vertical: true)
 
-            if !isStacked, canvasRole != .sidebar {
+            if !isStacked, !isPadSidebar {
                 reachIndicator
             }
         }
@@ -372,6 +372,10 @@ struct DocRow: View {
                 .foregroundStyle(theme.colors.gray350)
                 .accessibilityLabel(loc[.docrow_available_offline])
         }
+    }
+
+    private var isPadSidebar: Bool {
+        canvasRole == .sidebar && !macSidebarRowsAreCompact(canvasRole: canvasRole)
     }
 
     /// "3d ago · 4 pages".
