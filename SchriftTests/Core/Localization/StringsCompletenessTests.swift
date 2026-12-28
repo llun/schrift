@@ -6,7 +6,39 @@ import XCTest
 final class StringsCompletenessTests: XCTestCase {
     /// New UI copy lands in reviewed English first, per the localization convention: its key is
     /// listed here until a translation pass fills the other ten tables.
-    private static let englishOnlyKeys: Set<L10nKey> = []
+    private static let englishOnlyKeys: Set<L10nKey> = [
+        .editor_conflict_keep_mine_merged_detail,
+        .editor_merged_notice,
+        .watch_reader_read_only,
+        .options_duplicate,
+        .options_duplicate_offline_explanation,
+        .options_duplicate_confirm_title,
+        .options_duplicate_confirm_message,
+        .options_duplicate_with_subpages,
+        .options_duplicate_this_page,
+        .options_duplicate_in_progress,
+        .options_error_duplicate,
+        .options_error_duplicate_unsaved,
+        .profile_recently_deleted,
+        .recently_deleted_offline_explanation,
+        .recently_deleted_intro_one,
+        .recently_deleted_intro_other,
+        .recently_deleted_deleted_today,
+        .recently_deleted_deleted_days_one,
+        .recently_deleted_deleted_days_other,
+        .recently_deleted_days_left_one,
+        .recently_deleted_days_left_other,
+        .recently_deleted_restore,
+        .recently_deleted_restore_a11y,
+        .recently_deleted_restored,
+        .recently_deleted_open,
+        .recently_deleted_parent_deleted_title,
+        .recently_deleted_parent_deleted_message,
+        .recently_deleted_empty_title,
+        .recently_deleted_empty_body,
+        .recently_deleted_error,
+        .recently_deleted_error_restore,
+    ]
 
     /// Dual/few plural forms that only Slovene resolves (see PluralRule). Every
     /// other language never reaches these keys, so its table legitimately omits

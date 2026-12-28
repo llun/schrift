@@ -221,7 +221,9 @@ iPhone/iPad) using a Release/TestFlight build before a release:
    - While offline, create a root document, a nested subpage, edit titles/bodies, attach a photo,
      kill and relaunch the app, then reconnect: verify `localID` migrates cleanly to `serverID`,
      subpage hierarchy and uploaded photo URL survive, and no duplicate/empty docs appear.
-   - Trigger a remote conflict, verify the conflict pill and `ConflictSheetView`, and test both
+   - Change a page's text both offline and on the web, reconnect: verify both edits are on
+     screen and on the web, and the "Changes made elsewhere were added" notice shows once.
+   - Rename a page in both places, verify the conflict pill and `ConflictSheetView`, and test both
      **Keep my version** and **Keep the server version**.
    - Test a read-only / downgraded permission document (verifying it gets a read-only durable
      replica and restores offline read-only), an unmigrated Docs 6 cached document while
@@ -263,7 +265,8 @@ iPhone/iPad) using a Release/TestFlight build before a release:
   (unreadable props, an invalid heading level) and an auxiliary Yjs root still keep the whole
   surface in preserved read-only mode (`!session.canType`), backed by a read-only durable
   replica (subject to the 100 MB clean-replica LRU cap) so it restores offline read-only.
-- **Native saves and content cache:** Confirmed native saves write their saved title and Markdown
+- **Native saves and content cache:** Confirmed native saves write the confirmed or known server
+  title (never an unsent draft title) and Markdown
   shadow (`serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and
   Attachments stay current without an extra fetch; native ownership and `serverUpdatedAt: nil`
   prevent the legacy save path from treating that entry as an authoritative server baseline.

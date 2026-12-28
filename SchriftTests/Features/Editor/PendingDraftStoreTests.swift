@@ -1000,4 +1000,42 @@ final class PendingDraftStoreTests: XCTestCase {
         XCTAssertEqual(store.draft(for: earlier)?.markdown, "# Earlier")
         XCTAssertNil(store.draft(for: later), "the later blob is nobody's")
     }
+
+    func testHasPendingTitleEditRoundTripsTrueFalseAndNil() {
+        let (store, _) = makeStore()
+        for value in [true, false, nil] as [Bool?] {
+            let id = UUID()
+            let draft = PendingDraft(
+                documentID: id, title: "Doc", markdown: "Body", updatedAt: Date(timeIntervalSince1970: 1_000),
+                ownerUserID: owner, hasPendingTitleEdit: value)
+            store.save(draft)
+            XCTAssertEqual(store.draft(for: id)?.hasPendingTitleEdit, value)
+        }
+    }
+
+    func testLegacyReplicaDraftWithoutHasPendingTitleEditDecodesAsNil() {
+        let suiteName = "PendingDraftStoreTests.LegacyReplica.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        SignedInUserStore(userDefaults: defaults).remember(owner)
+        let origin = "https://docs.example.org"
+        let store = PendingDraftStore(userDefaults: defaults, serverOrigin: origin)
+        let documentID = UUID(uuidString: "33333333-3333-4333-8333-333333333333")!
+        let generation = UUID(uuidString: "44444444-4444-4444-8444-444444444444")!
+        let key = "\(owner.uuidString)|\(documentID.uuidString)|\(origin)"
+        let legacyJSON = """
+            {"\(key)":{"documentID":"\(documentID.uuidString)","title":"Unsent Rename","markdown":"Body",\
+            "updatedAt":1000000,"ownerUserID":"\(owner.uuidString)","serverOrigin":"\(origin)",\
+            "replica":{"scope":{"serverOrigin":"\(origin)","ownerUserID":"\(owner.uuidString)",\
+            "org":"docs","documentID":"\(documentID.uuidString)"},"formatVersion":1,\
+            "generation":"\(generation.uuidString)","revision":1,"projectionDigest":"abc"}}}
+            """
+        defaults.set(Data(legacyJSON.utf8), forKey: "dev.llun.Schrift.pendingDrafts")
+
+        let loaded = store.draft(for: documentID)
+
+        XCTAssertFalse(store.holdsUnreadableData, "missing hasPendingTitleEdit must decode cleanly")
+        XCTAssertEqual(loaded?.title, "Unsent Rename")
+        XCTAssertNotNil(loaded?.replica)
+        XCTAssertNil(loaded?.hasPendingTitleEdit, "legacy draft decodes nil so replay keeps sending its title")
+    }
 }

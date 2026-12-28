@@ -27,6 +27,9 @@ final class MacReloadCommandTests: XCTestCase {
         XCTAssertEqual(
             loadErrorPresentation(for: .shared_error_load, mac: true),
             LoadErrorPresentation(textKey: .shared_error_load, canRetry: true))
+        XCTAssertEqual(
+            loadErrorPresentation(for: .recently_deleted_error, mac: true),
+            LoadErrorPresentation(textKey: .recently_deleted_error, canRetry: true))
         // Other errors keep their wording and offer nothing: reloading does not fix a failed search,
         // failed create or failed role change.
         for key in [L10nKey.home_error_search, .home_error_create, .share_error_invite] {

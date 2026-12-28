@@ -84,7 +84,8 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
     case .home_error_load: return LoadErrorPresentation(textKey: .mac_home_error_load, canRetry: true)
     case .share_error_load: return LoadErrorPresentation(textKey: .mac_share_error_load, canRetry: true)
     // Its wording names no gesture already.
-    case .shared_error_load: return LoadErrorPresentation(textKey: key, canRetry: true)
+    case .shared_error_load, .recently_deleted_error:
+        return LoadErrorPresentation(textKey: key, canRetry: true)
     default: return LoadErrorPresentation(textKey: key, canRetry: false)
     }
 }
@@ -135,6 +136,8 @@ struct MacMenuCommands: Commands {
                 .disabled(!enabled(.pin))
             Button(loc[.options_move]) { documentActions?.run(.move) }
                 .disabled(!enabled(.move))
+            Button(loc[.options_duplicate]) { documentActions?.run(.duplicate) }
+                .disabled(!enabled(.duplicate))
             Button(loc[.options_delete_document], role: .destructive) { documentActions?.run(.delete) }
                 .disabled(!enabled(.delete))
         }

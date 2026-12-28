@@ -178,7 +178,13 @@ final class PagesTreeViewModel {
         // on the editor and outlives the drawer, and a non-root level is refetched only when
         // its node is toggled — so a closed-and-reopened drawer would show the row again,
         // un-struck, indefinitely.
-        saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
+        saveCoordinator?.observeDocumentDeleted(
+            self,
+            restored: { [weak self] _ in
+                // Every loaded level: which one the page belongs to is only the server's to say.
+                Task { for parentID in self?.children.map(\.key) ?? [] { await self?.reload(parentID: parentID) } }
+            }
+        ) { [weak self] documentID in
             self?.dropDeletedPage(documentID)
         }
         // A move rearranges exactly what this drawer draws, so it owes the same reaction —

@@ -4,7 +4,8 @@ import XCTest
 
 final class WatchReaderTests: XCTestCase {
     private let labels = WatchReaderLabels(
-        image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done")
+        image: "Image", attachment: "Attachment", checked: "Done", unchecked: "Not done",
+        pending: "Pending", readOnly: "Read-only")
 
     private func lines(_ markdown: String) -> [WatchReaderLine] {
         watchReaderLines(parseEditorBlocks(markdown), labels: labels)
@@ -99,11 +100,46 @@ final class WatchReaderTests: XCTestCase {
         XCTAssertEqual(String(first.lines[1].attributedText.characters), "First item")
 
         let frenchLabels = WatchReaderLabels(
-            image: "Image", attachment: "Pièce jointe", checked: "Fait", unchecked: "À faire")
+            image: "Image", attachment: "Pièce jointe", checked: "Fait", unchecked: "À faire",
+            pending: "En attente", readOnly: "Lecture seule")
         _ = cache.document(markdown: markdown, language: .french, labels: frenchLabels)
         XCTAssertEqual(cache.parseCount, 2, "changing language re-parses with the new labels")
 
         _ = cache.document(markdown: markdown + "\n- [ ] Third", language: .french, labels: frenchLabels)
         XCTAssertEqual(cache.parseCount, 3, "changing markdown re-parses")
+    }
+
+    func testChecklistPresentationDistinguishesTickableAndReadOnlyRows() {
+        let tickableChecked = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: true, isPending: false, labels: labels)
+        let tickableUnchecked = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: true, isPending: false, labels: labels)
+        let tickablePending = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: true, isPending: true, labels: labels)
+        let readOnlyChecked = watchChecklistPresentation(
+            text: "Buy milk", checked: true, canTick: false, isPending: false, labels: labels)
+        let readOnlyUnchecked = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: false, isPending: false, labels: labels)
+        let readOnlyIgnoringPending = watchChecklistPresentation(
+            text: "Buy milk", checked: false, canTick: false, isPending: true, labels: labels)
+
+        XCTAssertEqual(tickableChecked.checkboxStyle, .interactiveChecked)
+        XCTAssertEqual(tickableChecked.accessibilityLabel, "Buy milk, Done")
+
+        XCTAssertEqual(tickableUnchecked.checkboxStyle, .interactiveUnchecked)
+        XCTAssertEqual(tickableUnchecked.accessibilityLabel, "Buy milk, Not done")
+
+        XCTAssertEqual(tickablePending.accessibilityLabel, "Buy milk, Done, Pending")
+
+        XCTAssertEqual(readOnlyChecked.checkboxStyle, .readOnlyChecked)
+        XCTAssertNotEqual(readOnlyChecked.checkboxStyle, tickableChecked.checkboxStyle)
+        XCTAssertEqual(readOnlyChecked.accessibilityLabel, "Buy milk, Done, Read-only")
+
+        XCTAssertEqual(readOnlyUnchecked.checkboxStyle, .readOnlyUnchecked)
+        XCTAssertNotEqual(readOnlyUnchecked.checkboxStyle, tickableUnchecked.checkboxStyle)
+        XCTAssertNotEqual(readOnlyChecked.checkboxStyle, readOnlyUnchecked.checkboxStyle)
+        XCTAssertEqual(readOnlyUnchecked.accessibilityLabel, "Buy milk, Not done, Read-only")
+
+        XCTAssertEqual(readOnlyIgnoringPending, readOnlyUnchecked)
     }
 }

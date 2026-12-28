@@ -906,6 +906,11 @@ final class PagesTreeViewModelTests: XCTestCase {
         env.coordinator.announceDocumentDeletedForTesting(doomed)
 
         XCTAssertEqual(viewModel.rows.map(\.document.id), [], "the row leaves rather than un-striking")
+
+        // Restored from the trash while the tree stays on screen.
+        env.coordinator.documentWasRestored(doomed)
+        await waitUntil { !viewModel.rows.isEmpty }
+        XCTAssertEqual(viewModel.rows.map(\.document.id), [doomed])
     }
 
     /// **The drop must survive a level being fetched for the first time**, which is the case

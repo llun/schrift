@@ -140,8 +140,9 @@ The save adapter captures a verified outbox and enters the coordinator's existin
 serialized slots. It validates server/config/org/account, sends the stored updates
 through the existing collaboration-ydoc PATCH, joined into requests of up to
 `requestByteLimit`, and acknowledges each request's updates once it confirms. Title is
-attempted after the last. A title-only
-retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
+attempted after the last only when the save carries an unconfirmed user rename (or a
+legacy draft without `hasPendingTitleEdit`); body-only replica saves send no title PATCH.
+A title-only retry after relaunch uses the persisted body acknowledgment and sends no body bytes.
 A newer journal revision keeps the draft and pending state; canonical Markdown
 equality alone never proves a rich revision saved. The next replay re-stamps such a
 draft from the current raw revision (same scope, format and generation, a matching
@@ -151,7 +152,8 @@ compares the server's body with the confirmed part too (`confirmedMarkdown`), so
 failed partway is not mistaken for a co-author's edit (unless a compaction in between folded
 the unsent rest into the checkpoint: then it asks). No legacy
 route, live socket or Markdown diff is used. When a native save confirms cleanly,
-`DocumentSaveCoordinator.finish` writes its title and Markdown shadow (`save.markdown`,
+`DocumentSaveCoordinator.finish` writes the confirmed or known server title (never an
+unsent draft title) and Markdown shadow (`save.markdown`,
 with `serverUpdatedAt: nil`) into `DocumentContentCacheStore` so offline Search and the
 Attachments list stay up to date without an extra fetch; native ownership and
 `serverUpdatedAt: nil` ensure classic never treats that entry as a newer server
@@ -163,11 +165,11 @@ spell whole (an opaque/rich block) gets a deterministic lossy shadow — the blo
 Markdown can spell, in order, and nothing for the rest (or every block's plain
 text, when even that subset cannot be rendered). That shadow is only a
 fingerprint, a display/search string for confirmed saves, and never sent as content or
-used as a reason to drop a replica draft (the sync pass keeps such a
-draft and its unsent outbox, asking the user rather than discarding). Because a lossy
+used as a reason to drop a replica draft (the sync pass sends such a
+draft's unsent outbox rather than discarding it). Because a lossy
 shadow usually differs from the server's export, rule 1 (our own last push) may not recognise a
-later replay of such a document, which may then ask about a conflict with the user's own
-save. A manual retry
+later replay of such a document, which may then say that changes made elsewhere were added
+when they were the user's own. A manual retry
 (`saveNow`) of a raw draft re-runs the raw capture
 (`retryReplicaDraft`). A failed raw capture after "Keep mine"
 reports `.failed` instead of a silent no-op.
@@ -176,8 +178,8 @@ reports `.failed` instead of a silent no-op.
 either preserve scope/format/generation/revision/shadow provenance or explicitly hold
 operations that cannot update it losslessly (pending-create migration and attachment
 rewrites). Old Markdown drafts cannot be silently adopted. Classic enqueue
-cannot erase raw ownership. Raw replay retains the existing conflict/title logic
-and A5 guards and never discards raw work on a legacy discard decision or 403/404.
+cannot erase raw ownership. Raw replay retains the existing title logic
+and A5 guards, merges the text, and never discards raw work on a legacy discard decision or 403/404.
 
 Component restoration replays checkpoint+journal into a fresh non-colliding client,
 restores engine revision, and merges/journals fetched remote state before any display
@@ -388,11 +390,17 @@ stays classic and syncs through the classic replay.
 
 - **Native title saves (`batch == nil`).** Authoritative `title` lives on `EditorViewModel`;
   editing the shared `EditorDocumentHeader` title on a native-owned document updates
-  `viewModel.title` and schedules `NativeReplicaSaveScheduler`, which passes
-  `viewModel.currentNativeTitle` (never a stale content-cache title) to `enqueueReplica`.
-  When the journal outbox is empty, `ReplicaSaveAdapter.prepare` produces a verified
-  `ReplicaSaveRequest` with `batch == nil`, allowing `DocumentSaveCoordinator` to PATCH the
-  title with half-land and baseline protection without touching body bytes.
+  `viewModel.title`, marks `hasPendingNativeTitleEdit`, and schedules
+  `NativeReplicaSaveScheduler`, which passes `nativeEnqueueInputs` (`titleEdited: true`) to
+  `enqueueReplica`. The rename flag is persisted as `PendingDraft.hasPendingTitleEdit` (optional
+  on decode so older drafts without it still send their title) and stays sticky across later
+  body-only edits, coalesced saves, half-landed retries, relaunches, and conflict holds until a
+  title PATCH succeeds. Body-only replica saves pass `titleEdited: false`, send no title PATCH,
+  skip title-conflict checks on replay, and never claim an unsent draft title in
+  `knownServerTitles` or `DocumentContentCacheStore`. When the journal outbox is empty,
+  `ReplicaSaveAdapter.prepare` produces a verified `ReplicaSaveRequest` with `batch == nil`,
+  allowing `DocumentSaveCoordinator` to PATCH the title with half-land and baseline protection
+  without touching body bytes.
 - **Native conflict resolution.** `.native` and `.preservedUnavailable` routes surface the
   conflict pill and `ConflictSheetView` via `NativeDocumentShellView`. **"Keep my version"**
   flushes pending saves (`nativeOpen.flushPendingSave()`), ensures a `ReplicaSaveRequest` is
@@ -549,7 +557,7 @@ revalidation finds a newer server copy while the user is viewing **clean**
 content, the fresh body is **installed directly**: there is
 no local work to protect, so remote edits simply appear. A revalidation that lands
 while the native editor holds unsaved work caches the body silently and leaves the
-edits untouched; a diverged server records a conflict rather than overwriting it.
+edits untouched; the next save merges into a diverged server (see *Conflict hold*).
 
 As a direct consequence, previously-opened documents become **readable offline**
 for the first time, and the editor's offline chrome is gated on an actual local
@@ -873,8 +881,10 @@ fetches only what changed. Text only: pictures come from `ImageCacheStore` as be
   and clean replicas are purged at once, or, when a page is open or has unsent work, the next time
   the app or the connection comes or goes or Profile opens. A page deleted or moved in the app
   while the pages are being listed starts the listing over.
-- **The library is a source of rows as well.** Search matches its pages, and the Subpages row, the
-  Pages drawer and a tapped page link fall back to it when nothing fresher is on the device.
+- **The library is a source of rows as well.** Search matches its pages, the `[[` and slash
+  "Link a page" pickers and page-link chip titles include its pages after fresher subpages,
+  list rows and cached children, and the Subpages row, the Pages drawer and a tapped page link
+  fall back to it when nothing fresher is on the device.
 - **A page opened here before keeps its replica, which moves first.** Offline the replica is what
   shows, and the next edit's baseline comes from the cached body. A cached body newer than the
   replica would hide a web edit from the conflict check, so the server state is merged into the
@@ -955,7 +965,17 @@ on disk, and its save still reads the cached title and baseline.
 
 #### Conflict hold
 
-A conflict is detected and asked about, never auto-merged. `draftSyncDecision` returns
+**A native draft's text is merged, not asked about.** Its save sends Yjs updates the server
+combines with whatever is there, so when the server's text moved on `draftSyncDecision`
+(`mergesBody`) answers `.push` with `.mergesWithServer`. Once that text has landed,
+`hasMergedNotice` turns true and an open page shows the toast "Changes made elsewhere were
+added" once and fetches the server state, so both edits are on screen; a closed page shows
+it when next opened. The mark is in memory only. A conflict is still recorded when both
+sides renamed the page, when the titles differ and no baseline says who renamed, and by the
+create migration. A conflict recorded earlier keeps waiting for the user's choice.
+
+A **classic** draft would overwrite the server's text, so its conflict is asked about, never
+merged. `draftSyncDecision` returns
 `.conflict` when the server body moved past the draft's `DraftBaseline`; the coordinator
 records a `SyncConflict` (the server's `updated_at` only, so "keep the server" must
 re-fetch) and `enqueue` **holds** the push: it writes the draft and the queued slot but
@@ -975,8 +995,8 @@ including the invariant that a conflict is only recorded with no save in flight,
 `syncPendingDrafts()` is the repeatable funnel for the reconnect, foreground and launch
 triggers (`recoverDrafts()` is the once-per-process launch wrapper). An overlapping
 trigger is coalesced, not dropped. It skips a `.failed` draft (the user's retry owns it),
-records a conflict for a `.pendingSync` draft beyond the clock window and for a legacy
-baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
+records a conflict for a diverged `.pendingSync` draft (a classic one, or one renamed on both
+sides) and for a legacy baseline-less `.discardServerWins`, and marks a 404/403 classic draft `.failed` rather
 than deleting it. A baseline-carrying draft is never silently discarded.
 
 #### Subpages
@@ -1070,7 +1090,9 @@ unchanged.
   the flush writes the draft, so "Saved on this device" would be a lie there — and
   the tap still persists them (held, but safe). Tapping the pill presents
   `ConflictSheetView` — a flat `SheetHeader` list (per the design system) offering
-  **Keep my version** (`resolveConflictKeepingMine()`) and a destructive,
+  **Keep my version** (`resolveConflictKeepingMine()`; the line under it says the title is
+  kept and the text added for a native draft, and that the server copy is overwritten for a
+  classic one) and a destructive,
   confirmation-gated **Keep the server version** (`resolveConflictKeepingServer()`),
   plus a footnote that overwritten versions are restorable from the web's version
   history. See *Conflict hold* above.
@@ -2810,7 +2832,8 @@ old one still point at something gone.
   while identity is known, never locks this session's editor. Where the gate holds but Undo
   cannot act (identity unknown, nil owner) the banner shows without one, and
   `cancelPendingDelete` only cancels the signed-in account's tombstone on the current
-  server. Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect replicas,
+  server (a restore from the trash names its own account, so its tombstone goes even if
+  the sign-in changes meanwhile). Device-wide protections (`hasPendingDeleteOnAnyServer`) still protect replicas,
   open-editor sync kicks, and refusal cache clears across servers and accounts.
 - **Deleting a server parent still re-roots its local sub-pages.** Unchanged, and already
   recorded as owed above: the cascade only runs for a *local* subtree.
@@ -3054,7 +3077,7 @@ delete / 404 / 403 ──▶ remove cache entry        sign-out ──▶ remove
 
 **Watch sync.** The iPhone also hands the paired watch a snapshot of the pinned documents and the 20 most recent — title, server update time, whether the account can edit, and the Markdown already in `DocumentContentCacheStore` — as a WatchConnectivity file transfer (`WatchSyncService`). It is sent when Home's lists change, when a document's body lands in the content cache (`DocumentSaveCoordinator.contentCacheWrites`: a save that landed, or a page an editor just opened and cached; coalesced for 3 seconds while the app is active and sent at once in the background, `followContentCacheWrites`), after an applied watch tick's save settles, and when the app goes to the background — there after awaiting `NativeSessionRegistry.drainAll()` and the saves it put on the wire (`awaitSavesOnTheWire`, at most 20 seconds) inside a `UIApplication` background assertion, so what was typed a moment before locking reaches the watch instead of the text before it, except offline, where `followContentCacheWrites` sends it once the retry lands (`sendWatchSnapshotWhenDrained`, which asks the account guards again after that await because a sign-out can land during it). It is sent only when the content changed, and only while the recents list on screen was fetched for the signed-in account (and again once the account is known at launch or after a re-login); a snapshot asked for before the session activates is sent once it can be, and a failed transfer is retried up to three times. Sign-out and a re-login send a cleared snapshot (sign-out asks again once the account id is gone, in case anything was sent in between). The watch (`WatchSnapshotStore`) saves what it keeps before the transfer callback returns: a clear always wins, any other snapshot only when it is later than the one held (a held clear included), so a late transfer cannot bring a signed-out account back. The snapshot carries no session cookie or token, and the watch never fetches from the server.
 
-**Watch ticks.** In a document the snapshot says can be ticked (`canTick`: the account may edit it **and** the iPhone already holds a local replica of it), a checklist line on the watch is a button across the row's full width (so the box, the words and the space beside them all take the tap): a tap flips the shown state at once, ticks a selection haptic for that person's own tap — never for a value a newer snapshot changed — and queues a `WatchTick` (the item's ordinal among the document's checklist items, its plain text, how many items the watch saw, and the wanted state) in `watch-pending-ticks.json` beside the snapshot, then sends it with `transferUserInfo` — the system holds it until the iPhone is reachable. A pending line shows a small schedule glyph and says "pending" to VoiceOver; the pending list is recomputed with `watchPendingTicks` whenever a snapshot is kept, so a tick clears when the snapshot already shows its state, its item is gone, the document can no longer be ticked, or it is older than 24 hours (the iPhone drops those too). A done item is struck through; a line the snapshot says cannot be ticked stays plain text with no tap target and no haptic. The iPhone persists each received tick (`PendingWatchTickStore`, one JSON file in Application Support, excluded from backups, with the server it arrived for) before the callback returns and drains it (`WatchTickApplier`): a tick for another account or another server, or one older than 24 hours, is dropped. A tick never creates a replica — it only ever writes a document this account already has one of, so it cannot skip the editor's typing gates or race the editor's own first seed. The replica is leased headlessly, the item is resolved by ordinal while its text still matches (and the text is unique, or the item count is unchanged), else by unique text, and one `checked` prop is written through the same journal and save path as an editor's edit — so concurrent edits merge and the write is gated by `abilities.update`, never by the watch's `canTick`. A tick whose item is gone, ambiguous, already matching, or refused by a known reader is dropped; a transient failure (a busy lease, ownership that needs repair, no answer about the document) keeps it for the next drain, which runs on container appear, on arrival, on reconnect and after a re-login. After an applied tick's save settles, the iPhone sends a fresh snapshot so the watch's pending mark clears without waiting for another list change. Sign-out clears the store with the rest of the account's data; a tick the system delivers after that is kept without a server and drained by the next sign-in, which drops it unless it is the same account.
+**Watch ticks.** In a document the snapshot says can be ticked (`canTick`: the account may edit it **and** the iPhone already holds a local replica of it), a checklist line on the watch is a button across the row's full width (so the box, the words and the space beside them all take the tap): a tap flips the shown state at once, ticks a selection haptic for that person's own tap — never for a value a newer snapshot changed — and queues a `WatchTick` (the item's ordinal among the document's checklist items, its plain text, how many items the watch saw, and the wanted state) in `watch-pending-ticks.json` beside the snapshot, then sends it with `transferUserInfo` — the system holds it until the iPhone is reachable. A pending line shows a small schedule glyph and says "pending" to VoiceOver; the pending list is recomputed with `watchPendingTicks` whenever a snapshot is kept, so a tick clears when the snapshot already shows its state, its item is gone, the document can no longer be ticked, or it is older than 24 hours (the iPhone drops those too). A done item is struck through; a line the snapshot says cannot be ticked draws its box in the quieter palette ink (with checked and unchecked still distinguishable), is not a button, has no tap target or haptic, and ends its VoiceOver label with "Read-only". The iPhone persists each received tick (`PendingWatchTickStore`, one JSON file in Application Support, excluded from backups, with the server it arrived for) before the callback returns and drains it (`WatchTickApplier`): a tick for another account or another server, or one older than 24 hours, is dropped. A tick never creates a replica — it only ever writes a document this account already has one of, so it cannot skip the editor's typing gates or race the editor's own first seed. The replica is leased headlessly, the item is resolved by ordinal while its text still matches (and the text is unique, or the item count is unchanged), else by unique text, and one `checked` prop is written through the same journal and save path as an editor's edit — so concurrent edits merge and the write is gated by `abilities.update`, never by the watch's `canTick`. A tick whose item is gone, ambiguous, already matching, or refused by a known reader is dropped; a transient failure (a busy lease, ownership that needs repair, no answer about the document) keeps it for the next drain, which runs on container appear, on arrival, on reconnect and after a re-login. After an applied tick's save settles, the iPhone sends a fresh snapshot so the watch's pending mark clears without waiting for another list change. Sign-out clears the store with the rest of the account's data; a tick the system delivers after that is kept without a server and drained by the next sign-in, which drops it unless it is the same account.
 
 ## Error handling
 

@@ -48,7 +48,8 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     /// Docs 6.2+).
     public private(set) var statesAccessesCreate = false
     var favorite: Bool = false
-    var duplicate: Bool = false
+    /// May copy this document on the server (`optionsActions`' Duplicate row).
+    public var duplicate: Bool = false
     /// May file a sub-page under this document.
     public var childrenCreate: Bool = false { didSet { statesChildrenCreate = true } }
     /// Whether the response actually named `childrenCreate`. A document detail, or a row from a
@@ -132,12 +133,15 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
     /// owner may grant ownership, which is what gates the invite picker's Owner role.
     public let userRole: DocumentRole?
     public let creator: UUID?
+    /// When the server says this page was deleted. Only the trash list sends it: `deleted_at` is
+    /// the earliest deletion among the page and the pages above it, and the list is never cached.
+    public let deletedAt: Date?
 
     public init(
         id: UUID, title: String? = nil, excerpt: String? = nil, abilities: DocumentAbilities, linkReach: LinkReach,
         linkRole: LinkRole, computedLinkReach: LinkReach? = nil, computedLinkRole: LinkRole? = nil, isFavorite: Bool,
         depth: Int, numchild: Int, path: String, createdAt: Date, updatedAt: Date, subtreeUpdatedAt: Date? = nil,
-        userRole: DocumentRole?, creator: UUID?
+        userRole: DocumentRole?, creator: UUID?, deletedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -156,6 +160,7 @@ public struct Document: Codable, Equatable, Hashable, Identifiable, Sendable {
         self.subtreeUpdatedAt = subtreeUpdatedAt
         self.userRole = userRole
         self.creator = creator
+        self.deletedAt = deletedAt
     }
 }
 
@@ -198,5 +203,6 @@ extension Document {
         subtreeUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .subtreeUpdatedAt)
         userRole = try container.decodeIfPresent(DocumentRole.self, forKey: .userRole)
         creator = try container.decodeIfPresent(UUID.self, forKey: .creator)
+        deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
     }
 }

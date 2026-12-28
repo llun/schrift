@@ -750,7 +750,7 @@
 > plan in §9.1: the sheet now shows only **Pin · Copy link · Share · Version
 > history · Delete** (matching the handoff exactly), and **Copy as Markdown**
 > and **Duplicate** — plus the `duplicateDocument` endpoint that backed the
-> latter — were removed. The new `SheetHeader` component + the flat-sheet
+> latter — were removed (Duplicate has since returned, above Delete). The new `SheetHeader` component + the flat-sheet
 > pattern are documented in [`standards/design-system.md`](standards/design-system.md); the Share and
 > Version-history sheets were flattened onto the same pattern shortly after —
 > see the next amendment.
@@ -944,8 +944,12 @@
 >   *Alert* for destructive confirms (delete document, sign out, keep-server)
 >   — these moved off `.confirmationDialog`, which is for choosing among
 >   options, not for confirming one destructive verb. *Toast* for transient
->   confirmations ("Link copied", ~2s, glass, no button — a message you must
->   dismiss is not transient). *Skeleton* rows replace the spinner on a
+>   confirmations ("Link copied", ~2s, glass). A toast may carry **one action**,
+>   which is still a confirmation and not a question: the thing already happened
+>   and the button only goes there ("A page was restored" → **Open**). One with an
+>   action stays ~5s so the finger can reach it, and its button is its own
+>   VoiceOver element (`children: .contain`) rather than being swallowed by the
+>   message's static-text trait. *Skeleton* rows replace the spinner on a
 >   first-load list, per the handoff's "no spinners on lists", and the editor's
 >   first load is a page skeleton (`EditorLoadingPlaceholder`). *Callout* is
 >   still unused and unbuilt: no screen calls for one.
@@ -1599,7 +1603,7 @@ opened from a **"Version history"** row in the Options sheet — the current app
   the 2026-07-12 amendment: the Options sheet was later flattened to the
   handoff's `OptionsSheet` — a boxless, dividerless list of only Pin, Copy link,
   Share, Version history, and Delete; Copy as Markdown and Duplicate were
-  removed. The "N people editing" presence banner is still **not** added — it
+  removed; Duplicate has since returned, above Delete. The "N people editing" presence banner is still **not** added — it
   needs live-presence data the app doesn't have, same call as the row emojis /
   avatars in §2.)*
 - **Version-history sheet** matches `VersionHistorySheet.jsx`: a bottom sheet

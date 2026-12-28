@@ -1052,17 +1052,21 @@ final class NativeEditorOpen {
                         viewModel?.nativeEnqueueInputs(
                             cached: cached, draft: draft, fallbackTitle: listTitle)
                         ?? (
-                            title: draft?.title
+                            title: draft?.pendingTitle
                                 ?? coordinator.knownServerTitle(documentID: documentID)
                                 ?? cached?.title
+                                ?? draft?.title
                                 ?? listTitle,
                             baseline: draft?.baseline
                                 ?? cached.map {
                                     DraftBaseline(
                                         serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
-                                }
+                                },
+                            titleEdited: draft?.pendingTitle != nil
                         )
-                    try coordinator.enqueueReplica(adapter: adapter, title: inputs.title, baseline: inputs.baseline)
+                    try coordinator.enqueueReplica(
+                        adapter: adapter, title: inputs.title, baseline: inputs.baseline,
+                        titleEdited: inputs.titleEdited)
                     viewModel?.markNativeTitleEnqueued(title: inputs.title)
                     return true
                 },

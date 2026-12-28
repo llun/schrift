@@ -532,6 +532,110 @@ final class NativeLiveSyncTests: NativeEditingTestCase {
         XCTAssertEqual(try makeClientRestoring(a), a.session.surface.blocks)
     }
 
+    /// Short read-only visits accumulate covered journal entries across openings and compact
+    /// once they reach the threshold, while keeping every unsent local outbox edit intact.
+    func testShortReadOnlyOpeningsCompactCumulativelyAndPreserveUnsentEdits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let store = ReplicaStore(directory: directory)
+        let scope = ReplicaScope(
+            serverOrigin: "https://example.test", ownerUserID: UUID(), org: "docs", documentID: documentID)
+        let base = seedState()
+        _ = try store.create(for: scope, checkpoint: base)
+
+        let localDoc = YDoc(clientID: 10)
+        defer { localDoc.destroy() }
+        try localDoc.applyUpdate(YUpdateDecoder.decode(base), origin: .remote)
+        let localWriter = BlockNoteWriter(doc: localDoc)
+        let local1 = try localWriter.replaceText(block: Self.firstID, range: 0..<0, with: "A")
+        let local2 = try localWriter.replaceText(block: Self.firstID, range: 1..<1, with: "B")
+        _ = try store.append(local1, for: scope, commandID: UUID(), baseRevision: 0, origin: .local)
+        _ = try store.append(local2, for: scope, commandID: UUID(), baseRevision: 1, origin: .local)
+        let initialOutbox = try XCTUnwrap(store.outbox(for: scope))
+        XCTAssertEqual(initialOutbox.updates, [local1, local2])
+
+        let remoteDoc = YDoc(clientID: 20)
+        defer { remoteDoc.destroy() }
+        try remoteDoc.applyUpdate(YUpdateDecoder.decode(base), origin: .remote)
+        let remoteWriter = BlockNoteWriter(doc: remoteDoc)
+
+        let threshold = ReplicaSaveAdapter.compactionJournalThreshold
+        let visits = 4
+        let perVisit = threshold / visits
+        XCTAssertEqual(visits * perVisit, threshold)
+        for visit in 0..<visits {
+            let registry = NativeSessionRegistry()
+            let session = try await unwrapped(registry.open(store: store, scope: scope))
+            for step in 0..<perVisit {
+                let offset = visit * perVisit + step
+                let update = try remoteWriter.replaceText(block: Self.thirdID, range: offset..<offset, with: "r")
+                try await session.integrateServerState(update)
+            }
+            await registry.closeAll().value
+            let manifest = try XCTUnwrap(store.manifest(for: scope))
+            XCTAssertEqual(manifest.outbox.count, 2, "unsent edits stay queued on visit \(visit + 1)")
+            if visit < visits - 1 {
+                XCTAssertEqual(
+                    manifest.journal.count, 2 + (visit + 1) * perVisit,
+                    "below threshold on visit \(visit + 1)")
+            } else {
+                XCTAssertEqual(
+                    manifest.journal.count, 2,
+                    "covered remote entries compact across visits while unsent outbox entries remain")
+            }
+        }
+
+        let preservedOutbox = try XCTUnwrap(store.outbox(for: scope))
+        XCTAssertEqual(preservedOutbox.updates, initialOutbox.updates, "unsent edits must never be dropped")
+
+        let verifyRegistry = NativeSessionRegistry()
+        let restored = try await unwrapped(verifyRegistry.open(store: store, scope: scope))
+        let restoredTexts = texts(restored)
+        await verifyRegistry.closeAll().value
+        XCTAssertEqual(restoredTexts[0], "ABFirst paragraph.")
+        XCTAssertEqual(restoredTexts[2], String(repeating: "r", count: threshold) + "Third paragraph.")
+    }
+
+    /// A failed compaction resets its in-session counter so it does not retry on every remote frame.
+    func testFailedCompactionDoesNotRetryOnEveryRemoteFrame() async throws {
+        enum CompactionFailure: Error { case diskFull }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let attempts = Locked(0)
+        let store = ReplicaStore(directory: directory) { op, boundary in
+            if op == .compact, boundary == .payloadWritten {
+                attempts.update { $0 += 1 }
+                throw CompactionFailure.diskFull
+            }
+        }
+        let scope = ReplicaScope(
+            serverOrigin: "https://example.test", ownerUserID: UUID(), org: "docs", documentID: documentID)
+        let base = seedState()
+        _ = try store.create(for: scope, checkpoint: base)
+
+        let peerDoc = YDoc(clientID: 30)
+        defer { peerDoc.destroy() }
+        try peerDoc.applyUpdate(YUpdateDecoder.decode(base), origin: .remote)
+        let writer = BlockNoteWriter(doc: peerDoc)
+        let threshold = ReplicaSaveAdapter.compactionJournalThreshold
+        for index in 0..<(threshold - 1) {
+            let update = try writer.replaceText(block: Self.thirdID, range: index..<index, with: "x")
+            _ = try store.append(update, for: scope, commandID: UUID(), baseRevision: UInt64(index), origin: .remote)
+        }
+
+        let registry = NativeSessionRegistry()
+        let session = try await unwrapped(registry.open(store: store, scope: scope))
+        for step in 0..<6 {
+            let offset = (threshold - 1) + step
+            let update = try writer.replaceText(block: Self.thirdID, range: offset..<offset, with: "x")
+            try await session.integrateServerState(update)
+        }
+        await registry.closeAll().value
+        XCTAssertEqual(
+            attempts.value, 1,
+            "a failed compaction must wait another threshold instead of retrying on every remote frame")
+    }
+
     /// S3b: a burst of SyncStep1 frames keeps at most one answer in the
     /// mailbox, so the next keystroke still finds room and is journaled.
     func testASyncStepOneBurstLeavesRoomForTyping() async throws {

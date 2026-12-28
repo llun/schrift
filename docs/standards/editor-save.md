@@ -1446,7 +1446,7 @@ markdown write endpoint**. Understand this before touching the save path:
   lost until the next foreground cycle). Because it now runs on documents the user is
   *looking at*, three things follow: it **skips a `.failed` draft** (a retry candidate
   whose "Couldn't save" affordance is on screen); a beyond-window **`.pendingSync`** draft
-  is never discarded but **recorded as a conflict** (skipping it silently stranded it —
+  is never discarded: a native one is merged, a classic one **recorded as a conflict** (skipping it silently stranded it —
   never pushed, never discarded, no pill, so the only escape was a retry tap that
   overwrote the newer server copy unasked); and a stale **legacy** (baseline-less) draft
   is never deleted by `runSyncPass` — `.discardServerWins` records a conflict on both
@@ -1466,11 +1466,16 @@ markdown write endpoint**. Understand this before touching the save path:
   content) ⇒ `.push`, otherwise ⇒ **`.conflict`**; (3) no baseline (a legacy draft) ⇒ fall
   back to `pendingDraftClockTolerance` (120 s added to the draft's client timestamp;
   within the window the draft wins, beyond it `.discardServerWins` is returned, which
-  `runSyncPass` records as a conflict rather than deleting the draft). **A
+  `runSyncPass` records as a conflict rather than deleting the draft). A native draft
+  (`mergesBody`) never gets that or a body `.conflict`: both become a merging `.push`. **A
   baseline-carrying draft is never silently discarded** — the tolerance rule is only the
   legacy path.
-- **A conflict is detected and *asked about*, never auto-merged** (there is no on-device
-  Yjs decoder and no CRDT). `.conflict` records a `SyncConflict` (the server's
+- **A native draft's text conflict is merged and told; every other conflict is *asked
+  about*.** A replica save sends Yjs updates, so `draftSyncDecision(mergesBody: true)` pushes
+  on `.mergesWithServer` and `hasMergedNotice` drives one toast after the text lands. That
+  evidence says nothing about content: never release a recorded conflict on it. Two different
+  renames, and any classic draft (whose save overwrites), still conflict.
+- **A recorded conflict holds every save.** `.conflict` records a `SyncConflict` (the server's
   `updated_at` only — no server markdown, so "keep the server" must re-fetch), which
   makes `enqueue` **hold** the push: it writes the draft and the queued slot but starts
   no save, so an autosave can never overwrite the conflicting server copy unasked. Both
@@ -1551,8 +1556,17 @@ markdown write endpoint**. Understand this before touching the save path:
   route's own unsent-edits case: journaled edits the debounce has not handed over yet
   offer the tap that sends them now while online, and read as saved on this device
   offline.
-- **A save PATCHes the title too, so the title gets its own rule — a *merge*, not a
-  dialog.** Title and body are independent fields, so `DraftBaseline` carries the server's
+- **Only saves that carry a title PATCH it, and title reconciliation follows that rule.**
+  Classic saves always PATCH the title; native replica saves PATCH the title only when
+  `PendingDraft.hasPendingTitleEdit` is `true` (a rename made in the app that the server has not
+  confirmed yet) or `nil` (an older stored draft decoded without the field). The flag is sticky
+  across later body-only saves, queued saves, half-landed retries, relaunches, conflict holds and
+  "keep mine" until a title PATCH succeeds; a rename made while an older save is in flight is not
+  marked confirmed by that save. Body-only replica saves (`false`) send no title PATCH, pass
+  `checksTitle: false` to `draftSyncDecision` (never raising a title conflict and preserving any
+  web rename even with a `nil` baseline), and never write an unsent draft title into
+  `knownServerTitles` or `DocumentContentCacheStore`. Where a title is checked (`checksTitle:
+  true`), title and body stay independent fields: `DraftBaseline` carries the server's
   **`title`** next to its `markdown`, and `draftSyncDecision` returns
   **`.push(title:evidence:)`** — the title the replay must PATCH, resolved by
   `draftTitleOutcome`, never the caller's to pick (the `evidence` is the body half, from
@@ -1560,9 +1574,7 @@ markdown write endpoint**. Understand this before touching the save path:
   `d`, the server's `s`: `d == b` (only the server renamed) ⇒ **adopt `s`**; `s == b` or
   `s == d` ⇒ push `d`; all three differ (two renames) ⇒ **`.conflict`**; `b`/`s` unknown, or
   the server no newer than the baseline, ⇒ push `d` (so a **titleless legacy baseline behaves
-  exactly as before** — nothing adopted, no conflict invented). Before this, a web rename left
-  the body untouched, so it *was* rule 2's body-equality `.push` — correctly — and the replay's
-  title PATCH then silently reverted the co-author's rename with no prompt. Adopting a title
+  exactly as before** — nothing adopted, no conflict invented). Adopting a title
   advances the baseline's **title** with it (`adoptedBaseline`) — otherwise a *second* remote
   rename reads as "both renamed" — and the date short-circuit is what makes **"keep mine"
   stick**: `resolveConflictKeepingLocal` advances the baseline's timestamp, so a failed push's
@@ -1575,8 +1587,9 @@ markdown write endpoint**. Understand this before touching the save path:
   stored draft (`adoptServerTitle`, which rewrites the draft without starting a save) in
   `applyNativeServerContent` and `applyNativeOpenMetadata`; the coordinator tracks
   `knownServerTitles` (a landed save, plus every fetch that clears `mayPredateSave`, via
-  `noteServerTitle`); and `nativeEnqueueInputs` prefers the pending title, then the draft's,
-  then the known server title — unsaved local work holds a title the server doesn't have yet.
+  `noteServerTitle`); and `nativeEnqueueInputs` prefers an unconfirmed rename on the draft,
+  then the known server title. A landed rename advances the baseline's title even while a newer
+  one waits, so renaming back to the first title is still a rename.
   An **unflushed local rename** (`hasPendingNativeTitleEdit`) outranks all of them; it is what
   makes a reconcile call two titles a conflict rather than a merge.
 - Content is cached on-device in **`DocumentContentCacheStore`** (one JSON per
@@ -1741,8 +1754,8 @@ markdown write endpoint**. Understand this before touching the save path:
      is why it outranks the offline wording. **Waiting drafts are never discarded
      automatically.** A draft whose save failed *this* session or is queued for
      sync is owned by the on-screen retry/pending affordance, so `syncPendingDrafts`
-     skips a `.failed` draft and records a conflict rather than discarding a
-     beyond-window `.pendingSync` one. The comparison mixes clocks —
+     skips a `.failed` draft and merges (native) or records a conflict (classic) rather than
+     discarding a beyond-window `.pendingSync` one. The comparison mixes clocks —
      `draft.updatedAt` is the device's, `formatted.updatedAt` the server's **last
      write** — so a slow device shrinks the window from the draft's side, and even
      the user's own partially-landed save (content PATCH applied, title PATCH
@@ -1950,9 +1963,13 @@ markdown write endpoint**. Understand this before touching the save path:
   `documents(fetchedFor:)`. A Home load captures the owner when it *starts*, so a load
   started before the signed-in id is known saves both lists unstamped; therefore
   `HomeViewModel.refreshSignedInUser()` runs `load()` whenever the id changes (`refresh()`
-  and `reauthenticated()` then pay one redundant fetch). And the cached children
-  (`children(ofParents:)`) of exactly those pages plus this document. No children list
-  under any other parent is read. It works offline and makes no request. The current
+  and `reauthenticated()` then pay one redundant fetch), the cached children
+  (`children(ofParents:)`) of those pages plus this document, and the signed-in account's
+  downloaded offline library (`contentCache.offlineLibrary?.pages`), deduplicated so fresher
+  subpages, list rows and cached children win over the library snapshot. No children list
+  under any other parent is read, and nothing from another account's library or while signed
+  out is ever offered. `cachedDocumentTitle(for:)` searches the same sources in the same order.
+  It works offline and makes no request. The current
   document, pending creates (their id is re-keyed when the create syncs, so a link would
   dangle) and pending deletes are never offered. An **untitled** page has no words to match,
   so it is offered only while nothing is typed — where a page just created sits — and its row

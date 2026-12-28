@@ -49,6 +49,8 @@ final class EditorViewModel {
     private(set) var hasPendingNativeTitleEdit = false
     /// Server baseline recorded for native saves before any stored draft exists.
     @ObservationIgnored private var nativeServerBaseline: DraftBaseline?
+    /// The title on screen when the pending rename began: what the rename started from.
+    @ObservationIgnored private var titleBeforeNativeEdit: String?
     /// Titles primed by native page-link picks, keyed by signed-in owner so one
     /// account's primed titles are never visible after switching accounts.
     @ObservationIgnored private var recordedNativeDocumentTitles: [UUID: [UUID: String]] = [:]
@@ -187,7 +189,11 @@ final class EditorViewModel {
         // observer below, which captures `self`.
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
-        saveCoordinator.observeDocumentDeleted(self) { [weak self] documentID in
+        saveCoordinator.observeDocumentDeleted(
+            self,
+            // Restored from the trash while this page stayed open beside it: its row is back too.
+            restored: { [weak self] _ in Task { await self?.loadChildren() } }
+        ) { [weak self] documentID in
             self?.noteDocumentDeleted(documentID)
         }
         saveCoordinator.observeDocumentMoved(self) { [weak self] event in
@@ -1052,9 +1058,10 @@ final class EditorViewModel {
         initialTitleFocusPending = false
     }
 
-    /// Account-scoped page candidates (`subpages`, signed-in Home lists, and their
-    /// cached children) for the native `[[` and slash `"Link a page"` pickers,
-    /// excluding this document and pending creates/deletes.
+    /// Account-scoped page candidates (`subpages`, signed-in Home lists, their
+    /// cached children, and the signed-in account's downloaded offline library)
+    /// for the native `[[` and slash `"Link a page"` pickers, excluding this
+    /// document and pending creates/deletes, without duplicates.
     func nativePageLinkCandidates() -> [Document] {
         filterAvailablePageLinkCandidates(cached: accountScopedCachedDocuments()).filter { $0.id != documentID }
     }
@@ -1062,14 +1069,30 @@ final class EditorViewModel {
     private func accountScopedCachedDocuments() -> [Document] {
         let homeLists = signedInUser.userID.map { listCache.documents(fetchedFor: $0) } ?? []
         let parents = Set([documentID] + (subpages ?? []).map(\.id) + homeLists.map(\.id))
-        return homeLists + childrenCache.children(ofParents: parents)
+        return homeLists + childrenCache.children(ofParents: parents) + downloadedPages
     }
+
+    /// The signed-in account's downloaded pages. Kept in memory: the pickers ask on every
+    /// keystroke, and each read of the library fetches its whole file.
+    private var downloadedPages: [Document] {
+        guard let owner = signedInUser.userID else { return [] }
+        let revision = DocumentContentCacheStore.offlineLibraryRevision
+        if let memo = downloadedPagesMemo, memo.owner == owner, memo.revision == revision { return memo.pages }
+        let pages = contentCache.offlineLibrary?.pages ?? []
+        downloadedPagesMemo = (owner, revision, pages)
+        return pages
+    }
+    @ObservationIgnored private var downloadedPagesMemo: (owner: UUID, revision: UInt64, pages: [Document])?
 
     private func filterAvailablePageLinkCandidates(cached: [Document]) -> [Document] {
         // `subpages` is live state, so it is merged on every read rather than memoized, and
-        // first: it is the freshest copy of the documents it holds.
+        // first: it is the freshest copy of the documents it holds. First copy wins per id,
+        // so fresher list rows beat the offline library snapshot without duplicates.
+        var seen = Set<UUID>()
         return ((subpages ?? []) + cached).filter {
-            !saveCoordinator.isPendingCreate(documentID: $0.id) && !saveCoordinator.isPendingDelete(documentID: $0.id)
+            !saveCoordinator.isPendingCreate(documentID: $0.id)
+                && !saveCoordinator.isPendingDelete(documentID: $0.id)
+                && seen.insert($0.id).inserted
         }
     }
 
@@ -1087,9 +1110,12 @@ final class EditorViewModel {
         let recordedTitlesRevision: Int
         let listCacheRevision: UInt64
         let childrenCacheRevision: UInt64
+        let offlineLibraryRevision: UInt64
     }
 
     var documentTitleVersion: DocumentTitleVersion {
+        // Observed only, so a finished download reaches this view: the revisions below are not.
+        _ = saveCoordinator.contentCacheWrites
         _ = DocumentListCacheObserver.shared.revision
         return DocumentTitleVersion(
             documentTitle: title,
@@ -1097,7 +1123,8 @@ final class EditorViewModel {
             signedInUserID: signedInUserID,
             recordedTitlesRevision: recordedNativeDocumentTitlesRevision,
             listCacheRevision: DocumentCacheStore.changeRevision,
-            childrenCacheRevision: DocumentChildrenCacheStore.changeRevision)
+            childrenCacheRevision: DocumentChildrenCacheStore.changeRevision,
+            offlineLibraryRevision: DocumentContentCacheStore.offlineLibraryRevision)
     }
 
     /// Primes an in-memory title for a page picked in the native `[[` or slash
@@ -1114,7 +1141,8 @@ final class EditorViewModel {
     }
 
     /// Cached title for a linked document within this account's known scope
-    /// (current document, subpages, signed-in Home lists, and their cached children).
+    /// (current document, subpages, signed-in Home lists, their cached children,
+    /// and the signed-in account's downloaded offline library).
     func cachedDocumentTitle(for targetID: UUID) -> String? {
         if targetID == documentID { return title.isEmpty ? nil : title }
         if let subpage = subpages?.first(where: { $0.id == targetID }),
@@ -1132,6 +1160,9 @@ final class EditorViewModel {
         if let child = childrenCache.children(ofParents: parents).first(where: { $0.id == targetID }),
             let title = child.title, !title.isEmpty
         {
+            return title
+        }
+        if let title = downloadedPages.first(where: { $0.id == targetID })?.title, !title.isEmpty {
             return title
         }
         if let ownerUserID = signedInUser.userID,
@@ -1202,7 +1233,8 @@ final class EditorViewModel {
     /// Authoritative title for native replica saves.
     ///
     /// Precedence for the authoritative title:
-    /// pending save -> stored draft -> coordinator's known server title -> cached content -> row title.
+    /// an unconfirmed rename (pending save, then stored draft) -> coordinator's known server title
+    /// -> cached content -> any other pending save or draft title -> row title.
     func seedNativeMetadataIfNeeded(includeLocalDrafts: Bool = true) {
         if subpages == nil, let cachedChildren = cachedSubpages {
             subpages = cachedChildren
@@ -1235,11 +1267,14 @@ final class EditorViewModel {
             nativeServerBaseline = DraftBaseline(
                 serverUpdatedAt: cached.serverUpdatedAt, markdown: cached.markdown, title: cached.title)
         }
+        let pendingRenameTitle: String? =
+            if let pendingSave, pendingSave.sendsTitle { pendingSave.title } else { storedDraft?.pendingTitle }
         if !hasPendingNativeTitleEdit,
-            let seededTitle = pendingSave?.title
-                ?? storedDraft?.title
+            let seededTitle = pendingRenameTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? unlessEmpty(pendingSave?.title)
+                ?? unlessEmpty(storedDraft?.title)
         {
             title = seededTitle
         }
@@ -1263,30 +1298,46 @@ final class EditorViewModel {
     func updateNativeTitle(_ text: String, scheduleSave: () -> Void) {
         guard !isDocumentDiscarded, !isDocumentPendingDelete else { return }
         guard title != text else { return }
+        if !hasPendingNativeTitleEdit { titleBeforeNativeEdit = title }
         title = text
         hasPendingNativeTitleEdit = true
         scheduleSave()
     }
 
-    /// Title and baseline handed to `DocumentSaveCoordinator.enqueueReplica` when the native
-    /// debounce fires or flushes.
+    /// Title, baseline, and whether the title holds an unconfirmed rename handed to
+    /// `DocumentSaveCoordinator.enqueueReplica` when the native debounce fires or flushes.
     func nativeEnqueueInputs(
         cached: CachedDocumentContent?, draft: PendingDraft?, fallbackTitle: String
-    ) -> (title: String, baseline: DraftBaseline?) {
+    ) -> (title: String, baseline: DraftBaseline?, titleEdited: Bool) {
+        let titleEdited = hasPendingNativeTitleEdit || draft?.pendingTitle != nil
         let effectiveTitle =
             hasPendingNativeTitleEdit
             ? title
-            : (draft?.title
+            : (draft?.pendingTitle
                 ?? saveCoordinator.knownServerTitle(documentID: documentID)
                 ?? cached?.title
+                ?? unlessEmpty(draft?.title)
                 ?? (title.isEmpty ? fallbackTitle : title))
-        let baseline =
+        var baseline =
             draft?.baseline
             ?? nativeServerBaseline
             ?? cached.map {
                 DraftBaseline(serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
             }
-        return (effectiveTitle, baseline)
+        // An earlier rename may have landed since the baseline was taken: without this, renaming
+        // back to the first title reads as "not renamed" and the replay drops it.
+        if draft == nil,
+            let serverTitle = hasPendingNativeTitleEdit
+                ? titleBeforeNativeEdit : saveCoordinator.knownServerTitle(documentID: documentID)
+        {
+            baseline = baseline?.titled(serverTitle)
+        }
+        return (effectiveTitle, baseline, titleEdited)
+    }
+
+    /// A save made without the page open may not know its title and then stores "": never a title to show.
+    private func unlessEmpty(_ title: String?) -> String? {
+        title.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Clears `hasPendingNativeTitleEdit` once `enqueuedTitle` has been persisted to the

@@ -50,15 +50,23 @@ public struct DraftBaseline: Codable, Equatable, Sendable {
         self.bodyIsUnknown = bodyIsUnknown
     }
 
+    /// The same ancestor, once the server is known to hold `title`.
+    public func titled(_ title: String) -> DraftBaseline {
+        DraftBaseline(
+            serverUpdatedAt: serverUpdatedAt, markdown: markdown, title: title, markdownIsLocal: markdownIsLocal,
+            bodyIsUnknown: bodyIsUnknown)
+    }
+
     /// `markdown` when it is the server copy the edit descends from, else `nil`.
     public var serverMarkdown: String? {
         (markdownIsLocal == true || bodyIsUnknown == true) ? nil : markdown
     }
 }
 
-/// *Why* a replay is safe. The distinction is load-bearing: three of the four rules prove
-/// something about **content** (the server holds our body, or ours descends from it), but rule
-/// 3 proves nothing at all — it only says the draft's *client* clock is within tolerance of the
+/// *Why* a replay is safe. The distinction is load-bearing: rules 0 to 2 prove
+/// something about **content** (the server holds our body, or ours descends from it).
+/// `mergesWithServer` proves only that the save cannot overwrite. Rule 3
+/// proves nothing at all — it only says the draft's *client* clock is within tolerance of the
 /// server's `updated_at`. Releasing an already-surfaced conflict on that basis pushed a full
 /// overwrite over the co-author with no prompt, because the user typing *after* the conflict
 /// landed bumps the draft's clock past the server's and rule 3 then starts answering `.push`.
@@ -72,11 +80,14 @@ public enum PushEvidence: Equatable, Sendable {
     /// Rule 3: **no content evidence at all** — only the legacy client-vs-server clock
     /// tolerance, for a baseline-less draft. Never sufficient to release a standing conflict.
     case clockToleranceOnly
+    /// The server's text **moved on**, and the save merges into it instead of overwriting it
+    /// (`mergesBody`). Says nothing about content, so it never releases a standing conflict.
+    case mergesWithServer
 }
 
 /// What to do with a queued draft when reconciling it against the current server copy.
 public enum DraftSyncDecision: Equatable {
-    /// Replay the draft over the server (full-overwrite save), PATCHing `title`, and *why*
+    /// Replay the draft (a full-overwrite save, or a merging one for a replica draft), PATCHing `title`, and *why*
     /// that replay is safe (`evidence`).
     ///
     /// The title is part of the decision — not the caller's to choose — because a save
@@ -209,12 +220,16 @@ public func syncCanonicalMarkdown(_ markdown: String) -> String {
 ///    the device-vs-server clock tolerance — within the window replay, beyond it
 ///    return `.discardServerWins`, which callers record as a conflict rather than
 ///    deleting the waiting draft.
-/// 4. Every `.push` then resolves **which title** it carries (`draftTitleOutcome`):
-///    title and body are independent fields, so a one-sided rename is merged, not
-///    dialogued — but two different renames escalate the push to a `.conflict`. A
-///    `.conflict` or `.discardServerWins` from the body rules is never revisited: a
-///    body conflict is a conflict whatever the titles do, and a baseline-less draft
-///    has no baseline title to compare against anyway.
+/// 4. Every `.push` then resolves **which title** it carries (`draftTitleOutcome`) when
+///    `checksTitle` is `true` (classic drafts, renamed replica drafts, and legacy drafts
+///    without the rename flag): title and body are independent fields, so a one-sided rename
+///    is merged, not dialogued — but two different renames escalate the push to a `.conflict`.
+///    When `checksTitle` is `false` (a body-only replica draft that will not PATCH a title),
+///    no title conflict is raised and the server's title is preferred over the draft's.
+/// 5. When `mergesBody` is `true` (a replica draft, whose save the server merges), a body
+///    `.conflict` or `.discardServerWins` becomes a `.push` on `.mergesWithServer`, and only
+///    the titles can still ask: also when no baseline title says who renamed. Otherwise both
+///    stand, whatever the titles do.
 public func draftSyncDecision(
     baseline: DraftBaseline?,
     lastPushedMarkdown: String?,
@@ -224,9 +239,11 @@ public func draftSyncDecision(
     serverTitle: String?,
     serverUpdatedAt: Date,
     serverMarkdown: String,
-    tolerance: TimeInterval = pendingDraftClockTolerance
+    tolerance: TimeInterval = pendingDraftClockTolerance,
+    checksTitle: Bool = true,
+    mergesBody: Bool = false
 ) -> DraftSyncDecision {
-    switch draftSyncBodyDecision(
+    var body = draftSyncBodyDecision(
         baseline: baseline,
         lastPushedMarkdown: lastPushedMarkdown,
         localMarkdown: localMarkdown,
@@ -234,12 +251,25 @@ public func draftSyncDecision(
         serverUpdatedAt: serverUpdatedAt,
         serverMarkdown: serverMarkdown,
         tolerance: tolerance)
-    {
+    if mergesBody {
+        switch body {
+        case .push: break
+        case .conflict, .discardServerWins:
+            if checksTitle, baseline?.title == nil, let serverTitle, serverTitle != draftTitle { return .conflict }
+            body = .push(.mergesWithServer)
+        }
+    }
+    switch body {
     case .conflict:
         return .conflict
     case .discardServerWins:
         return .discardServerWins
     case .push(let evidence):
+        // A body-only replica draft sends no title PATCH, so title rules never conflict and
+        // never overwrite the server's title.
+        guard checksTitle else {
+            return .push(title: serverTitle ?? draftTitle, evidence: evidence)
+        }
         // The body rules proved the push safe and *why* (`evidence`); the title rule decides
         // which title it carries. The evidence rides through unchanged — it is a fact about
         // the body, and a one-sided rename does not weaken it.

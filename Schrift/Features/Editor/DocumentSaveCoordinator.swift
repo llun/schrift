@@ -40,11 +40,15 @@ final class DocumentSaveCoordinator {
         let title: String
         let markdown: String
         let replicaRequest: ReplicaSaveRequest?
+        let sendsTitle: Bool
 
-        init(title: String, markdown: String, replicaRequest: ReplicaSaveRequest? = nil) {
+        init(
+            title: String, markdown: String, replicaRequest: ReplicaSaveRequest? = nil, sendsTitle: Bool = true
+        ) {
             self.title = title
             self.markdown = markdown
             self.replicaRequest = replicaRequest
+            self.sendsTitle = sendsTitle
         }
     }
 
@@ -312,6 +316,15 @@ final class DocumentSaveCoordinator {
     /// (success or not, so a stale entry cannot make a later autosave look like a replay).
     private var replayedPushes: Set<UUID> = []
 
+    /// Pages whose replay sends text into a copy that also changed elsewhere: `false` until that
+    /// text has landed, then `true` until the person was told (`clearMergedNotice`).
+    private var mergedNotices: AccountScoped<Bool>
+
+    /// Whether the person still has to be told that changes made elsewhere joined their own.
+    func hasMergedNotice(documentID: UUID) -> Bool { mergedNotices[documentID] == true }
+
+    func clearMergedNotice(documentID: UUID) { mergedNotices[documentID] = nil }
+
     /// Fired when a queued deletion has actually landed on the server, so a list holding the
     /// row in memory can drop it.
     ///
@@ -340,14 +353,28 @@ final class DocumentSaveCoordinator {
     /// can never be called.
     ///
     /// Keyed on identity, so re-registering replaces rather than duplicates.
-    func observeDocumentDeleted(_ owner: AnyObject, _ handler: @escaping @MainActor (UUID) -> Void) {
+    ///
+    /// `restored` hears that the page came back from the server's trash under the same id: a list
+    /// that filters its fetches by the ids it saw deleted has to stop filtering this one.
+    func observeDocumentDeleted(
+        _ owner: AnyObject, restored: (@MainActor (UUID) -> Void)? = nil,
+        _ handler: @escaping @MainActor (UUID) -> Void
+    ) {
         // Prune here as well as on announce: in a session where no queued deletion ever lands
         // — the common case — announcing never happens, and both `EditorViewModel` and
         // `PagesTreeViewModel` register from `init`, which SwiftUI re-evaluates on every
         // re-creation of the destination closures.
         documentDeletedObservers = documentDeletedObservers.filter { $0.value.owner != nil }
         documentDeletedObservers[ObjectIdentifier(owner)] = DocumentDeletedObserver(
-            owner: owner, handler: handler)
+            owner: owner, handler: handler, restored: restored)
+    }
+
+    /// A page came back from the server's trash: drops its queued deletion here, which would take
+    /// it away again on its next replay, and has every list show it once more.
+    func documentWasRestored(_ documentID: UUID) {
+        cancelPendingDelete(documentID: documentID)
+        for observer in documentDeletedObservers.values where observer.owner != nil { observer.restored?(documentID) }
+        announceListsOutdatedByLandedSave()
     }
 
     /// Test seam: drive the announcement directly, for subscribers whose own reaction is the
@@ -541,6 +568,7 @@ final class DocumentSaveCoordinator {
         self.failureReasons = AccountScoped(draftStore)
         self.failuresWithoutRetry = AccountScoped(draftStore)
         self.knownServerTitles = AccountScoped(draftStore)
+        self.mergedNotices = AccountScoped(draftStore)
         self.replicaStore =
             replicaStore ?? ReplicaStore(ownershipStore: ReplicaOwnershipStore(userDefaults: listCache.userDefaults))
         self.replicaAccessStore = replicaAccessStore ?? ReplicaAccessStore(userDefaults: listCache.userDefaults)
@@ -762,7 +790,8 @@ final class DocumentSaveCoordinator {
             PendingDraft(
                 documentID: documentID, title: draft.title, markdown: draft.markdown,
                 updatedAt: draft.updatedAt, baseline: draft.baseline,
-                lastPushedMarkdown: draft.lastPushedMarkdown, conflictServerUpdatedAt: stamp, replica: draft.replica))
+                lastPushedMarkdown: draft.lastPushedMarkdown, conflictServerUpdatedAt: stamp, replica: draft.replica,
+                hasPendingTitleEdit: draft.hasPendingTitleEdit))
         syncBackupExclusion(for: documentID, scope: draft.replica?.scope)
     }
 
@@ -966,6 +995,55 @@ final class DocumentSaveCoordinator {
             && !hasPendingAttachments(documentID: documentID)
     }
 
+    /// Whether the signed-in account has edits of this page the server does not hold: what a copy
+    /// made on the server would leave out. Unlike `hasNoUnsentWork`, another account's draft and an
+    /// unreadable store do not count, since waiting would never clear them.
+    func holdsUnsentEdits(documentID: UUID) -> Bool {
+        // A page created here that the server has, but not yet all of its text, which is still filed
+        // under its local id.
+        if anyCheckpointedRecord(forServerID: documentID) != nil { return true }
+        if pendingSave(documentID: documentID) != nil || hasSaveInFlight(documentID: documentID)
+            || storedDraft(documentID: documentID) != nil || conflict(for: documentID) != nil
+            || pendingAttachments.values.contains(where: { $0.documentID == documentID && isForThisSession($0) })
+        {
+            return true
+        }
+        if case .failed = state(for: documentID) { return true }
+        guard case .owned(let scope) = nativeOwnership(documentID: documentID),
+            scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
+        else { return false }
+        return (try? replicaStore.manifest(for: scope))?.outbox.isEmpty == false
+    }
+
+    /// The server pages a copy made now would be missing something of: every page with this
+    /// account's unsent edits, and for a page created here and not sent yet, the server page it
+    /// sits under. The caller finds out which of them are inside the subtree it copies.
+    func serverPagesWithUnsentEdits() -> Set<UUID> {
+        var pages = Set(draftStore.allDrafts().map(\.documentID))
+        pages.formUnion(inFlight.keys)
+        pages.formUnion(pendingAttachments.values.filter(isForThisSession).map(\.documentID))
+        // Typing that no save has picked up yet is only in its replica.
+        pages.formUnion(
+            (replicaStore.unsentScopes() ?? [])
+                .filter { $0.ownerUserID == signedInUser.userID && $0.serverOrigin == client.serverOrigin }
+                .map(\.documentID))
+        let creates = pendingCreates.values.filter { belongsToSession($0, currentUserID: signedInUser.userID) }
+        for create in creates {
+            // One the server has, but not all of its text yet: its own page there is behind.
+            if let page = create.syncedServerID ?? create.parentID { pages.insert(page) }
+        }
+        // Local ids go: as a parent, one is covered by its own record's page.
+        for create in creates where pages.remove(create.localID) != nil {
+            if let page = create.syncedServerID { pages.insert(page) }
+        }
+        return pages
+    }
+
+    private func isForThisSession(_ attachment: PendingAttachment) -> Bool {
+        attachment.ownerUserID == signedInUser.userID
+            && (attachment.serverOrigin == serverOrigin || attachment.serverOrigin == client.serverOrigin)
+    }
+
     /// Removes clean, synced replica folders for the leaving account/origin while keeping every
     /// dirty, provisional, conflicted, active, or unreadable replica untouched.
     func purgeCleanNativeReplicasOnSignOut(ownerUserID: UUID? = nil) {
@@ -1145,6 +1223,13 @@ final class DocumentSaveCoordinator {
         }
     }
 
+    /// The deletion of this page the signed-in account has queued here, if any.
+    func pendingDelete(documentID: UUID) -> PendingDocumentDelete? {
+        guard let owner = signedInUser.userID else { return nil }
+        return pendingDeletes[
+            PendingDocumentDelete.key(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)]
+    }
+
     /// Whether any server or account on this device has a queued deletion for this document id.
     /// Only for device-wide protections (replica keep-sets, open-editor sync kicks, refusal
     /// cache guards); never for a read that decides what to show or allow for this session.
@@ -1206,17 +1291,18 @@ final class DocumentSaveCoordinator {
     ///
     /// Deliberately does not kick the sync funnel: the caller does, because it also knows
     /// whether a screen is waiting on the result.
-    func cancelPendingDelete(documentID: UUID) {
+    func cancelPendingDelete(documentID: UUID, owner: UUID? = nil) {
         // Only the signed-in account's tombstone: another account's deletion for the same
-        // document id on this server is that account's unsent work.
-        guard let owner = signedInUser.userID else { return }
+        // document id on this server is that account's unsent work. `owner` is for a caller that
+        // read its own tombstone and then awaited, across which the sign-in can change.
+        guard let owner = owner ?? signedInUser.userID else { return }
         let key = PendingDocumentDelete.key(
             documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
         guard pendingDeletes[key] != nil else { return }
         deleteStore.remove(documentID: documentID, serverOrigin: serverOrigin, ownerUserID: owner)
         pendingDeletes[key] = nil
         pendingDeletesVersion += 1
-        unwedgeHeldSave(documentID: documentID)
+        unwedgeHeldSave(documentID: documentID, owner: owner)
     }
 
     /// Mint a document locally: a create record (so it is POSTed even if never typed
@@ -1289,7 +1375,8 @@ final class DocumentSaveCoordinator {
                 draft = PendingDraft(
                     documentID: record.localID, title: title, markdown: seedMarkdown,
                     updatedAt: record.createdAt,
-                    replica: ReplicaDraftReference(manifest: manifest, markdown: seedMarkdown))
+                    replica: ReplicaDraftReference(manifest: manifest, markdown: seedMarkdown),
+                    hasPendingTitleEdit: !title.isEmpty)
             } catch {
                 // Only a partial create that left no manifest falls back to classic; preserve
                 // an intact replica if a manifest landed despite the thrown error.
@@ -1421,7 +1508,8 @@ final class DocumentSaveCoordinator {
                 updatedAt: draft.updatedAt, baseline: draft.baseline,
                 lastPushedMarkdown: draft.lastPushedMarkdown,
                 conflictServerUpdatedAt: draft.conflictServerUpdatedAt,
-                replica: prepared.request.reference))
+                replica: prepared.request.reference,
+                hasPendingTitleEdit: draft.hasPendingTitleEdit ?? !draft.title.isEmpty))
         // A classic save parked for this page names the classic body; left queued it blocks the
         // native capture, `saveNow` and failure reporting until the create migrates.
         if queued[documentID]?.replicaRequest == nil { queued[documentID] = nil }
@@ -2404,19 +2492,20 @@ final class DocumentSaveCoordinator {
     }
 
     /// The headless save: what `NativeEditorOpen.installTyping`'s scheduler hands over, without an
-    /// editor. The title is the server copy on disk (the save PATCHes it, so it is never guessed):
-    /// with none known the journal stays on the device and the next editor open hands it over.
+    /// editor. A headless body edit (watch tick, media commit) never renames the page, so it sends
+    /// no title unless an existing draft already holds an unconfirmed rename.
     private func enqueueNativeReplica(_ scope: ReplicaScope) throws -> Bool {
         guard signedInUser.userID == scope.ownerUserID else { return false }
         let cached = contentCache.content(for: scope.documentID)
         let draft = draftStore.draft(for: scope.documentID)
-        guard let title = cached?.title ?? draft?.title ?? knownServerTitles[scope.documentID] else { return false }
+        let title = knownServerTitles[scope.documentID] ?? cached?.title ?? draft?.title ?? ""
         try enqueueReplica(
             adapter: ReplicaSaveAdapter(store: replicaStore, scope: scope), title: title,
             baseline: draft?.baseline
                 ?? cached.map {
                     DraftBaseline(serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
-                })
+                },
+            titleEdited: false)
         return true
     }
 
@@ -2946,7 +3035,8 @@ final class DocumentSaveCoordinator {
                             PendingDraft(
                                 documentID: record.localID, title: orphan.title, markdown: body,
                                 updatedAt: orphan.updatedAt, baseline: nil,
-                                replica: localRef))
+                                replica: localRef,
+                                hasPendingTitleEdit: orphan.hasPendingTitleEdit))
                         rekeyAttachments(from: serverID, to: record.localID, ownerUserID: record.ownerUserID)
                         removeDraft(documentID: serverID)
                         try? replicaStore.remove(for: serverScope)
@@ -3750,12 +3840,17 @@ final class DocumentSaveCoordinator {
 
         let localTitle = queued[localID]?.title ?? draft?.title ?? migrated?.title
         let knownToServer = record.postedTitle ?? record.title
-        let title =
-            if let localTitle, localTitle != knownToServer {
-                localTitle
-            } else {
-                serverTitle ?? localTitle ?? record.title
-            }
+        let title: String
+        let titleEdited: Bool
+        if let localTitle, localTitle != knownToServer {
+            title = localTitle
+            titleEdited = true
+        } else {
+            title = serverTitle ?? localTitle ?? record.title
+            // POST /documents/ already carried `postedTitle`; send a follow-up title PATCH only
+            // when the server response omitted the title for a named document.
+            titleEdited = serverTitle == nil && !title.isEmpty
+        }
         let canonicalSource = syncCanonicalMarkdown(sourceMarkdown)
         let canonicalServer = syncCanonicalMarkdown(serverMarkdown)
         let willAdoptServer =
@@ -3799,7 +3894,8 @@ final class DocumentSaveCoordinator {
         saveDraft(
             PendingDraft(
                 documentID: serverID, title: title, markdown: body, updatedAt: Date(),
-                baseline: baseline, lastPushedMarkdown: carriedPush, replica: serverRef))
+                baseline: baseline, lastPushedMarkdown: carriedPush, replica: serverRef,
+                hasPendingTitleEdit: titleEdited))
         removeDraft(documentID: localID)
         states[localID] = nil
         clearFailure(localID)
@@ -3841,7 +3937,7 @@ final class DocumentSaveCoordinator {
         if !canonicalServer.isEmpty, canonicalServer == canonicalBody {
             clearResolvedConflict(documentID: serverID)
         }
-        try? enqueueReplica(adapter: serverAdapter, title: title, baseline: baseline)
+        try? enqueueReplica(adapter: serverAdapter, title: title, baseline: baseline, titleEdited: titleEdited)
         return true
     }
 
@@ -4093,7 +4189,8 @@ final class DocumentSaveCoordinator {
     /// The shadow is never the caller's: it is the stored draft's verified one,
     /// or projected from the raw revision when there is none or it is older.
     func enqueueReplica(
-        adapter: ReplicaSaveAdapter, title: String, baseline: DraftBaseline? = nil, resetRetryBackoff: Bool = true
+        adapter: ReplicaSaveAdapter, title: String, baseline: DraftBaseline? = nil,
+        titleEdited: Bool = false, resetRetryBackoff: Bool = true
     ) throws {
         let id = adapter.scope.documentID
         guard adapter.scope.serverOrigin == client.serverOrigin, adapter.scope.ownerUserID == signedInUser.userID
@@ -4114,9 +4211,27 @@ final class DocumentSaveCoordinator {
         // so the captured request stays valid.
         adapter.compactIfNeeded()
         if resetRetryBackoff { resetNativeSaveRetry(documentID: id) }
+        // Sticky: once a rename is pending (including a legacy draft with nil flag), later
+        // body-only saves preserve both its title and the send flag until a title PATCH lands.
+        let effectiveTitle: String
+        let sendsTitle: Bool
+        if titleEdited {
+            effectiveTitle = title
+            sendsTitle = true
+        } else if let parked = queued[id], parked.sendsTitle {
+            effectiveTitle = parked.title
+            sendsTitle = true
+        } else if let previous, previous.hasPendingTitleEdit != false {
+            effectiveTitle = previous.title
+            sendsTitle = true
+        } else {
+            effectiveTitle = title
+            sendsTitle = false
+        }
         enqueue(
             documentID: id,
-            save: PendingSave(title: title, markdown: markdown, replicaRequest: request),
+            save: PendingSave(
+                title: effectiveTitle, markdown: markdown, replicaRequest: request, sendsTitle: sendsTitle),
             baseline: baseline ?? previous?.baseline)
     }
 
@@ -4170,7 +4285,8 @@ final class DocumentSaveCoordinator {
             // when the map has none: a hold is never dropped by a keystroke.
             conflictServerUpdatedAt: conflicts[documentID, owner: owner]?.serverUpdatedAt
                 ?? draftStore.draft(for: documentID, owner: owner)?.conflictServerUpdatedAt,
-            replica: save.replicaRequest?.reference, ownerUserID: owner)
+            replica: save.replicaRequest?.reference, ownerUserID: owner,
+            hasPendingTitleEdit: save.replicaRequest != nil ? save.sendsTitle : nil)
         saveDraft(draft)
         // A local document's *displayed* title comes from its draft (`pendingLocalDocuments`
         // overlays it, so a rename shows in lists before the replay lands), and this is the
@@ -4518,7 +4634,7 @@ final class DocumentSaveCoordinator {
                 // this account's right to delete, and dropping the tombstone is irreversible.
                 guard draftsAreScoped(to: currentUserID) else { return }
                 dropPendingDelete(tombstone)
-                unwedgeHeldSave(documentID: tombstone.documentID)
+                unwedgeHeldSave(documentID: tombstone.documentID, owner: currentUserID)
                 continue
             } catch {
                 // Everything else keeps the tombstone for a later trigger — transport, 5xx,
@@ -4886,14 +5002,14 @@ final class DocumentSaveCoordinator {
     ///
     /// `enqueue` is write-ahead, so the content is already on disk as a draft. Clearing the
     /// slot simply hands it back to `runSyncPass`, which reconciles it like any other.
-    private func unwedgeHeldSave(documentID: UUID) {
+    private func unwedgeHeldSave(documentID: UUID, owner: UUID?) {
         // **Only a slot this hold parked.** With a conflict also recorded the slot belongs to
         // the conflict hold, which is still in force — clearing it there would silently drop
         // the user's pending save while the pill still asks them to choose. The conflict's own
         // resolvers drain it.
-        guard conflicts[documentID] == nil else { return }
-        guard inFlight[documentID] == nil, queued[documentID] != nil else { return }
-        queued[documentID] = nil
+        guard conflicts[documentID, owner: owner] == nil else { return }
+        guard inFlight[documentID] == nil, queued[documentID, owner: owner] != nil else { return }
+        queued[documentID, owner: owner] = nil
         syncBackupExclusion(for: documentID)
         // The state was set to `.pendingSync` by the hold, which is still true — the work is
         // on the device and the replay is what sends it.
@@ -5153,6 +5269,8 @@ final class DocumentSaveCoordinator {
         // A recorded conflict waits for the user's explicit choice — never push
         // over it and never discard it here.
         if conflicts[draft.documentID] != nil { return nil }
+        // The stored draft this replay stands on; adopting the server's title rewrites it.
+        var replayed = draft
         do {
             if let reference = draft.replica {
                 guard try await client.currentUser().id == reference.scope.ownerUserID else { return nil }
@@ -5180,6 +5298,7 @@ final class DocumentSaveCoordinator {
                 conflicts[draft.documentID] == nil,
                 draftStore.draft(for: draft.documentID) == draft
             else { return nil }
+            let checksTitle = draft.replica == nil || draft.hasPendingTitleEdit != false
             func decide(lastPushed: String?) -> DraftSyncDecision {
                 draftSyncDecision(
                     baseline: draft.baseline,
@@ -5189,29 +5308,51 @@ final class DocumentSaveCoordinator {
                     draftUpdatedAt: draft.updatedAt,
                     serverTitle: formatted.title,
                     serverUpdatedAt: formatted.updatedAt,
-                    serverMarkdown: formatted.content ?? "")
+                    serverMarkdown: formatted.content ?? "",
+                    checksTitle: checksTitle,
+                    mergesBody: draft.replica != nil)
+            }
+            func serverTextMoved(_ decision: DraftSyncDecision) -> Bool {
+                switch decision {
+                case .conflict, .push(_, .mergesWithServer): true
+                case .push, .discardServerWins: false
+                }
             }
             var decision = decide(lastPushed: draft.lastPushedMarkdown)
             // A save that failed partway left some of these edits on the server: not a co-author's.
-            if decision == .conflict, let reference = draft.replica,
+            if serverTextMoved(decision), let reference = draft.replica,
                 let confirmed = ReplicaSaveAdapter(store: replicaStore, scope: reference.scope).confirmedMarkdown()
             {
                 decision = decide(lastPushed: confirmed)
             }
             switch decision {
-            case .push(let title, _):
-                // `title` — never `draft.title`. A save PATCHes the title too, so a replay
-                // that pushed the draft's own would silently revert a rename made on the web
-                // while this draft was queued. The decision resolves which title wins
-                // (adopting the server's when the user never renamed); the baseline advances
-                // with it, or a *second* remote rename would read as "both renamed" (see
+            case .push(let title, let evidence):
+                if let serverTitle = formatted.title {
+                    knownServerTitles[draft.documentID] = serverTitle
+                }
+                // `title` — never `draft.title`. A classic save (and a renamed replica save) PATCHes
+                // the title too, so a replay that pushed the draft's own would silently revert a
+                // rename made on the web while this draft was queued. The decision resolves which
+                // title wins (adopting the server's when the user never renamed); the baseline
+                // advances with it, or a *second* remote rename would read as "both renamed" (see
                 // `adoptedBaseline`).
                 let baseline = adoptedBaseline(draft.baseline, draftTitle: draft.title, pushingTitle: title)
                 if let reference = draft.replica {
+                    let adoptedServerTitle = title != draft.title
+                    let shouldSendTitle = checksTitle && !adoptedServerTitle
+                    if adoptedServerTitle {
+                        adoptServerTitle(documentID: draft.documentID, title: title)
+                        replayed = draftStore.draft(for: draft.documentID) ?? draft
+                    }
                     try enqueueReplica(
                         adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope),
                         title: title, baseline: baseline,
+                        titleEdited: shouldSendTitle,
                         resetRetryBackoff: false)
+                    // Settled again by each replay, for a merge that has not landed yet.
+                    if !hasMergedNotice(documentID: draft.documentID) {
+                        mergedNotices[draft.documentID] = evidence == .mergesWithServer ? false : nil
+                    }
                 } else {
                     enqueue(
                         documentID: draft.documentID, title: title, markdown: draft.markdown, baseline: baseline)
@@ -5229,10 +5370,6 @@ final class DocumentSaveCoordinator {
                 // mirror, so the hold it established silently died at the next relaunch.
                 recordConflict(documentID: draft.documentID, serverUpdatedAt: formatted.updatedAt)
             case .discardServerWins:
-                if draft.replica != nil {
-                    recordConflict(documentID: draft.documentID, serverUpdatedAt: formatted.updatedAt)
-                    return nil
-                }
                 // Legacy (baseline-less) classic drafts — rule 3's tolerance fallback.
                 // Skip drafts that may belong to pending creates, checkpointed migrations, or
                 // pending deletes (and whenever either store is unreadable) so we never
@@ -5275,7 +5412,7 @@ final class DocumentSaveCoordinator {
             // Leave the draft for a later sync (offline, expired session, missing route, or
             // cancellation).
             if isDeferredReplayFailure(error) {
-                if draft.replica != nil, draftStore.draft(for: draft.documentID) == draft {
+                if draft.replica != nil, draftStore.draft(for: draft.documentID) == replayed {
                     states[draft.documentID] = .pendingSync
                     if let docsError = error as? DocsAPIError, retryableSaveFailure(docsError) {
                         return docsError
@@ -5284,7 +5421,7 @@ final class DocumentSaveCoordinator {
             } else if draft.replica != nil {
                 guard inFlight[draft.documentID] == nil,
                     queued[draft.documentID] == nil,
-                    draftStore.draft(for: draft.documentID) == draft
+                    draftStore.draft(for: draft.documentID) == replayed
                 else { return nil }
                 markFailed(draft.documentID, reason: "Draft sync failed: \(safeErrorSummary(error))")
             } else {
@@ -5347,7 +5484,8 @@ final class DocumentSaveCoordinator {
                 documentID: documentID, title: title, markdown: draft.markdown, updatedAt: draft.updatedAt,
                 baseline: adoptedBaseline(draft.baseline, draftTitle: draft.title, pushingTitle: title),
                 lastPushedMarkdown: draft.lastPushedMarkdown,
-                conflictServerUpdatedAt: draft.conflictServerUpdatedAt, replica: draft.replica))
+                conflictServerUpdatedAt: draft.conflictServerUpdatedAt, replica: draft.replica,
+                hasPendingTitleEdit: draft.replica != nil ? false : nil))
         syncBackupExclusion(for: documentID, scope: draft.replica?.scope)
     }
 
@@ -5521,7 +5659,8 @@ final class DocumentSaveCoordinator {
                     lastPushedMarkdown: draft.lastPushedMarkdown,
                     // The user answered: the hold is released, on disk as well as in memory
                     // (`clearResolvedConflict` below rewrites this to nil).
-                    conflictServerUpdatedAt: nil, replica: draft.replica))
+                    conflictServerUpdatedAt: nil, replica: draft.replica,
+                    hasPendingTitleEdit: draft.hasPendingTitleEdit))
         }
         // Releases the record AND starts whatever the hold was parking.
         clearResolvedConflict(documentID: documentID)
@@ -5549,7 +5688,8 @@ final class DocumentSaveCoordinator {
         else { return }
         do {
             try enqueueReplica(
-                adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope), title: draft.title)
+                adapter: ReplicaSaveAdapter(store: replicaStore, scope: reference.scope), title: draft.title,
+                titleEdited: draft.hasPendingTitleEdit != false)
         } catch {
             markFailed(documentID, reason: "Retry capture refused: \(safeErrorSummary(error))")
         }
@@ -5593,6 +5733,7 @@ final class DocumentSaveCoordinator {
         // that work must be thrown away, not sent.
         queued[documentID] = nil
         resetNativeSaveRetry(documentID: documentID)
+        clearMergedNotice(documentID: documentID)
         removeDraft(documentID: documentID)
         // Both bodies that could have named a queued photo are now gone, so nothing would ever
         // collect its record — and the server body the user chose does not reference it either.
@@ -5789,6 +5930,7 @@ final class DocumentSaveCoordinator {
         }
         queued[documentID] = nil
         replayedPushes.remove(documentID)
+        clearMergedNotice(documentID: documentID)
         removeDraft(documentID: documentID)
         discardPendingAttachments(documentID: documentID)
         clearResolvedConflict(documentID: documentID)
@@ -5810,6 +5952,7 @@ final class DocumentSaveCoordinator {
         let mayRemoveDraft = discardNativeReplica(documentID: documentID)
         queued[documentID] = nil
         replayedPushes.remove(documentID)
+        clearMergedNotice(documentID: documentID)
         // The draft that named them is about to go, so nothing would ever collect these — and an
         // uncollected record keeps a photo's bytes alive for a document that no longer exists.
         discardPendingAttachments(documentID: documentID)
@@ -6003,13 +6146,17 @@ final class DocumentSaveCoordinator {
             let titleFailure: DocsAPIError?
             if let request = save.replicaRequest {
                 try await request.adapter.saveBody(request, client: client)
-                do {
-                    try await client.updateTitle(documentID: documentID, title: save.title)
+                if save.sendsTitle {
+                    do {
+                        try await client.updateTitle(documentID: documentID, title: save.title)
+                        titleFailure = nil
+                    } catch let error as DocsAPIError {
+                        titleFailure = error
+                    } catch {
+                        titleFailure = .network(String(describing: error))
+                    }
+                } else {
                     titleFailure = nil
-                } catch let error as DocsAPIError {
-                    titleFailure = error
-                } catch {
-                    titleFailure = .network(String(describing: error))
                 }
             } else {
                 // Classic full-overwrite: re-derive Yjs bytes from the markdown.
@@ -6051,7 +6198,7 @@ final class DocumentSaveCoordinator {
         let listsAreOutdated =
             contentLanded
             && (wasReplayedPush
-                || (error == nil && titleBeforeSave != save.title)
+                || (error == nil && save.sendsTitle && titleBeforeSave != save.title)
                 || !hasOpenEditor(documentID: documentID))
         // Fired from every exit below (the early returns included) once the content is known to
         // be on the server; `defer` keeps it last, after state has settled.
@@ -6089,6 +6236,10 @@ final class DocumentSaveCoordinator {
         // survives the discarded branch below and must carry the stamp too. Doing this after
         // that branch's `return` left exactly that draft unstamped.
         if contentLanded {
+            if mergedNotices[documentID, in: session] == false {
+                // A title alone joined no text, so there is nothing to tell.
+                mergedNotices[documentID, in: session] = save.replicaRequest?.sendsText == true ? true : nil
+            }
             lastConfirmedPushMarkdown[documentID, owner: owner] = save.markdown
             // Stamp whatever draft is on disk: its content descends from what this save just
             // landed, whether it is a *newer* draft (the user kept typing) or the save's own
@@ -6096,12 +6247,27 @@ final class DocumentSaveCoordinator {
             // only a differing one missed exactly that case). The branches below remove it if
             // it should not survive; stamping first is harmless and keeps the rule one line.
             if let draft = draftStore.draft(for: documentID, owner: owner) {
+                let confirmedThisTitle = error == nil && save.sendsTitle && draft.title == save.title
+                let updatedPendingTitle: Bool? =
+                    if draft.replica == nil {
+                        draft.hasPendingTitleEdit
+                    } else if confirmedThisTitle {
+                        false
+                    } else {
+                        draft.hasPendingTitleEdit
+                    }
+                // Also when a newer rename waits: the server holds this one now, and a rename back to
+                // the old title must not read as "not renamed".
+                let updatedBaseline =
+                    error == nil && save.replicaRequest != nil && save.sendsTitle
+                    ? draft.baseline?.titled(save.title) : draft.baseline
                 saveDraft(
                     PendingDraft(
                         documentID: documentID, title: draft.title, markdown: draft.markdown,
-                        updatedAt: draft.updatedAt, baseline: draft.baseline, lastPushedMarkdown: save.markdown,
+                        updatedAt: draft.updatedAt, baseline: updatedBaseline, lastPushedMarkdown: save.markdown,
                         conflictServerUpdatedAt: conflicts[documentID, owner: owner]?.serverUpdatedAt,
-                        replica: draft.replica, ownerUserID: draft.owner),
+                        replica: draft.replica, ownerUserID: draft.owner,
+                        hasPendingTitleEdit: updatedPendingTitle),
                 )
             }
         }
@@ -6121,6 +6287,7 @@ final class DocumentSaveCoordinator {
             if error == nil, let draft = draftStore.draft(for: documentID, owner: owner),
                 draft.title == save.title, draft.markdown == save.markdown,
                 draft.replica == save.replicaRequest?.reference,
+                save.sendsTitle || draft.hasPendingTitleEdit == false,
                 save.replicaRequest.map({ $0.adapter.isCurrent($0) }) ?? true
             {
                 removeDraft(documentID: documentID, owner: owner)
@@ -6132,16 +6299,14 @@ final class DocumentSaveCoordinator {
             resetNativeSaveRetry(documentID: documentID)
             states[documentID, in: session] = .saved(Date())
             clearFailure(documentID, in: session)
-            // **Both** PATCHes landed, so the server now holds this title. An editor still on
-            // screen may never have seen it (a background replay can adopt a co-author's rename
-            // into this save without the editor refetching), and recording it is what stops that
-            // editor's next flush pushing the pre-rename title back. A save that landed *after its
-            // document was discarded mid-flight* takes the `discardedDuringSave` early return
-            // above and never reaches here — deliberately: for a delete, the entry was cleared and
-            // a landed PATCH must not resurrect it.
-            knownServerTitles[documentID, in: session] = save.title
+            // Record the server title only when this save actually PATCHed it. A body-only
+            // replica save must not claim the server holds an unconfirmed or stale draft title.
+            if save.sendsTitle {
+                knownServerTitles[documentID, in: session] = save.title
+            }
             if let draft = draftStore.draft(for: documentID, owner: owner), draft.title == save.title,
                 draft.markdown == save.markdown, draft.replica == save.replicaRequest?.reference,
+                save.sendsTitle || draft.hasPendingTitleEdit == false,
                 save.replicaRequest.map({ $0.adapter.isCurrent($0) }) ?? true
             {
                 removeDraft(documentID: documentID, owner: owner)
@@ -6153,11 +6318,20 @@ final class DocumentSaveCoordinator {
             // For native saves, `save.markdown` is the lossy Markdown shadow; it keeps
             // offline search and the attachments list current without extra requests,
             // and `serverUpdatedAt: nil` + native ownership ensure classic never treats
-            // it as an authoritative server baseline.
+            // it as an authoritative server baseline. When the title was not sent, keep
+            // only the server title actually known (never an unconfirmed draft title).
+            let cachedTitle: String? =
+                if save.sendsTitle {
+                    save.title
+                } else {
+                    knownServerTitles[documentID, in: session]
+                        ?? (session.userID == signedInSession.userID
+                            ? contentCache.content(for: documentID)?.title : nil)
+                }
             contentCache.save(
                 CachedDocumentContent(
                     documentID: documentID,
-                    title: save.title,
+                    title: cachedTitle,
                     markdown: save.markdown,
                     syncedAt: Date(),
                     serverUpdatedAt: nil
@@ -6165,7 +6339,9 @@ final class DocumentSaveCoordinator {
             noteContentCached()
             if let request = save.replicaRequest {
                 shouldEvictCleanReplicas = true
-                if !request.adapter.isCurrent(request) {
+                if !request.adapter.isCurrent(request)
+                    || draftStore.draft(for: documentID, owner: owner).map({ $0.hasPendingTitleEdit != false }) == true
+                {
                     states[documentID, in: session] = .pendingSync
                 }
             }
@@ -6198,9 +6374,9 @@ final class DocumentSaveCoordinator {
         if let observed, !contentLanded, owner == signedInSession.userID,
             let draft = draftStore.draft(for: documentID, owner: owner)
         {
-            // A **body-only** conflict check — it acts on `.conflict`/`.discardServerWins` and
-            // does nothing on `.push`. The observed copy carries no title, so `serverTitle` is
-            // nil (unknown): the title rule stays inert and cannot turn a body `.push` into a
+            // A **body-only** conflict check — it acts on `.conflict`/`.discardServerWins` (a
+            // classic draft only: a replica draft merges) and does nothing on `.push`. The
+            // observed copy carries no title, so `serverTitle` is nil (unknown): the title rule stays inert and cannot turn a body `.push` into a
             // title `.conflict` here. Detection of a *title* divergence is the editor's job, on
             // a fetch that actually carries the server's title.
             switch draftSyncDecision(
@@ -6211,7 +6387,8 @@ final class DocumentSaveCoordinator {
                 draftUpdatedAt: draft.updatedAt,
                 serverTitle: nil,
                 serverUpdatedAt: observed.serverUpdatedAt,
-                serverMarkdown: observed.markdown)
+                serverMarkdown: observed.markdown,
+                mergesBody: draft.replica != nil)
             {
             case .conflict, .discardServerWins:
                 recordConflict(documentID: documentID, serverUpdatedAt: observed.serverUpdatedAt)
@@ -6225,9 +6402,17 @@ final class DocumentSaveCoordinator {
         // follows instead, under its own session.
         let settlesInCurrentSession = session.userID != nil && session.userID == signedInSession.userID
         if !settlesInCurrentSession { queued[documentID, in: session] = nil }
-        if let next = queued.removeValue(forKey: documentID) {
+        if var next = queued.removeValue(forKey: documentID) {
             if error == nil, next == save, settlesInCurrentSession {
                 return
+            }
+            // This save just confirmed `save.title`, so a follow-up body edit queued while it was
+            // in flight no longer needs to send that same title again.
+            if error == nil, save.sendsTitle, settlesInCurrentSession,
+                next.replicaRequest != nil, next.sendsTitle, next.title == save.title
+            {
+                next = PendingSave(
+                    title: next.title, markdown: next.markdown, replicaRequest: next.replicaRequest, sendsTitle: false)
             }
             // **The queued restart calls `start` directly, so it bypasses `enqueue`'s hold.**
             // Re-apply it here, or a conflict detected while this save was failing (just above,
@@ -6303,6 +6488,7 @@ struct AccountScoped<Value> {
 private struct DocumentDeletedObserver {
     weak var owner: AnyObject?
     let handler: @MainActor (UUID) -> Void
+    let restored: (@MainActor (UUID) -> Void)?
 }
 
 /// A weakly-held subscriber to landed saves a list can be stale for — see

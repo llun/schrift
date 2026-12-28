@@ -1030,8 +1030,10 @@ classic-editor fallback.
   holds (the open, and the remembered signed-in user owning the scope, which a cookie
   handover clears). **Inbound:** every step2/update goes to the replica as `.integrate`
   (journaled as remote before any surface shows it, never in the outbox); a duplicate or
-  empty frame is not journaled (`YUpdate.addsNothing(to:)`), and after 64 remote entries the
-  session compacts from its live state, so a document that is only read stays small. At
+  empty frame is not journaled (`YUpdate.addsNothing(to:)`), and once 64 covered (non-outbox)
+  journal entries have accumulated — seeded from disk on restore so short read-only visits and
+  offline-downloader refreshes count cumulatively — the session compacts from its live state
+  while keeping every unsent outbox entry, so a document that is only read stays small. At
   most `inboundBound` (64) frames wait in the mailbox, so a burst never takes the slots a
   keystroke needs; past it the frame is skipped. `integrate` refuses an update whose run
   starts past the store's clock, carries a skip, or names an origin, parent or deletion
@@ -2036,8 +2038,8 @@ classic-editor fallback.
   `.stale` and a same-slot refusal (a composition) retried `nativeCommitAttempts` × interval, then
   `schedule` + `flush`. A refused commit re-reads the slot: changed → `.gone`, same → `.unavailable`.
   Visible editors get the change by fan-out. The headless save (`enqueueNativeReplica`) is
-  `installTyping`'s without a view model; the title is the cached server title or the draft's,
-  never guessed (none known: the journal waits for the next open). **Kill and relaunch:** before
+  `installTyping`'s without a view model; it sends no title unless the draft holds an unsent
+  rename. **Kill and relaunch:** before
   the checkpoint the record uploads again (no idempotency key; the old upload is an orphan on the
   server), after it only commits, and a commit that landed before the record went is refused by
   its own slot (url no longer ""), so a block never gets two photos and no photo is lost.

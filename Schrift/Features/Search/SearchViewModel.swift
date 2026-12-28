@@ -179,11 +179,10 @@ final class SearchViewModel {
     /// away every *other* row it carries, and on Home would discard a load fired from inside
     /// the sync pass that announced the deletion).
     ///
-    /// **Never cleared.** A screen can have more than one fetch in flight, so clearing when one
-    /// lands strips the others' protection mid-flight. A stale entry is inert rather than
-    /// merely harmless: server ids are never reused — the revive mints a *new* local id — so an
-    /// id that named a deleted document can never name a live one. It grows by one `UUID` per
-    /// landed deletion per process.
+    /// **Never cleared by a fetch.** A screen can have more than one in flight, so clearing when
+    /// one lands strips the others' protection mid-flight. A stale entry is inert: the revive
+    /// mints a *new* local id, and the only way back for a server id is a restore from the trash,
+    /// which takes it out (`documentWasRestored`). It grows by one `UUID` per landed deletion.
     private var deletedSinceLoad: Set<UUID> = []
 
     init(
@@ -208,7 +207,9 @@ final class SearchViewModel {
         // purged by the coordinator, but these are its own — and leaving the row does worse
         // than linger, since the tombstone is gone and it would **un-strike** back into
         // looking like a live document.
-        saveCoordinator?.observeDocumentDeleted(self) { [weak self] documentID in
+        saveCoordinator?.observeDocumentDeleted(
+            self, restored: { [weak self] in self?.deletedSinceLoad.remove($0) }
+        ) { [weak self] documentID in
             self?.dropDeletedDocument(documentID)
         }
 

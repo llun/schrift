@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Profile's push destinations. One case today; an enum rather than a bare
-/// `Document`-style value so a second detail screen has an obvious home.
+/// Profile's push destinations.
 enum ProfileRoute: Hashable {
     case account
     case attachments
+    case recentlyDeleted
 }
 
 /// The name to show for an account, or `nil` when there is no user to describe.

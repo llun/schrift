@@ -526,7 +526,7 @@ public final class ReplicaStore: Sendable {
     /// The scopes of replicas holding unsent edits (an outbox or uncommitted provisional text),
     /// or nil when the store's folder cannot be listed or a folder cannot be read: whose work it
     /// holds is then unknown.
-    func unsentScopes() -> [ReplicaScope]? {
+    public func unsentScopes() -> [ReplicaScope]? {
         Self.io.withLock { _ in
             var scopes: [ReplicaScope] = []
             guard let folders = listedReplicaFolders() else { return nil }

@@ -62,10 +62,11 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
             gate: gate, checkpoint: checkpoint, update: update)
     }
 
-    private func enqueue(_ f: Fixture, title: String = "Doc") throws {
+    private func enqueue(_ f: Fixture, title: String = "Doc", titleEdited: Bool = false) throws {
         try f.coordinator.enqueueReplica(
             adapter: f.adapter, title: title,
-            baseline: DraftBaseline(serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Doc"))
+            baseline: DraftBaseline(serverUpdatedAt: Date(timeIntervalSince1970: 1), markdown: "One", title: "Doc"),
+            titleEdited: titleEdited)
     }
 
     private func appendEdit(_ f: Fixture, revision: UInt64, text: String) throws {
@@ -205,7 +206,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
             formattedContent: "xOne",
             formattedUpdatedAt: "2026-01-15T10:30:00Z")
 
-        try enqueue(f, title: "Renamed")
+        try enqueue(f, title: "Renamed", titleEdited: true)
         await waitUntil { self.isPendingSync(f.coordinator.state(for: self.documentID)) && f.gate.pendingCount == 1 }
         XCTAssertNil(try f.store.outbox(for: f.scope), "body PATCH was already acknowledged")
         XCTAssertEqual(f.gate.durations, [.seconds(2)])
@@ -235,8 +236,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
                 || f.gate.pendingCount > 0
         }
 
-        // Second: a server change observed while a failing save is in flight records a conflict
-        // during finish and never schedules a retry.
+        // Second: a server change observed while a failing save is in flight is no question for a
+        // save that merges, so the save is retried like any other.
         f.coordinator.clearResolvedConflict(documentID: documentID)
         let bodyGate = MockURLProtocol.ResponseGate()
         defer { bodyGate.open() }
@@ -262,8 +263,8 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         f.coordinator.noteServerObservedDuringSave(
             documentID: documentID, serverUpdatedAt: Date(timeIntervalSince1970: 2000), markdown: "Co-author edit")
         bodyGate.open()
-        await waitUntil { f.coordinator.conflict(for: self.documentID) != nil }
-        await waitAndConfirmNever { f.gate.durations.count > sleepsBeforeObserved }
+        await waitUntil { f.gate.durations.count > sleepsBeforeObserved }
+        XCTAssertNil(f.coordinator.conflict(for: documentID))
     }
 
     func testGoingOfflineStopsRetries() async throws {

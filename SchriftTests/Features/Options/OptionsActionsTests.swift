@@ -8,10 +8,13 @@ final class OptionsActionsTests: XCTestCase {
 
     /// An administrator's document, unless a test says otherwise: every ability the sheet
     /// consults. `move` is its own right on the server, so an editor holds `update` without it.
-    private func abilities(update: Bool = true, move: Bool = true, destroy: Bool = true) -> DocumentAbilities {
+    private func abilities(
+        update: Bool = true, move: Bool = true, duplicate: Bool = true, destroy: Bool = true
+    ) -> DocumentAbilities {
         var abilities = DocumentAbilities()
         abilities.update = update
         abilities.move = move
+        abilities.duplicate = duplicate
         abilities.destroy = destroy
         return abilities
     }
@@ -30,16 +33,19 @@ final class OptionsActionsTests: XCTestCase {
         let actions = optionsActions(
             isLocalDocument: false, isOffline: false, canOpenOutline: true, canShare: true, abilities: abilities())
         XCTAssertEqual(
-            actions.map(\.kind), [.outline, .pin, .copyLink, .share, .versionHistory, .move, .delete])
+            actions.map(\.kind),
+            [.outline, .pin, .copyLink, .share, .versionHistory, .move, .duplicate, .delete])
         XCTAssertTrue(actions.allSatisfy(\.isEnabled))
     }
 
-    /// Share is hidden offline; Version history and Move stay, disabled, so the explanation has a home.
-    func testOfflineDropsShareAndDisablesVersionHistoryAndMove() {
+    /// Share is hidden offline; Version history, Move and Duplicate stay, disabled, so the
+    /// explanation has a home.
+    func testOfflineDropsShareAndDisablesVersionHistoryMoveAndDuplicate() {
         let actions = optionsActions(
             isLocalDocument: false, isOffline: true, canOpenOutline: true, canShare: true, abilities: abilities())
-        XCTAssertEqual(actions.map(\.kind), [.outline, .pin, .copyLink, .versionHistory, .move, .delete])
-        XCTAssertEqual(actions.filter { !$0.isEnabled }.map(\.kind), [.versionHistory, .move])
+        XCTAssertEqual(
+            actions.map(\.kind), [.outline, .pin, .copyLink, .versionHistory, .move, .duplicate, .delete])
+        XCTAssertEqual(actions.filter { !$0.isEnabled }.map(\.kind), [.versionHistory, .move, .duplicate])
     }
 
     /// A locally-created document has no server copy, so only the actions that work on this
@@ -57,14 +63,14 @@ final class OptionsActionsTests: XCTestCase {
 
     func testNoOutlineLeavesTheRestInOrder() {
         XCTAssertEqual(
-            kinds(canOpenOutline: false), [.pin, .copyLink, .share, .versionHistory, .move, .delete])
+            kinds(canOpenOutline: false), [.pin, .copyLink, .share, .versionHistory, .move, .duplicate, .delete])
     }
 
     /// **Someone who can only read is not offered Move or Delete.** The sheet used to show both
     /// to every account, and each one only failed after the request.
-    func testAReadOnlyDocumentOffersNeitherMoveNorDelete() {
+    func testAReadOnlyDocumentOffersNeitherMoveDuplicateNorDelete() {
         XCTAssertEqual(
-            kinds(abilities: abilities(update: false, move: false, destroy: false)),
+            kinds(abilities: abilities(update: false, move: false, duplicate: false, destroy: false)),
             [.outline, .pin, .copyLink, .share, .versionHistory])
     }
 
@@ -73,20 +79,31 @@ final class OptionsActionsTests: XCTestCase {
     /// offered Move to someone the server would refuse.
     func testMoveFollowsMoveAndDeleteFollowsDestroy() {
         XCTAssertEqual(
-            kinds(abilities: abilities(update: true, move: true, destroy: false)),
+            kinds(abilities: abilities(update: true, move: true, duplicate: false, destroy: false)),
             [.outline, .pin, .copyLink, .share, .versionHistory, .move])
         XCTAssertEqual(
-            kinds(abilities: abilities(update: true, move: false, destroy: true)),
+            kinds(abilities: abilities(update: true, move: false, duplicate: false, destroy: true)),
             [.outline, .pin, .copyLink, .share, .versionHistory, .delete])
         XCTAssertEqual(
-            kinds(abilities: abilities(update: true, move: false, destroy: false)),
+            kinds(abilities: abilities(update: true, move: false, duplicate: false, destroy: false)),
             [.outline, .pin, .copyLink, .share, .versionHistory])
+    }
+
+    /// Duplicate is its own right, and it sits just above Delete — the row an accidental tap must
+    /// not land next to.
+    func testDuplicateFollowsDuplicateAndSitsAboveDelete() {
+        XCTAssertEqual(
+            kinds(abilities: abilities(update: true, move: false, duplicate: true, destroy: false)),
+            [.outline, .pin, .copyLink, .share, .versionHistory, .duplicate])
+        XCTAssertEqual(
+            kinds(abilities: abilities(update: true, move: true, duplicate: false, destroy: true)),
+            [.outline, .pin, .copyLink, .share, .versionHistory, .move, .delete])
     }
 
     /// A screen opened without a row (a link with no list entry) has no abilities to consult, and
     /// that fails **closed**: the same rule Add a subpage and the Share sheet follow, so one
     /// missing row cannot mean three different things.
-    func testAMissingRowOffersNeitherMoveNorDelete() {
+    func testAMissingRowOffersNeitherMoveDuplicateNorDelete() {
         XCTAssertEqual(
             optionsActions(
                 isLocalDocument: false, isOffline: false, canOpenOutline: true, canShare: true,
@@ -114,6 +131,7 @@ final class OptionsActionsTests: XCTestCase {
 
     func testNoShareDropsTheShareRow() {
         XCTAssertEqual(
-            kinds(canShare: false), [.outline, .pin, .copyLink, .versionHistory, .move, .delete])
+            kinds(canShare: false),
+            [.outline, .pin, .copyLink, .versionHistory, .move, .duplicate, .delete])
     }
 }
