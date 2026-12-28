@@ -177,8 +177,9 @@ struct NativeMediaInspector: View {
                     .autocorrectionDisabled()
                     .focused($linkFocused)
                     .onSubmit(applyLink)
+                    .accessibilityLabel(loc[.native_media_link])
                     .accessibilityIdentifier("nativeMedia.link")
-                Button(loc[.native_media_link_apply], action: applyLink)
+                Button(loc[.editor_link_add], action: applyLink)
                     .foregroundStyle(link.isEmpty ? theme.colors.textTertiary : theme.colors.textBrand)
                     .disabled(link.isEmpty)
                     .accessibilityIdentifier("nativeMedia.applyLink")
@@ -209,6 +210,7 @@ struct NativeMediaInspector: View {
             if draft.canEditName {
                 TextField(loc[.native_media_name], text: $draft.name)
                     .onSubmit(commitText)
+                    .accessibilityLabel(loc[.native_media_name])
                     .accessibilityIdentifier("nativeMedia.name")
             } else {
                 Text(MediaBlock.clipped(draft.name)).lineLimit(3).accessibilityIdentifier("nativeMedia.name")
@@ -218,6 +220,7 @@ struct NativeMediaInspector: View {
             if draft.canEditCaption {
                 TextField(loc[.native_media_caption], text: $draft.caption)
                     .onSubmit(commitText)
+                    .accessibilityLabel(loc[.native_media_caption])
                     .accessibilityIdentifier("nativeMedia.caption")
             } else {
                 Text(MediaBlock.clipped(draft.caption)).lineLimit(3)
@@ -238,7 +241,9 @@ struct NativeMediaInspector: View {
             .accessibilityIdentifier("nativeMedia.preview")
         }
         if keys.contains("previewWidth") {
-            LabeledContent(loc[.native_media_width]) {
+            HStack {
+                Text(loc[.native_media_width]).accessibilityHidden(true)
+                Spacer()
                 Picker(
                     loc[.native_media_width],
                     selection: Binding(
