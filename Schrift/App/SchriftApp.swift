@@ -47,6 +47,8 @@ struct SchriftApp: App {
         if SessionStore.hasNoSignInMarker() {
             clearWebLoginSiteData(includingCookies: true)
             HTTPCookieStorage.shared.removeCookies(since: .distantPast)  // the login's copies
+            // A clear the sign-out could not deliver (no watch in reach) was lost with that launch.
+            WatchSyncService.shared.send(.cleared(at: Date()))
         }
     }
 
