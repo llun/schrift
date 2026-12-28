@@ -165,13 +165,13 @@ public enum YUpdateDecoder {
     static func decodeStructs(_ d: inout Lib0Decoder) throws -> [YClientBlock] {
         let numClients = try d.readVarUInt()
         var blocks: [YClientBlock] = []
-        blocks.reserveCapacity(min(Int(exactly: numClients) ?? 0, d.remainingCount))
+        blocks.reserveCapacity(d.reservation(for: numClients))
         for _ in 0..<numClients {
             let numStructs = try d.readVarUInt()
             let client = try d.readVarUInt()
             var clock = try d.readVarUInt()
             var structs: [YStructRecord] = []
-            structs.reserveCapacity(min(Int(exactly: numStructs) ?? 0, d.remainingCount))
+            structs.reserveCapacity(d.reservation(for: numStructs))
             for _ in 0..<numStructs {
                 let s = try decodeStruct(&d, client: client, clock: clock)
                 // A block's clocks come off the wire unbounded, so a malformed update
@@ -226,7 +226,7 @@ public enum YUpdateDecoder {
         case 2:
             let count = try d.readVarUInt()
             var items: [String] = []
-            items.reserveCapacity(min(Int(exactly: count) ?? 0, d.remainingCount))
+            items.reserveCapacity(d.reservation(for: count))
             for _ in 0..<count { items.append(try d.readVarString()) }
             return .json(items)
         case 3:
@@ -242,7 +242,7 @@ public enum YUpdateDecoder {
         case 8:
             let count = try d.readVarUInt()
             var values: [YAnyValue] = []
-            values.reserveCapacity(min(Int(exactly: count) ?? 0, d.remainingCount))
+            values.reserveCapacity(d.reservation(for: count))
             for _ in 0..<count { values.append(try d.readAny()) }
             return .any(values)
         case 9:
@@ -269,12 +269,12 @@ public enum YUpdateDecoder {
     static func decodeDeleteSet(_ d: inout Lib0Decoder) throws -> [YDeleteBlock] {
         let numClients = try d.readVarUInt()
         var blocks: [YDeleteBlock] = []
-        blocks.reserveCapacity(min(Int(exactly: numClients) ?? 0, d.remainingCount))
+        blocks.reserveCapacity(d.reservation(for: numClients))
         for _ in 0..<numClients {
             let client = try d.readVarUInt()
             let numRanges = try d.readVarUInt()
             var ranges: [YDeleteRange] = []
-            ranges.reserveCapacity(min(Int(exactly: numRanges) ?? 0, d.remainingCount))
+            ranges.reserveCapacity(d.reservation(for: numRanges))
             for _ in 0..<numRanges {
                 let range = YDeleteRange(clock: try d.readVarUInt(), length: try d.readVarUInt())
                 // Like a struct's clock range: an end past `UInt` would trap in every
@@ -295,7 +295,7 @@ public enum YUpdateDecoder {
         var d = Lib0Decoder(data)
         let count = try d.readVarUInt()
         var entries: [YStateVectorEntry] = []
-        entries.reserveCapacity(min(Int(exactly: count) ?? 0, d.remainingCount))
+        entries.reserveCapacity(d.reservation(for: count))
         for _ in 0..<count {
             entries.append(YStateVectorEntry(client: try d.readVarUInt(), clock: try d.readVarUInt()))
         }
