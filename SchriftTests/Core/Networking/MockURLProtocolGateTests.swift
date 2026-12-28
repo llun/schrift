@@ -376,7 +376,9 @@ final class MockURLProtocolGateTests: XCTestCase {
     /// assertion is that XCTest records nothing against this test while the deadline passes.
     @MainActor
     func testAnOpenedGateNeverFiresItsFailsafe() async {
-        let gate = MockURLProtocol.ResponseGate(failsafeTimeout: shortFailsafe)
+        // Longer than a stall of a busy runner, which would otherwise fire it before `open()` below.
+        let failsafe: TimeInterval = 3
+        let gate = MockURLProtocol.ResponseGate(failsafeTimeout: failsafe)
         stub(gate)
         let session = MockURLProtocol.makeSession()
 
@@ -386,6 +388,6 @@ final class MockURLProtocolGateTests: XCTestCase {
         await waitUntil { outcome.isFinished }
         await request.value
 
-        try? await Task.sleep(for: .seconds(shortFailsafe * 5))
+        try? await Task.sleep(for: .seconds(failsafe + 0.5))
     }
 }
