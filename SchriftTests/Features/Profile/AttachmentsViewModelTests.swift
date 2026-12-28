@@ -315,4 +315,18 @@ final class AttachmentsViewModelTests: XCTestCase {
         XCTAssertNil(opened)
         XCTAssertEqual(viewModel.openErrorKey, .attachments_error_open_page)
     }
+
+    /// Leaving the screen, or tapping another name, cancels the tap: nothing opens and nothing is said.
+    func testACancelledTapOpensNothing() async {
+        let user = UUID()
+        let viewModel = makeOpener(listed: [], listOwner: user, signedInAs: user)
+        stubServer()
+
+        let tap = Task { await viewModel.page(for: docA) }
+        tap.cancel()
+        let opened = await tap.value
+
+        XCTAssertNil(opened)
+        XCTAssertNil(viewModel.openErrorKey)
+    }
 }

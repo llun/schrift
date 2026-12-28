@@ -21,7 +21,7 @@ struct AttachmentsScreen: View {
     var onOpenDocument: (Document) -> Void = { _ in }
 
     @State private var toastMessage: ToastMessage?
-    /// Cancelled when the screen goes away, so a slow answer never opens a page over another one.
+    /// Cancelled when the screen goes away, or another name is tapped, so only the last tap opens a page.
     @State private var opening: Task<Void, Never>?
 
     var body: some View {
@@ -75,6 +75,7 @@ struct AttachmentsScreen: View {
     /// A group's header: the page's own title, and the way into it.
     private func header(documentID: UUID, title: String?, isFirst: Bool) -> some View {
         Button {
+            opening?.cancel()
             opening = Task {
                 if let page = await viewModel.page(for: documentID) {
                     onOpenDocument(page)

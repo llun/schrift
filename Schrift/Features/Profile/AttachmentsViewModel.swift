@@ -111,7 +111,6 @@ final class AttachmentsViewModel {
     private let childrenCache: DocumentChildrenCacheStore?
     /// Why the last tapped page did not open; the screen shows it once and clears it.
     var openErrorKey: L10nKey?
-    private var isOpeningPage = false
     /// A document the user has deleted whose deletion is still queued keeps its
     /// content-cache entry until the deletion lands; it is withheld here, as
     /// every other list strikes or hides it.
@@ -169,15 +168,12 @@ final class AttachmentsViewModel {
     /// unless the re-login sheet is already up). A page found by search or a link is in no list
     /// here, so the server is asked for it.
     func page(for documentID: UUID) async -> Document? {
-        guard !isOpeningPage else { return nil }
-        isOpeningPage = true
-        defer { isOpeningPage = false }
         openErrorKey = nil
         let owner = signedInUser.userID
         if let known = knownPage(documentID, owner: owner) { return known }
         do {
             guard let page = try await client?.document(documentID: documentID) else { return nil }
-            // The screen was left, or another account signed in, while the server answered.
+            // The screen was left, another header tapped or another account signed in meanwhile.
             return !Task.isCancelled && signedInUser.userID == owner ? page : nil
         } catch DocsAPIError.sessionExpired {
             return nil

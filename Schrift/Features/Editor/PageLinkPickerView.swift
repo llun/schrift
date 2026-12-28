@@ -88,7 +88,7 @@ struct PageLinkPickerView: View {
                 .background(
                     isHighlighted ? theme.colors.surfacePage : theme.colors.brandFillSubtle,
                     in: RoundedRectangle(cornerRadius: DocsRadius.md))
-                Text(highlightedTitle(title))
+                Text(highlightedTitle(parts))
                     .font(DocsFont.body)
                     .foregroundStyle(theme.colors.textPrimary)
                     .lineLimit(2)
@@ -111,9 +111,11 @@ struct PageLinkPickerView: View {
     }
 
     /// The title with the part the query matched in bold, as the mockup shows it.
-    private func highlightedTitle(_ title: String) -> AttributedString {
-        var attributed = AttributedString(title)
-        if let match = pageLinkMatchRange(in: title, query: docTitleParts(picker.query).title),
+    private func highlightedTitle(_ parts: DocTitleParts) -> AttributedString {
+        var attributed = AttributedString(parts.title)
+        // The emoji typed first is the row's icon by now, so it is not looked for in the title.
+        let query = parts.emoji == nil ? picker.query : docTitleParts(picker.query).title
+        if let match = pageLinkMatchRange(in: parts.title, query: query),
             let range = Range<AttributedString.Index>(match, in: attributed)
         {
             attributed[range].inlinePresentationIntent = .stronglyEmphasized
