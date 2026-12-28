@@ -45,9 +45,6 @@ func optionsActions(
     if offersHideCompleted {
         actions.append(OptionsAction(kind: .hideCompleted))
     }
-    if offersHideCompleted {
-        actions.append(OptionsAction(kind: .hideCompleted))
-    }
     // Everything below addresses the *server's* copy, and a document created on this device
     // has none: Pin POSTs to `…/favorite/` and 404s, Copy link yields a URL nobody can open,
     // Share lists accesses that do not exist, and Version history asks for versions of an id
