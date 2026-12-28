@@ -2,13 +2,14 @@ import Foundation
 
 /// Choosing where a document should live.
 ///
-/// The destinations offered are **top-level documents only**, plus "Home" when the document is
-/// not already there. That is a deliberate v1 shape rather than a limitation of the endpoint:
-/// a one-level list needs no expand/collapse state, and it makes the one
-/// genuinely dangerous move — filing a document inside its own subtree — nearly unreachable,
-/// since a root can only be a descendant of another root in the rare case the server settles
-/// with a 400 anyway. The list is paged like every other: the roots among the pages past the
-/// first are destinations too.
+/// The top level, then any page that can take a child, at any depth. Roots arrive paged, as
+/// every other list here; a page's children arrive the first time it is opened and stay for the
+/// life of the sheet. Search replaces that tree with a flat list until the text is cleared,
+/// which shows the tree again exactly as it was opened.
+///
+/// A page is never offered inside itself: the moved document is left out of every level, so its
+/// branch cannot be opened, and a search hit whose path begins with that document's is one of
+/// its descendants and is dropped. The server still refuses a bad move with 400.
 @MainActor
 @Observable
 final class MoveDocumentViewModel {
@@ -30,10 +31,18 @@ final class MoveDocumentViewModel {
     var errorDetail: String?
     /// Set once the move has landed, so the view can dismiss and tell its presenter.
     private(set) var didMove = false
-    /// The next page of destinations past the first, which the sheet's end row loads
+    /// The next page of roots past the first, which the sheet's end row loads
     /// (`loadMoreDestinations`): there are more documents than the picker's first page, and the
     /// roots among the later ones are just as valid a destination.
     private(set) var cursor = PageCursor()
+    /// What the field holds. Empty shows the tree; anything else, the search.
+    var query = ""
+    /// Pages the last search found that can take this move. Empty while the tree is showing.
+    private(set) var searchResults: [Document] = []
+    /// True from the keystroke until that search lands, so the empty state waits for the answer.
+    private(set) var isSearchLoading = false
+    /// Parents with a children fetch in flight. The chevron draws a spinner from this.
+    private(set) var loading: Set<UUID> = []
 
     private let documentID: UUID
     /// The document as the presenting surface is drawing it, when there is one. A row surface
@@ -48,6 +57,8 @@ final class MoveDocumentViewModel {
     private let userDefaults: UserDefaults
     private let availability: OnlineAvailability?
     private let diagnostics: APIDiagnosticsLog?
+    /// Debounce for `search`, injected so a test can release it without waiting.
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     /// Work Offline, or no connection at all where the presenter knows of one.
     private var isOffline: Bool {
         availability?.isOffline ?? userDefaults.bool(forKey: "schrift.workOffline")
@@ -61,7 +72,8 @@ final class MoveDocumentViewModel {
         signedInUser: SignedInUserStore = SignedInUserStore(),
         userDefaults: UserDefaults = .standard,
         availability: OnlineAvailability? = nil,
-        diagnostics: APIDiagnosticsLog? = nil
+        diagnostics: APIDiagnosticsLog? = nil,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.client = client
         self.documentID = documentID
@@ -71,6 +83,8 @@ final class MoveDocumentViewModel {
         self.userDefaults = userDefaults
         self.availability = availability
         self.diagnostics = diagnostics ?? saveCoordinator?.diagnostics
+        self.sleep = sleep
+        self.movedPath = row?.path
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
     }
@@ -137,9 +151,59 @@ final class MoveDocumentViewModel {
     /// spinner.
     private var loadGeneration = 0
 
+    /// Children fetched for this sheet, keyed by parent. Kept across collapse and across a
+    /// search, and dropped when the root list is loaded again.
+    private var levels: [UUID: [Document]] = [:]
+    private var expanded: Set<UUID> = []
+    /// The moved document's materialised path, once something in this load has named it.
+    private var movedPath: String?
+    /// Which load the sheet's Try again repeats. A refused move is not one of these.
+    private var loadFailure: LoadFailure?
+    private var searchGeneration = 0
+    /// False until the search in flight, if any, has landed. The empty state waits on it.
+    private var searchDidLand = false
+
+    /// Parent id `treeRows` hangs the roots on. Not a document.
+    private static let treeRoot = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
+
+    private enum LoadFailure: Equatable {
+        case destinations
+        case level(UUID)
+        case search
+    }
+
+    /// The open tree, roots at depth 0. Unchanged by a search.
+    var treeRows: [PagesTreeRow] {
+        var children = levels
+        children[Self.treeRoot] = destinations
+        return pagesTreeRows(parentID: Self.treeRoot, children: children, expanded: expanded)
+    }
+
+    /// A non-empty trimmed query: the sheet shows search hits instead of the tree.
+    var isFiltering: Bool { !trimmedQuery.isEmpty }
+
+    /// Local rows matching the query. The whole local list when the field is empty.
+    var visibleLocalDestinations: [Document] {
+        let trimmed = trimmedQuery
+        guard !trimmed.isEmpty else { return localDestinations }
+        return localDestinations.filter { titleMatches($0, query: trimmed) }
+    }
+
+    /// The search found nothing it can offer. Not true while the request is still out, and not
+    /// under a load error, which already says why the list is blank.
+    var isSearchEmpty: Bool {
+        isFiltering && searchDidLand && !isSearchLoading && errorKey != .move_error_load
+            && visibleLocalDestinations.isEmpty && searchResults.isEmpty
+    }
+
+    private var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func loadDestinations() async {
         errorKey = nil
         errorDetail = nil
+        loadFailure = nil
         isLoading = true
         loadGeneration += 1
         let generation = loadGeneration
@@ -165,18 +229,22 @@ final class MoveDocumentViewModel {
         do {
             let response = try await client.listDocuments()
             guard generation == loadGeneration else { return }
-            if let mine = response.results.first(where: { $0.id == documentID }) {
-                resolvedDepth = mine.depth
-            }
+            noteMovedDocument(in: response.results)
             siblingRootID = otherRoots(in: response.results).first?.id
             destinations = offeredDestinations(from: response.results)
+            // A new root list: an open branch belonged to the list it replaced.
+            levels = [:]
+            expanded = []
             cursor.reset(hasMore: response.next != nil)
         } catch {
             guard generation == loadGeneration else { return }
             // Silent when there is still something to choose from — the cached-data silence
             // rule every list here follows. Loud only when the sheet would otherwise be blank.
-            if localDestinations.isEmpty, !offersHome { errorKey = .move_error_load }
+            if localDestinations.isEmpty, !offersHome { noteLoadFailure(.destinations) }
         }
+        guard generation == loadGeneration else { return }
+        await resolveMovedDocument(generation: generation)
+        guard generation == loadGeneration else { return }
         isLoading = false
         hasLoaded = true
     }
@@ -202,29 +270,179 @@ final class MoveDocumentViewModel {
         guard generation == loadGeneration,
             cursor.land(generation: cursorGeneration, hasMore: response.next != nil)
         else { return }
+        noteMovedDocument(in: response.results)
         siblingRootID = siblingRootID ?? otherRoots(in: response.results).first?.id
         destinations = appendingPage(offeredDestinations(from: response.results), to: destinations)
     }
 
-    /// What a page offers as a destination: roots only, since the picker offers one level, minus
-    /// this document, anything on its way to being deleted, and any page the server says cannot
-    /// take a child — filing a page under one is what a move *is*, and `childrenCreate` is the
-    /// ability every other "put a page here" affordance reads (`addSubpageAction`, the drawer's
-    /// New page, the editor's Subpages section). A response that never named the ability is kept:
-    /// `childrenCreate` decodes to false there too, and reading silence as a refusal would empty
-    /// the picker for a server that simply does not send it.
-    private func offeredDestinations(from results: [Document]) -> [Document] {
-        otherRoots(in: results).filter {
-            !$0.abilities.statesChildrenCreate || $0.abilities.childrenCreate
+    /// Opens or closes one page. The first open fetches its children; later opens reuse them.
+    /// A failure closes it again and says so, without touching the rest of the tree.
+    func toggle(_ document: Document) async {
+        if expanded.contains(document.id) {
+            expanded.remove(document.id)
+            return
         }
+        if levels[document.id] != nil {
+            expanded.insert(document.id)
+            return
+        }
+        await loadChildren(of: document.id)
+    }
+
+    /// The sheet's Try again. A refused move is retried by picking another row, not here.
+    func retryFailedLoad() async {
+        switch loadFailure {
+        case .search:
+            await search()
+        case .level(let parentID):
+            await loadChildren(of: parentID)
+        case .destinations, nil:
+            await loadDestinations()
+        }
+    }
+
+    /// Search hits, after a short pause, newest query wins. Offline filters the local rows and
+    /// asks for nothing. Clearing the field leaves the tree as it was opened.
+    func search() async {
+        searchGeneration += 1
+        let generation = searchGeneration
+        let trimmed = trimmedQuery
+        guard !trimmed.isEmpty else {
+            searchResults = []
+            searchDidLand = false
+            isSearchLoading = false
+            if loadFailure == .search { clearLoadError(.search) }
+            return
+        }
+        guard !isOffline else {
+            searchResults = []
+            searchDidLand = true
+            isSearchLoading = false
+            return
+        }
+        if loadFailure == .search { clearLoadError(.search) }
+        isSearchLoading = true
+        searchDidLand = false
+        defer { if generation == searchGeneration { isSearchLoading = false } }
+        do {
+            try await sleep(.milliseconds(300))
+        } catch {
+            return
+        }
+        guard generation == searchGeneration, !Task.isCancelled, trimmedQuery == trimmed else { return }
+        do {
+            // shortcut: first page only, add a cursor when a query fills a page.
+            let response = try await client.searchDocuments(query: trimmed)
+            guard generation == searchGeneration, !Task.isCancelled, trimmedQuery == trimmed else { return }
+            searchResults = response.results.filter(canChoose)
+            searchDidLand = true
+        } catch {
+            guard generation == searchGeneration, !Task.isCancelled, trimmedQuery == trimmed else { return }
+            searchResults = []
+            searchDidLand = true
+            noteLoadFailure(.search)
+        }
+    }
+
+    /// Whether the move can land here. A local row always can: its `childrenCreate` is false
+    /// only because the server has never seen the id.
+    func canChoose(_ document: Document) -> Bool {
+        if localDestinations.contains(where: { $0.id == document.id }) { return true }
+        if isInMovedSubtree(document) || isPendingDelete(document) { return false }
+        return !document.abilities.statesChildrenCreate || document.abilities.childrenCreate
+    }
+
+    /// Roots this page of the list offers. A page the server says cannot take a child stays
+    /// when it has children of its own, so the row can still be opened; `canChoose` is what
+    /// refuses the move. Silence on `childrenCreate` is not a refusal — it decodes to false too.
+    private func offeredDestinations(from results: [Document]) -> [Document] {
+        otherRoots(in: results).filter(showsInTree)
     }
 
     private func otherRoots(in results: [Document]) -> [Document] {
         results.filter { candidate in
-            candidate.depth == 1 && candidate.id != documentID
-                && !(saveCoordinator?.isListablePendingDelete(
-                    documentID: candidate.id, currentUserID: signedInUser.userID) ?? false)
+            candidate.depth == 1 && !isInMovedSubtree(candidate) && !isPendingDelete(candidate)
         }
+    }
+
+    /// Kept in the tree: choosable, or not choosable but still a branch worth opening. Never
+    /// this document, a descendant, or a page on its way to being deleted.
+    private func showsInTree(_ document: Document) -> Bool {
+        if isInMovedSubtree(document) || isPendingDelete(document) { return false }
+        return canChoose(document) || document.numchild > 0
+    }
+
+    /// This page, or a descendant of it. A descendant's path is this path plus further segments,
+    /// so an equal path is not one — two roots can share a path string only in a fixture.
+    private func isInMovedSubtree(_ document: Document) -> Bool {
+        if document.id == documentID { return true }
+        guard let path = knownMovedPath else { return false }
+        return document.path.count > path.count && document.path.hasPrefix(path)
+    }
+
+    private var knownMovedPath: String? {
+        guard let movedPath, !movedPath.isEmpty else { return nil }
+        return movedPath
+    }
+
+    private func isPendingDelete(_ document: Document) -> Bool {
+        saveCoordinator?.isListablePendingDelete(
+            documentID: document.id, currentUserID: signedInUser.userID) ?? false
+    }
+
+    private func noteMovedDocument(in results: [Document]) {
+        guard let mine = results.first(where: { $0.id == documentID }) else { return }
+        resolvedDepth = mine.depth
+        if row == nil { movedPath = mine.path }
+    }
+
+    /// No row and not in the list: one read for the path and the depth. A failure changes
+    /// nothing — the server still refuses a move into the subtree.
+    private func resolveMovedDocument(generation: Int) async {
+        guard row == nil, !isLocalDocument, knownMovedPath == nil else { return }
+        let fetched: Document
+        do {
+            fetched = try await client.document(documentID: documentID)
+        } catch {
+            return
+        }
+        guard generation == loadGeneration else { return }
+        movedPath = fetched.path
+        if resolvedDepth == nil { resolvedDepth = fetched.depth }
+    }
+
+    private func loadChildren(of parentID: UUID) async {
+        guard !isOffline, !loading.contains(parentID) else { return }
+        loading.insert(parentID)
+        let generation = loadGeneration
+        defer { loading.remove(parentID) }
+        do {
+            let children = try await client.listChildren(documentID: parentID)
+            guard generation == loadGeneration else { return }
+            levels[parentID] = children.filter(showsInTree)
+            expanded.insert(parentID)
+            if loadFailure == .level(parentID) { clearLoadError(.level(parentID)) }
+        } catch {
+            guard generation == loadGeneration else { return }
+            expanded.remove(parentID)
+            noteLoadFailure(.level(parentID))
+        }
+    }
+
+    private func noteLoadFailure(_ failure: LoadFailure) {
+        errorKey = .move_error_load
+        loadFailure = failure
+    }
+
+    /// Drops a load error only when it is the one `failure` names. A refused move stays.
+    private func clearLoadError(_ failure: LoadFailure) {
+        guard loadFailure == failure else { return }
+        loadFailure = nil
+        if errorKey == .move_error_load { errorKey = nil }
+    }
+
+    private func titleMatches(_ document: Document, query: String) -> Bool {
+        document.title?.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
     func moveToHome() async {

@@ -183,7 +183,6 @@ enum Strings_pt {
         .outline_section_matches_a11y: "Correspondências nesta seção: %d",
         .move_title: "Mover para",
         .move_home: "Nível superior",
-        .move_destinations: "Documentos",
         .move_empty: "Nenhum destino disponível.",
         .move_error: "Não foi possível mover o documento. Tente novamente.",
         .move_error_load: "Não foi possível carregar os destinos. Tente novamente.",

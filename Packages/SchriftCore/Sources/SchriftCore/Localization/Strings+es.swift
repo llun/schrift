@@ -185,7 +185,6 @@ enum Strings_es {
         .outline_section_matches_a11y: "Coincidencias en esta sección: %d",
         .move_title: "Mover a",
         .move_home: "Nivel superior",
-        .move_destinations: "Documentos",
         .move_empty: "No hay destinos disponibles.",
         .move_error: "No se pudo mover el documento. Inténtalo de nuevo.",
         .move_error_load: "No se pudieron cargar los destinos. Inténtalo de nuevo.",

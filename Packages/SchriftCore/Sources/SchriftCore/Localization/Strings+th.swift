@@ -179,7 +179,6 @@ enum Strings_th {
         .outline_section_matches_a11y: "ผลลัพธ์ในส่วนนี้: %d",
         .move_title: "ย้ายไปที่",
         .move_home: "ระดับบนสุด",
-        .move_destinations: "เอกสาร",
         .move_empty: "ไม่มีปลายทางให้เลือก",
         .move_error: "ย้ายเอกสารไม่ได้ โปรดลองอีกครั้ง",
         .move_error_load: "โหลดปลายทางไม่ได้ โปรดลองอีกครั้ง",

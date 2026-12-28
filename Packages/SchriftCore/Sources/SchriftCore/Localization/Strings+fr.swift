@@ -184,7 +184,6 @@ enum Strings_fr {
         .outline_section_matches_a11y: "Résultats dans cette section : %d",
         .move_title: "Déplacer vers",
         .move_home: "Niveau supérieur",
-        .move_destinations: "Documents",
         .move_empty: "Aucune destination disponible.",
         .move_error: "Impossible de déplacer le document. Veuillez réessayer.",
         .move_error_load: "Impossible de charger les destinations. Veuillez réessayer.",

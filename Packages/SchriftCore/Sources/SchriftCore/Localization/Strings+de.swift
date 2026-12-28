@@ -187,7 +187,6 @@ enum Strings_de {
         .outline_section_matches_a11y: "Treffer in diesem Abschnitt: %d",
         .move_title: "Verschieben nach",
         .move_home: "Oberste Ebene",
-        .move_destinations: "Dokumente",
         .move_empty: "Keine Ziele verfügbar.",
         .move_error: "Dokument konnte nicht verschoben werden. Bitte versuche es erneut.",
         .move_error_load: "Ziele konnten nicht geladen werden. Bitte versuche es erneut.",

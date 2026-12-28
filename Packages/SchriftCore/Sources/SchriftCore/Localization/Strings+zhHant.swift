@@ -177,7 +177,6 @@ enum Strings_zhHant {
         .outline_section_matches_a11y: "此部分的符合項目：%d",
         .move_title: "移動到",
         .move_home: "最上層",
-        .move_destinations: "文件",
         .move_empty: "沒有可用的目標位置。",
         .move_error: "無法移動文件。請再試一次。",
         .move_error_load: "無法載入目標位置。請再試一次。",

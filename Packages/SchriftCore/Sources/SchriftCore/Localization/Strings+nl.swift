@@ -185,7 +185,6 @@ enum Strings_nl {
         .outline_section_matches_a11y: "Overeenkomsten in dit gedeelte: %d",
         .move_title: "Verplaatsen naar",
         .move_home: "Hoogste niveau",
-        .move_destinations: "Documenten",
         .move_empty: "Geen bestemmingen beschikbaar.",
         .move_error: "Kan document niet verplaatsen. Probeer het opnieuw.",
         .move_error_load: "Kan bestemmingen niet laden. Probeer het opnieuw.",
