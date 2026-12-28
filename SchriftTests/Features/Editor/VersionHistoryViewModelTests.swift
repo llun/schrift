@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Schrift
@@ -27,14 +28,17 @@ final class VersionHistoryViewModelTests: XCTestCase {
     }
 
     /// A Docs 6 server: `answers` by the last word of the route before `/v1/`, or by path suffix.
-    private func makeEnvironment(_ answers: [String: (Int, String)] = [:], gate: MockURLProtocol.ResponseGate? = nil) -> Environment {
+    private func makeEnvironment(_ answers: [String: (Int, String)] = [:], gate: MockURLProtocol.ResponseGate? = nil)
+        -> Environment
+    {
         let requests = RequestRecorder()
         MockURLProtocol.stubHandler = { request in
             requests.record(request)
             let path = request.url!.path + "/"
             let json = ["Content-Type": "application/json"]
             for (key, answer) in answers where path.contains("/\(key)/") {
-                return .init(statusCode: answer.0, headers: json, body: Data(answer.1.utf8), error: nil, releasedBy: gate)
+                return .init(
+                    statusCode: answer.0, headers: json, body: Data(answer.1.utf8), error: nil, releasedBy: gate)
             }
             let isConfig = path.hasSuffix("/config/")
             return .init(
@@ -218,6 +222,57 @@ final class VersionHistoryViewModelTests: XCTestCase {
         XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore)
     }
 
+    /// The old page, the list and the Options sheet under them all close in one step.
+    func testARestoreClosesEverythingOverThePage() async throws {
+        let state = try XCTUnwrap(BlockNoteTableCaptures.fixtures.first?.update)
+        let environment = makeEnvironment([
+            "activity": (200, #"{"activity":[]}"#), "changeset": (200, #"{"ydoc":"\#(state)"}"#),
+        ])
+        let client = DocsAPIClient(
+            baseURL: URL(string: "https://docs.example.org/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+            cookieProvider: { [] })
+        let availability = OnlineAvailability(userDefaults: environment.defaults)
+        let presentations = OptionsPresentations(
+            client: client, documentID: documentID, serverOrigin: "https://docs.example.org",
+            saveCoordinator: environment.coordinator,
+            signedInUser: SignedInUserStore(userDefaults: environment.defaults), availability: availability)
+        let page = OptionsPage()
+        let window = try makeTestWindow()
+        let root = UIHostingController(
+            rootView: OptionsPageHost(
+                page: page, presentations: presentations,
+                options: OptionsViewModel(client: client, documentID: documentID, isFavorite: false),
+                availability: availability
+            )
+            .environment(LocalizationStore(userDefaults: environment.defaults)))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        /// How many screens stand over the page, or nil while one is moving.
+        func depth() -> Int? {
+            var count = 0
+            var top: UIViewController = root
+            while let next = top.presentedViewController {
+                if next.isBeingPresented || next.isBeingDismissed { return nil }
+                count += 1
+                top = next
+            }
+            return count
+        }
+        page.showsOptions = true
+        await waitUntil { depth() == 1 }
+        presentations.isPresentingVersionHistory = true
+        await waitUntil { depth() == 2 }
+        await presentations.versionHistoryViewModel.open(old)
+        await waitUntil { depth() == 3 }
+
+        presentations.isPresentingVersionHistory = false
+        page.showsOptions = false
+
+        await waitUntil { depth() == 0 }
+        XCTAssertNil(presentations.versionHistoryViewModel.opened)
+    }
+
     func testDaysAreNamedAndGroupedNewestFirst() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
@@ -239,5 +294,27 @@ final class VersionHistoryViewModelTests: XCTestCase {
             days.map { versionDayTitle($0.day, locale: locale, calendar: calendar, now: now) },
             ["Today", "Yesterday", "December 2", "December 2, 2025"])
         XCTAssertTrue(versionTime(versions[0], locale: locale, calendar: calendar).hasPrefix("1:19"))
+    }
+}
+
+@MainActor
+@Observable
+private final class OptionsPage {
+    var showsOptions = false
+}
+
+/// A page with the Options sheet over it, which presents the history as the real one does.
+private struct OptionsPageHost: View {
+    @Bindable var page: OptionsPage
+    let presentations: OptionsPresentations
+    let options: OptionsViewModel
+    let availability: OnlineAvailability
+
+    var body: some View {
+        Color.clear.sheet(isPresented: $page.showsOptions) {
+            Color.clear.modifier(
+                OptionsPresentationsModifier(
+                    presentations: presentations, viewModel: options, availability: availability, onDeleted: { _ in }))
+        }
     }
 }

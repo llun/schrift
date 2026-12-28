@@ -555,6 +555,8 @@ final class NativeEditorOpen {
         // A writer answer lifts a remembered denial on every route (review R2), the unowned one
         // included: the next headless commit and the live gate may trust the server again.
         if ability?.writer == true, let scope { viewModel.saveCoordinator.clearNativeReader(scope) }
+        // And a reader answer is remembered, as `becomeReader` does: the row may still say writer.
+        if ability?.writer == false, let scope { viewModel.saveCoordinator.noteNativeReader(scope) }
         // A denial a headless media commit learned (review Z2d) is a reader answer here too.
         let denied = scope.map { viewModel.saveCoordinator.isNativeReader($0) } ?? false
         let verified = canUpdate && ability?.writer != false && !denied

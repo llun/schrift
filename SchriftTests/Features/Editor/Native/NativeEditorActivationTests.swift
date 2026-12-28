@@ -1733,6 +1733,11 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
                 XCTAssertEqual(
                     env.model.saveCoordinator.nativeOwnership(documentID: env.model.documentID), .owned(scope))
             }
+            XCTAssertTrue(
+                VersionHistoryViewModel(
+                    client: env.model.client, documentID: env.model.documentID,
+                    saveCoordinator: env.model.saveCoordinator, signedInUser: env.model.signedInUser
+                ).isReader, "a reader is not offered Restore (owned: \(owned))")
             await waitAndConfirmNever { !spy.sockets.isEmpty }
             open.close()
             env.clean()
