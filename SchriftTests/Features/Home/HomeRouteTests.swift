@@ -53,4 +53,13 @@ final class HomeRouteTests: XCTestCase {
                 from: HomeViewModelTestCase.paginatedFixture(id: id, title: "Page", isFavorite: false)
             ).results.first)
     }
+
+    func testASearchResultAsksOnceForItsMatchAndAPlainRowNever() throws {
+        let page = try document("1")
+        XCTAssertNil(DocumentEditorRoute(document: page, searchQuery: "  ").findIntent)
+        let route = DocumentEditorRoute(document: page, searchQuery: "palette")
+        XCTAssertEqual(route.findIntent?.consume(), "palette")
+        XCTAssertNil(route.findIntent?.consume(), "coming back to the page does not search it again")
+        XCTAssertNotEqual(route, DocumentEditorRoute(document: page, searchQuery: "palette"))
+    }
 }

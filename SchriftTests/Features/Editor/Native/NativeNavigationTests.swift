@@ -316,6 +316,46 @@ final class NativeNavigationTests: NativeEditingTestCase {
         XCTAssertEqual(reopened.reading?.offersBackToTop, false)
     }
 
+    /// Hosted for real: a page opened from a search result starts at the match, marked, rather than
+    /// where it was left; one opened for a word it does not hold is left where it was.
+    func testAPageOpenedFromSearchStartsAtItsMatch() async throws {
+        for (query, block) in [("needle", "p50"), ("elsewhere", "p20")] {
+            var blocks = long()
+            blocks[50] = paragraph("p50", "A needle in here")
+            let documentID = UUID()
+            let store = ReadingPositionStore(userDefaults: defaults)
+            let harness = try await makeHarness(blocks)
+            harness.session.setEditing(false)
+            await harness.settle()
+            let navigation = harness.session.navigation
+            navigation.voiceOverEnabled = { false }
+            await navigation.refresh()
+            let left = navigation.blocks[20]
+            store.save(
+                blockID: left.id, fingerprint: readingPositionFingerprint(of: left), blockIndex: 20,
+                serverOrigin: "https://example.test", documentID: documentID)
+            let host = UIHostingController(
+                rootView: NativeEditorView(
+                    session: harness.session, title: "List", serverOrigin: "https://example.test",
+                    documentID: documentID, readingPositions: store, showsStandaloneChrome: false,
+                    externalIsEditing: false, onRequestEdit: {}
+                )
+                .environment(\.documentFindIntent, DocumentFindIntent(query: query))
+                .environment(LocalizationStore(userDefaults: defaults)))
+            let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+            window.rootViewController = host
+            window.isHidden = false
+            await waitUntil(timeout: 5) {
+                host.view.layoutIfNeeded()
+                return harness.view.topVisibleBlockID() == block
+            }
+            XCTAssertEqual(harness.view.topVisibleBlockID(), block, query)
+            XCTAssertEqual(navigation.findHighlights.ranges.count, query == "needle" ? 1 : 0)
+            window.isHidden = true
+            await harness.close()
+        }
+    }
+
     /// Hosted for real: a document "Hide completed" was turned on in opens with it on, one it was
     /// not turned on in does not, and entering Editing shows every item without forgetting.
     func testHideCompletedIsOnAgainWhenTheDocumentIsReopened() async throws {

@@ -359,4 +359,16 @@ final class DocumentOutlineTests: XCTestCase {
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(second.token, first.token + 1)
     }
+
+    // MARK: - Opened from search
+
+    func testAPageOpenedFromSearchFindsTheWordsAsTypedThenTheFirstOneItHolds() {
+        let blocks = ["Planted like a Palétte", "a wide colour palette"].map {
+            EditorBlock(id: UUID(), kind: .paragraph, text: $0)
+        }
+        XCTAssertEqual(openingFindQuery(for: " colour palette ", in: blocks), "colour palette")
+        XCTAssertEqual(openingFindQuery(for: "garden palette", in: blocks), "palette")
+        XCTAssertNil(openingFindQuery(for: "garden", in: blocks), "only the title matched: no bar")
+        XCTAssertNil(openingFindQuery(for: "  ", in: blocks))
+    }
 }

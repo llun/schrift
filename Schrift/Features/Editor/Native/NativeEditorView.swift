@@ -67,6 +67,9 @@ struct NativeEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isPresentingOutline = false
+    /// What a page opened from search is being searched for, until its bar closes.
+    @State private var findQuery: String?
+    @Environment(\.documentFindIntent) private var findIntent
     @State private var outlineFocusesFind = false
     /// The app's image loader; a host without one shows image placeholders.
     @Environment(ImageLoader.self) private var images: ImageLoader?
@@ -314,6 +317,15 @@ struct NativeEditorView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
+                if let findQuery {
+                    DocumentFindBar(
+                        query: findQuery, blocks: session.navigation.blocks,
+                        cardBlockIDs: session.navigation.cardBlockIDs,
+                        // VoiceOver stays on the bar's buttons, which say which match it is.
+                        onScroll: { jump($0, deliberate: $1, movesVoiceOver: false) },
+                        onHighlight: { session.navigation.showFindHighlights($0) },
+                        onClose: closeFind)
+                }
                 if let input = session.input, let recovery = input.composition.pendingRecoveries.first {
                     recoveryBanner(recovery, input: input)
                 }
@@ -491,7 +503,9 @@ struct NativeEditorView: View {
             .focusedSceneValue(\.documentCaretStyle, documentCaretStyle)
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: hidesCompleted.wrappedValue) { _, hides in hidesCompletedDidChange(hides) }
+            .onChange(of: findIntent) { _, _ in openFind() }
             .onChange(of: isEditing, initial: false) { _, editing in
+                if editing, findQuery != nil { closeFind() }
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
             .modifier(
@@ -528,6 +542,8 @@ struct NativeEditorView: View {
                     onHighlight: { highlights in session.navigation.showFindHighlights(highlights) })
             )
             .onChange(of: isOutlinePresented) { _, presented in
+                // The outline has find of its own.
+                if presented { findQuery = nil }
                 session.navigation.isOutlinePresented = presented
                 if presented {
                     Task { await session.navigation.refresh() }
@@ -556,7 +572,8 @@ struct NativeEditorView: View {
                 }
                 session.navigation.documentTitle = documentTitle
                 await session.navigation.refresh()
-                session.navigation.restore()
+                openFind()
+                if findQuery == nil { session.navigation.restore() }
             }
             .onDisappear {
                 linkCoordinator.cancel()
@@ -789,6 +806,22 @@ extension NativeEditorView {
         session.navigation.isOutlinePresented = true
         outlinePresentedBinding.wrappedValue = true
         Task { await session.navigation.refresh() }
+    }
+
+    /// A page opened from a search result starts at its match, instead of where it was left.
+    fileprivate func openFind() {
+        guard !isEditing, let query = findIntent?.consume(),
+            let found = openingFindQuery(
+                for: query, in: session.navigation.blocks, cardBlockIDs: session.navigation.cardBlockIDs)
+        else { return }
+        // Navigation follows the page's edits while find is up, as it does for the outline.
+        session.navigation.isOutlinePresented = true
+        findQuery = found
+    }
+
+    fileprivate func closeFind() {
+        findQuery = nil
+        session.navigation.isOutlinePresented = false
     }
 
     /// A heading, a find match or the title: the reader chose where to be.

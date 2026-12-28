@@ -33,6 +33,25 @@ func findPositionText(position: Int?, count: Int, loc: LocalizationStore) -> Str
     position.map { loc.format(.outline_match_position, $0 + 1, count) } ?? loc[.outline_no_matches]
 }
 
+/// Previous and next match, in the outline and in the find bar.
+struct FindStepButtons: View {
+    @Environment(LocalizationStore.self) private var loc
+    let isDisabled: Bool
+    let onStep: (Int) -> Void
+
+    var body: some View {
+        // No up-chevron glyph in the bundled icon font; the down chevron turned over is one.
+        IconButton(
+            icon: .expand_more, label: loc[.outline_previous], size: .small, isDisabled: isDisabled,
+            action: { onStep(-1) }
+        )
+        .rotationEffect(.degrees(180))
+        IconButton(
+            icon: .expand_more, label: loc[.outline_next], size: .small, isDisabled: isDisabled,
+            action: { onStep(1) })
+    }
+}
+
 /// "In this document": the open document's headings as a tappable outline, with find.
 ///
 /// Separate from the Pages drawer, which is about the *other* pages. Tapping a heading scrolls the
@@ -186,16 +205,7 @@ struct DocumentOutlineSheet: View {
 
             Spacer(minLength: DocsSpacing.spaceXS)
 
-            // No up-chevron glyph in the bundled icon font; the down chevron turned over is one.
-            IconButton(
-                icon: .expand_more, label: loc[.outline_previous], size: .small, isDisabled: matches.isEmpty,
-                action: { step(-1) }
-            )
-            .rotationEffect(.degrees(180))
-            IconButton(
-                icon: .expand_more, label: loc[.outline_next], size: .small, isDisabled: matches.isEmpty,
-                action: { step(1) }
-            )
+            FindStepButtons(isDisabled: matches.isEmpty, onStep: step)
         }
         .padding(.horizontal, DocsSpacing.gutter)
         .padding(.top, DocsSpacing.space3xs)

@@ -300,7 +300,10 @@ struct MainTabView: View {
                         SearchScreen(
                             viewModel: searchViewModel, serverHost: serverHost,
                             signInGeneration: signInGeneration,
-                            onOpenDocument: { docsPath.append(.document(DocumentEditorRoute(document: $0))) }
+                            onOpenDocument: {
+                                docsPath.append(
+                                    .document(DocumentEditorRoute(document: $0, searchQuery: searchViewModel.query)))
+                            }
                         )
                     case .document(let route):
                         editorScreen(for: route, onOpen: { docsPath.append(.document($0)) }) {
@@ -477,6 +480,7 @@ struct MainTabView: View {
             onCreatedDocument: { onOpen(DocumentEditorRoute(createdDocument: $0)) },
             signInGeneration: signInGeneration
         )
+        .environment(\.documentFindIntent, route.findIntent)
         // The editor is a full-screen surface: the tab bar steps aside for it,
         // and returns when the stack pops. Its navigation bar is the system's
         // now, so nothing here hides it — and with no hidden bar there is no
