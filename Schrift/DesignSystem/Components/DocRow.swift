@@ -205,7 +205,7 @@ struct DocRow: View {
             if isStacked {
                 VStack(alignment: .leading, spacing: DocsSpacing.space3xs) {
                     titleLine
-                    if let excerptText {
+                    if let excerptText, canvasRole != .sidebar || activeHighlightQuery != nil {
                         excerptLabel(excerptText, lines: 2)
                     }
                     if hasStateLine {
@@ -219,7 +219,7 @@ struct DocRow: View {
                 }
                 Spacer(minLength: 0)
             } else if canvasRole == .sidebar {
-                // The iPad sidebar is narrow: the title has the full width, and the date and page
+                // The iPad sidebar (and the Mac's, for search results) is narrow: the title has the full width, and the date and page
                 // count share the line under it. The document's text shows only as a search match.
                 VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
                     titleLine

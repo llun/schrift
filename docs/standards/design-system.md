@@ -231,8 +231,8 @@
   view that outlives the error and pass nil while there is none.
   **An SF Symbol is a gap, not a choice:**
   today only the system's own window controls, the Mac sidebar toggle (the subset has
-  only a directional `left_panel_close`) and the six glyphs the subset does not carry
-  (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`, `videocam`,
+  only a directional `left_panel_close`) and the five glyphs the subset does not carry
+  (`play_arrow`, `smart_display`, `graphic_eq`, `picture_as_pdf`,
   `cloud_upload`) still use one, each marked in code with the Material
   name it needs; a `UIMenu` row that must draw an image takes the template image,
   `MaterialIcon.templateImage(pointSize:)`. **The Mac title bar's icons** take the
@@ -511,8 +511,8 @@
   Purposeful input, selection and attachment boundaries remain. Sheets with **no** list (the re-login and link-editor form sheets, the
   web-login sheet) are exempt: they have nothing to flatten and keep their form
   chrome (a `Cancel`/`Save` toolbar is fine there — `SheetHeader`'s title+close is
-  for *menu/list* sheets). The media inspector is such a form: it keeps its system `Form`, drawn
-  in the theme (`surfaceRaised` rows on `surfaceSunken`).
+  for *menu/list* sheets). The media inspector mixes rows and fields under a
+  `SheetHeader`, its fields underlined on the sheet's own surface instead of boxed.
 - **A menu/options sheet is a flat, boxless list under a `SheetHeader`, not a
   grouped card.** The document Options sheet (`OptionsSheetView`) matches the
   handoff `OptionsSheet`: a pinned **`SheetHeader`** (an inline `DocsFont.title2`

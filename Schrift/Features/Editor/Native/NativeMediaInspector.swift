@@ -120,6 +120,16 @@ struct NativeMediaInspector: View {
         status(block, url: url)
             .padding(.horizontal, DocsSpacing.gutter)
             .padding(.bottom, DocsSpacing.spaceXS)
+        // A failed upload's answer: again, or let it go (the block stays empty).
+        if let record = uploads?.record(blockID), record.failedAt != nil {
+            ListRow(icon: .sync, title: loc[.native_media_retry_upload], action: { uploads?.retry(blockID) })
+                .accessibilityIdentifier("nativeMedia.retryUpload")
+            ListRow(
+                icon: .delete, title: loc[.native_media_discard_upload], isDestructive: true,
+                action: { uploads?.discard(blockID) }
+            )
+            .accessibilityIdentifier("nativeMedia.discardUpload")
+        }
         if isEditable { source(block) }
         if !url.isEmpty { open(url) }
         if isEditable {
@@ -150,7 +160,7 @@ struct NativeMediaInspector: View {
         } else if block.node == "video" {
             let title = loc[.native_media_upload_video]
             PhotosPicker(selection: $video, matching: .videos) {
-                ListRow(icon: .image, title: title).contentShape(Rectangle())
+                ListRow(icon: .photo_camera, title: title).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!canUpload)
@@ -169,7 +179,7 @@ struct NativeMediaInspector: View {
                     .onSubmit(applyLink)
                     .accessibilityIdentifier("nativeMedia.link")
                 Button(loc[.native_media_link_apply], action: applyLink)
-                    .foregroundStyle(theme.colors.textBrand)
+                    .foregroundStyle(link.isEmpty ? theme.colors.textTertiary : theme.colors.textBrand)
                     .disabled(link.isEmpty)
                     .accessibilityIdentifier("nativeMedia.applyLink")
             }
@@ -337,13 +347,6 @@ struct NativeMediaInspector: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("nativeMedia.status")
-        // A failed upload's answer (PR13b): again, or let it go (the block stays empty).
-        if let record = uploads?.record(blockID), record.failedAt != nil {
-            Button(loc[.native_media_retry_upload]) { uploads?.retry(blockID) }
-                .accessibilityIdentifier("nativeMedia.retryUpload")
-            Button(loc[.native_media_discard_upload], role: .destructive) { uploads?.discard(blockID) }
-                .accessibilityIdentifier("nativeMedia.discardUpload")
-        }
     }
 
     /// A same-origin attachment opens through the attachment loader (its own
