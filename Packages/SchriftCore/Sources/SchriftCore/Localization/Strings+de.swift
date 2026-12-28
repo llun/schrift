@@ -279,7 +279,7 @@ enum Strings_de {
         .editor_conflict_keep_server: "Serverversion behalten",
         .editor_conflict_keep_server_detail: "Verwirft die Änderungen auf diesem Gerät",
         .editor_conflict_restore_hint:
-            "Überschriebene Versionen können im Web aus dem Versionsverlauf wiederhergestellt werden.",
+            "Überschriebene Versionen können aus dem Versionsverlauf wiederhergestellt werden.",
 
         // Editor - errors
         .editor_pending_delete: "Dieses Dokument wartet auf die Löschung.",

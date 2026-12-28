@@ -289,7 +289,7 @@ public enum Strings_en {
         .editor_merged_notice: "Changes made elsewhere were added",
         .editor_conflict_keep_server: "Keep the server version",
         .editor_conflict_keep_server_detail: "Discards the changes on this device",
-        .editor_conflict_restore_hint: "Overwritten versions can be restored from version history on the web.",
+        .editor_conflict_restore_hint: "Overwritten versions can be restored from version history.",
 
         // Editor - errors
         .editor_pending_delete: "This document is waiting to be deleted.",

@@ -277,7 +277,7 @@ enum Strings_nl {
         .editor_conflict_keep_server: "Serverversie behouden",
         .editor_conflict_keep_server_detail: "Verwijdert de wijzigingen op dit apparaat",
         .editor_conflict_restore_hint:
-            "Overschreven versies kunnen worden hersteld via de versiegeschiedenis op het web.",
+            "Overschreven versies kunnen worden hersteld via de versiegeschiedenis.",
 
         // Editor - errors
         .editor_pending_delete: "Dit document wacht op verwijdering.",

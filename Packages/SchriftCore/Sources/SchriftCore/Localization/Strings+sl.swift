@@ -284,7 +284,7 @@ enum Strings_sl {
         .editor_conflict_keep_mine_detail: "Prepiše kopijo na strežniku",
         .editor_conflict_keep_server: "Obdrži strežniško različico",
         .editor_conflict_keep_server_detail: "Zavrže spremembe v tej napravi",
-        .editor_conflict_restore_hint: "Prepisane različice je mogoče obnoviti iz zgodovine različic na spletu.",
+        .editor_conflict_restore_hint: "Prepisane različice je mogoče obnoviti iz zgodovine različic.",
 
         // Editor - errors
         .editor_pending_delete: "Ta dokument čaka na izbris.",

@@ -268,7 +268,7 @@ enum Strings_th {
         .editor_conflict_keep_mine_detail: "เขียนทับสำเนาบนเซิร์ฟเวอร์",
         .editor_conflict_keep_server: "เก็บเวอร์ชันของเซิร์ฟเวอร์",
         .editor_conflict_keep_server_detail: "ละทิ้งการเปลี่ยนแปลงบนอุปกรณ์นี้",
-        .editor_conflict_restore_hint: "เวอร์ชันที่ถูกเขียนทับสามารถกู้คืนได้จากประวัติเวอร์ชันบนเว็บ",
+        .editor_conflict_restore_hint: "เวอร์ชันที่ถูกเขียนทับสามารถกู้คืนได้จากประวัติเวอร์ชัน",
 
         // Editor - errors
         .editor_pending_delete: "เอกสารนี้กำลังรอการลบ",

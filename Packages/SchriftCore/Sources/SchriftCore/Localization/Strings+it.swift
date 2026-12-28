@@ -275,7 +275,7 @@ enum Strings_it {
         .editor_conflict_keep_server: "Mantieni la versione del server",
         .editor_conflict_keep_server_detail: "Ignora le modifiche su questo dispositivo",
         .editor_conflict_restore_hint:
-            "Le versioni sovrascritte possono essere ripristinate dalla cronologia delle versioni sul web.",
+            "Le versioni sovrascritte possono essere ripristinate dalla cronologia delle versioni.",
 
         // Editor - errors
         .editor_pending_delete: "Questo documento è in attesa di eliminazione.",

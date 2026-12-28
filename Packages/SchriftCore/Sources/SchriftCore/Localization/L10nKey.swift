@@ -312,7 +312,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case editor_conflict_keep_server_detail = "editor.conflict.keep_server_detail"
     // "Discards the changes on this device"
     case editor_conflict_restore_hint = "editor.conflict.restore_hint"
-    // "Overwritten versions can be restored from version history on the web."
+    // "Overwritten versions can be restored from version history."
 
     // Editor - errors
     /// Shown instead of the body when a document whose deletion is queued is opened anyway —

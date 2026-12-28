@@ -278,7 +278,7 @@ enum Strings_es {
         .editor_conflict_keep_server: "Conservar la versión del servidor",
         .editor_conflict_keep_server_detail: "Descarta los cambios en este dispositivo",
         .editor_conflict_restore_hint:
-            "Las versiones sobrescritas se pueden restaurar desde el historial de versiones en la web.",
+            "Las versiones sobrescritas se pueden restaurar desde el historial de versiones.",
 
         // Editor - errors
         .editor_pending_delete: "Este documento está pendiente de eliminación.",

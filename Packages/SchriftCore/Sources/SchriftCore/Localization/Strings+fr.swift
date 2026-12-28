@@ -276,7 +276,7 @@ enum Strings_fr {
         .editor_conflict_keep_server: "Conserver la version du serveur",
         .editor_conflict_keep_server_detail: "Ignore les modifications sur cet appareil",
         .editor_conflict_restore_hint:
-            "Les versions remplacées peuvent être restaurées depuis l’historique des versions sur le web.",
+            "Les versions remplacées peuvent être restaurées depuis l’historique des versions.",
 
         // Editor - errors
         .editor_pending_delete: "Ce document est en attente de suppression.",

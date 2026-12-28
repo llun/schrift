@@ -266,7 +266,7 @@ enum Strings_zhHans {
         .editor_conflict_keep_mine_detail: "覆盖服务器副本",
         .editor_conflict_keep_server: "保留服务器版本",
         .editor_conflict_keep_server_detail: "放弃此设备上的更改",
-        .editor_conflict_restore_hint: "被覆盖的版本可从网页端的版本历史中恢复。",
+        .editor_conflict_restore_hint: "被覆盖的版本可从版本历史中恢复。",
 
         // Editor - errors
         .editor_pending_delete: "此文档正在等待删除。",

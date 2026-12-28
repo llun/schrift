@@ -266,7 +266,7 @@ enum Strings_zhHant {
         .editor_conflict_keep_mine_detail: "覆寫伺服器副本",
         .editor_conflict_keep_server: "保留伺服器版本",
         .editor_conflict_keep_server_detail: "捨棄此裝置上的變更",
-        .editor_conflict_restore_hint: "被覆寫的版本可從網頁端的版本歷史中還原。",
+        .editor_conflict_restore_hint: "被覆寫的版本可從版本歷史中還原。",
 
         // Editor - errors
         .editor_pending_delete: "此文件正在等待刪除。",
