@@ -58,7 +58,8 @@ final class LargeTextRowLayoutTests: XCTestCase {
         XCTAssertEqual(
             sidebarHeight(
                 DocRow(title: title, reach: .public, date: "3 days ago", offlineAvailable: true, pageCount: 4)),
-            sidebarHeight(DocRow(title: title, date: "3 days ago")), accuracy: 1)
+            // The caption's icons may be a few points taller than its text; another title line is about 20.
+            sidebarHeight(DocRow(title: title, date: "3 days ago")), accuracy: 8)
     }
 
     func testTheHeadersStatusGetsItsOwnLine() {

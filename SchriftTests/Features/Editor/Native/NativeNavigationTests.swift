@@ -346,7 +346,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
     }
 
     /// Hosted for real: a page opened from a search result starts at the match, marked, rather than
-    /// where it was left; one opened for a word it does not hold is left where it was.
+    /// where it was left; one opened for a word it does not hold starts at its top.
     func testAPageOpenedFromSearchStartsAtItsMatch() async throws {
         for (query, block) in [("needle", "p40"), ("elsewhere", "p0")] {
             var blocks = long()

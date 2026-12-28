@@ -207,9 +207,25 @@ struct DocsButton: View {
             .clipShape(RoundedRectangle(cornerRadius: pill ? DocsRadius.pill : DocsRadius.sm))
             .contentShape(Rectangle())
         }
+        .withoutMacButtonBezel()
         .opacity(isDisabled ? 0.4 : 1)
         .disabled(isDisabled)
         .macHover($isHovered)
+    }
+}
+
+extension View {
+    /// The Mac idiom draws a grey bezel behind every `.automatic` button, under the design
+    /// system's own fills (DocsButton, icon buttons). Borderless is what iOS already resolves
+    /// those buttons to, so iOS is untouched; buttons with an explicit style keep it.
+    /// `SchriftApp` sets it for the window, but a sheet does not inherit it, so the shared
+    /// components that appear in sheets set it themselves.
+    @ViewBuilder func withoutMacButtonBezel() -> some View {
+        #if targetEnvironment(macCatalyst)
+            buttonStyle(.borderless)
+        #else
+            self
+        #endif
     }
 }
 
