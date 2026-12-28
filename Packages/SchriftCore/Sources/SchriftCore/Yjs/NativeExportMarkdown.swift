@@ -416,7 +416,8 @@ enum NativeExportMarkdown {
                 + children.map { serialize($0, indent: indent, inListItem: inListItem) }.joined()
         case .list(let ordered, let start, let items):
             let body = items.enumerated().map { offset, item in
-                serialize(item, number: ordered ? start + offset : nil, indent: indent)
+                // Wrapping: a peer chooses `start`, up to Int.max.
+                serialize(item, number: ordered ? start &+ offset : nil, indent: indent)
             }
             return body.joined() + (inListItem ? "" : "\n")
         case .quote(let content):

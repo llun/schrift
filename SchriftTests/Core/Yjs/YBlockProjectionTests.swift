@@ -377,4 +377,18 @@ final class YBlockProjectionTests: XCTestCase {
         XCTAssertTrue(uncheckedDoc.isFullyModeled)
         XCTAssertEqual(YBlockProjection.projectedMarkdown(uncheckedDoc), "- [ ] todo\n")
     }
+
+    /// A peer chooses `start`; numbering the items after the largest one must not trap.
+    func testTheLargestNumberedStartExports() throws {
+        let first = BlockNoteBlock(
+            node: "numberedListItem", props: baseProps + [("start", .int(.max))], runs: [InlineRun("a ")], id: "a")
+        let second = BlockNoteBlock(node: "numberedListItem", props: baseProps, runs: [InlineRun("b ")], id: "b")
+        // Nested, with an edge space: a shape only the export's own spelling covers.
+        let parent = BlockNoteBlock(
+            node: "bulletListItem", props: baseProps, runs: [InlineRun("p ")], id: "p", children: [first, second])
+        let doc = YDoc(clientID: 99)
+        try doc.applyUpdate(try YUpdateDecoder.decode(BlockNoteYjs.encode([parent], clientID: 1)))
+        XCTAssertTrue(NativeBlockProjection.typability(doc).canType)
+        doc.destroy()
+    }
 }
