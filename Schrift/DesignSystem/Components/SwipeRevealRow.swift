@@ -647,6 +647,9 @@ extension View {
     /// same menu a pinned card offers, so the rows below the shelf are not the only place an
     /// action is hard to reach. Always attached, so a row whose actions come and go keeps its
     /// identity; an empty menu shows nothing.
+    ///
+    /// Each row shows its icon at the size the editor's menus use: a menu is a `UIMenu` on the
+    /// Mac and draws images, so the glyph has to be a template image, not `Text`.
     @ViewBuilder func swipeActionsContextMenu(
         _ actions: [SwipeRevealAction], perform: @escaping (SwipeRevealAction) -> Void
     ) -> some View {
@@ -655,7 +658,11 @@ extension View {
                 Button(role: action.role == .destructive ? .destructive : nil) {
                     perform(action)
                 } label: {
-                    Text(action.label)
+                    Label {
+                        Text(action.label)
+                    } icon: {
+                        action.icon.templateImage(pointSize: 22)
+                    }
                 }
             }
         }

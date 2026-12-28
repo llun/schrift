@@ -1942,8 +1942,9 @@ classic-editor fallback.
   `filenameFromURL`), Open (a same-origin attachment through `AttachmentCardView`, its loader's
   rules; any other `isAuthoredURL` URL only on a tap, in the browser, its host shown) and Delete; read-only for a document
   that cannot type and for `uploadLoader`. The inspector reads `session.revision` so it re-renders
-  after each delivery (the surface is not observable). An empty media card says
-  `native_editor_media_empty`. **Known limits:** no native offline queue and an upload finishing
+  after each delivery (the surface is not observable). An empty media card in the page says
+  `native_editor_media_empty`; the inspector's own empty status says `native_media_empty`
+  instead, since telling the user to tap is telling them to open the sheet they are in. **Known limits:** no native offline queue and an upload finishing
   after the editor closed is dropped (both lifted by PR13b, bullet below), no drag/drop or paste of files, no poster frames, unknown props survive an edit where the
   web drops them, a nested media block authored on the web keeps its document read-only unless it
   is a plain image, Width offers presets (any web width is kept and shown), and 72ebe1bb stays

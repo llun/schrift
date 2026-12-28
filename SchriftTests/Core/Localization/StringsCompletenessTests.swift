@@ -38,6 +38,8 @@ final class StringsCompletenessTests: XCTestCase {
         .recently_deleted_empty_body,
         .recently_deleted_error,
         .recently_deleted_error_restore,
+        .native_media_empty,
+        .attachments_error_open_page,
     ]
 
     /// Dual/few plural forms that only Slovene resolves (see PluralRule). Every
@@ -85,6 +87,15 @@ final class StringsCompletenessTests: XCTestCase {
                 XCTAssertNotNil(table[key], "\(language.code) missing \(key.rawValue)")
                 XCTAssertFalse((table[key] ?? "").isEmpty, "\(language.code) empty \(key.rawValue)")
             }
+        }
+    }
+
+    func testTheServerNoteNamesDocsInEveryLanguage() {
+        // The servers this app signs in to run Docs; Schrift is only the app.
+        for language in AppLanguage.allCases {
+            let note = LocalizationStore.resolve(.profile_server_footer, language: language, clickWording: false)
+            XCTAssertTrue(note.contains("Docs"), "\(language.code) \(note)")
+            XCTAssertFalse(note.contains("Schrift"), "\(language.code) \(note)")
         }
     }
 

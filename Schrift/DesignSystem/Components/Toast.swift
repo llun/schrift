@@ -29,6 +29,7 @@ struct Toast: View {
                 // A closure literal, not the stored value: it inherits this view's isolation,
                 // where handing over a `@MainActor` function as `() -> Void` does not.
                 Button(actionLabel) { action() }
+                    .withoutMacButtonBezel()
                     .font(DocsFont.footnote.weight(.semibold))
                     .foregroundStyle(theme.colors.textBrand)
                     // A 44 pt target inside a pill that is shorter than that.
@@ -99,6 +100,10 @@ private struct ToastPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // One light tap as a toast arrives, and none as it leaves: the pill sits at the edge
+            // of the screen where it is easy to miss. Not gated on Reduce Motion — that setting
+            // is about movement, and this carries no motion.
+            .sensoryFeedback(.impact(weight: .light), trigger: message?.id) { _, new in new != nil }
             .overlay(alignment: .bottom) {
                 // The animation lives on the container, outside the conditional: a modifier
                 // inside `if let` is not in the hierarchy yet when the toast is inserted and is

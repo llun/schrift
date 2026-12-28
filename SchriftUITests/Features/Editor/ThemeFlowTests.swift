@@ -51,7 +51,7 @@ final class ThemeFlowTests: XCTestCase {
             capture(app, "theme-\(name)-picker")
             app.buttons["Close"].tap()
             app.buttons["profile.account"].tap()
-            XCTAssertTrue(app.staticTexts["Full name"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Sign-in"].waitForExistence(timeout: 5))
             capture(app, "theme-\(name)-account")
             app.navigationBars.buttons.firstMatch.tap()
             openDocument(app)
@@ -152,7 +152,7 @@ final class ThemeFlowTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(account.frame.minY, navBar.frame.maxY)
         XCTAssertTrue(account.isHittable)
         account.tap()
-        XCTAssertTrue(app.staticTexts["Full name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sign-in"].waitForExistence(timeout: 5))
         capture(app, "theme-paper-accessibility-account")
         app.terminate()
     }

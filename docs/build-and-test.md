@@ -127,7 +127,7 @@
 - Release: **every merge to `main` auto-ships to TestFlight** via fastlane +
   GitHub Actions ([`.github/workflows/testflight.yml`](../.github/workflows/testflight.yml)).
   The pipeline computes the next **Conventional-Commits** version from the latest
-  `v*` tag ([`scripts/next-version.sh`](../scripts/next-version.sh) — `feat:`→minor,
+  `vX.Y.Z` tag ([`scripts/next-version.sh`](../scripts/next-version.sh) — `feat:`→minor,
   `feat!`/`BREAKING CHANGE`→major, anything else→patch), builds + uploads, then
   (on success) pushes the `v<version>` tag and cuts a GitHub Release; a `mac` job
   then uploads the Mac (Catalyst) app under the same version. The **tag is

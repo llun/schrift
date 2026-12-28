@@ -373,4 +373,13 @@ final class Lib0DecoderTests: XCTestCase {
         var decoder = Lib0Decoder(Data(hex: "80808080808080808001"))
         assertThrows(Lib0DecodingError.truncated) { _ = try decoder.readVarUint8Array() }
     }
+
+    /// Lists nest, and every level holds its reservation while its children make theirs.
+    func testAListReservesLittleWhateverItsLengthPrefixClaims() {
+        let decoder = Lib0Decoder(Data(count: 100_000))
+        XCTAssertEqual(decoder.reservation(for: 3), 3)
+        XCTAssertEqual(decoder.reservation(for: 100_000), 1024)
+        XCTAssertEqual(decoder.reservation(for: .max), 0)
+        XCTAssertEqual(Lib0Decoder(Data(count: 5)).reservation(for: 100), 5)
+    }
 }

@@ -36,6 +36,7 @@ func markdownInlineText(
         (try? AttributedString(markdown: text, options: inlineMarkdownOptions)) ?? AttributedString(text)
     markDocumentLinks(in: &attributed, serverHost: serverHost)
     autolinkBareURLs(in: &attributed)
+    removeUnopenableLinks(in: &attributed)
     styleLinks(in: &attributed, theme: theme)
     styleInlineFonts(
         in: &attributed, spec: spec, isItalic: isItalic, dynamicTypeSize: dynamicTypeSize,
@@ -99,6 +100,17 @@ private func autolinkBareURLs(in attributed: inout AttributedString) {
         // Skip spans that markdown already turned into a link.
         guard !attributed[attributedRange].runs.contains(where: { $0.link != nil }) else { continue }
         attributed[attributedRange].link = url
+    }
+}
+
+/// A link the editing surface would not open (`isOpenableLink`) is plain text here too.
+/// Ranges collected before any is written, for the reason `styleLinks` gives.
+private func removeUnopenableLinks(in attributed: inout AttributedString) {
+    let ranges = attributed.runs.filter { run in
+        run.link.map { !isOpenableLink($0.absoluteString) } ?? false
+    }.map(\.range)
+    for range in ranges {
+        attributed[range].link = nil
     }
 }
 

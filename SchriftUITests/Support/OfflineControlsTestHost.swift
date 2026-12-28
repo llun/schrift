@@ -42,6 +42,8 @@ struct OfflineControlsTestHost: View {
         standardLists.savePinnedDocuments([])
         standardLists.saveRecentDocuments([])
         standardLists.saveSharedWithMeDocuments([])
+        // The iPad reopens the page an earlier launch left open, where these tests start from the list.
+        LastOpenedDocumentStore(userDefaults: .standard).removeAll()
         self.defaults = defaults
         let path = OfflineFixturePath()
         self.path = path

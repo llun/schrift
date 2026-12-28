@@ -319,7 +319,11 @@
 > are not emoji, an emoji-only title is left whole), and a blank remainder — empty **or
 > whitespace-only**, which is how a new page is created — reads as the localized "Untitled
 > document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
-> Search and the Mac sidebar's subpage rows agree); otherwise the page glyph sits on a soft
+> Search and the Mac sidebar's subpage rows agree). Every smaller list of pages splits the same
+> way rather than printing the emoji twice: `SubpageRow`, the pages drawer's root and tree rows,
+> the `[[` page link picker's leading tile, and the Move sheet's `ListRow` (which takes an
+> `emoji` beside its `icon`, sized from its own slot and hidden from VoiceOver — the row's title
+> carries the identity there, as everywhere); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
 > marks the document open beside the iPad sidebar with `sidebarSelection` at `DocsRadius.md` and
@@ -334,7 +338,11 @@
 > rows (`pinnedShelfIsEnabled`). A card's swipe actions are its context menu and VoiceOver
 > actions — and so are a row's: `SwipeRevealRow` attaches that same menu on every platform
 > (right-click on the Mac, long-press on iPhone and iPad), so the rows below the shelf are not
-> the only place an action takes two gestures to find. **Shared and Search rows carry that
+> the only place an action takes two gestures to find. One modifier draws that menu everywhere
+> (`swipeActionsContextMenu`), and each of its rows carries the action's own glyph as a `Label`
+> icon — a `UIMenu` on the Mac draws images, so it is a template image
+> (`MaterialIcon.templateImage(pointSize:)`, 22pt as the editor's menus use), never a `Text`
+> glyph. **Shared and Search rows carry that
 > same menu too** — Pin/Unpin, Move and Delete from `documentRowSwipeActions`, so a document
 > offers the same verbs wherever it is listed — and the Shared tab's Mac-sidebar subpages get
 > it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
@@ -675,7 +683,9 @@
 > list-bearing sheet here. A destination is a page the server lets this account
 > file a child under (`childrenCreate`, the ability Add a subpage and the drawer's
 > New page read); one that says no is not offered, and one whose response never
-> named the ability is kept, since `false` there means "not said". **No confirmation alert**, deliberately: choosing a
+> named the ability is kept, since `false` there means "not said". A destination's leading
+> emoji takes the row's icon slot (see the tile rule above), so the title is not drawn twice.
+> **No confirmation alert**, deliberately: choosing a
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
 > can pick somewhere else without losing the sheet.
@@ -931,7 +941,9 @@
 >   static email line with nowhere to go. It is scoped to what `GET /users/me/`
 >   actually returns (id, email, full name, short name, language): identity
 >   hero, a display-only Profile section, a Sign-in section, and one link out to
->   the web app. The handoff's role badge, organization, "member since",
+>   the web app. The name and the email are stated once, in the hero: the Profile
+>   section holds only the server's language, and only when there is one, and
+>   Sign-in holds the server row. The handoff's role badge, organization, "member since",
 >   photo-change control and editable name are **not** implemented — the API has
 >   none of them, and rows that cannot be filled or controls that cannot save
 >   would be worse than a shorter screen. Note the Language row here is the
@@ -949,7 +961,9 @@
 >   and the button only goes there ("A page was restored" → **Open**). One with an
 >   action stays ~5s so the finger can reach it, and its button is its own
 >   VoiceOver element (`children: .contain`) rather than being swallowed by the
->   message's static-text trait. *Skeleton* rows replace the spinner on a
+>   message's static-text trait. A toast also gives **one light haptic** as it
+>   arrives (`.sensoryFeedback`, on the message's new id, never on the way out);
+>   Reduce Motion is about movement, so it does not silence it. *Skeleton* rows replace the spinner on a
 >   first-load list, per the handoff's "no spinners on lists", and the editor's
 >   first load is a page skeleton (`EditorLoadingPlaceholder`). *Callout* is
 >   still unused and unbuilt: no screen calls for one.

@@ -318,6 +318,27 @@ final class EditorViewModelChildrenTests: XCTestCase {
             "a stale snapshot must not resurrect the purged entry")
     }
 
+    func testChildrenLandingAfterAnotherAccountSignedInAreDiscarded() async {
+        let viewModel = makeViewModel(signedInUserID: UUID())
+        let children = Self.childrenFixture(id: "abababab-2222-4aba-8aba-abababababab", title: "Existing child")
+        let recorder = RequestRecorder()
+        let gate = MockURLProtocol.ResponseGate()
+        MockURLProtocol.stubHandler = { request in
+            recorder.record(request)
+            return .init(statusCode: 200, headers: [:], body: children, error: nil, releasedBy: gate)
+        }
+
+        let late = Task { await viewModel.loadChildren() }
+        await waitUntil { recorder.methods.count >= 1 }
+        viewModel.signedInUser.clear()
+        viewModel.signedInUser.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertNil(viewModel.subpages)
+        XCTAssertNil(childrenCache.children(for: documentID))
+    }
+
     func testAddSubpageInvalidatesInFlightChildrenFetches() async throws {
         // The discard mechanics for a superseded snapshot are pinned by
         // testChildrenSnapshotLandingAfterDeletePurgeIsDiscarded (whose
