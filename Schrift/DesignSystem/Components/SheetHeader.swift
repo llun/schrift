@@ -14,6 +14,8 @@ struct SheetHeader: View {
     let title: String
     /// Accessibility label for the close button; only used when `onClose` is set.
     var closeLabel: String = "Close"
+    /// For UI tests of a sheet over another control with the same label.
+    var closeIdentifier: String = ""
     /// When non-nil, a trailing circular close button that dismisses the sheet.
     var onClose: (() -> Void)? = nil
 
@@ -30,6 +32,7 @@ struct SheetHeader: View {
                 IconButton(icon: .close, label: closeLabel, variant: .soft, size: .small, action: onClose)
                     // Escape (a hardware keyboard, the Mac) closes the sheet like this button.
                     .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier(closeIdentifier)
             }
         }
         // The handoff `Sheet` seats the title well clear of the drag indicator:

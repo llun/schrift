@@ -85,6 +85,12 @@ final class DocIdentityTests: XCTestCase {
         XCTAssertNil(docRowExcerptText(" \n\t "))
     }
 
+    func testTheSidebarsDetailLineJoinsOnlyWhatThereIs() {
+        XCTAssertEqual(docRowSidebarDetail(date: "3d ago", pageCountLabel: "4 pages"), "3d ago · 4 pages")
+        XCTAssertEqual(docRowSidebarDetail(date: "3d ago", pageCountLabel: nil), "3d ago")
+        XCTAssertEqual(docRowSidebarDetail(date: "", pageCountLabel: "4 pages"), "4 pages")
+    }
+
     func testTitleLineLimit() {
         XCTAssertEqual(docRowTitleLineLimit(hasDetailLine: false, isStacked: false), 1)
         XCTAssertEqual(docRowTitleLineLimit(hasDetailLine: true, isStacked: false), 2)

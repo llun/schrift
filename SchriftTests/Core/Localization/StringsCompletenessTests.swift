@@ -10,6 +10,7 @@ final class StringsCompletenessTests: XCTestCase {
         .editor_conflict_keep_mine_merged_detail,
         .editor_merged_notice,
         .watch_reader_read_only,
+        .native_media_details,
         .options_duplicate,
         .options_duplicate_offline_explanation,
         .options_duplicate_confirm_title,
