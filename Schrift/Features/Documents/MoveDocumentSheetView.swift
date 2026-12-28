@@ -42,6 +42,8 @@ struct MoveDocumentSheet: View {
 /// with it, and moving it back is the same two taps.
 struct MoveDocumentSheetView: View {
     @Environment(\.docsTheme) private var theme
+    /// The rows' icon column, scaled with the text as `ListRow`'s is.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     @Bindable var viewModel: MoveDocumentViewModel
     /// Called once the move has landed, so the presenter can close whatever it was presented
     /// from. The lists themselves are updated by the coordinator's announcement, not here.
@@ -186,13 +188,13 @@ struct MoveDocumentSheetView: View {
                 HStack(spacing: DocsSpacing.spaceSM) {
                     if let emoji = parts.emoji {
                         Text(emoji)
-                            .font(.system(size: 22))
+                            .font(.system(size: iconWidth * 0.9))
                             .foregroundStyle(choosable ? theme.colors.textPrimary : theme.colors.textTertiary)
-                            .frame(width: 24)
+                            .frame(width: iconWidth)
                     } else {
                         MaterialSymbol(.description, size: 24)
                             .foregroundStyle(choosable ? theme.colors.textSecondary : theme.colors.textTertiary)
-                            .frame(width: 24)
+                            .frame(width: iconWidth)
                     }
                     Text(parts.title)
                         .font(DocsFont.body)

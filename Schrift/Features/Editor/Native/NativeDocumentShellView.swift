@@ -1583,8 +1583,7 @@ struct NativeDocumentShellView: View {
             for: document, client: viewModel.client, serverOrigin: serverOrigin,
             saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
             availability: viewModel.availability,
-            hasServerSubpages: document.numchild > 0
-                || viewModel.saveCoordinator.hasReceivedSubpages(document.id),
+            hasServerSubpages: hasServerSubpages(document),
             loc: loc)
     }
 
