@@ -93,10 +93,8 @@ struct ChecklistTestHostApp: App {
             if ProcessInfo.processInfo.arguments.contains("--offline-controls") {
                 OfflineControlsTestHost()
             } else if ProcessInfo.processInfo.arguments.contains("--reading-controls-audit") {
-                ChecklistReadingControlsAuditHost(
-                    initiallyHidingCompleted: ProcessInfo.processInfo.arguments.contains("--audit-hidden-completed")
-                )
-                .environment(loc)
+                ChecklistReadingControlsAuditHost()
+                    .environment(loc)
             } else {
                 NavigationStack {
                     EditorView(
@@ -122,15 +120,9 @@ struct ChecklistTestHostApp: App {
 /// Isolates the new production chrome for an unfiltered accessibility audit.
 /// Whole-editor flow/scroll tests still use the complete production screen.
 private struct ChecklistReadingControlsAuditHost: View {
-    @State private var hidden: Bool
-
-    init(initiallyHidingCompleted: Bool) {
-        _hidden = State(initialValue: initiallyHidingCompleted)
-    }
-
     var body: some View {
         VStack {
-            ChecklistReadingControls(hidesCompleted: $hidden, hiddenCount: hidden ? 2 : 0)
+            ChecklistReadingControls(hiddenCount: 2) {}
             Spacer()
         }
         .padding()

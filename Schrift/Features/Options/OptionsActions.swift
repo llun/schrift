@@ -3,7 +3,7 @@ import Foundation
 /// One row of the Options sheet, or one item of the Mac "…" menu.
 struct OptionsAction: Equatable {
     enum Kind: Hashable {
-        case outline, pin, copyLink, share, versionHistory, move, duplicate, delete
+        case outline, hideCompleted, pin, copyLink, share, versionHistory, move, duplicate, delete
     }
 
     let kind: Kind
@@ -25,17 +25,23 @@ struct OptionsAction: Equatable {
 /// are hidden: failing closed is the only safe reading of "no answer", and the same rule the
 /// swipe actions and Add a subpage follow.
 ///
+/// `offersHideCompleted` is true while a page with a checklist is being read: editing always shows
+/// every item.
+///
 /// A **locally-created** document claims only `update`/`partialUpdate`, because that dictionary
 /// means what the server would allow for an id it has never seen. Both verbs still work on this
 /// device — dropping the record is the deletion, and re-parenting it is the move — so
 /// `isLocalDocument` offers them regardless.
 func optionsActions(
     isLocalDocument: Bool, isOffline: Bool, canOpenOutline: Bool, canShare: Bool,
-    abilities: DocumentAbilities?
+    abilities: DocumentAbilities?, offersHideCompleted: Bool = false
 ) -> [OptionsAction] {
     var actions: [OptionsAction] = []
     if canOpenOutline {
         actions.append(OptionsAction(kind: .outline))
+    }
+    if offersHideCompleted {
+        actions.append(OptionsAction(kind: .hideCompleted))
     }
     // Everything below addresses the *server's* copy, and a document created on this device
     // has none: Pin POSTs to `…/favorite/` and 404s, Copy link yields a URL nobody can open,

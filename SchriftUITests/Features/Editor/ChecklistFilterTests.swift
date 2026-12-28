@@ -9,9 +9,8 @@ final class ChecklistFilterTests: XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         }
         app.launch()
-        XCTAssertTrue(app.switches["checklist.hideCompleted"].waitForExistence(timeout: 10))
-        app.absorbFirstTouch(on: app.switches["checklist.hideCompleted"].staticTexts["Hide completed"])
-        XCTAssertEqual(app.switches["checklist.hideCompleted"].value as? String, "0")
+        XCTAssertTrue(app.textViews["nativeEditor.text"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
         return app
     }
 
@@ -36,51 +35,15 @@ final class ChecklistFilterTests: XCTestCase {
         add(attachment)
     }
 
-    /// Failure-only evidence, so the next CI failure shows whether the press reached the switch.
-    private func attachSwitchDiagnostics(app: XCUIApplication, toggle: XCUIElement, nativeSwitch: XCUIElement) {
-        var lines = [
-            "nativeSwitch.frame: \(nativeSwitch.frame)",
-            "nativeSwitch.isHittable: \(nativeSwitch.isHittable)",
-            "nativeSwitch.value: \(String(describing: nativeSwitch.value))",
-        ]
-        if toggle.exists {
-            lines.append("toggle.frame: \(toggle.frame)")
-            lines.append("toggle.value: \(String(describing: toggle.value))")
-        }
-        let attachments = [
-            ("Hide completed switch state", XCTAttachment(string: lines.joined(separator: "\n"))),
-            ("Hide completed screenshot", XCTAttachment(screenshot: XCUIScreen.main.screenshot())),
-            ("Hide completed hierarchy", XCTAttachment(string: app.debugDescription)),
-        ]
-        for (name, attachment) in attachments {
-            attachment.name = name
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
-    }
-
-    private func enableCompletedFilter(in app: XCUIApplication) -> Bool {
-        let toggle = app.switches["checklist.hideCompleted"]
-        XCTAssertEqual(toggle.value as? String, "0")
-        let nativeSwitch = toggle.switches.firstMatch
-        // Hosted inside the native text view, the switch reports isHittable false to XCTest even
-        // though a touch reaches it (see NativeEditorUITests), so it is pressed by coordinate below.
-        guard nativeSwitch.waitForExistence(timeout: 5), nativeSwitch.waitForStableFrame() else {
-            attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
-            XCTFail("The native Hide completed switch must be settled and available for interaction")
-            return false
-        }
-        // CI captured a correctly targeted 50ms tap that left the switch off.
-        // Exercise one 200ms stationary press, without retrying or supplying
-        // configured state, and verify it before testing projection/mode changes.
-        nativeSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
-        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
-        guard XCTWaiter.wait(for: [enabled], timeout: 5) == .completed else {
-            attachSwitchDiagnostics(app: app, toggle: toggle, nativeSwitch: nativeSwitch)
-            XCTFail("The Hide completed gesture must enable filtering before the flow continues")
-            return false
-        }
-        return true
+    /// Turns it on where it lives, in the page's Options.
+    private func hideCompleted(in app: XCUIApplication) {
+        let options = app.buttons["Options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5) && options.waitForStableFrame())
+        options.tap()
+        let row = app.buttons["Hide completed"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5) && row.waitForStableFrame())
+        row.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the sheet closes on the choice")
     }
 
     private func setEditing(_ editing: Bool, in app: XCUIApplication) {
@@ -105,7 +68,7 @@ final class ChecklistFilterTests: XCTestCase {
     func testMixedDocumentFilterRevealAndEditingRetainEveryItem() {
         let app = launch()
         XCTAssertTrue(waitForText(app, containing: "Finished one"))
-        guard enableCompletedFilter(in: app) else { return }
+        hideCompleted(in: app)
         XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
         XCTAssertFalse(text(app).contains("Finished one"))
         XCTAssertFalse(text(app).contains("Finished two"))
@@ -118,9 +81,10 @@ final class ChecklistFilterTests: XCTestCase {
         capture(app, "mixed-filtered")
         setEditing(true, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.switches["checklist.hideCompleted"].exists)
+        XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
         XCTAssertTrue(waitForText(app, containing: "Finished one"))
         XCTAssertTrue(waitForText(app, containing: "Finished two"))
+        XCTAssertFalse(app.buttons["Add a subpage"].exists, "nothing about subpages while writing")
         setEditing(false, in: app)
         XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
         XCTAssertFalse(text(app).contains("Finished one"))
@@ -142,7 +106,7 @@ final class ChecklistFilterTests: XCTestCase {
 
     private func verifyAllCompleted(_ arguments: [String]) throws {
         let app = launch(["--all-completed"] + arguments)
-        guard enableCompletedFilter(in: app) else { return }
+        hideCompleted(in: app)
         let reveal = app.buttons["checklist.showCompleted"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 5))
         // The reveal replaces the whole document when the filter turns on, so it exists before the
@@ -200,39 +164,22 @@ final class ChecklistFilterTests: XCTestCase {
     }
 
     private func auditReadingControls(accessibility: Bool) throws {
-        // Audit the real production controls without excluding any findings. The
-        // complete-editor tests separately check discovery/reveal, all-hidden mode
-        // swaps and scrolling; existing toolbar/offline chrome is outside this audit.
-        for filtered in [false, true] {
-            // Audit each configured state independently. The complete-editor tests
-            // above exercise the actual toggle/reveal interactions; this fixture
-            // checks their semantics/layout without coupling to synthesized taps.
-            let app = XCUIApplication()
-            app.launchArguments = ["--reading-controls-audit"]
-            if filtered { app.launchArguments += ["--audit-hidden-completed"] }
-            if accessibility {
-                app.launchArguments += [
-                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL",
-                ]
-            }
-            app.launch()
-            let toggle = app.switches["checklist.hideCompleted"]
-            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
-            XCTAssertEqual(toggle.value as? String, filtered ? "1" : "0")
-            if filtered {
-                XCTAssertTrue(app.buttons["checklist.showCompleted"].waitForExistence(timeout: 5))
-                XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
-            } else {
-                XCTAssertFalse(app.buttons["checklist.showCompleted"].exists)
-            }
-            XCTAssertTrue(toggle.waitForStableFrame(), "The controls must settle before they are audited")
-            try audit(app)
-            XCTAssertEqual(toggle.value as? String, filtered ? "1" : "0")
-            if filtered {
-                XCTAssertTrue(app.buttons["checklist.showCompleted"].isHittable)
-                capture(app, accessibility ? "controls-accessibility-audit" : "controls-default-audit")
-            }
-            app.terminate()
+        // Audit the real production line without excluding any findings. The complete-editor
+        // tests separately check discovery/reveal, all-hidden mode swaps and scrolling; existing
+        // toolbar/offline chrome is outside this audit.
+        let app = XCUIApplication()
+        app.launchArguments = ["--reading-controls-audit"]
+        if accessibility {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         }
+        app.launch()
+        let show = app.buttons["checklist.showCompleted"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Completed items hidden: 2"].exists)
+        XCTAssertTrue(show.waitForStableFrame(), "The line must settle before it is audited")
+        try audit(app)
+        XCTAssertTrue(show.isHittable)
+        capture(app, accessibility ? "controls-accessibility-audit" : "controls-default-audit")
+        app.terminate()
     }
 }
