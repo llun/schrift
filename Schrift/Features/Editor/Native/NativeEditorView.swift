@@ -578,18 +578,13 @@ struct NativeEditorView: View {
                 }
                 session.navigation.documentTitle = documentTitle
                 await session.navigation.refresh()
-                if openFind() {
-                    openedFromSearch = true
-                } else if !openedFromSearch {
-                    session.navigation.restore()
-                }
+                openedFromSearch = openFind()
+                if !openedFromSearch { session.navigation.restore() }
             }
             .onDisappear {
                 findTask?.cancel()
                 linkCoordinator.cancel()
                 persistReadingPosition()
-                // Coming back restores the place just kept; a page never moved from its top stays there.
-                if !session.navigation.isAtTop { openedFromSearch = false }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { persistReadingPosition() }
