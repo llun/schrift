@@ -38,6 +38,7 @@ public enum Strings_en {
         .native_media_link_error: "Use an address that starts with https:// or http://.",
         .native_media_open: "Open",
         .native_media_gone: "This block is no longer in the document.",
+        .native_media_empty: "Nothing added yet",
         .common_cancel: "Cancel",
         .common_retry: "Retry",
         .common_close: "Close",
@@ -544,7 +545,7 @@ public enum Strings_en {
         .native_editor_preserved_body:
             "This document has a structure Schrift can't display yet. Its original content is preserved.",
         .profile_server: "Server",
-        .profile_server_footer: "The app connects to any Schrift server using your existing web session.",
+        .profile_server_footer: "The app connects to any Docs server using your existing web session.",
         .profile_connected: "Connected",
         .profile_offline: "Offline",
         .profile_server_version: "Server version",
@@ -552,6 +553,7 @@ public enum Strings_en {
         .profile_files: "Files",
         .profile_attachments: "Attachments",
         .attachments_empty_title: "No attachments",
+        .attachments_error_open_page: "Couldn't open that page. Check your connection and try again.",
         .attachments_empty_body: "Files attached to documents you've opened on this device appear here.",
         .profile_recently_deleted: "Recently deleted",
         .recently_deleted_offline_explanation: "Recently deleted is available when online.",
@@ -588,11 +590,9 @@ public enum Strings_en {
         // Account screen
         .account_title: "Account",
         .account_section_profile: "Profile",
-        .account_full_name: "Full name",
         .account_section_signin: "Sign-in",
         .account_signin_footer:
             "You're signed in through your server's sign-in page. Schrift never sees or stores your password.",
-        .account_email: "Email",
         .account_manage_on_web: "Manage account on the web",
         .account_unavailable_title: "Account unavailable",
         .account_unavailable_body:

@@ -104,6 +104,13 @@ final class AttachmentsViewModel {
     /// The account the groups on screen were read for.
     private var loadedOwner: UUID?
     private let serverOrigin: String
+    /// Where a group's page comes from when its name is tapped: the lists already on this device,
+    /// then the server.
+    private let client: DocsAPIClient?
+    private let listCache: DocumentCacheStore?
+    private let childrenCache: DocumentChildrenCacheStore?
+    /// Why the last tapped page did not open; the screen shows it once and clears it.
+    var openErrorKey: L10nKey?
     /// A document the user has deleted whose deletion is still queued keeps its
     /// content-cache entry until the deletion lands; it is withheld here, as
     /// every other list strikes or hides it.
@@ -117,6 +124,8 @@ final class AttachmentsViewModel {
     init(
         contentCache: DocumentContentCacheStore? = nil, serverOrigin: String,
         signedInUser: SignedInUserStore = SignedInUserStore(),
+        client: DocsAPIClient? = nil, listCache: DocumentCacheStore? = nil,
+        childrenCache: DocumentChildrenCacheStore? = nil,
         isPendingDelete: @escaping @MainActor (UUID) -> Bool = { _ in false },
         readContents: (@Sendable () async -> [CachedDocumentContent])? = nil
     ) {
@@ -124,6 +133,9 @@ final class AttachmentsViewModel {
         self.contentCache = contentCache ?? DocumentContentCacheStore(serverOrigin: serverOrigin)
         self.signedInUser = signedInUser
         self.serverOrigin = serverOrigin
+        self.client = client
+        self.listCache = listCache
+        self.childrenCache = childrenCache
         self.isPendingDelete = isPendingDelete
     }
 
@@ -150,5 +162,35 @@ final class AttachmentsViewModel {
         loadedGroups = parsed.filter { !isPendingDelete($0.documentID) }
         loadedRows = attachmentLibraryRows(loadedGroups)
         didLoad = true
+    }
+
+    /// The page a tapped header names, or nil when it cannot be opened (`openErrorKey` says why,
+    /// unless the re-login sheet is already up). A page found by search or a link is in no list
+    /// here, so the server is asked for it.
+    func page(for documentID: UUID) async -> Document? {
+        openErrorKey = nil
+        let owner = signedInUser.userID
+        if let known = knownPage(documentID, owner: owner) { return known }
+        do {
+            guard let page = try await client?.document(documentID: documentID) else { return nil }
+            // The screen was left, another header tapped or another account signed in meanwhile.
+            return !Task.isCancelled && signedInUser.userID == owner ? page : nil
+        } catch DocsAPIError.sessionExpired {
+            return nil
+        } catch {
+            if !Task.isCancelled { openErrorKey = .attachments_error_open_page }
+            return nil
+        }
+    }
+
+    /// Only rows this account is known to see: neither the lists nor their children are cleared
+    /// on sign-out.
+    private func knownPage(_ documentID: UUID, owner: UUID?) -> Document? {
+        guard let owner else { return nil }
+        let lists = listCache?.documents(fetchedFor: owner) ?? []
+        if let listed = lists.first(where: { $0.id == documentID }) { return listed }
+        let children = childrenCache?.children(ofParents: Set(lists.map(\.id))) ?? []
+        return children.first { $0.id == documentID }
+            ?? contentCache.offlineLibrary?.pages.first { $0.id == documentID }
     }
 }

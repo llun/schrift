@@ -92,6 +92,18 @@ final class SearchViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.recentSearches.first, "Roadmap")
     }
 
+    /// Quick access opens pages through the same row with no query typed: nothing is recorded.
+    func testRecordSearchIgnoresABlankQuery() {
+        let store = makeStore()
+        let viewModel = makeViewModel(store: store)
+        viewModel.query = "   "
+
+        viewModel.recordSearch()
+
+        XCTAssertTrue(viewModel.recentSearches.isEmpty)
+        XCTAssertTrue(store.searches.isEmpty)
+    }
+
     func testReturningToSearchRetainsQueryResultsAndRecentTerms() async {
         let viewModel = makeViewModel()
         let body = Self.paginatedFixture(

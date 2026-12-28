@@ -64,12 +64,12 @@ struct AccountScreen: View {
     var body: some View {
         ScrollView {
             // Nothing loaded (offline, or a failed `/users/me/`) means there is
-            // no account to show. Say that, rather than rendering a hero and a
-            // "Full name" row filled with placeholder text that reads as real.
+            // no account to show. Say that, rather than rendering a hero filled
+            // with placeholder text that reads as real.
             if let displayName {
                 VStack(spacing: DocsSpacing.spaceLG) {
                     identityHeader(displayName)
-                    profileSection(displayName)
+                    profileSection
                     signInSection
                     manageOnWebSection
                 }
@@ -107,7 +107,8 @@ struct AccountScreen: View {
             Text(displayName)
                 .font(DocsFont.title2)
                 .foregroundStyle(theme.colors.textPrimary)
-            if let email {
+            // An account without a name is headed by its email already.
+            if let email, email != displayName {
                 Text(email)
                     .font(DocsFont.subhead)
                     .foregroundStyle(theme.colors.textTertiary)
@@ -118,13 +119,15 @@ struct AccountScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func profileSection(_ displayName: String) -> some View {
-        ListSection(header: loc[.account_section_profile], footer: loc[.account_language_footer]) {
-            ListRow(icon: .badge, title: loc[.account_full_name], value: displayName)
-            // The *server* profile's language — distinct from the app's own UI
-            // language in Preferences, which is a local preference and is never
-            // written back to the server.
-            if let language = user?.languageLabel {
+    /// Only the server profile's language is left: the name and the email are in the header
+    /// above, and repeating them here said the same thing twice.
+    @ViewBuilder
+    private var profileSection: some View {
+        // The *server* profile's language — distinct from the app's own UI
+        // language in Preferences, which is a local preference and is never
+        // written back to the server.
+        if let language = user?.languageLabel {
+            ListSection(header: loc[.account_section_profile], footer: loc[.account_language_footer]) {
                 ListRow(icon: .translate, title: loc[.profile_language], value: language)
             }
         }
@@ -132,9 +135,6 @@ struct AccountScreen: View {
 
     private var signInSection: some View {
         ListSection(header: loc[.account_section_signin], footer: loc[.account_signin_footer]) {
-            if let email {
-                ListRow(icon: .mail, title: loc[.account_email], subtitle: email)
-            }
             ListRow(icon: .dns, title: loc[.profile_server], subtitle: serverHost)
         }
     }

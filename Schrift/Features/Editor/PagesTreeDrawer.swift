@@ -227,9 +227,10 @@ struct PagesTreeDrawer: View {
     /// rooted at it — no tree answered, so there is nothing above this page to draw. It is the
     /// document behind the drawer.
     private var rootRow: some View {
-        HStack(spacing: DocsSpacing.spaceXS) {
-            DocIcon(size: 18)
-            Text(rootTitle)
+        let parts = docRowTitleParts(rootTitle, loc: loc)
+        return HStack(spacing: DocsSpacing.spaceXS) {
+            DocIcon(emoji: parts.emoji, size: 18)
+            Text(parts.title)
                 .font(DocsFont.subhead.weight(.semibold))
                 .foregroundStyle(theme.colors.textBrand)
                 .lineLimit(
@@ -249,7 +250,8 @@ struct PagesTreeDrawer: View {
         let isOpenPage = row.document.id == viewModel.rootID
         // The editor's own title, not the tree's snapshot of it: the open page can be renamed
         // while this drawer is on screen, and its row is the page behind the drawer.
-        let rowTitle = isOpenPage ? rootTitle : title(of: row.document)
+        let parts = docRowTitleParts(isOpenPage ? rootTitle : row.document.title, loc: loc)
+        let rowTitle = parts.title
         let label =
             isDeletePending(row)
             ? "\(rowTitle), \(loc[.docrow_pending_delete])"
@@ -295,7 +297,7 @@ struct PagesTreeDrawer: View {
                 onActivate: { isOpenPage ? onClose() : onOpen(row.document) }
             ) {
                 HStack(spacing: DocsSpacing.spaceXS) {
-                    DocIcon(size: 16)
+                    DocIcon(emoji: parts.emoji, size: 16)
                     Text(rowTitle)
                         .font(isOpenPage ? DocsFont.subhead.weight(.semibold) : DocsFont.subhead)
                         // Read **here**, in the body, not only in the tap handler: a predicate
@@ -429,8 +431,7 @@ struct PagesTreeDrawer: View {
     }
 
     private func title(of document: Document) -> String {
-        let trimmed = document.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? loc[.common_untitled] : trimmed
+        docRowTitleParts(document.title, loc: loc).title
     }
 }
 

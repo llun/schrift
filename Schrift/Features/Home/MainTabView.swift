@@ -160,6 +160,8 @@ struct MainTabView: View {
         _attachmentsViewModel = State(
             initialValue: AttachmentsViewModel(
                 serverOrigin: serverOrigin, signedInUser: viewModel.signedInUser,
+                client: viewModel.client, listCache: viewModel.cache,
+                childrenCache: DocumentChildrenCacheStore(serverOrigin: serverOrigin),
                 isPendingDelete: { [saveCoordinator = viewModel.saveCoordinator, user = viewModel.signedInUser] in
                     saveCoordinator.isListablePendingDelete(documentID: $0, currentUserID: user.userID)
                 }))
@@ -414,7 +416,8 @@ struct MainTabView: View {
         case .attachments:
             AttachmentsScreen(
                 viewModel: attachmentsViewModel, isOffline: viewModel.availability.isOffline,
-                signInGeneration: signInGeneration)
+                signInGeneration: signInGeneration,
+                onOpenDocument: openDocumentFromProfile)
         case .recentlyDeleted:
             RecentlyDeletedScreen(
                 viewModel: recentlyDeletedViewModel, isOffline: viewModel.availability.isOffline,

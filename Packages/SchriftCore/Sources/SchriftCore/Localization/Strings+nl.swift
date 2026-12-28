@@ -520,7 +520,7 @@ enum Strings_nl {
         .native_editor_preserved_body:
             "Dit document heeft een structuur die Schrift nog niet kan weergeven. De oorspronkelijke inhoud blijft behouden.",
         .profile_server: "Server",
-        .profile_server_footer: "De app maakt verbinding met elke Schrift-server via uw bestaande websessie.",
+        .profile_server_footer: "De app maakt verbinding met elke Docs-server via uw bestaande websessie.",
         .profile_connected: "Verbonden",
         .profile_offline: "Offline",
         .profile_server_version: "Serverversie",
@@ -542,11 +542,9 @@ enum Strings_nl {
         // Account screen
         .account_title: "Account",
         .account_section_profile: "Profiel",
-        .account_full_name: "Volledige naam",
         .account_section_signin: "Aanmelden",
         .account_signin_footer:
             "Je bent aangemeld via de aanmeldpagina van je server. Schrift ziet je wachtwoord nooit en slaat het nooit op.",
-        .account_email: "E-mail",
         .account_manage_on_web: "Account beheren op het web",
         .account_unavailable_title: "Account niet beschikbaar",
         .account_unavailable_body:

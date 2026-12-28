@@ -137,9 +137,11 @@ struct MoveDocumentSheetView: View {
     }
 
     private func destinationRow(_ destination: Document) -> some View {
-        ListRow(
+        let parts = docRowTitleParts(destination.title, loc: loc)
+        return ListRow(
             icon: .description,
-            title: loc.documentTitle(destination.title),
+            emoji: parts.emoji,
+            title: parts.title,
             action: { Task { await run { await viewModel.move(under: destination) } } })
     }
 
