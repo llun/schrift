@@ -1052,6 +1052,14 @@ final class NativeTextView: UITextView {
         return abs(y - current) > 0.5 ? y : nil
     }
 
+    /// UIKit can move the text after the pass that placed the overlays (the block controls, the
+    /// carets) without asking for another: the canvas restores the reading place inside its own
+    /// layout, and the text container takes its new width only when a width animation has ended.
+    override var bounds: CGRect {
+        didSet { if bounds != oldValue { setNeedsLayout() } }
+    }
+    private var containerWidthObservation: NSKeyValueObservation?
+
     override func layoutSubviews() {
         // Attachment paragraphs are sized for this width before TextKit lays out.
         blockControls?.updateAttachmentWidth()
@@ -1295,6 +1303,10 @@ final class NativeTextView: UITextView {
         // footer start at: UITextView's own 5pt of line fragment padding would put the body
         // text 5pt further in than the title above it.
         textContainer.lineFragmentPadding = 0
+        containerWidthObservation = textContainer.observe(\.size, options: [.old, .new]) { [weak self] _, change in
+            guard change.oldValue?.width != change.newValue?.width else { return }
+            MainActor.assumeIsolated { self?.setNeedsLayout() }
+        }
         accessibilityIdentifier = "nativeEditor.text"
         emptyHintLabel.isUserInteractionEnabled = false
         emptyHintLabel.isAccessibilityElement = false
