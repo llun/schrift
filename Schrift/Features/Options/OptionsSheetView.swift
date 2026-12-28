@@ -150,6 +150,14 @@ struct OptionsSheetView: View {
             )
         case .copyLink:
             ListRow(icon: .link, title: loc[.options_copy_link], action: { copyLink() })
+        case .shareLink:
+            if let shareURL {
+                ShareLink(item: shareURL) {
+                    ListRow(icon: .share, title: loc[.options_share_link])
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         case .share:
             ListRow(
                 icon: .group, title: loc[.options_share], showsChevron: true,

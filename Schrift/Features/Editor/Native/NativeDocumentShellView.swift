@@ -159,6 +159,8 @@ struct EditorSubpagesSection: View {
     @Binding var documentPendingUndo: Document?
     @Binding var subpagePendingDeleteConfirmation: Document?
     @Binding var documentPendingMove: Document?
+    /// Copy link and Duplicate for a subpage's menu.
+    let pageActions: (Document) -> [SwipeRevealAction]
     let onNavigate: (EditorNavigation) -> Void
 
     var body: some View {
@@ -247,6 +249,7 @@ struct EditorSubpagesSection: View {
                 isFavorite: child.isFavorite,
                 offersPin: false,
                 abilities: child.abilities,
+                pageActions: pageActions(child),
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -311,6 +314,7 @@ struct NativeDocumentShellView: View {
     @State private var conflictToResolve: IdentifiedSyncConflict?
     @State private var isConfirmingDiscardWaitingEdits = false
     @State private var toastMessage: ToastMessage?
+    @State private var pageActions = DocumentRowPageActions()
     @State private var isPresentingPagesTree = false
     @State private var documentPendingUndo: Document?
     @State private var subpagePendingDeleteConfirmation: Document?
@@ -526,6 +530,7 @@ struct NativeDocumentShellView: View {
             }
             .background(theme.colors.surfacePage)
             .toast($toastMessage, bottomInset: toastBottomInset)
+            .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator) { navigate(.open($0)) }
             .accessibilityHidden(presentsPagesTree)
             .modifier(pagesDrawerPresentation)
             .navigationBarTitleDisplayMode(.inline)
@@ -1014,6 +1019,7 @@ struct NativeDocumentShellView: View {
             documentPendingUndo: $documentPendingUndo,
             subpagePendingDeleteConfirmation: $subpagePendingDeleteConfirmation,
             documentPendingMove: $documentPendingMove,
+            pageActions: { pageActionsMenu($0) },
             onNavigate: navigate)
     }
 
@@ -1279,6 +1285,16 @@ struct NativeDocumentShellView: View {
                         MaterialIcon.link.templateImage(pointSize: 16)
                     }
                 }
+            case .shareLink:
+                if let url = documentShareURL(serverOrigin: serverOrigin, documentID: viewModel.documentID) {
+                    ShareLink(item: url) {
+                        Label {
+                            Text(loc[.options_share_link])
+                        } icon: {
+                            MaterialIcon.share.templateImage(pointSize: 16)
+                        }
+                    }
+                }
             case .share:
                 Button {
                     runDocumentAction(.share)
@@ -1368,7 +1384,7 @@ struct NativeDocumentShellView: View {
             case .duplicate: requestDuplicate()
             case .delete: optionsPresentations.isConfirmingDelete = true
             // Not document actions: these keep their own surfaces.
-            case .outline, .findInPage, .hideCompleted, .copyLink, .versionHistory: break
+            case .outline, .findInPage, .hideCompleted, .copyLink, .shareLink, .versionHistory: break
             }
         }
     #endif
@@ -1523,6 +1539,14 @@ struct NativeDocumentShellView: View {
                 dismissPagesTree()
                 documentPendingMove = document
             },
+            pageActions: { document in
+                pageActionsMenu(document).map { action in
+                    SwipeRevealAction(id: action.id, icon: action.icon, label: action.label, isMenuOnly: true) {
+                        dismissPagesTree()
+                        action.handler()
+                    }
+                }
+            },
             onUndoPendingDelete: { document in
                 dismissPagesTree()
                 documentPendingUndo = document
@@ -1535,6 +1559,16 @@ struct NativeDocumentShellView: View {
             guard !viewModel.isDocumentPendingDelete else { return }
             await pagesTreeViewModel.loadRoot()
         }
+    }
+
+    private func pageActionsMenu(_ document: Document) -> [SwipeRevealAction] {
+        pageActions.menu(
+            for: document, client: viewModel.client, serverOrigin: serverOrigin,
+            saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+            availability: viewModel.availability,
+            hasServerSubpages: document.numchild > 0
+                || viewModel.saveCoordinator.hasReceivedSubpages(document.id),
+            loc: loc)
     }
 
     private func dismissPagesTree() {

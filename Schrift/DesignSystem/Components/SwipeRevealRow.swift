@@ -287,16 +287,19 @@ struct SwipeRevealAction: Identifiable {
     let icon: MaterialIcon
     let label: String
     var role: SwipeActionRole = .neutral
+    /// In the row's menu and VoiceOver's actions, but not in the swipe strip.
+    var isMenuOnly = false
     let handler: () -> Void
 
     init(
-        id: String, icon: MaterialIcon, label: String, role: SwipeActionRole = .neutral,
+        id: String, icon: MaterialIcon, label: String, role: SwipeActionRole = .neutral, isMenuOnly: Bool = false,
         handler: @escaping () -> Void
     ) {
         self.id = id
         self.icon = icon
         self.label = label
         self.role = role
+        self.isMenuOnly = isMenuOnly
         self.handler = handler
     }
 }
@@ -348,6 +351,8 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
     @ScaledMetric(relativeTo: .body) private var scaledButtonBase: CGFloat =
         SwipeRevealMetrics.actionButtonBaseWidth
 
+    private var stripActions: [SwipeRevealAction] { actions.filter { !$0.isMenuOnly } }
+
     @State private var rowWidth: CGFloat = 0
     @State private var offset: CGFloat = 0
     /// Where the content sat when this drag began, so a drag starting on an already-open row
@@ -371,10 +376,10 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
     private var isDragging: Bool { state.draggingRowID == id }
     private var directionSign: CGFloat { swipeRevealDirectionSign(layoutDirection) }
     private var buttonWidth: CGFloat {
-        swipeActionButtonWidth(actionCount: actions.count, scaledBase: scaledButtonBase, rowWidth: rowWidth)
+        swipeActionButtonWidth(actionCount: stripActions.count, scaledBase: scaledButtonBase, rowWidth: rowWidth)
     }
     private var stripWidth: CGFloat {
-        swipeActionStripWidth(actionCount: actions.count, buttonWidth: buttonWidth)
+        swipeActionStripWidth(actionCount: stripActions.count, buttonWidth: buttonWidth)
     }
 
     var body: some View {
@@ -406,7 +411,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
             // assumed — so the strip stays pinned to the trailing edge while the content
             // slides off it. Compensating for the offset here would double the displacement.
             .background(alignment: .trailing) {
-                if !actions.isEmpty {
+                if !stripActions.isEmpty {
                     actionStrip
                 }
             }
@@ -472,7 +477,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
     private var swipeGesture: SwipeRevealGesture {
         SwipeRevealGesture(
             onBegan: {
-                guard !actions.isEmpty else { return }
+                guard !stripActions.isEmpty else { return }
                 dragStartOffset = offset
                 // A drag that starts on an already-open row begins past the threshold; starting
                 // from "not past" would tick for a crossing that did not happen.
@@ -520,7 +525,7 @@ struct SwipeRevealRow<ID: Hashable, Content: View>: View {
 
     private var actionStrip: some View {
         HStack(spacing: 0) {
-            ForEach(actions) { action in
+            ForEach(stripActions) { action in
                 actionButton(action)
             }
         }

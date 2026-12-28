@@ -5,6 +5,7 @@ struct DocumentListView: View {
     @Environment(\.docsCanvasRole) private var canvasRole
     @Bindable var viewModel: HomeViewModel
     let serverHost: String
+    let serverOrigin: String
     var onSelect: (Document) -> Void
     /// When set, the search field becomes a read-only shortcut into Home’s Search screen
     /// (compact width). Left nil at regular width, where the field performs inline search.
@@ -37,6 +38,7 @@ struct DocumentListView: View {
     /// confirmation alert accompanies it: picking a destination is itself the deliberate step,
     /// and a move is reversible in a way a deletion is not.
     @State private var documentPendingMove: Document?
+    @State private var pageActions = DocumentRowPageActions()
     /// Which row's swipe strip is open. List-wide, so opening one closes the rest.
     @State private var swipe = SwipeRevealState<UUID>()
     /// Bumped by the Search documents command to focus the inline field.
@@ -84,6 +86,11 @@ struct DocumentListView: View {
     /// Identity of what the Pinned and Recent sections show; the animation trigger.
     private var listIDs: [UUID] {
         viewModel.pinnedDocuments.map(\.id) + viewModel.recentDocuments.map(\.id)
+    }
+
+    private func hasServerSubpages(_ document: Document) -> Bool {
+        (tree?.hasServerChildren(document) ?? (document.numchild > 0))
+            || viewModel.saveCoordinator.hasReceivedSubpages(document.id)
     }
 
     var body: some View {
@@ -194,16 +201,14 @@ struct DocumentListView: View {
         .deleteConfirmationAlert(
             for: $documentPendingDeleteConfirmation,
             hasLocalSubpages: { viewModel.hasLocalSubpages($0) },
-            hasServerSubpages: {
-                (tree?.hasServerChildren($0) ?? ($0.numchild > 0))
-                    || viewModel.saveCoordinator.hasReceivedSubpages($0.id)
-            }
+            hasServerSubpages: hasServerSubpages
         ) { document in
             Task { await viewModel.deleteDocument(document) }
         }
         // `.sheet(item:)` keys the picker to the row it was opened from; `MoveDocumentSheet`
         // owns the view model in `@State` so a re-render of this list cannot swap it out from
         // under an open sheet.
+        .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator, onOpen: onSelect)
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
@@ -479,6 +484,10 @@ struct DocumentListView: View {
             isFavorite: document.isFavorite,
             offersPin: true,
             abilities: document.abilities,
+            pageActions: pageActions.menu(
+                for: document, client: viewModel.client, serverOrigin: serverOrigin,
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability, hasServerSubpages: hasServerSubpages(document), loc: loc),
             keepLabel: loc[.pending_delete_undo],
             pinLabel: loc[.options_pin],
             unpinLabel: loc[.options_unpin],
@@ -538,6 +547,10 @@ struct DocumentListView: View {
                 isFavorite: document.isFavorite,
                 offersPin: true,
                 abilities: document.abilities,
+                pageActions: pageActions.menu(
+                    for: document, client: viewModel.client, serverOrigin: serverOrigin,
+                    saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                    availability: viewModel.availability, hasServerSubpages: hasServerSubpages(document), loc: loc),
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -599,6 +612,10 @@ struct DocumentListView: View {
                 isFavorite: document.isFavorite,
                 offersPin: false,
                 abilities: document.abilities,
+                pageActions: pageActions.menu(
+                    for: document, client: viewModel.client, serverOrigin: serverOrigin,
+                    saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                    availability: viewModel.availability, hasServerSubpages: hasServerSubpages(document), loc: loc),
                 keepLabel: loc[.pending_delete_undo],
                 pinLabel: loc[.options_pin],
                 unpinLabel: loc[.options_unpin],
@@ -762,7 +779,7 @@ struct NewDocumentToolbarButton: View {
     NavigationStack {
         DocumentListView(
             viewModel: HomeViewModel(client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!)),
-            serverHost: "docs.llun.dev",
+            serverHost: "docs.llun.dev", serverOrigin: "https://docs.llun.dev",
             onSelect: { _ in },
             onNewDocument: {}
         )

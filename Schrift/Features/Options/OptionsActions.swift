@@ -3,7 +3,8 @@ import Foundation
 /// One row of the Options sheet, or one item of the Mac "…" menu.
 struct OptionsAction: Equatable {
     enum Kind: Hashable {
-        case outline, findInPage, hideCompleted, pin, copyLink, share, versionHistory, move, duplicate, delete
+        case outline, findInPage, hideCompleted, pin, copyLink, shareLink, share, versionHistory, move, duplicate,
+            delete
     }
 
     let kind: Kind
@@ -52,6 +53,7 @@ func optionsActions(
     if !isLocalDocument {
         actions.append(OptionsAction(kind: .pin))
         actions.append(OptionsAction(kind: .copyLink))
+        actions.append(OptionsAction(kind: .shareLink))
         if canShare && !isOffline {
             actions.append(OptionsAction(kind: .share))
         }

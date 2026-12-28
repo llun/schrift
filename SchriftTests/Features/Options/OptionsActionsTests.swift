@@ -34,7 +34,7 @@ final class OptionsActionsTests: XCTestCase {
             isLocalDocument: false, isOffline: false, canOpenOutline: true, canShare: true, abilities: abilities())
         XCTAssertEqual(
             actions.map(\.kind),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory, .move, .duplicate, .delete])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory, .move, .duplicate, .delete])
         XCTAssertTrue(actions.allSatisfy(\.isEnabled))
     }
 
@@ -44,7 +44,8 @@ final class OptionsActionsTests: XCTestCase {
         let actions = optionsActions(
             isLocalDocument: false, isOffline: true, canOpenOutline: true, canShare: true, abilities: abilities())
         XCTAssertEqual(
-            actions.map(\.kind), [.outline, .findInPage, .pin, .copyLink, .versionHistory, .move, .duplicate, .delete])
+            actions.map(\.kind),
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .versionHistory, .move, .duplicate, .delete])
         XCTAssertEqual(actions.filter { !$0.isEnabled }.map(\.kind), [.versionHistory, .move, .duplicate])
     }
 
@@ -71,7 +72,8 @@ final class OptionsActionsTests: XCTestCase {
 
     func testNoOutlineLeavesTheRestInOrder() {
         XCTAssertEqual(
-            kinds(canOpenOutline: false), [.pin, .copyLink, .share, .versionHistory, .move, .duplicate, .delete])
+            kinds(canOpenOutline: false),
+            [.pin, .copyLink, .shareLink, .share, .versionHistory, .move, .duplicate, .delete])
     }
 
     /// **Someone who can only read is not offered Move or Delete.** The sheet used to show both
@@ -79,7 +81,7 @@ final class OptionsActionsTests: XCTestCase {
     func testAReadOnlyDocumentOffersNeitherMoveDuplicateNorDelete() {
         XCTAssertEqual(
             kinds(abilities: abilities(update: false, move: false, duplicate: false, destroy: false)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory])
     }
 
     /// Move follows the server's own `move` and Delete its `destroy`, which are granted
@@ -88,13 +90,13 @@ final class OptionsActionsTests: XCTestCase {
     func testMoveFollowsMoveAndDeleteFollowsDestroy() {
         XCTAssertEqual(
             kinds(abilities: abilities(update: true, move: true, duplicate: false, destroy: false)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory, .move])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory, .move])
         XCTAssertEqual(
             kinds(abilities: abilities(update: true, move: false, duplicate: false, destroy: true)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory, .delete])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory, .delete])
         XCTAssertEqual(
             kinds(abilities: abilities(update: true, move: false, duplicate: false, destroy: false)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory])
     }
 
     /// Duplicate is its own right, and it sits just above Delete — the row an accidental tap must
@@ -102,10 +104,10 @@ final class OptionsActionsTests: XCTestCase {
     func testDuplicateFollowsDuplicateAndSitsAboveDelete() {
         XCTAssertEqual(
             kinds(abilities: abilities(update: true, move: false, duplicate: true, destroy: false)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory, .duplicate])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory, .duplicate])
         XCTAssertEqual(
             kinds(abilities: abilities(update: true, move: true, duplicate: false, destroy: true)),
-            [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory, .move, .delete])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory, .move, .delete])
     }
 
     /// A screen opened without a row (a link with no list entry) has no abilities to consult, and
@@ -116,7 +118,7 @@ final class OptionsActionsTests: XCTestCase {
             optionsActions(
                 isLocalDocument: false, isOffline: false, canOpenOutline: true, canShare: true,
                 abilities: nil
-            ).map(\.kind), [.outline, .findInPage, .pin, .copyLink, .share, .versionHistory])
+            ).map(\.kind), [.outline, .findInPage, .pin, .copyLink, .shareLink, .share, .versionHistory])
     }
 
     /// A locally-created document claims only what the server would allow for an id it has never
@@ -140,6 +142,6 @@ final class OptionsActionsTests: XCTestCase {
     func testNoShareDropsTheShareRow() {
         XCTAssertEqual(
             kinds(canShare: false),
-            [.outline, .findInPage, .pin, .copyLink, .versionHistory, .move, .duplicate, .delete])
+            [.outline, .findInPage, .pin, .copyLink, .shareLink, .versionHistory, .move, .duplicate, .delete])
     }
 }
