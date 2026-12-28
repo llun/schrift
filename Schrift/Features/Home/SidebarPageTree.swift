@@ -110,13 +110,7 @@ struct SidebarSubpages: View {
                     if isPendingDelete { onOpenPendingDelete(document) } else { onOpen(document) }
                 }
             )
-            .contextMenu {
-                ForEach(actions) { action in
-                    Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
-                        Text(action.label)
-                    }
-                }
-            }
+            .swipeActionsContextMenu(actions) { $0.handler() }
             .accessibilityActions {
                 ForEach(actions) { action in
                     Button(action.label, action: action.handler)

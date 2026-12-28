@@ -67,19 +67,27 @@ struct PageLinkPickerView: View {
 
     private func row(_ document: Document, isHighlighted: Bool) -> some View {
         // A page created here has no title yet; the row reads "Untitled document" rather than
-        // a blank line with nothing to aim at.
-        let title = loc.documentTitle(document.title)
+        // a blank line with nothing to aim at. A leading emoji becomes the row's icon, so the
+        // title does not carry it twice — what `onSelect` inserts is the document, unchanged.
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let title = parts.title
         return Button {
             onSelect(document)
         } label: {
             HStack(spacing: DocsSpacing.spaceSM) {
-                MaterialSymbol(.description, size: 18)
-                    .foregroundStyle(theme.colors.textBrand)
-                    .frame(width: iconTileSize, height: iconTileSize)
-                    // The row's own highlight is the same tile fill, and the tile vanished in it.
-                    .background(
-                        isHighlighted ? theme.colors.surfacePage : theme.colors.brandFillSubtle,
-                        in: RoundedRectangle(cornerRadius: DocsRadius.md))
+                Group {
+                    if let emoji = parts.emoji {
+                        DocIcon(emoji: emoji, size: 18)
+                    } else {
+                        MaterialSymbol(.description, size: 18)
+                            .foregroundStyle(theme.colors.textBrand)
+                    }
+                }
+                .frame(width: iconTileSize, height: iconTileSize)
+                // The row's own highlight is the same tile fill, and the tile vanished in it.
+                .background(
+                    isHighlighted ? theme.colors.surfacePage : theme.colors.brandFillSubtle,
+                    in: RoundedRectangle(cornerRadius: DocsRadius.md))
                 Text(highlightedTitle(title))
                     .font(DocsFont.body)
                     .foregroundStyle(theme.colors.textPrimary)
@@ -105,7 +113,7 @@ struct PageLinkPickerView: View {
     /// The title with the part the query matched in bold, as the mockup shows it.
     private func highlightedTitle(_ title: String) -> AttributedString {
         var attributed = AttributedString(title)
-        if let match = pageLinkMatchRange(in: title, query: picker.query),
+        if let match = pageLinkMatchRange(in: title, query: docTitleParts(picker.query).title),
             let range = Range<AttributedString.Index>(match, in: attributed)
         {
             attributed[range].inlinePresentationIntent = .stronglyEmphasized

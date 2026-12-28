@@ -17,6 +17,12 @@ struct AttachmentsScreen: View {
     /// `SessionStore.signInGeneration`: a re-login, which this screen survives, re-reads the
     /// list for the account now signed in.
     var signInGeneration: Int = 0
+    /// Opens the page a group's name was tapped for.
+    var onOpenDocument: (Document) -> Void = { _ in }
+
+    @State private var toastMessage: ToastMessage?
+    /// Cancelled when the screen goes away, so a slow answer never opens a page over another one.
+    @State private var opening: Task<Void, Never>?
 
     var body: some View {
         Group {
@@ -37,13 +43,8 @@ struct AttachmentsScreen: View {
                         if !viewModel.hasLoaded, viewModel.rows.isEmpty { SkeletonList() }
                         ForEach(viewModel.rows) { row in
                             switch row {
-                            case .header(_, let title, let isFirst):
-                                Text(attachmentGroupTitle(title) ?? loc[.common_untitled])
-                                    .font(DocsFont.footnote.weight(.semibold))
-                                    .foregroundStyle(theme.colors.textTertiary)
-                                    .padding(.top, isFirst ? 0 : DocsSpacing.spaceLG)
-                                    .padding(.bottom, DocsSpacing.space2xs)
-                                    .accessibilityAddTraits(.isHeader)
+                            case .header(let documentID, let title, let isFirst):
+                                header(documentID: documentID, title: title, isFirst: isFirst)
                             case .file(_, let display):
                                 AttachmentCardView(display: display, isOffline: isOffline, fontStyle: .interface)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,6 +68,36 @@ struct AttachmentsScreen: View {
         // add to the cache. The read is local but not cheap (every cached body is
         // decoded and parsed), so the view model does it off the main actor.
         .task(id: signInGeneration) { await viewModel.load() }
+        .onDisappear { opening?.cancel() }
+        .toast($toastMessage)
+    }
+
+    /// A group's header: the page's own title, and the way into it.
+    private func header(documentID: UUID, title: String?, isFirst: Bool) -> some View {
+        Button {
+            opening = Task {
+                if let page = await viewModel.page(for: documentID) {
+                    onOpenDocument(page)
+                } else if let errorKey = viewModel.openErrorKey {
+                    toastMessage = ToastMessage(loc[errorKey])
+                }
+            }
+        } label: {
+            HStack(spacing: DocsSpacing.space3xs) {
+                Text(attachmentGroupTitle(title) ?? loc[.common_untitled])
+                    .font(DocsFont.footnote.weight(.semibold))
+                    .foregroundStyle(theme.colors.textTertiary)
+                    .multilineTextAlignment(.leading)
+                MaterialSymbol(.chevron_right, size: 14)
+                    .foregroundStyle(theme.colors.gray300)
+            }
+            .frame(minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The 44pt target brings its own space above and below the text.
+        .padding(.top, isFirst ? 0 : DocsSpacing.spaceBase)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

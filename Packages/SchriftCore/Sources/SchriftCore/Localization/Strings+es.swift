@@ -522,7 +522,7 @@ enum Strings_es {
         .native_editor_preserved_body:
             "Este documento tiene una estructura que Schrift aún no puede mostrar. Su contenido original se conserva.",
         .profile_server: "Servidor",
-        .profile_server_footer: "La aplicación se conecta a cualquier servidor Schrift usando tu sesión web existente.",
+        .profile_server_footer: "La aplicación se conecta a cualquier servidor Docs usando tu sesión web existente.",
         .profile_connected: "Conectado",
         .profile_offline: "Sin conexión",
         .profile_server_version: "Versión del servidor",
@@ -545,11 +545,9 @@ enum Strings_es {
         // Account screen
         .account_title: "Cuenta",
         .account_section_profile: "Perfil",
-        .account_full_name: "Nombre completo",
         .account_section_signin: "Inicio de sesión",
         .account_signin_footer:
             "Has iniciado sesión en la página de acceso de tu servidor. Schrift nunca ve ni guarda tu contraseña.",
-        .account_email: "Correo electrónico",
         .account_manage_on_web: "Gestionar la cuenta en la web",
         .account_unavailable_title: "Cuenta no disponible",
         .account_unavailable_body:

@@ -313,18 +313,13 @@ struct SearchScreen: View {
                         if viewModel.isDeletePending(document) {
                             documentPendingUndo = document
                         } else {
+                            viewModel.recordSearch()
                             onOpenDocument(document)
                         }
                     }
                 )
                 // The long-press menu Home's rows have, on the same verbs.
-                .contextMenu {
-                    ForEach(actions) { action in
-                        Button(role: action.role == .destructive ? .destructive : nil, action: action.handler) {
-                            Text(action.label)
-                        }
-                    }
-                }
+                .swipeActionsContextMenu(actions) { $0.handler() }
                 .accessibilityActions {
                     ForEach(actions) { action in
                         Button(action.label, action: action.handler)
