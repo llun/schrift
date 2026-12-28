@@ -58,6 +58,8 @@ struct HomeSplitView: View {
     @State private var lastOpened = LastOpenedDocumentRestorer()
     /// The document the restore opened, so only its own refusal falls back to the blank page.
     @State private var restoredDocumentID: UUID?
+    /// Unfolding an iPhone Duo mid-edit loses the page's toolbar too (`CompactNavigationStack`).
+    @State private var hasAppeared = false
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -143,7 +145,9 @@ struct HomeSplitView: View {
 
     private var detailColumn: some View {
         Group {
-            if let selectedRoute {
+            if !hasAppeared {
+                theme.colors.surfacePage.ignoresSafeArea()
+            } else if let selectedRoute {
                 let selectedDocument = selectedRoute.document
                 EditorScreen(
                     client: viewModel.client,
@@ -187,6 +191,7 @@ struct HomeSplitView: View {
                 .background(theme.colors.surfacePage)
             }
         }
+        .background { DidAppear { hasAppeared = true } }
         .macRemovesSystemSidebarToggle()
         .macSidebarToggle(slot: .detail, isVisible: columnVisibility != .detailOnly, action: toggleSidebar)
         .toolbar {

@@ -41,6 +41,7 @@ env:
   WIDE_TESTS: >-
     MacSidebarRowTests MacTitleBarTests MacWindowMetricsTests
     MacReloadCommandTests SidebarArrowKeysTests EditorToolbarActionsTests
+    HomeSplitViewTests
 
 jobs:
   build:
