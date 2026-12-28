@@ -290,6 +290,31 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 0)
     }
 
+    /// A list with no second page to fetch checks the account too.
+    func testAnAccountChangeDuringTheFirstPageDropsIt() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let recorder = RequestRecorder()
+        let cache = makeCache()
+        stub(
+            recents: { _ in
+                .init(
+                    statusCode: 200, headers: [:], body: documentPageFixture([1, 2], hasNext: false), error: nil,
+                    releasedBy: gate)
+            }, recorder: recorder)
+        let viewModel = makeOwnedViewModel(cache: cache)
+
+        let late = Task { await viewModel.load() }
+        await waitUntil { recorder.urls.contains(where: self.isRecentListURL) }
+        signedIn.clear()
+        signedIn.remember(UUID())
+        gate.open()
+        await late.value
+
+        XCTAssertEqual(recentTitles(viewModel), [])
+        XCTAssertNil(cache.loadRecentDocuments(), "nor cached")
+        XCTAssertFalse(viewModel.isLoading)
+    }
+
     func testAPageInFlightAcrossAReLoginWithTheAccountUnknownIsDropped() async {
         let gate = MockURLProtocol.ResponseGate()
         let recorder = RequestRecorder()

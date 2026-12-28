@@ -149,5 +149,7 @@ func fetchFollowingPages(
         pages += 1
         hasMore = page.next != nil
     }
+    // The last page, or the first when it is the only one, may have landed for another account.
+    guard isCurrent() else { return nil }
     return (rows, pages, hasMore)
 }

@@ -330,8 +330,8 @@
 > document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
 > Search and the Mac sidebar's subpage rows agree). Every smaller list of pages splits the same
 > way rather than printing the emoji twice: `SubpageRow`, the pages drawer's root and tree rows,
-> the `[[` page link picker's leading tile, and the Move sheet's `ListRow` (which takes an
-> `emoji` beside its `icon`, sized from its own slot and hidden from VoiceOver — the row's title
+> the `[[` page link picker's leading tile, and the Move sheet's rows (an
+> emoji in the icon column, sized from it as `ListRow`'s `emoji` is, and hidden from VoiceOver — the row's title
 > carries the identity there, as everywhere); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
