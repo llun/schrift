@@ -2076,12 +2076,12 @@ title a Conventional Commit; PR review loop run and threads resolved.
 >   and the bar is a reach away, and the column editor's own navigation bar carries it
 >   too; iPhone and a compact-width iPad keep them in the bar. The Mac keeps its Edit
 >   menu and adds nothing (`nativeHistorySurfaces`).
+> - **Dragging the page down lowers the keyboard**, as in Notes; editing goes on, and a tap in
+>   the text brings the keyboard back (`keyboardDismissMode` on `NativeTextView`).
 > - **The page ends quietly.** A page with no subpages shows only an **Add a subpage** line in
 >   `textSecondary`, with no rule, heading or empty text, and nothing where it may not add one; a
 >   page with some keeps the ruled section and its brand button. While the page is being edited
 >   nothing about subpages is drawn under the text.
-> - **Dragging the page down lowers the keyboard**, as in Notes; editing goes on, and a tap in
->   the text brings the keyboard back (`keyboardDismissMode` on `NativeTextView`).
 > - **Table is a slash item.** The web's Table entry inserts a small table — three
 >   columns, two rows, the first a header row — that the existing table editor opens
 >   by tapping it. It replaces the emptied "/query" paragraph in place (its id kept)
