@@ -319,7 +319,7 @@ final class NativeNavigationTests: NativeEditingTestCase {
     /// Hosted for real: a page opened from a search result starts at the match, marked, rather than
     /// where it was left; one opened for a word it does not hold is left where it was.
     func testAPageOpenedFromSearchStartsAtItsMatch() async throws {
-        for (query, block) in [("needle", "p40"), ("elsewhere", "p20")] {
+        for (query, block) in [("needle", "p40"), ("elsewhere", "p0")] {
             var blocks = long()
             blocks[40] = paragraph("p40", "Needle in here")
             let documentID = UUID()
@@ -354,6 +354,66 @@ final class NativeNavigationTests: NativeEditingTestCase {
             window.isHidden = true
             await harness.close()
         }
+    }
+
+    /// Hosted for real: words the server's newer text brings are found once it lands, and searching
+    /// for the open page again starts the bar over at the first match, or takes it away.
+    func testSearchFindsTextThatLandsLateAndStartsOverOnThePageAlreadyOpen() async throws {
+        let harness = try await makeHarness(long())
+        harness.session.setEditing(false)
+        await harness.settle()
+        let navigation = harness.session.navigation
+        navigation.voiceOverEnabled = { false }
+        let documentID = UUID()
+        func page(_ query: String) -> some View {
+            NativeEditorView(
+                session: harness.session, title: "List", serverOrigin: "https://example.test",
+                documentID: documentID, readingPositions: ReadingPositionStore(userDefaults: defaults),
+                showsStandaloneChrome: false, externalIsEditing: false, onRequestEdit: {}
+            )
+            .environment(\.documentFindIntent, DocumentFindIntent(query: query))
+            .environment(LocalizationStore(userDefaults: defaults))
+        }
+        let host = UIHostingController(rootView: page("needle"))
+        let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        window.rootViewController = host
+        window.isHidden = false
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return !navigation.blocks.isEmpty
+        }
+        XCTAssertNil(navigation.openedFind)
+
+        let peer = try makeDoc(long(), clientID: 2)
+        defer { peer.destroy() }
+        let writer = BlockNoteWriter(doc: peer, schemas: BlockNoteWriter.nativePropSchemas)
+        try await harness.session.integrateServerState(
+            try writer.transaction { _ in try writer.replaceText(block: "p40", range: 0..<0, with: "Needle ") })
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return harness.view.topVisibleBlockID() == "p40"
+        }
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "p40")
+        let first = try XCTUnwrap(navigation.openedFind)
+
+        harness.view.setContentOffset(.zero, animated: false)
+        host.rootView = page("needle")
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return harness.view.topVisibleBlockID() == "p40"
+        }
+        XCTAssertEqual(harness.view.topVisibleBlockID(), "p40")
+        XCTAssertNotEqual(navigation.openedFind, first)
+
+        host.rootView = page("nowhere")
+        await waitUntil(timeout: 5) {
+            host.view.layoutIfNeeded()
+            return navigation.openedFind == nil && !navigation.isOutlinePresented
+        }
+        XCTAssertNil(navigation.openedFind)
+        XCTAssertEqual(navigation.findHighlights, .empty)
+        window.isHidden = true
+        await harness.close()
     }
 
     /// Hosted for real: a document "Hide completed" was turned on in opens with it on, one it was

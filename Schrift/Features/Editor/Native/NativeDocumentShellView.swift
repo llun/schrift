@@ -218,7 +218,7 @@ struct EditorSubpagesSection: View {
                     .docsScaledFont(size: 15, weight: quiet ? .regular : .semibold, relativeTo: .subheadline)
             }
             .foregroundStyle(quiet ? theme.colors.textSecondary : theme.colors.textBrand)
-            .padding(.horizontal, DocsSpacing.spaceXS)
+            .padding(.horizontal, quiet ? 0 : DocsSpacing.spaceXS)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
             .contentShape(Rectangle())
@@ -389,7 +389,10 @@ struct NativeDocumentShellView: View {
     }
 
     private var toastBottomInset: CGFloat {
-        effectiveNativeEditing ? editingToastInset : 0
+        if effectiveNativeEditing { return editingToastInset }
+        // The find bar is as tall as the formatting bar, in the same place.
+        guard case .native(let session) = route, session.navigation.openedFind != nil else { return 0 }
+        return editingToastInset
     }
 
     private var canOpenOutline: Bool {

@@ -181,6 +181,13 @@ final class NativeDocumentNavigation {
         if shown != blocks { blocks = shown }
     }
 
+    /// What a page opened from search is being searched for, until its find bar closes.
+    var openedFind: OpenedFind?
+    var isAtTop: Bool {
+        guard let textView else { return true }
+        return textView.contentOffset.y + textView.adjustedContentInset.top <= 8
+    }
+
     /// Replica reads this open asked for (tests read the sheet-only cadence).
     @ObservationIgnored private(set) var refreshCount = 0
     /// While the outline sheet is up it follows edits; otherwise nothing is
@@ -212,9 +219,11 @@ final class NativeDocumentNavigation {
 
     /// A delivered patch: the open outline follows, at most every `refreshDelay`.
     func documentChanged() {
-        // The words under a find tint moved, so it no longer marks them: clear it until the
-        // reader steps again.
-        showFindHighlights(.empty)
+        // The words under a find tint may have moved: nothing is marked until the refresh below
+        // places the matches again.
+        findHighlights = .empty
+        placedMatches = [:]
+        textView?.findHighlights = .empty
         guard isOutlinePresented, refreshTask == nil else { return }
         let delay = refreshDelay
         refreshTask = Task { [weak self] in
@@ -311,9 +320,9 @@ final class NativeDocumentNavigation {
     /// as it is typed only scrolls to the group's card (PR12c review).
     @discardableResult
     func jump(
-        to target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool = true
+        to target: EditorScrollTarget, deliberate: Bool = true, movesVoiceOver: Bool? = nil
     ) async -> Bool {
-        let movesVoiceOver = deliberate && movesVoiceOver && voiceOverEnabled()
+        let movesVoiceOver = (movesVoiceOver ?? deliberate) && voiceOverEnabled()
         guard let textView, let surface else { return false }
         switch target {
         case .header:
