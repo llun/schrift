@@ -371,6 +371,7 @@ enum Strings_zhHant {
         .editor_checklist_hidden_count_one: "已隱藏的完成項：%d",
         .editor_checklist_hidden_count: "已隱藏的完成項：%d",
         .editor_checklist_show_completed: "顯示已完成項",
+        .editor_checklist_show: "顯示",
         .editor_checklist_done_a11y: "標示為完成",
         .editor_checklist_not_done_a11y: "標示為未完成",
         .editor_checklist_state_done_a11y: "已完成",

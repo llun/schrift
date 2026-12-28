@@ -373,6 +373,7 @@ enum Strings_th {
         .editor_checklist_hidden_count_one: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_hidden_count: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_show_completed: "แสดงรายการที่เสร็จแล้ว",
+        .editor_checklist_show: "แสดง",
         .editor_checklist_done_a11y: "ทำเครื่องหมายว่าเสร็จ",
         .editor_checklist_not_done_a11y: "ทำเครื่องหมายว่ายังไม่เสร็จ",
         .editor_checklist_state_done_a11y: "เสร็จแล้ว",

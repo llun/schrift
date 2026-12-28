@@ -383,6 +383,7 @@ enum Strings_es {
         .editor_checklist_hidden_count_one: "Elementos completados ocultos: %d",
         .editor_checklist_hidden_count: "Elementos completados ocultos: %d",
         .editor_checklist_show_completed: "Mostrar completados",
+        .editor_checklist_show: "Mostrar",
         .editor_checklist_done_a11y: "Marcar como hecho",
         .editor_checklist_not_done_a11y: "Marcar como no hecho",
         .editor_checklist_state_done_a11y: "Hecho",

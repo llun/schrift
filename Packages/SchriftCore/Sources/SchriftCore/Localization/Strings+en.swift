@@ -395,6 +395,7 @@ public enum Strings_en {
         .editor_checklist_hidden_count_one: "%d completed item hidden",
         .editor_checklist_hidden_count: "%d completed items hidden",
         .editor_checklist_show_completed: "Show completed",
+        .editor_checklist_show: "Show",
         .editor_checklist_done_a11y: "Mark as done",
         .editor_checklist_not_done_a11y: "Mark as not done",
         .editor_checklist_state_done_a11y: "Done",

@@ -389,6 +389,7 @@ enum Strings_sl {
         .editor_checklist_hidden_count_one: "Skriti opravljeni elementi: %d",
         .editor_checklist_hidden_count: "Skriti opravljeni elementi: %d",
         .editor_checklist_show_completed: "Prikaži opravljene",
+        .editor_checklist_show: "Prikaži",
         .editor_checklist_done_a11y: "Označi kot opravljeno",
         .editor_checklist_not_done_a11y: "Označi kot neopravljeno",
         .editor_checklist_state_done_a11y: "Opravljeno",

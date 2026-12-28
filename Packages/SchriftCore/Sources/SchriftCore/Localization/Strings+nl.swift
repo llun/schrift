@@ -382,6 +382,7 @@ enum Strings_nl {
         .editor_checklist_hidden_count_one: "Verborgen voltooide items: %d",
         .editor_checklist_hidden_count: "Verborgen voltooide items: %d",
         .editor_checklist_show_completed: "Voltooide items tonen",
+        .editor_checklist_show: "Tonen",
         .editor_checklist_done_a11y: "Markeren als voltooid",
         .editor_checklist_not_done_a11y: "Markeren als niet voltooid",
         .editor_checklist_state_done_a11y: "Voltooid",
