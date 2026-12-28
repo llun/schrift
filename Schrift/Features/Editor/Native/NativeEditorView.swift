@@ -103,7 +103,7 @@ struct NativeEditorView: View {
     @State private var hidesCompletedChecklists = false
     @State private var checklistSettling = ChecklistSettlingStore<String>()
     @State private var checklistSettleTasks: [String: Task<Void, Never>] = [:]
-    @State private var revealFocusRequest = 0
+    @State private var revealFocusRequest = false
 
     private var canEditDocument: Bool {
         session.input != nil && session.isWritable
@@ -141,7 +141,7 @@ struct NativeEditorView: View {
                     if showControls {
                         ChecklistReadingControls(
                             hiddenCount: hiddenCount,
-                            revealFocusRequest: revealFocusRequest,
+                            revealFocusRequest: $revealFocusRequest,
                             onShow: { hidesCompleted.wrappedValue = false }
                         )
                         .padding(.horizontal, EditorBlockMetrics.gutter)
@@ -506,7 +506,7 @@ struct NativeEditorView: View {
             .onChange(of: findIntent) { _, _ in openFind() }
             .onChange(of: isEditing, initial: false) { _, editing in
                 if editing, findQuery != nil { closeFind() }
-                revealFocusRequest = 0
+                revealFocusRequest = false
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
             .modifier(
@@ -694,7 +694,7 @@ extension NativeEditorView {
     private func hidesCompletedDidChange(_ hides: Bool) {
         // Reading the stored choice for a document that just opened lands here too, already applied.
         guard hides != session.surface.hidesCompletedChecklists else { return }
-        revealFocusRequest = 0
+        revealFocusRequest = false
         if !hides {
             cancelAllSettleTasks()
             checklistSettling.removeAll()
@@ -767,7 +767,7 @@ extension NativeEditorView {
             let changed = session.setChecklistPresentation(
                 hidesCompleted: true, settlingIDs: checklistSettling.ids)
             if changed {
-                revealFocusRequest &+= 1
+                revealFocusRequest = true
                 if let survivorID {
                     session.textView.layoutIfNeeded()
                     _ = session.textView.scroll(toBlock: survivorID, surface: session.surface)
