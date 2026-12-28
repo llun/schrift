@@ -244,4 +244,93 @@ final class DocumentDecodingTests: XCTestCase {
             XCTAssertEqual(cached.statesChildrenCreate, states, json)
         }
     }
+
+    // MARK: - Docs 6.2 `accesses_create` and `subtree_updated_at`
+
+    /// Docs 6.2.0 adds `accesses_create` (owner or admin on a root page; false on a subpage even
+    /// when `accesses_manage` is true). Docs 6.1.1 and older caches omit the key, so it falls
+    /// back to `accesses_manage`.
+    func testAccessesCreateDecodesExplicitlyAndFallsBackToAccessesManageWhenAbsent() throws {
+        let original = String(decoding: fixture, as: UTF8.self)
+
+        // Absent with accesses_manage=true (Docs 6.1.1 / old cache) -> true, not stated.
+        let legacyManager = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+        XCTAssertTrue(legacyManager.abilities.accessesManage)
+        XCTAssertTrue(legacyManager.abilities.accessesCreate)
+        XCTAssertFalse(legacyManager.abilities.statesAccessesCreate)
+
+        // Absent with accesses_manage=false -> false, not stated.
+        let legacyReaderJSON = original.replacingOccurrences(
+            of: "\"accesses_manage\": true", with: "\"accesses_manage\": false")
+        let legacyReader = try JSONDecoder.docsAPI.decode(Document.self, from: Data(legacyReaderJSON.utf8))
+        XCTAssertFalse(legacyReader.abilities.accessesManage)
+        XCTAssertFalse(legacyReader.abilities.accessesCreate)
+        XCTAssertFalse(legacyReader.abilities.statesAccessesCreate)
+
+        // Explicit false with accesses_manage=true (Docs 6.2.0 subpage) -> false, stated.
+        let subpageJSON = original.replacingOccurrences(
+            of: "\"accesses_manage\": true,",
+            with: "\"accesses_manage\": true,\n                \"accesses_create\": false,")
+        let subpage = try JSONDecoder.docsAPI.decode(Document.self, from: Data(subpageJSON.utf8))
+        XCTAssertTrue(subpage.abilities.accessesManage)
+        XCTAssertFalse(subpage.abilities.accessesCreate)
+        XCTAssertTrue(subpage.abilities.statesAccessesCreate)
+
+        // Explicit true with accesses_manage=true (Docs 6.2.0 root) -> true, stated.
+        let rootJSON = original.replacingOccurrences(
+            of: "\"accesses_manage\": true,",
+            with: "\"accesses_manage\": true,\n                \"accesses_create\": true,")
+        let root = try JSONDecoder.docsAPI.decode(Document.self, from: Data(rootJSON.utf8))
+        XCTAssertTrue(root.abilities.accessesManage)
+        XCTAssertTrue(root.abilities.accessesCreate)
+        XCTAssertTrue(root.abilities.statesAccessesCreate)
+    }
+
+    /// A cached row keeps `accessesCreate` and whether the server named it, matching
+    /// `childrenCreate`.
+    func testCachedAbilitiesKeepAccessesCreateAndWhetherItWasStated() throws {
+        for (json, expected, states) in [
+            ("{\"accessesManage\":true}", true, false),
+            ("{\"accessesManage\":false}", false, false),
+            ("{\"accessesManage\":true,\"accessesCreate\":false}", false, true),
+            ("{\"accessesManage\":true,\"accessesCreate\":true}", true, true),
+        ] {
+            let abilities = try JSONDecoder().decode(DocumentAbilities.self, from: Data(json.utf8))
+            XCTAssertEqual(abilities.accessesCreate, expected, json)
+            XCTAssertEqual(abilities.statesAccessesCreate, states, json)
+            let cached = try JSONDecoder().decode(
+                DocumentAbilities.self, from: JSONEncoder().encode(abilities))
+            XCTAssertEqual(cached, abilities, json)
+            XCTAssertEqual(cached.accessesCreate, expected, json)
+            XCTAssertEqual(cached.statesAccessesCreate, states, json)
+        }
+    }
+
+    /// Docs 6.2.0 adds `subtree_updated_at`; Docs 6.1.1 and older caches omit it.
+    func testSubtreeUpdatedAtDecodesWhenPresentAndDefaultsToNilWhenAbsent() throws {
+        let legacy = try JSONDecoder.docsAPI.decode(Document.self, from: fixture)
+        XCTAssertNil(legacy.subtreeUpdatedAt)
+        XCTAssertEqual(legacy.listUpdatedAt, legacy.updatedAt)
+
+        let original = String(decoding: fixture, as: UTF8.self)
+        let withSubtree = original.replacingOccurrences(
+            of: "\"updated_at\": \"2026-01-16T11:00:00Z\",",
+            with:
+                "\"updated_at\": \"2026-01-16T11:00:00Z\",\n            \"subtree_updated_at\": \"2026-02-01T14:45:00.500000Z\","
+        )
+        let docs62 = try JSONDecoder.docsAPI.decode(Document.self, from: Data(withSubtree.utf8))
+        let subtreeDate = try XCTUnwrap(docs62.subtreeUpdatedAt)
+        XCTAssertGreaterThan(subtreeDate, docs62.updatedAt)
+        XCTAssertEqual(docs62.listUpdatedAt, subtreeDate)
+
+        // Round-trips through the bare encoder/decoder the caches use.
+        let roundTripped = try JSONDecoder().decode(Document.self, from: JSONEncoder().encode(docs62))
+        XCTAssertEqual(roundTripped, docs62)
+        XCTAssertEqual(roundTripped.subtreeUpdatedAt, subtreeDate)
+
+        // An older cache payload without `subtreeUpdatedAt` or `accessesCreate` still decodes.
+        let legacyRoundTripped = try JSONDecoder().decode(Document.self, from: JSONEncoder().encode(legacy))
+        XCTAssertEqual(legacyRoundTripped, legacy)
+        XCTAssertNil(legacyRoundTripped.subtreeUpdatedAt)
+    }
 }

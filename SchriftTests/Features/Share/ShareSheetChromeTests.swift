@@ -131,6 +131,26 @@ final class ShareSheetChromeTests: XCTestCase {
         XCTAssertEqual(shareLinkAccessControl(canConfigureLink: true, isMac: true), .menu)
     }
 
+    /// Docs 6.2.0 denies `accesses_create` on a subpage while still granting `accesses_manage` so
+    /// existing members can be managed; Docs 6.1.1 omits `accesses_create` and falls back to
+    /// `accesses_manage`.
+    func testInviteVisibilityFollowsAccessesCreateWhileMemberManagementStaysOnAccessesManage() throws {
+        XCTAssertFalse(shareCanInvite(abilities: nil))
+
+        let subpage = try JSONDecoder.docsAPI.decode(
+            DocumentAbilities.self,
+            from: Data(#"{"accesses_manage": true, "accesses_create": false}"#.utf8))
+        XCTAssertFalse(shareCanInvite(abilities: subpage))
+        let invitation = ShareMember.invitation(
+            Invitation(id: UUID(), email: "pending@example.com", role: .reader, isExpired: false))
+        XCTAssertTrue(shareMemberOffersRemove(invitation, canManageAccesses: subpage.accessesManage))
+
+        let legacy = try JSONDecoder.docsAPI.decode(
+            DocumentAbilities.self,
+            from: Data(#"{"accesses_manage": true}"#.utf8))
+        XCTAssertTrue(shareCanInvite(abilities: legacy))
+    }
+
     func testLinkAccessInputLabelsStartWithTheVisibleReachText() {
         XCTAssertEqual(
             shareLinkAccessInputLabels(visibleReach: "Restricted", controlLabel: "Link access"),

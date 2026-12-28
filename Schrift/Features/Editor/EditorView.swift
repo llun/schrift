@@ -10,9 +10,8 @@ enum SyncCaptionText: Equatable {
     case syncedAgo(String)
 }
 
-/// "Synced X ago" caption for the editor header. Pure — `now` is a parameter
-/// (note `documentRowDate` reads `Date()` internally and is untestable; this
-/// one is driven by a `TimelineView` tick so it must not) — and `locale`
+/// "Synced X ago" caption for the editor header. Pure — `now` is a parameter,
+/// driven by a `TimelineView` tick — and `locale`
 /// mirrors `documentRowDate`'s so the relative-time wording follows the app's
 /// chosen language, not the system's.
 func syncStatusCaption(lastSyncedAt: Date, now: Date, locale: Locale) -> SyncCaptionText {

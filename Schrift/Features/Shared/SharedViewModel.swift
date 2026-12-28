@@ -328,7 +328,7 @@ final class SharedViewModel {
         let deletedAtIssue = deletedSinceLoad
         let firstPage: PaginatedResponse<Document>
         do {
-            firstPage = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at")
+            firstPage = try await client.listDocuments(isCreatorMe: false)
         } catch {
             guard generation == loadGeneration else { return }
             // A cancelled load learned nothing: not offline, not an error (see Home's `load`).
@@ -376,7 +376,7 @@ final class SharedViewModel {
             after: firstPage, through: pages,
             isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
         ) { page in
-            try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+            try await client.listDocuments(isCreatorMe: false, page: page)
         }
         // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
         // or another account took over), the rows, cache and freshness stay as they were; a next
@@ -452,7 +452,7 @@ final class SharedViewModel {
         let deletedAtIssue = deletedSinceLoad
         let response: PaginatedResponse<Document>
         do {
-            response = try await client.listDocuments(isCreatorMe: false, ordering: "-updated_at", page: page)
+            response = try await client.listDocuments(isCreatorMe: false, page: page)
         } catch {
             cursor.fail(generation: cursorGeneration)
             return

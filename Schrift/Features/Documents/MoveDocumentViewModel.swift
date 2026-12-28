@@ -25,6 +25,9 @@ final class MoveDocumentViewModel {
     private(set) var hasLoaded = false
     private(set) var isMoving = false
     var errorKey: L10nKey?
+    /// The server's plain-text explanation when it refused a move (400 `target_document_id` or
+    /// 403 `detail`); nil for any other failure or when the response carried no reason.
+    var errorDetail: String?
     /// Set once the move has landed, so the view can dismiss and tell its presenter.
     private(set) var didMove = false
     /// The next page of destinations past the first, which the sheet's end row loads
@@ -44,6 +47,7 @@ final class MoveDocumentViewModel {
     private let signedInUser: SignedInUserStore
     private let userDefaults: UserDefaults
     private let availability: OnlineAvailability?
+    private let diagnostics: APIDiagnosticsLog?
     /// Work Offline, or no connection at all where the presenter knows of one.
     private var isOffline: Bool {
         availability?.isOffline ?? userDefaults.bool(forKey: "schrift.workOffline")
@@ -56,7 +60,8 @@ final class MoveDocumentViewModel {
         saveCoordinator: DocumentSaveCoordinator? = nil,
         signedInUser: SignedInUserStore = SignedInUserStore(),
         userDefaults: UserDefaults = .standard,
-        availability: OnlineAvailability? = nil
+        availability: OnlineAvailability? = nil,
+        diagnostics: APIDiagnosticsLog? = nil
     ) {
         self.client = client
         self.documentID = documentID
@@ -65,6 +70,7 @@ final class MoveDocumentViewModel {
         self.signedInUser = signedInUser
         self.userDefaults = userDefaults
         self.availability = availability
+        self.diagnostics = diagnostics ?? saveCoordinator?.diagnostics
         self.actions = DocumentActions(
             client: client, saveCoordinator: saveCoordinator, signedInUser: signedInUser)
     }
@@ -133,6 +139,7 @@ final class MoveDocumentViewModel {
 
     func loadDestinations() async {
         errorKey = nil
+        errorDetail = nil
         isLoading = true
         loadGeneration += 1
         let generation = loadGeneration
@@ -156,7 +163,7 @@ final class MoveDocumentViewModel {
         }
 
         do {
-            let response = try await client.listDocuments(ordering: "-updated_at")
+            let response = try await client.listDocuments()
             guard generation == loadGeneration else { return }
             if let mine = response.results.first(where: { $0.id == documentID }) {
                 resolvedDepth = mine.depth
@@ -186,7 +193,7 @@ final class MoveDocumentViewModel {
         let generation = loadGeneration
         let response: PaginatedResponse<Document>
         do {
-            response = try await client.listDocuments(ordering: "-updated_at", page: page)
+            response = try await client.listDocuments(page: page)
         } catch {
             cursor.fail(generation: cursorGeneration)
             return
@@ -254,6 +261,7 @@ final class MoveDocumentViewModel {
             await loadDestinations()
             isMoving = false
             errorKey = .move_error
+            errorDetail = nil
             return
         }
         await perform(.under(parentID: parent.id))
@@ -262,17 +270,22 @@ final class MoveDocumentViewModel {
     private func perform(_ destination: DocumentMoveDestination) async {
         guard !isMoving else { return }
         errorKey = nil
+        errorDetail = nil
         // Reset alongside the error: the view reads `didMove` as "*this* attempt landed", and
         // this model outlives its sheet on the Options route (that screen owns it in its own
         // `@State`), so a stale true would let a later failed attempt report success.
         didMove = false
         isMoving = true
         defer { isMoving = false }
+        let marker = diagnostics?.marker()
         switch await actions.move(documentID: documentID, row: row, to: destination) {
         case .moved:
             didMove = true
         case .failed:
             errorKey = .move_error
+            errorDetail = requestFailureReason(after: marker, in: diagnostics) {
+                $0.method == "POST" && $0.path.hasSuffix("/move/") && ($0.statusCode == 400 || $0.statusCode == 403)
+            }
         }
     }
 }

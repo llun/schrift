@@ -42,6 +42,11 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         }
     }
 
+    private nonisolated func isRecentListURL(_ url: String) -> Bool {
+        url == "https://docs.example.org/api/v1.0/documents/"
+            || url.hasPrefix("https://docs.example.org/api/v1.0/documents/?")
+    }
+
     private func recentTitles(_ viewModel: HomeViewModel) -> [String] {
         viewModel.recentDocuments.map { $0.title ?? "" }
     }
@@ -70,13 +75,14 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(recentTitles(viewModel), pagedTitles(1...45))
         XCTAssertEqual(viewModel.recentLoadMoreState, .hidden, "no next page: the end row goes")
 
-        let requests = recorder.count(ofMethod: "GET", urlContaining: "/documents/?")
+        let requests = recorder.count(ofMethod: "GET", where: isRecentListURL)
         await viewModel.loadMoreRecent()
         XCTAssertEqual(
-            recorder.count(ofMethod: "GET", urlContaining: "/documents/?"), requests, "nothing past the last page")
+            recorder.count(ofMethod: "GET", where: isRecentListURL), requests, "nothing past the last page")
         // `page=N` on the user's own server — never the `next` URL, which names another host.
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "elsewhere.example"), 0)
-        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "docs.example.org/api/v1.0/documents/?"), 3)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", where: isRecentListURL), 3)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "ordering="), 0)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=2"), 1)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "page=3"), 1)
     }
@@ -522,9 +528,9 @@ final class HomeViewModelLoadMoreTests: HomeViewModelTestCase {
         XCTAssertEqual(viewModel.recentLoadMoreState, .hidden, "the cursor as it was: page 3 was the last")
         XCTAssertNil(viewModel.errorKey)
         // Nor marked fresh: the next passive re-check fetches again.
-        let asked = recorder.count(ofMethod: "GET", urlContaining: "ordering=")
+        let asked = recorder.count(ofMethod: "GET", where: isRecentListURL)
         await viewModel.loadIfStale()
-        XCTAssertGreaterThan(recorder.count(ofMethod: "GET", urlContaining: "ordering="), asked)
+        XCTAssertGreaterThan(recorder.count(ofMethod: "GET", where: isRecentListURL), asked)
         XCTAssertEqual(recentTitles(viewModel), server.titles(pages: 3))
     }
 

@@ -462,7 +462,8 @@ struct NativeDocumentShellView: View {
                 }))
         _shareViewModel = State(
             initialValue: ShareViewModel(
-                client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole))
+                client: viewModel.client, documentID: viewModel.documentID, linkReach: reach, linkRole: linkRole,
+                canCreateAccesses: shareCanInvite(abilities: pinRow?.abilities)))
         #if targetEnvironment(macCatalyst)
             _optionsPresentations = State(
                 initialValue: OptionsPresentations(
@@ -1393,9 +1394,10 @@ struct NativeDocumentShellView: View {
                 }
                 handleOptionsDeleted(false)
             },
-            // The server's answer decides what this account may do here: roles and invites need
-            // `accessesManage`, link reach needs `linkConfiguration`, and Owner may only be
-            // granted by an owner.
+            // The server's answer decides what this account may do here: managing existing members
+            // and invitations reads `accessesManage`, inviting new members reads `accessesCreate`
+            // (refreshed by `shareViewModel.load()`), link reach needs `linkConfiguration`, and
+            // Owner may only be granted by an owner.
             canManageAccesses: pinRow?.abilities.accessesManage == true,
             canConfigureLink: shareCanConfigureLink(abilities: pinRow?.abilities),
             canGrantOwner: pinRow?.userRole == .owner

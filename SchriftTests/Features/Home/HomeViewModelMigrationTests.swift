@@ -65,7 +65,7 @@ final class HomeViewModelMigrationTests: HomeViewModelTestCase {
         await viewModel.syncPendingDrafts()
         await waitUntil { viewModel.saveCoordinator.isPendingCreate(documentID: local.id) == false }
 
-        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+        await waitUntil { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > 0 }
     }
 
     /// Work Offline must not clobber a just-migrated in-memory row with a nil cache. The

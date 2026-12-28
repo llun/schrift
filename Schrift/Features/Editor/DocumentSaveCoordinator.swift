@@ -155,7 +155,7 @@ final class DocumentSaveCoordinator {
 
     private var states: AccountScoped<DocSaveState>
     /// The same log the shared client records into; nil in previews and tests that don't need detail.
-    private let diagnostics: APIDiagnosticsLog?
+    let diagnostics: APIDiagnosticsLog?
     /// The non-2xx response behind a document's `.failed` state, for the save-failure alert.
     /// Method, path, status and body prefix only — `RequestFailure` carries no credential.
     private var failureDetails: AccountScoped<RequestFailure>

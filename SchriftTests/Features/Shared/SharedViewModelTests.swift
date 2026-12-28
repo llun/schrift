@@ -143,9 +143,11 @@ final class SharedViewModelTests: XCTestCase {
 
         await viewModel.load()
 
-        // The list request asks explicitly for documents NOT created by me.
+        // The list request asks explicitly for documents NOT created by me, omitting `ordering` so
+        // Docs 6.2.0 defaults to `-subtree_updated_at` and Docs 6.1.1 defaults to `-updated_at`.
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "is_creator_me=false"), 1)
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "is_creator_me=true"), 0)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "ordering="), 0)
     }
 
     func testEnrichmentPopulatesMembersAndCreatorName() async {

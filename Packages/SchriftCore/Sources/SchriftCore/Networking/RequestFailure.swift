@@ -39,6 +39,12 @@ public struct RequestFailure: Equatable, Sendable {
     /// The detail the save-failure alert shows: which request, then what the server said.
     public var saveFailureDetail: String { "\(method) \(displayPath)\n\(displayText)" }
 
+    /// The server's own plain-text message from a DRF JSON error body (`detail` or
+    /// `target_document_id`), or nil when the body carried none — never raw JSON or HTML.
+    public var serverMessage: String? {
+        bodyPrefix.flatMap { structuredServerReason(fromBody: $0) }
+    }
+
     /// One line for the UI: the status, plus whatever the server said about it.
     var displayText: String {
         guard let reason = bodyPrefix.flatMap({ serverReason(fromBody: $0) }) else {
@@ -55,16 +61,43 @@ func boundedBodyPrefix(_ body: Data, limit: Int = RequestFailure.maxBodyLength) 
     return String(decoding: body.prefix(limit), as: UTF8.self)
 }
 
-/// Lifts DRF's `{"detail": "…"}` out of an error body — that is where Django's CSRF reason
-/// ("CSRF Failed: CSRF token missing.") actually lives, since `SessionAuthentication`
-/// raises `PermissionDenied` with it. Anything else (an HTML page, a bare string, or a body
-/// the length cap truncated mid-JSON) falls back to the raw text.
+/// Lifts a human-readable message out of a DRF JSON error body (`{"detail": "…"}` or
+/// `{"target_document_id": "…" | ["…"]}`). Returns nil for empty, HTML, non-JSON, truncated JSON,
+/// or JSON carrying no recognised message field — never raw JSON or HTML.
+func structuredServerReason(fromBody body: String) -> String? {
+    let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty,
+        let data = trimmed.data(using: .utf8),
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return nil }
+    for key in ["detail", "target_document_id"] {
+        if let message = firstNonEmptyString(object[key]) { return message }
+    }
+    return nil
+}
+
+private func firstNonEmptyString(_ value: Any?) -> String? {
+    if let text = value as? String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+    if let list = value as? [Any] {
+        for item in list {
+            if let text = item as? String {
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return trimmed }
+            }
+        }
+    }
+    return nil
+}
+
+/// Lifts DRF's structured error text out of an error body — `{"detail": "…"}` (where Django's CSRF
+/// reason lives) or `{"target_document_id": "…"}`. Anything else (an HTML page, a bare string, or a
+/// body the length cap truncated mid-JSON) falls back to the raw text for diagnostics.
 func serverReason(fromBody body: String) -> String? {
+    if let structured = structuredServerReason(fromBody: body) { return structured }
     let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
-    guard let data = trimmed.data(using: .utf8),
-        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-        let detail = object["detail"] as? String
-    else { return trimmed }
-    return detail
+    return trimmed
 }

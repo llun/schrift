@@ -74,6 +74,43 @@ final class RequestFailureTests: XCTestCase {
 
         XCTAssertEqual(failure.displayText, "HTTP 500")
     }
+
+    func testStructuredServerReasonExtractsDetailAndTargetDocumentIDAndRejectsRawJSONAndHTML() {
+        XCTAssertEqual(
+            structuredServerReason(fromBody: #"{"detail":"You do not have permission to perform this action."}"#),
+            "You do not have permission to perform this action.")
+        XCTAssertEqual(
+            structuredServerReason(
+                fromBody: #"{"target_document_id":"You must be an administrator of the target document."}"#),
+            "You must be an administrator of the target document.")
+        XCTAssertEqual(
+            structuredServerReason(
+                fromBody: #"{"target_document_id":["Cannot move a document under its own descendant."]}"#),
+            "Cannot move a document under its own descendant.")
+
+        // Never surface raw JSON, unknown fields, empty strings, truncated JSON, or HTML.
+        XCTAssertNil(structuredServerReason(fromBody: ""))
+        XCTAssertNil(structuredServerReason(fromBody: "   "))
+        XCTAssertNil(structuredServerReason(fromBody: "{}"))
+        XCTAssertNil(structuredServerReason(fromBody: #"{"detail":""}"#))
+        XCTAssertNil(structuredServerReason(fromBody: #"{"target_document_id":[]}"#))
+        XCTAssertNil(structuredServerReason(fromBody: #"{"code":"invalid"}"#))
+        XCTAssertNil(structuredServerReason(fromBody: #"{"detail":"truncated"#))
+        XCTAssertNil(structuredServerReason(fromBody: "<html><body>403 Forbidden</body></html>"))
+        XCTAssertNil(structuredServerReason(fromBody: "plain text error"))
+    }
+
+    func testServerReasonLiftsTargetDocumentIDForDisplayTextToo() {
+        let failure = RequestFailure(
+            method: "POST",
+            path: "documents/x/move/",
+            statusCode: 400,
+            body: #"{"target_document_id":"Target document does not exist."}"#.data(using: .utf8)!
+        )
+
+        XCTAssertEqual(failure.serverMessage, "Target document does not exist.")
+        XCTAssertEqual(failure.displayText, "HTTP 400: Target document does not exist.")
+    }
 }
 
 final class DocsAPIClientDiagnosticsTests: XCTestCase {

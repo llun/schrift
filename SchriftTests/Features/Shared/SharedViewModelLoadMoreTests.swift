@@ -87,6 +87,7 @@ final class SharedViewModelLoadMoreTests: XCTestCase {
 
         XCTAssertEqual(titles(viewModel), pagedTitles(1...30))
         XCTAssertEqual(viewModel.loadMoreState, .hidden)
+        XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "ordering="), 0)
         let lists = recorder.count(ofMethod: "GET", urlContaining: "is_creator_me=false")
         await viewModel.loadMore()
         XCTAssertEqual(recorder.count(ofMethod: "GET", urlContaining: "is_creator_me=false"), lists)

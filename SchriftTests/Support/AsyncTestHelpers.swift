@@ -36,6 +36,12 @@ final class RequestRecorder: @unchecked Sendable {
         return entries.filter { $0.method == method && $0.url.contains(substring) }.count
     }
 
+    func count(ofMethod method: String, where predicate: (String) -> Bool) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries.filter { $0.method == method && predicate($0.url) }.count
+    }
+
     /// Where a request sits in the recorded sequence — for asserting the **order** two things
     /// happened in, which a count cannot express. nil when nothing matched.
     func indexOfFirstRequest(method: String, urlContaining substring: String) -> Int? {

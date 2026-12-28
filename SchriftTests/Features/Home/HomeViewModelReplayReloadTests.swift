@@ -27,7 +27,7 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
                 return .init(
                     statusCode: savesSucceed ? 200 : 500, headers: [:], body: Data("{}".utf8), error: nil)
             }
-            if url.contains("documents/?") {
+            if url.hasSuffix("/documents/") {
                 return .init(statusCode: 200, headers: [:], body: empty, error: nil)
             }
             return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
@@ -45,12 +45,12 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
 
         // Reconnect: the replay pushes it.
         stubServer(log: log, savesSucceed: true)
-        let listGetsBefore = log.count(ofMethod: "GET", urlContaining: "documents/?")
+        let listGetsBefore = log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") }
         let patchesBefore = log.count(ofMethod: "PATCH", urlContaining: "/content/")
         await viewModel.syncPendingDrafts()
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > patchesBefore }
 
-        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > listGetsBefore }
+        await waitUntil { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > listGetsBefore }
     }
 
     func testASyncPassWithNothingToReplayDoesNotReloadTheList() async {
@@ -60,7 +60,7 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
 
         await viewModel.syncPendingDrafts()
 
-        await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+        await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > 0 }
     }
 
     /// A rename's save lands after the list was fetched — the editor's path shrank first — and
@@ -79,7 +79,7 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
         coordinator.enqueue(documentID: documentID, title: "New title", markdown: "old body")
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
 
-        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+        await waitUntil { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > 0 }
     }
 
     /// A save that lands once no editor holds the page: the list is the only thing that could
@@ -94,7 +94,7 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
         coordinator.enqueue(documentID: documentID, title: "Typed", markdown: "typed")
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
 
-        await waitUntil { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+        await waitUntil { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > 0 }
     }
 
     /// An autosave out of the open editor, keeping the title the server already had: no row in
@@ -112,7 +112,7 @@ final class HomeViewModelReplayReloadTests: HomeViewModelTestCase {
         await waitUntil { log.count(ofMethod: "PATCH", urlContaining: "/content/") > 0 }
         await waitUntil { self.isSaved(coordinator.state(for: self.documentID)) }
 
-        await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET", urlContaining: "documents/?") > 0 }
+        await waitAndConfirmNever(timeout: 0.8) { log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } > 0 }
     }
 
     private func isSaved(_ state: DocumentSaveCoordinator.DocSaveState) -> Bool {

@@ -21,6 +21,7 @@ final class OfflineDownloaderTests: XCTestCase {
         private let lock = NSLock()
         private var statuses: [Int: [Int]] = [:]
         private var updated: [Int: String] = [:]
+        private var subtreeUpdated: [Int: String] = [:]
         private var states: [Int: Data] = [:]
         private var hidden: Set<Int> = []
         private var shortened: Int?
@@ -33,6 +34,8 @@ final class OfflineDownloaderTests: XCTestCase {
         /// The statuses page `number`'s body answers with, one per request, before 200s.
         func answer(_ number: Int, with codes: [Int]) { lock.withLock { statuses[number] = codes } }
         func edit(_ number: Int) { lock.withLock { updated[number] = "2026-02-15T10:30:00Z" } }
+        /// Moves `subtree_updated_at` on `number` without changing its own `updated_at` (a child edited).
+        func bumpSubtree(_ number: Int) { lock.withLock { subtreeUpdated[number] = "2026-03-01T10:30:00Z" } }
         /// The next answer about the subpages of `number` is a 404 that waits for `gate`.
         func hold(under number: Int, until gate: MockURLProtocol.ResponseGate) {
             lock.withLock { held = (number, gate) }
@@ -47,12 +50,13 @@ final class OfflineDownloaderTests: XCTestCase {
 
         private func row(_ number: Int) -> String {
             let path = Self.paths[number]!
+            let subtreeField = subtreeUpdated[number].map { #""subtree_updated_at": "\#($0)", "# } ?? ""
             return """
                 {"id": "\(pagedID(number).uuidString.lowercased())", "title": "Doc \(number)", "excerpt": null,
                  "abilities": {}, "created_at": "2026-01-15T10:30:00Z", "creator": null,
                  "depth": \(path.count / 7), "link_role": "reader", "link_reach": "restricted",
                  "numchild": \(Self.children[number]?.count ?? 0), "path": "\(path)",
-                 "updated_at": "\(date(number))", "user_role": "owner", "is_favorite": false}
+                 \(subtreeField)"updated_at": "\(date(number))", "user_role": "owner", "is_favorite": false}
                 """
         }
 
@@ -221,10 +225,28 @@ final class OfflineDownloaderTests: XCTestCase {
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
         server.edit(3)
+        // Docs 6.2.0 also moves the parent's `subtree_updated_at`; the downloader's freshness check
+        // must keep using `updated_at` so page 1's unchanged body is not re-downloaded.
+        server.bumpSubtree(1)
         await downloader.start()
         await waitUntil { self.isDone(downloader) }
         XCTAssertEqual((1...5).map(bodyRequests), [1, 1, 2, 1, 1])
         XCTAssertEqual(cache.content(for: pagedID(3))?.markdown, "Text 3 of 2026-02-15T10:30:00Z")
+    }
+
+    /// Top-level listing requests `ordering=created_at` so edits mid-listing cannot shift rows
+    /// across pages; child listings stay ordered by `path` with no `ordering` parameter.
+    func testTopLevelListingOrdersByCreatedAtAndChildrenSendNoOrdering() async throws {
+        let downloader = makeDownloader()
+        await downloader.start()
+        await waitUntil { self.isDone(downloader) }
+
+        let topLevel = log.urls.filter { $0.contains("/documents/?") }
+        let children = log.urls.filter { $0.contains("/children/") }
+        XCTAssertFalse(topLevel.isEmpty)
+        XCTAssertFalse(children.isEmpty)
+        XCTAssertTrue(topLevel.allSatisfy { $0.contains("ordering=created_at") })
+        XCTAssertTrue(children.allSatisfy { !$0.contains("ordering=") })
     }
 
     func testPagesTheAccountLostLeaveTheDevice() async throws {

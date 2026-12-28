@@ -1,7 +1,7 @@
 import SwiftUI
 
-func documentRowDate(_ document: Document, locale: Locale) -> String {
-    RelativeDateFormatterCache.shared.string(for: document.updatedAt, relativeTo: Date(), locale: locale)
+func documentRowDate(_ document: Document, locale: Locale, relativeTo now: Date = Date()) -> String {
+    RelativeDateFormatterCache.shared.string(for: document.listUpdatedAt, relativeTo: now, locale: locale)
 }
 
 /// The primary destinations, in their system tab-bar order. Profile is always last.

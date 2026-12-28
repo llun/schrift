@@ -83,4 +83,31 @@ final class APIDiagnosticsLogTests: XCTestCase {
         XCTAssertEqual(log.failure(after: marker, where: notTheList)?.statusCode, 404)
         XCTAssertNil(log.failure(after: log.marker(), where: notTheList))
     }
+
+    func testRequestFailureReasonReturnsStructuredMessageAndNilWhenBodyHasNoReason() {
+        let log = APIDiagnosticsLog()
+
+        let m1 = log.marker()
+        log.record(
+            RequestFailure(
+                method: "POST", path: "documents/a/move/", statusCode: 400,
+                body: Data(#"{"target_document_id":"You must be an administrator of the target."}"#.utf8)))
+        XCTAssertEqual(
+            requestFailureReason(after: m1, in: log),
+            "You must be an administrator of the target.")
+
+        let m2 = log.marker()
+        log.record(
+            RequestFailure(
+                method: "POST", path: "documents/a/move/", statusCode: 403,
+                body: Data(#"{"detail":"You do not have permission."}"#.utf8)))
+        XCTAssertEqual(requestFailureReason(after: m2, in: log), "You do not have permission.")
+
+        let m3 = log.marker()
+        log.record(
+            RequestFailure(
+                method: "POST", path: "documents/a/move/", statusCode: 400,
+                body: Data("<html>400 Bad Request</html>".utf8)))
+        XCTAssertNil(requestFailureReason(after: m3, in: log))
+    }
 }

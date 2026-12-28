@@ -497,8 +497,7 @@ final class HomeViewModel {
             async let pinnedFetch = client.favoriteDocuments()
             async let recentPage = client.listDocuments(
                 isFavorite: nil,
-                isCreatorMe: nil,
-                ordering: "-updated_at"
+                isCreatorMe: nil
             )
             let fetchedPinned = try await pinnedFetch
             let recentResponse = try await recentPage
@@ -521,7 +520,7 @@ final class HomeViewModel {
                 after: recentResponse, through: pages,
                 isCurrent: { generation == loadGeneration && loadSession.ownsList(now: signedInUser.session) }
             ) { page in
-                try await client.listDocuments(isFavorite: nil, isCreatorMe: nil, ordering: "-updated_at", page: page)
+                try await client.listDocuments(isFavorite: nil, isCreatorMe: nil, page: page)
             }
             // All or nothing: cut short (a tab switch cancels this task, a later page failed, a pull
             // or another account took over), the rows, cache and freshness stay as they were; a next
@@ -639,8 +638,7 @@ final class HomeViewModel {
         let availabilityToken = availability.token
         let response: PaginatedResponse<Document>
         do {
-            response = try await client.listDocuments(
-                isFavorite: nil, isCreatorMe: nil, ordering: "-updated_at", page: page)
+            response = try await client.listDocuments(isFavorite: nil, isCreatorMe: nil, page: page)
         } catch {
             recentCursor.fail(generation: cursorGeneration)
             return
@@ -1127,8 +1125,8 @@ final class HomeViewModel {
         } else {
             rawPinnedDocuments.removeAll { $0.id == document.id }
         }
-        // The recents *order* is deliberately untouched: that list is `-updated_at`, and
-        // whether the server bumps `updated_at` on a favorite is its answer to give.
+        // The recents *order* is deliberately untouched: that list follows the server's default
+        // recency order, and whether the server bumps dates on a favorite is its answer to give.
 
         favoriteOverrides[document.id] = isFavorite
         cache.setFavorite(document.id, isFavorite: isFavorite, document: document)

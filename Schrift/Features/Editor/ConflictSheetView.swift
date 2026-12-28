@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Localized "the server copy changed <when>" line for the conflict sheet,
 /// mirroring `versionRowDate` (`VersionHistorySheetView.swift`). Takes `now` so it
-/// stays pure and testable, unlike `documentRowDate`.
+/// stays pure and testable.
 func conflictServerChangedDate(_ serverUpdatedAt: Date, now: Date, locale: Locale) -> String {
     let formatter = RelativeDateTimeFormatter()
     formatter.unitsStyle = .full

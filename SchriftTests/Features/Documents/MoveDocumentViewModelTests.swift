@@ -30,10 +30,14 @@ final class MoveDocumentViewModelTests: XCTestCase {
         let coordinator: DocumentSaveCoordinator
         let defaults: UserDefaults
         let signedIn: SignedInUserStore
+        let diagnostics: APIDiagnosticsLog
     }
 
     private func makeEnvironment() -> Environment {
-        let client = DocsAPIClient(baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] })
+        let diagnostics = APIDiagnosticsLog()
+        let client = DocsAPIClient(
+            baseURL: baseURL, session: MockURLProtocol.makeSession(), cookieProvider: { [] },
+            onRequestFailure: { failure in diagnostics.record(failure) })
         let suiteName = "MoveDocumentViewModelTests.\(UUID().uuidString)"
         suiteNames.append(suiteName)
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -52,10 +56,13 @@ final class MoveDocumentViewModelTests: XCTestCase {
                 userDefaults: defaults, directory: cacheDirectory.appendingPathComponent("attachments")),
             listCache: DocumentCacheStore(userDefaults: defaults),
             childrenCache: DocumentChildrenCacheStore(userDefaults: defaults),
-            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep)
+            serverOrigin: "https://docs.example.org", backgroundTasks: .noop, sleep: neverSleep,
+            diagnostics: diagnostics)
         let signedIn = SignedInUserStore(userDefaults: defaults)
         signedIn.remember(ownerID)
-        return Environment(client: client, coordinator: coordinator, defaults: defaults, signedIn: signedIn)
+        return Environment(
+            client: client, coordinator: coordinator, defaults: defaults, signedIn: signedIn,
+            diagnostics: diagnostics)
     }
 
     private func makeViewModel(
@@ -493,6 +500,53 @@ final class MoveDocumentViewModelTests: XCTestCase {
 
         XCTAssertFalse(viewModel.didMove, "the sheet stays up so another destination can be picked")
         XCTAssertEqual(viewModel.errorKey, .move_error)
+        XCTAssertNil(viewModel.errorDetail, "an empty body carries no reason to quote")
+    }
+
+    /// When the server refuses a move and says why (400 `target_document_id` or 403 `detail`),
+    /// `errorDetail` carries that plain text alongside `.move_error`; a body without a structured
+    /// reason (empty, unknown JSON, HTML) leaves `errorDetail` nil so raw JSON or HTML never
+    /// reaches the sheet.
+    func testARefusedMoveShowsTheServersReasonFor400And403AndHidesBodiesWithNoReason() async throws {
+        let listBody = """
+            {"count": 1, "next": null, "previous": null, "results": [\(Self.entry(id: rootID, title: "Root", depth: 1))]}
+            """.data(using: .utf8)!
+        let cases: [(status: Int, body: String, expected: String?)] = [
+            (
+                400, #"{"target_document_id": "You must be an administrator of the target document."}"#,
+                "You must be an administrator of the target document."
+            ),
+            (
+                400, #"{"target_document_id": ["Target document cannot be a descendant."]}"#,
+                "Target document cannot be a descendant."
+            ),
+            (
+                403, #"{"detail": "You do not have permission to perform this action."}"#,
+                "You do not have permission to perform this action."
+            ),
+            (400, "{}", nil),
+            (400, #"{"code": "invalid"}"#, nil),
+            (403, "<html><body>403 Forbidden</body></html>", nil),
+            (500, #"{"detail": "Server error"}"#, nil),
+        ]
+
+        let env = makeEnvironment()
+        let viewModel = makeViewModel(env, row: document(id: documentID, title: "Moving", depth: 2))
+        for item in cases {
+            MockURLProtocol.stubHandler = { request in
+                if request.url?.absoluteString.contains("/move/") == true {
+                    return .init(statusCode: item.status, headers: [:], body: Data(item.body.utf8), error: nil)
+                }
+                return .init(statusCode: 200, headers: [:], body: listBody, error: nil)
+            }
+            await viewModel.loadDestinations()
+            XCTAssertNil(viewModel.errorDetail, "reloading clears any prior refusal detail")
+            await viewModel.move(under: try XCTUnwrap(viewModel.destinations.first))
+
+            XCTAssertFalse(viewModel.didMove)
+            XCTAssertEqual(viewModel.errorKey, .move_error)
+            XCTAssertEqual(viewModel.errorDetail, item.expected, "\(item.status) \(item.body)")
+        }
     }
 
     /// **The destination list is a snapshot.** While the sheet is up, a sync pass can POST a

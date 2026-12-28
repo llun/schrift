@@ -171,4 +171,81 @@ final class DocumentEndpointsClientTests: DocumentEndpointsClientTestCase {
             XCTFail("Unexpected error type: \(error)")
         }
     }
+
+    /// Top-level pages for the offline downloader request `ordering=created_at` so edits landing
+    /// mid-listing cannot shift rows across page boundaries. Sub-pages keep their server `path`
+    /// order and send no `ordering`.
+    func testDocumentListPageOrdersTopLevelByCreatedAtAndLeavesChildrenUnordered() async throws {
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            return .init(statusCode: 200, headers: [:], body: Self.paginatedFixture, error: nil)
+        }
+        let client = makeClient()
+        let parentID = UUID(uuidString: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEFFFF0000")!
+
+        _ = try await client.documentListPage(under: nil, page: 1)
+        _ = try await client.documentListPage(under: nil, page: 2)
+        _ = try await client.documentListPage(under: parentID, page: 1)
+        _ = try await client.documentListPage(under: parentID, page: 2)
+
+        XCTAssertEqual(
+            log.urls,
+            [
+                "https://docs.example.org/api/v1.0/documents/?ordering=created_at&page_size=200",
+                "https://docs.example.org/api/v1.0/documents/?ordering=created_at&page=2&page_size=200",
+                "https://docs.example.org/api/v1.0/documents/aaaaaaaa-bbbb-4ccc-8ddd-eeeeffff0000/children/?page_size=200",
+                "https://docs.example.org/api/v1.0/documents/aaaaaaaa-bbbb-4ccc-8ddd-eeeeffff0000/children/?page=2&page_size=200",
+            ])
+    }
+
+    /// Omitting `ordering` lets Docs 6.2.0 default to `-subtree_updated_at` and Docs 6.1.1 default
+    /// to `-updated_at`, and both response shapes decode cleanly.
+    func testListDocumentsWithNoOrderingDecodesDocs62And61Responses() async throws {
+        let docs62Body = """
+            {
+                "count": 1, "next": null, "previous": null,
+                "results": [{
+                    "id": "8b1b1b1b-1b1b-4b1b-8b1b-1b1b1b1b1b1b",
+                    "title": "Project",
+                    "excerpt": null,
+                    "abilities": {"update": true, "accesses_manage": true, "accesses_create": false},
+                    "computed_link_reach": "restricted", "computed_link_role": null,
+                    "created_at": "2026-01-15T10:30:00Z", "creator": null,
+                    "depth": 1, "link_role": "reader", "link_reach": "restricted",
+                    "numchild": 1, "path": "0001",
+                    "updated_at": "2026-01-15T10:30:00Z",
+                    "subtree_updated_at": "2026-02-01T12:00:00Z",
+                    "user_role": "owner", "is_favorite": false
+                }]
+            }
+            """.data(using: .utf8)!
+        let log = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            log.record(request)
+            let body =
+                (request.url?.absoluteString.contains("is_creator_me=false") == true)
+                ? Self.paginatedFixture : docs62Body
+            return .init(statusCode: 200, headers: [:], body: body, error: nil)
+        }
+        let client = makeClient()
+
+        let recent = try await client.listDocuments()
+        let shared = try await client.listDocuments(isCreatorMe: false)
+
+        XCTAssertEqual(
+            log.urls,
+            [
+                "https://docs.example.org/api/v1.0/documents/",
+                "https://docs.example.org/api/v1.0/documents/?is_creator_me=false",
+            ])
+        let docs62Row = try XCTUnwrap(recent.results.first)
+        XCTAssertNotNil(docs62Row.subtreeUpdatedAt)
+        XCTAssertFalse(docs62Row.abilities.accessesCreate)
+        XCTAssertTrue(docs62Row.abilities.accessesManage)
+
+        let docs61Row = try XCTUnwrap(shared.results.first)
+        XCTAssertNil(docs61Row.subtreeUpdatedAt)
+        XCTAssertEqual(docs61Row.listUpdatedAt, docs61Row.updatedAt)
+    }
 }

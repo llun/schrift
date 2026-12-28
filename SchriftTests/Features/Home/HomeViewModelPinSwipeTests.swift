@@ -123,7 +123,7 @@ final class HomeViewModelPinSwipeTests: HomeViewModelTestCase {
         // response from completing during a scheduler pause before the pin finishes.
         await waitUntil {
             log.count(ofMethod: "GET", urlContaining: "/documents/favorite_list/") == 1
-                && log.count(ofMethod: "GET", urlContaining: "/documents/?") == 1
+                && log.count(ofMethod: "GET") { $0.hasSuffix("/documents/") } == 1
                 && MockURLProtocol.deferredDeliveryCount == 2
         }
         await viewModel.toggleFavorite(document)
