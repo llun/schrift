@@ -239,7 +239,8 @@
 > the first match of that query and shows `DocumentFindBar` at the bottom, one glass capsule with
 > the query, "2 of 5", the same previous/next buttons and a close. Closing, or starting to edit,
 > clears the match and leaves the page where it is. A page with no match in its text (only its title
-> matched) opens at the top with no bar.
+> matched) opens at the top with no bar, and looks again for ten seconds as newer text lands from the
+> server, unless the reader has scrolled away.
 > Every match in view is tinted over the text and the current match is marked stronger with an outline. Implementation:
 > `Schrift/Features/Editor/DocumentOutline.swift` and `DocumentOutlineSheet.swift`.
 

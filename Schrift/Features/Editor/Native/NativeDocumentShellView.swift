@@ -385,7 +385,10 @@ struct NativeDocumentShellView: View {
     }
 
     private var toastBottomInset: CGFloat {
-        effectiveNativeEditing ? editingToastInset : 0
+        if effectiveNativeEditing { return editingToastInset }
+        // The find bar is as tall as the formatting bar, in the same place.
+        guard case .native(let session) = route, session.navigation.openedFind != nil else { return 0 }
+        return editingToastInset
     }
 
     private var canOpenOutline: Bool {

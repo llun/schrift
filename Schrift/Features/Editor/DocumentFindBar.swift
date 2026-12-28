@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// One opening of the find bar: searching again for the same words starts it over.
+struct OpenedFind: Equatable {
+    let id = UUID()
+    let query: String
+}
+
 /// The bar under a page opened from a search result: what was searched for, which match the page is
 /// at, and the way to the others. It starts at the first match, and closing it leaves the page there.
 struct DocumentFindBar: View {
