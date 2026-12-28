@@ -559,13 +559,15 @@ struct NativeDocumentShellView: View {
             .focusedSceneValue(\.documentPresentsOverPage, hasPendingPresentation)
             .onAppear {
                 viewModel.noteEditorAppeared()
-                viewModel.saveCoordinator.openEditorFlushes[viewModel.documentID] = {
+                viewModel.saveCoordinator.registerOpenEditor(viewModel.documentID, owner: viewModel) {
                     [weak viewModel, weak nativeOpen] in
                     guard let viewModel, let nativeOpen else { return }
                     Self.flushPendingSave(viewModel, nativeOpen)
                 }
             }
-            .onDisappear { viewModel.saveCoordinator.openEditorFlushes[viewModel.documentID] = nil }
+            .onDisappear {
+                viewModel.saveCoordinator.unregisterOpenEditor(viewModel.documentID, owner: viewModel)
+            }
             .onChange(of: nativeSessionIdentity, initial: true) { _, _ in
                 syncNativeEditingForCurrentRoute()
             }

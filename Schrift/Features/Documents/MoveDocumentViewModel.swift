@@ -228,6 +228,7 @@ final class MoveDocumentViewModel {
             return
         }
 
+        var hasMore: Bool?
         do {
             let response = try await client.listDocuments()
             guard generation == loadGeneration else { return }
@@ -237,7 +238,7 @@ final class MoveDocumentViewModel {
             // A new root list: an open branch belonged to the list it replaced.
             levels = [:]
             expanded = []
-            cursor.reset(hasMore: response.next != nil)
+            hasMore = response.next != nil
         } catch {
             guard generation == loadGeneration else { return }
             // Silent when there is still something to choose from — the cached-data silence
@@ -249,6 +250,8 @@ final class MoveDocumentViewModel {
         guard generation == loadGeneration else { return }
         isLoading = false
         hasLoaded = true
+        // Last: the end row asks once as it becomes ready, and a load in flight turns it away.
+        if let hasMore { cursor.reset(hasMore: hasMore) }
     }
 
     /// The next page of destinations, when the sheet's end row scrolls into view or its Try

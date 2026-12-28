@@ -58,7 +58,7 @@ final class DocumentRowPageActions {
                     saveCoordinator: saveCoordinator, signedInUser: signedInUser, pinRow: document,
                     knownServerSubpages: { hasServerSubpages },
                     // The page may be open beside this list, holding edits it has not handed over.
-                    flushPendingSave: { saveCoordinator?.openEditorFlushes[document.id]?() })
+                    flushPendingSave: { saveCoordinator?.flushOpenEditor(document.id) })
                 if options.asksAboutSubpages {
                     awaitingAnswer = options
                 } else {

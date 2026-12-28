@@ -1076,6 +1076,35 @@ final class MoveDocumentViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID])
     }
 
+    /// The end row asks once as it becomes ready, and a load in flight turns it away: it must not
+    /// look ready while the moved page itself is still being read.
+    func testTheNextPageIsNotOfferedUntilTheMovedPageHasBeenRead() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let moving = Data(Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001").utf8)
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, path: "0001")
+        let list = Data(
+            """
+            {"count": 40, "next": "https://docs.example.org/api/v1.0/documents/?page=2", "previous": null,
+            "results": [\(root)]}
+            """.utf8)
+        let readsMoved = documentID.uuidString.lowercased()
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.absoluteString.contains(readsMoved) == true {
+                return .init(statusCode: 200, headers: [:], body: moving, error: nil, releasedBy: gate)
+            }
+            return .init(statusCode: 200, headers: [:], body: list, error: nil)
+        }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "00010001"))
+        let load = Task { await viewModel.loadDestinations() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+        XCTAssertNotEqual(viewModel.loadMoreState, .idle)
+        gate.open()
+        await load.value
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+    }
+
     func testClearingAFailedSearchKeepsTheErrorOfAFailedList() async {
         MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
         let viewModel = makeViewModel(

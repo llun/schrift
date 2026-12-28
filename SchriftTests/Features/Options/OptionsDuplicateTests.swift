@@ -120,7 +120,11 @@ final class OptionsDuplicateTests: XCTestCase {
         _ = stubCopy()
         var flushes = 0
         var announcements = 0
-        env.coordinator.openEditorFlushes[documentID] = { flushes += 1 }
+        // The same page open in two places: the one that closes leaves the other's.
+        let closed = NSObject()
+        env.coordinator.registerOpenEditor(documentID, owner: closed) {}
+        env.coordinator.registerOpenEditor(documentID, owner: self) { flushes += 1 }
+        env.coordinator.unregisterOpenEditor(documentID, owner: closed)
         env.coordinator.observeListsOutdatedByLandedSave(self) { announcements += 1 }
 
         let actions = DocumentRowPageActions()
