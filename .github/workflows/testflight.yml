@@ -73,6 +73,9 @@ jobs:
           # Need full history + tags so scripts/next-version.sh can find the
           # latest v* tag and the commits since it.
           fetch-depth: 0
+          # The write token is handed only to the steps that push (below), not left in
+          # .git/config for everything the build runs.
+          persist-credentials: false
 
       - name: Compute version & release notes
         id: version
@@ -141,8 +144,11 @@ jobs:
       # of a half-finished release is in. Dying on "tag already exists" there would
       # put the pipeline back where it started.
       - name: Tag the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          tag="v${{ steps.version.outputs.version }}"
+          tag="v${VERSION}"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "Tag $tag is already on origin — nothing to do."
             exit 0
@@ -153,21 +159,22 @@ jobs:
           # locally even when origin doesn't have it.
           git tag -a "$tag" -m "Release $tag" 2>/dev/null \
             || echo "Tag $tag already exists locally — pushing that."
+          gh auth setup-git
           git push origin "$tag"
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${{ steps.version.outputs.version }}"
-          if gh release view "v${version}" >/dev/null 2>&1; then
-            echo "Release v${version} already exists — nothing to do."
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "Release v${VERSION} already exists — nothing to do."
             exit 0
           fi
-          gh release create "v${version}" \
-            --title "v${version}" \
+          gh release create "v${VERSION}" \
+            --title "v${VERSION}" \
             --generate-notes \
-            --target "${{ github.sha }}"
+            --target "$GITHUB_SHA"
 
       # Last, and deliberately so. Attaching the release notes and handing the
       # build to testers both need a build Apple has finished *processing*, which
@@ -190,21 +197,21 @@ jobs:
           # distribute to (internal testers already get every build).
           TESTFLIGHT_GROUPS: ${{ vars.TESTFLIGHT_GROUPS }}
 
-      - name: Upload build artifacts
-        if: always()
+      # Anyone signed in to GitHub can download a public repository's artifacts, so the logs
+      # are kept only to debug a failure and the signed app is never attached.
+      - name: Upload build logs
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-output
           path: |
-            *.ipa
             fastlane/report.xml
             ~/Library/Logs/gym/*.log
           if-no-files-found: ignore
           retention-days: 7
           # Artifacts are scoped to the run, not the attempt, so on a re-run this
-          # step would 409 on the previous attempt's artifact and — being
-          # `if: always()` — become the last red step a maintainer sees, pointing
-          # triage away from the real failure.
+          # step would 409 on the previous attempt's artifact and become the last
+          # red step a maintainer sees, pointing triage away from the real failure.
           overwrite: true
 
   # The Mac (Catalyst) app, uploaded to the same app record under the iOS build's
@@ -222,6 +229,8 @@ jobs:
     steps:
       # Pinned to full commit SHAs like the job above (this one reads the same secrets).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
@@ -248,8 +257,8 @@ jobs:
           MARKETING_VERSION: ${{ needs.build.outputs.version }}
           BUILD_NUMBER_FOR_MAC: ${{ needs.build.outputs.build_number }}
 
-      - name: Upload build artifacts
-        if: always()
+      - name: Upload build logs
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-build-output
