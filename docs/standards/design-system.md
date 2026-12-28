@@ -280,8 +280,8 @@
   their platform metrics, and checklist adornments retain first-line alignment.
   A hard minimum does not compress, and icon buttons don't grow with Dynamic
   Type. `NativeFormattingBar` is a horizontal `ScrollView` of `controlHeight` circles (44pt; 32pt in the Mac strip) —
-  style, block menu, attach, outdent, indent, bold, italic, underline, strike, code, link,
-  text colour, background colour — so it scrolls inside the editor's offered width and
+  style, block menu, attach, bold, italic, underline, strike, code, link, text colour,
+  background colour, outdent, indent (the indents move before bold on the compact bar) — so it scrolls inside the editor's offered width and
   keeps every square 44pt on narrow iPhones and iPad Slide Over/⅓ split. The brand fill
   marks a mark that is on. **Style** is the `Aa` circle that opens the style menu
   (`NativeTextStyleMenuContent`): the text `Aa` in the U/S/A letter style, `editor.format.style`
