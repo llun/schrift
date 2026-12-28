@@ -369,6 +369,7 @@ enum Strings_zhHans {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "分隔线",
         .editor_checklist_hide_completed: "隐藏已完成项",
+        .editor_checklist_hidden_count_one: "已隐藏的完成项：%d",
         .editor_checklist_hidden_count: "已隐藏的完成项：%d",
         .editor_checklist_show_completed: "显示已完成项",
         .editor_checklist_done_a11y: "标记为已完成",

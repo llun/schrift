@@ -82,6 +82,7 @@ struct ChecklistTestHostApp: App {
     private static func pinRow(documentID: UUID) -> Document {
         var abilities = DocumentAbilities()
         abilities.update = true
+        abilities.childrenCreate = true
         return Document(
             id: documentID, title: "Checklist", excerpt: nil, abilities: abilities,
             linkReach: .restricted, linkRole: .editor, isFavorite: false, depth: 1, numchild: 0, path: "0001",

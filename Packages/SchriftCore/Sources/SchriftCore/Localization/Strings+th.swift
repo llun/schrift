@@ -371,6 +371,7 @@ enum Strings_th {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "เส้นแบ่ง",
         .editor_checklist_hide_completed: "ซ่อนรายการที่เสร็จแล้ว",
+        .editor_checklist_hidden_count_one: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_hidden_count: "รายการที่เสร็จแล้วที่ซ่อนอยู่: %d",
         .editor_checklist_show_completed: "แสดงรายการที่เสร็จแล้ว",
         .editor_checklist_done_a11y: "ทำเครื่องหมายว่าเสร็จ",

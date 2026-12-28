@@ -492,6 +492,7 @@ struct NativeEditorView: View {
             .focusedSceneValue(\.editorCoversDocument, hasPresentedNavigationCover())
             .onChange(of: hidesCompleted.wrappedValue) { _, hides in hidesCompletedDidChange(hides) }
             .onChange(of: isEditing, initial: false) { _, editing in
+                revealFocusRequest = 0
                 syncEditingAndChecklistPresentation(editing: editing, scrollSurvivor: true)
             }
             .modifier(
@@ -676,6 +677,7 @@ extension NativeEditorView {
     private func hidesCompletedDidChange(_ hides: Bool) {
         // Reading the stored choice for a document that just opened lands here too, already applied.
         guard hides != session.surface.hidesCompletedChecklists else { return }
+        revealFocusRequest = 0
         if !hides {
             cancelAllSettleTasks()
             checklistSettling.removeAll()

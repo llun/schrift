@@ -382,6 +382,7 @@ enum Strings_de {
         // Editor - block canvas accessibility labels
         .editor_divider_a11y: "Trennlinie",
         .editor_checklist_hide_completed: "Erledigte ausblenden",
+        .editor_checklist_hidden_count_one: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_hidden_count: "Ausgeblendete erledigte Einträge: %d",
         .editor_checklist_show_completed: "Erledigte anzeigen",
         .editor_checklist_done_a11y: "Als erledigt markieren",
