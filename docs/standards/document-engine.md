@@ -1935,10 +1935,10 @@ classic-editor fallback.
   card's Options button (`mediaOptionButtons`, editing only) and the block menu's Options
   (`mediaOptionsTarget` → `requestedMedia`) call `NativeBlockControls.onOpenMedia`, which opens
   `NativeMediaInspector` (a sheet,
-  `nativeMedia.*` identifiers): name and caption (one command on submit or Done), Show preview,
+  `nativeMedia.*` identifiers): name and caption (one command on submit or on closing the sheet), Show preview,
   Width (Original or 240–640 pt, plus the block's own), Alignment, Upload photo (image), Upload
   video (video), Upload file
-  (types by kind), Link (`isAuthoredURL`; the name becomes its last path segment, the web's
+  (types by kind), Use a link (a row that opens the address field; `isAuthoredURL`; the name becomes its last path segment, the web's
   `filenameFromURL`), Open (a same-origin attachment through `AttachmentCardView`, its loader's
   rules; any other `isAuthoredURL` URL only on a tap, in the browser, its host shown) and Delete; read-only for a document
   that cannot type and for `uploadLoader`. The inspector reads `session.revision` so it re-renders

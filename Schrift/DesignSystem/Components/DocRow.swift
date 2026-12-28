@@ -76,6 +76,11 @@ func docRowPageCountLabel(_ count: Int, loc: LocalizationStore) -> String? {
         two: .docrow_pages_two, few: .docrow_pages_few)
 }
 
+/// The line under a sidebar row's title: what there is of the date and the page count.
+func docRowSidebarDetail(date: String, pageCountLabel: String?) -> String {
+    [date, pageCountLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+}
+
 /// Whether a document row stacks its title above its metadata instead of sharing
 /// one line with it.
 ///
@@ -200,7 +205,7 @@ struct DocRow: View {
             if isStacked {
                 VStack(alignment: .leading, spacing: DocsSpacing.space3xs) {
                     titleLine
-                    if let excerptText {
+                    if let excerptText, !isPadSidebar || activeHighlightQuery != nil {
                         excerptLabel(excerptText, lines: 2)
                     }
                     if hasStateLine {
@@ -211,6 +216,23 @@ struct DocRow: View {
                         }
                     }
                     pageCountBadge
+                }
+                Spacer(minLength: 0)
+            } else if isPadSidebar {
+                // The iPad sidebar is narrow: the title has the full width, and the date and page
+                // count share the line under it. The document's text shows only as a search match.
+                VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {
+                    titleLine
+                    if let excerptText, activeHighlightQuery != nil {
+                        excerptLabel(excerptText, lines: 1)
+                    }
+                    if hasStateLine || pageCountText != nil {
+                        HStack(spacing: DocsSpacing.space2xs) {
+                            reachIndicator
+                            offlineIndicator
+                            sidebarDetailLabel
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
             } else if hasDetailLine {
@@ -284,7 +306,7 @@ struct DocRow: View {
                 )
                 .fixedSize(horizontal: false, vertical: true)
 
-            if !isStacked {
+            if !isStacked, !isPadSidebar {
                 reachIndicator
             }
         }
@@ -349,6 +371,22 @@ struct DocRow: View {
             MaterialSymbol(.cloud_done, size: 16)
                 .foregroundStyle(theme.colors.gray350)
                 .accessibilityLabel(loc[.docrow_available_offline])
+        }
+    }
+
+    private var isPadSidebar: Bool {
+        canvasRole == .sidebar && !macSidebarRowsAreCompact(canvasRole: canvasRole)
+    }
+
+    /// "3d ago · 4 pages".
+    @ViewBuilder
+    private var sidebarDetailLabel: some View {
+        let detail = docRowSidebarDetail(date: date, pageCountLabel: pageCountText)
+        if !detail.isEmpty {
+            Text(detail)
+                .font(DocsFont.footnote)
+                .foregroundStyle(selected ? theme.colors.sidebarSelectionDateInk : theme.colors.textTertiary)
+                .lineLimit(1)
         }
     }
 
@@ -499,6 +537,21 @@ struct MacSidebarDocRow: View {
     .background(DocsColor.surfaceSunken)
     .environment(LocalizationStore())
     // The sidebar canvas is what gives the selected row its own selection token.
+    .environment(\.docsCanvasRole, .sidebar)
+}
+
+#Preview("iPad sidebar") {
+    VStack(spacing: 0) {
+        DocRow(
+            title: "Chromatic Evolution in Monet's Work", reach: .public, date: "3d ago", pageCount: 4, selected: true)
+        DocRow(title: "Research notes", date: "1h ago", offlineAvailable: true, excerpt: "Notes from the visit")
+        DocRow(
+            title: "Interviews", date: "2d ago", excerpt: "Notes from the visit", pageCount: 1,
+            highlightQuery: "visit")
+    }
+    .frame(width: 260)
+    .background(DocsColor.surfaceSunken)
+    .environment(LocalizationStore())
     .environment(\.docsCanvasRole, .sidebar)
 }
 
