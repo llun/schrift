@@ -5,6 +5,7 @@ import SwiftUI
 /// targets remain governed entirely by EditorBlockStyle.
 struct ChecklistReadingControls: View {
     @Environment(\.docsTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let hiddenCount: Int
     var revealFocusRequest = 0
     let onShow: () -> Void
@@ -12,18 +13,21 @@ struct ChecklistReadingControls: View {
     @AccessibilityFocusState(for: .voiceOver) private var revealFocused: Bool
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DocsSpacing.spaceXS) {
-                count
-                Spacer(minLength: 0)
-                show
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                count
-                show
+        Group {
+            if rowUsesStackedLayout(dynamicTypeSize) {
+                VStack(alignment: .leading, spacing: 0) {
+                    count
+                    show
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: DocsSpacing.spaceXS) {
+                    count
+                    Spacer(minLength: 0)
+                    show
+                }
             }
         }
-        .font(DocsFont.footnote)
         .onChange(of: revealFocusRequest) { _, _ in
             // A completion can remove the VoiceOver-focused row. Give its newly
             // hidden content a reachable destination rather than leaving focus lost.
@@ -33,6 +37,7 @@ struct ChecklistReadingControls: View {
 
     private var count: some View {
         Text(loc.format(.editor_checklist_hidden_count, hiddenCount))
+            .font(DocsFont.footnote)
             .foregroundStyle(theme.colors.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -40,7 +45,7 @@ struct ChecklistReadingControls: View {
     private var show: some View {
         Button(action: onShow) {
             Text(loc[.editor_checklist_show_completed])
-                .fontWeight(.semibold)
+                .font(DocsFont.footnote.weight(.semibold))
                 .foregroundStyle(theme.colors.textBrand)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: DocsSpacing.rowMinHeight)
