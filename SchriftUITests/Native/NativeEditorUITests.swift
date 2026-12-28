@@ -1677,18 +1677,12 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Edit"].exists, "toggling checkbox keeps Reading mode")
         XCTAssertFalse(app.buttons["nativeEditor.format.bold"].exists)
 
-        let hideToggle = app.switches["checklist.hideCompleted"]
-        XCTAssertTrue(hideToggle.waitForExistence(timeout: 5))
-        let switchControl = hideToggle.switches.firstMatch.exists ? hideToggle.switches.firstMatch : hideToggle
-        switchControl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
+        chooseInOptions("Hide completed", in: app)
 
-        XCTAssertTrue(
-            checkbox.waitForNonExistence(timeout: 5),
-            "completed item hides when Hide completed is on (switchHittable=\(switchControl.isHittable) hideHittable=\(hideToggle.isHittable))"
-        )
+        XCTAssertTrue(checkbox.waitForNonExistence(timeout: 5), "completed item hides when Hide completed is on")
         XCTAssertFalse(text(of: editor).contains("Fixture task"))
 
-        switchControl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
+        chooseInOptions("Show completed", in: app)
         XCTAssertTrue(checkbox.waitForExistence(timeout: 5), "turning off Hide completed restores the item")
         XCTAssertTrue(waitForText(of: editor, containing: "Fixture task"))
     }
@@ -1889,10 +1883,7 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         XCTAssertTrue(editor.waitForStableFrame())
 
-        let hideToggle = app.switches["checklist.hideCompleted"]
-        XCTAssertTrue(hideToggle.waitForExistence(timeout: 5))
-        let switchControl = hideToggle.switches.firstMatch.exists ? hideToggle.switches.firstMatch : hideToggle
-        switchControl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.2)
+        chooseInOptions("Hide completed", in: app)
 
         let firstCheckbox = app.buttons["nativeEditor.checkbox.owned-check-1"]
         let secondCheckbox = app.buttons["nativeEditor.checkbox.owned-check-2"]
@@ -1913,15 +1904,21 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertTrue(waitForText(of: editor, containing: "Only task two"))
     }
 
+    private func chooseInOptions(_ title: String, in app: XCUIApplication) {
+        app.buttons["Options"].tap()
+        let row = app.buttons[title]
+        XCTAssertTrue(row.waitForExistence(timeout: 5) && row.waitForStableFrame())
+        row.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the sheet closes on the choice")
+    }
+
     private func text(of element: XCUIElement) -> String { element.value as? String ?? "" }
 
-    /// Taps the empty page's hint line, anchored to the subpages title below it: the footer starts
-    /// about 33 pt above that title (padding, rule, padding) and the line sits 32–54 pt above the
-    /// footer, with only text view around it, so a few points of drift still land on the page.
+    /// Taps the empty page's hint line, which stands where the first paragraph would.
     private func tapEmptyPageHintLine(in app: XCUIApplication) {
-        let subpages = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Subpages")).firstMatch
-        XCTAssertTrue(subpages.waitForExistence(timeout: 10) && subpages.waitForStableFrame())
-        subpages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -70)).tap()
+        XCTAssertTrue(app.buttons["Options"].waitForExistence(timeout: 10))
+        app.textViews["nativeEditor.text"].coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: 100, dy: topParagraphY(in: app))).tap()
     }
 
     private func topParagraphY(in app: XCUIApplication) -> CGFloat {
@@ -1932,7 +1929,7 @@ final class NativeEditorUITests: XCTestCase {
         let hasShellHeader = app.buttons["Options"].exists
         let dy: CGFloat =
             if hasShellHeader {
-                app.switches["checklist.hideCompleted"].exists ? 180 : 140
+                140
             } else {
                 max(18, editor.frame.height * 0.025)
             }

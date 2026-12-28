@@ -61,6 +61,14 @@ final class OptionsActionsTests: XCTestCase {
         XCTAssertTrue(actions.allSatisfy(\.isEnabled))
     }
 
+    func testHideCompletedFollowsTheOutlineOnlyWhereItIsOffered() {
+        let offered = optionsActions(
+            isLocalDocument: true, isOffline: true, canOpenOutline: true, canShare: true, abilities: abilities(),
+            offersHideCompleted: true)
+        XCTAssertEqual(offered.map(\.kind), [.outline, .hideCompleted, .move, .delete])
+        XCTAssertFalse(kinds().contains(.hideCompleted))
+    }
+
     func testNoOutlineLeavesTheRestInOrder() {
         XCTAssertEqual(
             kinds(canOpenOutline: false), [.pin, .copyLink, .share, .versionHistory, .move, .duplicate, .delete])

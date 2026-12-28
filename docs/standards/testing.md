@@ -149,32 +149,23 @@
 - Fixtures are **inline** JSON string literals; use deterministic repeating-digit
   UUIDs. Test method names describe the behavior and its outcome.
 - Checklist projection and filtered-scroll UI tests establish filtering through
-  the test host's `--initially-hide-completed` intent and verify switch value,
-  hidden count, reveal availability and completed-row absence before the action
-  under test. A synthesized switch tap can leave the fixture unfiltered, falsely
-  blaming a later remote update or mode swap. Mixed/all-completed flows retain
-  actual switch and reveal interactions; do not replace their interaction coverage
-  with configured state or weaken scroll-return assertions. These interaction
-  flows use one 200ms stationary press on the native switch and require its off-to-on value
-  transition before continuing. CI captured a correctly targeted 50ms synthesized
-  tap that left the switch off. Do not retry gestures until green or treat an
-  unactivated filter as a mode-swap defect.
-  When the switch does not turn on, the filter-enable step attaches the switch frame,
-  hittability, a screenshot and the hierarchy so a failure is diagnosable from the `.xcresult`.
-  Every hosted failure of that press was the UI bundle's first test (the first app
-  launch on a freshly booted simulator). The simulator system log (`xcrun xcresulttool export
+  the test host's `--initially-hide-completed` intent and verify the hidden
+  count, reveal availability and completed-row absence before the action under
+  test. Mixed/all-completed flows go through the real Options row and Show
+  completed; do not replace them with configured state or weaken scroll-return
+  assertions. Do not retry gestures until green.
+  Hosted failures cluster in the UI bundle's first test (the first app launch on a
+  freshly booted simulator). The simulator system log (`xcrun xcresulttool export
   diagnostics`, `system.logarchive`) shows `apsd` stuck reconnecting and starving the
   simulator, which makes three things late: (a) `backboardd` attaches the session's first
-  XCUITest virtual digitizer 210-440ms late, flushing a 200ms press as a 10-49ms burst,
-  and the iOS 26 switch (a `UILongPressGestureRecognizer` on `_UILiquidLensView`) ignores
-  presses of 0.01s or less; (b) Accessibility lazily loads PDFKit on the app's main thread
-  (~0.8s) mid-tap, and a row's `.onTapGesture` gives up on holds of ~0.9s or more; (c) the
-  app can stay non-idle ~9s after a correct Edit/Done swap. Mitigations:
-  `XCUIApplication.absorbFirstTouch(on:)` spends the first touch on inert text (not a
-  retry), `setEditing`'s waiter is 15s, and CI boots out `apsd`. The press, the Edit/Done
-  press and `ChecklistHitTests`' offset taps still wait for the target's frame to hold still
-  (`waitForStableFrame`); that is a precondition, and the frame was stable in every captured
-  failure. Read `docs/ci.md` before changing any of it.
+  XCUITest virtual digitizer 210-440ms late, flushing the first press as a 10-49ms burst;
+  (b) Accessibility lazily loads PDFKit on the app's main thread (~0.8s) mid-tap, and a
+  row's `.onTapGesture` gives up on holds of ~0.9s or more; (c) the app can stay non-idle
+  ~9s after a correct Edit/Done swap. Mitigations: `XCUIApplication.absorbFirstTouch(on:)`
+  spends the first touch on inert text (not a retry), `setEditing`'s waiter is 15s, and CI
+  boots out `apsd`. The Edit/Done press and `ChecklistHitTests`' offset taps still wait for
+  the target's frame to hold still (`waitForStableFrame`). Read `docs/ci.md` before changing
+  any of it.
 - Other UI-test waits follow the same rule: wait for the state the next step needs, not for existence.
   `NativeEditorUITests` focuses through `focusFirstParagraph` (editor frame settled, then a settled
   keyboard), reads typed text with a waited predicate, and stops at its first failed step
