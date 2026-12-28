@@ -69,6 +69,8 @@ struct NativeEditorView: View {
     @State private var isPresentingOutline = false
     /// Looks for what a page opened from search was searched for, while the server's text may still land.
     @State private var findTask: Task<Void, Never>?
+    /// No restore was offered, so where the reader got to is only kept once they have moved.
+    @State private var openedFromSearch = false
     @Environment(\.documentFindIntent) private var findIntent
     @State private var outlineFocusesFind = false
     /// The app's image loader; a host without one shows image placeholders.
@@ -576,15 +578,16 @@ struct NativeEditorView: View {
                 }
                 session.navigation.documentTitle = documentTitle
                 await session.navigation.refresh()
-                if !openFind() { session.navigation.restore() }
+                openedFromSearch = openFind()
+                if !openedFromSearch { session.navigation.restore() }
             }
             .onDisappear {
                 findTask?.cancel()
                 linkCoordinator.cancel()
-                session.navigation.persist()
+                persistReadingPosition()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { session.navigation.persist() }
+                if phase != .active { persistReadingPosition() }
             }
             .onChange(of: isOffline) { _, _ in
                 session.input?.refreshInlinePicker()
@@ -816,7 +819,8 @@ extension NativeEditorView {
     /// A page opened from a search result starts at its match, or at its top, instead of where it was
     /// left. False when it was not opened from one.
     fileprivate func openFind() -> Bool {
-        guard !isEditing, !isOutlinePresented, let query = findIntent?.consume() else { return false }
+        // Taken even when it cannot be shown, so it does not jump the page later.
+        guard let query = findIntent?.consume(), !isEditing, !isOutlinePresented else { return false }
         closeFind()
         let navigation = session.navigation
         // Navigation follows the page's edits while find is up, as it does for the outline.
@@ -843,6 +847,11 @@ extension NativeEditorView {
             }
         }
         return true
+    }
+
+    fileprivate func persistReadingPosition() {
+        if openedFromSearch, !session.navigation.isAtTop { session.navigation.noteDeliberateJump() }
+        session.navigation.persist()
     }
 
     fileprivate func closeFind() {

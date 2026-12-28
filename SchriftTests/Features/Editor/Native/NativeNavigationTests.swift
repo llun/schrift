@@ -335,13 +335,14 @@ final class NativeNavigationTests: NativeEditingTestCase {
                 blockID: left.id, fingerprint: readingPositionFingerprint(of: left), blockIndex: 20,
                 serverOrigin: "https://example.test", documentID: documentID)
             let host = UIHostingController(
-                rootView: NativeEditorView(
-                    session: harness.session, title: "List", serverOrigin: "https://example.test",
-                    documentID: documentID, readingPositions: store, showsStandaloneChrome: false,
-                    externalIsEditing: false, onRequestEdit: {}
-                )
-                .environment(\.documentFindIntent, DocumentFindIntent(query: query))
-                .environment(LocalizationStore(userDefaults: defaults)))
+                rootView: AnyView(
+                    NativeEditorView(
+                        session: harness.session, title: "List", serverOrigin: "https://example.test",
+                        documentID: documentID, readingPositions: store, showsStandaloneChrome: false,
+                        externalIsEditing: false, onRequestEdit: {}
+                    )
+                    .environment(\.documentFindIntent, DocumentFindIntent(query: query))
+                    .environment(LocalizationStore(userDefaults: defaults))))
             let window = try makeTestWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
             window.rootViewController = host
             window.isHidden = false
@@ -351,6 +352,20 @@ final class NativeNavigationTests: NativeEditingTestCase {
             }
             XCTAssertEqual(harness.view.topVisibleBlockID(), block, query)
             XCTAssertEqual(navigation.findHighlights.ranges.count, query == "needle" ? 1 : 0)
+            if query == "elsewhere" {
+                // Still at the top, and kept from there: the reader's own move is remembered.
+                navigation.persist()
+                XCTAssertNotNil(store.position(serverOrigin: "https://example.test", documentID: documentID))
+                await navigation.jump(to: .block(navigation.blocks[30].id))
+                host.rootView = AnyView(EmptyView())
+                await waitUntil(timeout: 5) {
+                    store.position(serverOrigin: "https://example.test", documentID: documentID)?.blockID
+                        == navigation.blocks[30].id
+                }
+                XCTAssertEqual(
+                    store.position(serverOrigin: "https://example.test", documentID: documentID)?.blockID,
+                    navigation.blocks[30].id)
+            }
             window.isHidden = true
             await harness.close()
         }
