@@ -200,7 +200,7 @@ struct NativeMediaInspector: View {
         Text(loc[.native_media_details].uppercased())
             .font(DocsFont.footnote.weight(.semibold))
             .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
-            .foregroundStyle(theme.colors.textSecondary)
+            .foregroundStyle(theme.colors.textTertiary)
             .padding(.horizontal, DocsSpacing.gutter)
             .padding(.top, DocsSpacing.spaceBase)
             .accessibilityLabel(loc[.native_media_details])

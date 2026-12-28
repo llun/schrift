@@ -24,8 +24,6 @@ struct DocumentFindBar: View {
     @State private var currentMatch: FindMatch?
 
     var body: some View {
-        let findNext: (() -> Void)? = matches.isEmpty ? nil : { step(1) }
-        let findPrevious: (() -> Void)? = matches.isEmpty ? nil : { step(-1) }
         HStack(spacing: DocsSpacing.spaceXS) {
             HStack(spacing: DocsSpacing.spaceXS) {
                 Text(verbatim: "“\(query)”")
@@ -62,9 +60,6 @@ struct DocumentFindBar: View {
             currentMatch = position.map { matches[$0] }
             onHighlight(FindHighlights(matches: matches, currentIndex: position))
         }
-        // The Mac's Find Next / Previous: ⌘G and ⇧⌘G, in the Edit menu (MacMenuCommands).
-        .focusedSceneValue(\.findNextInDocument, findNext)
-        .focusedSceneValue(\.findPreviousInDocument, findPrevious)
     }
 
     private var positionText: String {
