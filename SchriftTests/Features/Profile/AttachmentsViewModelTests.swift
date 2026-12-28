@@ -232,4 +232,101 @@ final class AttachmentsViewModelTests: XCTestCase {
 
         XCTAssertEqual(viewModel.contentCache.serverOrigin, "https://other.example.org")
     }
+
+    // MARK: - Opening a group's page
+
+    private func page(_ id: UUID, title: String = "Doc") -> Document {
+        Document(
+            id: id, title: title, abilities: DocumentAbilities(), linkReach: .restricted, linkRole: .reader,
+            isFavorite: false, depth: 1, numchild: 0, path: "0001", createdAt: Date(timeIntervalSince1970: 1),
+            updatedAt: Date(timeIntervalSince1970: 1), userRole: .owner, creator: nil, deletedAt: nil)
+    }
+
+    private func makeOpener(
+        listed: [Document], listOwner: UUID, signedInAs user: UUID
+    ) -> AttachmentsViewModel {
+        let suite = "AttachmentsViewModelTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        addTeardownBlock { @MainActor in MockURLProtocol.reset() }
+        let signedIn = SignedInUserStore(userDefaults: defaults)
+        signedIn.remember(user)
+        let lists = DocumentCacheStore(userDefaults: defaults, serverOrigin: origin)
+        lists.saveRecentDocuments(listed, fetchedFor: listOwner)
+        return AttachmentsViewModel(
+            contentCache: DocumentContentCacheStore(root: directory, serverOrigin: origin, userDefaults: defaults),
+            serverOrigin: origin, signedInUser: signedIn,
+            client: DocsAPIClient(
+                baseURL: URL(string: "\(origin)/api/v1.0/")!, session: MockURLProtocol.makeSession(),
+                cookieProvider: { [] }),
+            listCache: lists,
+            childrenCache: DocumentChildrenCacheStore(userDefaults: defaults, serverOrigin: origin))
+    }
+
+    private func stubServer(status: Int = 200, title: String = "From the server") {
+        let body = Data(
+            """
+            {"id": "\(docA.uuidString.lowercased())", "title": "\(title)", "abilities": {},
+             "link_reach": "restricted", "link_role": "reader", "is_favorite": false, "depth": 1,
+             "numchild": 0, "path": "0001", "created_at": "2026-01-15T10:30:00Z",
+             "updated_at": "2026-01-15T10:30:00Z", "user_role": "owner"}
+            """.utf8)
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: status, headers: [:], body: body, error: nil) }
+    }
+
+    func testAListedPageOpensWithoutAskingTheServer() async {
+        let user = UUID()
+        let viewModel = makeOpener(listed: [page(docA, title: "Listed")], listOwner: user, signedInAs: user)
+        stubServer(status: 500)
+
+        let opened = await viewModel.page(for: docA)
+
+        XCTAssertEqual(opened?.title, "Listed")
+        XCTAssertNil(viewModel.openErrorKey)
+    }
+
+    /// Found by search or a link: its body is cached, so its files are listed, but no list has it.
+    func testAPageInNoListIsFetched() async {
+        let user = UUID()
+        let viewModel = makeOpener(listed: [], listOwner: user, signedInAs: user)
+        stubServer()
+
+        let opened = await viewModel.page(for: docA)
+
+        XCTAssertEqual(opened?.title, "From the server")
+    }
+
+    func testAnotherAccountsRowIsNeverOpened() async {
+        let viewModel = makeOpener(listed: [page(docA, title: "Theirs")], listOwner: UUID(), signedInAs: UUID())
+        stubServer()
+
+        let opened = await viewModel.page(for: docA)
+
+        XCTAssertEqual(opened?.title, "From the server")
+    }
+
+    func testAPageThatCannotBeReachedSaysSo() async {
+        let user = UUID()
+        let viewModel = makeOpener(listed: [], listOwner: user, signedInAs: user)
+        stubServer(status: 500)
+
+        let opened = await viewModel.page(for: docA)
+
+        XCTAssertNil(opened)
+        XCTAssertEqual(viewModel.openErrorKey, .attachments_error_open_page)
+    }
+
+    /// Leaving the screen, or tapping another name, cancels the tap: nothing opens and nothing is said.
+    func testACancelledTapOpensNothing() async {
+        let user = UUID()
+        let viewModel = makeOpener(listed: [], listOwner: user, signedInAs: user)
+        stubServer()
+
+        let tap = Task { await viewModel.page(for: docA) }
+        tap.cancel()
+        let opened = await tap.value
+
+        XCTAssertNil(opened)
+        XCTAssertNil(viewModel.openErrorKey)
+    }
 }

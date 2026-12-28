@@ -14,10 +14,8 @@ struct SubpageRow: View {
     /// The icon's slot scales with the glyph it holds, or the tile is cropped once the text grows.
     @ScaledMetric(relativeTo: .body) private var iconSlot: CGFloat = 24
 
-    private var displayTitle: String {
-        let trimmed = document.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? loc[.common_untitled] : trimmed
-    }
+    private var titleParts: DocTitleParts { docRowTitleParts(document.title, loc: loc) }
+    private var displayTitle: String { titleParts.title }
 
     /// The handoff's subpage rows carry a one-line summary under the title.
     /// Blank excerpts are dropped rather than rendered as an empty second line.
@@ -52,7 +50,7 @@ struct SubpageRow: View {
         // The `.isButton` trait below is what a `Button` used to supply, and the composed
         // label was already explicit, so VoiceOver is unchanged.
         HStack(spacing: DocsSpacing.spaceSM) {
-            DocIcon(size: 22)
+            DocIcon(emoji: titleParts.emoji, size: 22)
                 .frame(width: iconSlot)
 
             VStack(alignment: .leading, spacing: DocsSpacing.space4xs) {

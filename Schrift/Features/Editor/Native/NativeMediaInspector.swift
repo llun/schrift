@@ -295,7 +295,9 @@ struct NativeMediaInspector: View {
             } else if block.node == MediaBlock.uploadLoader {
                 Text(labels.uploadElsewhere)
             } else if url.isEmpty {
-                Text(labels.mediaEmpty)
+                // This sheet is what a tap on the page's "Empty · tap to add" card opens, so it
+                // must not tell the user to tap again.
+                Text(loc[.native_media_empty])
             } else {
                 Text(MediaBlock.clipped(url)).font(.footnote).foregroundStyle(theme.colors.textSecondary).lineLimit(2)
                     .textSelection(.enabled)

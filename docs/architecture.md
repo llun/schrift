@@ -2316,7 +2316,9 @@ file rows (`attachmentLibraryRows`) rather than nested in per-document
 `ListSection`s: a section lays its children out in a plain `VStack`, which
 would realize — and start downloading — every card of a document at once. Row
 ids are scoped by document, since one file linked from two documents appears
-under both. Loading issues no request and runs on every appearance, so
+under both. A group's header opens that page: from the
+lists fetched for this account, their cached children and the downloaded pages, else from the
+server (a page found by search or a link is in none of them), with a toast when neither has it. Loading issues no request and runs on every appearance, so
 documents opened since the last visit show up. Limits that follow from the
 source: a document neither opened nor downloaded on this device is absent; the content cache's
 eviction and sign-out clear apply to the list too; and, like Home's
