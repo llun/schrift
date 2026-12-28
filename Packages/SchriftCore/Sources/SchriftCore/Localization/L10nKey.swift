@@ -198,7 +198,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // "Top level", not "Home": the first tab is labelled with the app's own name
     // (`home_title` is "Schrift"), so "Home" would name a destination the user never sees.
     case move_home = "move.home"  // "Top level"
-    case move_destinations = "move.destinations"  // "Documents" (eyebrow over the candidate list)
+    case move_search = "move.search"  // "Search pages"
+    case options_share_link = "options.share_link"  // "Share link"
     case move_empty = "move.empty"  // "No destinations available."
     case move_error = "move.error"  // "Couldn't move document. Please try again."
     case move_error_load = "move.error.load"  // "Couldn't load destinations. Please try again."

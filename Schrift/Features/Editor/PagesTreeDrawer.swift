@@ -57,6 +57,8 @@ struct PagesTreeDrawer: View {
     /// reason it owns the delete alert: presenting one from inside a transitioning overlay is
     /// fragile, and the drawer would take the sheet down with itself as it closes.
     var onRequestMove: (Document) -> Void = { _ in }
+    /// Copy link and Duplicate for a row's menu; the editor owns their alert and toast too.
+    var pageActions: (Document) -> [SwipeRevealAction] = { _ in [] }
     /// A struck-through row's "Keep this document".
     var onUndoPendingDelete: (Document) -> Void = { _ in }
     /// How open the drawer is, 0 to 1 (a little over while it stretches past open). The panel's
@@ -282,6 +284,7 @@ struct PagesTreeDrawer: View {
                     offersPin: false,
                     offersDelete: !viewModel.isOnPath(row.document),
                     abilities: row.document.abilities,
+                    pageActions: pageActions(row.document),
                     keepLabel: loc[.pending_delete_undo],
                     pinLabel: loc[.options_pin],
                     unpinLabel: loc[.options_unpin],

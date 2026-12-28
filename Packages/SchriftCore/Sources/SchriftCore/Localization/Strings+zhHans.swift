@@ -177,7 +177,6 @@ enum Strings_zhHans {
         .outline_section_matches_a11y: "此部分的匹配项：%d",
         .move_title: "移动到",
         .move_home: "顶层",
-        .move_destinations: "文档",
         .move_empty: "没有可用的目标位置。",
         .move_error: "无法移动文档。请重试。",
         .move_error_load: "无法加载目标位置。请重试。",

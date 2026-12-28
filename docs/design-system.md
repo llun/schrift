@@ -330,8 +330,8 @@
 > document" (`docRowTitleParts` over `LocalizationStore.documentTitle(_:)`, so Home, Shared,
 > Search and the Mac sidebar's subpage rows agree). Every smaller list of pages splits the same
 > way rather than printing the emoji twice: `SubpageRow`, the pages drawer's root and tree rows,
-> the `[[` page link picker's leading tile, and the Move sheet's `ListRow` (which takes an
-> `emoji` beside its `icon`, sized from its own slot and hidden from VoiceOver — the row's title
+> the `[[` page link picker's leading tile, and the Move sheet's rows (an
+> emoji in the icon column, sized from it as `ListRow`'s `emoji` is, and hidden from VoiceOver — the row's title
 > carries the identity there, as everywhere); otherwise the page glyph sits on a soft
 > tint (the accent at 16%) picked by hashing the document id into the Avatar palette
 > (`docTileTint`) — stable across launches and renames. No new colour token. `DocRow(selected:)`
@@ -351,8 +351,10 @@
 > (`swipeActionsContextMenu`), and each of its rows carries the action's own glyph as a `Label`
 > icon — a `UIMenu` on the Mac draws images, so it is a template image
 > (`MaterialIcon.templateImage(pointSize:)`, 22pt as the editor's menus use), never a `Text`
-> glyph. **Shared and Search rows carry that
-> same menu too** — Pin/Unpin, Move and Delete from `documentRowSwipeActions`, so a document
+> glyph. **Copy link and Duplicate are in the menu only** (`documentRowPageActions`, `isMenuOnly`): a
+> swipe strip has no room for them. Duplicate asks about subpages, says "Duplicating…" and opens the
+> copy, as Options does, and goes while offline. **Shared and Search rows carry that
+> same menu too** — Pin/Unpin, Copy link, Duplicate, Move and Delete from `documentRowSwipeActions`, so a document
 > offers the same verbs wherever it is listed — and the Shared tab's Mac-sidebar subpages get
 > it through `SidebarSubpages(menuActions:)`, as Home's do. What a read-only row keeps is Pin:
 > `move` and `destroy` are the abilities that decide those two, and a reader holds neither. `SkeletonRow(shape: .ledger)` has the same shape (tile, title with trailing date,
@@ -685,16 +687,18 @@
 > document row's swipe strip gained a third action, **Move**, between Pin and
 > Delete — Home, the editor's Subpages section and the Pages drawer, since the
 > point of the feature is moving a document *between* those places — and the
-> editor's Options sheet gained a matching row. Both open the same flat picker
-> sheet: **"Top level"** (withheld for a document already there, and for a server
-> document until a root has been fetched to file it beside) over the
-> top-level documents it can be filed under, under the shared `SheetHeader`, with
-> a `ListRow` per destination and no card or divider, like every other
-> list-bearing sheet here. A destination is a page the server lets this account
-> file a child under (`childrenCreate`, the ability Add a subpage and the drawer's
-> New page read); one that says no is not offered, and one whose response never
-> named the ability is kept, since `false` there means "not said". A destination's leading
-> emoji takes the row's icon slot (see the tile rule above), so the title is not drawn twice.
+> editor's Options sheet gained a matching row. Both open the same "Move to" picker
+> sheet: a `SearchField` ("Search pages"), then **"Top level"** (withheld for a document already
+> there, and for a server document until a root has been fetched to file it beside), then the pages
+> as a tree that unfolds as the Pages drawer's does (`PagesTreeLayout`), a level fetched the first
+> time it is opened. No card or divider, like every other list-bearing sheet here. Typing swaps the
+> tree for a flat list from the server's search, first page only; clearing it brings the tree back as
+> it was. A destination is a page the server lets this account file a child under
+> (`childrenCreate`, the ability Add a subpage and the drawer's New page read); one that says no is
+> left out, or drawn dimmed when it has subpages to open, and one whose response never named the
+> ability is kept, since `false` there means "not said". The page being moved and everything under
+> it are never offered. A destination's leading emoji takes the row's icon slot (see the tile rule
+> above), so the title is not drawn twice.
 > **No confirmation alert**, deliberately: choosing a
 > destination *is* the deliberate step, and unlike a deletion a move is
 > reversible in the same two taps. Errors render inside the picker so the user
@@ -770,7 +774,8 @@
 > plan in §9.1: the sheet now shows only **Pin · Copy link · Share · Version
 > history · Delete** (matching the handoff exactly), and **Copy as Markdown**
 > and **Duplicate** — plus the `duplicateDocument` endpoint that backed the
-> latter — were removed (Duplicate has since returned, above Delete). The new `SheetHeader` component + the flat-sheet
+> latter — were removed (Duplicate has since returned, above Delete, and **Share link**, the system
+> share sheet with the page's address, sits under Copy link). The new `SheetHeader` component + the flat-sheet
 > pattern are documented in [`standards/design-system.md`](standards/design-system.md); the Share and
 > Version-history sheets were flattened onto the same pattern shortly after —
 > see the next amendment.

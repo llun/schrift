@@ -5,6 +5,7 @@ struct SharedScreen: View {
     @Environment(\.docsCanvasRole) private var canvasRole
     @Bindable var viewModel: SharedViewModel
     let serverHost: String
+    let serverOrigin: String
     /// `SessionStore.signInGeneration`: a re-login reloads even inside the freshness window.
     let signInGeneration: Int
     var onOpenDocument: (Document) -> Void
@@ -21,6 +22,7 @@ struct SharedScreen: View {
     @State private var documentPendingDeleteConfirmation: Document?
     /// The row whose Move was tapped, presenting the destination picker.
     @State private var documentPendingMove: Document?
+    @State private var pageActions = DocumentRowPageActions()
     @AppStorage("schrift.workOffline") private var workOffline = false
     /// Display-only debounce of the path/transport offline evidence, so a slow load cannot flash
     /// the banner and push the list down and back. Work Offline is a choice, so it is immediate.
@@ -48,6 +50,10 @@ struct SharedScreen: View {
             isFavorite: document.isFavorite,
             offersPin: true,
             abilities: document.abilities,
+            pageActions: pageActions.menu(
+                for: document, client: viewModel.client, serverOrigin: serverOrigin,
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability, hasServerSubpages: hasServerSubpages(document), loc: loc),
             keepLabel: loc[.pending_delete_undo],
             pinLabel: loc[.options_pin],
             unpinLabel: loc[.options_unpin],
@@ -105,6 +111,11 @@ struct SharedScreen: View {
                 }
             )
         }
+    }
+
+    private func hasServerSubpages(_ document: Document) -> Bool {
+        (tree?.hasServerChildren(document) ?? (document.numchild > 0))
+            || viewModel.saveCoordinator?.hasReceivedSubpages(document.id) == true
     }
 
     var body: some View {
@@ -273,13 +284,14 @@ struct SharedScreen: View {
         .deleteConfirmationAlert(
             for: $documentPendingDeleteConfirmation,
             hasLocalSubpages: { viewModel.hasLocalSubpages($0) },
-            hasServerSubpages: {
-                (tree?.hasServerChildren($0) ?? ($0.numchild > 0))
-                    || viewModel.saveCoordinator?.hasReceivedSubpages($0.id) == true
-            }
+            hasServerSubpages: hasServerSubpages
         ) { document in
             Task { await viewModel.deleteDocument(document) }
         }
+        .documentRowPageActions(
+            pageActions, saveCoordinator: viewModel.saveCoordinator, openDocumentID: selectedDocumentID,
+            onOpen: onOpenDocument
+        )
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
@@ -317,7 +329,7 @@ struct SharedScreen: View {
 #Preview {
     SharedScreen(
         viewModel: SharedViewModel(client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!)),
-        serverHost: "docs.llun.dev",
+        serverHost: "docs.llun.dev", serverOrigin: "https://docs.llun.dev",
         signInGeneration: 0,
         onOpenDocument: { _ in }
     )

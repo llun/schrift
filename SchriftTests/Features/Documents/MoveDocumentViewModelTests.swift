@@ -66,29 +66,38 @@ final class MoveDocumentViewModelTests: XCTestCase {
     }
 
     private func makeViewModel(
-        _ env: Environment, documentID: UUID? = nil, row: Document? = nil, availability: OnlineAvailability? = nil
+        _ env: Environment, documentID: UUID? = nil, row: Document? = nil, availability: OnlineAvailability? = nil,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
     ) -> MoveDocumentViewModel {
         MoveDocumentViewModel(
             client: env.client, documentID: documentID ?? self.documentID, row: row,
             saveCoordinator: env.coordinator, signedInUser: env.signedIn, userDefaults: env.defaults,
-            availability: availability)
+            availability: availability, sleep: sleep)
     }
 
-    private func document(id: UUID, title: String, depth: Int) -> Document {
+    private func document(id: UUID, title: String, depth: Int, numchild: Int = 0, path: String? = nil) -> Document {
         Document(
             id: id, title: title, excerpt: nil, abilities: DocumentAbilities(), linkReach: .restricted,
             linkRole: .reader, computedLinkReach: nil, computedLinkRole: nil, isFavorite: false,
-            depth: depth, numchild: 0, path: String(repeating: "0", count: 4 * depth),
+            depth: depth, numchild: numchild, path: path ?? String(repeating: "0", count: 4 * depth),
             createdAt: Date(), updatedAt: Date(), userRole: .owner, creator: nil)
     }
 
-    private nonisolated static func entry(id: UUID, title: String, depth: Int, abilities: String = "{}") -> String {
+    private nonisolated static func entry(
+        id: UUID, title: String, depth: Int, abilities: String = "{}", numchild: Int = 0, path: String? = nil
+    ) -> String {
         """
         {"id": "\(id.uuidString.lowercased())", "title": "\(title)", "abilities": \(abilities), \
         "link_reach": "restricted", "link_role": "reader", "is_favorite": false, "depth": \(depth), \
-        "numchild": 0, "path": "\(String(repeating: "0", count: 4 * depth))", \
+        "numchild": \(numchild), "path": "\(path ?? String(repeating: "0", count: 4 * depth))", \
         "created_at": "2026-08-01T10:00:00Z", "updated_at": "2026-08-01T10:00:00Z"}
         """
+    }
+
+    private nonisolated static func page(_ entries: [String]) -> Data {
+        """
+        {"count": \(entries.count), "next": null, "previous": null, "results": [\(entries.joined(separator: ","))]}
+        """.data(using: .utf8)!
     }
 
     /// The list response the picker reads its candidates from.
@@ -136,7 +145,9 @@ final class MoveDocumentViewModelTests: XCTestCase {
 
         await viewModel.loadDestinations()
 
-        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID], "the picker offers one level")
+        XCTAssertEqual(
+            viewModel.destinations.map(\.id), [rootID],
+            "the root list is one level; a nested page is reached by opening its parent")
     }
 
     /// Filing a page under another is `childrenCreate` on the **target** — the ability Add a
@@ -183,7 +194,9 @@ final class MoveDocumentViewModelTests: XCTestCase {
         // Past the last page there is nothing to request.
         await viewModel.loadMoreDestinations()
 
-        XCTAssertEqual(log.count(ofMethod: "GET"), 2)
+        XCTAssertEqual(
+            log.count(ofMethod: "GET") - log.count(ofMethod: "GET", urlContaining: documentID.uuidString.lowercased()),
+            2, "two pages of the list, beside the one read of the page itself")
     }
 
     /// A page that fails leaves the rows and offers the same page again.
@@ -740,5 +753,415 @@ final class MoveDocumentViewModelTests: XCTestCase {
 
         XCTAssertTrue(viewModel.offersHome)
         XCTAssertNil(viewModel.errorKey)
+    }
+
+    // MARK: - Any depth
+
+    /// List, children and search, routed by the URL. A children or search failure is a 500.
+    private func stubMoveSheet(
+        list: [String],
+        children: [UUID: [String]] = [:],
+        searches: [String: [String]] = [:],
+        documentBody: String? = nil,
+        failChildren: Bool = false,
+        failSearch: Bool = false,
+        log: RequestRecorder? = nil
+    ) {
+        let childRows = Dictionary(
+            uniqueKeysWithValues: children.map { ($0.key.uuidString.lowercased(), $0.value) })
+        MockURLProtocol.stubHandler = { request in
+            log?.record(request)
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("/move/") {
+                let body = #"{"message": "Document moved successfully."}"#.data(using: .utf8)!
+                return .init(statusCode: 200, headers: [:], body: body, error: nil)
+            }
+            if url.contains("/children/") {
+                guard !failChildren else {
+                    return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+                }
+                let rows = childRows.first { url.contains($0.key) }?.value ?? []
+                return .init(statusCode: 200, headers: [:], body: Self.page(rows), error: nil)
+            }
+            if url.contains("/search/") {
+                guard !failSearch else {
+                    return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+                }
+                let rows = searches.first { url.contains("q=\($0.key)") }?.value ?? []
+                return .init(statusCode: 200, headers: [:], body: Self.page(rows), error: nil)
+            }
+            if let documentBody, !url.hasSuffix("/documents/"), !url.contains("page=") {
+                return .init(statusCode: 200, headers: [:], body: Data(documentBody.utf8), error: nil)
+            }
+            return .init(statusCode: 200, headers: [:], body: Self.page(list), error: nil)
+        }
+    }
+
+    func testUnfoldingAPageLoadsItsChildrenOnceAndIndentsThem() async throws {
+        let log = RequestRecorder()
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        stubMoveSheet(list: [root], children: [rootID: [child]], log: log)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+
+        let rootRow = try XCTUnwrap(viewModel.treeRows.first)
+        XCTAssertEqual(rootRow.depth, 0)
+        XCTAssertTrue(rootRow.hasChildren)
+
+        await viewModel.toggle(rootRow.document)
+
+        XCTAssertEqual(viewModel.treeRows.map(\.depth), [0, 1])
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID, subpageID])
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/children/"), 1)
+
+        await viewModel.toggle(rootRow.document)
+        await viewModel.toggle(rootRow.document)
+
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID, subpageID])
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/children/"), 1, "the level is cached")
+    }
+
+    /// A level that lands after the root list was loaded again belongs to the list it replaced.
+    func testALevelInFlightWhenTheListStartsAgainIsDropped() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        let childPage = Self.page([child])
+        let roots = Self.page([root])
+        MockURLProtocol.stubHandler = { request in
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("/children/") {
+                return .init(statusCode: 200, headers: [:], body: childPage, error: nil, releasedBy: gate)
+            }
+            return .init(statusCode: 200, headers: [:], body: roots, error: nil)
+        }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+        let opening = Task { await viewModel.toggle(viewModel.destinations[0]) }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+
+        await viewModel.loadDestinations()
+        gate.open()
+        await opening.value
+
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID])
+        XCTAssertFalse(viewModel.treeRows[0].isExpanded)
+    }
+
+    func testAFailedLevelFoldsBackAndKeepsTheList() async throws {
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")
+        stubMoveSheet(list: [root], failChildren: true)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+        await viewModel.toggle(try XCTUnwrap(viewModel.destinations.first))
+
+        XCTAssertEqual(viewModel.errorKey, .move_error_load)
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID], "the failure does not blank the sheet")
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID])
+        XCTAssertFalse(try XCTUnwrap(viewModel.treeRows.first).isExpanded)
+
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        stubMoveSheet(list: [root], children: [rootID: [child]])
+        await viewModel.retryFailedLoad()
+
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID, subpageID])
+    }
+
+    func testTheMovedPageAndItsDescendantsNeverAppear() async throws {
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 3, path: "0001")
+        let sibling = Self.entry(id: otherRootID, title: "Sibling", depth: 2, path: "00010002")
+        let moving = Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001")
+        let below = Self.entry(id: subpageID, title: "Below", depth: 3, path: "000100010001")
+        stubMoveSheet(
+            list: [root], children: [rootID: [sibling, moving, below]],
+            searches: ["page": [root, sibling, moving, below]])
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "00010001"))
+        await viewModel.loadDestinations()
+        await viewModel.toggle(try XCTUnwrap(viewModel.destinations.first))
+
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID, otherRootID])
+
+        viewModel.query = "page"
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID, otherRootID])
+    }
+
+    func testSearchFindsADeepPageAndMovingUnderItPostsThatPage() async throws {
+        let deep = Self.entry(id: subpageID, title: "Deep page", depth: 3, path: "00020001")
+        stubMoveSheet(
+            list: [Self.entry(id: rootID, title: "Root", depth: 1, path: "0003")],
+            searches: ["deep": [deep]])
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0001"))
+        viewModel.query = "deep"
+        await viewModel.search()
+
+        await viewModel.move(under: try XCTUnwrap(viewModel.searchResults.first))
+
+        XCTAssertTrue(viewModel.didMove)
+        let body = MockURLProtocol.lastRequest.flatMap(bodyData(from:))
+        let json = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
+        XCTAssertEqual(json?["position"], "last-child")
+        XCTAssertEqual(json?["target_document_id"], subpageID.uuidString.lowercased())
+    }
+
+    func testTryAgainRepeatsTheSearchThatFailed() async {
+        stubMoveSheet(list: [], failSearch: true)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0001"))
+        viewModel.query = "deep"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.errorKey, .move_error_load)
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+        XCTAssertFalse(viewModel.isSearchEmpty, "the error already says why")
+
+        let deep = Self.entry(id: subpageID, title: "Deep", depth: 2, path: "0002")
+        stubMoveSheet(list: [], searches: ["deep": [deep]])
+        await viewModel.retryFailedLoad()
+
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [subpageID])
+    }
+
+    func testTryAgainRepeatsTheDestinationLoadThatFailed() async {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0001"))
+        await viewModel.loadDestinations()
+        XCTAssertEqual(viewModel.errorKey, .move_error_load)
+
+        stubMoveSheet(list: [Self.entry(id: rootID, title: "Root", depth: 1, path: "0002")])
+        await viewModel.retryFailedLoad()
+
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+    }
+
+    func testALateAnswerForAnOlderQueryIsDropped() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let oldPage = Self.page([Self.entry(id: rootID, title: "Old", depth: 2, path: "0002")])
+        let newPage = Self.page([Self.entry(id: otherRootID, title: "New", depth: 2, path: "0003")])
+        MockURLProtocol.stubHandler = { request in
+            let url = request.url?.absoluteString ?? ""
+            if url.contains("q=old") {
+                return .init(statusCode: 200, headers: [:], body: oldPage, error: nil, releasedBy: gate)
+            }
+            return .init(statusCode: 200, headers: [:], body: newPage, error: nil)
+        }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0001"))
+        viewModel.query = "old"
+        let first = Task { await viewModel.search() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+
+        viewModel.query = "new"
+        await viewModel.search()
+        gate.open()
+        await first.value
+
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [otherRootID])
+    }
+
+    func testClearingTheSearchRestoresTheUnfoldedTree() async throws {
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        stubMoveSheet(list: [root], children: [rootID: [child]])
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+        await viewModel.toggle(try XCTUnwrap(viewModel.destinations.first))
+        let opened = viewModel.treeRows
+
+        viewModel.query = "zzz"
+        await viewModel.search()
+        XCTAssertTrue(viewModel.isSearchEmpty)
+        XCTAssertTrue(viewModel.treeRows == opened, "the tree stays put while the field is in use")
+
+        viewModel.query = "  "
+        await viewModel.search()
+
+        XCTAssertFalse(viewModel.isFiltering)
+        XCTAssertEqual(viewModel.treeRows, opened)
+    }
+
+    func testAPageThatCannotTakeAChildButHasChildrenCanBeOpenedButNotChosen() async throws {
+        let blocked = Self.entry(
+            id: rootID, title: "Blocked", depth: 1, abilities: #"{"children_create": false}"#, numchild: 1,
+            path: "0001")
+        let open = Self.entry(
+            id: otherRootID, title: "Open", depth: 1, abilities: #"{"children_create": true}"#, path: "0002")
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        stubMoveSheet(
+            list: [blocked, open], children: [rootID: [child]], searches: ["page": [blocked, open]])
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID, otherRootID])
+        XCTAssertFalse(viewModel.canChoose(try XCTUnwrap(viewModel.destinations.first)))
+        XCTAssertTrue(viewModel.canChoose(viewModel.destinations[1]))
+
+        await viewModel.toggle(viewModel.destinations[0])
+
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID, subpageID, otherRootID])
+        XCTAssertFalse(viewModel.canChoose(viewModel.destinations[0]))
+        XCTAssertTrue(viewModel.canChoose(try XCTUnwrap(viewModel.treeRows.dropFirst().first?.document)))
+
+        viewModel.query = "page"
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [otherRootID], "search only offers a page that can be chosen")
+    }
+
+    func testASearchWaitsOutTheDebounceBeforeAsking() async {
+        let gate = SleepGate()
+        let log = RequestRecorder()
+        stubMoveSheet(list: [], searches: ["q": []], log: log)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "0001"),
+            sleep: { try await gate.sleep($0) })
+        viewModel.query = "q"
+        let task = Task { await viewModel.search() }
+        await waitUntil { gate.pendingCount == 1 }
+
+        XCTAssertEqual(gate.durations, [.milliseconds(300)])
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/search/"), 0)
+
+        gate.releaseNext()
+        await task.value
+
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: "/search/"), 1)
+    }
+
+    /// No row: the path and the depth come from one document read, and a descendant of that path
+    /// is not a place this page can move to.
+    func testAMissingRowLearnsItsPathFromTheDocumentAndDropsDescendants() async {
+        let log = RequestRecorder()
+        let moving = Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001")
+        let below = Self.entry(id: subpageID, title: "Below", depth: 3, path: "000100010001")
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, path: "0002")
+        stubMoveSheet(list: [root], searches: ["q": [below, root]], documentBody: moving, log: log)
+        let viewModel = makeViewModel(makeEnvironment())
+        await viewModel.loadDestinations()
+
+        XCTAssertTrue(viewModel.offersHome)
+        XCTAssertEqual(log.count(ofMethod: "GET", urlContaining: documentID.uuidString.lowercased()), 1)
+
+        viewModel.query = "q"
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID])
+    }
+
+    /// A row from a search made before an earlier move still says where the page used to be.
+    func testARowFromBeforeAnEarlierMoveTakesThePagesPlaceFromTheServer() async {
+        let moved = Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001")
+        let below = Self.entry(id: subpageID, title: "Below", depth: 3, path: "000100010001")
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, path: "0001")
+        stubMoveSheet(list: [root], searches: ["q": [below, root]], documentBody: moved)
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 1, path: "0009"))
+        await viewModel.loadDestinations()
+        XCTAssertTrue(viewModel.offersHome, "it is a subpage now")
+
+        viewModel.query = "q"
+        await viewModel.search()
+        XCTAssertEqual(viewModel.searchResults.map(\.id), [rootID])
+    }
+
+    /// The end row asks once as it becomes ready, and a load in flight turns it away: it must not
+    /// look ready while the moved page itself is still being read.
+    func testTheNextPageIsNotOfferedUntilTheMovedPageHasBeenRead() async {
+        let gate = MockURLProtocol.ResponseGate()
+        let moving = Data(Self.entry(id: documentID, title: "Moving", depth: 2, path: "00010001").utf8)
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, path: "0001")
+        let list = Data(
+            """
+            {"count": 40, "next": "https://docs.example.org/api/v1.0/documents/?page=2", "previous": null,
+            "results": [\(root)]}
+            """.utf8)
+        let readsMoved = documentID.uuidString.lowercased()
+        MockURLProtocol.stubHandler = { request in
+            if request.url?.absoluteString.contains(readsMoved) == true {
+                return .init(statusCode: 200, headers: [:], body: moving, error: nil, releasedBy: gate)
+            }
+            return .init(statusCode: 200, headers: [:], body: list, error: nil)
+        }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 2, path: "00010001"))
+        let load = Task { await viewModel.loadDestinations() }
+        await waitUntil { MockURLProtocol.deferredDeliveryCount >= 1 }
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+        XCTAssertNotEqual(viewModel.loadMoreState, .idle)
+        gate.open()
+        await load.value
+        XCTAssertEqual(viewModel.loadMoreState, .idle)
+    }
+
+    func testClearingAFailedSearchKeepsTheErrorOfAFailedList() async {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 500, headers: [:], body: Data(), error: nil) }
+        let viewModel = makeViewModel(
+            makeEnvironment(), row: document(id: documentID, title: "Moving", depth: 1, path: "0001"))
+        await viewModel.loadDestinations()
+        viewModel.query = "deep"
+        await viewModel.search()
+        viewModel.query = ""
+        await viewModel.search()
+
+        XCTAssertEqual(viewModel.errorKey, .move_error_load)
+        XCTAssertFalse(viewModel.isEmpty)
+
+        stubMoveSheet(list: [Self.entry(id: rootID, title: "Root", depth: 1, path: "0002")])
+        await viewModel.retryFailedLoad()
+        XCTAssertNil(viewModel.errorKey)
+        XCTAssertEqual(viewModel.destinations.map(\.id), [rootID])
+    }
+
+    func testOfflineSendsNothing() async {
+        let log = RequestRecorder()
+        let root = Self.entry(id: rootID, title: "Root", depth: 1, numchild: 1, path: "0001")
+        let child = Self.entry(id: subpageID, title: "Child", depth: 2, path: "00010001")
+        stubMoveSheet(list: [root], children: [rootID: [child]], searches: ["notes": [child]], log: log)
+        let env = makeEnvironment()
+        let viewModel = makeViewModel(
+            env, row: document(id: documentID, title: "Moving", depth: 2, path: "0009"))
+        await viewModel.loadDestinations()
+        let gets = log.count(ofMethod: "GET")
+        env.defaults.set(true, forKey: "schrift.workOffline")
+
+        await viewModel.toggle(viewModel.destinations[0])
+        viewModel.query = "notes"
+        await viewModel.search()
+
+        XCTAssertEqual(log.count(ofMethod: "GET"), gets, "opening a level and searching stay on device")
+        XCTAssertEqual(viewModel.treeRows.map(\.document.id), [rootID])
+        XCTAssertTrue(viewModel.searchResults.isEmpty)
+
+        let localEnv = makeEnvironment()
+        localEnv.defaults.set(true, forKey: "schrift.workOffline")
+        let match = localEnv.coordinator.createLocalDocument(
+            title: "Café notes", parentID: nil, ownerUserID: ownerID)
+        _ = localEnv.coordinator.createLocalDocument(title: "Budget", parentID: nil, ownerUserID: ownerID)
+        let moving = localEnv.coordinator.createLocalDocument(
+            title: "Moving", parentID: nil, ownerUserID: ownerID)
+        let localLog = RequestRecorder()
+        MockURLProtocol.stubHandler = { request in
+            localLog.record(request)
+            return .init(statusCode: 500, headers: [:], body: Data(), error: nil)
+        }
+        let localModel = makeViewModel(localEnv, documentID: moving.id, row: moving)
+        await localModel.loadDestinations()
+        localModel.query = "CAFE"
+        await localModel.search()
+
+        XCTAssertEqual(localLog.count(ofMethod: "GET"), 0)
+        XCTAssertEqual(localModel.visibleLocalDestinations.map(\.id), [match.id])
     }
 }

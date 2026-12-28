@@ -110,6 +110,8 @@ extension View {
 /// contract, and they reuse the Options sheet's own keys so the two routes to the same verb
 /// read identically.
 ///
+/// `pageActions` are the menu-only Copy link and Duplicate (`documentRowPageActions`).
+///
 /// `offersDelete` is the caller's own veto, narrower than `abilities`: the Pages drawer draws the
 /// open page and its ancestors as rows, and a deletion started from a gesture inside one of them
 /// would take the presenter down mid-interaction. Delete is otherwise offered exactly as
@@ -122,6 +124,7 @@ func documentRowSwipeActions(
     offersPin: Bool,
     offersDelete: Bool = true,
     abilities: DocumentAbilities?,
+    pageActions: [SwipeRevealAction] = [],
     keepLabel: String,
     pinLabel: String,
     unpinLabel: String,
@@ -144,6 +147,7 @@ func documentRowSwipeActions(
                 id: "pin", icon: .push_pin, label: isFavorite ? unpinLabel : pinLabel,
                 role: .neutral, handler: onTogglePin))
     }
+    actions += pageActions
     // `account_tree` rather than Material's own `drive_file_move`: the bundled font is a
     // subset of the glyphs the app uses, so a new icon means re-subsetting and committing the
     // binary — deliberately left as a follow-up rather than blocking the feature on it. The

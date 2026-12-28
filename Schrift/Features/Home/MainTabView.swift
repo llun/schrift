@@ -290,7 +290,7 @@ struct MainTabView: View {
             CompactNavigationStack(path: $docsPath) {
                 DocumentListView(
                     viewModel: viewModel,
-                    serverHost: serverHost,
+                    serverHost: serverHost, serverOrigin: serverOrigin,
                     onSelect: { docsPath.append(.document(DocumentEditorRoute(document: $0))) },
                     onSearchTap: { docsPath.append(.search) },
                     onNewDocument: createDocument,
@@ -300,7 +300,7 @@ struct MainTabView: View {
                     switch route {
                     case .search:
                         SearchScreen(
-                            viewModel: searchViewModel, serverHost: serverHost,
+                            viewModel: searchViewModel, serverHost: serverHost, serverOrigin: serverOrigin,
                             signInGeneration: signInGeneration,
                             onOpenDocument: {
                                 docsPath.append(
@@ -343,7 +343,8 @@ struct MainTabView: View {
         } else {
             CompactNavigationStack(path: $sharedPath) {
                 SharedScreen(
-                    viewModel: sharedViewModel, serverHost: serverHost, signInGeneration: signInGeneration,
+                    viewModel: sharedViewModel, serverHost: serverHost, serverOrigin: serverOrigin,
+                    signInGeneration: signInGeneration,
                     onOpenDocument: { sharedPath.append(DocumentEditorRoute(document: $0)) }
                 )
                 .navigationDestination(for: DocumentEditorRoute.self) { route in

@@ -32,7 +32,7 @@ struct MoveDocumentSheet: View {
     }
 }
 
-/// Pick where a document should live: the top level, or any top-level document to file it under.
+/// Pick where a document should live: the top level, or any page that can take a child.
 ///
 /// A flat, boxless list under the shared `SheetHeader`, like every other list-bearing sheet
 /// here — no card, no dividers, structure from an eyebrow label and spacing.
@@ -42,6 +42,8 @@ struct MoveDocumentSheet: View {
 /// with it, and moving it back is the same two taps.
 struct MoveDocumentSheetView: View {
     @Environment(\.docsTheme) private var theme
+    /// The rows' icon column, scaled with the text as `ListRow`'s is.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     @Bindable var viewModel: MoveDocumentViewModel
     /// Called once the move has landed, so the presenter can close whatever it was presented
     /// from. The lists themselves are updated by the coordinator's announcement, not here.
@@ -73,7 +75,7 @@ struct MoveDocumentSheetView: View {
                     // picking another destination, which the list below still offers.
                     if errorKey == .move_error_load {
                         DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
-                            Task { await viewModel.loadDestinations() }
+                            Task { await viewModel.retryFailedLoad() }
                         }
                     }
                 }
@@ -81,43 +83,68 @@ struct MoveDocumentSheetView: View {
                 .padding(.bottom, DocsSpacing.spaceXS)
             }
 
+            SearchField(text: $viewModel.query, placeholder: loc[.move_search])
+                .padding(.horizontal, DocsSpacing.gutter)
+                .padding(.bottom, DocsSpacing.spaceXS)
+
             ScrollView {
                 VStack(spacing: 0) {
                     // A spinner while a load is in flight or a move is being sent —
                     // the body renders before `.task` runs, so without it the empty state
                     // flashes on every open, and an in-flight move would otherwise read as a
                     // frozen sheet.
-                    if !viewModel.hasLoaded || viewModel.isLoading || viewModel.isMoving {
+                    if !viewModel.hasLoaded || viewModel.isLoading || viewModel.isMoving || viewModel.isSearchLoading {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .padding(.top, DocsSpacing.spaceMD)
                     }
 
-                    if viewModel.offersHome {
+                    if viewModel.offersHome && !viewModel.isFiltering {
                         ListRow(
                             icon: .description, title: loc[.move_home],
                             action: { Task { await run { await viewModel.moveToHome() } } })
                     }
 
-                    if !viewModel.destinations.isEmpty || !viewModel.localDestinations.isEmpty {
-                        sectionLabel(loc[.move_destinations])
+                    if showsPagesSection {
+                        sectionLabel(loc[.pages_title])
                     }
 
-                    ForEach(viewModel.localDestinations) { destination in
-                        destinationRow(destination)
-                    }
-                    ForEach(viewModel.destinations) { destination in
-                        destinationRow(destination)
+                    if viewModel.isFiltering {
+                        ForEach(viewModel.visibleLocalDestinations) { destination in
+                            pageRow(destination, depth: 0, hasChildren: false, isExpanded: false)
+                        }
+                        ForEach(viewModel.searchResults) { destination in
+                            pageRow(destination, depth: 0, hasChildren: false, isExpanded: false)
+                        }
+                    } else {
+                        ForEach(viewModel.localDestinations) { destination in
+                            pageRow(destination, depth: 0, hasChildren: false, isExpanded: false)
+                        }
+                        ForEach(viewModel.treeRows) { row in
+                            pageRow(
+                                row.document, depth: row.depth, hasChildren: row.hasChildren,
+                                isExpanded: row.isExpanded)
+                        }
                     }
 
-                    // There are more documents than this page: the roots among them are
-                    // destinations too, so the list asks for the next page as its end scrolls in.
-                    LoadMoreFooter(state: viewModel.loadMoreState) {
-                        Task { await viewModel.loadMoreDestinations() }
+                    // Roots past this page are destinations too. Search is one page (see `search`).
+                    if !viewModel.isFiltering {
+                        LoadMoreFooter(state: viewModel.loadMoreState) {
+                            Task { await viewModel.loadMoreDestinations() }
+                        }
                     }
 
-                    if viewModel.isEmpty {
+                    if viewModel.isEmpty && !viewModel.isFiltering {
                         Text(loc[.move_empty])
+                            .font(DocsFont.footnote)
+                            .foregroundStyle(theme.colors.textTertiary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, DocsSpacing.gutter)
+                            .padding(.top, DocsSpacing.spaceSM)
+                    }
+
+                    if viewModel.isSearchEmpty {
+                        Text(loc[.search_empty_title])
                             .font(DocsFont.footnote)
                             .foregroundStyle(theme.colors.textTertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -133,16 +160,91 @@ struct MoveDocumentSheetView: View {
         }
         .background(theme.colors.surfacePage)
         .presentationBackground(theme.colors.surfacePage)
-        .task { await viewModel.loadDestinations() }
+        .task {
+            // The page's own Options keeps this model between openings.
+            viewModel.query = ""
+            await viewModel.loadDestinations()
+        }
+        .task(id: viewModel.query) { await viewModel.search() }
     }
 
-    private func destinationRow(_ destination: Document) -> some View {
-        let parts = docRowTitleParts(destination.title, loc: loc)
-        return ListRow(
-            icon: .description,
-            emoji: parts.emoji,
-            title: parts.title,
-            action: { Task { await run { await viewModel.move(under: destination) } } })
+    private var showsPagesSection: Bool {
+        if viewModel.isFiltering {
+            return !viewModel.visibleLocalDestinations.isEmpty || !viewModel.searchResults.isEmpty
+        }
+        return !viewModel.localDestinations.isEmpty || !viewModel.destinations.isEmpty
+    }
+
+    /// The chevron is its own button, beside the row's, so opening a branch is not the move.
+    /// A page that cannot take a child stays dimmed and refuses the tap; its chevron still opens.
+    private func pageRow(_ document: Document, depth: Int, hasChildren: Bool, isExpanded: Bool) -> some View {
+        let parts = docRowTitleParts(document.title, loc: loc)
+        let choosable = viewModel.canChoose(document)
+        return HStack(spacing: DocsSpacing.space3xs) {
+            disclosure(document, hasChildren: hasChildren, isExpanded: isExpanded, title: parts.title)
+            Button {
+                Task { await run { await viewModel.move(under: document) } }
+            } label: {
+                HStack(spacing: DocsSpacing.spaceSM) {
+                    if let emoji = parts.emoji {
+                        Text(emoji)
+                            .font(.system(size: iconWidth * 0.9))
+                            .foregroundStyle(choosable ? theme.colors.textPrimary : theme.colors.textTertiary)
+                            .frame(width: iconWidth)
+                    } else {
+                        MaterialSymbol(.description, size: 24)
+                            .foregroundStyle(choosable ? theme.colors.textSecondary : theme.colors.textTertiary)
+                            .frame(width: iconWidth)
+                    }
+                    Text(parts.title)
+                        .font(DocsFont.body)
+                        .foregroundStyle(choosable ? theme.colors.textPrimary : theme.colors.textTertiary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .padding(.trailing, DocsSpacing.gutter)
+                .frame(maxWidth: .infinity, minHeight: DocsSpacing.rowMinHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!choosable)
+            .accessibilityLabel(parts.title)
+        }
+        .padding(.leading, DocsSpacing.gutter + CGFloat(depth) * PagesTreeLayout.indentPerLevel)
+    }
+
+    @ViewBuilder
+    private func disclosure(_ document: Document, hasChildren: Bool, isExpanded: Bool, title: String) -> some View {
+        if hasChildren {
+            let actionLabel = loc[isExpanded ? .pages_collapse : .pages_expand]
+            let disclosureLabel = pagesDisclosureAccessibilityLabel(
+                isExpanded: isExpanded, title: title, expandLabel: loc[.pages_expand],
+                collapseLabel: loc[.pages_collapse])
+            Button {
+                Task { await viewModel.toggle(document) }
+            } label: {
+                Group {
+                    if viewModel.loading.contains(document.id) && !isExpanded {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        MaterialSymbol(.chevron_right, size: 18)
+                            .foregroundStyle(theme.colors.textTertiary)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    }
+                }
+                .frame(width: 22, height: 22)
+                .frame(width: PagesTreeLayout.disclosureWidth, height: DocsSpacing.rowMinHeight)
+                .clipShape(Circle())
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(disclosureLabel)
+            .accessibilityInputLabels(disclosureLabel == actionLabel ? [actionLabel] : [actionLabel, disclosureLabel])
+        } else {
+            // Same width as the chevron, so a leaf's title lines up with its siblings'.
+            Color.clear.frame(width: PagesTreeLayout.disclosureWidth, height: 22)
+        }
     }
 
     /// The uppercase eyebrow that gives a sheet's list its structure, since a sheet never

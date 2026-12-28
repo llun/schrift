@@ -304,6 +304,22 @@ final class DocumentSaveCoordinator {
     /// Test seam: that the pruning really prunes.
     var listsOutdatedObserverCountForTesting: Int { listsOutdatedObservers.count }
 
+    /// How each page on screen hands over edits it still holds, for a copy started outside its editor.
+    /// The owner is the screen's own object: the same page can be open in two, and one closing must
+    /// not take the other's away.
+    private var openEditorFlushes: [UUID: (owner: ObjectIdentifier, flush: @MainActor () -> Void)] = [:]
+
+    func registerOpenEditor(_ documentID: UUID, owner: AnyObject, flush: @escaping @MainActor () -> Void) {
+        openEditorFlushes[documentID] = (ObjectIdentifier(owner), flush)
+    }
+
+    func unregisterOpenEditor(_ documentID: UUID, owner: AnyObject) {
+        guard openEditorFlushes[documentID]?.owner == ObjectIdentifier(owner) else { return }
+        openEditorFlushes[documentID] = nil
+    }
+
+    func flushOpenEditor(_ documentID: UUID) { openEditorFlushes[documentID]?.flush() }
+
     func announceListsOutdatedByLandedSave() {
         listsOutdatedObservers = listsOutdatedObservers.filter { $0.value.owner != nil }
         // A snapshot: a handler may re-enter this coordinator, and one that registered or dropped

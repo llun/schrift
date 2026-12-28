@@ -43,7 +43,8 @@ final class SearchScreenNavigationTests: XCTestCase {
                     .navigationTitle(loc[.home_title])
                     .navigationDestination(for: HomeRoute.self) { _ in
                         SearchScreen(
-                            viewModel: viewModel, serverHost: "docs.example.org", signInGeneration: 0
+                            viewModel: viewModel, serverHost: "docs.example.org",
+                            serverOrigin: "https://docs.example.org", signInGeneration: 0
                         ) { document in
                             navigation.path.append(DocumentEditorRoute(document: document))
                         }

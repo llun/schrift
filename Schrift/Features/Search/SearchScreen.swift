@@ -6,6 +6,7 @@ struct SearchScreen: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: SearchViewModel
     let serverHost: String
+    let serverOrigin: String
     /// `SessionStore.signInGeneration`: a re-login, which may be another account, searches again
     /// and reads the device's documents afresh. Required, not defaulted — see
     /// `ProfileScreen.signInGeneration`.
@@ -20,6 +21,7 @@ struct SearchScreen: View {
     @State private var documentPendingDeleteConfirmation: Document?
     /// The row whose Move was tapped, presenting the destination picker.
     @State private var documentPendingMove: Document?
+    @State private var pageActions = DocumentRowPageActions()
 
     private var trimmedQuery: String {
         viewModel.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -66,6 +68,7 @@ struct SearchScreen: View {
         ) { document in
             Task { await viewModel.deleteDocument(document) }
         }
+        .documentRowPageActions(pageActions, saveCoordinator: viewModel.saveCoordinator, onOpen: onOpenDocument)
         .sheet(item: $documentPendingMove) { document in
             MoveDocumentSheet(
                 client: viewModel.client, document: document,
@@ -279,6 +282,12 @@ struct SearchScreen: View {
             isFavorite: document.isFavorite,
             offersPin: true,
             abilities: document.abilities,
+            pageActions: pageActions.menu(
+                for: document, client: viewModel.client, serverOrigin: serverOrigin,
+                saveCoordinator: viewModel.saveCoordinator, signedInUser: viewModel.signedInUser,
+                availability: viewModel.availability,
+                hasServerSubpages: document.numchild > 0
+                    || viewModel.saveCoordinator?.hasReceivedSubpages(document.id) == true, loc: loc),
             keepLabel: loc[.pending_delete_undo],
             pinLabel: loc[.options_pin],
             unpinLabel: loc[.options_unpin],
@@ -487,7 +496,7 @@ private struct FlowLayout: Layout {
 #Preview {
     SearchScreen(
         viewModel: SearchViewModel(client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!)),
-        serverHost: "docs.llun.dev",
+        serverHost: "docs.llun.dev", serverOrigin: "https://docs.llun.dev",
         signInGeneration: 0,
         onOpenDocument: { _ in }
     )

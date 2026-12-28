@@ -260,7 +260,7 @@ struct HomeSplitView: View {
     private var documentList: some View {
         DocumentListView(
             viewModel: viewModel,
-            serverHost: serverHost,
+            serverHost: serverHost, serverOrigin: serverOrigin,
             // The list shows search results while its field has text.
             onSelect: { open(DocumentEditorRoute(document: $0, searchQuery: viewModel.searchQuery)) },
             // Creation is owned here, not passed in: a split view opens a
@@ -281,7 +281,7 @@ struct HomeSplitView: View {
     @ViewBuilder
     private func sharedList(_ sharedViewModel: SharedViewModel) -> some View {
         SharedScreen(
-            viewModel: sharedViewModel, serverHost: serverHost,
+            viewModel: sharedViewModel, serverHost: serverHost, serverOrigin: serverOrigin,
             signInGeneration: signInGeneration,
             onOpenDocument: { open(DocumentEditorRoute(document: $0)) },
             selectedDocumentID: selectedRoute?.document.id,
