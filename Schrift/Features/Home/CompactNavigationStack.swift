@@ -11,8 +11,7 @@ struct CompactNavigationStack<Route: Hashable, Root: View>: View {
     @State private var hasAppeared = false
 
     var body: some View {
-        // Constant, not gated in a closure: a stack that has not appeared must not write its empty
-        // path back over the open page.
+        // Constant: a stack that has not appeared must not write its empty path back over the open page.
         NavigationStack(path: hasAppeared ? $path : .constant([])) {
             root.background { DidAppear { hasAppeared = true } }
         }
