@@ -196,10 +196,11 @@ final class DocumentHistoryTests: XCTestCase {
     }
 
     func testBackAndForwardShowWhereThePageHasRoomForThem() {
-        XCTAssertTrue(showsDocumentHistory(isMac: true, isPad: false, isUnfolded: false))
-        XCTAssertTrue(showsDocumentHistory(isMac: false, isPad: true, isUnfolded: false))
-        XCTAssertTrue(showsDocumentHistory(isMac: false, isPad: false, isUnfolded: true), "an unfolded iPhone Duo")
+        XCTAssertTrue(showsDocumentHistory(isMac: true, isPad: false, hasRegularHeight: false))
+        XCTAssertTrue(showsDocumentHistory(isMac: false, isPad: true, hasRegularHeight: false))
+        XCTAssertTrue(
+            showsDocumentHistory(isMac: false, isPad: false, hasRegularHeight: true), "an unfolded iPhone Duo")
         XCTAssertFalse(
-            showsDocumentHistory(isMac: false, isPad: false, isUnfolded: false), "a large iPhone in landscape")
+            showsDocumentHistory(isMac: false, isPad: false, hasRegularHeight: false), "a large iPhone in landscape")
     }
 }

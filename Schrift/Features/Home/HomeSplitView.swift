@@ -60,8 +60,8 @@ struct HomeSplitView: View {
     @State private var restoredDocumentID: UUID?
     /// Unfolding an iPhone Duo mid-edit loses the page's toolbar too (`CompactNavigationStack`).
     @State private var hasAppeared = false
-    /// Unfolded, the iPhone Duo has the room for Back and Forward that a large iPhone in landscape lacks.
-    @State private var isUnfolded = false
+    /// Regular on an unfolded iPhone Duo, compact on a large iPhone in landscape.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -228,7 +228,8 @@ struct HomeSplitView: View {
     /// landscape also gets this split view, but keeps the phone's own navigation.
     private var showsHistory: Bool {
         showsDocumentHistory(
-            isMac: DocsPlatform.isMac, isPad: UIDevice.current.userInterfaceIdiom == .pad, isUnfolded: isUnfolded)
+            isMac: DocsPlatform.isMac, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+            hasRegularHeight: verticalSizeClass == .regular)
     }
 
     private var historyBackCommand: (() -> Void)? {
@@ -251,7 +252,6 @@ struct HomeSplitView: View {
         // and around the floating sidebar. Left alone it is the system
         // background, which matched only White's light page colour.
         .background(theme.colors.surfacePage.ignoresSafeArea())
-        .foldAware { isUnfolded = $0 != nil }
         // The View menu's ⌃⌘S, which drives the same state as the title bar's toggle above.
         .focusedSceneValue(\.toggleSidebar, toggleSidebar)
     }
@@ -463,7 +463,9 @@ struct HomeSplitView: View {
 }
 
 /// Whether the split view carries Back and Forward (`HomeSplitView.showsHistory`).
-func showsDocumentHistory(isMac: Bool, isPad: Bool, isUnfolded: Bool) -> Bool { isMac || isPad || isUnfolded }
+func showsDocumentHistory(isMac: Bool, isPad: Bool, hasRegularHeight: Bool) -> Bool {
+    isMac || isPad || hasRegularHeight
+}
 
 /// The iPad's sidebar follows the page beside it: shown while no document is open, handed back to
 /// the system when one opens, and otherwise left as the user has it (nil).
