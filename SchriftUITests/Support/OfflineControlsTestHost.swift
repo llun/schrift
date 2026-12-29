@@ -260,9 +260,9 @@ private final class OfflineFixtureProtocol: URLProtocol, @unchecked Sendable {
                 """.utf8)
         } else if path.contains("children") {
             body = Data("{\"count\":0,\"results\":[]}".utf8)
-        } else if path.contains("versions") {
+        } else if path.contains("/collaboration/activity/") {
             body = Data(
-                "{\"versions\":[{\"version_id\":\"v1\",\"last_modified\":\"2026-01-15T10:30:00Z\",\"is_current\":true}]}"
+                "{\"activity\":[{\"from\":1768472940000,\"to\":1768473000000,\"by\":\"u1\"}]}"
                     .utf8)
         } else if path.contains("users/me") {
             body = Data(
