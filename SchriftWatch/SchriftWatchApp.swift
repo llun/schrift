@@ -129,7 +129,7 @@ private struct WatchDocumentRow: View {
 enum WatchPalette {
     static let canvas = Color.black
     static let tileFill = Color(hex: 0x2C2C50)
-    /// A code block's platter: `DocsColorHexDark.surfaceMuted`.
+    /// The platter of a code block and of a table row's card: `DocsColorHexDark.surfaceMuted`.
     static let platter = Color(hex: 0x2A2A34)
     static let glyph = Color(hex: 0x8184FC)
     static let title = Color.white

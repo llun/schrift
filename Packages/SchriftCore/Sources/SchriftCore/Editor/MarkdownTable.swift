@@ -36,7 +36,12 @@ public struct MarkdownTable: Equatable {
 /// row containing an unescaped `|`. Leading prose, a trailing paragraph line
 /// or an indented line (four spaces is code in CommonMark) all decline.
 public func parseMarkdownTable(_ text: String) -> MarkdownTable? {
-    let lines = text.components(separatedBy: "\n")
+    parseMarkdownTable(rows: text.components(separatedBy: "\n"))
+}
+
+/// The same over lines already split into rows, for a caller that joins a row
+/// whose cell holds a line break.
+func parseMarkdownTable(rows lines: [String]) -> MarkdownTable? {
     guard lines.count >= 2, lines.allSatisfy({ !$0.hasPrefix("    ") && !$0.hasPrefix("\t") }) else { return nil }
 
     guard let header = tableRowCells(lines[0]), let delimiter = tableRowCells(lines[1]),

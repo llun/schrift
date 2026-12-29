@@ -112,9 +112,19 @@ final class WatchReaderTests: XCTestCase {
     }
 
     func testTextThatOnlyLooksLikeATableStaysAsItIs() {
-        for text in ["a | b\nc | d", "| a | b |\n| --- |", "a\n| --- |\nb", "| a | b |"] {
-            XCTAssertFalse(lines(text).contains { if case .tableRow = $0.kind { true } else { false } }, text)
+        for text in [
+            "a | b\nc | d", "| a | b |\n| --- |", "a\n| --- |\nb",
+            "| a | b |\n| --- | --- |\n| 1 | 2 |\nafterwards", "| a | b |\n| --- | --- |\n| 1 | 2\nafterwards",
+            "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
+        ] {
+            XCTAssertEqual(lines(text).map(\.kind), [.unknown], text)
+            XCTAssertEqual(lines(text).map(\.text), [text])
         }
+    }
+
+    func testTableRowsMayLeaveOutTheOuterPipes() {
+        XCTAssertEqual(cards("| a | b\n| --- | ---\n| 1 | 2"), [["1", "b=2"]])
+        XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2"), [["1", "b=2"]])
     }
 
     func testEmptyMarkdownHasNoLines() {

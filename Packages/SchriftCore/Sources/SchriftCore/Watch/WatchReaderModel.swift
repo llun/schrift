@@ -110,7 +110,7 @@ public struct WatchTableField: Equatable, Sendable {
 public func watchReaderLines(_ blocks: [EditorBlock], labels: WatchReaderLabels) -> [WatchReaderLine] {
     let numbers = numberedIndices(in: blocks)
     return blocks.enumerated().flatMap { index, block in
-        if case .unknown = block.kind, let table = watchTableRows(block.text) {
+        if case .unknown = block.kind, let table = watchTable(block.text) {
             return tableLines(table)
         }
         let line = readerLine(for: block, number: numbers[index], labels: labels)
@@ -122,56 +122,32 @@ public func watchReaderLines(_ blocks: [EditorBlock], labels: WatchReaderLabels)
     }
 }
 
-/// A table's cells, header row first, when `text` is one Markdown table; nil otherwise.
-/// Docs exports a line break in a cell as a real newline, so in a table whose rows open
-/// with a pipe, a line that does not open with one carries on the row above it.
-private func watchTableRows(_ text: String) -> [[String]]? {
+/// `text` as a table, read as the iPhone's page reads one (`parseMarkdownTable`), with
+/// one addition: Docs exports a line break in a cell as a real newline, which leaves
+/// the row without its closing pipe, so the lines up to that pipe are one row.
+private func watchTable(_ text: String) -> MarkdownTable? {
+    func isOpen(_ row: String) -> Bool {
+        row.hasPrefix("|") && (!row.hasSuffix("|") || row.hasSuffix("\\|"))
+    }
     var rows: [String] = []
-    for line in text.components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
-        if let first = rows.first, first.hasPrefix("|"), !line.hasPrefix("|") {
-            rows[rows.count - 1] += "\n" + line
+    var joined: Set<Int> = []
+    for line in text.components(separatedBy: "\n") {
+        if let last = rows.last, isOpen(last), !line.hasPrefix("|") {
+            rows[rows.count - 1] = last + "\n" + line
+            joined.insert(rows.count - 1)
         } else {
             rows.append(line)
         }
     }
-    guard rows.count >= 2, rows[0].contains("|"), rows[1].contains("|") else { return nil }
-    let header = tableCells(rows[0])
-    let delimiters = tableCells(rows[1])
-    guard
-        delimiters.count == header.count,
-        delimiters.allSatisfy({ $0.range(of: "^:?-+:?$", options: .regularExpression) != nil })
-    else { return nil }
-    return [header] + rows.dropFirst(2).map(tableCells)
-}
-
-/// The trimmed cells of one table row. `\|` is a pipe inside a cell; every other
-/// escape stays for the inline Markdown parser.
-private func tableCells(_ row: String) -> [String] {
-    var cells = [""]
-    var isEscaped = false
-    for character in row {
-        if isEscaped {
-            cells[cells.count - 1] += character == "|" ? "|" : "\\" + String(character)
-            isEscaped = false
-        } else if character == "\\" {
-            isEscaped = true
-        } else if character == "|" {
-            cells.append("")
-        } else {
-            cells[cells.count - 1].append(character)
-        }
-    }
-    if isEscaped { cells[cells.count - 1] += "\\" }
-    if row.hasPrefix("|") { cells.removeFirst() }
-    if cells.count > 1, cells.last == "" { cells.removeLast() }
-    return cells.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    guard !joined.contains(where: { isOpen(rows[$0]) }) else { return nil }
+    return parseMarkdownTable(rows: rows)
 }
 
 /// One card per row that says something. A table with nothing under its header
 /// shows the header's own cells, so its words are never lost.
-private func tableLines(_ table: [[String]]) -> [WatchReaderLine] {
-    let cards = table.dropFirst().compactMap { tableRowLine($0, header: table[0]) }
-    return cards.isEmpty ? [tableRowLine(table[0], header: [])].compactMap { $0 } : cards
+private func tableLines(_ table: MarkdownTable) -> [WatchReaderLine] {
+    let cards = table.rows.compactMap { tableRowLine($0, header: table.header) }
+    return cards.isEmpty ? [tableRowLine(table.header, header: [])].compactMap { $0 } : cards
 }
 
 private func tableRowLine(_ cells: [String], header: [String]) -> WatchReaderLine? {
