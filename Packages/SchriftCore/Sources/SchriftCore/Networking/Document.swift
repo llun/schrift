@@ -61,10 +61,13 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
     /// owner or an administrator and **not** implied by `update`: an editor may edit a page it
     /// may not move.
     public var move: Bool = false
+    /// May read this document's history: the server gives it only to people it is shared with, not
+    /// to a visitor who has just the link. True until the server says no.
+    public var versionsList: Bool = true
 
     enum CodingKeys: String, CodingKey {
         case update, partialUpdate, destroy, linkConfiguration, accessesManage, accessesCreate, favorite, duplicate,
-            childrenCreate, mention, move
+            childrenCreate, mention, move, versionsList
     }
 
     public init() {}
@@ -91,6 +94,7 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         // A row cached before `move` was read lacks the key; the server grants both to the same
         // owners and admins, so it answers for it until the next fetch.
         move = try container.decodeIfPresent(Bool.self, forKey: .move) ?? accessesManage
+        versionsList = try container.decodeIfPresent(Bool.self, forKey: .versionsList) ?? true
     }
 
     /// `childrenCreate` and `accessesCreate` are written only when they were stated, so a cached
@@ -108,6 +112,7 @@ public struct DocumentAbilities: Codable, Equatable, Hashable, Sendable {
         if statesChildrenCreate { try container.encode(childrenCreate, forKey: .childrenCreate) }
         try container.encode(mention, forKey: .mention)
         try container.encode(move, forKey: .move)
+        try container.encode(versionsList, forKey: .versionsList)
     }
 }
 

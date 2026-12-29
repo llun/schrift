@@ -6,7 +6,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class OptionsPresentations {
-    var isPresentingVersionHistory = false
+    var isPresentingVersionHistory = false {
+        didSet { if !isPresentingVersionHistory { versionHistoryViewModel.close() } }
+    }
     var isPresentingMove = false
     var isConfirmingDelete = false
     /// Only a page with sub-pages asks: one without them is copied on the tap.
@@ -14,7 +16,7 @@ final class OptionsPresentations {
 
     let versionHistoryViewModel: VersionHistoryViewModel
     let moveViewModel: MoveDocumentViewModel
-    let restoreURL: URL?
+    let serverOrigin: String
 
     init(
         client: DocsAPIClient,
@@ -24,9 +26,10 @@ final class OptionsPresentations {
         signedInUser: SignedInUserStore,
         availability: OnlineAvailability
     ) {
-        self.restoreURL = documentShareURL(serverOrigin: serverOrigin, documentID: documentID)
+        self.serverOrigin = serverOrigin
         self.versionHistoryViewModel = VersionHistoryViewModel(
-            client: client, documentID: documentID, availability: availability)
+            client: client, documentID: documentID, saveCoordinator: saveCoordinator,
+            signedInUser: signedInUser, availability: availability)
         // No `row:` — the editor holds an id and a title, not the `Document` a list draws. The
         // move still lands; the destination picks the document up on its next fetch.
         self.moveViewModel = MoveDocumentViewModel(
@@ -46,6 +49,10 @@ struct OptionsPresentationsModifier: ViewModifier {
     let onDeleted: @MainActor (Bool) -> Void
     /// Called after a move lands, so a presenter with its own sheet can close behind it.
     var onMoved: (@MainActor () -> Void)? = nil
+    /// The page's title, for the old version on screen.
+    var title = ""
+    /// Called once the server has put an old version back, so the presenter can close and show it.
+    var onRestored: (@MainActor () -> Void)? = nil
     /// Called with the copy the server made, so the presenter can close and open it.
     var onDuplicated: (@MainActor (Document) -> Void)? = nil
     /// Called when a delete fails, for a presenter with no inline error slot (the Mac menu).
@@ -96,7 +103,13 @@ struct OptionsPresentationsModifier: ViewModifier {
             }
             .sheet(isPresented: isPresentingVersionHistory) {
                 VersionHistorySheetView(
-                    viewModel: presentations.versionHistoryViewModel, restoreURL: presentations.restoreURL
+                    viewModel: presentations.versionHistoryViewModel, title: title,
+                    serverOrigin: presentations.serverOrigin,
+                    canRestore: viewModel.abilities?.update == true && !presentations.versionHistoryViewModel.isReader,
+                    onRestored: {
+                        presentations.isPresentingVersionHistory = false
+                        onRestored?()
+                    }
                 )
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)

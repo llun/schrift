@@ -555,6 +555,8 @@ final class NativeEditorOpen {
         // A writer answer lifts a remembered denial on every route (review R2), the unowned one
         // included: the next headless commit and the live gate may trust the server again.
         if ability?.writer == true, let scope { viewModel.saveCoordinator.clearNativeReader(scope) }
+        // And a reader answer is remembered, as `becomeReader` does: the row may still say writer.
+        if ability?.writer == false, let scope { viewModel.saveCoordinator.noteNativeReader(scope) }
         // A denial a headless media commit learned (review Z2d) is a reader answer here too.
         let denied = scope.map { viewModel.saveCoordinator.isNativeReader($0) } ?? false
         let verified = canUpdate && ability?.writer != false && !denied
@@ -757,6 +759,17 @@ final class NativeEditorOpen {
         close()
         reopenTask = Task { [weak self] in
             await self?.open(viewModel: viewModel, isOffline: isOffline, canUpdate: canUpdate, canMention: canMention)
+        }
+    }
+
+    /// The server put an old version back. A page open for typing merges it in, keeping its cursor;
+    /// one that is only shown is read again.
+    func showRestoredVersion(viewModel: EditorViewModel, isOffline: Bool) {
+        if case .native(let session) = route, session.scope != nil {
+            refreshInBackground(viewModel: viewModel, isOffline: isOffline)
+        } else {
+            reopen(
+                viewModel: viewModel, isOffline: isOffline, canUpdate: rowCanUpdate, canMention: rowCanMention)
         }
     }
 

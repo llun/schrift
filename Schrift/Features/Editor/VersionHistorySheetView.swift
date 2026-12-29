@@ -1,45 +1,58 @@
 import SwiftUI
 
-/// The day and time that tell two versions apart, and that find the same one on the web.
-func versionRowTitle(_ version: DocumentVersion, locale: Locale) -> String {
-    version.lastModified.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))
+/// The versions of one day, newest first.
+struct VersionDay: Equatable, Identifiable {
+    let day: Date
+    let versions: [PageVersion]
+    var id: Date { day }
 }
 
-/// Localized "last modified" caption for a version row, mirroring
-/// `documentRowDate` (`Home/MainTabView.swift`).
-func versionRowDate(_ version: DocumentVersion, locale: Locale) -> String {
-    let formatter = RelativeDateTimeFormatter()
-    formatter.unitsStyle = .abbreviated
-    formatter.locale = locale
-    return formatter.localizedString(for: version.lastModified, relativeTo: Date())
+func versionDays(_ versions: [PageVersion], calendar: Calendar = .current) -> [VersionDay] {
+    Dictionary(grouping: versions) { calendar.startOfDay(for: $0.date) }
+        .map { VersionDay(day: $0.key, versions: $0.value) }
+        .sorted { $0.day > $1.day }
 }
 
-/// Read-only version history (Phase F, tasks F1-F3). There is no in-app
-/// restore: the versions retrieve/restore API can't be verified end-to-end in
-/// this headless environment, and restoring would touch the safety-critical
-/// full-overwrite save path (see `docs/standards/editor-save.md`), so it is deferred
-/// to F4. Older rows are display-only; "Restore on the web" is the one
-/// restore affordance, and it hands off to the web app instead.
+/// "Today", "Yesterday", "December 2", or with the year when it is not this one.
+func versionDayTitle(_ day: Date, locale: Locale, calendar: Calendar = .current, now: Date = Date()) -> String {
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+        calendar.isDate(day, inSameDayAs: now) || calendar.isDate(day, inSameDayAs: yesterday)
+    {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = locale
+        formatter.dateTimeStyle = .named
+        formatter.formattingContext = .beginningOfSentence
+        return formatter.localizedString(from: DateComponents(day: calendar.isDate(day, inSameDayAs: now) ? 0 : -1))
+    }
+    var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.wide).day()
+    if !calendar.isDate(day, equalTo: now, toGranularity: .year) { style = style.year() }
+    return day.formatted(style)
+}
+
+func versionTime(_ version: PageVersion, locale: Locale, calendar: Calendar = .current) -> String {
+    version.date.formatted(
+        Date.FormatStyle(
+            date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+}
+
+/// A page's earlier versions by day. A tap opens one as a clean copy, which can be restored.
 struct VersionHistorySheetView: View {
     @Environment(\.docsTheme) private var theme
     @Bindable var viewModel: VersionHistoryViewModel
-    var restoreURL: URL?
+    /// The page's title now: a title is not part of its history.
+    var title = ""
+    var serverOrigin = ""
+    /// Whether this account may change the page.
+    var canRestore = false
+    var onRestored: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(LocalizationStore.self) private var loc
-    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
-    /// Reference height of the scrolling version list at the default text size;
-    /// scaled so the list keeps showing a comparable number of versions rather
-    /// than shrinking to one row at larger sizes.
-    @ScaledMetric(relativeTo: .body) private var listMaxHeight: CGFloat = 340
 
     var body: some View {
-        // A flat, boxless sheet (handoff `Sheet`): a pinned `SheetHeader` over the
-        // version list drawn directly on the page surface — no `ListSection` card
-        // and no inter-row divider, matching the Options sheet. The version list
-        // is the only scrolling region; the "Restore on the web" row is pinned
-        // below it so it stays reachable.
+        // A flat, boxless sheet (handoff `Sheet`): a pinned `SheetHeader` over the versions,
+        // drawn directly on the page surface.
         VStack(spacing: 0) {
             SheetHeader(title: loc[.versions_title], closeLabel: loc[.common_close], onClose: { dismiss() })
 
@@ -48,13 +61,6 @@ struct VersionHistorySheetView: View {
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.textSecondary)
                     .padding(.horizontal, DocsSpacing.gutter)
-            } else if viewModel.isHistoryOnWebOnly {
-                Text(loc[.versions_web_only])
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, DocsSpacing.gutter)
-                    .padding(.bottom, DocsSpacing.spaceXS)
             } else if let errorKey = viewModel.errorKey {
                 HStack(alignment: .firstTextBaseline, spacing: DocsSpacing.spaceXS) {
                     Text(loc[errorKey])
@@ -62,9 +68,11 @@ struct VersionHistorySheetView: View {
                         .foregroundStyle(theme.colors.danger)
                         .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
                     Spacer(minLength: 0)
-                    // The same load, since nothing else on this sheet repeats it.
-                    DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
-                        Task { await viewModel.load() }
+                    if viewModel.versions.isEmpty {
+                        // The same load, since nothing else on this sheet repeats it.
+                        DocsButton(title: loc[.common_try_again], variant: .secondary, size: .small) {
+                            Task { await viewModel.load() }
+                        }
                     }
                 }
                 .padding(.horizontal, DocsSpacing.gutter)
@@ -72,93 +80,181 @@ struct VersionHistorySheetView: View {
             }
 
             ScrollView {
-                Group {
-                    if viewModel.isLoading {
-                        SkeletonList()
-                    } else if viewModel.versions.isEmpty {
-                        if viewModel.errorKey == nil, !viewModel.isHistoryOnWebOnly,
-                            !viewModel.availability.isOffline
-                        {
-                            Text(loc[.versions_empty])
-                                .font(DocsFont.footnote)
-                                .foregroundStyle(theme.colors.textTertiary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, DocsSpacing.spaceLG)
-                        }
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(viewModel.versions) { version in
-                                versionRow(version)
-                            }
+                if viewModel.isLoading, viewModel.versions.isEmpty {
+                    SkeletonList()
+                } else if viewModel.versions.isEmpty {
+                    if viewModel.errorKey == nil, !viewModel.availability.isOffline {
+                        Text(loc[.versions_empty])
+                            .font(DocsFont.footnote)
+                            .foregroundStyle(theme.colors.textTertiary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, DocsSpacing.spaceLG)
+                    }
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(versionDays(viewModel.versions)) { day in
+                            dayHeader(versionDayTitle(day.day, locale: loc.locale))
+                            ForEach(day.versions) { row($0) }
                         }
                     }
+                    .padding(.bottom, DocsSpacing.spaceBase)
                 }
             }
-            .frame(maxHeight: listMaxHeight)
-
-            if let restoreURL, !viewModel.availability.isOffline {
-                // Sits directly below the scrolling list, not pinned to the sheet
-                // bottom (the filled VStack leaves page surface below it at the
-                // `.large` detent). The bottom padding keeps it off the home
-                // indicator when content fills the detent.
-                ListRow(
-                    icon: .open_in_new,
-                    title: loc[.versions_restore_web],
-                    action: { openURL(restoreURL) }
-                )
-                .padding(.bottom, DocsSpacing.spaceSM)
-            }
         }
-        // Fill the sheet so the flat page surface reaches the edges at the
-        // `.large` detent, rather than the content-sized VStack leaving the
-        // system sheet background showing below the capped list.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.surfacePage)
         .presentationBackground(theme.colors.surfacePage)
         .task(id: viewModel.availability.token) {
             await viewModel.load()
         }
+        .fullScreenCover(item: $viewModel.opened) { opened in
+            VersionPreviewScreen(
+                viewModel: viewModel, opened: opened, title: title, serverOrigin: serverOrigin,
+                canRestore: canRestore, onRestored: onRestored
+            )
+            .environment(loc)
+        }
     }
 
-    private func versionRow(_ version: DocumentVersion) -> some View {
-        HStack(spacing: DocsSpacing.spaceSM) {
-            MaterialSymbol(.schedule, size: 20)
-                .foregroundStyle(theme.colors.textSecondary)
-                .frame(width: iconWidth)
-                .accessibilityHidden(true)
+    private func dayHeader(_ title: String) -> some View {
+        Text(title.uppercased(with: loc.locale))
+            .font(DocsFont.footnote.weight(.semibold))
+            .docsTracking(DocsTypographySpec.footnote, DocsTracking.eyebrow)
+            .foregroundStyle(theme.colors.textTertiary)
+            .padding(.horizontal, DocsSpacing.gutter)
+            .padding(.top, DocsSpacing.spaceSM)
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(.isHeader)
+    }
 
-            VStack(alignment: .leading, spacing: 0) {
-                Text(versionRowTitle(version, locale: loc.locale))
-                    .font(DocsFont.body)
-                    .foregroundStyle(theme.colors.textPrimary)
-                Text(versionRowDate(version, locale: loc.locale))
-                    .font(DocsFont.footnote)
-                    .foregroundStyle(theme.colors.textTertiary)
-            }
-
-            Spacer()
-
-            if version.isCurrent {
+    @ViewBuilder private func row(_ version: PageVersion) -> some View {
+        let time = versionTime(version, locale: loc.locale)
+        let authors = versionAuthors(version, viewModel: viewModel, loc: loc)
+        if version.id == viewModel.versions.first?.id {
+            let stacked = rowUsesStackedLayout(dynamicTypeSize)
+            let layout =
+                stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: DocsSpacing.spaceSM))
+            layout {
+                ListRow(icon: .history, title: time, subtitle: authors)
                 Text(loc[.versions_current])
                     .font(DocsFont.footnote)
                     .foregroundStyle(theme.colors.success)
+                    .padding(stacked ? .horizontal : .trailing, DocsSpacing.gutter)
             }
+            .accessibilityElement(children: .combine)
+        } else {
+            ListRow(icon: .history, title: time, subtitle: authors, showsChevron: true) {
+                Task { await viewModel.open(version) }
+            }
+            .opacity(viewModel.openingID == version.id ? 0.5 : 1)
+            .disabled(viewModel.openingID != nil || viewModel.availability.isOffline)
         }
-        .padding(.horizontal, DocsSpacing.gutter)
-        .padding(.vertical, DocsSpacing.spaceSM - DocsSpacing.space4xs)
-        .frame(minHeight: DocsSpacing.rowMinHeight)
-        // One stop, not three: the timestamp, its relative date and the "Current" marker are one
-        // fact about one version. Not a button: a row does nothing.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spokenVersionLabel(version))
+    }
+}
+
+@MainActor
+private func versionAuthors(
+    _ version: PageVersion, viewModel: VersionHistoryViewModel, loc: LocalizationStore
+) -> String? {
+    viewModel.authors(
+        of: version, you: loc[.versions_author_you], someoneElse: loc[.versions_author_other], locale: loc.locale)
+}
+
+/// An old version of the page, to read, with Restore at the top.
+private struct VersionPreviewScreen: View {
+    @Environment(\.docsTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(LocalizationStore.self) private var loc
+    let viewModel: VersionHistoryViewModel
+    let opened: VersionHistoryViewModel.OpenedVersion
+    let title: String
+    let serverOrigin: String
+    let canRestore: Bool
+    let onRestored: () -> Void
+    @State private var isConfirming = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if let errorKey = viewModel.restoreErrorKey {
+                Text(loc[errorKey])
+                    .font(DocsFont.footnote)
+                    .foregroundStyle(theme.colors.danger)
+                    .announcedToVoiceOver(loc[errorKey], repeatInterval: 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, DocsSpacing.gutter)
+                    .padding(.bottom, DocsSpacing.spaceXS)
+            }
+            NativeEditorView(
+                session: opened.session, title: title, serverOrigin: serverOrigin, showsStandaloneChrome: false,
+                headerContent: {
+                    AnyView(
+                        Text(title)
+                            .documentFont(DocsTypographySpec.title1)
+                            .docsTracking(DocsTypographySpec.title1, DocsTracking.tight)
+                            .foregroundStyle(theme.colors.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, EditorBlockMetrics.gutter)
+                            .padding(.vertical, DocsSpacing.spaceSM))
+                },
+                outlineShortcutEnabled: false, externalIsEditing: false)
+        }
+        .background(theme.colors.surfacePage)
+        .alert(loc[.versions_restore_confirm_title], isPresented: $isConfirming) {
+            Button(loc[.common_cancel], role: .cancel) {}
+            Button(loc[.recently_deleted_restore]) {
+                Task { if await viewModel.restore(opened.version) { onRestored() } }
+            }
+        } message: {
+            Text(loc[.versions_restore_confirm_message])
+        }
     }
 
-    /// What one version is, in one sentence: when it was saved, how long ago, and whether it is
-    /// the current one — the three Texts the row draws.
-    private func spokenVersionLabel(_ version: DocumentVersion) -> String {
-        var parts = [versionRowTitle(version, locale: loc.locale), versionRowDate(version, locale: loc.locale)]
-        if version.isCurrent { parts.append(loc[.versions_current]) }
-        return parts.joined(separator: ", ")
+    private var header: some View {
+        VStack(spacing: DocsSpacing.spaceXS) {
+            HStack(spacing: DocsSpacing.spaceSM) {
+                IconButton(icon: .arrow_back_ios_new, label: loc[.history_back], variant: .outline) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(viewModel.isRestoring)
+                if rowUsesStackedLayout(dynamicTypeSize) { Spacer(minLength: 0) } else { heading }
+                if canRestore {
+                    DocsButton(
+                        title: loc[.recently_deleted_restore], pill: true,
+                        isDisabled: viewModel.isRestoring || viewModel.availability.isOffline
+                    ) { isConfirming = true }
+                    .accessibilityIdentifier("versions.restore")
+                }
+            }
+            if rowUsesStackedLayout(dynamicTypeSize) { heading }
+        }
+        .padding(.horizontal, DocsSpacing.gutter)
+        .padding(.vertical, DocsSpacing.spaceXS)
+    }
+
+    private var heading: some View {
+        VStack(spacing: 0) {
+            Text(when)
+                .font(DocsFont.body.weight(.semibold))
+                .foregroundStyle(theme.colors.textPrimary)
+            if let authors = versionAuthors(opened.version, viewModel: viewModel, loc: loc) {
+                Text(authors)
+                    .font(DocsFont.footnote)
+                    .foregroundStyle(theme.colors.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var when: String {
+        let version = opened.version
+        return "\(versionDayTitle(version.date, locale: loc.locale)), \(versionTime(version, locale: loc.locale))"
     }
 }
 
@@ -167,8 +263,7 @@ struct VersionHistorySheetView: View {
         viewModel: VersionHistoryViewModel(
             client: DocsAPIClient(baseURL: URL(string: "https://docs.llun.dev/api/v1.0/")!),
             documentID: UUID()
-        ),
-        restoreURL: URL(string: "https://docs.llun.dev/docs/abc/")
+        )
     )
     .environment(LocalizationStore())
 }

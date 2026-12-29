@@ -8,6 +8,14 @@ final class StringsCompletenessTests: XCTestCase {
     /// listed here until a translation pass fills the other ten tables.
     private static let englishOnlyKeys: Set<L10nKey> = [
         .move_search, .options_share_link,
+        .versions_restore_confirm_title,
+        .versions_restore_confirm_message,
+        .versions_restored,
+        .versions_error_open,
+        .versions_error_restore,
+        .versions_error_restore_unsaved,
+        .versions_author_you,
+        .versions_author_other,
         .editor_conflict_keep_mine_merged_detail,
         .editor_merged_notice,
         .watch_reader_read_only,

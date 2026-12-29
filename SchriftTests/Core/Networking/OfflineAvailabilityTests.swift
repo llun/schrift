@@ -121,7 +121,7 @@ final class OfflineAvailabilityTests: XCTestCase {
         MockURLProtocol.stubHandler = { request in
             .init(
                 statusCode: 200, headers: [:],
-                body: request.url!.path.contains("versions") ? Data("{\"versions\":[]}".utf8) : body, error: nil)
+                body: request.url!.path.contains("activity") ? Data("{\"activity\":[]}".utf8) : body, error: nil)
         }
         await model.search()
         await inline.search()
@@ -160,12 +160,16 @@ final class OfflineAvailabilityTests: XCTestCase {
         let body = page
         let gate = MockURLProtocol.ResponseGate()
         MockURLProtocol.stubHandler = { request in
-            .init(
+            let path = request.url!.path
+            // Read before the history itself, so it is not one of the held answers.
+            if path.hasSuffix("/config") {
+                return .init(statusCode: 200, headers: [:], body: Data("{}".utf8), error: nil)
+            }
+            return .init(
                 statusCode: 200, headers: [:],
-                body: request.url!.path.contains("versions")
-                    ? Data(
-                        "{\"versions\":[{\"version_id\":\"stale\",\"last_modified\":\"2026-01-15T10:30:00Z\"}]}".utf8)
-                    : body, error: nil, releasedBy: gate)
+                body: path.contains("activity")
+                    ? Data(#"{"activity":[{"from":1,"to":2,"by":null}]}"#.utf8) : body,
+                error: nil, releasedBy: gate)
         }
         let a = Task { await quick.loadQuickAccess() }
         let b = Task { await inline.search() }

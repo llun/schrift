@@ -266,7 +266,7 @@ enum Strings_zhHant {
         .editor_conflict_keep_mine_detail: "覆寫伺服器副本",
         .editor_conflict_keep_server: "保留伺服器版本",
         .editor_conflict_keep_server_detail: "捨棄此裝置上的變更",
-        .editor_conflict_restore_hint: "被覆寫的版本可從網頁端的版本歷史中還原。",
+        .editor_conflict_restore_hint: "被覆寫的版本可從版本歷史中還原。",
 
         // Editor - errors
         .editor_pending_delete: "此文件正在等待刪除。",
@@ -330,7 +330,6 @@ enum Strings_zhHant {
         // Editor - version history
         .versions_title: "版本歷史",
         .versions_current: "目前版本",
-        .versions_restore_web: "在網頁上還原",
         .versions_error: "無法載入版本。請再試一次。",
         .versions_empty: "尚無較早的版本。",
 
@@ -582,7 +581,6 @@ enum Strings_zhHant {
         .theme_footer: "適用於整個 Schrift，支援淺色與深色配色。你的文件與匯出內容保持不變。",
         .theme_specimen_title: "會議記錄",
         .theme_specimen_chip: "路線圖",
-        .versions_web_only: "此伺服器在網頁上儲存版本歷史。",
         .native_editor_input_busy: "仍在儲存先前的輸入。請稍後再試該按鍵。",
         .profile_native_editor_diagnostics: "複製編輯器診斷資訊",
         .toast_diagnostics_copied: "診斷資訊已複製",

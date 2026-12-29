@@ -266,7 +266,7 @@ enum Strings_zhHans {
         .editor_conflict_keep_mine_detail: "覆盖服务器副本",
         .editor_conflict_keep_server: "保留服务器版本",
         .editor_conflict_keep_server_detail: "放弃此设备上的更改",
-        .editor_conflict_restore_hint: "被覆盖的版本可从网页端的版本历史中恢复。",
+        .editor_conflict_restore_hint: "被覆盖的版本可从版本历史中恢复。",
 
         // Editor - errors
         .editor_pending_delete: "此文档正在等待删除。",
@@ -330,7 +330,6 @@ enum Strings_zhHans {
         // Editor - version history
         .versions_title: "版本历史",
         .versions_current: "当前版本",
-        .versions_restore_web: "在网页端恢复",
         .versions_error: "无法加载版本。请重试。",
         .versions_empty: "暂无早期版本。",
 
@@ -582,7 +581,6 @@ enum Strings_zhHans {
         .theme_footer: "适用于整个 Schrift，支持浅色和深色配色。你的文档和导出内容保持不变。",
         .theme_specimen_title: "会议纪要",
         .theme_specimen_chip: "路线图",
-        .versions_web_only: "此服务器在网页端保存版本历史。",
         .native_editor_input_busy: "仍在保存之前的输入。请稍后再试该按键。",
         .profile_native_editor_diagnostics: "复制编辑器诊断信息",
         .toast_diagnostics_copied: "诊断信息已复制",

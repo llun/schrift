@@ -99,7 +99,7 @@
   documents/{id}/` still work. Content now lives at
   `/collaboration/ydoc/v1/{org}/{id}` on the same origin, authenticated by the same
   session cookie: `GET …?gc=true&awareness=false` with **`Accept:
-  application/json`** (`get(_:accept:)`, the only caller that passes a non-nil
+  application/json`** (`get(_:accept:)`; only the collaboration server's routes pass
   `accept:`) answers `{"doc": "<base64 Yjs v1 update>"}`, and `PATCH`
   with `{"update": "<base64>"}` applies an **incremental** update — so a
   from-scratch document would be *appended* and duplicate everything; see
@@ -142,25 +142,17 @@
   contract as `checkMedia`, because its path also derives from a string the app
   did not author (see the attachment rules under
   [Editor](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)).
-- **Version history is read-only; in-app restore is deferred.**
-  `VersionEndpoints.swift`'s `documentVersions(documentID:)` is
-  `GET documents/{id}/versions/` — **removed in Docs 6**, which moved history into
-  the collaboration server; the route's `.routeNotFound` sets
-  `VersionHistoryViewModel.isHistoryOnWebOnly` (no error, the sheet says history is
-  on the web and keeps its "Restore on the web" row), while every other failure keeps
-  `versions_error`. Pre-6 servers decode the backend's `{versions: [...]}`
-  wrapper into `[DocumentVersion]` (`isCurrent` via `decodeIfPresent ?? false`).
-  `VersionHistoryViewModel` loads it best-effort into the read-only
-  `VersionHistorySheetView` (Options sheet → "Version history"): newest first,
-  the current version labeled, and a **"Restore on the web"** row that hands
-  off to `documentShareURL` instead of restoring in-app. Restoring would mean
-  re-PATCHing a version's own stored Yjs bytes back as the content — feasible
-  without a Yjs *decoder* since the app never has to interpret them — but it
-  touches the safety-critical full-overwrite save path (see
-  [Editor & the on-device save](editor-save.md#editor--the-on-device-save-yjs-in-schriftcore)) and the
-  exact `versions/{id}/` response shape couldn't be verified end-to-end in this
-  headless environment. Don't wire up a "Restore" button without that
-  on-device verification first.
+- **Version history lives in the collaboration server** (`PageHistoryEndpoints.swift`), on the same
+  origin and path shape as the document's Yjs state (`collaborationPath`). `activity` lists edits per
+  person; `pageVersions(from:granularity:)` sorts them and joins the ones close together, as the
+  Docs web app does, with the server's `COLLABORATION_VERSION_GRANULARITY_MS`; versions the server
+  imported (`system`) stay apart and name nobody. `changeset` answers one
+  version's whole state, and one with no content is an error, never an empty page. `rollback` is the
+  only write: `VersionHistoryViewModel.restore` sends it once the open editor's edits are saved
+  (`flushOpenEditor`, `awaitSaveSettled`, `holdsUnsentEdits`, as Duplicate does) and refuses
+  otherwise, since an edit sent afterwards would land on the restored page. The app never writes the old
+  content itself; it reads the page again (`NativeEditorOpen.showRestoredVersion`). The server
+  names authors by account id only, so names come from the page's members.
 - One error type `DocsAPIError`; status is translated centrally by
   `DocsAPIErrorMapper` (401→`sessionExpired`, 403→`forbidden`, 404→`notFound` **or
   `routeNotFound`**, 429→`rateLimited(retryAfter:)`, else `server`). Wrap

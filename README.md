@@ -9,11 +9,10 @@ refuse a pre-Docs 6 deployment ("This server needs Docs 6 or later") instead of 
 request by request; a server whose capability is unknown — never fetched, or the last fetch
 failed — is never refused, so an offline launch keeps working.
 
-Browse, search, and edit documents; share and manage permissions; and read a
-document's version history (browsing is native, restoring a version currently
-hands off to the web app). Real-time **live collaboration** (Yjs over a WebSocket)
+Browse, search, and edit documents; share and manage permissions; and read and
+restore a document's old versions. Real-time **live collaboration** (Yjs over a WebSocket)
 supports Hocuspocus and Docs 6's y-websocket protocol whenever the server offers
-it. Docs 6 saves use incremental updates; version history is browsed on the web.
+it. Docs 6 saves use incremental updates.
 The switch-on has passed the recorded real-yhub protocol checks; the on-device
 end-to-end check is not yet verified with a TestFlight build. Reverting the Docs 6
 server-capability flag is the rollback. The app supports

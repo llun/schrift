@@ -21,6 +21,10 @@ struct OptionsSheetView: View {
     /// Called when the link reached the pasteboard, so the presenter can
     /// confirm it after this sheet closes.
     var onLinkCopied: (() -> Void)? = nil
+    /// The page's title, for an old version on screen.
+    var title = ""
+    /// Called once the server has put an old version back.
+    var onVersionRestored: (@MainActor () -> Void)? = nil
     /// Called with the copy the server made, so the presenter opens it once this sheet closes.
     var onDuplicated: (@MainActor (Document) -> Void)? = nil
 
@@ -39,6 +43,8 @@ struct OptionsSheetView: View {
         availability: OnlineAvailability = OnlineAvailability(),
         onLinkCopied: (() -> Void)? = nil,
         onDuplicated: (@MainActor (Document) -> Void)? = nil,
+        title: String = "",
+        onVersionRestored: (@MainActor () -> Void)? = nil,
         onShare: (() -> Void)? = nil,
         onOutline: (() -> Void)? = nil,
         onFind: (() -> Void)? = nil,
@@ -50,6 +56,8 @@ struct OptionsSheetView: View {
         self.shareURL = shareURL
         self.onLinkCopied = onLinkCopied
         self.onDuplicated = onDuplicated
+        self.title = title
+        self.onVersionRestored = onVersionRestored
         self.onShare = onShare
         self.onOutline = onOutline
         self.onFind = onFind
@@ -107,6 +115,11 @@ struct OptionsSheetView: View {
                     onDeleted?(queued)
                 },
                 onMoved: { dismiss() },
+                title: title,
+                onRestored: {
+                    dismiss()
+                    onVersionRestored?()
+                },
                 onDuplicated: { copy in
                     dismiss()
                     onDuplicated?(copy)

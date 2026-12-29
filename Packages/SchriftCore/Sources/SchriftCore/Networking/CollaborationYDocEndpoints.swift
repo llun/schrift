@@ -38,7 +38,7 @@ enum ContentSaveRoute: Equatable, Sendable {
     }
 }
 
-/// The collaboration server's document route: `/collaboration/ydoc/v1/{org}/{uuid}`, no
+/// A collaboration server route for a document: `/collaboration/{endpoint}/v1/{org}/{uuid}`, no
 /// trailing slash (it is not a Django route), uuid lowercased.
 ///
 /// **A rooted path, deliberately** — like `checkMedia(path:)`, it resolves against the
@@ -46,8 +46,12 @@ enum ContentSaveRoute: Equatable, Sendable {
 /// app-authored: the only variable parts are a `UUID` and an `org` that
 /// `ServerConfig.collaborationOrg` has already restricted to `[A-Za-z0-9._~-]` (and never `.`
 /// or `..`), so nothing here can name another host, scheme or path.
+func collaborationPath(_ endpoint: StaticString, org: String, documentID: UUID) -> String {
+    "/collaboration/\(endpoint)/v1/\(org)/\(documentID.uuidString.lowercased())"
+}
+
 func collaborationYDocPath(org: String, documentID: UUID) -> String {
-    "/collaboration/ydoc/v1/\(org)/\(documentID.uuidString.lowercased())"
+    collaborationPath("ydoc", org: org, documentID: documentID)
 }
 
 /// `GET …?gc=true&awareness=false` with `Accept: application/json` answers

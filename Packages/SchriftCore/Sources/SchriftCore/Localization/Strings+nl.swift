@@ -277,7 +277,7 @@ enum Strings_nl {
         .editor_conflict_keep_server: "Serverversie behouden",
         .editor_conflict_keep_server_detail: "Verwijdert de wijzigingen op dit apparaat",
         .editor_conflict_restore_hint:
-            "Overschreven versies kunnen worden hersteld via de versiegeschiedenis op het web.",
+            "Overschreven versies kunnen worden hersteld via de versiegeschiedenis.",
 
         // Editor - errors
         .editor_pending_delete: "Dit document wacht op verwijdering.",
@@ -341,7 +341,6 @@ enum Strings_nl {
         // Editor - version history
         .versions_title: "Versiegeschiedenis",
         .versions_current: "Huidige versie",
-        .versions_restore_web: "Herstellen via het web",
         .versions_error: "Kan versies niet laden. Probeer het opnieuw.",
         .versions_empty: "Nog geen eerdere versies.",
 
@@ -610,7 +609,6 @@ enum Strings_nl {
             "Geldt in heel Schrift, met lichte en donkere kleuren. Je documenten en exports blijven hetzelfde.",
         .theme_specimen_title: "Vergadernotities",
         .theme_specimen_chip: "Routekaart",
-        .versions_web_only: "Deze server bewaart de versiegeschiedenis op het web.",
         .native_editor_input_busy: "Eerder getypte tekst wordt nog opgeslagen. Probeer die toets zo meteen opnieuw.",
         .profile_native_editor_diagnostics: "Diagnostiek van de editor kopiëren",
         .toast_diagnostics_copied: "Diagnostiek gekopieerd",

@@ -289,7 +289,7 @@ public enum Strings_en {
         .editor_merged_notice: "Changes made elsewhere were added",
         .editor_conflict_keep_server: "Keep the server version",
         .editor_conflict_keep_server_detail: "Discards the changes on this device",
-        .editor_conflict_restore_hint: "Overwritten versions can be restored from version history on the web.",
+        .editor_conflict_restore_hint: "Overwritten versions can be restored from version history.",
 
         // Editor - errors
         .editor_pending_delete: "This document is waiting to be deleted.",
@@ -353,10 +353,17 @@ public enum Strings_en {
         // Editor - version history
         .versions_title: "Version history",
         .versions_current: "Current version",
-        .versions_restore_web: "Restore on the web",
         .versions_error: "Couldn't load versions. Please try again.",
+        .versions_restore_confirm_title: "Restore this version?",
+        .versions_restore_confirm_message:
+            "The page goes back to how it was then. What was written since stays in the history.",
+        .versions_restored: "Version restored",
+        .versions_error_open: "Couldn't open this version. Please try again.",
+        .versions_error_restore: "Couldn't restore this version. Please try again.",
+        .versions_error_restore_unsaved: "Your latest changes are still being saved. Try again in a moment.",
+        .versions_author_you: "You",
+        .versions_author_other: "Someone else",
         .versions_empty: "No earlier versions yet.",
-        .versions_web_only: "This server keeps version history on the web.",
 
         // Editor - inline image (MarkdownImageView): accessibility labels plus the
         // visible tap-to-load caption
