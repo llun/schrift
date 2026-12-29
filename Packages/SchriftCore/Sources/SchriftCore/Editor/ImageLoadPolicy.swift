@@ -31,6 +31,10 @@ import Foundation
 /// `http://host/x` and `https://host:8443/x` are different origins from
 /// `https://host` and must confirm.
 ///
+/// On the user's own server only an uploaded file (`/media/…`) loads by itself: any other
+/// address there is an API or page route, and fetching it with the reader's session would
+/// let a document's author choose a request the reader makes.
+///
 /// Fail-closed contract: everything unmatched — including anything the function
 /// cannot parse — is `.confirm`. A wrong answer costs one extra tap, never a
 /// silent request. Deliberate, documented false negatives (all safe): an origin
@@ -41,11 +45,11 @@ import Foundation
 /// distinct origins too, and forking the definition of "same origin" is worse
 /// than the papercut.
 public enum ImageLoadPolicy: Equatable {
-    /// Same origin as the user's Docs server — every uploaded attachment
-    /// (`https://<host>/media/<key>`) included. Auto-load, as before this gate.
+    /// An uploaded file on the user's Docs server (`https://<host>/media/<key>`). Auto-load,
+    /// with the session's cookies.
     case allow
-    /// Any other origin, or one we cannot make sense of. Placeholder; fetch only
-    /// on tap.
+    /// Any other origin or path, or one we cannot make sense of. Placeholder; fetch only
+    /// on tap, without cookies.
     case confirm
 }
 
@@ -57,5 +61,12 @@ public enum ImageLoadPolicy: Equatable {
 /// nil — from ever reading as a match.
 public func imageLoadPolicy(for imageURL: URL, serverOrigin: String) -> ImageLoadPolicy {
     guard !serverOrigin.isEmpty, let imageOrigin = siteOrigin(for: imageURL) else { return .confirm }
-    return imageOrigin == serverOrigin ? .allow : .confirm
+    return imageOrigin == serverOrigin && isUploadedMediaPath(imageURL.path(percentEncoded: true)) ? .allow : .confirm
+}
+
+/// Upload keys never need escapes, so any `%` is refused: with the dot segments, it is how a
+/// path that starts with `/media/` could still reach another route on the server.
+private func isUploadedMediaPath(_ path: String) -> Bool {
+    path.hasPrefix("/media/") && !path.contains("%") && !path.contains("\\")
+        && !path.split(separator: "/").contains { $0 == "." || $0 == ".." }
 }

@@ -392,17 +392,18 @@ markdown write endpoint**. Understand this before touching the save path:
   used to render as one); no content is lost either way. The one exception is an
   image line at exactly an open list item's content column, which is a nested leaf
   (see the parser bullet above).
-- **An embedded image is fetched on render only when it is same-origin as the
-  user's server; otherwise it is tap-to-load.** `![alt](url)` is author-controlled
+- **An embedded image is fetched on render only when it is an uploaded file on the
+  user's server (`/media/…`); otherwise it is tap-to-load, without cookies.** `![alt](url)` is author-controlled
   (a co-author, a web client, a live peer), so silently fetching an
   off-origin image would disclose the *reader's* IP/User-Agent/timing to a host the
   author chose (cookies are domain-scoped, so it is the request itself that leaks,
-  not the session). `imageLoadPolicy(for:serverOrigin:)`
+  not the session), and any other address on the user's own server is an API or page
+  route the author must not be able to call with the reader's session. `imageLoadPolicy(for:serverOrigin:)`
   (`Editor/ImageLoadPolicy.swift` in the package) decides: it composes `siteOrigin` on a
   **throwaway `URL(string:)`** on both sides (never re-normalizing
   `BlockKind.image.url`, so `extract_attachments()` byte-matching and the golden
   encoder are untouched) and fail-closes to `.confirm` on anything it can't parse or
-  an empty server origin. It is a true origin test (scheme+host+port, host-not-suffix,
+  an empty server origin, and on a `/media/` path with an escape or dot segment. It is a true origin test (scheme+host+port, host-not-suffix,
   IPv6, case-insensitive) and deliberately **stricter** than `documentLinkAction`,
   which ignores the port — a request is at stake here, not just tap interception.
   `serverOrigin` is derived once in `RootView` (`siteOrigin(for: serverURL)`) and
@@ -416,7 +417,7 @@ markdown write endpoint**. Understand this before touching the save path:
   handoff, never a changed URL or replaced session. Cached external bytes render without
   another tap because no request is issued. Retry never bypasses consent.
   `ImageTransport` delegates to `ImageDataClient`, whose ephemeral session has no ambient cookies,
-  credential storage or URLCache; only same-origin requests receive an explicit
+  credential storage or URLCache; only an uploaded file's request receives an explicit
   cookie snapshot. Redirects stay on the initial origin, with no userinfo or
   scheme downgrade. Downloads stop at 12 MiB; shared metadata validation rejects sources over
   48 MP before decoding bounded ImageIO thumbnails. Failure/offline states remain image cards with the URL.
