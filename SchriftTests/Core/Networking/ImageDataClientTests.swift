@@ -125,6 +125,36 @@ final class ImageDataClientTests: XCTestCase {
         XCTAssertFalse(redirected.httpShouldHandleCookies)
     }
 
+    func testRedirectOutOfTheUploadsCarriesNoSessionCookie() async throws {
+        let session = MockURLProtocol.makeSession()
+        let sessionCookie = cookie(domain: "docs.example.org")
+        let delegate = ImageRequestDelegate(origin: origin, cookieProvider: { _ in [sessionCookie] })
+        let source = URL(string: "\(origin)/media/photo.png")!
+        let response = HTTPURLResponse(url: source, statusCode: 302, httpVersion: nil, headerFields: nil)!
+        for (path, expected) in [("/api/v1.0/logout/", nil), ("/media/other.png", "sessionid=fake")] {
+            let request = URLRequest(url: URL(string: "\(origin)\(path)")!)
+            let result: URLRequest? = await withCheckedContinuation { continuation in
+                delegate.urlSession(
+                    session, task: session.dataTask(with: source), willPerformHTTPRedirection: response,
+                    newRequest: request
+                ) { continuation.resume(returning: $0) }
+            }
+            XCTAssertEqual(try XCTUnwrap(result).value(forHTTPHeaderField: "Cookie"), expected, path)
+        }
+    }
+
+    func testOtherAddressOnTheServerIsRequestedWithoutCookies() async throws {
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 200, headers: [:], body: Data([1]), error: nil) }
+        let client = ImageDataClient(
+            session: MockURLProtocol.makeSession(),
+            cookieProvider: { _ in
+                XCTFail("Only an upload may consult app cookies")
+                return []
+            })
+        _ = try await client.data(for: URL(string: "\(origin)/api/v1.0/logout/")!, serverOrigin: origin)
+        XCTAssertNil(MockURLProtocol.lastRequest?.value(forHTTPHeaderField: "Cookie"))
+    }
+
     func testServerRedirectReSelectsOnlyCookiesApplicableToDestination() async throws {
         let session = MockURLProtocol.makeSession()
         let scoped = HTTPCookie(properties: [

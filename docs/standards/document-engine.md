@@ -2104,7 +2104,7 @@ classic-editor fallback.
   as `.video(url:label:previewWidth:)` with a play-badge thumbnail card sizing like `.image` under
   key `"video-poster:<url>"`. `VideoPosterLoader` extracts JPEG thumbnails off-main via
   `AVAssetImageGenerator` (concurrency capped at 2) exclusively from local files (`AttachmentCacheStore`
-  fast hit or bounded 20 MB `ImageTransport` fetch, same-origin cookies only, post-await account-scope
+  fast hit or bounded 20 MB `ImageTransport` fetch, cookies only for `/media/…` on the user's server, post-await account-scope
   recheck before disk/memory caching, `ImageLoadPolicy` offline/external consent gates), never passing
   remote URLs to `AVURLAsset`; same-origin `"video"` uploads seed `AttachmentCacheStore` at upload
   time.

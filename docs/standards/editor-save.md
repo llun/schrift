@@ -403,7 +403,7 @@ markdown write endpoint**. Understand this before touching the save path:
   **throwaway `URL(string:)`** on both sides (never re-normalizing
   `BlockKind.image.url`, so `extract_attachments()` byte-matching and the golden
   encoder are untouched) and fail-closes to `.confirm` on anything it can't parse or
-  an empty server origin, and on a `/media/` path with an escape or dot segment. It is a true origin test (scheme+host+port, host-not-suffix,
+  an empty server origin, and on a `/media/` path with an escape, a path parameter or a dot segment. It is a true origin test (scheme+host+port, host-not-suffix,
   IPv6, case-insensitive) and deliberately **stricter** than `documentLinkAction`,
   which ignores the port — a request is at stake here, not just tap interception.
   `serverOrigin` is derived once in `RootView` (`siteOrigin(for: serverURL)`) and

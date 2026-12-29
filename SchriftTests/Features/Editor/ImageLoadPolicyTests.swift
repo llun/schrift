@@ -32,6 +32,7 @@ final class ImageLoadPolicyTests: XCTestCase {
             "", "/", "/x.png", "/media", "/mediator/x.png", "/api/v1.0/documents/", "/api/v1.0/logout/",
             "/media/../api/v1.0/logout/", "/media/./x.png", "/media/%2e%2e/api/v1.0/logout/",
             "/media/..%2Fapi/v1.0/logout/", "/media/%2E./x.png", "/media/..%5Cx.png",
+            "/media/..;/api/v1.0/logout/",
         ] {
             XCTAssertEqual(policy("https://docs.example.org\(path)"), .confirm, path)
         }

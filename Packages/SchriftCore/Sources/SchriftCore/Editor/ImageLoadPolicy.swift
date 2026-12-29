@@ -64,9 +64,10 @@ public func imageLoadPolicy(for imageURL: URL, serverOrigin: String) -> ImageLoa
     return imageOrigin == serverOrigin && isUploadedMediaPath(imageURL.path(percentEncoded: true)) ? .allow : .confirm
 }
 
-/// Upload keys never need escapes, so any `%` is refused: with the dot segments, it is how a
-/// path that starts with `/media/` could still reach another route on the server.
+/// Upload keys never need escapes or path parameters, so any `%`, `\` or `;` is refused: with
+/// the dot segments, they are how a path that starts with `/media/` could still reach another
+/// route on the server.
 private func isUploadedMediaPath(_ path: String) -> Bool {
-    path.hasPrefix("/media/") && !path.contains("%") && !path.contains("\\")
+    path.hasPrefix("/media/") && !path.contains { "%\\;".contains($0) }
         && !path.split(separator: "/").contains { $0 == "." || $0 == ".." }
 }

@@ -2,7 +2,8 @@ import Foundation
 
 /// Images may be external after an explicit tap. This transport therefore deliberately does
 /// not use the REST client's credentials, CSRF headers, shared URL cache or automatic cookies.
-/// Same-server requests receive only cookies applicable to their exact URL. Redirects remain
+/// Only an uploaded file's request on the user's server receives cookies, those applicable to
+/// its exact URL. Redirects remain
 /// on the initial origin, including for consented external requests; HTTP auth never consults
 /// a credential store. The streaming read bounds bytes even without Content-Length.
 public actor ImageDataClient {
@@ -128,13 +129,14 @@ final class ImageRequestDelegate: NSObject, URLSessionTaskDelegate, Sendable {
             return
         }
         // URLSession can retain manually supplied headers. Re-select cookies for the
-        // destination rather than carrying a path-scoped cookie outside its Path.
+        // destination rather than carrying a path-scoped cookie outside its Path, and send
+        // none once a redirect leaves the uploads.
         var redirected = request
         redirected.httpShouldHandleCookies = false
         for header in ["Cookie", "Authorization", "Proxy-Authorization", "Origin", "X-CSRFToken"] {
             redirected.setValue(nil, forHTTPHeaderField: header)
         }
-        let cookies = cookieProvider(url)
+        let cookies = imageLoadPolicy(for: url, serverOrigin: origin) == .allow ? cookieProvider(url) : []
         for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
             redirected.setValue(value, forHTTPHeaderField: name)
         }

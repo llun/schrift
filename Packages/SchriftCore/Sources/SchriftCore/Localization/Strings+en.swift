@@ -359,7 +359,7 @@ public enum Strings_en {
         .versions_web_only: "This server keeps version history on the web.",
 
         // Editor - inline image (MarkdownImageView): accessibility labels plus the
-        // visible off-origin tap-to-load caption
+        // visible tap-to-load caption
         .editor_image_offline: "Image available when online",
         .editor_image_failed: "Couldn't load the image",
         .editor_image_retry: "Retry image",
