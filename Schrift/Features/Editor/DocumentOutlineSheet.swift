@@ -21,6 +21,9 @@ struct DocumentScrollRequest: Equatable {
 enum DocumentOutlineLayout {
     static let popoverWidth: CGFloat = 320
     static let popoverHeight: CGFloat = 440
+    /// Under the toolbar's trailing buttons. A point on the window's very edge is outside it for macOS,
+    /// which then shows no popover at all, so the Mac's sits just inside.
+    static func popoverAnchor(isMac: Bool) -> UnitPoint { isMac ? UnitPoint(x: 0.99, y: 0) : .topTrailing }
     /// The Mac and iPad open a popover beside the page: a sheet there is a centred form that covers
     /// the match being stepped to. By device, not width, so resizing never rebuilds the page;
     /// a narrow iPad window turns the popover into the half-height sheet iPhone has.
@@ -389,7 +392,9 @@ private struct OutlinePresentation: ViewModifier {
             isMac: DocsPlatform.isMac, isPad: UIDevice.current.userInterfaceIdiom == .pad)
         {
             content.popover(
-                isPresented: $isPresented, attachmentAnchor: .point(.topTrailing), arrowEdge: .top
+                isPresented: $isPresented,
+                attachmentAnchor: .point(DocumentOutlineLayout.popoverAnchor(isMac: DocsPlatform.isMac)),
+                arrowEdge: .top
             ) {
                 outline
                     .environment(loc)
