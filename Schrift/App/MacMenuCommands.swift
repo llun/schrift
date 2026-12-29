@@ -91,7 +91,7 @@ func loadErrorPresentation(for key: L10nKey, mac: Bool = DocsPlatform.isMac) -> 
 }
 
 /// The Mac menu bar: Settings… (⌘,) in the app menu, New document replaces New Window (one window
-/// only), Find in the Edit menu, the open document's Share/Pin/Move/Delete in File, the sidebar
+/// only), Find in the Edit menu, the open document's Share/Pin/Move/Duplicate/Delete in File, the sidebar
 /// toggle, Reload (⌘R), Back (⌘[) and Forward (⌘]) in View, and a Format menu. Format sends the
 /// standard toggle actions, and the three marks with no standard action, up the responder chain,
 /// which the editor's text view turns into its own marks and refuses where it cannot format.
@@ -294,3 +294,16 @@ extension Scene {
         #endif
     }
 }
+
+#if targetEnvironment(macCatalyst)
+    /// The system adds its own Duplicate and Move to File for document apps. Nothing here answers them,
+    /// and `MacMenuCommands` has the working pair. SwiftUI offers no way to leave them out.
+    final class MacMenuDelegate: UIResponder, UIApplicationDelegate {
+        override func buildMenu(with builder: any UIMenuBuilder) {
+            super.buildMenu(with: builder)
+            guard builder.system == .main else { return }
+            builder.remove(command: #selector(UIResponderStandardEditActions.duplicate(_:)))
+            builder.remove(command: #selector(UIResponderStandardEditActions.move(_:)))
+        }
+    }
+#endif
