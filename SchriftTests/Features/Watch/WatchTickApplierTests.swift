@@ -131,6 +131,34 @@ final class WatchTickApplierTests: NativeEditingTestCase {
             """.utf8)
     }
 
+    // MARK: Formulas for the watch
+
+    func testTheWatchTextHoldsTheReplicasFormulasAndFollowsTheReplica() throws {
+        func encoded(_ blocks: [BlockNoteBlock]) -> Data { BlockNoteYjs.encode(blocks, clientID: 1) }
+        let words = [paragraph("a", "Before"), paragraph("b", "After")]
+        let formula = BlockNoteBlock(node: "mathBlock", props: [], runs: [InlineRun("x^2")], id: "m")
+        let device = try makeDevice(blocks: [words[0], formula, words[1]])
+        let app = launch(device)
+        let cached = CachedDocumentContent(
+            documentID: Self.documentID, title: "Doc", markdown: "Before\n\nAfter\n", syncedAt: Date())
+        XCTAssertEqual(
+            parseEditorBlocks(app.coordinator.watchMarkdown(for: cached)).map(\.text), ["Before", "x^2", "After"])
+
+        try device.store.remove(for: device.scope)
+        _ = try device.store.create(for: device.scope, checkpoint: encoded(words))
+        XCTAssertEqual(app.coordinator.watchMarkdown(for: cached), cached.markdown)
+    }
+
+    func testAnotherAccountsReplicaGivesTheWatchNoFormula() throws {
+        let formula = BlockNoteBlock(node: "mathBlock", props: [], runs: [InlineRun("x^2")], id: "m")
+        let device = try makeDevice(blocks: [paragraph("a", "Before"), formula])
+        let app = launch(device)
+        SignedInUserStore(userDefaults: device.defaults).remember(UUID())
+        let cached = CachedDocumentContent(
+            documentID: Self.documentID, title: "Doc", markdown: "Before\n", syncedAt: Date())
+        XCTAssertEqual(app.coordinator.watchMarkdown(for: cached), cached.markdown)
+    }
+
     private func tick(
         ordinal: Int, text: String, itemCount: Int = 2, checked: Bool = true, owner: UUID? = nil,
         madeAt: Date = Date()

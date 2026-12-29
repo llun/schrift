@@ -82,11 +82,13 @@ public struct WatchSnapshot: Codable, Equatable, Sendable {
 
 /// Builds the snapshot from the lists Home renders. Pinned keeps the given
 /// order; recent keeps its order minus anything already pinned, capped at 20.
-/// Markdown comes from the content cache when the iPhone has it; `hasReplica`
-/// says whether a tick can be written for the document.
+/// Markdown comes from the content cache when the iPhone has it, through `markdown` (which
+/// puts the page's formulas back); `hasReplica` says whether a tick can be written for the
+/// document.
 public func makeWatchSnapshot(
     pinned: [Document], recent: [Document], content: (UUID) -> CachedDocumentContent?,
-    hasReplica: (UUID) -> Bool, ownerUserID: UUID?, now: Date
+    markdown: (CachedDocumentContent) -> String = { $0.markdown }, hasReplica: (UUID) -> Bool, ownerUserID: UUID?,
+    now: Date
 ) -> WatchSnapshot {
     let pinnedIDs = Set(pinned.map(\.id))
     let recentDocuments = recent.filter { !pinnedIDs.contains($0.id) }.prefix(20)
@@ -98,7 +100,7 @@ public func makeWatchSnapshot(
             updatedAt: document.listUpdatedAt,
             canEdit: document.abilities.update,
             canTick: document.abilities.update && hasReplica(document.id),
-            markdown: content(document.id)?.markdown
+            markdown: content(document.id).map(markdown)
         )
     }
 

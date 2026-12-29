@@ -282,6 +282,7 @@ private struct AuthenticatedHomeContainer: View {
             pinned: viewModel.pinnedDocuments,
             recent: viewModel.recentDocuments,
             content: { contentCache.content(for: $0) },
+            markdown: { viewModel.saveCoordinator.watchMarkdown(for: $0) },
             hasReplica: { viewModel.saveCoordinator.hasLocalReplica(documentID: $0) },
             ownerUserID: owner,
             now: Date()
