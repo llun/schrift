@@ -107,6 +107,10 @@ final class WatchReaderTests: XCTestCase {
         XCTAssertEqual(lines(table).first?.accessibilityLabel, "A\nB: d\ne, C: f\ng")
     }
 
+    func testTableCellMayEndInAPipeBeforeItsLineBreak() {
+        XCTAssertEqual(cards("| A | B |\n| --- | --- |\n| x | a\\|\\\nb |"), [["x", "B=a|\nb"]])
+    }
+
     func testTableWithOnlyAHeaderStillShowsItsWords() {
         XCTAssertEqual(cards("| Name | Role |\n| --- | --- |"), [["Name", "Role"]])
     }
@@ -115,7 +119,7 @@ final class WatchReaderTests: XCTestCase {
         for text in [
             "a | b\nc | d", "| a | b |\n| --- |", "a\n| --- |\nb",
             "| a | b |\n| --- | --- |\n| 1 | 2 |\nafterwards", "| a | b |\n| --- | --- |\n| 1 | 2\nafterwards",
-            "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
+            "| two lines\nof prose |\n| --- |\n| 1 |", "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
         ] {
             XCTAssertEqual(lines(text).map(\.kind), [.unknown], text)
             XCTAssertEqual(lines(text).map(\.text), [text])
@@ -125,6 +129,7 @@ final class WatchReaderTests: XCTestCase {
     func testTableRowsMayLeaveOutTheOuterPipes() {
         XCTAssertEqual(cards("| a | b\n| --- | ---\n| 1 | 2"), [["1", "b=2"]])
         XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2"), [["1", "b=2"]])
+        XCTAssertEqual(cards("| a | b |\n| --- | --- |\n| 1 | 2\n3 | 4"), [["1", "b=2"], ["3", "b=4"]])
     }
 
     func testEmptyMarkdownHasNoLines() {

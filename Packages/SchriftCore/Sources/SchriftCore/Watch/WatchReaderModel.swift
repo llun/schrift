@@ -123,23 +123,17 @@ public func watchReaderLines(_ blocks: [EditorBlock], labels: WatchReaderLabels)
 }
 
 /// `text` as a table, read as the iPhone's page reads one (`parseMarkdownTable`), with
-/// one addition: Docs exports a line break in a cell as a real newline, which leaves
-/// the row without its closing pipe, so the lines up to that pipe are one row.
+/// one addition: Docs exports a line break in a cell as a backslash and a real newline,
+/// so a line that ends in a backslash is one row with the line after it.
 private func watchTable(_ text: String) -> MarkdownTable? {
-    func isOpen(_ row: String) -> Bool {
-        row.hasPrefix("|") && (!row.hasSuffix("|") || row.hasSuffix("\\|"))
-    }
     var rows: [String] = []
-    var joined: Set<Int> = []
     for line in text.components(separatedBy: "\n") {
-        if let last = rows.last, isOpen(last), !line.hasPrefix("|") {
+        if let last = rows.last, last.hasSuffix("\\"), !line.hasPrefix("|") {
             rows[rows.count - 1] = last + "\n" + line
-            joined.insert(rows.count - 1)
         } else {
             rows.append(line)
         }
     }
-    guard !joined.contains(where: { isOpen(rows[$0]) }) else { return nil }
     return parseMarkdownTable(rows: rows)
 }
 
