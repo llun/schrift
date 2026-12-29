@@ -1114,10 +1114,12 @@ struct NativeDocumentShellView: View {
             // One item for all three: the Mac rebuilds its toolbar when items come and go, and left
             // an empty stretched capsule where Share had been.
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: DocsSpacing.spaceXS) {
-                    editButton
-                    if offersShare { shareButton }
-                    optionsMenu
+                MacTitleBarHost {
+                    HStack(spacing: DocsSpacing.spaceXS) {
+                        editButton
+                        if offersShare { shareButton }
+                        optionsMenu
+                    }
                 }
             }
             .macTitleBarItem()

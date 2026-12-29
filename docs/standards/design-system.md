@@ -240,7 +240,8 @@
   draws the round glass itself (`macTitleBarCircle` with `macTitleBarItem`); never
   put `.buttonStyle(.automatic)` on these buttons,
   since AppKit then crashes laying out the toolbar when documents change quickly.
-  The open document's buttons share one toolbar item, and its title and sync
+  The open document's buttons share one toolbar item, inside `MacTitleBarHost`
+  (macOS replaces an item that holds a `Menu` with one pull-down button), and its title and sync
   state sit at the leading edge; the pages-tree button shows only while the
   sidebar is collapsed.
 - Variant/state components use the **Style Resolver** pattern: plain `enum`s for

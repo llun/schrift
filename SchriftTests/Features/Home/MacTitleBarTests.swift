@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 
@@ -69,6 +70,34 @@ final class MacTitleBarTests: XCTestCase {
     }
 
     #if targetEnvironment(macCatalyst)
+        /// macOS sizes the title bar item from its host, so a wrong size hides the buttons or cuts them.
+        @MainActor
+        func testTheTitleBarHostIsAsLargeAsItsButtons() throws {
+            let suiteName = "MacTitleBarTests-\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            let buttons = HStack(spacing: 4) {
+                ToolbarIcon(.edit)
+                ToolbarIcon(.share)
+                Menu {
+                    Button("Pin") {}
+                } label: {
+                    ToolbarIcon(.more_horiz)
+                }
+                .menuIndicator(.hidden)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+            }
+            let host = UIHostingController(
+                rootView: MacTitleBarHost { buttons }.environment(LocalizationStore(userDefaults: defaults)))
+            host.safeAreaRegions = []
+
+            let size = host.sizeThatFits(in: CGSize(width: 1000, height: 1000))
+
+            XCTAssertEqual(size.width, 3 * 32 + 2 * 4, accuracy: 0.5)
+            XCTAssertEqual(size.height, 32, accuracy: 0.5)
+        }
+
         @MainActor
         func testTheMacAppGuardsItsWindowScenes() throws {
             let method = try XCTUnwrap(
