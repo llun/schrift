@@ -220,7 +220,12 @@ public enum NativeBlockProjection {
     /// whitespace the classic rendering would trim (`hasEdgeWhitespace`), so
     /// a trailing space just typed always has a shadow. `nil` when the
     /// document has no total shadow.
-    static func markdownShadow(_ doc: YDoc, interlinkingOrigin: String? = nil) -> String? {
+    ///
+    /// The export drops math blocks; `showingMath` spells each as a code block
+    /// holding its source instead. For reading only (the Watch), never for a save.
+    static func markdownShadow(
+        _ doc: YDoc, interlinkingOrigin: String? = nil, showingMath: Bool = false
+    ) -> String? {
         guard !hasUnsupportedAuxiliaryRoot(doc) else { return nil }
         let tree = project(doc, nativeMarks: false, inlineObjects: true)
         // A flat document with no native-only block or inline object keeps
@@ -238,7 +243,7 @@ public enum NativeBlockProjection {
         }
         return spell(
             tree.blocks[...], items: rootItems(doc), containers: allContainerItems(doc), allowsColumns: true,
-            interlinkingOrigin: interlinkingOrigin)
+            interlinkingOrigin: interlinkingOrigin, showingMath: showingMath)
     }
 
     /// The save's Markdown shadow with the locked cards left out (PR02): the
@@ -336,9 +341,11 @@ public enum NativeBlockProjection {
     /// group's columns are read from them).
     private static func spell(
         _ blocks: ArraySlice<NativeBlockSnapshot>, items: [YID: YItem], containers: [YID: YItem],
-        allowsColumns: Bool, interlinkingOrigin: String?
+        allowsColumns: Bool, interlinkingOrigin: String?, showingMath: Bool = false
     ) -> String? {
-        guard let stripped = stripFamiliarSources(blocks, containers: containers) else { return nil }
+        guard let stripped = stripFamiliarSources(blocks, containers: containers, showingMath: showingMath) else {
+            return nil
+        }
         var droppedAny = stripped.droppedAny
         let blocks = stripped.blocks[...]
         var parts: [String] = []
@@ -395,7 +402,10 @@ public enum NativeBlockProjection {
                         columnItems[child.id] = child
                     }
                     let snapshots = columnBlocks(column, nativeMarks: false, inlineObjects: true)
-                    guard let columnStripped = stripFamiliarSources(snapshots[...], containers: containers) else {
+                    guard
+                        let columnStripped = stripFamiliarSources(
+                            snapshots[...], containers: containers, showingMath: showingMath)
+                    else {
                         return nil
                     }
                     if columnStripped.blocks.isEmpty {
@@ -448,11 +458,15 @@ public enum NativeBlockProjection {
         return NativeExportMarkdown.trimmed(spelled.joined(separator: "\n\n"))
     }
 
+    /// The language of the code block `showingMath` spells a math block as.
+    static let mathFence = "math"
+
     /// Drops familiar `mathBlock` and `diagram` subtrees (including any nested
     /// descendants, matching `y-provider`), returning `nil` if any encountered
-    /// source block is unfamiliar.
+    /// source block is unfamiliar. With `showingMath`, a math block that has a
+    /// source stays, as a code block; its descendants still go, as in the export.
     private static func stripFamiliarSources(
-        _ blocks: ArraySlice<NativeBlockSnapshot>, containers: [YID: YItem]
+        _ blocks: ArraySlice<NativeBlockSnapshot>, containers: [YID: YItem], showingMath: Bool = false
     ) -> (blocks: [NativeBlockSnapshot], droppedAny: Bool)? {
         var kept: [NativeBlockSnapshot] = []
         kept.reserveCapacity(blocks.count)
@@ -462,8 +476,18 @@ public enum NativeBlockProjection {
             let snapshot = blocks[index]
             if SourceBlock.isSource(snapshot.block.node) {
                 guard let item = containers[snapshot.handle.itemID], let element = contentElement(of: item),
-                    SourceBlock.isFamiliar(element)
+                    let source = SourceBlock.plainText(of: element)
                 else { return nil }
+                if showingMath, snapshot.block.node == SourceBlock.mathBlock,
+                    !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                {
+                    var shown = snapshot
+                    shown.block = ProjectedBlock(
+                        id: snapshot.id, node: "codeBlock",
+                        props: [ProjectedProp(key: "language", value: .string(mathFence))], runs: [InlineRun(source)],
+                        fidelity: .modeled)
+                    kept.append(shown)
+                }
                 let depth = snapshot.depth
                 index += 1
                 while index < blocks.endIndex, blocks[index].depth > depth { index += 1 }

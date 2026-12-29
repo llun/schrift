@@ -115,6 +115,8 @@ final class DocumentSaveCoordinator {
     /// document body (a save that landed here, an editor's fetch, its conflict resolution)
     /// and the watch can be handed the new text without polling for it.
     private(set) var contentCacheWrites = 0
+    /// Per page, the replica state its formulas were last read at, and those formulas (`watchMarkdown`).
+    @ObservationIgnored private var watchMath: [UUID: (manifest: ReplicaManifest, page: WatchMathPage?)] = [:]
     private let createStore: PendingDocumentCreateStore
     let pins: DocumentPinCoordinator
     private let deleteStore: PendingDocumentDeleteStore
@@ -2385,10 +2387,27 @@ final class DocumentSaveCoordinator {
     /// Whether this account has a local replica of the document on this server
     /// that a headless write can use: what the watch's `canTick` is built from.
     func hasLocalReplica(documentID: UUID) -> Bool {
+        localReplicaManifest(documentID: documentID) != nil
+    }
+
+    private func localReplicaManifest(documentID: UUID) -> ReplicaManifest? {
         guard case .owned(let scope) = nativeOwnership(documentID: documentID),
             scope.ownerUserID == signedInUser.userID, scope.serverOrigin == client.serverOrigin
-        else { return false }
-        return (try? replicaStore.manifest(for: scope)) != nil
+        else { return nil }
+        return try? replicaStore.manifest(for: scope)
+    }
+
+    /// The Markdown the watch is sent for `cached`: its text, with the formulas Docs leaves
+    /// out put back from this account's replica of the page. A replica is read again only
+    /// once it has changed: a snapshot asks for every listed page.
+    /// shortcut: read on the main actor, move it off if a page full of formulas makes a snapshot stall.
+    func watchMarkdown(for cached: CachedDocumentContent) -> String {
+        guard let manifest = localReplicaManifest(documentID: cached.documentID) else { return cached.markdown }
+        if watchMath[cached.documentID]?.manifest != manifest {
+            let restored = try? replicaStore.restore(for: manifest.scope)
+            watchMath[cached.documentID] = (manifest, restored.flatMap(WatchMathPage.init))
+        }
+        return watchMath[cached.documentID]?.page?.markdown(for: cached.markdown) ?? cached.markdown
     }
 
     /// Waits (bounded) until no save for the document is queued or on the wire:
