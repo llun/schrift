@@ -294,3 +294,16 @@ extension Scene {
         #endif
     }
 }
+
+#if targetEnvironment(macCatalyst)
+    /// The system adds its own Duplicate and Move to File for document apps. Nothing here answers them,
+    /// and `MacMenuCommands` has the working pair. SwiftUI offers no way to leave them out.
+    final class MacMenuDelegate: UIResponder, UIApplicationDelegate {
+        override func buildMenu(with builder: any UIMenuBuilder) {
+            super.buildMenu(with: builder)
+            guard builder.system == .main else { return }
+            builder.remove(command: #selector(UIResponderStandardEditActions.duplicate(_:)))
+            builder.remove(command: #selector(UIResponderStandardEditActions.move(_:)))
+        }
+    }
+#endif

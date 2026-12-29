@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct SchriftApp: App {
+    #if targetEnvironment(macCatalyst)
+        @UIApplicationDelegateAdaptor private var menuDelegate: MacMenuDelegate
+    #endif
     @State private var appearanceStore = AppearanceStore()
     @State private var themeStore = ThemeStore()
     @State private var localizationStore = LocalizationStore()
