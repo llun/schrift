@@ -869,7 +869,8 @@
 >   navigation and tab switches. Search remains server-backed; offline results
 >   caching has not landed, and failures surface the existing friendly error.
 > - **Regular-width iPad** keeps inline search in Home's split sidebar and opens
->   results beside the list. Compact iPad windows use the same pushed Search as
+>   results beside the list; an unfolded iPhone Duo does too, and puts the keyboard away when a
+>   result opens. Compact iPad windows use the same pushed Search as
 >   iPhone. The split view's create action and document identity are unchanged.
 > - Tab roots use `.navigationTitle`, `.navigationSubtitle(serverHost)` and
 >   `.toolbar`; Home's "+" remains a native toolbar action. Its icon-only create
