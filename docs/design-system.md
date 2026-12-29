@@ -13,7 +13,8 @@
 > invitation (`ShareViewModel.emailToInvite`); Copy link is a `medium`, non-full-width, non-pill `DocsButton`; and the
 > sheet is a fixed `440×600pt` (so the scrolling member list is never clipped) and has no drag
 > indicator. Command-F and "In this document" open the outline as a `320×440pt` `.popover` anchored
-> at the editor's top-trailing corner, under the toolbar's trailing buttons, instead of a sheet over
+> at the editor's top-trailing corner (just inside it on the Mac: macOS shows no popover anchored on
+> the window's edge), under the toolbar's trailing buttons, instead of a sheet over
 > the page; Escape closes it. The iPad opens the same popover, since a
 > sheet there is a centred form that covers the match being stepped to; a narrow iPad window turns it
 > into the half-height sheet. iPhone and iPad keep the confirmation dialogs and the full-width Copy

@@ -184,5 +184,9 @@ final class ShareSheetChromeTests: XCTestCase {
         XCTAssertFalse(DocumentOutlineLayout.usesPopover(isMac: false, isPad: false))
         XCTAssertEqual(DocumentOutlineLayout.popoverWidth, 320)
         XCTAssertEqual(DocumentOutlineLayout.popoverHeight, 440)
+        XCTAssertLessThan(
+            DocumentOutlineLayout.popoverAnchor(isMac: true).x, 1,
+            "macOS shows no popover anchored on the window's edge")
+        XCTAssertEqual(DocumentOutlineLayout.popoverAnchor(isMac: false), .topTrailing)
     }
 }
