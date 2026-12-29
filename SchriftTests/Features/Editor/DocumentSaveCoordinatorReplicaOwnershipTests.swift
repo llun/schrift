@@ -287,16 +287,16 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let localDoc = coordinator.createLocalDocument(title: "Local", parentID: nil, ownerUserID: owner)
         let localScope = scopeFor(localDoc.id, owner)
 
-        // Clear owner right before invoking purge, mirroring sign-out where leaving ownerID is passed explicitly.
+        // The purge does not depend on who is signed in.
         SignedInUserStore(userDefaults: defaults).clear()
-        coordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
+        coordinator.purgeCleanNativeReplicasOnSignOut()
 
         XCTAssertNil(try store.restore(for: cleanScope), "clean replica with no protected state must be purged")
         XCTAssertNotNil(try store.restore(for: conflictScope), "replica referenced by conflicts must stay")
         XCTAssertNotNil(try store.restore(for: attachmentScope), "replica with pending attachment must stay")
         XCTAssertNotNil(try store.restore(for: deleteScope), "replica with pending delete must stay")
         XCTAssertNotNil(try store.restore(for: localScope), "replica for pending create must stay")
-        XCTAssertNotNil(try store.restore(for: otherScope), "different owner's replica must stay")
+        XCTAssertNil(try store.restore(for: otherScope), "another account's clean replica must be purged too")
     }
 
     func testPurgeCleanNativeReplicasOnSignOutFailsClosedWhenAnyMetadataStoreIsUnreadable() throws {
@@ -343,7 +343,7 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
                 serverOrigin: client.serverOrigin, ownerUserID: owner, org: "docs", documentID: UUID()
             )
             _ = try store.create(for: scope, checkpoint: Data([0, 0]))
-            coordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
+            coordinator.purgeCleanNativeReplicasOnSignOut()
             XCTAssertNotNil(
                 try store.restore(for: scope),
                 "must fail closed and keep clean replica when \(corruptKey) is unreadable"
@@ -354,34 +354,8 @@ final class DocumentSaveCoordinatorReplicaOwnershipTests: DocumentSaveCoordinato
         let f = try fixture()
         _ = try f.store.create(for: f.scope, checkpoint: Data([0, 0]))
         ownershipDefaults.set(Data([0xff]), forKey: "dev.llun.Schrift.replicaOwnership")
-        f.coordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
-        XCTAssertNotNil(try f.store.restore(for: f.scope))
-    }
-
-    func testPurgeCleanNativeReplicasOnSignOutFailsClosedWhenLeavingOwnerIsUnknown() throws {
-        let f = try fixture()
-        let accountAScope = f.scope
-        let accountBScope = ReplicaScope(
-            serverOrigin: f.client.serverOrigin, ownerUserID: UUID(), org: "docs", documentID: UUID())
-        _ = try f.store.create(for: accountAScope, checkpoint: Data([0, 0]))
-        _ = try f.store.create(for: accountBScope, checkpoint: Data([0, 0]))
-
-        // Sign-out cleared SignedInUserStore first and the caller omitted ownerUserID.
-        SignedInUserStore(userDefaults: f.defaults).clear()
         f.coordinator.purgeCleanNativeReplicasOnSignOut()
-
-        XCTAssertNotNil(
-            try f.store.restore(for: accountAScope),
-            "unknown leaving owner must fail closed and purge nothing for account A")
-        XCTAssertNotNil(
-            try f.store.restore(for: accountBScope),
-            "unknown leaving owner must fail closed and purge nothing for account B")
-        XCTAssertEqual(
-            f.ownership.owner(documentID: accountAScope.documentID, serverOrigin: f.client.serverOrigin),
-            .owned(accountAScope))
-        XCTAssertEqual(
-            f.ownership.owner(documentID: accountBScope.documentID, serverOrigin: f.client.serverOrigin),
-            .owned(accountBScope))
+        XCTAssertNotNil(try f.store.restore(for: f.scope))
     }
 
     func testBackupExclusionStaysFalseWhileCoordinatorHoldsUnsyncedMetadata() async throws {

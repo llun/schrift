@@ -561,7 +561,7 @@ final class NativeEditorAcceptanceTests: NativeEditingTestCase {
             try corruptScope.directoryName(), isDirectory: true)
         try Data("bad".utf8).write(to: corruptFolder.appendingPathComponent("manifest.json"), options: .atomic)
 
-        env.model.saveCoordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
+        env.model.saveCoordinator.purgeCleanNativeReplicasOnSignOut()
         NativeEditorDiagnosticsStore.shared.reset()
 
         XCTAssertNil(try env.replicaStore.manifest(for: cleanScope), "clean replica must be purged on sign-out")

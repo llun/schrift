@@ -553,7 +553,7 @@ final class ReplicaStoreTests: XCTestCase {
     }
 
     @MainActor
-    func testPurgeCleanReplicasKeepsDirtyProvisionalProtectedOtherUserAndUnreadable() throws {
+    func testPurgeCleanReplicasCoversEveryAccountAndKeepsDirtyProvisionalProtectedAndUnreadable() throws {
         let (store, _) = ownedStore()
         let userID = try XCTUnwrap(scope.ownerUserID)
         let cleanID = UUID()
@@ -573,11 +573,19 @@ final class ReplicaStoreTests: XCTestCase {
         let keptScope = makeScope(keptID, userID)
         let corruptScope = makeScope(corruptID, userID)
         let otherUserScope = makeScope(UUID(), otherUserID)
+        let otherUserDirtyScope = makeScope(UUID(), otherUserID)
+        let otherServerScope = ReplicaScope(
+            serverOrigin: "https://other.example.org", ownerUserID: otherUserID, org: "docs", documentID: UUID())
 
-        for s in [cleanScope, dirtyScope, provisionalScope, keptScope, corruptScope, otherUserScope] {
+        for s in [
+            cleanScope, dirtyScope, provisionalScope, keptScope, corruptScope, otherUserScope, otherUserDirtyScope,
+            otherServerScope,
+        ] {
             _ = try store.create(for: s, checkpoint: baseline)
         }
-        _ = try store.append(journalBytes(1), for: dirtyScope, commandID: UUID(), baseRevision: 0, origin: .local)
+        for s in [dirtyScope, otherUserDirtyScope] {
+            _ = try store.append(journalBytes(1), for: s, commandID: UUID(), baseRevision: 0, origin: .local)
+        }
         try store.writeProvisionalRecoveries(
             [ProvisionalRecovery(commandID: UUID(), blockID: "b1", text: "uncommitted", state: .composing)],
             for: provisionalScope
@@ -585,17 +593,15 @@ final class ReplicaStoreTests: XCTestCase {
         let corruptFolder = directory.appendingPathComponent(try corruptScope.directoryName(), isDirectory: true)
         try Data("bad".utf8).write(to: corruptFolder.appendingPathComponent("manifest.json"), options: .atomic)
 
-        store.purgeCleanReplicas(
-            serverOrigin: scope.serverOrigin,
-            ownerUserID: userID,
-            keepingDocumentIDs: [keptID]
-        )
+        store.purgeCleanReplicas(keepingDocumentIDs: [keptID])
 
         XCTAssertNil(try store.restore(for: cleanScope))
         XCTAssertNotNil(try store.restore(for: dirtyScope))
         XCTAssertNotNil(try store.restore(for: provisionalScope))
         XCTAssertNotNil(try store.restore(for: keptScope))
-        XCTAssertNotNil(try store.restore(for: otherUserScope))
+        XCTAssertNil(try store.restore(for: otherUserScope))
+        XCTAssertNil(try store.restore(for: otherServerScope))
+        XCTAssertNotNil(try store.restore(for: otherUserDirtyScope))
         var mutableCorruptFolder = corruptFolder
         mutableCorruptFolder.removeCachedResourceValue(forKey: .isExcludedFromBackupKey)
         let corruptExcluded = try mutableCorruptFolder.resourceValues(forKeys: [.isExcludedFromBackupKey])

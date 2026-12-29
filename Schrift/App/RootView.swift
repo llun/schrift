@@ -236,13 +236,12 @@ private struct AuthenticatedHomeContainer: View {
     }
 
     /// The one sign-out, from the tabs and from the unsupported-server notice: drain pending
-    /// native saves, close every replica, purge the leaving user's clean ones, then sign out.
+    /// native saves, close every replica, purge every account's clean ones, then sign out.
     private func signOut() {
         guard signOutTask == nil else { return }
         // The watch must not keep the leaving account's documents.
         watchSync.send(.cleared(at: Date()))
         let expectedGeneration = sessionStore.signInGeneration
-        let leavingUserID = SignedInUserStore().userID
         sessionStore.beginSignOut()
         signOutTask = Task { @MainActor in
             defer {
@@ -256,7 +255,7 @@ private struct AuthenticatedHomeContainer: View {
             guard sessionStore.signInGeneration == expectedGeneration, sessionStore.isAuthenticated else {
                 return
             }
-            viewModel.saveCoordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: leavingUserID)
+            viewModel.saveCoordinator.purgeCleanNativeReplicasOnSignOut()
             onSignOut()
         }
     }

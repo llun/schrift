@@ -1060,17 +1060,12 @@ final class DocumentSaveCoordinator {
             && (attachment.serverOrigin == serverOrigin || attachment.serverOrigin == client.serverOrigin)
     }
 
-    /// Removes clean, synced replica folders for the leaving account/origin while keeping every
-    /// dirty, provisional, conflicted, active, or unreadable replica untouched.
-    func purgeCleanNativeReplicasOnSignOut(ownerUserID: UUID? = nil) {
+    /// Removes every account's clean, synced replica folders, on every server, while keeping
+    /// every dirty, provisional, conflicted, or unreadable replica untouched.
+    func purgeCleanNativeReplicasOnSignOut() {
         cancelNativeSaveRetries()
-        guard let resolvedOwner = ownerUserID ?? signedInUser.userID,
-            canSafelyRemoveCleanReplicas
-        else { return }
-        let removed = replicaStore.purgeCleanReplicas(
-            serverOrigin: client.serverOrigin,
-            ownerUserID: resolvedOwner,
-            keepingDocumentIDs: protectedReplicaDocumentIDs())
+        guard canSafelyRemoveCleanReplicas else { return }
+        let removed = replicaStore.purgeCleanReplicas(keepingDocumentIDs: protectedReplicaDocumentIDs())
         for scope in removed {
             replicaAccessStore.remove(scope)
         }
