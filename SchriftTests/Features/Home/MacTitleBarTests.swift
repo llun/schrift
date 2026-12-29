@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @testable import Schrift
@@ -47,5 +48,60 @@ final class MacTitleBarTests: XCTestCase {
         XCTAssertFalse(usesNeutralToolbarTint(isMac: true, isSelected: true))
         XCTAssertFalse(usesNeutralToolbarTint(isMac: false))
         XCTAssertFalse(usesNeutralToolbarTint(isMac: false, isSelected: true))
+    }
+
+    /// Each title bar button is a scene that hands an unused key back to the application, which
+    /// offers it to every scene again: End on a short page closed the Mac app.
+    @MainActor
+    func testAnUnusedKeyPassesThroughTheScenesOnce() {
+        let application = BouncingApplication()
+        let plain = PlainScene(application: application)
+        plain.pressesBegan([], with: nil)
+        XCTAssertEqual(application.rounds, BouncingApplication.limit, "without the guard it goes round and round")
+
+        passUnusedKeysOnOnce(from: GuardedScene.self)
+        let guarded = GuardedScene(application: application)
+        application.rounds = 0
+        guarded.pressesBegan([], with: nil)
+        XCTAssertEqual(application.rounds, 1)
+        guarded.pressesBegan([], with: nil)
+        XCTAssertEqual(application.rounds, 2, "the next key passes on too")
+    }
+
+    #if targetEnvironment(macCatalyst)
+        @MainActor
+        func testTheMacAppGuardsItsWindowScenes() {
+            let selector = #selector(UIResponder.pressesBegan(_:with:))
+            XCTAssertNotEqual(
+                class_getMethodImplementation(UIWindowScene.self, selector),
+                class_getMethodImplementation(UIResponder.self, selector))
+        }
+    #endif
+}
+
+@MainActor
+private class PlainScene: UIResponder {
+    let application: BouncingApplication
+    init(application: BouncingApplication) {
+        self.application = application
+        super.init()
+        application.scene = self
+    }
+    // UIKit's own version does not pass on an empty press.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        application.pressesBegan(presses, with: event)
+    }
+}
+
+private final class GuardedScene: PlainScene {}
+
+@MainActor
+private final class BouncingApplication: UIResponder {
+    static let limit = 5
+    weak var scene: UIResponder?
+    var rounds = 0
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        rounds += 1
+        if rounds < Self.limit { scene?.pressesBegan(presses, with: event) }
     }
 }

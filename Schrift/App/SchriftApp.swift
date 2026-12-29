@@ -13,6 +13,9 @@ struct SchriftApp: App {
     @State private var sessionStore: SessionStore
 
     init() {
+        #if targetEnvironment(macCatalyst)
+            passUnusedKeysOnOnce(from: UIWindowScene.self)
+        #endif
         NativeMediaDropPaste.removeStagingRoot()
         removeVideoPreparationRoot()
         // Responses earlier builds cached through `URLSession.shared` (not account-scoped).
