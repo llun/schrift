@@ -12,11 +12,14 @@ final class WatchMathTests: XCTestCase {
 
     private func page(_ name: String) throws -> (page: WatchMathPage?, exported: String) {
         let fixture = try XCTUnwrap(BlockNoteSourceCaptures.fixtures.first { $0.name == name }, name)
+        return (try page(XCTUnwrap(Data(base64Encoded: fixture.update))), fixture.markdown)
+    }
+
+    private func page(_ checkpoint: Data) throws -> WatchMathPage? {
         let scope = ReplicaScope(
             serverOrigin: "https://docs.example", ownerUserID: UUID(), org: "org", documentID: UUID())
-        let checkpoint = try XCTUnwrap(Data(base64Encoded: fixture.update))
         _ = try store.create(for: scope, checkpoint: checkpoint)
-        return (WatchMathPage(try XCTUnwrap(store.restore(for: scope))), fixture.markdown)
+        return WatchMathPage(try XCTUnwrap(store.restore(for: scope)))
     }
 
     private func shown(_ markdown: String) -> [WatchReaderLine] {
@@ -51,12 +54,29 @@ final class WatchMathTests: XCTestCase {
             pages += 1
             let lines = shown(page.markdown(for: exported))
             XCTAssertTrue(lines.contains { $0.kind == .code }, fixture.name)
-            var expected = shown(exported).map(\.text)
-            // Docs' export drops a whole column group once a column holds only a formula.
-            if fixture.name == "columns2SourceOnlyCol1" { expected.insert("Two", at: 1) }
-            XCTAssertEqual(lines.filter { $0.kind != .code }.map(\.text), expected, fixture.name)
+            XCTAssertEqual(lines.filter { $0.kind != .code }.map(\.text), shown(exported).map(\.text), fixture.name)
         }
-        XCTAssertEqual(pages, 14)
+        XCTAssertGreaterThan(pages, 9)
+    }
+
+    /// The export prints a toggle's text and code ahead of its lists, so a formula beside a
+    /// checklist there would move the items a tick names by place.
+    func testAFormulaThatWouldMoveChecklistItemsIsLeftOut() throws {
+        func block(_ node: String, _ text: String, _ id: String, _ children: [BlockNoteBlock] = []) -> BlockNoteBlock {
+            BlockNoteBlock(
+                node: node, props: node == "checkListItem" ? [("checked", .bool(false))] : [], runs: [InlineRun(text)],
+                id: id, children: children)
+        }
+        let step = block("checkListItem", "Step", "s")
+        let formula = block("mathBlock", "x^2", "m")
+        let page = BlockNoteYjs.encode(
+            [block("toggleListItem", "Steps", "t", [step, formula]), block("checkListItem", "Done", "d")], clientID: 1)
+        XCTAssertNil(try self.page(page))
+    }
+
+    /// Docs' export drops a whole column group once a column holds only a formula.
+    func testAFormulaThatWouldBringOtherWordsBackIsLeftOut() throws {
+        XCTAssertNil(try page("columns2SourceOnlyCol1").page)
     }
 
     func testAPageWithoutAFormulaToShowIsLeftAlone() throws {

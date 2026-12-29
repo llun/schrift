@@ -2404,6 +2404,7 @@ final class DocumentSaveCoordinator {
     func watchMarkdown(for cached: CachedDocumentContent) -> String {
         guard let manifest = localReplicaManifest(documentID: cached.documentID) else { return cached.markdown }
         if watchMath[cached.documentID]?.manifest != manifest {
+            watchMath = watchMath.filter { $0.value.manifest.scope.ownerUserID == manifest.scope.ownerUserID }
             let restored = try? replicaStore.restore(for: manifest.scope)
             watchMath[cached.documentID] = (manifest, restored.flatMap(WatchMathPage.init))
         }

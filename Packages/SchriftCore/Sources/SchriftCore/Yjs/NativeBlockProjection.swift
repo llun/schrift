@@ -458,8 +458,9 @@ public enum NativeBlockProjection {
         return NativeExportMarkdown.trimmed(spelled.joined(separator: "\n\n"))
     }
 
-    /// The language of the code block `showingMath` spells a math block as.
-    static let mathFence = "math"
+    /// The language of the code block `showingMath` spells a math block as; not one a
+    /// person's own code block has.
+    static let mathFence = "schrift-math"
 
     /// Drops familiar `mathBlock` and `diagram` subtrees (including any nested
     /// descendants, matching `y-provider`), returning `nil` if any encountered

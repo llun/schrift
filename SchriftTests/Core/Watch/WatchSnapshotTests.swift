@@ -43,6 +43,15 @@ final class WatchSnapshotTests: XCTestCase {
         XCTAssertEqual(built.syncedAt, now)
     }
 
+    func testBuilderSendsTheMarkdownTheCallerMakesOfTheCachedBody() {
+        let built = makeWatchSnapshot(
+            pinned: [makeDocument(id: id(1))], recent: [],
+            content: { CachedDocumentContent(documentID: $0, title: nil, markdown: "body", syncedAt: now) },
+            markdown: { $0.markdown + " and formula" }, hasReplica: { _ in false }, ownerUserID: owner, now: now)
+
+        XCTAssertEqual(built.pinned.first?.markdown, "body and formula")
+    }
+
     func testBuilderShowsTheDateOfTheLatestChangeInAnySubpage() {
         let document = makeDocument(id: id(1), subtreeUpdatedAt: Date(timeIntervalSince1970: 950))
 

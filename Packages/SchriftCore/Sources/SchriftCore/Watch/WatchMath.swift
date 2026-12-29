@@ -7,9 +7,10 @@ public struct WatchMathPage: Sendable {
     private let exported: String
     private let withMath: String
 
-    /// nil when the replica holds no math block that can be shown.
+    /// nil when the replica holds no math block, or none that can be shown without moving,
+    /// adding or losing another line: a checklist tick finds its item by its place in this text.
     public init?(_ restored: ReplicaRestore) {
-        // The node's name is plain bytes in an update, so a page without math is never decoded.
+        // The node's name is plain bytes in an update, so a page that never had math is not decoded.
         let name = Data(SourceBlock.mathBlock.utf8)
         guard ([restored.checkpoint] + restored.updates).contains(where: { $0.range(of: name) != nil }) else {
             return nil
@@ -29,8 +30,19 @@ public struct WatchMathPage: Sendable {
             let withMath = NativeBlockProjection.markdownShadow(doc, interlinkingOrigin: origin, showingMath: true),
             withMath != exported
         else { return nil }
+        let shown = Self.unindentingFormulas(withMath)
+        guard blocksContentEqual(Self.linesBesideFormulas(shown), Self.linesBesideFormulas(exported)) else {
+            return nil
+        }
         self.exported = syncCanonicalMarkdown(exported)
-        self.withMath = Self.unindentingFormulas(withMath)
+        self.withMath = shown
+    }
+
+    /// Kind and words only: a list goes back to the margin after the box, as after any code block.
+    private static func linesBesideFormulas(_ markdown: String) -> [EditorBlock] {
+        parseEditorBlocks(markdown)
+            .filter { $0.kind != .codeBlock(language: NativeBlockProjection.mathFence) }
+            .map { EditorBlock(kind: $0.kind, text: $0.text) }
     }
 
     /// The export indents what a toggle holds, and an indented fence is not read as code.
