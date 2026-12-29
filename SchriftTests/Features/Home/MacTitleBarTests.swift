@@ -76,7 +76,7 @@ final class MacTitleBarTests: XCTestCase {
             let suiteName = "MacTitleBarTests-\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
             defer { defaults.removePersistentDomain(forName: suiteName) }
-            let buttons = HStack(spacing: 4) {
+            let buttons = HStack(spacing: DocsSpacing.spaceXS) {
                 ToolbarIcon(.edit)
                 ToolbarIcon(.share)
                 Menu {
@@ -94,7 +94,7 @@ final class MacTitleBarTests: XCTestCase {
 
             let size = host.sizeThatFits(in: CGSize(width: 1000, height: 1000))
 
-            XCTAssertEqual(size.width, 3 * 32 + 2 * 4, accuracy: 0.5)
+            XCTAssertEqual(size.width, 3 * 32 + 2 * DocsSpacing.spaceXS, accuracy: 0.5)
             XCTAssertEqual(size.height, 32, accuracy: 0.5)
         }
 
