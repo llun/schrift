@@ -70,11 +70,10 @@ final class MacTitleBarTests: XCTestCase {
 
     #if targetEnvironment(macCatalyst)
         @MainActor
-        func testTheMacAppGuardsItsWindowScenes() {
-            let selector = #selector(UIResponder.pressesBegan(_:with:))
-            XCTAssertNotEqual(
-                class_getMethodImplementation(UIWindowScene.self, selector),
-                class_getMethodImplementation(UIResponder.self, selector))
+        func testTheMacAppGuardsItsWindowScenes() throws {
+            let method = try XCTUnwrap(
+                class_getInstanceMethod(UIWindowScene.self, #selector(UIResponder.pressesBegan(_:with:))))
+            XCTAssertNotNil(imp_getBlock(method_getImplementation(method)), "the app's guard, not UIKit's own method")
         }
     #endif
 }
