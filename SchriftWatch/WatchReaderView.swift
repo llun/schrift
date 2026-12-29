@@ -134,6 +134,10 @@ struct WatchReaderView: View {
                 Text(line.text)
                     .font(.footnote)
                     .foregroundStyle(WatchPalette.age)
+            case .tableRow(let fields):
+                tableCard(title: parsed.attributedText, fields: fields)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(line.accessibilityLabel)
             case .unknown:
                 Text(line.text)
                     .font(.body)
@@ -141,6 +145,48 @@ struct WatchReaderView: View {
             }
         }
         .padding(.leading, CGFloat(line.indent) * 8)
+    }
+
+    /// One table row as a card: the first cell as its title, then each other cell
+    /// beside its column's name, or under it when the two do not fit on one line.
+    private func tableCard(title: AttributedString, fields: [WatchTableField]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !title.characters.isEmpty {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(WatchPalette.title)
+            }
+            ForEach(fields.indices, id: \.self) { index in
+                if let label = fields[index].label {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            fieldLabel(label)
+                            Spacer(minLength: 0)
+                            fieldValue(fields[index].value)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            fieldLabel(label)
+                            fieldValue(fields[index].value)
+                        }
+                    }
+                } else {
+                    fieldValue(fields[index].value)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(WatchPalette.platter))
+    }
+
+    private func fieldLabel(_ text: AttributedString) -> some View {
+        Text(text).font(.footnote).foregroundStyle(WatchPalette.age)
+    }
+
+    private func fieldValue(_ text: AttributedString) -> some View {
+        Text(text).font(.footnote).foregroundStyle(WatchPalette.title)
     }
 
     /// A checklist line: tappable across the whole row when the iPhone holds a
