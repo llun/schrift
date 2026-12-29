@@ -164,6 +164,35 @@ extension View {
         }
     }
 
+    /// Keeps a title bar item as the app draws it. macOS turns an item that holds a `Menu` into one
+    /// pull-down button of its own, which left Edit and Share out and could not be seen in light mode.
+    struct MacTitleBarHost<Content: View>: UIViewControllerRepresentable {
+        @Environment(\.docsTheme) private var theme
+        @Environment(LocalizationStore.self) private var loc
+
+        @ViewBuilder let content: Content
+
+        func makeUIViewController(context: Context) -> UIHostingController<AnyView> {
+            let host = UIHostingController(rootView: root)
+            host.view.backgroundColor = .clear
+            host.safeAreaRegions = []
+            return host
+        }
+
+        func updateUIViewController(_ host: UIHostingController<AnyView>, context: Context) {
+            host.rootView = root
+        }
+
+        func sizeThatFits(
+            _ proposal: ProposedViewSize, uiViewController host: UIHostingController<AnyView>, context: Context
+        ) -> CGSize? {
+            host.sizeThatFits(in: UIView.layoutFittingExpandedSize)
+        }
+
+        /// The host starts without the title bar's environment, so what the buttons read is handed over.
+        private var root: AnyView { AnyView(content.environment(\.docsTheme, theme).environment(loc)) }
+    }
+
     /// The Mac title bar's sidebar toggle, in place of the system one so it sits beside the window
     /// buttons instead of at the sidebar's divider.
     struct MacSidebarToggleButton: View {
