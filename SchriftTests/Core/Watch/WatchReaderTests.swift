@@ -66,6 +66,74 @@ final class WatchReaderTests: XCTestCase {
         XCTAssertEqual(lines[1].text, "let x = 1")
     }
 
+    /// Each card as its title and its `label=value` fields.
+    private func cards(_ markdown: String) -> [[String]] {
+        lines(markdown).compactMap { line in
+            guard case .tableRow(let fields) = line.kind else { return nil }
+            return [line.text]
+                + fields.map { field in
+                    let label = field.label.map { String($0.characters) + "=" } ?? ""
+                    return label + String(field.value.characters)
+                }
+        }
+    }
+
+    func testTableIsOneCardPerRowUnderItsColumnNames() {
+        let table = """
+            | City       | Day        | Cost       |
+            | ---------- | :--------: | ---------- |
+            | Berlin     | **Mon**    | €120       |
+            | Prague     |            | a\\|b       |
+            |            |            |            |
+            """
+        XCTAssertEqual(
+            cards("Before\n\n\(table)\n\nAfter"), [["Berlin", "Day=Mon", "Cost=€120"], ["Prague", "Cost=a|b"]])
+        XCTAssertEqual(lines("Before\n\n\(table)\n\nAfter").count, 4, "the text around a table stays")
+        XCTAssertEqual(lines(table).first?.accessibilityLabel, "City: Berlin, Day: Mon, Cost: €120")
+    }
+
+    func testTableWithoutAHeaderHasNoColumnNames() {
+        let table =
+            "|            |            |\n| ---------- | ---------- |\n| Q1         | 10         |\n|            | 12         |"
+        XCTAssertEqual(cards(table), [["Q1", "10"], ["", "12"]])
+        XCTAssertEqual(lines(table).map(\.accessibilityLabel), ["Q1, 10", "12"])
+    }
+
+    func testTableCellKeepsItsLineBreak() {
+        let table =
+            "| A\\\nB        | C          |\n| ---------- | ---------- |\n| d\\\ne        | f\\\ng        |\n| h          | i          |"
+        XCTAssertEqual(cards(table).map(\.count), [2, 2])
+        XCTAssertEqual(cards(table).first?.last, "C=f\ng")
+        XCTAssertEqual(lines(table).first?.accessibilityLabel, "A\nB: d\ne, C: f\ng")
+    }
+
+    func testTableCellMayEndInAPipeBeforeItsLineBreak() {
+        XCTAssertEqual(cards("| A | B |\n| --- | --- |\n| x | a\\|\\\nb |"), [["x", "B=a|\nb"]])
+    }
+
+    func testTableWithOnlyAHeaderStillShowsItsWords() {
+        XCTAssertEqual(cards("| Name | Role |\n| --- | --- |"), [["Name", "Role"]])
+    }
+
+    func testTextThatOnlyLooksLikeATableStaysAsItIs() {
+        for text in [
+            "a | b\nc | d", "| a | b |\n| --- |", "a\n| --- |\nb",
+            "| a | b |\n| --- | --- |\n| 1 | 2 |\nafterwards", "| a | b |\n| --- | --- |\n| 1 | 2\nafterwards",
+            "see \\\na | b\n--- | ---\n1 | 2", "| two lines\nof prose |\n| --- |\n| 1 |",
+            "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
+        ] {
+            XCTAssertEqual(lines(text).map(\.kind), [.unknown], text)
+            XCTAssertEqual(lines(text).map(\.text), [text])
+        }
+    }
+
+    func testTableRowsMayLeaveOutTheOuterPipes() {
+        XCTAssertEqual(cards("| a | b\n| --- | ---\n| 1 | 2"), [["1", "b=2"]])
+        XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2"), [["1", "b=2"]])
+        XCTAssertEqual(cards("| a | b |\n| --- | --- |\n| 1 | 2\n3 | 4"), [["1", "b=2"], ["3", "b=4"]])
+        XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2\\\n3 | 4"), [["1", "b=2\\"], ["3", "b=4"]])
+    }
+
     func testEmptyMarkdownHasNoLines() {
         XCTAssertTrue(lines("").isEmpty)
     }

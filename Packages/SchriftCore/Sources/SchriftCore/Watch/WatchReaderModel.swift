@@ -82,6 +82,9 @@ public struct WatchReaderLine: Equatable, Sendable {
         case divider
         /// An image or attachment, shown as a line naming it.
         case media
+        /// One row of a table, shown as a card: `text` is the first cell, the
+        /// card's title, and the fields are the row's other filled cells.
+        case tableRow(fields: [WatchTableField])
         case unknown
     }
 
@@ -94,17 +97,70 @@ public struct WatchReaderLine: Equatable, Sendable {
     public let accessibilityLabel: String
 }
 
-/// Turns parsed blocks into reader lines. Numbering comes from
+/// One cell under a card's title: its column's name, when it has one, and its text.
+public struct WatchTableField: Equatable, Sendable {
+    public let label: AttributedString?
+    public let value: AttributedString
+}
+
+/// Turns parsed blocks into reader lines, one per block except a table, which
+/// becomes one per row. Numbering comes from
 /// `numberedIndices(in:)`, so a nested sub-list numbers from 1 and a numbered
 /// list keeps counting across it, exactly as the editor does.
 public func watchReaderLines(_ blocks: [EditorBlock], labels: WatchReaderLabels) -> [WatchReaderLine] {
     let numbers = numberedIndices(in: blocks)
-    return blocks.enumerated().map { index, block in
+    return blocks.enumerated().flatMap { index, block in
+        if case .unknown = block.kind, let table = watchTable(block.text) {
+            return tableLines(table)
+        }
         let line = readerLine(for: block, number: numbers[index], labels: labels)
-        return WatchReaderLine(
-            kind: line.kind, text: line.text, indent: block.indent, prefix: line.prefix,
-            accessibilityLabel: line.accessibilityLabel)
+        return [
+            WatchReaderLine(
+                kind: line.kind, text: line.text, indent: block.indent, prefix: line.prefix,
+                accessibilityLabel: line.accessibilityLabel)
+        ]
     }
+}
+
+/// `text` as a table, read as the iPhone's page reads one (`parseMarkdownTable`), with
+/// one addition: Docs exports a line break in a cell as a backslash and a real newline,
+/// so a row (`|` first) that ends in a backslash goes on in a next line that opens no row.
+private func watchTable(_ text: String) -> MarkdownTable? {
+    var rows: [String] = []
+    for line in text.components(separatedBy: "\n") {
+        if let last = rows.last, last.hasPrefix("|"), last.hasSuffix("\\"), !line.hasPrefix("|") {
+            rows[rows.count - 1] = last + "\n" + line
+        } else {
+            rows.append(line)
+        }
+    }
+    return parseMarkdownTable(rows: rows)
+}
+
+/// One card per row that says something. A table with nothing under its header
+/// shows the header's own cells, so its words are never lost.
+private func tableLines(_ table: MarkdownTable) -> [WatchReaderLine] {
+    let cards = table.rows.compactMap { tableRowLine($0, header: table.header) }
+    return cards.isEmpty ? [tableRowLine(table.header, header: [])].compactMap { $0 } : cards
+}
+
+private func tableRowLine(_ cells: [String], header: [String]) -> WatchReaderLine? {
+    func label(_ column: Int) -> String? {
+        header.indices.contains(column) && !header[column].isEmpty ? header[column] : nil
+    }
+    let filled = cells.indices.filter { !cells[$0].isEmpty }
+    guard !filled.isEmpty else { return nil }
+    let spoken = filled.map { column in
+        [label(column), cells[column]].compactMap { $0.map(spokenText) }.joined(separator: ": ")
+    }
+    return WatchReaderLine(
+        kind: .tableRow(
+            fields: filled.filter { $0 > 0 }.map { column in
+                WatchTableField(
+                    label: label(column).map(watchInlineAttributedText),
+                    value: watchInlineAttributedText(cells[column]))
+            }),
+        text: cells[0], indent: 0, prefix: nil, accessibilityLabel: spoken.joined(separator: ", "))
 }
 
 private func readerLine(
@@ -183,7 +239,7 @@ public func watchParsedDocument(markdown: String, labels: WatchReaderLabels) -> 
     var nextOrdinal = 0
     let parsedLines = readerLines.map { line -> WatchParsedLine in
         switch line.kind {
-        case .heading, .paragraph, .bullet, .numbered, .quote:
+        case .heading, .paragraph, .bullet, .numbered, .quote, .tableRow:
             return WatchParsedLine(
                 line: line,
                 attributedText: watchInlineAttributedText(line.text),
