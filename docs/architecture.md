@@ -39,8 +39,8 @@ Notable behavior that post-dates the original v1 scope and is reflected below:
 - **Rich editor content.** A standalone `![alt](url)` line with an absolute
   http(s) URL is a first-class image block through the whole editor/save
   pipeline, and photos can be inserted from the library (uploaded, then embedded
-  on success). An embedded image whose origin matches the user's Docs server
-  (every `/media/…` attachment) auto-loads; one hosted anywhere else renders a
+  on success). An embedded image that is an uploaded file on the user's Docs server
+  (`/media/…`) auto-loads; any other address, on that server or elsewhere, renders a
   tap-to-load placeholder and fetches nothing until the reader taps it, closing a
   render-time IP/User-Agent/timing disclosure to a host the document's author
   chose (`imageLoadPolicy`). Displayed image bytes persist across mode switches and
@@ -948,7 +948,7 @@ its ratio applies at the next restyle: a width change (rotation, split view; onl
 attachment slices are replaced, in place), a Dynamic Type change or the next open. Images
 go through the app's `ImageLoader` (`NativeEditorView` reads it from the environment and
 passes the offline flag and the document's server origin; a loader of another server's
-session shows and requests nothing, as `MarkdownImageView.matchesSession`): the same-origin rule, "External image · tap to load", consent,
+session shows and requests nothing, as `MarkdownImageView.matchesSession`): the uploaded-file rule, "External image · tap to load", consent,
 the disk cache and the offline state are the loader's, unchanged. VoiceOver reads each
 card as one element ("Image: alt", "Video: clip.mp4", "Table, 3 by 4", "Columns, 2",
 "Math"), and the text view's value reads the label in place of the attachment character.
@@ -2119,8 +2119,9 @@ is only for reuse and cannot evict a result before its leaf receives it.
 `ImageTransport` is a small facade over the existing `ImageDataClient`, the
 intentional networking seam for absolute document image
 URLs, including explicitly approved external URLs. Its ephemeral URLSession has
-no cookie storage, credential storage, or URLCache. Same-origin requests receive
-only a snapshot of cookies applicable to that URL; external requests receive none.
+no cookie storage, credential storage, or URLCache. Requests for an uploaded
+file on the user's server (`/media/…`) receive only a snapshot of cookies applicable to
+that URL; every other request, and a redirect out of `/media/`, receives none.
 No CSRF, Authorization, or Referer header is added. Same-origin redirects
 reselect only eligible cookies from that immutable snapshot for their destination
 percent-encoded path, and HTTP authentication challenges cannot consult a credential store. Every redirect must retain the

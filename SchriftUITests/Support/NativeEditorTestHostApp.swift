@@ -1145,7 +1145,7 @@ private enum ScrollSamplerFixture {
                             ("name", .string("\(attachmentIndex).png")),
                             ("previewWidth", .undefined),
                             ("showPreview", .bool(true)),
-                            ("url", .string("\(MediaFixture.origin)/s2/\(attachmentIndex).png")),
+                            ("url", .string("\(MediaFixture.origin)/media/s2-\(attachmentIndex).png")),
                         ])
                 case 1:
                     let (item, container) = try element(

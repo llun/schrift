@@ -408,7 +408,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     // Editor - inline image (MarkdownImageView). The image alt text and the
     // image's host are document content and are never localized; these are the
     // chrome around them. `external*` label the tap-to-load placeholder shown for
-    // an image hosted anywhere but the user's own server — see `imageLoadPolicy`.
+    // anything but an uploaded file on the user's own server — see `imageLoadPolicy`.
     case editor_image_offline = "editor.image.offline"
     case editor_image_failed = "editor.image.failed"
     case editor_image_retry = "editor.image.retry"
