@@ -542,7 +542,8 @@
 > same component. Text buttons, custom search fields and text-input surfaces use
 > a 44pt minimum height (32pt on Mac) and grow with Dynamic Type. Native toolbar actions use
 > `ToolbarIcon` template images, a circular border (the system's on iPhone and iPad, the app's own on the Mac) and fixed spacers between
-> separate glass surfaces. The regular-width split view's document toolbar leads with a
+> separate glass surfaces. The document toolbar of the split view on iPad, the Mac and an unfolded
+> iPhone Duo (not a large iPhone in landscape) leads with a
 > history pair — Back and Forward, each a `ToolbarIcon` the size of the bar's own actions,
 > Forward being the Back chevron mirrored because the bundled glyph subset has no
 > `arrow_forward` — shown once the trail holds a page and disabled at its ends. On the Mac

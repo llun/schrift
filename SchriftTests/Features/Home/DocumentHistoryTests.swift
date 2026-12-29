@@ -194,4 +194,12 @@ final class DocumentHistoryTests: XCTestCase {
         XCTAssertEqual(history.current?.id, document(1).id)
         XCTAssertEqual(history.forward()?.id, document(3).id)
     }
+
+    func testBackAndForwardShowWhereThePageHasRoomForThem() {
+        XCTAssertTrue(showsDocumentHistory(isMac: true, isPad: false, isUnfolded: false))
+        XCTAssertTrue(showsDocumentHistory(isMac: false, isPad: true, isUnfolded: false))
+        XCTAssertTrue(showsDocumentHistory(isMac: false, isPad: false, isUnfolded: true), "an unfolded iPhone Duo")
+        XCTAssertFalse(
+            showsDocumentHistory(isMac: false, isPad: false, isUnfolded: false), "a large iPhone in landscape")
+    }
 }
