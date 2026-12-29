@@ -544,15 +544,13 @@ public final class ReplicaStore: Sendable {
         }
     }
 
-    /// Removes only clean, valid replicas for the leaving account/origin that have
-    /// no unsent outbox, no uncommitted provisional recovery text, and no protected
-    /// document ids (`keepingDocumentIDs`). Dirty, provisional, conflicted, or
+    /// Removes every account's clean, valid replicas: those with no unsent outbox, no
+    /// uncommitted provisional recovery text, and no protected document id
+    /// (`keepingDocumentIDs`). Dirty, provisional, conflicted, or
     /// unreadable replicas stay untouched with backup enabled.
     @MainActor
     @discardableResult
-    public func purgeCleanReplicas(serverOrigin: String, ownerUserID: UUID, keepingDocumentIDs: Set<UUID>)
-        -> [ReplicaScope]
-    {
+    public func purgeCleanReplicas(keepingDocumentIDs: Set<UUID>) -> [ReplicaScope] {
         Self.io.withLock { _ in
             removeTombstones()
             var removed: [ReplicaScope] = []
@@ -563,9 +561,6 @@ public final class ReplicaStore: Sendable {
                 case .unreadable:
                     setBackupExcluded(false, on: entry)
                 case .manifest(let manifest):
-                    guard manifest.scope.serverOrigin == serverOrigin,
-                        manifest.scope.ownerUserID == ownerUserID
-                    else { continue }
                     guard isCleanLocked(manifest: manifest, in: entry, keepingDocumentIDs: keepingDocumentIDs) else {
                         setBackupExcluded(false, on: entry)
                         continue

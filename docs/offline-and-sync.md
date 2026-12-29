@@ -78,9 +78,9 @@ Removal renames the whole scope folder to a `.removed` tombstone, flushes the pa
 clears the owner marker, then deletes the tombstone. An interruption leaves the intact
 replica or an unreachable tombstone, never a half-deleted replica; a crash before the
 marker is cleared leaves the document read-only. Quarantined replicas can be removed
-explicitly via `remove(for:)`, never by purge or LRU. Sign-out purges only clean
-replicas for the leaving account and never removes dirty, provisional, conflicted,
-protected, or unreadable replicas. Only the signed-in owner's replica is removed on
+explicitly via `remove(for:)`, never by purge or LRU. Sign-out purges the clean
+replicas of every account and server on the device and never removes dirty, provisional,
+conflicted, protected, or unreadable replicas. Only the signed-in owner's replica is removed on
 explicit discard: when another account (or an unknown one) is signed in, a discard or
 a landed deletion leaves that owner's replica, marker and native draft in place and
 completes the rest of the delete for the current session. On a shared device B's DELETE
@@ -436,9 +436,9 @@ stays classic and syncs through the classic replay.
   read-only `.waitingClassicEdits` route and replay. Delayed `formattedContent` refreshes
   never clobber an active native route's edited title or state.
 - **Clean-replica sign-out purge & backup exclusion.** After `nativeSessions.drainAll()` and
-  `closeAll()` in `RootView.onSignOut`, `saveCoordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID:)`
-  calls `ReplicaStore.purgeCleanReplicas(serverOrigin:ownerUserID:keepingDocumentIDs:)`, removing
-  only valid folders matching `(serverOrigin, ownerUserID)` that have an empty outbox, empty
+  `closeAll()` in `RootView.onSignOut`, `saveCoordinator.purgeCleanNativeReplicasOnSignOut()`
+  calls `ReplicaStore.purgeCleanReplicas(keepingDocumentIDs:)`, removing, for every account and
+  server, only valid folders that have an empty outbox, empty
   `provisional.json`, and no draft, pending create/delete, queued/in-flight save, pending
   attachment, or conflict. Dirty, provisional, conflicted, and quarantined/unreadable replicas
   stay on disk untouched. `ReplicaStore` marks clean acknowledged/seeded replicas

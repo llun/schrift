@@ -597,7 +597,7 @@ checkpoint plus ordered updates; their Yjs client IDs remain intact.
 The HTTP outbox is independent of the replay checkpoint and of state vectors.
 Compaction retains pending local update bytes even when the new checkpoint already
 contains their effect. Acknowledging a captured prefix leaves later edits queued;
-delete-only updates require the same HTTP confirmation. Sign-out purges clean replicas
+delete-only updates require the same HTTP confirmation. Sign-out purges every account's clean replicas
 (`purgeCleanReplicas`), and an LRU pass (`evictCleanReplicas`, backed by
 `ReplicaAccessStore` last-opened timestamps) caps total replica storage at 100 MB by
 evicting least-recently-opened clean copies (clearing their ownership markers) while

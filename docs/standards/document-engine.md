@@ -2317,7 +2317,7 @@ classic-editor fallback.
   removing the local draft/replica, and re-keys child creates and `PendingAttachment`s. Offline unmigrated
   Docs-6 Markdown caches stay read-only,
   and delayed `formattedContent` responses never overwrite an active native route. `RootView.onSignOut` calls
-  `purgeCleanNativeReplicasOnSignOut(ownerUserID:)` → `ReplicaStore.purgeCleanReplicas` to remove clean
+  `purgeCleanNativeReplicasOnSignOut()` → `ReplicaStore.purgeCleanReplicas` to remove every account's clean
   synced replicas while retaining dirty, provisional, conflicted, and unreadable ones (`isExcludedFromBackup`
   is `true` while clean and `false` before local appends/provisionals).
   **Diagnostics & Acceptance Suite (PR15b):** `NativeEditorDiagnosticsStore` (`Logger(subsystem: "dev.llun.Schrift", category: "NativeEditor")`

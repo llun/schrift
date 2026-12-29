@@ -319,7 +319,7 @@ final class DocumentSaveCoordinatorNativeRetryTests: DocumentSaveCoordinatorTest
         await waitUntil { f.gate.durations.last == .seconds(2) && f.gate.pendingCount == 1 }
 
         // 3. Sign-out cancels pending retries.
-        f.coordinator.purgeCleanNativeReplicasOnSignOut(ownerUserID: owner)
+        f.coordinator.purgeCleanNativeReplicasOnSignOut()
         await waitUntil { f.gate.pendingCount == 0 }
 
         // 4. Pending delete cancels pending retries.
