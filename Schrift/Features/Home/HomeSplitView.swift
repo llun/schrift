@@ -60,6 +60,8 @@ struct HomeSplitView: View {
     @State private var restoredDocumentID: UUID?
     /// Unfolding an iPhone Duo mid-edit loses the page's toolbar too (`CompactNavigationStack`).
     @State private var hasAppeared = false
+    /// Regular on an unfolded iPhone Duo, compact on a large iPhone in landscape.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @Environment(LocalizationStore.self) private var loc
 
@@ -222,9 +224,13 @@ struct HomeSplitView: View {
         }
     }
 
-    /// Back and Forward are an iPad and Mac control; a large iPhone turned to landscape also gets
-    /// this split view, but keeps the phone's own navigation.
-    private var showsHistory: Bool { DocsPlatform.isMac || UIDevice.current.userInterfaceIdiom == .pad }
+    /// Back and Forward are an iPad, Mac and unfolded iPhone Duo control; a large iPhone turned to
+    /// landscape also gets this split view, but keeps the phone's own navigation.
+    private var showsHistory: Bool {
+        showsDocumentHistory(
+            isMac: DocsPlatform.isMac, isPad: UIDevice.current.userInterfaceIdiom == .pad,
+            hasRegularHeight: verticalSizeClass == .regular)
+    }
 
     private var historyBackCommand: (() -> Void)? {
         guard showsHistory, history.canGoBack else { return nil }
@@ -461,6 +467,11 @@ struct HomeSplitView: View {
             }
         }
     }
+}
+
+/// Whether the split view carries Back and Forward (`HomeSplitView.showsHistory`).
+func showsDocumentHistory(isMac: Bool, isPad: Bool, hasRegularHeight: Bool) -> Bool {
+    isMac || isPad || hasRegularHeight
 }
 
 /// The iPad's sidebar follows the page beside it: shown while no document is open, handed back to
