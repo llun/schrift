@@ -262,7 +262,14 @@ struct HomeSplitView: View {
             viewModel: viewModel,
             serverHost: serverHost, serverOrigin: serverOrigin,
             // The list shows search results while its field has text.
-            onSelect: { open(DocumentEditorRoute(document: $0, searchQuery: viewModel.searchQuery)) },
+            onSelect: {
+                // On an unfolded iPhone Duo the search keyboard would cover the lower half of the page.
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    UIApplication.shared.sendAction(
+                        #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                open(DocumentEditorRoute(document: $0, searchQuery: viewModel.searchQuery))
+            },
             // Creation is owned here, not passed in: a split view opens a
             // document by *selecting* it. Handing this to the tab shell's
             // push-a-path version would create the document on the server
