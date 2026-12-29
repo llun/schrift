@@ -119,7 +119,8 @@ final class WatchReaderTests: XCTestCase {
         for text in [
             "a | b\nc | d", "| a | b |\n| --- |", "a\n| --- |\nb",
             "| a | b |\n| --- | --- |\n| 1 | 2 |\nafterwards", "| a | b |\n| --- | --- |\n| 1 | 2\nafterwards",
-            "| two lines\nof prose |\n| --- |\n| 1 |", "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
+            "see \\\na | b\n--- | ---\n1 | 2", "| two lines\nof prose |\n| --- |\n| 1 |",
+            "    | a | b |\n    | --- | --- |\n    | 1 | 2 |",
         ] {
             XCTAssertEqual(lines(text).map(\.kind), [.unknown], text)
             XCTAssertEqual(lines(text).map(\.text), [text])
@@ -130,6 +131,7 @@ final class WatchReaderTests: XCTestCase {
         XCTAssertEqual(cards("| a | b\n| --- | ---\n| 1 | 2"), [["1", "b=2"]])
         XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2"), [["1", "b=2"]])
         XCTAssertEqual(cards("| a | b |\n| --- | --- |\n| 1 | 2\n3 | 4"), [["1", "b=2"], ["3", "b=4"]])
+        XCTAssertEqual(cards("a | b\n--- | ---\n1 | 2\\\n3 | 4"), [["1", "b=2\\"], ["3", "b=4"]])
     }
 
     func testEmptyMarkdownHasNoLines() {
