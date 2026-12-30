@@ -1502,7 +1502,7 @@ struct NativeDocumentShellView: View {
     }
 
     private static func flushPendingSave(_ viewModel: EditorViewModel, _ nativeOpen: NativeEditorOpen) {
-        if viewModel.hasPendingNativeTitleEdit { nativeOpen.scheduleSave() }
+        if viewModel.hasPendingNativeTitleEdit { nativeOpen.scheduleTitleSave() }
         nativeOpen.flushPendingSave()
     }
 

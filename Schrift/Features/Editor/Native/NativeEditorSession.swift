@@ -883,9 +883,9 @@ final class NativeEditorSession {
         saveScheduler?.flush()
     }
 
-    /// Schedule the debounced native replica save (for example after a title edit).
-    func scheduleSave() {
-        saveScheduler?.schedule()
+    /// Schedule the native replica save after a title edit.
+    func scheduleTitleSave() {
+        saveScheduler?.scheduleTitle()
     }
 
     func setExpectedWritable(_ writable: Bool) {
