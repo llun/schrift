@@ -888,7 +888,7 @@ final class NativeEditorSession {
 
     /// Schedule the native replica save after a title edit.
     func scheduleTitleSave() {
-        saveScheduler?.scheduleTitle(enqueue: titleEnqueue)
+        saveScheduler?.scheduleTitle(from: surfaceID, enqueue: titleEnqueue)
     }
 
     func setExpectedWritable(_ writable: Bool) {

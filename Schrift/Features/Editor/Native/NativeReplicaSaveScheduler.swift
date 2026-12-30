@@ -28,6 +28,7 @@ final class NativeReplicaSaveScheduler {
     private var titleTask: Task<Void, Never>?
     /// Hands over for the surface whose title was edited: `enqueue` reads the first surface's.
     private var titleEnqueue: (() throws -> Bool)?
+    private var titleSurface: UUID?
     private var dirtySince: Date?
     /// Durable journal bytes the coordinator has not been handed yet. The view
     /// reports them as saved on this device, never as synced.
@@ -60,11 +61,14 @@ final class NativeReplicaSaveScheduler {
     }
 
     /// A title edit: flushed after its own short pause, which typing in the body never postpones.
-    /// `enqueue` is the edited surface's own hand-over, the one that knows the new title.
-    func scheduleTitle(enqueue: (() throws -> Bool)?) {
+    /// `enqueue` is the edited surface's own hand-over, the one that knows the new title. Another
+    /// surface's waiting title goes first: dropped, it would stay pending there and win later.
+    func scheduleTitle(from surface: UUID, enqueue: (() throws -> Bool)?) {
+        if titleEnqueue != nil, titleSurface != surface { flush() }
         schedule()
         guard !isFrozen else { return }
         titleEnqueue = enqueue
+        titleSurface = surface
         titleTask?.cancel()
         let sleep = self.sleep
         let delay = min(interval, Self.titleInterval)
