@@ -14,7 +14,7 @@ final class NativeReplicaSaveScheduler {
     /// Continuous typing keeps restarting the trailing debounce; cap the total
     /// deferral so a long burst still persists periodically.
     static let maxDeferral: TimeInterval = 30
-    /// How long a title edit may stay in memory only: unlike the body it has no journal, so
+    /// The pause after a title edit before it is flushed: unlike the body it has no journal, so
     /// until a flush writes the draft a crash loses it.
     static let titleInterval: Duration = .seconds(1)
 
