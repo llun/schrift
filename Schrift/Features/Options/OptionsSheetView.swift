@@ -23,8 +23,8 @@ struct OptionsSheetView: View {
     var onLinkCopied: (() -> Void)? = nil
     /// The page's title, for an old version on screen.
     var title = ""
-    /// Called once the server has put an old version back.
-    var onVersionRestored: (@MainActor () -> Void)? = nil
+    /// Called once the server has put an old version back, with what undoes that.
+    var onVersionRestored: (@MainActor (@escaping UndoRestore) -> Void)? = nil
     /// Called with the copy the server made, so the presenter opens it once this sheet closes.
     var onDuplicated: (@MainActor (Document) -> Void)? = nil
 
@@ -44,7 +44,7 @@ struct OptionsSheetView: View {
         onLinkCopied: (() -> Void)? = nil,
         onDuplicated: (@MainActor (Document) -> Void)? = nil,
         title: String = "",
-        onVersionRestored: (@MainActor () -> Void)? = nil,
+        onVersionRestored: (@MainActor (@escaping UndoRestore) -> Void)? = nil,
         onShare: (() -> Void)? = nil,
         onOutline: (() -> Void)? = nil,
         onFind: (() -> Void)? = nil,
@@ -116,9 +116,9 @@ struct OptionsSheetView: View {
                 },
                 onMoved: { dismiss() },
                 title: title,
-                onRestored: {
+                onRestored: { undo in
                     dismiss()
-                    onVersionRestored?()
+                    onVersionRestored?(undo)
                 },
                 onDuplicated: { copy in
                     dismiss()

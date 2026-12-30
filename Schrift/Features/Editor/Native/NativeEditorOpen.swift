@@ -763,8 +763,10 @@ final class NativeEditorOpen {
     }
 
     /// The server put an old version back. A page open for typing merges it in, keeping its cursor;
-    /// one that is only shown is read again.
+    /// one that is only shown is read again, and one that was closed meanwhile (an undo's answer can
+    /// come after that) stays closed.
     func showRestoredVersion(viewModel: EditorViewModel, isOffline: Bool) {
+        guard isOpen else { return }
         if case .native(let session) = route, session.scope != nil {
             refreshInBackground(viewModel: viewModel, isOffline: isOffline)
         } else {

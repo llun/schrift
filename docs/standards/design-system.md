@@ -82,8 +82,8 @@
   for *choosing among options*, so it is the wrong control for a yes/no
   destruction. A **toast** (`.toast(_:)`) confirms something transient that
   already happened ("Link copied"). It never needs dismissing, and may carry one
-  button that only goes to what happened ("Open") — and it belongs to the **presenting** screen,
-  never to a sheet that dismisses itself as it fires one. A **skeleton**
+  button that only goes to what happened ("Open") or takes it back ("Undo") — and it belongs to
+  the **presenting** screen, never to a sheet that dismisses itself as it fires one. A **skeleton**
   (`SkeletonList`) stands in for a list on its *first* load with nothing cached
   — never over existing rows, which `shouldShowLoadingPlaceholder` already
   gates; the handoff's rule is no spinners on lists. The editor's first load with

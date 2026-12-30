@@ -404,6 +404,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case versions_restore_confirm_title = "versions.restore_confirm_title"  // "Restore this version?"
     case versions_restore_confirm_message = "versions.restore_confirm_message"  // "The page goes back to how it was then. What was written since stays in the history."
     case versions_restored = "versions.restored"  // "Version restored"
+    case versions_restore_undone = "versions.restore_undone"  // "Restore undone"
+    case versions_error_undo_restore = "versions.error_undo_restore"  // "Couldn't undo the restore."
     case versions_error_open = "versions.error_open"  // "Couldn't open this version. Please try again."
     case versions_error_restore = "versions.error_restore"  // "Couldn't restore this version. Please try again."
     case versions_error_restore_unsaved = "versions.error_restore_unsaved"  // "Your latest changes are still being saved. Try again in a moment."

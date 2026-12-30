@@ -7,7 +7,7 @@ import SwiftUI
 /// only ever *confirms*, never asks or warns. Anything the user must act on is
 /// an alert, anything persistent is a callout or a banner. Its optional action
 /// is the one exception, and it is still only a confirmation: the thing already
-/// happened, and the button merely goes there.
+/// happened, and the button merely goes there, or takes it back.
 ///
 /// Presented with `.toast(_:)` rather than constructed directly.
 struct Toast: View {
@@ -60,11 +60,18 @@ struct ToastMessage: Equatable, Identifiable {
     /// A toast that offers to go somewhere keeps itself on screen long enough to press.
     var actionLabel: String? = nil
     var action: (@MainActor () -> Void)? = nil
+    /// Long enough to read four or five words, short enough not to sit in the
+    /// way. The handoff specifies ~2s; a toast with an action has to wait for the finger.
+    let duration: Duration
 
-    init(_ text: String, actionLabel: String? = nil, action: (@MainActor () -> Void)? = nil) {
+    init(
+        _ text: String, actionLabel: String? = nil, duration: Duration? = nil,
+        action: (@MainActor () -> Void)? = nil
+    ) {
         self.text = text
         self.actionLabel = actionLabel
         self.action = action
+        self.duration = duration ?? (action == nil ? .seconds(2) : .seconds(5))
     }
 
     /// Identity, not contents: every toast is a new presentation, even when it repeats the last
@@ -92,12 +99,6 @@ private struct ToastPresenter: ViewModifier {
     @Binding var message: ToastMessage?
     let bottomInset: CGFloat
 
-    /// Long enough to read four or five words, short enough not to sit in the
-    /// way. The handoff specifies ~2s; a toast with an action has to wait for the finger.
-    private static func duration(hasAction: Bool) -> Duration {
-        hasAction ? .seconds(5) : .seconds(2)
-    }
-
     func body(content: Content) -> some View {
         content
             // One light tap as a toast arrives, and none as it leaves: the pill sits at the edge
@@ -124,7 +125,7 @@ private struct ToastPresenter: ViewModifier {
                             // copy happened at all. Re-posted per message id, so
                             // a repeated copy is announced again.
                             AccessibilityNotification.Announcement(message.text).post()
-                            try? await Task.sleep(for: Self.duration(hasAction: message.action != nil))
+                            try? await Task.sleep(for: message.duration)
                             guard !Task.isCancelled else { return }
                             self.message = nil
                         }

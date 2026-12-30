@@ -81,21 +81,30 @@ final class PageHistoryEndpointsClientTests: XCTestCase {
         }
     }
 
-    func testRestoreUndoesWhatCameAfterTheVersion() async throws {
+    /// The restore marks its own change; the undo asks for that mark alone, so nobody's text goes with it.
+    func testARestoreIsMarkedAndItsUndoNamesOnlyThatMark() async throws {
         let recorder = RequestRecorder()
         let client = makeClient("{}") { request in
             XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), "https://docs.example.org")
-            XCTAssertEqual(
-                bodyData(from: request).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) },
-                ["from": 1201])
             recorder.record(request)
+            let sent = bodyData(from: request)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? NSDictionary }
+            // The restore's own change carries the mark; the undo looks for it.
+            let key = recorder.methods.count == 1 ? "customAttributions" : "withCustomAttributions"
+            XCTAssertEqual(
+                sent,
+                ["from": 1201, key: [["k": "schrift-restore", "v": "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"]]]
+                    as NSDictionary)
         }
+        let version = PageVersion(from: 1000, to: 1200, authors: [])
+        let restoreID = try XCTUnwrap(UUID(uuidString: "BBBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE"))
 
-        try await client.restorePage(documentID: documentID, to: PageVersion(from: 1000, to: 1200, authors: []))
+        try await client.restorePage(documentID: documentID, to: version, restoreID: restoreID)
+        try await client.undoRestore(documentID: documentID, to: version, restoreID: restoreID)
 
-        XCTAssertEqual(recorder.methods, ["POST"])
+        XCTAssertEqual(recorder.methods, ["POST", "POST"])
         XCTAssertEqual(
-            recorder.urls,
+            Set(recorder.urls),
             ["https://docs.example.org/collaboration/rollback/v1/team/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"])
     }
 

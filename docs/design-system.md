@@ -976,8 +976,9 @@
 >   options, not for confirming one destructive verb. *Toast* for transient
 >   confirmations ("Link copied", ~2s, glass). A toast may carry **one action**,
 >   which is still a confirmation and not a question: the thing already happened
->   and the button only goes there ("A page was restored" → **Open**). One with an
->   action stays ~5s so the finger can reach it, and its button is its own
+>   and the button only goes there ("A page was restored" → **Open**) or takes it back
+>   ("Version restored" → **Undo**). One with an
+>   action stays ~5s so the finger can reach it (the restore's Undo 10s), and its button is its own
 >   VoiceOver element (`children: .contain`) rather than being swallowed by the
 >   message's static-text trait. A toast also gives **one light haptic** as it
 >   arrives (`.sensoryFeedback`, on the message's new id, never on the way out);
@@ -1645,8 +1646,9 @@ opened from a **"Version history"** row in the Options sheet — the current app
 - **An old version** opens over the whole screen as a clean copy: back, its day, time and people in the
   middle, and a filled **Restore** pill for anyone who may change the page. The title is the page's
   present one, since history covers only the text.
-- **Restore** asks once, then returns to the page with a toast. A failure is said under the header,
-  with the version still open.
+- **Restore** asks once, then returns to the page with a toast that offers **Undo** for 10 s. A failure is said
+  under the header, with the version still open. Undo ends in its own toast ("Restore undone"); one that
+  fails says so and offers Undo again.
 
 The endpoints and the rule that unsent edits go first are in
 [Networking](standards/networking.md#networking-networking-in-schriftcore).

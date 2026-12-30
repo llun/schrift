@@ -151,7 +151,9 @@
   only write: `VersionHistoryViewModel.restore` sends it once the open editor's edits are saved
   (`flushOpenEditor`, `awaitSaveSettled`, `holdsUnsentEdits`, as Duplicate does) and refuses
   otherwise, since an edit sent afterwards would land on the restored page. The app never writes the old
-  content itself; it reads the page again (`NativeEditorOpen.showRestoredVersion`). The server
+  content itself; it reads the page again (`NativeEditorOpen.showRestoredVersion`). A restore marks its
+  own change (`customAttributions`), and "Version restored" offers Undo for as long as the toast stays: a
+  `rollback` of that mark alone, so text typed before or since, by anyone, is left as it is. The server
   names authors by account id only, so names come from the page's members.
 - One error type `DocsAPIError`; status is translated centrally by
   `DocsAPIErrorMapper` (401→`sessionExpired`, 403→`forbidden`, 404→`notFound` **or

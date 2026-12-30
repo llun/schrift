@@ -1072,7 +1072,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         let restored = await history.restore(PageVersion(from: 1, to: 2, authors: []))
 
-        XCTAssertTrue(restored)
+        XCTAssertNotNil(restored)
         let sent = try XCTUnwrap(server.log.indexOfFirstRequest(method: "PATCH", urlContaining: "/ydoc/"))
         let rolledBack = try XCTUnwrap(server.log.indexOfFirstRequest(method: "POST", urlContaining: "/rollback/"))
         XCTAssertLessThan(sent, rolledBack)
@@ -1103,6 +1103,22 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
             if case .native = open.route { return true }
             return false
         }
+    }
+
+    /// An undone restore can be answered after the page was left.
+    func testAClosedPageIsNotOpenedAgainByARestoreOrItsUndo() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.install()
+        let open = NativeEditorOpen()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        open.close()
+
+        open.showRestoredVersion(viewModel: env.model, isOffline: false)
+
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(open.isOpen)
     }
 
     func testOfflineTypingSurvivesRelaunchAndIsSentOnReconnect() async throws {

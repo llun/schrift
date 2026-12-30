@@ -44,7 +44,7 @@ struct VersionHistorySheetView: View {
     var serverOrigin = ""
     /// Whether this account may change the page.
     var canRestore = false
-    var onRestored: () -> Void = {}
+    var onRestored: (@escaping UndoRestore) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -173,7 +173,7 @@ private struct VersionPreviewScreen: View {
     let title: String
     let serverOrigin: String
     let canRestore: Bool
-    let onRestored: () -> Void
+    let onRestored: (@escaping UndoRestore) -> Void
     @State private var isConfirming = false
 
     var body: some View {
@@ -207,7 +207,7 @@ private struct VersionPreviewScreen: View {
         .alert(loc[.versions_restore_confirm_title], isPresented: $isConfirming) {
             Button(loc[.common_cancel], role: .cancel) {}
             Button(loc[.recently_deleted_restore]) {
-                Task { if await viewModel.restore(opened.version) { onRestored() } }
+                Task { if let undo = await viewModel.restore(opened.version) { onRestored(undo) } }
             }
         } message: {
             Text(loc[.versions_restore_confirm_message])

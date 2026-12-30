@@ -1,5 +1,8 @@
 import Foundation
 
+/// Takes one restore back. True when the server has undone it; it can be tried again otherwise.
+typealias UndoRestore = @MainActor () async -> Bool
+
 /// Drives the version history sheet and the old page it opens (`VersionHistorySheetView`).
 @MainActor
 @Observable
@@ -133,12 +136,13 @@ final class VersionHistoryViewModel {
     }
 
     /// Takes the page back to `version` on the server, once everything typed here is there too:
-    /// an edit sent afterwards would land on top of the restored page. True when it is restored.
-    func restore(_ version: PageVersion) async -> Bool {
-        guard !isRestoring else { return false }
+    /// an edit sent afterwards would land on top of the restored page. Returns what undoes it, or nil
+    /// when nothing was restored.
+    func restore(_ version: PageVersion) async -> UndoRestore? {
+        guard !isRestoring else { return nil }
         guard !availability.isOffline else {
             restoreErrorKey = .versions_offline_explanation
-            return false
+            return nil
         }
         isRestoring = true
         restoreErrorKey = nil
@@ -150,17 +154,30 @@ final class VersionHistoryViewModel {
             await saveCoordinator.awaitSaveSettled(documentID: documentID, timeout: .seconds(10))
             guard !saveCoordinator.holdsUnsentEdits(documentID: documentID) else {
                 restoreErrorKey = .versions_error_restore_unsaved
-                return false
+                return nil
             }
         }
+        let restoreID = UUID()
         do {
             try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
-                try await client.restorePage(documentID: documentID, to: version)
+                try await client.restorePage(documentID: documentID, to: version, restoreID: restoreID)
             }
-            return isCurrent?() != false
+            guard isCurrent?() != false else { return nil }
         } catch {
             restoreErrorKey = .versions_error_restore
-            return false
+            return nil
+        }
+        // Unsent edits need not land first: only the restore is undone, not what was typed since.
+        return { [client, documentID, availability] in
+            guard !availability.isOffline else { return false }
+            do {
+                try await DocsAPIClient.$saveIsCurrent.withValue(isCurrent) {
+                    try await client.undoRestore(documentID: documentID, to: version, restoreID: restoreID)
+                }
+                return isCurrent?() != false
+            } catch {
+                return false
+            }
         }
     }
 }
