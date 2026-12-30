@@ -49,6 +49,13 @@ enum EditorDocumentHeaderMetrics {
     /// Whether the leading emoji is drawn as a page icon above the title rather
     /// than inline before it.
     static func drawsPageIconAboveTitle(mac: Bool) -> Bool { mac }
+
+    /// The title as it is now, split around its page icon. Nil while no icon is drawn: the field
+    /// then holds the whole title, an emoji typed since the last drawing included.
+    static func splitTitle(drawn: String, current: String, mac: Bool) -> EditorHeaderTitle? {
+        guard drawsPageIconAboveTitle(mac: mac), EditorHeaderTitle(drawn).emoji != nil else { return nil }
+        return EditorHeaderTitle(current)
+    }
 }
 
 /// A title split for the Mac header: the leading emoji (drawn as the page
@@ -111,6 +118,9 @@ struct EditorDocumentHeader<Status: View>: View {
     /// Non-nil draws the title as an editable field. Same font, tracking and
     /// colour either way — only the caret differs.
     let onEditTitle: ((String) -> Void)?
+    /// The title as it is now, for the field. `title` is as old as the last drawing, and several keys
+    /// can come between two drawings: a field compared with it, or put back to it, loses them.
+    var currentTitle: (() -> String)? = nil
     let reach: LinkReach
     let peers: [CollaborationPeer]
     /// Opens the Share sheet from the Mac's reach control. Nil draws the reach
@@ -118,8 +128,9 @@ struct EditorDocumentHeader<Status: View>: View {
     var onOpenShare: (() -> Void)? = nil
     var onConsumeInitialTitleFocus: (() -> Bool)? = nil
     var onTitleFocusChange: ((Bool) -> Void)? = nil
-    /// Return in the title field: a title has no second line, so the caret goes to the body.
-    var onTitleReturn: (() -> Void)? = nil
+    /// Return in the title field: a title has no second line, so the caret goes to the body. False
+    /// when the body cannot take it.
+    var onTitleReturn: (() -> Bool)? = nil
     @ViewBuilder var status: () -> Status
 
     @Environment(LocalizationStore.self) private var loc
@@ -133,7 +144,7 @@ struct EditorDocumentHeader<Status: View>: View {
 
     /// The title split around its page icon; nil where the emoji stays inline.
     private var splitTitle: EditorHeaderTitle? {
-        EditorDocumentHeaderMetrics.drawsPageIconAboveTitle(mac: isMac) ? EditorHeaderTitle(title) : nil
+        EditorDocumentHeaderMetrics.splitTitle(drawn: title, current: currentTitle?() ?? title, mac: isMac)
     }
 
     /// The leading emoji, when the Mac draws it as the page icon.
@@ -141,7 +152,7 @@ struct EditorDocumentHeader<Status: View>: View {
 
     /// What the title line shows: the title without the emoji the page icon
     /// already carries.
-    private var displayedTitle: String { splitTitle?.field ?? title }
+    private var displayedTitle: String { splitTitle?.field ?? currentTitle?() ?? title }
 
     var body: some View {
         VStack(alignment: .leading, spacing: EditorDocumentHeaderMetrics.titleToMetadataSpacing) {
@@ -244,8 +255,9 @@ struct EditorDocumentHeader<Status: View>: View {
                     get: { displayedTitle },
                     set: { @MainActor in
                         guard let text = titleFieldText(typed: $0, over: displayedTitle) else {
-                            isTitleFocused = false
-                            onTitleReturn?()
+                            // The body taking the caret ends the title's focus. Ending it here as well
+                            // can land late, in the middle of quick typing, and drop the body's caret.
+                            if onTitleReturn?() != true { isTitleFocused = false }
                             return
                         }
                         onEditTitle(splitTitle?.stored(fieldText: text) ?? text)

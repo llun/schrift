@@ -904,14 +904,16 @@ final class NativeEditorSession {
 
     /// Arms a one-shot focus request for `textView` once it is editable and in
     /// a window (a tap on an empty body, Return in the title). Does nothing if
-    /// editing has not actually begun.
-    func requestBodyFocusWhenReady() {
+    /// editing has not actually begun. Returns whether the body has the caret now.
+    @discardableResult
+    func requestBodyFocusWhenReady() -> Bool {
         guard textView.isEditable else {
             pendingBodyFocus = false
-            return
+            return false
         }
         pendingBodyFocus = true
         fulfillPendingBodyFocusIfReady()
+        return textView.isFirstResponder
     }
 
     private func fulfillPendingBodyFocusIfReady() {

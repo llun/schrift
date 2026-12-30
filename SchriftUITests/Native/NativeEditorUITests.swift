@@ -1873,6 +1873,33 @@ final class NativeEditorUITests: XCTestCase {
         XCTAssertEqual(readingTitle.label, "Native open fixture Updated")
     }
 
+    /// Return moves the caret from the title to the body, which keeps it, also in the middle of quick
+    /// typing.
+    func testReturnRightAfterQuickTypingMovesToTheBodyForGood() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--native-open", "--reset"]
+        app.launch()
+
+        let editor = app.textViews["nativeEditor.text"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertTrue(editor.waitForStableFrame())
+        let editButton = app.buttons["Edit"]
+        XCTAssertTrue(editButton.waitForExistence(timeout: 5))
+        editButton.tap()
+        let titleField = app.descendants(matching: .any)["editor.header.title"].firstMatch
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(titleField.waitForStableFrame())
+        titleField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+
+        app.typeText(" typed quickly\nqzx")
+        app.typeText("jvk")
+
+        XCTAssertTrue(waitForText(of: editor, containing: "qzxjvk"))
+        XCTAssertTrue(waitForValue(of: titleField, equalTo: "Native open fixture typed quickly", timeout: 5))
+    }
+
     /// PR15 G05 / §5B: Completing the last remaining checklist item while `Hide completed` is on
     /// settles into the all-hidden empty state, and `Show completed` reveals every item again.
     func testAllHiddenChecklistReadingEmptyStateAndShowCompleted() {
