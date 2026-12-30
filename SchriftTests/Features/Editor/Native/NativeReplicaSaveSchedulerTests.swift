@@ -56,7 +56,7 @@ final class NativeReplicaSaveSchedulerTests: XCTestCase {
         )
         defer { scheduler.cancel() }
 
-        scheduler.scheduleTitle()
+        scheduler.scheduleTitle(from: UUID(), enqueue: nil)
         await waitUntil { gate.pendingCount == 2 }
         XCTAssertEqual(Set(gate.durations), [.seconds(10), .seconds(1)])
 
@@ -69,6 +69,46 @@ final class NativeReplicaSaveSchedulerTests: XCTestCase {
         gate.releaseNext()
         await waitUntil { attempts == 1 && gate.pendingCount == 0 }
         XCTAssertFalse(scheduler.hasPendingSave)
+    }
+
+    /// Two pages share the scheduler: each title goes through its own page's hand-over, in the
+    /// order typed, a refused one is kept, and the next body save is the scheduler's own again.
+    func testEachSurfacesTitleIsHandedOverByThatSurface() {
+        var calls: [String] = []
+        var accepts = true
+        let scheduler = NativeReplicaSaveScheduler(
+            interval: .seconds(3600), sleep: neverSleep,
+            enqueue: {
+                calls.append("body")
+                return true
+            },
+            onFailure: { XCTFail("unexpected failure: \($0)") }
+        )
+        defer { scheduler.cancel() }
+        let handOver: (String) -> () -> Bool = { name in
+            {
+                calls.append(name)
+                return accepts
+            }
+        }
+        let (first, second) = (UUID(), UUID())
+
+        scheduler.scheduleTitle(from: first, enqueue: handOver("first"))
+        scheduler.scheduleTitle(from: first, enqueue: handOver("first"))
+        XCTAssertEqual(calls, [], "one page's own typing keeps waiting for the pause")
+        scheduler.scheduleTitle(from: second, enqueue: handOver("second"))
+        XCTAssertEqual(calls, ["first"])
+
+        accepts = false
+        scheduler.flush()
+        XCTAssertTrue(scheduler.hasPendingSave)
+        accepts = true
+        scheduler.flush()
+        XCTAssertEqual(calls, ["first", "second", "second"])
+
+        scheduler.schedule()
+        scheduler.flush()
+        XCTAssertEqual(calls.last, "body")
     }
 
     func testManualFlushFailureRearmsIntervalAndCancelClearsIt() async {

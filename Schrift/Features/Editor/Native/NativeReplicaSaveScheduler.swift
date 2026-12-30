@@ -26,6 +26,9 @@ final class NativeReplicaSaveScheduler {
     private let onFailure: (Error) -> Void
     private var task: Task<Void, Never>?
     private var titleTask: Task<Void, Never>?
+    /// Hands over for the surface whose title was edited: `enqueue` reads the first surface's.
+    private var titleEnqueue: (() throws -> Bool)?
+    private var titleSurface: UUID?
     private var dirtySince: Date?
     /// Durable journal bytes the coordinator has not been handed yet. The view
     /// reports them as saved on this device, never as synced.
@@ -58,9 +61,14 @@ final class NativeReplicaSaveScheduler {
     }
 
     /// A title edit: flushed after its own short pause, which typing in the body never postpones.
-    func scheduleTitle() {
+    /// `enqueue` is the edited surface's own hand-over, the one that knows the new title. Another
+    /// surface's waiting title goes first: dropped, it would stay pending there and win later.
+    func scheduleTitle(from surface: UUID, enqueue: (() throws -> Bool)?) {
+        if titleEnqueue != nil, titleSurface != surface { flush() }
         schedule()
         guard !isFrozen else { return }
+        titleEnqueue = enqueue
+        titleSurface = surface
         titleTask?.cancel()
         let sleep = self.sleep
         let delay = min(interval, Self.titleInterval)
@@ -93,11 +101,13 @@ final class NativeReplicaSaveScheduler {
         guard hasPendingSave, !isFrozen else { return }
         hasPendingSave = false
         do {
-            if try !enqueue() {
+            if try !(titleEnqueue ?? enqueue)() {
                 hasPendingSave = true
                 // Re-arm one normal interval (floored at 1 s so a zero interval never busy-loops)
                 // so a failed hand-over retries without a keystroke.
                 arm(delay: max(interval, .seconds(1)))
+            } else {
+                titleEnqueue = nil
             }
         } catch {
             isFrozen = true
@@ -112,5 +122,6 @@ final class NativeReplicaSaveScheduler {
         titleTask = nil
         dirtySince = nil
         hasPendingSave = false
+        titleEnqueue = nil
     }
 }

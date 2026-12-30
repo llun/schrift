@@ -2051,6 +2051,37 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         XCTAssertEqual(relaunched.title, "Offline Edited Title")
     }
 
+    /// Two tabs or windows on one page share its save scheduler, which the first one made: a
+    /// rename in the second must still be the title it saves.
+    func testATitleTypedInTheSecondOfTwoOpenPagesIsSaved() async throws {
+        let env = makeEnvironment(autosaveInterval: .seconds(30))
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.serverTitle = "Original Title"
+        server.install()
+        let first = NativeEditorOpen()
+        defer { first.close() }
+        env.model.seedNativeMetadataIfNeeded()
+        await first.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        let secondModel = EditorViewModel(
+            client: env.model.client, documentID: env.documentID, title: "List title",
+            saveCoordinator: env.model.saveCoordinator, signedInUser: env.model.signedInUser,
+            contentCache: env.model.contentCache, childrenCache: DocumentChildrenCacheStore(userDefaults: env.defaults),
+            listCache: DocumentCacheStore(userDefaults: env.defaults), autosaveInterval: .seconds(30),
+            availability: OnlineAvailability(userDefaults: env.defaults))
+        let second = NativeEditorOpen()
+        second.registry = first.registry
+        defer { second.close() }
+        secondModel.seedNativeMetadataIfNeeded()
+        await second.open(viewModel: secondModel, isOffline: false, canUpdate: true)
+        guard case .native = second.route else { return XCTFail("expected a native session") }
+
+        second.updateTitle("Renamed In The Second", viewModel: secondModel)
+        second.flushPendingSave()
+        await waitUntil { server.titles == ["Renamed In The Second"] }
+        XCTAssertFalse(secondModel.hasPendingNativeTitleEdit)
+    }
+
     func testNativeTitleAndBodyEditSaveTogether() async throws {
         let env = makeEnvironment(autosaveInterval: .seconds(30))
         defer { env.clean() }

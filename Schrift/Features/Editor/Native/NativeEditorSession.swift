@@ -883,9 +883,12 @@ final class NativeEditorSession {
         saveScheduler?.flush()
     }
 
+    /// This surface's save hand-over, with its own page's title: the scheduler is shared.
+    @ObservationIgnored var titleEnqueue: (() throws -> Bool)?
+
     /// Schedule the native replica save after a title edit.
     func scheduleTitleSave() {
-        saveScheduler?.scheduleTitle()
+        saveScheduler?.scheduleTitle(from: surfaceID, enqueue: titleEnqueue)
     }
 
     func setExpectedWritable(_ writable: Bool) {
