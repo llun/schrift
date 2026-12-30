@@ -86,18 +86,57 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
     /// The on-screen keyboard's Return reaches the field itself: no line break may stay behind in it.
     @MainActor
     func testReturnLeavesNoLineBreakInTheField() async throws {
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
         var edits: [String] = []
         var returns = 0
+        let (input, window) = try makeTitleField(
+            onEditTitle: { edits.append($0) }, currentTitle: nil,
+            onTitleReturn: {
+                returns += 1
+                return false
+            })
+        defer { window.isHidden = true }
+
+        input.insertText("\n")
+        await waitUntil { returns > 0 }
+        // The field takes its text back at its next update, which a busy machine can delay.
+        await waitUntil { self.text(of: input) == "Notes" }
+        XCTAssertEqual(Set(edits).subtracting(["Notes"]), [], "nor in the title")
+    }
+
+    /// The header here is never drawn again, so every key is one that comes between two drawings.
+    @MainActor
+    func testKeysBetweenTwoDrawingsAreKeptWhenReturnFollows() async throws {
+        var title = "Notes"
+        var returns = 0
+        let (input, window) = try makeTitleField(
+            onEditTitle: { title = $0 }, currentTitle: { title },
+            onTitleReturn: {
+                returns += 1
+                return false
+            })
+        defer { window.isHidden = true }
+
+        for key in [" ", "a", "b", "c", "\n"] { input.insertText(key) }
+
+        await waitUntil { returns > 0 }
+        await waitUntil { self.text(of: input) == "Notes abc" }
+        XCTAssertEqual(title, "Notes abc")
+    }
+
+    /// The title field of a header titled "Notes", with the caret at its end.
+    @MainActor
+    private func makeTitleField(
+        onEditTitle: @escaping (String) -> Void, currentTitle: (() -> String)?, onTitleReturn: @escaping () -> Bool
+    ) throws -> (UIView & UITextInput, UIWindow) {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
         let header = EditorDocumentHeader(
-            title: "Notes", onEditTitle: { edits.append($0) }, reach: .restricted, peers: [],
-            onTitleReturn: { returns += 1 }
+            title: "Notes", onEditTitle: onEditTitle, currentTitle: currentTitle, reach: .restricted, peers: [],
+            onTitleReturn: onTitleReturn
         ) { EmptyView() }
         let host = UIHostingController(rootView: header.environment(LocalizationStore(userDefaults: defaults)))
         let window = try makeTestWindow()
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
         host.view.layoutIfNeeded()
         func field(in view: UIView) -> (UIView & UITextInput)? {
             if let text = view as? UIView & UITextInput { return text }
@@ -106,13 +145,11 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
         let input = try XCTUnwrap(field(in: host.view))
         XCTAssertTrue(input.becomeFirstResponder())
         input.selectedTextRange = input.textRange(from: input.endOfDocument, to: input.endOfDocument)
-        input.insertText("\n")
-        await waitUntil { returns > 0 }
-        // The field takes its text back at its next update, which a busy machine can delay.
-        await waitUntil {
-            input.textRange(from: input.beginningOfDocument, to: input.endOfDocument).flatMap(input.text(in:))
-                == "Notes"
-        }
-        XCTAssertEqual(Set(edits).subtracting(["Notes"]), [], "nor in the title")
+        return (input, window)
+    }
+
+    @MainActor
+    private func text(of input: UIView & UITextInput) -> String? {
+        input.textRange(from: input.beginningOfDocument, to: input.endOfDocument).flatMap(input.text(in:))
     }
 }
