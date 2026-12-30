@@ -49,6 +49,13 @@ enum EditorDocumentHeaderMetrics {
     /// Whether the leading emoji is drawn as a page icon above the title rather
     /// than inline before it.
     static func drawsPageIconAboveTitle(mac: Bool) -> Bool { mac }
+
+    /// The title as it is now, split around its page icon. Nil while no icon is drawn: the field
+    /// then holds the whole title, an emoji typed since the last drawing included.
+    static func splitTitle(drawn: String, current: String, mac: Bool) -> EditorHeaderTitle? {
+        guard drawsPageIconAboveTitle(mac: mac), EditorHeaderTitle(drawn).emoji != nil else { return nil }
+        return EditorHeaderTitle(current)
+    }
 }
 
 /// A title split for the Mac header: the leading emoji (drawn as the page
@@ -137,8 +144,7 @@ struct EditorDocumentHeader<Status: View>: View {
 
     /// The title split around its page icon; nil where the emoji stays inline.
     private var splitTitle: EditorHeaderTitle? {
-        EditorDocumentHeaderMetrics.drawsPageIconAboveTitle(mac: isMac)
-            ? EditorHeaderTitle(currentTitle?() ?? title) : nil
+        EditorDocumentHeaderMetrics.splitTitle(drawn: title, current: currentTitle?() ?? title, mac: isMac)
     }
 
     /// The leading emoji, when the Mac draws it as the page icon.

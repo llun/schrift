@@ -72,6 +72,13 @@ final class EditorDocumentHeaderMetricsTests: XCTestCase {
         XCTAssertEqual(EditorHeaderTitle(stored).field, "Release ")
     }
 
+    func testTheFieldHoldsAnEmojiTypedSinceTheLastDrawing() {
+        let split = EditorDocumentHeaderMetrics.splitTitle
+        XCTAssertNil(split("", "🚀 Plan", true), "or the next key would store the emoji twice")
+        XCTAssertEqual(split("🚀 Pl", "🚀 Plan", true)?.field, "Plan")
+        XCTAssertNil(split("🚀 Pl", "🚀 Plan", false))
+    }
+
     func testReturnInTheTitleLeavesItAndAPastedLineBreakIsASpace() {
         XCTAssertNil(titleFieldText(typed: "Notes\n", over: "Notes"))
         XCTAssertNil(titleFieldText(typed: "No\ntes", over: "Notes"))
