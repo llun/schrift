@@ -1438,7 +1438,9 @@ struct NativeDocumentShellView: View {
     }
 
     private func undoToast(_ key: L10nKey, undo: @escaping UndoRestore) -> ToastMessage {
-        ToastMessage(loc[key], actionLabel: loc[.editor_format_undo]) {
+        // Longer than other toasts: the sheets are still closing over its first seconds, and this is
+        // the only way back to text too new to have a version of its own.
+        ToastMessage(loc[key], actionLabel: loc[.editor_format_undo], duration: .seconds(10)) {
             // Gone at once, so one restore is never undone twice.
             toastMessage = nil
             Task {

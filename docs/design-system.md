@@ -1646,7 +1646,7 @@ opened from a **"Version history"** row in the Options sheet — the current app
 - **An old version** opens over the whole screen as a clean copy: back, its day, time and people in the
   middle, and a filled **Restore** pill for anyone who may change the page. The title is the page's
   present one, since history covers only the text.
-- **Restore** asks once, then returns to the page with a toast that offers **Undo**. A failure is said
+- **Restore** asks once, then returns to the page with a toast that offers **Undo** for 10 s. A failure is said
   under the header, with the version still open. Undo ends in its own toast ("Restore undone"); one that
   fails says so and offers Undo again.
 
