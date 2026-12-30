@@ -111,6 +111,9 @@ struct EditorDocumentHeader<Status: View>: View {
     /// Non-nil draws the title as an editable field. Same font, tracking and
     /// colour either way — only the caret differs.
     let onEditTitle: ((String) -> Void)?
+    /// The title as it is now. `title` is as old as the last drawing, and several keys can come
+    /// between two drawings: an edit compared with it, or the field put back to it, loses them.
+    var currentTitle: (() -> String)? = nil
     let reach: LinkReach
     let peers: [CollaborationPeer]
     /// Opens the Share sheet from the Mac's reach control. Nil draws the reach
@@ -132,7 +135,9 @@ struct EditorDocumentHeader<Status: View>: View {
     private var isMac: Bool { DocsPlatform.isMac }
 
     /// The title split around its page icon; nil where the emoji stays inline.
-    private var splitTitle: EditorHeaderTitle? {
+    private var splitTitle: EditorHeaderTitle? { split(title) }
+
+    private func split(_ title: String) -> EditorHeaderTitle? {
         EditorDocumentHeaderMetrics.drawsPageIconAboveTitle(mac: isMac) ? EditorHeaderTitle(title) : nil
     }
 
@@ -241,14 +246,20 @@ struct EditorDocumentHeader<Status: View>: View {
             TextField(
                 loc[.common_untitled],
                 text: Binding(
-                    get: { displayedTitle },
+                    get: { @MainActor in
+                        let title = currentTitle?() ?? title
+                        return split(title)?.field ?? title
+                    },
                     set: { @MainActor in
-                        guard let text = titleFieldText(typed: $0, over: displayedTitle) else {
-                            isTitleFocused = false
-                            onTitleReturn?()
+                        let title = currentTitle?() ?? title
+                        let icon = split(title)
+                        guard let text = titleFieldText(typed: $0, over: icon?.field ?? title) else {
+                            // The body taking the caret ends the title's focus. Ending it here as well
+                            // can land late, in the middle of quick typing, and drop the body's caret.
+                            if let onTitleReturn { onTitleReturn() } else { isTitleFocused = false }
                             return
                         }
-                        onEditTitle(splitTitle?.stored(fieldText: text) ?? text)
+                        onEditTitle(icon?.stored(fieldText: text) ?? text)
                     }),
                 selection: $titleSelection, axis: .vertical
             )

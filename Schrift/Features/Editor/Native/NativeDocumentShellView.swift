@@ -984,6 +984,7 @@ struct NativeDocumentShellView: View {
                 onEditTitle: effectiveNativeEditing
                     ? { nativeOpen.updateTitle($0, viewModel: viewModel) }
                     : nil,
+                currentTitle: { viewModel.title },
                 reach: shareViewModel.linkReach,
                 peers: peers,
                 onOpenShare: canShare ? { isPresentingShareSheet = true } : nil,
