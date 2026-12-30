@@ -248,7 +248,8 @@ shows "Go online to open this page".
   native save's Markdown shadow is never shown as a cached body.
 
 **Saves.** Every persisted command arms `NativeReplicaSaveScheduler`: a 10 s trailing
-interval, capped at 30 s of continuous typing. It hands the
+interval, capped at 30 s of continuous typing. A title edit has no journal, so it flushes
+after its own 1 s pause (`scheduleTitle`), which body typing never postpones. It hands the
 verified outbox to `enqueueReplica`, with the cached server copy as title and
 baseline (a stored draft keeps its own baseline). Close and the app going inactive
 or to the background flush it; if a flush's hand-over returns false (for example,

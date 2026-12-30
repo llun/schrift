@@ -40,6 +40,37 @@ final class NativeReplicaSaveSchedulerTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty)
     }
 
+    /// The body is journaled per keystroke, the title is not: it must reach the draft after a
+    /// short pause, and typing in the body meanwhile must not put that off.
+    func testTitleEditFlushesAfterItsOwnPauseWhateverTheBodyTypes() async {
+        let gate = SleepGate()
+        var attempts = 0
+        let scheduler = NativeReplicaSaveScheduler(
+            interval: .seconds(10),
+            sleep: { try await gate.sleep($0) },
+            enqueue: {
+                attempts += 1
+                return true
+            },
+            onFailure: { XCTFail("unexpected failure: \($0)") }
+        )
+        defer { scheduler.cancel() }
+
+        scheduler.scheduleTitle()
+        await waitUntil { gate.pendingCount == 2 }
+        XCTAssertEqual(Set(gate.durations), [.seconds(10), .seconds(1)])
+
+        scheduler.schedule()
+        await waitUntil { gate.durations.count == 3 && gate.pendingCount == 2 }
+        XCTAssertEqual(gate.durations.last, .seconds(10), "the body re-arms only its own timer")
+        XCTAssertEqual(attempts, 0)
+
+        // The body's first timer was cancelled, so the title's is the oldest one waiting.
+        gate.releaseNext()
+        await waitUntil { attempts == 1 && gate.pendingCount == 0 }
+        XCTAssertFalse(scheduler.hasPendingSave)
+    }
+
     func testManualFlushFailureRearmsIntervalAndCancelClearsIt() async {
         let gate = SleepGate()
         var attempts = 0

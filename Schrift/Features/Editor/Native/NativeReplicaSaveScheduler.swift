@@ -14,6 +14,9 @@ final class NativeReplicaSaveScheduler {
     /// Continuous typing keeps restarting the trailing debounce; cap the total
     /// deferral so a long burst still persists periodically.
     static let maxDeferral: TimeInterval = 30
+    /// The pause after a title edit before it is flushed: unlike the body it has no journal, so
+    /// until a flush writes the draft a crash loses it.
+    static let titleInterval: Duration = .seconds(1)
 
     private let interval: Duration
     private let sleep: @Sendable (Duration) async throws -> Void
@@ -22,6 +25,7 @@ final class NativeReplicaSaveScheduler {
     private let enqueue: () throws -> Bool
     private let onFailure: (Error) -> Void
     private var task: Task<Void, Never>?
+    private var titleTask: Task<Void, Never>?
     private var dirtySince: Date?
     /// Durable journal bytes the coordinator has not been handed yet. The view
     /// reports them as saved on this device, never as synced.
@@ -53,6 +57,20 @@ final class NativeReplicaSaveScheduler {
         arm(delay: delay)
     }
 
+    /// A title edit: flushed after its own short pause, which typing in the body never postpones.
+    func scheduleTitle() {
+        schedule()
+        guard !isFrozen else { return }
+        titleTask?.cancel()
+        let sleep = self.sleep
+        let delay = min(interval, Self.titleInterval)
+        titleTask = Task { [weak self] in
+            do { try await sleep(delay) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+
     private func arm(delay: Duration) {
         task?.cancel()
         let sleep = self.sleep
@@ -69,6 +87,8 @@ final class NativeReplicaSaveScheduler {
     func flush() {
         task?.cancel()
         task = nil
+        titleTask?.cancel()
+        titleTask = nil
         dirtySince = nil
         guard hasPendingSave, !isFrozen else { return }
         hasPendingSave = false
@@ -88,6 +108,8 @@ final class NativeReplicaSaveScheduler {
     func cancel() {
         task?.cancel()
         task = nil
+        titleTask?.cancel()
+        titleTask = nil
         dirtySince = nil
         hasPendingSave = false
     }

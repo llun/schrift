@@ -806,17 +806,17 @@ final class NativeEditorOpen {
         session.flushPendingSave()
     }
 
-    /// Schedule the debounced native replica save if the active native surface is writable.
-    func scheduleSave() {
+    /// Schedule the native replica save after a title edit, if the active native surface is writable.
+    func scheduleTitleSave() {
         guard case .native(let session) = route, session.input != nil else { return }
-        session.scheduleSave()
+        session.scheduleTitleSave()
     }
 
     /// Updates the document title in native mode and schedules the debounced replica save.
     func updateTitle(_ text: String, viewModel: EditorViewModel) {
         guard case .native(let session) = route, session.input != nil else { return }
         viewModel.updateNativeTitle(text) { [weak self] in
-            self?.scheduleSave()
+            self?.scheduleTitleSave()
         }
     }
 
@@ -844,7 +844,7 @@ final class NativeEditorOpen {
         let documentID = viewModel.documentID
         guard let conflict = coordinator.conflict(for: documentID) else { return }
         if case .native(let session) = route, session.input != nil {
-            if viewModel.hasPendingNativeTitleEdit { session.scheduleSave() }
+            if viewModel.hasPendingNativeTitleEdit { session.scheduleTitleSave() }
             session.flushPendingSave()
         }
         guard
@@ -886,7 +886,7 @@ final class NativeEditorOpen {
             return
         }
         if case .native(let session) = route, session.input != nil {
-            if viewModel.hasPendingNativeTitleEdit { session.scheduleSave() }
+            if viewModel.hasPendingNativeTitleEdit { session.scheduleTitleSave() }
             session.flushPendingSave()
         }
         viewModel.clearError()
