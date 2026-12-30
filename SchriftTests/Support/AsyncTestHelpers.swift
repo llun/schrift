@@ -4,18 +4,25 @@ import XCTest
 /// Thread-safe request recorder for MockURLProtocol stub handlers.
 final class RequestRecorder: @unchecked Sendable {
     private let lock = NSLock()
-    private var entries: [(method: String, url: String)] = []
+    private var entries: [(method: String, url: String, body: Data?)] = []
 
     func record(_ request: URLRequest) {
         lock.lock()
         defer { lock.unlock() }
-        entries.append((request.httpMethod ?? "", request.url?.absoluteString ?? ""))
+        entries.append((request.httpMethod ?? "", request.url?.absoluteString ?? "", bodyData(from: request)))
     }
 
     var methods: [String] {
         lock.lock()
         defer { lock.unlock() }
         return entries.map(\.method)
+    }
+
+    /// The bodies sent with `method`, in order.
+    func bodies(ofMethod method: String) -> [Data] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries.filter { $0.method == method }.compactMap(\.body)
     }
 
     var urls: [String] {

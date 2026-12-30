@@ -978,7 +978,7 @@
 >   which is still a confirmation and not a question: the thing already happened
 >   and the button only goes there ("A page was restored" → **Open**) or takes it back
 >   ("Version restored" → **Undo**). One with an
->   action stays ~5s so the finger can reach it, and its button is its own
+>   action stays ~5s so the finger can reach it (the restore's Undo 10s), and its button is its own
 >   VoiceOver element (`children: .contain`) rather than being swallowed by the
 >   message's static-text trait. A toast also gives **one light haptic** as it
 >   arrives (`.sensoryFeedback`, on the message's new id, never on the way out);

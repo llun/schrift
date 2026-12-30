@@ -209,7 +209,24 @@ final class VersionHistoryViewModelTests: XCTestCase {
         let undone = await undo()
 
         XCTAssertTrue(undone)
-        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 2)
+        let sent = try environment.requests.bodies(ofMethod: "POST").map {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
+        }
+        XCTAssertEqual(sent.count, 2)
+        let mark = try XCTUnwrap(sent.first?["customAttributions"] as? NSArray)
+        XCTAssertEqual(sent.last?["withCustomAttributions"] as? NSArray, mark, "the undo names its own restore")
+        XCTAssertNil(sent.last?["customAttributions"])
+    }
+
+    func testAnUndoTheServerRefusesSaysSo() async throws {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        let restored = await environment.viewModel.restore(old)
+        let undo = try XCTUnwrap(restored)
+
+        MockURLProtocol.stubHandler = { _ in .init(statusCode: 403, headers: [:], body: Data(), error: nil) }
+        let undone = await undo()
+
+        XCTAssertFalse(undone)
     }
 
     func testAnUndoThatCannotBeMadeSaysSoAndCanBeTriedAgain() async throws {
@@ -222,16 +239,16 @@ final class VersionHistoryViewModelTests: XCTestCase {
         environment.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
         let undoneOffline = await undo()
         XCTAssertFalse(undoneOffline)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 1)
         environment.defaults.set(false, forKey: OnlineAvailability.workOfflineKey)
-        // Never as another account.
+        let undone = await undo()
+        XCTAssertTrue(undone)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 2)
+
+        // Never under another sign-in.
         isSignedIn.withLock { $0 = false }
         let undoneSignedOut = await undo()
         XCTAssertFalse(undoneSignedOut)
-        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 1)
-
-        isSignedIn.withLock { $0 = true }
-        let undone = await undo()
-        XCTAssertTrue(undone)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 2)
     }
 

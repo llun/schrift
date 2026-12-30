@@ -1105,6 +1105,22 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
         }
     }
 
+    /// An undone restore can be answered after the page was left.
+    func testAClosedPageIsNotOpenedAgainByARestoreOrItsUndo() async throws {
+        let env = makeEnvironment()
+        defer { env.clean() }
+        let server = ServerStub(owner: owner, state: seedState())
+        server.install()
+        let open = NativeEditorOpen()
+        await open.open(viewModel: env.model, isOffline: false, canUpdate: true)
+        open.close()
+
+        open.showRestoredVersion(viewModel: env.model, isOffline: false)
+
+        for _ in 0..<20 { await Task.yield() }
+        XCTAssertFalse(open.isOpen)
+    }
+
     func testOfflineTypingSurvivesRelaunchAndIsSentOnReconnect() async throws {
         let env = makeEnvironment()
         defer { env.clean() }
