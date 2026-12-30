@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+import os
 
 @testable import Schrift
 @testable import SchriftCore
@@ -164,7 +165,7 @@ final class VersionHistoryViewModelTests: XCTestCase {
 
         let restored = await environment.viewModel.restore(old)
 
-        XCTAssertTrue(restored)
+        XCTAssertNotNil(restored)
         XCTAssertNil(environment.viewModel.restoreErrorKey)
         XCTAssertEqual(flushedAfter, 0)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 1)
@@ -180,7 +181,7 @@ final class VersionHistoryViewModelTests: XCTestCase {
 
         let restored = await environment.viewModel.restore(old)
 
-        XCTAssertFalse(restored)
+        XCTAssertNil(restored)
         XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore_unsaved)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
     }
@@ -189,15 +190,49 @@ final class VersionHistoryViewModelTests: XCTestCase {
         let environment = makeEnvironment(["rollback": (200, "{}")])
         environment.coordinator.signInIsCurrent = { { false } }
         let restored = await environment.viewModel.restore(old)
-        XCTAssertFalse(restored)
+        XCTAssertNil(restored)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
 
         environment.coordinator.signInIsCurrent = nil
         environment.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
         let restoredOffline = await environment.viewModel.restore(old)
-        XCTAssertFalse(restoredOffline)
+        XCTAssertNil(restoredOffline)
         XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_offline_explanation)
         XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 0)
+    }
+
+    func testARestoreCanBeUndoneOnceTheServerAnswers() async throws {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        let restored = await environment.viewModel.restore(old)
+        let undo = try XCTUnwrap(restored)
+
+        let undone = await undo()
+
+        XCTAssertTrue(undone)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 2)
+    }
+
+    func testAnUndoThatCannotBeMadeSaysSoAndCanBeTriedAgain() async throws {
+        let environment = makeEnvironment(["rollback": (200, "{}")])
+        let isSignedIn = OSAllocatedUnfairLock(initialState: true)
+        environment.coordinator.signInIsCurrent = { { isSignedIn.withLock { $0 } } }
+        let restored = await environment.viewModel.restore(old)
+        let undo = try XCTUnwrap(restored)
+
+        environment.defaults.set(true, forKey: OnlineAvailability.workOfflineKey)
+        let undoneOffline = await undo()
+        XCTAssertFalse(undoneOffline)
+        environment.defaults.set(false, forKey: OnlineAvailability.workOfflineKey)
+        // Never as another account.
+        isSignedIn.withLock { $0 = false }
+        let undoneSignedOut = await undo()
+        XCTAssertFalse(undoneSignedOut)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 1)
+
+        isSignedIn.withLock { $0 = true }
+        let undone = await undo()
+        XCTAssertTrue(undone)
+        XCTAssertEqual(environment.requests.count(ofMethod: "POST"), 2)
     }
 
     func testAnAccountTheServerMadeAReaderIsOne() async throws {
@@ -217,7 +252,7 @@ final class VersionHistoryViewModelTests: XCTestCase {
     func testARefusedRestoreSaysSoAndCanBeTriedAgain() async {
         let environment = makeEnvironment(["rollback": (403, #"{"detail":"no"}"#)])
         let restored = await environment.viewModel.restore(old)
-        XCTAssertFalse(restored)
+        XCTAssertNil(restored)
         XCTAssertFalse(environment.viewModel.isRestoring)
         XCTAssertEqual(environment.viewModel.restoreErrorKey, .versions_error_restore)
     }

@@ -59,7 +59,15 @@ private struct PageChangeset: Decodable {
 }
 
 private struct PageRollback: Encodable {
+    struct Attribution: Encodable {
+        let k: String
+        let v: String
+    }
     let from: Int
+    /// Marks the change this rollback makes, so that it alone can be undone.
+    var customAttributions: [Attribution]?
+    /// Undoes only the changes marked so.
+    var withCustomAttributions: [Attribution]?
 }
 
 extension DocsAPIClient {
@@ -87,11 +95,29 @@ extension DocsAPIClient {
     }
 
     /// Undoes everything after `version` on the server, as one more change: what is undone stays
-    /// in the history.
-    public func restorePage(documentID: UUID, to version: PageVersion) async throws {
+    /// in the history. `restoreID` marks that change for `undoRestore`.
+    public func restorePage(documentID: UUID, to version: PageVersion, restoreID: UUID) async throws {
+        try await rollBack(
+            documentID: documentID,
+            PageRollback(from: version.to + 1, customAttributions: [Self.restoreMark(restoreID)]))
+    }
+
+    /// Undoes the change `restorePage` made with `restoreID`, and nothing anyone wrote before or since.
+    public func undoRestore(documentID: UUID, to version: PageVersion, restoreID: UUID) async throws {
+        // `from` too: the server refuses a member's rollback that names no start.
+        try await rollBack(
+            documentID: documentID,
+            PageRollback(from: version.to + 1, withCustomAttributions: [Self.restoreMark(restoreID)]))
+    }
+
+    private static func restoreMark(_ restoreID: UUID) -> PageRollback.Attribution {
+        .init(k: "schrift-restore", v: restoreID.uuidString.lowercased())
+    }
+
+    private func rollBack(documentID: UUID, _ rollback: PageRollback) async throws {
         let org = try await serverConfig().collaborationOrg
         try await sendVoid(
             path: collaborationPath("rollback", org: org, documentID: documentID), method: "POST",
-            body: try JSONEncoder().encode(PageRollback(from: version.to + 1)))
+            body: try JSONEncoder().encode(rollback))
     }
 }

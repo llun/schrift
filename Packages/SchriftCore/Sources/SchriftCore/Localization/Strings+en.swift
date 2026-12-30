@@ -358,6 +358,8 @@ public enum Strings_en {
         .versions_restore_confirm_message:
             "The page goes back to how it was then. What was written since stays in the history.",
         .versions_restored: "Version restored",
+        .versions_restore_undone: "Restore undone",
+        .versions_error_undo_restore: "Couldn't undo the restore.",
         .versions_error_open: "Couldn't open this version. Please try again.",
         .versions_error_restore: "Couldn't restore this version. Please try again.",
         .versions_error_restore_unsaved: "Your latest changes are still being saved. Try again in a moment.",

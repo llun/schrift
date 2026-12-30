@@ -1832,7 +1832,7 @@ Mutating requests (`POST`/`PATCH`/`PUT`/`DELETE`) must include Django's CSRF tok
 | Read raw content, Docs 6 | `GET /collaboration/ydoc/v1/{org}/{id}?gc=true&awareness=false`, `Accept: application/json` → `{"doc": base64}` |
 | Write raw content, Docs 6 | `PATCH /collaboration/ydoc/v1/{org}/{id}` `{"update": base64}` — applied incrementally |
 | Version history | `GET /collaboration/activity/v1/{org}/{id}?group=true…` (the list), `GET /collaboration/changeset/v1/{org}/{id}?to=…&ydoc=true` (one version's whole Yjs state) |
-| Restore a version | `POST /collaboration/rollback/v1/{org}/{id}` `{"from": …}` — undoes everything from that moment on as one more change |
+| Restore a version | `POST /collaboration/rollback/v1/{org}/{id}` `{"from": …}` — undoes everything from that moment on as one more change, marked with `customAttributions`; Undo sends the same `from` with that mark in `withCustomAttributions`, which undoes only the restore |
 | Link sharing config | `PUT /documents/{id}/link-configuration/` |
 | Accesses (members) | `GET/POST/PATCH/DELETE /documents/{id}/accesses/` |
 | Invitations | `GET/POST/PATCH/DELETE /documents/{id}/invitations/` |

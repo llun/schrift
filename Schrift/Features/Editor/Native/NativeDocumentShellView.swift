@@ -1427,10 +1427,30 @@ struct NativeDocumentShellView: View {
     }
 
     /// The server has undone the later edits: read the page again, and its row in every list.
-    private func showRestoredVersion() {
+    private func showRestoredVersion(undo: @escaping UndoRestore) {
+        readPageAgain()
+        toastMessage = undoToast(.versions_restored, undo: undo)
+    }
+
+    private func readPageAgain() {
         nativeOpen.showRestoredVersion(viewModel: viewModel, isOffline: isOffline)
         viewModel.saveCoordinator.announceListsOutdatedByLandedSave()
-        toastMessage = ToastMessage(loc[.versions_restored])
+    }
+
+    private func undoToast(_ key: L10nKey, undo: @escaping UndoRestore) -> ToastMessage {
+        ToastMessage(loc[key], actionLabel: loc[.editor_format_undo]) {
+            // Gone at once, so one restore is never undone twice.
+            toastMessage = nil
+            Task {
+                let isUndone = await undo()
+                // Also after a failure: the server may have undone it and only its answer was lost.
+                readPageAgain()
+                toastMessage =
+                    isUndone
+                    ? ToastMessage(loc[.versions_restore_undone])
+                    : undoToast(.versions_error_undo_restore, undo: undo)
+            }
+        }
     }
 
     private func handleOptionsDeleted(_ queued: Bool) {

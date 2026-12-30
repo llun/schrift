@@ -11,6 +11,8 @@ final class StringsCompletenessTests: XCTestCase {
         .versions_restore_confirm_title,
         .versions_restore_confirm_message,
         .versions_restored,
+        .versions_restore_undone,
+        .versions_error_undo_restore,
         .versions_error_open,
         .versions_error_restore,
         .versions_error_restore_unsaved,

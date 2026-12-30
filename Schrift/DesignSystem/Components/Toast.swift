@@ -7,7 +7,7 @@ import SwiftUI
 /// only ever *confirms*, never asks or warns. Anything the user must act on is
 /// an alert, anything persistent is a callout or a banner. Its optional action
 /// is the one exception, and it is still only a confirmation: the thing already
-/// happened, and the button merely goes there.
+/// happened, and the button merely goes there, or takes it back.
 ///
 /// Presented with `.toast(_:)` rather than constructed directly.
 struct Toast: View {

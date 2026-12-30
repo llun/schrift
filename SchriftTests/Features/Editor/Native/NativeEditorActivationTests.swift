@@ -1072,7 +1072,7 @@ final class NativeEditorActivationTests: DocumentEngineTestCase {
 
         let restored = await history.restore(PageVersion(from: 1, to: 2, authors: []))
 
-        XCTAssertTrue(restored)
+        XCTAssertNotNil(restored)
         let sent = try XCTUnwrap(server.log.indexOfFirstRequest(method: "PATCH", urlContaining: "/ydoc/"))
         let rolledBack = try XCTUnwrap(server.log.indexOfFirstRequest(method: "POST", urlContaining: "/rollback/"))
         XCTAssertLessThan(sent, rolledBack)

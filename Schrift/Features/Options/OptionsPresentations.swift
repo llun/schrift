@@ -51,8 +51,9 @@ struct OptionsPresentationsModifier: ViewModifier {
     var onMoved: (@MainActor () -> Void)? = nil
     /// The page's title, for the old version on screen.
     var title = ""
-    /// Called once the server has put an old version back, so the presenter can close and show it.
-    var onRestored: (@MainActor () -> Void)? = nil
+    /// Called once the server has put an old version back, so the presenter can close and show it,
+    /// with what undoes that.
+    var onRestored: (@MainActor (@escaping UndoRestore) -> Void)? = nil
     /// Called with the copy the server made, so the presenter can close and open it.
     var onDuplicated: (@MainActor (Document) -> Void)? = nil
     /// Called when a delete fails, for a presenter with no inline error slot (the Mac menu).
@@ -106,9 +107,9 @@ struct OptionsPresentationsModifier: ViewModifier {
                     viewModel: presentations.versionHistoryViewModel, title: title,
                     serverOrigin: presentations.serverOrigin,
                     canRestore: viewModel.abilities?.update == true && !presentations.versionHistoryViewModel.isReader,
-                    onRestored: {
+                    onRestored: { undo in
                         presentations.isPresentingVersionHistory = false
-                        onRestored?()
+                        onRestored?(undo)
                     }
                 )
                 .presentationDetents([.medium, .large])
