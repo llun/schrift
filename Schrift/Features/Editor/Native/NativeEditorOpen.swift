@@ -1054,35 +1054,36 @@ final class NativeEditorOpen {
         let signedInUser = viewModel.signedInUser
         let listTitle = viewModel.title
         let registry = self.registry
+        let enqueue: () throws -> Bool = { [weak viewModel] in
+            guard signedInUser.userID != nil else { return false }
+            let cached = contentCache.content(for: documentID)
+            let draft = coordinator.storedDraft(documentID: documentID)
+            let inputs =
+                viewModel?.nativeEnqueueInputs(
+                    cached: cached, draft: draft, fallbackTitle: listTitle)
+                ?? (
+                    title: draft?.pendingTitle
+                        ?? coordinator.knownServerTitle(documentID: documentID)
+                        ?? cached?.title
+                        ?? draft?.title
+                        ?? listTitle,
+                    baseline: draft?.baseline
+                        ?? cached.map {
+                            DraftBaseline(
+                                serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
+                        },
+                    titleEdited: draft?.pendingTitle != nil
+                )
+            try coordinator.enqueueReplica(
+                adapter: adapter, title: inputs.title, baseline: inputs.baseline,
+                titleEdited: inputs.titleEdited)
+            viewModel?.markNativeTitleEnqueued(title: inputs.title)
+            return true
+        }
         let scheduler = registry.scheduler(for: scope) { [weak viewModel] in
             NativeReplicaSaveScheduler(
                 interval: viewModel?.autosaveInterval ?? .seconds(10),
-                enqueue: { [weak viewModel] in
-                    guard signedInUser.userID != nil else { return false }
-                    let cached = contentCache.content(for: documentID)
-                    let draft = coordinator.storedDraft(documentID: documentID)
-                    let inputs =
-                        viewModel?.nativeEnqueueInputs(
-                            cached: cached, draft: draft, fallbackTitle: listTitle)
-                        ?? (
-                            title: draft?.pendingTitle
-                                ?? coordinator.knownServerTitle(documentID: documentID)
-                                ?? cached?.title
-                                ?? draft?.title
-                                ?? listTitle,
-                            baseline: draft?.baseline
-                                ?? cached.map {
-                                    DraftBaseline(
-                                        serverUpdatedAt: $0.serverUpdatedAt, markdown: $0.markdown, title: $0.title)
-                                },
-                            titleEdited: draft?.pendingTitle != nil
-                        )
-                    try coordinator.enqueueReplica(
-                        adapter: adapter, title: inputs.title, baseline: inputs.baseline,
-                        titleEdited: inputs.titleEdited)
-                    viewModel?.markNativeTitleEnqueued(title: inputs.title)
-                    return true
-                },
+                enqueue: enqueue,
                 onFailure: { [weak registry] error in
                     for surface in registry?.surfaces(of: scope) ?? [] { surface.freezeAuthoring() }
                     coordinator.noteReplicaCaptureFailure(documentID: documentID, error: error)
@@ -1093,6 +1094,7 @@ final class NativeEditorOpen {
         // the append succeeded (journal before publication).
         registry.installJournal(adapter, for: scope)
         session.enableTyping(persist: nil, scheduler: scheduler)
+        session.titleEnqueue = enqueue
         session.setExpectedWritable(registry.isWritable(scope))
         // Edits an earlier process journaled but never handed over (it ended
         // inside the debounce) have no draft, so no replay pass knows them.

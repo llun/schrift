@@ -56,7 +56,7 @@ final class NativeReplicaSaveSchedulerTests: XCTestCase {
         )
         defer { scheduler.cancel() }
 
-        scheduler.scheduleTitle()
+        scheduler.scheduleTitle(enqueue: nil)
         await waitUntil { gate.pendingCount == 2 }
         XCTAssertEqual(Set(gate.durations), [.seconds(10), .seconds(1)])
 
